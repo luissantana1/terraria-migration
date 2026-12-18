@@ -591,6 +591,7 @@ internal static unsafe class SimHost
 	// After the tick's phases: count the inputs, publish the snapshot, play the effects.
 	internal static void EndTick()
 	{
+		HostTransport.SimEnd(); // Plan 72, 10a.1: the sim span (the tick body) ends here, before the snapshot build.
 		// Plan 70 8d2e part A: the managed chest rows reach the native store at each tick end, and the census (CHEST_CENSUS=1)
 		// checks it. Before the sim guard: Main calls EndTick in every run, so the census does not need the sim on.
 		// Version 49 (plan 70 8d2e part C): the open-container fixture (SNAP_CHEST_FIXTURE=1, off by default) before the flush.
@@ -1914,7 +1915,7 @@ internal static unsafe class SimHost
 			for (int i = 0; i < sizeof(NativeEffect); i++) bytes[tat + i] = pf[i];
 			tat += sizeof(NativeEffect);
 		}
-		HostTransport.SendDump(bytes); // Plan 72, 10a.0: the same bytes go down the transport when TRS_HOST_PORT is set.
+		HostTransport.SendDump(bytes, _tick); // Plan 72, 10a.0: the same bytes go down the transport when TRS_HOST_PORT is set (10a.1: with the sim tick header).
 		if (!string.IsNullOrEmpty(DumpPath)) System.IO.File.WriteAllBytes(DumpPath, bytes);
 	}
 

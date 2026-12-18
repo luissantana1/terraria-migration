@@ -401,3 +401,63 @@ Haiku build agent, 2026-12-18. Code changes first, then a live run on slot 1 (`r
 **Processes:** none left (checked after each run). Slot 1 files: `runtime-slots/slot1`, `~/.cache/ref-sandbox-slots/slot1` (both written by this run; the sandbox copy is a scratch copy).
 
 **Next (10a.1 or the decision above):** decide how the headless host ticks without `ORACLE_HASH`; measure the host's sim tick cost (not only dump build and send); fix the tick counter the Rust side reads (`WorldSnap.tick` is 0).
+
+## 10a.1 status
+
+Built compile-only, 2026-12-18 (Haiku build agent). Frame orchestration in `trs_client` and the host's tick gate; no window run (not required). Snapshot v59 not bumped, no layout change to the dump, no new client-kept value, no input bit, no command kind. The up-frame still carries the no-op `PlayerLocalInput` (the channel is applied at 10a.11).
+
+**Changes**
+- `csharp/server/PortDiag/Oracle.cs` (hand-written): `ForceUpdate()` is also true when `TRS_HOST_PORT` is set. This is the gate that the generated `server/Terraria/Main.cs` DedServ loop reads (line ~5870), so no generated file was edited. Without `TRS_HOST_PORT` and `ORACLE_HASH` the answer is unchanged (false). The 10a.0 "needs ORACLE_HASH" workaround is no longer needed.
+- `csharp/common/PortDiag/HostTransport.cs`: down-frame now starts with an 8-byte header, the host's sim tick (u64 little-endian, `SimHost.Tick`), then the unchanged v59 dump. Timing per tick: `sim` (BeginTick wait to EndTick start: the tick body), `end` (EndTick start to the send: the rest of the publish), `build`, `send`, `gap` (host work from the send to the next BeginTick, which contains the DedServ pacing sleep), `wait` (up-frame). Mean, max, p99 (sim) printed every 100 ticks and at exit (a SIGKILL skips the exit line; use the CSV). `TRS_HOST_TICKLOG=<path>` (off by default) writes one CSV line per tick: `tick,sim_ms,end_ms,build_ms,send_ms,gap_ms,wait_ms,gc0,gc1,gc2`.
+- `csharp/common/PortDiag/SimHost.cs`: `EndTick` calls `HostTransport.SimEnd()` first; `SendDump(bytes, _tick)`.
+- `rust/crates/trs_client/src/host_link.rs`: `decode_down` strips the 8-byte tick header (`SnapshotFrame.tick`), checks version 59 on the dump, and sets `snapshot.world.tick` from the header (the dump's own `WorldSnap.tick` is 0 in every v59 snapshot, so the light list's once-per-tick check in `lights.rs` needed it). Tests updated (19 host_link and frame tests pass).
+- `rust/crates/trs_client/src/frame.rs` (new): `TickSource` trait (`HostLink` implements it; tests use a fake), `SimLink` (one tick request per frame, the no-op input, the latest snapshot, request timing and a report line), `port_from_env` and `host_link_from_env` (`TRS_HOST_PORT` or `TRS_HOST_CMD` configure a link; port default 27015 when only the command is set; neither set means no link).
+- `rust/crates/trs_client/src/main.rs`: per frame, after the scripted exits and before `content.pump` (the UI and world update), the sim tick request when linked (an error ends the client with the host's reason). The held snapshot is per frame: the linked host's latest tick, else the `TRS_SNAPSHOT_DUMP` dump read once at start (the same data as before; the layers' separate reads are gone). With a link, the NPC and projectile layers take the tick's rows (`feed_snapshot`), the stand-ins (`TRS_ENTITIES`) take the tick's rows, and `local_grav_dir` is per frame. Without a link the frame is as before. Exit line `[client] host link: N ticks requested, the request ... mean/worst`.
+- `rust/crates/trs_client/src/npcs.rs`, `projectiles.rs`: `feed_snapshot(&Snapshot)` replaces the snapshot-derived inputs in place (rows, trails, clocks, owners, world part); the NPC layer's step count restarts at each feed (the clock is the sim's now).
+- `rust/crates/trs_client/src/lib.rs`: `pub mod frame;`.
+
+**Frame layouts (as built)**
+- Down (host to client), one per tick: u32 length, u64 tick (LE), then the snapshot dump (magic `TRSSNAP1`, version 59, the sections of 10a.0). Length covers the header and the dump.
+- Up (client to host), one per tick after the first: unchanged, 80 bytes (`PlayerLocalInput`), no-op until 10a.11.
+
+**Builds and tests**
+- `tools/build-server.sh`: csc exit 0, 0 errors, 710 warnings (the same count; none from the new code). Logs `reports/build-server-10a1b.log`.
+- `cargo build --release --workspace --offline`: exit 0. `cargo build --release -p trs_client --example host_loop`: exit 0.
+- `cargo test --release --lib -p trs_client`: 185 passed, 0 failed (179 before, plus 6 frame tests; the host_link tests are among the 185).
+- `host_loop` lock-step now works: the host's tick advances by exactly 1 in 319 of 319 steps (10a.0 read 0 because the tick was not in the dump).
+
+**Live test (slot1 copy, `reports/10a1-slot-run.sh`, no `ORACLE_HASH` in run 4)**
+Each run: fresh copy of the sandbox (`cp -a` from `ref-sandbox-1`, read only), slot runtime rsynced, `libterraria_rs.so` copied, dllmap rewritten, server exe copied from `build-server/`, the host binary invoked directly (`TerrariaServer.bin.x86_64` through `env`, PID kill, no `pkill`), 320 ticks each, no processes left. Logs: `reports/10a1-live-nohash.txt` and `.csv`, `reports/10a1-live-oracle-hash.txt` and `.csv`, analyses `reports/10a1-analysis-*.txt`.
+
+Per-tick numbers (ms; median / p99 / max):
+
+| Span | No hash (run 4) | With `ORACLE_HASH` (run 3) |
+|---|---|---|
+| sim (BeginTick wait to EndTick) | 0.89 / 8.2 / 642 | 1.13 / 131 / 636 |
+| end (EndTick before the send) | 0.44 / 2.3 / 17 | 0.38 / 1.9 / 18 |
+| build + send | 0.21 / 0.5 / 3 | 0.19 / 0.4 / 1 |
+| gap (host, send to next tick) | 16.8 / 23.5 / 28 | 0.8 / 23.3 / 2599 |
+| client step, total | 18.6 / 29.7 / 666 | 2.5 / 132 / 2739 |
+| gen0 collections over 320 ticks | 39 | 110 |
+
+- Client step = gap + sim + end + build + send + wait, residual under 0.3 ms on every printed row in both runs.
+- Without the hash the host runs at its vanilla pace: `DedServ` (`server/Terraria/Main.cs` ~5870 to 5900) sleeps to the frame target after each update, so the gap is ~17 ms and a linked client steps at ~53 Hz. The sim itself is ~1 ms. With the hash the update takes longer than the frame target, so the sleep does not happen.
+- Excluding tick 0, the no-hash run's largest sim spans are 33 ms (tick 1) and 29 ms (tick 27), both with no collection.
+
+**Stalls (the 10a.0 live-test items)**
+- Step 0 (first tick): 620 to 716 ms in 10a.0; 666 ms (no hash) and 657 ms (hash) here, with the sim span at 642 and 636 ms (a third hash run: 758 ms, span 737 ms). Inside the sim span, once per run. Not GC (0 collections). Cause OPEN (first-tick initialisation or JIT of the sim path is the likely candidate; not profiled).
+- The 2.6 s stall at step 119 is reproduced with `ORACLE_HASH` (2739 ms, tick 65655). It is NOT in the sim span: the sim was 134 ms, the gap before that tick was 2599 ms, and that tick had 62 gen0 collections. The residual is 0, so the host's time outside the sim span explains it. It did not occur in the no-hash run (one run of 320 ticks). Cause OPEN: the candidates are the oracle's per-tick work at the start of `DoUpdate` (`Oracle.Tick()`, `server/Terraria/Main.cs` ~17023, outside the span) and its trace path; GC is present but its pause time is not measured (Mono here exposes collection counts, not pause time).
+- In-span spikes with `ORACLE_HASH`: step 149 (60 ms), 217 (264 ms), 232 (131 ms), with no GC in those ticks, so these are sim-span work. Not seen in the no-hash run. These match 10a.0's 57, 257 and 113 ms. Which phase (NPC spawn, projectile or chest work, or the oracle hooks inside the span) is OPEN: the span is not split by phase.
+- So: the stalls come from the oracle path, not from the game's own sim in the no-hash run (one run, so this is evidence, not proof). The per-phase split is the next measurement.
+
+**Decisions and notes for the user**
+- Pace: a linked client steps at the host's pace (~53 Hz without the oracle, vanilla's server pace). Confirm this is wanted for 10a.2, or decide an uncapped host (a change to DedServ, generated tree: rewriter only).
+- Host exit policy (10a.0 unknown): still exits on timeout or a lost client (code 3, 4, 5, 6).
+- The up-frame is still a no-op; applying the input channel and the command records is 10a.11 (needs the user's OK per input bit and command kind).
+- `NPC` and `projectile` layers' `feed_snapshot` is new code: no window run has exercised the linked frame; `main.rs` compiles and the frame function is unit-tested with a fake link, not with a real host in a window.
+- Window run with `TRS_HOST_CMD` not done (not required at this sub-step).
+
+**UNKNOWN**
+- The 2.6 s stall's cause (host work outside the sim span; oracle-correlated; not pinned).
+- Whether the no-hash run's absence of in-span spikes holds over more runs (one 320-tick run each).
+- GC pause time (not available from the API used; only collection counts).

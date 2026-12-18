@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -10,7 +11,9 @@ namespace Terraria.PortDiag;
 // Plan 72, 10a.0 (decision Q1 option (a)): the local transport between the headless managed host and the native client.
 // Enabled only when TRS_HOST_PORT names a port (default behaviour unchanged). The host listens on 127.0.0.1 at the first
 // tick and waits for the client. Frames are a u32 little-endian length and the payload:
-//   down (host to client), one per tick: the snapshot dump bytes, the layout of SIM_SNAPSHOT_DUMP (decode_dump, v59).
+//   down (host to client), one per tick: an 8-byte header, then the snapshot dump bytes, the layout of SIM_SNAPSHOT_DUMP
+//     (decode_dump, v59). The header is the host's sim tick (u64 little-endian, SimHost.Tick: Main.GameUpdateCount at the
+//     tick's start). Added at 10a.1; the dump itself is unchanged (snapshot v59 is not bumped).
 //   up (client to host), one per tick after the first: the 80-byte PlayerLocalInput (terraria_rs player.rs): player i32,
 //     controls u32, requests u32, light bits u8, command count u8, reserved 2 bytes, four command records of 16 bytes
 //     (kind u16, reserved u16, ints i32 x 3).
@@ -22,11 +25,17 @@ namespace Terraria.PortDiag;
 // and each send. On a timeout or a lost client the host logs one line to stderr and EXITS (Environment.Exit, code 3 for a
 // timeout, 4 for a lost client, 5 for a listener error, 6 for a bad up-frame). It never free-runs.
 //
-// Timing (10a.0 live test): per tick, the dump build (WriteDump start to the send) and the send are timed separately, and
-// the wait for the up-frame. Mean and max are printed to stderr every 100 ticks and at exit.
+// Timing (10a.1): per tick, the sim span (SimHost.BeginTick to EndTick: the tick body, excluding the up-frame wait), the
+// dump build (WriteDump start to the send), the send, and the up-frame wait are timed separately, with the GC collection
+// counts. The host's cycle is sim (BeginTick wait to EndTick), end (EndTick before the send), build, send, and the gap (the
+// host's own work from the send to the next BeginTick). Mean, max and p99 are printed to stderr every 100 ticks and at
+// exit. TRS_HOST_TICKLOG=<path> (off by default) also appends one CSV line per tick
+// (tick,sim_ms,end_ms,build_ms,send_ms,gap_ms,wait_ms,gc0,gc1,gc2) so the client's per-step times can be read beside the
+// host's, tick by tick.
 internal static class HostTransport
 {
 	internal const int UpPayloadBytes = 80;
+	internal const int TickHeaderBytes = 8;
 	private const int CommandCountOffset = 13;
 	private const int MaxFrameBytes = 64 << 20;
 	private const int DefaultTimeoutMs = 10000;
@@ -41,8 +50,14 @@ internal static class HostTransport
 	private static NetworkStream _stream;
 	private static long _sent, _received, _commands;
 	private static readonly byte[] _last = new byte[UpPayloadBytes];
-	private static long _buildStart;
+	private static long _buildStart, _simStart, _endStart, _sendEnd;
+	private static double _lastEnd, _lastGap, _gapSum, _gapMax;
 	private static double _buildSum, _buildMax, _sendSum, _sendMax, _waitSum, _waitMax;
+	private static double _lastSim, _lastBuild, _lastSend, _lastWait;
+	private static double _simSum, _simMax;
+	private static readonly List<double> _simMs = new List<double>();
+	private static StreamWriter _tickLog;
+	private static bool _tickLogTried;
 
 	// Snapshot frames sent, up-frames read, and command records read from them.
 	internal static long Sent => _sent;
@@ -84,34 +99,64 @@ internal static class HostTransport
 	}
 
 	// Before a tick's phases (called from SimHost.BeginTick after its On check): the first call opens the listener and
-	// waits for the client; later calls read the client's up-frame for the previous tick.
+	// waits for the client; later calls read the client's up-frame for the previous tick. The sim span starts after the wait.
 	internal static void BeginTick()
 	{
 		if (!Enabled) return;
+		// The gap: the host's own work between the last send and this tick (the rest of Main.DoUpdate, the server loop's pacing).
+		if (_sendEnd != 0)
+		{
+			_lastGap = Ms(_sendEnd);
+			_sendEnd = 0;
+			_gapSum += _lastGap;
+			if (_lastGap > _gapMax) _gapMax = _lastGap;
+		}
 		if (_stream == null) Accept();
-		if (_sent == 0) return;
+		if (_sent == 0)
+		{
+			_simStart = Stopwatch.GetTimestamp();
+			return;
+		}
 		long t = Stopwatch.GetTimestamp();
 		ReadUp();
 		double w = Ms(t);
 		_waitSum += w;
 		if (w > _waitMax) _waitMax = w;
+		_lastWait = w;
+		_simStart = Stopwatch.GetTimestamp();
 	}
 
-	// After the snapshot is built (from SimHost.WriteDump): one down-frame. The build time is from BuildBegin to here.
-	internal static void SendDump(byte[] bytes)
+	// At the start of SimHost.EndTick (the tick body is over): the sim span is from BeginTick's wait to here.
+	internal static void SimEnd()
+	{
+		if (!Enabled || _simStart == 0) return;
+		double sim = Ms(_simStart);
+		_simStart = 0;
+		_endStart = Stopwatch.GetTimestamp();
+		_lastSim = sim;
+		_simSum += sim;
+		if (sim > _simMax) _simMax = sim;
+		_simMs.Add(sim);
+	}
+
+	// After the snapshot is built (from SimHost.WriteDump): one down-frame carrying the sim tick, then the dump bytes.
+	// The build time is from BuildBegin to here.
+	internal static void SendDump(byte[] bytes, ulong tick)
 	{
 		if (!Enabled || _stream == null) return;
 		double build = Ms(_buildStart);
 		_buildSum += build;
 		if (build > _buildMax) _buildMax = build;
+		_lastBuild = build;
 
 		long t = Stopwatch.GetTimestamp();
 		try
 		{
-			byte[] head = new byte[4];
-			uint n = (uint)bytes.Length;
-			head[0] = (byte)n; head[1] = (byte)(n >> 8); head[2] = (byte)(n >> 16); head[3] = (byte)(n >> 24);
-			_stream.Write(head, 0, 4);
+			uint total = (uint)(TickHeaderBytes + bytes.Length);
+			byte[] head = new byte[4 + TickHeaderBytes];
+			head[0] = (byte)total; head[1] = (byte)(total >> 8); head[2] = (byte)(total >> 16); head[3] = (byte)(total >> 24);
+			for (int i = 0; i < TickHeaderBytes; i++) head[4 + i] = (byte)(tick >> (8 * i));
+			_stream.Write(head, 0, head.Length);
 			_stream.Write(bytes, 0, bytes.Length);
 			_stream.Flush();
 		}
@@ -123,8 +168,37 @@ internal static class HostTransport
 		double send = Ms(t);
 		_sendSum += send;
 		if (send > _sendMax) _sendMax = send;
+		_lastSend = send;
+		_lastEnd = _endStart != 0 ? Ms(_endStart) : 0;
+		_endStart = 0;
+		_sendEnd = Stopwatch.GetTimestamp();
 		_sent++;
+		LogTick(tick);
 		if (_sent % ReportEvery == 0) Report("every " + ReportEvery + " ticks");
+	}
+
+	private static void LogTick(ulong tick)
+	{
+		if (!_tickLogTried)
+		{
+			_tickLogTried = true;
+			string path = Environment.GetEnvironmentVariable("TRS_HOST_TICKLOG");
+			if (!string.IsNullOrEmpty(path))
+			{
+				try
+				{
+					_tickLog = new StreamWriter(path, false) { AutoFlush = true };
+					_tickLog.WriteLine("tick,sim_ms,end_ms,build_ms,send_ms,gap_ms,wait_ms,gc0,gc1,gc2");
+				}
+				catch (Exception e)
+				{
+					Console.Error.WriteLine("[HOST] TRS_HOST_TICKLOG ignored: " + e.Message);
+				}
+			}
+		}
+		if (_tickLog == null) return;
+		_tickLog.WriteLine(tick + "," + _lastSim.ToString("F3") + "," + _lastEnd.ToString("F3") + "," + _lastBuild.ToString("F3") + "," + _lastSend.ToString("F3") + ","
+			+ _lastGap.ToString("F3") + "," + _lastWait.ToString("F3") + "," + GC.CollectionCount(0) + "," + GC.CollectionCount(1) + "," + GC.CollectionCount(2));
 	}
 
 	private static double Ms(long from)
@@ -237,15 +311,29 @@ internal static class HostTransport
 			|| e.Message.IndexOf("temporarily unavailable", StringComparison.OrdinalIgnoreCase) >= 0;
 	}
 
+	// The p99 of the sim spans so far (nearest rank); 0 with none.
+	private static double P99()
+	{
+		if (_simMs.Count == 0) return 0;
+		double[] a = _simMs.ToArray();
+		Array.Sort(a);
+		int k = (int)Math.Ceiling(0.99 * a.Length) - 1;
+		return a[Math.Max(0, Math.Min(a.Length - 1, k))];
+	}
+
 	// Cumulative timing so far, to stderr.
 	private static void Report(string when)
 	{
 		if (_sent == 0) return;
 		Console.Error.WriteLine("[HOST] timing (" + when + ") ticks " + _sent
-			+ ": dump build mean " + (_buildSum / _sent).ToString("F3") + " ms max " + _buildMax.ToString("F3")
+			+ ": sim tick mean " + (_simMs.Count > 0 ? _simSum / _simMs.Count : 0).ToString("F3") + " ms max " + _simMax.ToString("F3")
+			+ " ms p99 " + P99().ToString("F3") + " ms (" + _simMs.Count + " spans)"
+			+ "; dump build mean " + (_buildSum / _sent).ToString("F3") + " ms max " + _buildMax.ToString("F3")
 			+ " ms; send mean " + (_sendSum / _sent).ToString("F3") + " ms max " + _sendMax.ToString("F3")
 			+ " ms; up-frame wait mean " + (_received > 0 ? _waitSum / _received : 0).ToString("F3")
-			+ " ms max " + _waitMax.ToString("F3") + " ms");
+			+ " ms max " + _waitMax.ToString("F3") + " ms; gap (host, send to next tick) mean " + (_sent > 0 ? _gapSum / _sent : 0).ToString("F3") + " max " + _gapMax.ToString("F3")
+			+ " ms; GC collections gen0 " + GC.CollectionCount(0)
+			+ " gen1 " + GC.CollectionCount(1) + " gen2 " + GC.CollectionCount(2));
 	}
 
 	private static void FinalReport()
@@ -253,6 +341,7 @@ internal static class HostTransport
 		if (_finalDone) return;
 		_finalDone = true;
 		Report("final");
+		try { _tickLog?.Flush(); } catch (Exception) { }
 	}
 
 	// Ends the host: one reason line to stderr, the final timing, the sockets closed, then the process exits.

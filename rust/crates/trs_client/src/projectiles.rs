@@ -382,6 +382,22 @@ impl Projs {
         !self.rows.is_empty()
     }
 
+    /// Plan 72, 10a.1: the linked client's per-tick feed. Replaces the snapshot's projectile and player rows, the owners,
+    /// the trails and the world clocks with `snap`'s (as [`Projs::from_env`] reads them), keeping the layer's state.
+    pub fn feed_snapshot(&mut self, snap: &terraria_rs::sim::snapshot::Snapshot) {
+        self.rows = snap.entities.iter().filter(|r| r.kind == SNAP_PROJECTILE).copied().collect();
+        self.players = snap.entities.iter().filter(|r| r.kind == SNAP_PLAYER).copied().collect();
+        self.player_table = snap.players.clone();
+        self.trail_rows = snap.trail_rows.clone();
+        self.trail_points = snap.trail_points.clone();
+        self.global_time = if snap.has_clocks { snap.world.global_time_wrapped_hourly } else { 0.0 };
+        if snap.has_clocks {
+            self.time_for_visual_effects = snap.world.time_for_visual_effects;
+        }
+        self.day_time = snap.world.day_time != 0;
+        self.world_time = snap.world.time;
+    }
+
     /// The sheets a row draws with: its `Images/Projectile_<type>`, the instance's glow mask, `Extra_91` for `aiStyle` 1.
     fn names_of(r: &EntitySnap) -> Vec<String> {
         let (t, glow) = (r.type_, r.glow_mask);

@@ -65,11 +65,15 @@ public static class Oracle
 	/// Note the consequence for scope: with no players, anything gated on a nearby player --
 	/// enemy spawning above all -- will not happen. The headless oracle therefore covers world
 	/// simulation (liquids, tiles, time, existing NPCs), not player-driven behaviour.
+	///
+	/// Plan 72, 10a.1: the same gate applies when `TRS_HOST_PORT` is set (the headless host that the native client
+	/// ticks over the transport, HostTransport.cs). The native client connects before any player exists, so the host
+	/// must tick without one. Without `TRS_HOST_PORT` and `ORACLE_HASH` the answer is unchanged (false).
 	public static bool ForceUpdate()
 	{
 		if (_force == -1)
 		{
-			_force = (PortDiagEnv.Get("ORACLE_HASH") != null) ? 1 : 0;
+			_force = (PortDiagEnv.Get("ORACLE_HASH") != null || PortDiagEnv.Get("TRS_HOST_PORT") != null) ? 1 : 0;
 		}
 		return _force == 1;
 	}

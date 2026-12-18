@@ -54,6 +54,10 @@ use trs_client::projectiles::Projs;
 use trs_present::entity::Kind;
 use trs_present::player_feed::DrawArgs;
 use trs_client::world_view::WorldView;
+use trs_client::frame::{self, SimLink};
+use trs_client::entities::views_of;
+use trs_present::entity::EntityView;
+use terraria_rs::sim::snapshot::Snapshot;
 
 /// The longest frame allowed while assets load: two frames at 60 Hz (plans/66-assets.md).
 const SPIKE_BUDGET: Duration = Duration::from_micros(33_333);
@@ -187,19 +191,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         b.set_world(&v.world);
     }
     // The held snapshot the background reads each tick (plan 69, 7f2): only when a dump is named, as the other layers.
-    let bg_held = bg.as_ref().and_then(|_| env("TRS_SNAPSHOT_DUMP").filter(|p| !p.is_empty())).map(|_| trs_client::entities::source_snapshot());
+    // The held snapshot of the dump named by TRS_SNAPSHOT_DUMP, read once: the layers' source when no host is linked (10a.1).
+    let dump_held: Option<Snapshot> = env("TRS_SNAPSHOT_DUMP").filter(|p| !p.is_empty()).map(|_| trs_client::entities::source_snapshot());
     // The player layer (TRS_PLAYERS=1, plan 69, 7e1-7e2): its draw sets come from the same held snapshot, per client tick.
     let mut players = PlayerLayer::from_env();
-    let players_held = players.as_ref().and_then(|_| env("TRS_SNAPSHOT_DUMP").filter(|p| !p.is_empty())).map(|_| trs_client::entities::source_snapshot());
     // L3 part E (2026-12-11): the local player's `gravDir` (slot 0, `NativeWorld::my_player`) from the snapshot dump, when there is
     // one; 1 otherwise. Not 1: the world is drawn in the flipped view (vanilla's FlipVertically, Main.cs 63364).
-    let local_grav_dir: f32 = env("TRS_SNAPSHOT_DUMP")
-        .filter(|p| !p.is_empty())
-        .and_then(|_| trs_client::entities::source_snapshot().players.iter().find(|p| p.index == 0).map(|p| p.grav_dir))
-        .unwrap_or(1.0);
     // Plan 69, 7g6 s4: the sim's light list (snapshot version 36) from the same dump.
     let mut entity_lights = trs_client::lights::EntityLights::from_env();
-    let lights_held = entity_lights.as_ref().and_then(|_| env("TRS_SNAPSHOT_DUMP").filter(|p| !p.is_empty())).map(|_| trs_client::entities::source_snapshot());
     let proj_rows = projs.as_ref().is_some_and(|p| p.has_rows());
     let entities: Vec<_> = entities.into_iter().filter(|e| !(npc_rows && e.kind == Kind::Npc) && !(proj_rows && e.kind == Kind::Projectile)).collect();
     let entity_alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
@@ -208,6 +207,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut audio_last = Instant::now();
     // Input layer (plan 71, 9f1): off unless `TRS_INPUT=1`; the keyboard handler below stays the default path.
     let mut input = trs_client::input_harness::InputHarness::from_env();
+    // Plan 72, 10a.1: the host link (TRS_HOST_PORT / TRS_HOST_CMD); none when neither is set, and the frame is as before.
+    let mut sim = frame::host_link_from_env()?.map(SimLink::new);
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -263,6 +264,28 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if let Some(s) = &mut script {
             s.step(&mut platform, t);
         }
+        // The sim tick request (plan 72, 10a.1): one host tick per frame, before the UI and the world update, as Main.DoUpdate.
+        if let Some(s) = &mut sim {
+            if let Err(e) = s.tick() {
+                return Err(format!("host link: {e}").into());
+            }
+        }
+        // The held snapshot of this frame: the linked host's latest tick, else the dump named by TRS_SNAPSHOT_DUMP.
+        let linked = sim.is_some();
+        let snap_now: Option<&Snapshot> = match &sim {
+            Some(s) => s.snapshot(),
+            None => dump_held.as_ref(),
+        };
+        let local_grav_dir: f32 = snap_now.and_then(|s| s.players.iter().find(|p| p.index == 0)).map(|p| p.grav_dir).unwrap_or(1.0);
+        // Linked: the NPC and projectile layers take this tick's rows (their visual clocks restart at the feed).
+        if let Some(snap) = snap_now.filter(|_| linked) {
+            if let Some(n) = &mut npcs {
+                n.feed_snapshot(snap);
+            }
+            if let Some(p) = &mut projs {
+                p.feed_snapshot(snap);
+            }
+        }
 
         content.pump(&mut renderer);
         let (dw, dh) = platform.drawable_size();
@@ -289,7 +312,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 p.advance(elapsed);
             }
             if let Some(b) = &mut bg {
-                if let Some(snap) = &bg_held {
+                if let Some(snap) = snap_now {
                     b.feed_snapshot(snap, 0);
                 }
                 b.advance(v, (dw, dh), elapsed);
@@ -304,7 +327,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             // The player layer (plan 69, 7e2): the draw sets of the held snapshot's players. The draw position and the shadow
             // are the caller's (stand-in: the camera transform is not wired yet); the layers draw nothing until 7e3.
-            if let (Some(pl), Some(snap)) = (&mut players, &players_held) {
+            if let (Some(pl), Some(snap)) = (&mut players, snap_now) {
                 pl.tick_snapshot(snap, DrawArgs::default());
             }
             if let Some(n) = &mut npcs {
@@ -317,12 +340,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     None => n.note_unwired(npcs::unwired_without_effects(&pending)),
                 }
             }
-            if let (Some(el), Some(snap), Some(engine)) = (&mut entity_lights, &lights_held, v.lighting.as_mut()) {
+            if let (Some(el), Some(snap), Some(engine)) = (&mut entity_lights, snap_now, v.lighting.as_mut()) {
                 el.advance(snap, engine);
             }
             // The client-kept smoothed mushroom value (plan 69, L3 part 3), from the local player's centre (Player.Center:
             // the position plus half the body, 10 x 21 px), once per drawn frame, before the light and the sky colours read it.
-            if let Some(snap) = &bg_held {
+            if let Some(snap) = snap_now {
                 if let Some(row) = snap.entities.iter().find(|e| e.kind == terraria_rs::sim::snapshot::SNAP_PLAYER && e.index == 0) {
                     v.advance_mushroom([row.x + 10.0, row.y + 21.0]);
                 }
@@ -358,7 +381,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             }
             // The player body (plan 69, 7e3 part 3, TRS_PLAYERS=1): the body quads of the held snapshot's players, after the NPCs.
-            if let (Some(pl), Some(snap)) = (&mut players, &players_held) {
+            if let (Some(pl), Some(snap)) = (&mut players, snap_now) {
                 pl.prepare_dyes(&mut content, &mut renderer);
                 pl.prepare_body(&mut content, &renderer, &|id| renderer.texture_size(id));
                 let (cam, _, _) = Effects::screen(v, (dw, dh));
@@ -385,7 +408,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // Plan 69, 7g3 g item 5 (`TRS_DYES=1`): the dust dyes take the player layer's dye images and its last dyed quad.
                 let dust_ctx = players.as_ref().and_then(|pl| {
                     let (on, images) = pl.dye_state();
-                    on.then(|| trs_client::effects::DustDyeCtx { time: players_held.as_ref().map_or(0.0, |s| s.world.global_time_wrapped_hourly), residue: pl.dye_residue, images })
+                    on.then(|| trs_client::effects::DustDyeCtx { time: snap_now.map_or(0.0, |s| s.world.global_time_wrapped_hourly), residue: pl.dye_residue, images })
                 });
                 fx.front(v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), dust_ctx.as_ref(), &mut sprites);
                 let pose = |kind, index| npcs.as_ref().and_then(|n| n.pose(kind, index, entity_alpha));
@@ -399,7 +422,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             test_scene(&mut sprites, dw as f32, dh as f32, t.as_secs_f32());
         }
         if env_flag("TRS_ENTITIES", false) {
-            trs_client::entities::stand_ins(&entities, entity_alpha, &mut sprites);
+            if linked {
+                // Linked (10a.1): this tick's rows, filtered as the start-up list is (a layer's rows replace the stand-ins of its kind).
+                let npc_now = npcs.as_ref().is_some_and(|n| n.has_rows());
+                let proj_now = projs.as_ref().is_some_and(|p| p.has_rows());
+                let rows: Vec<EntityView> = snap_now
+                    .map(views_of)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter(|e| !(npc_now && e.kind == Kind::Npc) && !(proj_now && e.kind == Kind::Projectile))
+                    .collect();
+                trs_client::entities::stand_ins(&rows, entity_alpha, &mut sprites);
+            } else {
+                trs_client::entities::stand_ins(&entities, entity_alpha, &mut sprites);
+            }
         }
         if let Some(n) = &mut npcs {
             let boxes = n.stand_in_views();
@@ -493,6 +529,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     }
     if let Some(p) = &projs {
         eprintln!("[client] {}", p.report());
+    }
+    if let Some(s) = &sim {
+        eprintln!("[client] {}", s.report());
     }
     if world_frames > 0 {
         eprintln!(

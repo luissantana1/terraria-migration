@@ -333,6 +333,19 @@ impl Npcs {
         self
     }
 
+    /// Plan 72, 10a.1: the linked client's per-tick feed. Replaces the snapshot's inputs (the NPC rows, the trails, the
+    /// clocks, the emote inputs) with `snap`'s and keeps the layer's textures and state. The clock is now the sim's, so the
+    /// layer's own step count restarts at the feed.
+    pub fn feed_snapshot(&mut self, snap: &terraria_rs::sim::snapshot::Snapshot) {
+        self.rows = snap.entities.iter().filter(|r| r.kind == SNAP_NPC).map(Row::of).collect();
+        self.trail_rows = snap.trail_rows.clone();
+        self.trail_points = snap.trail_points.clone();
+        self.clock = snap.has_clocks.then(|| (snap.world.time_for_visual_effects, snap.world.global_time_wrapped_hourly));
+        self.snap_world = Some(snap.world);
+        self.snap_rows = snap.entities.clone();
+        self.ticks = 0;
+    }
+
     pub fn new(rows: Vec<Row>) -> Self {
         Self {
             rows,

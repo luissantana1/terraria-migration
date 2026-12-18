@@ -22,6 +22,8 @@ use terraria_rs::sim::snapshot::{decode_dump, Snapshot, SNAP_VERSION};
 pub const ENV_HOST_CMD: &str = "TRS_HOST_CMD";
 /// The loopback port the host listens on (also set on the child).
 pub const ENV_HOST_PORT: &str = "TRS_HOST_PORT";
+/// The down-frame header before the dump: the host's sim tick, u64 little-endian (added at 10a.1; the dump is unchanged).
+pub const TICK_HEADER_BYTES: usize = 8;
 /// The up-frame payload: `PlayerLocalInput` is 80 bytes.
 pub const UP_PAYLOAD_BYTES: usize = 80;
 /// Upper bound on one frame (a snapshot dump is well under this).
@@ -38,6 +40,8 @@ const FORBIDDEN_PATHS: [&str; 2] = ["ref-sandbox-1", ".local/share/Terraria"];
 
 /// One decoded down-frame.
 pub struct SnapshotFrame {
+    /// The host's sim tick at this snapshot (the down-frame header; `Main.GameUpdateCount` at the tick's start).
+    pub tick: u64,
     /// The snapshot version from the dump header (must be [`SNAP_VERSION`]).
     pub version: u32,
     /// Active entity rows (players, NPCs, projectiles, items).
@@ -125,16 +129,22 @@ pub fn decode_up(b: &[u8]) -> Result<PlayerLocalInput, String> {
     })
 }
 
-/// Decodes one down-frame payload (a snapshot dump). Rejects any version other than [`SNAP_VERSION`].
+/// Decodes one down-frame payload: the 8-byte tick header, then a snapshot dump. Rejects any version other than
+/// [`SNAP_VERSION`].
 pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
-    let head = payload.get(8..12).ok_or("snapshot frame shorter than its header")?;
-    let version = u32::from_le_bytes([head[0], head[1], head[2], head[3]]);
+    let (head, dump) = payload.split_at_checked(TICK_HEADER_BYTES).ok_or("snapshot frame shorter than its tick header")?;
+    let tick = u64::from_le_bytes(head.try_into().map_err(|_| "tick header")?);
+    let version_bytes = dump.get(8..12).ok_or("snapshot frame shorter than its header")?;
+    let version = u32::from_le_bytes([version_bytes[0], version_bytes[1], version_bytes[2], version_bytes[3]]);
     if version != SNAP_VERSION {
         return Err(format!("snapshot version {version}, this build reads {SNAP_VERSION}"));
     }
-    let snapshot = decode_dump(payload)?;
+    let mut snapshot = decode_dump(dump)?;
+    // The dump's own `WorldSnap.tick` reads 0 in every v59 snapshot (10a.0 live test). The transport's header is the tick:
+    // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
+    snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { version, rows, snapshot })
+    Ok(SnapshotFrame { tick, version, rows, snapshot })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -378,24 +388,44 @@ mod tests {
         assert!(decode_up(&payload[..79]).is_err());
     }
 
+    /// An empty v59 dump with the given version field.
+    fn empty_dump(version: u32) -> Vec<u8> {
+        let mut dump = vec![0u8; 16 + std::mem::size_of::<WorldSnap>()];
+        dump[..8].copy_from_slice(DUMP_MAGIC);
+        dump[8..12].copy_from_slice(&version.to_le_bytes());
+        dump
+    }
+
+    /// A down-frame payload: the tick header, then the dump.
+    fn down_payload(tick: u64, dump: &[u8]) -> Vec<u8> {
+        let mut p = tick.to_le_bytes().to_vec();
+        p.extend_from_slice(dump);
+        p
+    }
+
     #[test]
     fn down_frame_rejects_short_and_old_versions() {
         assert!(decode_down(&[0u8; 4]).is_err());
-        let mut dump = vec![0u8; 16 + std::mem::size_of::<WorldSnap>()];
-        dump[..8].copy_from_slice(DUMP_MAGIC);
-        dump[8..12].copy_from_slice(&4u32.to_le_bytes());
-        let err = decode_down(&dump).err().unwrap();
+        assert!(decode_down(&[0u8; 8]).is_err());
+        let err = decode_down(&down_payload(5, &empty_dump(4))).err().unwrap();
         assert!(err.contains("snapshot version 4"));
     }
 
     #[test]
-    fn down_frame_decodes_an_empty_v59_dump() {
-        let mut dump = vec![0u8; 16 + std::mem::size_of::<WorldSnap>()];
-        dump[..8].copy_from_slice(DUMP_MAGIC);
-        dump[8..12].copy_from_slice(&SNAP_VERSION.to_le_bytes());
-        let frame = decode_down(&dump).unwrap();
+    fn down_frame_decodes_an_empty_v59_dump_with_its_tick() {
+        let frame = decode_down(&down_payload(0x0123_4567_89ab_cdef, &empty_dump(SNAP_VERSION))).unwrap();
+        assert_eq!(frame.tick, 0x0123_4567_89ab_cdef);
         assert_eq!(frame.version, SNAP_VERSION);
         assert_eq!(frame.rows, 0);
+    }
+
+    #[test]
+    fn down_frame_tick_header_is_eight_little_endian_bytes_before_the_dump() {
+        let dump = empty_dump(SNAP_VERSION);
+        let payload = down_payload(7, &dump);
+        assert_eq!(payload.len(), TICK_HEADER_BYTES + dump.len());
+        assert_eq!(&payload[..8], &7u64.to_le_bytes());
+        assert_eq!(&payload[8..], &dump[..]);
     }
 
     #[test]

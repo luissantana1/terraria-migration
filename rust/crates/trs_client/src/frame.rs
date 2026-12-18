@@ -1,0 +1,198 @@
+//! Plan 72, 10a.1: the frame orchestration of the native client. Per frame (`main.rs`): events, the input tick (the existing
+//! harness), the sim tick request over the host link (when one is configured), the UI and world update, draw, present.
+//! The order follows vanilla's `Main.DoUpdate` (the sim tick, then the UI) and `Main.DoDraw`.
+//!
+//! The link is configured by the environment, as before: `TRS_HOST_PORT` (the port) and/or `TRS_HOST_CMD` (the host
+//! command on a scratch copy, see [`crate::host_link`]). With neither set there is no link and no tick request: the
+//! frame is the same as before 10a.1, and the entity layers read `TRS_SNAPSHOT_DUMP` as they did.
+//!
+//! The up-frame sent each tick is the no-op [`PlayerLocalInput::default`]: the host does not apply the channel yet
+//! (10a.11 wires it, with the user's OK on the input bits and command kinds).
+
+use std::time::{Duration, Instant};
+
+use terraria_rs::player::PlayerLocalInput;
+use terraria_rs::sim::snapshot::Snapshot;
+
+use crate::host_link::{HostLink, SnapshotFrame, ENV_HOST_CMD, ENV_HOST_PORT};
+
+/// The port used when only `TRS_HOST_CMD` is set (the same default as the `host_loop` example).
+pub const DEFAULT_HOST_PORT: u16 = 27015;
+
+/// What the sim tick request of a frame returned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TickInfo {
+    /// The host's sim tick (the down-frame header).
+    pub tick: u64,
+    /// Active entity rows in the snapshot.
+    pub rows: usize,
+}
+
+/// A source of sim ticks: the headless host over the transport ([`HostLink`]), or a fake in the tests.
+pub trait TickSource {
+    /// One tick: sends `input` up and returns the snapshot of the tick that ended.
+    fn step(&mut self, input: &PlayerLocalInput) -> Result<SnapshotFrame, String>;
+}
+
+impl TickSource for HostLink {
+    fn step(&mut self, input: &PlayerLocalInput) -> Result<SnapshotFrame, String> {
+        HostLink::step(self, input)
+    }
+}
+
+/// The linked sim of the frame: one tick request per frame, and the latest snapshot for the entity layers.
+pub struct SimLink<S: TickSource> {
+    source: S,
+    input: PlayerLocalInput,
+    latest: Option<SnapshotFrame>,
+    /// Tick requests made so far.
+    pub requests: u64,
+    step_sum: Duration,
+    step_max: Duration,
+}
+
+impl<S: TickSource> SimLink<S> {
+    pub fn new(source: S) -> Self {
+        Self { source, input: PlayerLocalInput::default(), latest: None, requests: 0, step_sum: Duration::ZERO, step_max: Duration::ZERO }
+    }
+
+    /// The sim tick request of one frame. On success the new snapshot replaces the latest one; on error the latest one
+    /// is kept and the error is returned (the caller ends the client: the host has exited or the link is broken).
+    pub fn tick(&mut self) -> Result<TickInfo, String> {
+        let t = Instant::now();
+        let frame = self.source.step(&self.input)?;
+        let dt = t.elapsed();
+        self.step_sum += dt;
+        self.step_max = self.step_max.max(dt);
+        self.requests += 1;
+        let info = TickInfo { tick: frame.tick, rows: frame.rows };
+        self.latest = Some(frame);
+        Ok(info)
+    }
+
+    /// The snapshot of the latest tick, `None` before the first one.
+    pub fn snapshot(&self) -> Option<&Snapshot> {
+        self.latest.as_ref().map(|f| &f.snapshot)
+    }
+
+    /// The host's tick of the latest snapshot.
+    pub fn latest_tick(&self) -> Option<u64> {
+        self.latest.as_ref().map(|f| f.tick)
+    }
+
+    /// The end-of-run line: the request count and the client's wait per request (mean and worst).
+    pub fn report(&self) -> String {
+        let n = self.requests.max(1) as f64;
+        format!(
+            "host link: {} ticks requested, the request (send, wait for the host's tick, read) mean {:.2} ms, worst {:.2} ms",
+            self.requests,
+            self.step_sum.as_secs_f64() * 1000.0 / n,
+            self.step_max.as_secs_f64() * 1000.0
+        )
+    }
+
+    /// The source, for the caller that owns the host (its process is stopped by the link's drop).
+    pub fn into_source(self) -> S {
+        self.source
+    }
+}
+
+/// The port the environment asks for: `None` when neither `TRS_HOST_PORT` nor `TRS_HOST_CMD` is set, else the port
+/// (`TRS_HOST_PORT`, or the default when only the command is given). A `TRS_HOST_PORT` that is not a port is an error.
+pub fn port_from_env(port: Option<&str>, cmd: Option<&str>) -> Result<Option<u16>, String> {
+    match (port.filter(|s| !s.is_empty()), cmd.filter(|s| !s.is_empty())) {
+        (None, None) => Ok(None),
+        (Some(p), _) => p.parse::<u16>().map(Some).map_err(|_| format!("{ENV_HOST_PORT} is not a port: {p}")),
+        (None, Some(_)) => Ok(Some(DEFAULT_HOST_PORT)),
+    }
+}
+
+/// The host link the environment configures: starts the host (`TRS_HOST_CMD`) on the port and connects. `Ok(None)` when no
+/// link is configured. A configured link that fails to start is an error (the run was asked to be linked).
+pub fn host_link_from_env() -> Result<Option<HostLink>, String> {
+    let port = std::env::var(ENV_HOST_PORT).ok();
+    let cmd = std::env::var(ENV_HOST_CMD).ok();
+    match port_from_env(port.as_deref(), cmd.as_deref())? {
+        None => Ok(None),
+        Some(p) => HostLink::spawn(p).map(Some),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use terraria_rs::sim::snapshot::SNAP_VERSION;
+
+    /// A fake host: counts its own ticks from 1, records every input it was sent, and fails on request.
+    #[derive(Default)]
+    struct FakeHost {
+        tick: u64,
+        inputs: Vec<PlayerLocalInput>,
+        fail_at: Option<u64>,
+    }
+
+    impl TickSource for FakeHost {
+        fn step(&mut self, input: &PlayerLocalInput) -> Result<SnapshotFrame, String> {
+            self.inputs.push(*input);
+            if self.fail_at == Some(self.inputs.len() as u64) {
+                return Err("host exited (code 3) after 1 snapshots".into());
+            }
+            self.tick += 1;
+            Ok(SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default() })
+        }
+    }
+
+    #[test]
+    fn one_tick_per_frame_and_the_latest_snapshot_is_kept() {
+        let mut link = SimLink::new(FakeHost::default());
+        assert!(link.snapshot().is_none());
+        for k in 1..=5u64 {
+            let info = link.tick().unwrap();
+            assert_eq!(info.tick, k);
+            assert_eq!(info.rows, 2);
+            assert_eq!(link.latest_tick(), Some(k));
+            assert!(link.snapshot().is_some());
+        }
+        assert_eq!(link.requests, 5);
+    }
+
+    #[test]
+    fn every_request_sends_the_no_op_input() {
+        let mut link = SimLink::new(FakeHost::default());
+        for _ in 0..3 {
+            link.tick().unwrap();
+        }
+        let host = link.into_source();
+        assert_eq!(host.inputs.len(), 3);
+        assert!(host.inputs.iter().all(|i| *i == PlayerLocalInput::default()));
+    }
+
+    #[test]
+    fn a_failed_tick_keeps_the_last_snapshot_and_returns_the_error() {
+        let mut link = SimLink::new(FakeHost { fail_at: Some(3), ..FakeHost::default() });
+        link.tick().unwrap();
+        link.tick().unwrap();
+        let err = link.tick().unwrap_err();
+        assert!(err.contains("host exited"));
+        assert_eq!(link.latest_tick(), Some(2));
+        assert_eq!(link.requests, 2);
+    }
+
+    #[test]
+    fn report_names_the_request_count() {
+        let mut link = SimLink::new(FakeHost::default());
+        link.tick().unwrap();
+        assert!(link.report().starts_with("host link: 1 ticks requested"));
+    }
+
+    #[test]
+    fn port_selection_follows_the_environment() {
+        assert_eq!(port_from_env(None, None), Ok(None));
+        assert_eq!(port_from_env(Some(""), Some("")), Ok(None));
+        assert_eq!(port_from_env(None, Some("/x/TerrariaServer.bin")), Ok(Some(DEFAULT_HOST_PORT)));
+        assert_eq!(port_from_env(Some("27101"), None), Ok(Some(27101)));
+        assert_eq!(port_from_env(Some("27101"), Some("/x")), Ok(Some(27101)));
+        assert!(port_from_env(Some("not-a-port"), None).is_err());
+        assert!(port_from_env(Some("70000"), None).is_err());
+    }
+}
