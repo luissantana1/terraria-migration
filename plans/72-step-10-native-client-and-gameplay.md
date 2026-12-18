@@ -2207,3 +2207,87 @@ tool), not by hand; left as is.
 3. `InReforgeMenu` and `InGuideCraftMenu` (the reforge and guide menu states): caller values until 10a.11, or client-kept (new values, ask).
 4. Vanilla recorder run for the crafting (20000+, 20030, 20031) and reforge (304) compares, on the user's quiet machine.
 5. The stale sound cites in `sound_effects.rs`'s test: approve a regeneration of the test's cites from the generator (its tool).
+
+## Host as single-player (linked) status
+
+Build agent (Haiku), 2026-12-18. User decision "As single-player": with `TRS_HOST_PORT` set, the headless host runs as vanilla
+single-player (`Main.netMode` 0, the local player in slot 0 as `Main.myPlayer`). **Result: STOPPED, not built.** The switch is
+not a small change: it reaches client-only content that the headless server never loads. No code is committed for it. The tree
+is at HEAD (the server build was rebuilt from HEAD). This is a MAJOR change for the host's mode while linked; it is not in 10a.6.
+
+**1. What the dedicated server does (pristine source) and what single-player changes**
+- Start: `Main.dedServ = true` (Main.cs 5339), `Initialize()` sets `netMode = 2` (Main.cs 6596). `Netplay.InitializeServer` sets
+  `myPlayer = 255` and `netMode = 2` (Netplay.cs 250, 254). Local player: none. `SyntheticPlayer` (slot 0) exists only in the
+  oracle, and `Oracle.Init` returns before it when `ORACLE_HASH` is unset, so a linked host without the oracle has no player.
+- Loop: `Main.DedServ` calls `Update` only when `Netplay.HasFullyConnectedClients || Oracle.ForceUpdate()`; `ForceUpdate` is true
+  with `TRS_HOST_PORT` (Oracle.cs 76). With `dedServ` true, the draw path and the `!dedServ` blocks of `DoUpdate` are skipped.
+- Single-player differences that matter: `Main.netMode` 0 with `dedServ` still true. `NetMessage.SendData` returns at once for
+  netMode 0 (NetMessage.cs 83). World load, DedServ loop and the sandbox save path are the same. The save directory is the slot
+  sandbox (`-savedirectory`, tools/run-oracle-server.sh), so the real saves stay untouched.
+- Autosave: `DoUpdate_AutoSave` (Main.cs 19953) saves when `autoSave || netMode == 2`; default `autoSave` is true, so the world
+  save is the same. Player files (`WorldGen.saveToonWhilePlaying`, Main.cs 19950) are netMode 1 only; `Player.SavePlayer` in
+  Netplay.cs 559 is the exit path and was not checked.
+- Counts of netMode branches in pristine: `== 2` 510, `== 1` 407, `== 0` 71, `!= 0` 74, `!= 2` 175, `!= 1` 617. The switch
+  flips the `== 2` / `!= 2` / `== 0` / `!= 0` ones.
+
+**2. Gameplay-change risks if netMode becomes 0 in the headless host (each one is a difference from the dedicated run)**
+- **Ownership:** `WorldItem.cs` 139: item reservation = `myPlayer` (0) instead of 255. `NPC.cs` 82264 (`netMode == 0 && owner ==
+  myPlayer`), `Projectile.cs` 10871 (`netMode == 0 || Owner == myPlayer`): owner-only code runs for slot 0. This is the intended
+  single-player behaviour, but it changes NPC, projectile and item results.
+- **Enemy spawning:** the local player is near the world, so spawns happen (the oracle notes that the dedicated run without
+  players has no player-driven spawns). Every world result after the switch differs from the old oracle baselines.
+- **Time, weather, events:** `UpdateTime` and `UpdateWeather` branch on `== 2` (Main.cs 66345-66622, 60305-60336); `UpdateInvasion`
+  (65783), `SkipToTime` (66699), `StartSlimeRain` / `StopSlimeRain` (66270, 66306: `SkyManager.Activate` for netMode 0). Their
+  netMode 2 branches (server sync) are skipped; the local branches run.
+- **Chat and commands:** `DoUpdate_HandleChat` (Main.cs 18561) processes messages locally for netMode 0 (`ChatManager.Commands`).
+- **Crafting and achievements:** `CraftingRequests.cs` 106 (netMode 0 crafts from the local list), `AchievementsHelper.cs` 202.
+- **Client-only objects (the blocker, below):** `DoUpdate` and `Main` run client code under `netMode != 2`, and the headless server
+  never builds it: `Main.ChromaPainter` (built in the client's load, Main.cs 10810), `TextureAssets` (cloud, star and other
+  textures; the content is loaded only with a graphics device), and `Main.Achievements` (null on a dedicated server, census gap 5).
+
+**3. Experiments (slot 3, `runtime-slots/slot3`, `TRS_HOST_PORT` on, `HOTBAR_DRIVE=1`, host_loop 200 ticks, no `ORACLE_HASH`)**
+- The switch as built: `HostTransport.EnterSinglePlayer()` called from `SimHost.BeginTick` after `HostTransport.BeginTick()`:
+  `netMode = 0`, `myPlayer = 0`, slot 0 created as a character (life 200, mana 20, spawn position, the census values). The log line
+  printed (`[HOST] single-player: netMode 0, myPlayer 0, slot 0 active True`) and the tick-0 `[HOTBAR] tick 0 selected 0` line.
+- Crash 1, `Main.DoUpdate` NullReferenceException at IL 0xef2 on the first tick. Bisect: `netMode = 0` alone (no player) gives the
+  same crash, so the cause is netMode, not the player. Mono gives no line numbers (no `MONO_ENV_OPTIONS=--debug` effect; a portable
+  PDB did not help), so I read the IL instead: `MethodBody.GetILAsByteArray()` at 0xef2 is `ldsfld ChromaHotkeyPainter.ChromaPainter`
+  (token 04000477), then `callvirt Update`. Source: Main.cs 17479 `if (netMode != 2) ChromaPainter.Update();`; the field is set in
+  the client's load (Main.cs 10810). Null on the server.
+- Fix 1 (tried): `Main.ChromaPainter = new ChromaHotkeyPainter()` (unbound). Its `Update` returns at once while
+  `FocusHelper.IsSelectedApplication` is false (headless), so it is safe here.
+- Crash 2, after fix 1: `Cloud.UpdateClouds` (Main.cs 49360 / 17448 call sites; the method returns only for netMode 2, Cloud.cs 252)
+  calls `Cloud.addCloud`, which calls `Utils.Width(TextureAssets.Cloud[...])`: the texture asset is null, because the headless
+  server never loads textures. The next client-only path would be the next crash; I did not count them.
+- The attempt is saved as `/tmp/claude-1000/s/098085521772/scratchpad/single-player-attempt.patch` (60 lines, not committed); the
+  source was reverted to HEAD (`git checkout`), and `tools/build-server.sh` was rebuilt from HEAD (csc 0 errors).
+
+**4. Recorder check (plan 64 GAMEPLAY_TRACE, unlinked)**
+- Baseline (build before the attempt, build md5 `b3227456…`): `GAMEPLAY_TRACE=... PLAYER_CENSUS=1 ORACLE_SLOT=4 tools/run-oracle-server.sh
+  Kingdom_of_Hoodlums <out> 1500`: 1500 trace lines, exit 0, world check equal to the expected md5.
+- The attempt's unlinked build (md5 `3b76fd4f…`, same command): the trace and the oracle file are byte-identical to the baseline
+  (`cmp`). The attempt's code returns at once without `TRS_HOST_PORT`, so this is the expected result.
+- Not verified: a linked recorder run (the attempt crashes at tick 0), and a 7000-tick comparison against `reports/gameplay-port`
+  (the tree has moved on since; plan 64's own comparer needs the same build).
+
+**5. Kind 24 live test (10a.6 owed item) — NOT RE-RUN in single-player**
+- Blocked by the above. The live test on the current HEAD host (netMode 2, `myPlayer` 255) still declines every send (the
+  multiplayer verdict, as in the v60 status).
+- Side fact found on the way: the earlier `host_loop` example predated snapshot v60 and failed with `snapshot version 60, this build
+  reads 59`. `cargo build --release -p trs_client --example host_loop --offline` rebuilt it (3.4 s, no source change). Its link
+  fails until it is rebuilt after any snapshot bump.
+
+**6. Decisions needed (user)**
+1. The linked host needs client content (textures, the chroma painter, achievements) to run the single-player paths. Options:
+   (a) run the linked host from the draw build (`host/`, which loads content) under a virtual display (Xvfb) — a real graphics
+   path in the host, but it is no longer the headless build; (b) add a guard or a stub for each client-only path reached under
+   `netMode != 2` (open-ended: at least Cloud, ChromaPainter, achievements; more found by each crash, each a rewriter change in
+   generated code or a hand-written shim); (c) keep the dedicated mode (netMode 2) and let the local player be the client's own
+   state (the host reads the local player's input and writes the owner results, no netMode change).
+2. Recommendation: (c) for 10a.6 (no netMode change, the owner-only paths keep their census and the pure-state commands), then
+   decide (a) or (b) with step 13 (real multiplayer) in view. The brief's "small change" test fails for (a) and (b).
+3. Approve the gameplay-change list above before any netMode change (each row changes results against the dedicated baselines).
+
+**Gates.** No snapshot bump, no command kind, no generated-code change in this step. `tools/build-server.sh`: csc 0 errors (710
+warnings, HEAD). Logs: `/tmp/claude-1000/s/098085521772/scratchpad/live-hb1.txt` (version mismatch), `live-hb2.txt` and
+`live-probe1.txt` (crash 1), `live-fix1.txt` (crash 2), `base-trace.jsonl` / `new-trace.jsonl` (recorder check).
