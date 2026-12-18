@@ -14,9 +14,22 @@ tables. Cites in older plans are partly stale (section 9): every sub-step starts
   **Sub-step 10a.13 is dropped.** 10a.14 keeps the FNA references the host build needs.
 - **Q13 RNG:** keep vanilla's single `Main.rand` order wherever it can be reproduced; per-phase streams only as a named
   difference, decided by the user at 10b-2.
-- **Still open:** Q3-Q12, Q14, Q15 (asked one by one). Proposed to the user, not yet answered: every 10b sub-step that
-  moves a phase out of the managed host keeps the plan 64 gameplay recorder (`GAMEPLAY_TRACE`) working on the port side,
-  so the comparison with vanilla never goes blind.
+- **Q3:** `TRS_INPUT` default switches at 10a.11 only after the user's PLAYTEST_9 B and C pass.
+- **Q4:** `ClientAudio` stays a switch until the user's listening check at 10a.10 passes.
+- **Q5:** the managed host keeps writing `.wld`/`.plr` until 15b; 10a.12 reads natively only.
+- **Q6:** the reference is the pristine vanilla build plus the dump and recorder tools; scripts retarget to the native client.
+- **Q7:** the census 10b-1 runs right after 10a.0, before the rest of 10b; its live counts replace the "bound" rows.
+- **Q8:** QuickBuff and QuickMount native in 10b-8.
+- **Q9:** quick craft (kind 11 bit 27) and the reforge click native in 10b-11.
+- **Q10:** the paused smart-cursor switch resumes in 10b-5.
+- **Q11:** house banners drawn from an empty stand-in in 10a.5; real state in 10b-12; housing validity stays with step 15.
+- **Q12:** `SceneMetrics` inputs not in the snapshot go as a small side block over the transport; no bump (ask again if one is unavoidable).
+- **Q14:** 10a first, census alongside.
+- **Q15:** each sub-step re-greps its own cites at its start.
+- **Recorder (required):** every 10b sub-step that moves a phase out of the managed host keeps the plan 64 gameplay
+  recorder (`GAMEPLAY_TRACE`) working on the port side.
+- **Go:** build starts at 10a.0 with Haiku build agents, compile-only, one stop per sub-step (the user's go after each).
+  The sub-step list is section 5b (82 sub-steps).
 
 Rows from `PLATFORM_ARCHITECTURE.md` 573-574:
 
@@ -252,7 +265,7 @@ step 13), `NPC.AI` 21,728 (ported). `Projectile.Kill` 7,242 is held as 10b-9k: R
 **Build order:** 10a.0, 10a.1, then 10a.2-10a.12 by the dependency sketch in section 4, with 10b-1 right after 10a.0;
 10a.14 closes 10a. 10b runs after the census in this order: 10b-3, 10b-2, 10b-4, 10b-7, 10b-6, 10b-8, 10b-9, 10b-10,
 10b-11, 10b-12, 10b-5, the gate. Each 10b sub-step that moves a phase out of the managed host keeps the plan 64
-gameplay recorder working on the port side (proposed to the user, not yet answered).
+gameplay recorder working on the port side (required, user 2026-12-18).
 
 ## 6. Flags (each needs the user's OK before the sub-step that carries it)
 
