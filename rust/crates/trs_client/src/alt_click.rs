@@ -63,6 +63,13 @@ fn sell_or_trash(f: &AltFacts) -> Option<AltAction> {
     Some(AltAction::Sell)
 }
 
+/// The gamepad hint text of an action (`gamepadHintText.Value` = `Lang.misc[hint_misc_index]`, the loaded legacy `misc` table). An
+/// index past the table gives an empty text (the table is the English legacy set in practice). This is the text half of the
+/// `SlotHost::alternate_click_action` adapter (`trs_input`); the rest of that trait is still the caller's (10a.6 part 3).
+pub fn hint_text(action: AltAction, misc: &[String]) -> String {
+    misc.get(action.hint_misc_index()).cloned().unwrap_or_default()
+}
+
 /// The facts the table reads (one slot, one tick).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AltFacts {
@@ -255,6 +262,14 @@ mod tests {
     fn tile_entity_shift_action_wins_first() {
         let f = AltFacts { valid_use_tile_entity: true, tile_entity_shift: Some(AltAction::Unequip), chest_open: true, chest_can_place: true, ..held(true, false) };
         assert_eq!(alternate_click_action(0, &f), Some(AltAction::Unequip));
+    }
+
+    #[test]
+    fn hint_text_reads_the_misc_index() {
+        let misc: Vec<String> = (0..80).map(|i| format!("m{i}")).collect();
+        assert_eq!(hint_text(AltAction::Trash, &misc), "m74");
+        assert_eq!(hint_text(AltAction::Sell, &misc), "m75");
+        assert_eq!(hint_text(AltAction::Trash, &[]), "");
     }
 
     #[test]

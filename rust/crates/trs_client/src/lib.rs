@@ -5,6 +5,7 @@ pub mod alt_click;
 pub mod audio;
 pub mod audio_adapt;
 pub mod click_router;
+pub mod container_frame;
 pub mod background;
 pub mod content;
 pub mod effects;
