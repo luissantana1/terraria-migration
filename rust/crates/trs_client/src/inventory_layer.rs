@@ -296,6 +296,8 @@ pub struct InventoryGate {
     pub button_size: [i32; 2],
     /// `Main.UIScale` (the crafting window's layout root; caller).
     pub ui_scale: f32,
+    /// `reforgeItem` (the reforge slot's record, `reforge_frame::reforge_item`).
+    pub reforge_item: terraria_rs::item_record::ItemRecord,
     /// `guideItem.IsAir` (the craft click's gate; caller until the guide item is in the frame).
     pub guide_air: bool,
     /// `Player.Settings.CraftingGridControl == Classic` (caller: the setting is managed).
@@ -582,6 +584,50 @@ pub fn draw_inventory(
     out.mouse_interface |= rf.hovered;
     out.drawn.push(STEPS[15].0);
     out.reforge = Some(rf);
+    // The reforge text, the savings line and the item slot (Main.cs 42527-42528, 42559, 42564-42583). The savings and the price text
+    // come after the button here (vanilla draws them before it): the three do not overlap, so the pixels are the same.
+    if g.reforge.in_menu && !rf.close_menu {
+        if let Some(c) = cr {
+            let mt = g.mouse_text_colour;
+            let label = trs_ui::reforge_panel::reforge_label(c.inter, rf.has_item);
+            if rf.has_item {
+                let bank = cont.map(|k| k.section.bank_coins).unwrap_or([0; 4]);
+                let savings_label = c.inter.get(66).map(String::as_str).unwrap_or("");
+                trs_ui::inworld::savings_panel(batch, assets, fonts, savings_label, 180.0, 258.0, bank, true, mt, 255, [0; 3], &mut state.coin)?;
+                let price_text = trs_ui::reforge_panel::reforge_savings_text(c.inter, rf.savings, mt);
+                let label_w = measure(fonts, FontId::MouseText, &label.encode_utf16().collect::<Vec<u16>>())[0];
+                let units: Vec<u16> = price_text.encode_utf16().collect();
+                let _ = trs_ui::textdraw::draw_with_shadow(batch, fonts, FontId::MouseText, &units, [100.0 + label_w, 270.0], [255; 4], 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 2.0, text).map_err(ui)?;
+            }
+            let units: Vec<u16> = label.encode_utf16().collect();
+            let _ = trs_ui::textdraw::draw_with_shadow(batch, fonts, FontId::MouseText, &units, [100.0, 270.0], [mt; 4], 0.0, [0.0, 0.0], [1.0, 1.0], -1.0, 2.0, text).map_err(ui)?;
+            // `mouseX` in the slot's box (the scaled back texture), with the interface not ignored: the handle owes the click (10a.7).
+            let back = assets.get("Images/Inventory_Back");
+            let scale = 0.85_f32;
+            let (mx, my) = (g.mouse[0], g.mouse[1]);
+            let inside = mx >= 50 && (mx as f32) <= 50.0 + back.size[0] as f32 * scale && my >= 270 && (my as f32) <= 270.0 + back.size[1] as f32 * scale && !g.ignore_mouse_interface;
+            if inside {
+                out.craft_hide = true;
+                out.mouse_interface = true;
+            }
+            let d = trs_ui::slot::SlotDraw {
+                item: g.reforge_item,
+                color: [0; 4],
+                context: 5,
+                slot: 0,
+                position: [50.0, 270.0],
+                light: [0; 4],
+                scale,
+                count: -1,
+                animated: false,
+                pulse: 0,
+                glow: Default::default(),
+                link_point_id: -1,
+            };
+            trs_ui::slot::draw_reforge_slot(batch, assets, fonts, f, &d, &trs_ui::coin::CoinDrawState::default(), text)?;
+            out.drawn.push(STEPS[15].0);
+        }
+    }
 
     // The crafting section (Main.DrawInventory 42594-42635): with the crafting window visible, `NewCraftingUI.DrawUI` draws; else the
     // pip list (`CraftingUI.DrawRecipesList`) and the pip toggles, in the `else if` that the banner window also sits in (`pips_gate`).
@@ -1080,6 +1126,7 @@ mod tests {
             time_hourly: 0.0,
             button_size: [0, 0],
             ui_scale: 1.0,
+            reforge_item: Default::default(),
             guide_air: true,
             classic_grid_control: false,
             shift_in_use: false,

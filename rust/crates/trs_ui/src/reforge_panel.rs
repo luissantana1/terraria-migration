@@ -152,6 +152,39 @@ pub struct ReforgeOut {
     pub link_point: Option<LinkPointOut>,
 }
 
+/// The coin colours (`Colors.CoinPlatinum`, `CoinGold`, `CoinSilver`, `CoinCopper`, ID/Colors.cs 31-37), platinum first.
+pub const COIN_COLOURS: [[u8; 3]; 4] = [[220, 220, 198], [224, 201, 92], [181, 192, 193], [246, 138, 96]];
+
+/// `Colors.AlphaDarken(c).Hex3()` (Colors.cs 122-125, Utils.cs 2121-2124): each channel times `mouseTextColor / 255` (truncated to a
+/// byte, the XNA `Color * float` conversion), then the lowercase six-digit hex.
+pub fn alpha_darken_hex3(c: [u8; 3], mouse_text: u8) -> String {
+    let scale = mouse_text as f32 / 255.0;
+    let ch = |v: u8| ((v as f32) * scale) as u8;
+    format!("{:02x}{:02x}{:02x}", ch(c[0]), ch(c[1]), ch(c[2]))
+}
+
+/// The reforge label (Main.cs 42447 and 42560): `Lang.inter[46] + ": "` with an item, `Lang.inter[20]` without one.
+pub fn reforge_label(inter: &[String], has_item: bool) -> String {
+    if has_item {
+        format!("{}: ", inter[46])
+    } else {
+        inter[20].clone()
+    }
+}
+
+/// The price's coloured text (Main.cs 42512-42525, `text2`): each nonzero coin as `[c/<hex>:<n> <name>] ` with the coin colour
+/// alpha-darkened by `mouseTextColor` (names `Lang.inter[15]` to `[18]`, platinum to copper).
+pub fn reforge_savings_text(inter: &[String], coins: ReforgeCoins, mouse_text: u8) -> String {
+    let parts = [(coins.platinum, 0usize, 15usize), (coins.gold, 1, 16), (coins.silver, 2, 17), (coins.copper, 3, 18)];
+    let mut text = String::new();
+    for (n, colour, name) in parts {
+        if n > 0 {
+            text.push_str(&format!("[c/{}:{} {}] ", alpha_darken_hex3(COIN_COLOURS[colour], mouse_text), n, inter[name]));
+        }
+    }
+    text
+}
+
 /// The mouse hover box of the button (`num63`, Main.cs 42529-42530): strict on all sides, 15 pixels from the centre.
 fn button_hit(mouse: [i32; 2], centre: [i32; 2], ignore: bool) -> bool {
     !ignore && mouse[0] > centre[0] - HOVER_HALF && mouse[0] < centre[0] + HOVER_HALF && mouse[1] > centre[1] - HOVER_HALF && mouse[1] < centre[1] + HOVER_HALF
@@ -221,6 +254,45 @@ pub fn reforge_panel(batch: &mut UiBatch, assets: &Assets, state: &mut ReforgeSt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn inter_for_tests() -> Vec<String> {
+        let mut v: Vec<String> = (0..60).map(|i| format!("i{i}")).collect();
+        v[15] = "Platinum".into();
+        v[16] = "Gold".into();
+        v[17] = "Silver".into();
+        v[18] = "Copper".into();
+        v[20] = "Place an item".into();
+        v[46] = "Reforge".into();
+        v
+    }
+
+    #[test]
+    fn the_hex_darkens_each_coin_colour_by_the_mouse_text_value() {
+        // 255: the colour is unchanged (220 = dc, 198 = c6).
+        assert_eq!(alpha_darken_hex3(COIN_COLOURS[0], 255), "dcdcc6");
+        // 128: 128 / 255 = 0.50196; 220 -> 110 (6e), 198 -> 99 (63), truncated.
+        assert_eq!(alpha_darken_hex3(COIN_COLOURS[0], 128), "6e6e63");
+        // 0: black.
+        assert_eq!(alpha_darken_hex3(COIN_COLOURS[3], 0), "000000");
+    }
+
+    #[test]
+    fn the_label_is_the_reforge_text_with_an_item_and_the_hint_without() {
+        let inter = inter_for_tests();
+        assert_eq!(reforge_label(&inter, true), "Reforge: ");
+        assert_eq!(reforge_label(&inter, false), "Place an item");
+    }
+
+    #[test]
+    fn the_price_text_lists_only_the_nonzero_coins_in_order() {
+        let inter = inter_for_tests();
+        // Gold 1, silver 2, copper 3 at full brightness: e0c95c (gold), b5c0c1 (silver), f68a60 (copper).
+        let coins = ReforgeCoins { platinum: 0, gold: 1, silver: 2, copper: 3 };
+        assert_eq!(reforge_savings_text(&inter, coins, 255), "[c/e0c95c:1 Gold] [c/b5c0c1:2 Silver] [c/f68a60:3 Copper] ");
+        // Platinum only, at 0 brightness.
+        let plat = ReforgeCoins { platinum: 5, gold: 0, silver: 0, copper: 0 };
+        assert_eq!(reforge_savings_text(&inter, plat, 0), "[c/000000:5 Platinum] ");
+    }
 
     #[test]
     fn the_button_point_is_the_centre_plus_a_quarter_of_the_texture() {

@@ -737,6 +737,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let cont = chest_lang.as_ref().map(|lang| trs_client::inventory_layer::ContainerInputs { section: sec, lang, tile, stack_split: 1, mouse_right: hud_screen.mouse_right });
                             let gate = trs_client::inventory_layer::InventoryGate {
                                 ui_scale: hud_screen.ui_scale,
+                                reforge_item: trs_client::reforge_frame::reforge_item(&snap.ui),
                                 guide_air: true,
                                 classic_grid_control: false,
                                 shift_in_use: false,

@@ -453,6 +453,14 @@ pub fn draw_banner_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts,
     draw_slot_inner(batch, assets, fonts, f, d, coin, input, None, gold).map(|_| ())
 }
 
+/// `ItemSlot.Draw` for the reforge slot (context 5) and the guide slot (context 7), `Main.cs` 42564 and 42583: background 4 in
+/// `Main.inventoryBack`. The coin path keeps its named hook for them (a coin cannot sit in either slot: the placement rule refuses it).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_reforge_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput) -> Result<(), SlotDrawError> {
+    assert!(matches!(d.context, 5 | 7), "slot draw: context {} is not the reforge (5) or guide (7) slot", d.context);
+    draw_slot_inner(batch, assets, fonts, f, d, coin, input, None, false).map(|_| ())
+}
+
 /// `ItemSlot.Draw` for a slot of the pip list (context 22: the recipe icons and their ingredients, `CraftingUI.DrawRecipesList`
 /// 161-266). The background is `Images/Inventory_Back4` in `Main.inventoryBack` (the caller's colour; ItemSlot.cs 2244-2248). With
 /// `gold` (`DrawGoldBGForCraftingMaterial`, set for the focused recipe by the pip list, CraftingUI.cs 211) it is background 14 in
@@ -466,7 +474,7 @@ pub fn draw_pip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f:
 /// The body of `draw_inventory_slot_highlighted` and `draw_pip_slot` (`gold` only reaches context 22's background).
 #[allow(clippy::too_many_arguments)]
 fn draw_slot_inner(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &SlotFrame, d: &SlotDraw, coin: &CoinDrawState, input: &TextInput, highlight: Option<[u8; 4]>, gold: bool) -> Result<Option<LinkPointOut>, SlotDrawError> {
-    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 14 | 15 | 22 | 32 | 35 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0, 1, 2, 3, 4, 6, 14, 15, 22, 32, 35, 41, 42 or 43)", d.context);
+    assert!(matches!(d.context, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 14 | 15 | 22 | 32 | 35 | 41 | 42 | 43), "slot draw: context {} is not an inventory context (0-7, 14, 15, 22, 32, 35, 41, 42 or 43)", d.context);
     let color = if d.light == TRANSPARENT { WHITE } else { d.light };
     let it = &d.item;
     let air = it.type_ <= 0 || it.stack <= 0;
@@ -624,6 +632,10 @@ fn inventory_background(f: &SlotFrame, d: &SlotDraw, gold: bool) -> Result<(&'st
             return Ok(("Images/Inventory_Back14", mul([255, 255, 255, 255], num5)));
         }
         return Ok(if d.context == 35 { ("Images/Inventory_Back2", back) } else { ("Images/Inventory_Back4", back) });
+    }
+    // 2202-2203 (the switch): the reforge slot (5) and the guide slot (7) are background 4 in the inventory colour.
+    if matches!(d.context, 5 | 7) {
+        return Ok(("Images/Inventory_Back4", back));
     }
     // 2230 (the switch): the shop grid (15) is background 6 (8d5c-1). Its size is taken as 52 x 52 (the other backgrounds'), not checked.
     if d.context == 15 {
