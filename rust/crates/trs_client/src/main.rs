@@ -271,6 +271,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut chest_lang: Option<trs_ui::inworld::ChestLang> = None;
     // Plan 72, 10a.6 item 1: the banner window's strings (`GameUI.BannersTitle`, `GameUI.BannersWindow`).
     let mut banner_strings: Option<trs_client::banner_frame::BannerStrings> = None;
+    // Plan 72, 10a.7: the chat, NPC and sign dialog and death screen (client-kept values in `chat_frame::ChatFrame`).
+    let mut chat = trs_client::chat_frame::ChatFrame::new();
     layers.mark_wired("Vanilla: Resource Bars");
     layers.mark_wired("Vanilla: Cursor");
     layers.mark_wired("Vanilla: Hotbar");
@@ -281,6 +283,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Town NPC House Banners");
     layers.mark_wired("Vanilla: Inventory");
     layers.mark_wired("Vanilla: Interface Logic 2");
+    layers.mark_wired("Vanilla: Player Chat");
+    layers.mark_wired("Vanilla: NPC / Sign Dialog");
+    layers.mark_wired("Vanilla: Death Text");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -806,6 +811,75 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), bn.as_ref(), cr.as_ref(), hud_screen.ui_scale) {
                                 Ok(out) => trs_client::inventory_layer::route_outputs(&out, &gate, &sec.rows, &mut inv_route, &trs_client::route_live::RouteFrame::default()),
                                 Err(e) => eprintln!("[client] inventory: {e:?}"),
+                            }
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Player Chat" => {
+                    if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
+                        let text = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
+                        if let Err(e) = trs_client::chat_frame::draw_player_chat(&mut ui_batch, &fonts, ui_bridge.assets(), &mut chat, [hud_screen.width, hud_screen.height], text, hud_screen.mouse_left, hud_screen.mouse_left_release) {
+                            eprintln!("[client] player chat: {e:?}");
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Death Text" => {
+                    if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
+                        let (p, _) = match trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
+                            Some((p, r)) => (Some(p), Some(r)),
+                            None => (None, None),
+                        };
+                        let dead = p.as_ref().is_some_and(|p| p.dead != 0);
+                        let loc = loader.as_ref().and_then(|l| l.localization.as_ref());
+                        let inter38 = craft_inter.as_ref().and_then(|v| v.get(38)).cloned().unwrap_or_default();
+                        let texts = match (dead, loc) {
+                            (true, Some(loc)) => match trs_client::chat_frame::death_texts(loc, &inter38, snap.ui.lost_coins, snap.ui.respawn_timer) {
+                                Ok(t) => Some(t),
+                                Err(e) => {
+                                    eprintln!("[client] death texts: {e}");
+                                    None
+                                }
+                            },
+                            _ => None,
+                        };
+                        let text = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
+                        match trs_client::chat_frame::draw_death(&mut ui_batch, &fonts, &mut chat.death, snap, p.as_ref(), texts.as_ref(), [hud_screen.width, hud_screen.height], &text) {
+                            // The respawn skip is an out event (kind 13); the jump edge is the input layer's (10a.11), so none yet.
+                            Ok(out) => {
+                                let allowed = snap.ui.local_flags & terraria_rs::sim::snapshot::UI_LOCAL_SKIP_ALLOWED != 0;
+                                if let Some(rec) = trs_client::senders::respawn_skip_from_out(&out, allowed) {
+                                    inv_route.queue.push(rec);
+                                }
+                            }
+                            Err(e) => eprintln!("[client] death text: {e:?}"),
+                        }
+                    }
+                    true
+                }
+                "Vanilla: NPC / Sign Dialog" => {
+                    if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
+                        let text_u16 = trs_client::chat_frame::npc_chat_u16(&snap.ui.npc_chat_text.bytes);
+                        let talk = snap.ui.talk_npc;
+                        let sign = snap.ui.sign_index;
+                        if trs_client::chat_frame::npc_gate(text_u16.is_empty(), sign != -1) {
+                            let text = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
+                            let facts = trs_client::chat_frame::NpcChatFacts {
+                                text: &text_u16,
+                                talk_npc: talk,
+                                sign_index: sign,
+                                npc_type: trs_client::chat_frame::talk_npc_type(snap, talk),
+                                screen_width: hud_screen.width,
+                                mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32],
+                                mouse_text_color: text.pulse,
+                                text_input: text.clone(),
+                                mouse_left: hud_screen.mouse_left,
+                                mouse_left_release: hud_screen.mouse_left_release,
+                                time_hourly: snap.world.global_time_wrapped_hourly as f32,
+                            };
+                            if let Err(e) = trs_client::chat_frame::draw_npc_chat(&mut ui_batch, ui_bridge.assets(), &fonts, &mut chat.npc, &facts) {
+                                eprintln!("[client] NPC chat: {e:?}");
                             }
                         }
                     }
