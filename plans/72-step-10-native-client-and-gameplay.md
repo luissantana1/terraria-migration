@@ -2832,3 +2832,67 @@ Haiku build agent, 2026-12-18. Chat, NPC chat, signs, hair and dresser, death sc
 3. The boss bars (5c): the spawn key and the six reference life maxima need `NPC.SetDefaults` (a port) or a side field; say which.
 4. The NPC choices (8e3e, decision 2): the hair, dresser and shop buttons are the gate of items 2a and 3. Say when 8e3e is in scope.
 5. The jump label and the jump edge: the real binding and the trigger come from the input layer (10a.11): confirm the death skip waits for it.
+
+## Unlinked oracle reproducibility check (10a.6 follow-up)
+
+Diagnostic agent (Haiku), 2026-12-18. Question: did the current code make an unlinked run non-reproducible, or is the stored
+baseline or the environment the cause? Answer: the first mismatch was a configuration error (no `PLAYER_CENSUS=1`), and the
+oracle is NOT reproducible run to run in either mode, at HEAD and at the commits tested. No code change, no fix applied.
+
+**1. The reported mismatch was census-off, not a code change.** The two runs that differed from the stored baseline
+(`scratchpad/final-unlinked-oracle.txt` and `final-unlinked-oracle-2.txt`, 17:29 and 17:30, slot 4) have no `[PLAYER-CENSUS]`
+and no `[SLOT-BATTERY]` lines in their server logs (`reports/run-server-873065.log`, `run-server-873369.log`); census-on runs have
+66 to 128 of them. The census is opt-in (`csharp/server/PortDiag/PlayerCensus.cs:62`, `PLAYER_CENSUS == "1"`) and changes the
+state from tick 42: census-off vs stored census-on baseline differs at line 43 (byte 6180), which is the reported "from tick 42".
+`final-unlinked-oracle.txt` is byte-identical to a census-off rerun of HEAD (`repro/nocensus-r1-oracle.txt`).
+
+**2. Build identity.** The HEAD server build is not byte-stable: two `tools/build-server.sh` runs of the same tree differ in 18
+bytes, the PE timestamp (offset 137) and the 16-byte metadata MVID (offset 13388953). The code sections are identical. The
+Rust library `rust/target/release/libterraria_rs.so` (e60770fd) was built before the 17:29 runs (mtime 17:14) and was not changed
+during them. The world (`~/.cache/ref-sandbox-1/Worlds/Kingdom_of_Hoodlums.wld`, mtime 2026-11-17) is unchanged. So the inputs of
+the two divergent runs were the same; the difference is in the run.
+
+**3. Run-to-run results (same command, `env -u TRS_HOST_PORT GAMEPLAY_TRACE=... ORACLE_SLOT=3|4 tools/run-oracle-server.sh Kingdom_of_Hoodlums <out> 1500`).**
+
+| Build (commit) | Mode | Runs | Identical to the first run | Divergent |
+|---|---|---|---|---|
+| HEAD 8d368bd (build 736d027d) | census on (`PLAYER_CENSUS=1`) | 5 | 4 (r1, r2, r3, on4, and the stored baseline) | 1 (on5) |
+| HEAD 8d368bd (build 736d027d) | census off | 9 | 7 | 2 (final-2 from tick 716; nc-s4 from tick 958) |
+| d2681c3 (scratch build, own tree) | census off | 9 | 8 | 1 (nc8 from tick 1303) |
+| ca96e30 = parent of 1aa1473 (scratch build) | census off | 10 | 10 | 0 |
+
+- Stored baseline `scratchpad/base-oracle.txt` (census on, build c07848e1) equals the HEAD census-on runs r1, r3 and on4; it does
+  not equal on5.
+- Divergence signature, in every divergent run: `guc`, `time`, counts and `htile` agree; the differing fields are `hash` and `he`
+  (`he` = entity hash over players, NPCs, projectiles and items, `csharp/server/PortDiag/Oracle.cs:2478-2545`), or in on5 the
+  `rng=` position (`rng=1` vs `rng=52` at tick 1349, same hash). Once started the difference persists to the end of the run. The
+  gameplay trace (`GAMEPLAY_TRACE`) is identical to the reference up to tick 1199 (nc-s4), 1299 (nc8) or 1399 (on5), then differs.
+  `cmp` of the trace files is therefore a weaker signal than the oracle file: the oracle file is the sensitive one.
+- Parallel census-off runs on slots 3 and 4 at the same time (`nc-p3`, `nc-p4`) were identical to the reference.
+
+**4. Verdict on the bisect.** None of the commits tested is shown to be deterministic. ca96e30 (before 10a.6) gave 0 of 10
+divergent census-off runs, d2681c3 1 of 9, HEAD 2 of 9 census-off and 1 of 5 census-on. That is consistent with one rare
+nondeterminism present before this series, which the 10a.6 commits did not introduce, but 10 runs cannot exclude a rate near
+10%, so "first bad commit" is not determined. Commits 11470f6, b57cc4b, a72f4e1, 82cb4a1 and 6d44781 were not built: with a
+rate near 10% per run, a bisect needs about 20 runs per commit (about 15 minutes each) to be meaningful, and the question
+(is the run itself random) was answered before that step.
+
+**5. Cause (not yet proven).** The only candidates with a direct path into `he`, `rng` and tick-timed state are: (a) the
+wall-clock pacing loop (`server/Terraria/Main.cs:5845-5906`, `Stopwatch` and `Thread.Sleep`), which decides only when `Update`
+runs and should not change the sequence, unless a path reads the clock; (b) the server threads (`Netplay.cs:234` ServerLoop,
+`BroadcastThread`), which are idle with no client but allocate; (c) object-address-based hashing or ordering (GC timing changes
+addresses), which would give run-dependent entity order. The `DateTime.Now` reseeds in `Netplay.cs:248, 432`, `Dust.cs:83`,
+`HitTile.cs:38`, `Main.cs:6612` are null-guarded and run once, so they are not the cause as they stand. (One run reported
+`wall=3990s` for a 40 s job, so the machine clock or suspend is also a suspect; not checked.) Next step to find it: a scratch
+build (not `csharp/`) that logs the first entity whose `he` term differs at the divergent tick (index, type, position bits),
+then count which of (a)-(c) it is.
+
+**6. Consequences for the gate.** A single census-on run compared with the stored baseline is not a reliable check: 1 of 5 HEAD
+census-on runs differed. The 10a.6 "byte-identical" results (A1, A2, items 1-3) were single runs and cannot be read as proof that
+the change is neutral. Proposed: for the unlinked gate, run N >= 5 census-on runs and require the set of distinct outputs to
+match the baseline set, or compare the trace and the non-entity hashes (`htile`, `guc`, `time`, counts) per tick and report
+`he` as a known-nondeterministic field until its cause is found. No code fix is proposed or applied; the cause is open.
+
+**Commits:** none of the 10a.6 code changed in this check. Scratch trees and logs are in
+`/tmp/claude-1000/s/098085521772/scratchpad/repro/` (`tree-d2681c3`, `tree-1aa1473^` built with `tools/build-server.sh` in the scratch tree; the real
+`build-server/` is the HEAD build `736d027d60a6` from the working tree at 8d368bd). Slots 3 and 4 only; no `csharp/` or `tools/` change.
