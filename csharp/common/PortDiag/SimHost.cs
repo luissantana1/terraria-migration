@@ -587,16 +587,24 @@ internal static unsafe class SimHost
 		if (!On) return;
 		CensusCounter.Hit("tick", 0); // 10b-1 census (TRS_CENSUS=1)
 		HostTransport.BeginTick(); // Plan 72, 10a.0: lock-step with the native client when TRS_HOST_PORT is set (HostTransport.cs).
+		LinkedLocal.Begin(); // Plan 72 10b: the linked host's local scope (the client's player is local for the tick); inert without TRS_HOST_PORT.
 		_tick = Main.GameUpdateCount;
 		HotbarDrive.Tick(); // plan 72 10a.6: HOTBAR_DRIVE=1 only (oracle copies); inert otherwise
 		LightRecorder.BeginTick();
 		trs_sim_begin_tick(_tick);
 	}
 
-	// After the tick's phases: count the inputs, publish the snapshot, play the effects.
+	// After the tick's phases: count the inputs, publish the snapshot, play the effects. The linked host's local scope (LinkedLocal)
+	// ends here, after the publish, whatever the body does.
 	internal static void EndTick()
 	{
-		HostTransport.SimEnd(); // Plan 72, 10a.1: the sim span (the tick body) ends here, before the snapshot build.
+		try { EndTickBody(); }
+		finally { LinkedLocal.End(); }
+	}
+
+	private static void EndTickBody()
+	{
+		HostTransport.SimEnd();// Plan 72, 10a.1: the sim span (the tick body) ends here, before the snapshot build.
 		// Plan 70 8d2e part A: the managed chest rows reach the native store at each tick end, and the census (CHEST_CENSUS=1)
 		// checks it. Before the sim guard: Main calls EndTick in every run, so the census does not need the sim on.
 		// Version 49 (plan 70 8d2e part C): the open-container fixture (SNAP_CHEST_FIXTURE=1, off by default) before the flush.

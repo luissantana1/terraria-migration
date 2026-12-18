@@ -1809,6 +1809,10 @@ pub const PLAYER_WORLD_JOURNEY: u64 = 1 << 25; // Main.IsJourneyMode
 pub const PLAYER_WORLD_MANA_V2: u64 = 1 << 26; // DebugOptions.ManaV2
 pub const PLAYER_WORLD_PARTY: u64 = 1 << 27; // BirthdayParty.PartyIsUp
 pub const PLAYER_WORLD_TENTH_ANNIVERSARY: u64 = 1 << 28; // Main.tenthAnniversaryWorld
+/// Plan 72 10b (user decision 2026-12-18): the linked host (TRS_HOST_PORT) stays netMode 2, and its local player is the client's
+/// player for the tick (`LinkedLocal.cs`, `PlayerBridge.BuildInput`). Set only while that local scope is active; netMode itself is
+/// unchanged, so a real multiplayer run (netMode != 0 without this bit) still declines the local-only kinds.
+pub const PLAYER_WORLD_LINKED_LOCAL: u64 = 1 << 29;
 
 impl PlayerWorldInput {
     pub fn has(&self, bit: u64) -> bool {

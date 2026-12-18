@@ -674,6 +674,7 @@ internal static unsafe partial class PlayerBridge
 		if (Terraria.Testing.DebugOptions.ManaV2) w |= 1UL << 26;
 		if (BirthdayParty.PartyIsUp) w |= 1UL << 27;
 		if (Main.tenthAnniversaryWorld) w |= 1UL << 28; // PLAYER_WORLD_TENTH_ANNIVERSARY
+		if (LinkedLocal.Active) w |= 1UL << 29; // PLAYER_WORLD_LINKED_LOCAL (plan 72 10b): the linked host's local scope
 		input.WorldFlags = w;
 		input.DebuffTimeMultiplier = GameDifficultyData.DebuffTimeMultiplier.Sample(Main.Difficulty);
 		input.DayRate = Main.dayRate;

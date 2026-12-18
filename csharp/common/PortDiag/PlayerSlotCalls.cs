@@ -422,7 +422,8 @@ internal static unsafe partial class PlayerBridge
 				// selects in multiplayer too; kind 24 declines there. The sim's Malformed, Multiplayer, NotLocal and Locked verdicts come first.
 				{
 					int slot = c.Ints[2];
-					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || Main.netMode != 0) return false;
+					// Plan 72 10b: the linked host's local scope (LinkedLocal) counts as netMode 0 for the local player.
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || (Main.netMode != 0 && !LinkedLocal.Active)) return false;
 					if (slot < 0 || slot > 9 || p.hbLocked) return false;
 					p.changeItem = slot;
 					return true;

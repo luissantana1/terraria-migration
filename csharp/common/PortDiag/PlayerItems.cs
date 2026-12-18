@@ -261,7 +261,9 @@ internal static unsafe partial class PlayerBridge
 	internal static bool RunEntry(Player p, int entry, ref PlayerArgs a)
 	{
 		NativeNpcCommand done = default;
-		bool ran = !a.Overflow && a.MaxRowPlus1 <= ItemRowCount(entry) && RunNative(p, entry, ref a.Command, out done, a.Loose0, a.Loose1);
+		// Plan 72 10b: the startup check (Ready, which allocates the packing tables) runs first; the linked host's driver can reach
+		// this before any player update has run it (the only caller is HotbarDrive).
+		bool ran = !a.Overflow && a.MaxRowPlus1 <= ItemRowCount(entry) && Ready() && RunNative(p, entry, ref a.Command, out done, a.Loose0, a.Loose1);
 		if (_depth == 0) _argObjects.Clear();
 		if (!ran)
 		{

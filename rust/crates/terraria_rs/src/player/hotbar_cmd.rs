@@ -16,8 +16,9 @@
 //! `ints[1]` is reserved so the three-int shape of kinds 9-23 holds; a non-zero value is NOT checked (kind 9's reserved words are
 //! not checked either).
 //!
-//! Verdicts, in this order: `Malformed` (word, or slot outside 0..=9), `Multiplayer` (`netMode != 0`, declines until step 13,
-//! decision 113: a VANILLA DIFFERENCE, the hotbar click does nothing in multiplayer here), `NotLocal`, `Locked` (`hbLocked`, vanilla
+//! Verdicts, in this order: `Malformed` (word, or slot outside 0..=9), `Multiplayer` (`netMode != 0` without the linked host's local
+//! scope `PLAYER_WORLD_LINKED_LOCAL`, declines until step 13, decision 113: a VANILLA DIFFERENCE, the hotbar click does nothing in
+//! multiplayer here; the linked host is netMode 2 but acts as the local player, plan 72 10b), `NotLocal`, `Locked` (`hbLocked`, vanilla
 //! does not set `changeItem`), `Select` (yields op 24).
 //!
 //! Output: ONE op, CALL 866 op 24: i2 the slot, i3 reserved (0). Declines (nothing yielded) for every other verdict.
@@ -68,6 +69,8 @@ pub struct HotbarFacts {
     pub net_mode: i32,
     /// This entry's player is the local player.
     pub local: bool,
+    /// The linked host's local scope (`PLAYER_WORLD_LINKED_LOCAL`): the netMode 2 host acts as the client's local player.
+    pub linked_local: bool,
 }
 
 /// The verdict, in this order.
@@ -93,7 +96,7 @@ pub fn hotbar_verdict(f: &HotbarFacts) -> HotbarVerdict {
     if !(0..HOTBAR_SLOTS).contains(&f.slot) {
         return HotbarVerdict::Malformed;
     }
-    if f.net_mode != 0 {
+    if f.net_mode != 0 && !f.linked_local {
         return HotbarVerdict::Multiplayer;
     }
     if !f.local {
@@ -126,6 +129,7 @@ pub fn start(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerComm
         word: HotbarWord::decode(word_raw),
         net_mode: state.input.net_mode,
         local: state.record.who_am_i == state.input.my_player,
+        linked_local: state.input.has(PLAYER_WORLD_LINKED_LOCAL),
     };
     match hotbar_verdict(&facts) {
         HotbarVerdict::Select => {
@@ -160,7 +164,22 @@ mod hotbar_tests {
     use super::*;
 
     fn ok() -> HotbarFacts {
-        HotbarFacts { slot: 3, word: Some(HotbarWord::default()), net_mode: 0, local: true }
+        HotbarFacts { slot: 3, word: Some(HotbarWord::default()), net_mode: 0, local: true, linked_local: false }
+    }
+
+    #[test]
+    fn the_linked_local_scope_admits_netmode_2_and_real_multiplayer_still_declines() {
+        // The linked host: netMode 2 with the local scope, the local player selects.
+        assert_eq!(hotbar_verdict(&HotbarFacts { net_mode: 2, linked_local: true, ..ok() }), HotbarVerdict::Select);
+        assert_eq!(hotbar_verdict(&HotbarFacts { net_mode: 2, linked_local: true, slot: 9, ..ok() }), HotbarVerdict::Select);
+        // The scope still needs the local player and the unlocked hotbar.
+        assert_eq!(hotbar_verdict(&HotbarFacts { net_mode: 2, linked_local: true, local: false, ..ok() }), HotbarVerdict::NotLocal);
+        assert_eq!(hotbar_verdict(&HotbarFacts { net_mode: 2, linked_local: true, word: Some(HotbarWord { locked: true }), ..ok() }), HotbarVerdict::Locked);
+        // Real multiplayer (no scope bit) declines, as before.
+        assert_eq!(hotbar_verdict(&HotbarFacts { net_mode: 2, ..ok() }), HotbarVerdict::Multiplayer);
+        assert_eq!(hotbar_verdict(&HotbarFacts { net_mode: 1, ..ok() }), HotbarVerdict::Multiplayer);
+        // Malformed still comes first.
+        assert_eq!(hotbar_verdict(&HotbarFacts { net_mode: 2, linked_local: true, slot: 10, ..ok() }), HotbarVerdict::Malformed);
     }
 
     #[test]

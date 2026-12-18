@@ -627,7 +627,9 @@ internal static unsafe partial class PlayerBridge
 				InvalidateContext();
 				return true;
 			case HurtCall.KillMeSaveToon:
-				if (Main.myPlayer == p.whoAmI)
+				// Plan 72 10b: the linked host has no client Achievements (null here), so the save would throw on its background thread.
+				// The character file is not saved while LinkedLocal is active (an accepted difference, plan 72).
+				if (Main.myPlayer == p.whoAmI && !LinkedLocal.Active)
 				{
 					try
 					{
