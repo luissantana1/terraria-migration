@@ -12,8 +12,8 @@ tables. Cites in older plans are partly stale (section 9): every sub-step starts
 - **Q2 FNA scope:** client only. FNA leaves with the C# client in 10a (no extra work: the Rust client never used FNA).
   The headless host keeps FNA and its XNA math types until the host itself goes away (10b/15b); no rewriter edits for it.
   **Sub-step 10a.13 is dropped.** 10a.14 keeps the FNA references the host build needs.
-- **Q13 RNG:** keep vanilla's single `Main.rand` order wherever it can be reproduced; per-phase streams only as a named
-  difference, decided by the user at 10b-2.
+- **Q13 RNG (decided 2026-12-18, 10b-2 DROPPED):** keep vanilla's single `Main.rand` stream; no per-phase streams. Each
+  family takes its `Main.rand` draws along when it moves native, in vanilla's order.
 - **Q3:** `TRS_INPUT` default switches at 10a.11 only after the user's PLAYTEST_9 B and C pass.
 - **Q4:** `ClientAudio` stays a switch until the user's listening check at 10a.10 passes.
 - **Q5:** the managed host keeps writing `.wld`/`.plr` until 15b; 10a.12 reads natively only.
@@ -29,7 +29,7 @@ tables. Cites in older plans are partly stale (section 9): every sub-step starts
 - **Recorder (required):** every 10b sub-step that moves a phase out of the managed host keeps the plan 64 gameplay
   recorder (`GAMEPLAY_TRACE`) working on the port side.
 - **Go:** build starts at 10a.0 with Haiku build agents, compile-only, one stop per sub-step (the user's go after each).
-  The sub-step list is section 5b (82 sub-steps).
+  The sub-step list is section 5b (81 sub-steps; 10b-2 dropped).
 
 Rows from `PLATFORM_ARCHITECTURE.md` 573-574:
 
@@ -140,15 +140,15 @@ are the survey's grouping and can reorder after the census.
 | Sub-step | Scope | Depends on | Size |
 |---|---|---|---|
 | 10b-1 Live census | run with all `*_LIVE` switches on (headless, scratch copies): list every CALL/service that still reaches managed code per family with counts; list tile writers; decide the real list for 10b-2..12; no behaviour change | 10a.0 (a driver) or the existing oracle | S |
-| 10b-2 Native RNG streams per phase (Q13, NEEDS OK) | replace the `Main.rand` round trips (1,442 lines) by native streams per phase | 10b-1 | L |
+| ~~10b-2~~ Native RNG streams per phase | DROPPED (Q13, user 2026-12-18): keep vanilla's single `Main.rand` stream; each family takes its draws along when it moves native | - | - |
 | 10b-3 Native tile grid authoritative | `TILE_GRID_LIVE` default, managed storage removed, writers moved (managed `Tile` setters via the rewriter, native player tile ops, liquid, `NEED_REGION`, chest contents) | 10b-1 | L |
 | 10b-4 Time and weather native | `UpdateTime` (time, day, moon, clouds, wind, rain) into a native phase; `moonPhase`/`cloudAlpha` come from the native world | 10b-3 | M |
 | 10b-5 Smart cursor sim-owned switch | retire 201011 mode 0/1 and 201013 (the paused item; the input path now exists after step 9) | 10b-4, Q10 | M |
 | 10b-6 Gores, dust, floating text, leashed entities, world particle systems | the managed-only phases | 10b-3 | M |
 | 10b-7 Pressure plates, RevengeManager, `tileSolid` toggles, counter/debug | remaining phase bodies | 10b-3 | S |
-| 10b-8 Player CALLs | movement, buffs, equips, `ItemCheck` parts, biomes (653/654), `StartRoomCheck`/`StartImpendingDoom`/`spawnEye`, QuickBuff/QuickMount (Q8), `SelectedItemState` production port and the hotbar/radial compare (item 1), request-bit consumers (item 11) | 10b-2, 10b-3 | L (split by unit family) |
+| 10b-8 Player CALLs | movement, buffs, equips, `ItemCheck` parts, biomes (653/654), `StartRoomCheck`/`StartImpendingDoom`/`spawnEye`, QuickBuff/QuickMount (Q8), `SelectedItemState` production port and the hotbar/radial compare (item 1), request-bit consumers (item 11); CALLs 694-703 (torch god) in the owner batch, sized by the owner-scope census | 10b-3 | L (split by unit family) |
 | 10b-9 Player and projectile side-effect services | the services that write world/NPC/projectile state | 10b-3 | L |
-| 10b-10 NPC CALLs | 42 CALLs, `NewNPC` kit, spawn 64-69, `NPCLoot` drop DB part 2 (ABI 40 open: prefix roll 1,478 mismatches), chat, achievements, RevengeManager | 10b-2, 10b-3 | L (split) |
+| 10b-10 NPC CALLs | 42 CALLs, `NewNPC` kit, spawn 64-69, `NPCLoot` drop DB part 2 (ABI 40 open: prefix roll 1,478 mismatches), chat, achievements, RevengeManager | 10b-3 | L (split) |
 | 10b-11 Item services, quick craft, reforge click | 6 item services, kind 11 bit 27 native (item 5), reforge click | 10b-3 | M |
 | 10b-12 Chest handle layer and house-banner state | chest writers (Wiring, NPC, Projectile, DD2Event), track services, `TownRoomManager`/NPC home state for the banners (Q11) | 10b-10, 10b-11 | M |
 | 10b gate | plan 63 `Host` table empty except 13 and 15; the plan 64 gameplay test passes (user runs play tests) | all | - |
@@ -209,7 +209,6 @@ step 13), `NPC.AI` 21,728 (ported). `Projectile.Kill` 7,242 is held as 10b-9k: R
 | Sub-step | Scope (pristine file:lines) | C# | Trust | Rust est. |
 |---|---|---|---|---|
 | 10b-1 | live census: every CALL and service still reaching C#, tile writers, rand sites | 0 | - | 500 |
-| 10b-2 | native RNG streams (Q13: vanilla order kept where reproducible); the round trips that remain after the families below move | settled by the census | bound | 1,500 |
 | 10b-3a | native tile grid authoritative (`TILE_GRID_LIVE` default, `Tile.cs` storage) | ~500 | bound | 1,400 |
 | 10b-3b | tile writers moved (setters via the rewriter, liquid, `NEED_REGION`, chest contents) | ~424 | bound | 1,200 |
 | 10b-4a | `UpdateTime`, `StartDay`, `StartNight` (Main.cs 66321-66972) | ~650 | measured | 1,800 |
@@ -253,17 +252,17 @@ step 13), `NPC.AI` 21,728 (ported). `Projectile.Kill` 7,242 is held as 10b-9k: R
 | 10b-12b | the other chest writers (`SpawnTravelNPC`, `Place3x2`, initialisation, Wiring, DD2Event), track services 205105/220012 | ~950 | measured | 2,700 |
 | 10b-12c | `TownRoomManager` and NPC home state for the house banners (Q11) | ~130 | measured | 400 |
 | 10b gate | plan 63 `Host` table empty except 13 and 15; the plan 64 gameplay test passes | - | - | - |
-| **10b total** | **59 sub-steps (+10b-9k if needed)** | **~45,600 (+ up to 7,242)** | | **~128,000 (+ up to 20,000)** |
+| **10b total** | **58 sub-steps (+10b-9k if needed; 10b-2 dropped)** | **~45,600 (+ up to 7,242)** | | **~126,500 (+ up to 20,000)** |
 
 ### Step 10 total
 
-**82 sub-steps** (23 in 10a, 59 in 10b, plus 10b-9k if the census needs it); about **51,000 vanilla C# lines** to port
-(5,300 in 10a, 45,600 in 10b) and about 22,000 already ported that 10a wires up; estimated **~175,000 Rust lines**
-(46,000 + 128,000), at step 9's measured ratio. The 10b rows marked "bound" are the least certain; the census
+**81 sub-steps** (23 in 10a, 58 in 10b, plus 10b-9k if the census needs it); about **51,000 vanilla C# lines** to port
+(5,300 in 10a, 45,600 in 10b) and about 22,000 already ported that 10a wires up; estimated **~172,500 Rust lines**
+(46,000 + 126,500), at step 9's measured ratio. The 10b rows marked "bound" are the least certain; the census
 (10b-1) replaces them with live counts and this table is updated then.
 
 **Build order:** 10a.0, 10a.1, then 10a.2-10a.12 by the dependency sketch in section 4, with 10b-1 right after 10a.0;
-10a.14 closes 10a. 10b runs after the census in this order: 10b-3, 10b-2, 10b-4, 10b-7, 10b-6, 10b-8, 10b-9, 10b-10,
+10a.14 closes 10a. 10b runs after the census in this order: 10b-3, 10b-4, 10b-7, 10b-6, 10b-8, 10b-9, 10b-10,
 10b-11, 10b-12, 10b-5, the gate. Each 10b sub-step that moves a phase out of the managed host keeps the plan 64
 gameplay recorder working on the port side (required, user 2026-12-18).
 
@@ -271,7 +270,7 @@ gameplay recorder working on the port side (required, user 2026-12-18).
 
 | Flag | Where | Why |
 |---|---|---|
-| Behaviour change: native RNG streams per phase replace vanilla's single `Main.rand` sequence | 10b-2 | `VALIDATION_RULES.md` (same input, same gameplay): per-phase streams change random outcomes for a given seed; the rules want a named, user-decided difference |
+| ~~Behaviour change: native RNG streams per phase~~ (dropped with 10b-2, Q13: no per-phase streams, vanilla's single `Main.rand` order kept) | - | `VALIDATION_RULES.md` (same input, same gameplay): per-phase streams change random outcomes for a given seed; the rules want a named, user-decided difference |
 | Possible snapshot bump / new client-kept values | 10a.4/10a.10 (`SceneMetrics` inputs not in the snapshot), 10b-12 (house banner state), 10b-4 if time/weather move into the snapshot | no bump is planned; each need is found at its sub-step and asked then |
 | New transport for the client-to-host link | 10a.0 | not a snapshot or command layout change; a new local channel (shared memory or socket) and process |
 | New dependency | possible only if the transport needs one | none planned |
@@ -304,7 +303,7 @@ gameplay recorder working on the port side (required, user 2026-12-18).
 10. **Q10 Smart cursor sim-owned switch** (paused 2026-12-12). Recommend: do it in 10b-5 now that the input path exists.
 11. **Q11 House banners.** Recommend: draw in 10a.5 from a stand-in empty state, real state with `TownRoomManager` native in 10b-12; housing validity (WorldGen) stays with step 15.
 12. **Q12 `SceneMetrics` inputs not in the snapshot.** Recommend: compute the inputs on the managed side and send them through the transport as a small separate block (no snapshot bump); ask again if a bump turns out unavoidable.
-13. **Q13 Native RNG streams per phase.** Recommend: keep vanilla's single stream order where it can be reproduced and accept per-phase streams only as a named difference; the user decides at 10b-2.
+13. **Q13 Native RNG streams per phase.** DECIDED 2026-12-18: 10b-2 dropped; vanilla's single `Main.rand` stream is kept, each family takes its draws along when it moves native.
 14. **Q14 Order of 10a versus 10b.** Recommend: 10a first with the 10b census in parallel (section 7); if Q1 is (c), 10b first.
 15. **Q15 Stale cites.** Recommend: accept and re-grep at each sub-step start (section 9).
 
