@@ -1616,3 +1616,36 @@ snapshot data it lacks beyond what the bars read from the v59 rows, which the te
 2. A buff removal command (the right-click removal) needs a command kind: OK or hold until 10b-8 (QuickBuff, Q8).
 3. Buff text handlers need owned projectile counts in the snapshot (a version bump): OK to ask later, or leave the buff text empty for now.
 4. The phases 3 and 4 go on in a follow-up build agent (the coordinator's call).
+
+### 10a.5 pass 3 (2026-12-18, coordinator's go to continue phases 3 and 4)
+
+- **Done: Cursor (commit de5652d).** `hud::draw_cursor_layer` (LinearClamp under the UI matrix, the batch opened there) with
+  `hud::cursor_env`: the mouse, `cursor_override` -1 (the hover code is 8e1, not ported), `smart` off (the client's setting:
+  10a.12 and the input layer), the border `DEFAULT_MOUSE_BORDER` (Main.cs 276, `Color(64,64,64,64)`; the options screen sets
+  another, 10a.12), `time_hourly` from `WorldSnap::global_time_wrapped_hourly`, the local player's dead, ghost and spectating.
+  Gaps: `rainbow` (not in the snapshot, 8e1a), `mouse_interface` (not fed back to the input layer, 10a.11), housing cursor
+  (`housing` None), camera tracking and the sun and moon grab (client states, off), gamepad cursor default. One unit test
+  (`cursor_env_takes_the_local_player_and_the_world_timer`). trs_client hud tests 9 pass.
+- **Hotbar: NOT wired yet; inputs found.** `inworld::hotbar_layer` needs `HotbarInput` (ten `HotbarItem`s, the selected
+  item, client flags) and `SlotFrame` (`essScale` and `gFade` are approved client-kept values: plan 70 decision K and
+  decision 28; `DiscoR/G/B` from `anim.disco`, approved; the potion delays from the player row). Producers exist in
+  `item_inputs::hotbar`, `selected_overlay`, `scalars`, `hover_gate`. Open for the hotbar: `HotbarItem.affix_name`
+  (`AffixName()`, needs `trs_lang` item and affix names through `Lang`, not yet passed to the client draw; the loader holds
+  the `Localization`), `HotbarItem.animated` (the item animation flag: no producer found in `terraria_rs` yet), and the count
+  (`hotbar_count` from the row, owner only). The composition compare waits for 10b-8 (owed item 1).
+- **Owed, not started in this pass:** Radial Hotbars (`radial_hotbars`, needs the hotbar's selected and quick-buff state),
+  Mouse Text (`draw_mouse_text_layer`, needs the hover code's text and the item tooltip inputs), Interact Item Icon
+  (`draw_interact_icon`, needs `InteractIn` from the hover code: `HoveringOverAnNPC` and the mouse-interface bit), Mouse Over
+  (`mouse_over::draw_mouse_over`, the hover code: 8e1), Info Accessories Bar (`info_accessories`: the `InfoLabels` text of
+  each line from `trs_lang`, `info_inputs` producers exist; the `174 + mH` position at Main.cs 42033 and the advisor inputs
+  `num41`/`num42` at Main.cs 42303-42315 go with it), Builder Accessories Bar (`builder_toggles`), Entity Health Bars
+  (`entity_health_bars`, NPC bar rows), Invasion Progress Bars (`invasion_bar`, the v59 invasion block), House Banners
+  (`house_banners`, the empty stand-in Q11, owed item 6 at Main.cs 42398 and 43086), Smart Cursor Targets
+  (`smart_cursor_targets`, the snapshot's `smart_cursor_*` outputs, 8c1 part 3), Laser Ruler and Ruler (`ruler`,
+  `laser_ruler`, the builder bits), Fancy UI (`fancy_ui_layer`, calls the bars and the cursor through the host trait).
+- **Buff items (kept owed, as the coordinator directed; not built):** the buff text handlers (`BuffTextHandlers`, the owned
+  projectile counts are not in the snapshot: a snapshot bump, the user's call) and the right-click buff removal (the
+  `BuffsOut::remove_request` is produced and NOT sent: a command kind, the user's call; hold until 10b-8, QuickBuff Q8).
+  D1 (preload the item and buff sheets during the splash) is the user's; the bridge loads them on demand for now.
+- **Wired / stub table (this pass):** Resource Bars: Wired (10a.5 phase 2). Cursor: Wired (10a.5 pass 3, `de5652d`).
+  All other HUD rows as in 10a.2 and the table above.
