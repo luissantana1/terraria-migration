@@ -383,6 +383,11 @@ impl Npcs {
         types.iter().filter(|t| !self.tex.contains_key(t)).count()
     }
 
+    /// The number of NPC rows the layer holds (plan 72, 10a.2: the real-host check counts them against the snapshot).
+    pub fn row_count(&self) -> usize {
+        self.rows.len()
+    }
+
     /// Whether the layer has NPC rows (its NPCs replace the entity stand-ins of the same rows).
     pub fn has_rows(&self) -> bool {
         !self.rows.is_empty()

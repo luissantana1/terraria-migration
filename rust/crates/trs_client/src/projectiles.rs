@@ -382,6 +382,16 @@ impl Projs {
         !self.rows.is_empty()
     }
 
+    /// The number of projectile rows the layer holds (plan 72, 10a.2: the real-host check counts them against the snapshot).
+    pub fn row_count(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// The number of player rows the layer holds (its owners' side table).
+    pub fn player_row_count(&self) -> usize {
+        self.players.len()
+    }
+
     /// Plan 72, 10a.1: the linked client's per-tick feed. Replaces the snapshot's projectile and player rows, the owners,
     /// the trails and the world clocks with `snap`'s (as [`Projs::from_env`] reads them), keeping the layer's state.
     pub fn feed_snapshot(&mut self, snap: &terraria_rs::sim::snapshot::Snapshot) {

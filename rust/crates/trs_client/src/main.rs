@@ -209,6 +209,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut input = trs_client::input_harness::InputHarness::from_env();
     // Plan 72, 10a.1: the host link (TRS_HOST_PORT / TRS_HOST_CMD); none when neither is set, and the frame is as before.
     let mut sim = frame::host_link_from_env()?.map(|l| SimLink::paced(l, frame::link_fps_from_env()));
+    // Plan 72, 10a.2: the layer driver (`DrawInterface`): vanilla's 43 layers each frame; none is wired to a draw yet.
+    let mut layers = trs_ui::layer_driver::LayerDriver::vanilla();
+    let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -451,6 +454,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let (ready, total) = content.progress(&renderer);
         let status_line = if total > 0 { format!("Sheets {ready} / {total}") } else { "Terraria".to_string() };
         content.draw_text(&mut renderer, &status_line, 12.0, 8.0, [1.0, 1.0, 1.0, 1.0], &mut sprites);
+        // Plan 72, 10a.2: the layer chain of this frame (UI scale 1.0 until the settings are read; the draws are wired at 10a.5-10a.9).
+        let ui_frame = layers.draw_interface(&mut |_| true, &mut |_m| {}, 1.0);
+        layer_frames += 1;
+        layer_visits += ui_frame.runs.len() as u64;
         let clear = match &world {
             Some(v) => [v.sky_color[0] as f32 / 255.0, v.sky_color[1] as f32 / 255.0, v.sky_color[2] as f32 / 255.0, 1.0],
             None => [0.10, 0.14, 0.22, 1.0],
@@ -505,6 +512,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             last_report = Instant::now();
         }
     }
+    eprintln!("[client] layers: {layer_frames} frames, {layer_visits} layer visits ({} layers, {} wired)", layers.table().layers().len(), 0);
     let s = renderer.stats();
     eprintln!(
         "[client] exit: frames {} skipped {} swapchain rebuilds {} sprites dropped {} validation errors {} warnings {}{}",

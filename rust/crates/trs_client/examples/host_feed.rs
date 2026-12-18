@@ -1,0 +1,103 @@
+//! Plan 72, 10a.2 (real-host check of 10a.1's `feed_snapshot()` paths): the scripted tick loop of `host_loop`, with each
+//! snapshot fed into the NPC and projectile layers (`Npcs::feed_snapshot`, `Projs::feed_snapshot`). Per tick it checks:
+//! the NPC rows equal the snapshot's NPC rows, the projectile rows equal the snapshot's projectile rows, the player rows
+//! equal the snapshot's player rows (projectile layer owners), and the NPC visual clock equals the sim's
+//! `timeForVisualEffects` at the feed (the layer's own step count restarts at 0 there). Lock-step is checked as in `host_loop`.
+//! `TRS_HOST_CMD="<host command on a scratch copy>" cargo run --release -p trs_client --example host_feed -- [ticks] [port]`
+//! Exit 0 when every check held on every tick; 1 on a transport or decode error or a failed check; 2 when the host did not start.
+
+use terraria_rs::player::PlayerLocalInput;
+use terraria_rs::sim::snapshot::{SNAP_NPC, SNAP_PLAYER, SNAP_PROJECTILE};
+use trs_client::host_link::{HostLink, ENV_HOST_PORT};
+use trs_client::npcs::Npcs;
+use trs_client::projectiles::Projs;
+
+fn run(ticks: u32, port: u16) -> Result<u32, String> {
+    let mut link = HostLink::spawn(port)?;
+    let input = PlayerLocalInput::default();
+    let mut npcs = Npcs::new(Vec::new());
+    let mut projs = Projs::new(Vec::new(), 0.0);
+    let mut prev: Option<u32> = None;
+    let mut exact = 0u32;
+    let mut steps = 0u32;
+    let mut failures: Vec<String> = Vec::new();
+    let (mut max_npc, mut max_proj, mut max_players) = (0usize, 0usize, 0usize);
+    let (mut max_entities, mut max_side_players) = (0usize, 0usize);
+    let (mut sum_npc, mut sum_proj) = (0u64, 0u64);
+    for k in 0..ticks {
+        let frame = link.step(&input)?;
+        let snap = &frame.snapshot;
+        let tick = snap.world.tick;
+        if let Some(p) = prev {
+            steps += 1;
+            if tick == p.wrapping_add(1) {
+                exact += 1;
+            }
+        }
+        prev = Some(tick);
+        let want_npc = snap.entities.iter().filter(|r| r.kind == SNAP_NPC).count();
+        let want_proj = snap.entities.iter().filter(|r| r.kind == SNAP_PROJECTILE).count();
+        let want_players = snap.entities.iter().filter(|r| r.kind == SNAP_PLAYER).count();
+        npcs.feed_snapshot(snap);
+        projs.feed_snapshot(snap);
+        let (got_npc, got_proj) = (npcs.row_count(), projs.row_count());
+        if got_npc != want_npc {
+            failures.push(format!("tick {k}: NPC rows {got_npc} != snapshot {want_npc}"));
+        }
+        if got_proj != want_proj {
+            failures.push(format!("tick {k}: projectile rows {got_proj} != snapshot {want_proj}"));
+        }
+        if projs.player_row_count() != want_players {
+            failures.push(format!("tick {k}: player rows {} != snapshot {want_players}", projs.player_row_count()));
+        }
+        // The clock at the feed: the sim's timeForVisualEffects wrapped at 216000 (only when the dump carries the clocks).
+        if snap.has_clocks {
+            let (tfve, gt) = npcs.visual_clocks();
+            let want = snap.world.time_for_visual_effects % 216_000.0;
+            if !tfve.is_finite() || (tfve - want).abs() > 1e-6 {
+                failures.push(format!("tick {k}: NPC clock {tfve} != sim {want}"));
+            }
+            if !gt.is_finite() || !(0.0..3600.0).contains(&gt) {
+                failures.push(format!("tick {k}: NPC GlobalTimeWrappedHourly {gt} out of range"));
+            }
+        }
+        max_npc = max_npc.max(want_npc);
+        max_entities = max_entities.max(snap.entities.len());
+        max_side_players = max_side_players.max(snap.players.len());
+        max_proj = max_proj.max(want_proj);
+        max_players = max_players.max(want_players);
+        sum_npc += want_npc as u64;
+        sum_proj += want_proj as u64;
+    }
+    println!(
+        "host feed: ticks {ticks}  lock-step {exact} of {steps}  NPC rows max {max_npc} mean {:.2}  projectile rows max {max_proj} mean {:.2}  player rows max {max_players}",
+        sum_npc as f64 / ticks.max(1) as f64,
+        sum_proj as f64 / ticks.max(1) as f64
+    );
+    println!("snapshot entities max {max_entities}, player side table max {max_side_players}");
+    println!("checks failed: {}", failures.len());
+    for f in failures.iter().take(20) {
+        println!("  {f}");
+    }
+    let status = link.shutdown()?;
+    println!("host stopped: {status}");
+    if failures.is_empty() && exact == steps {
+        Ok(0)
+    } else {
+        Err(format!("{} check(s) failed, lock-step {exact} of {steps}", failures.len()))
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let ticks: u32 = args.first().map(|s| s.parse().expect("ticks must be a number")).unwrap_or(600);
+    let port: u16 = args
+        .get(1)
+        .map(|s| s.parse().expect("port must be a number"))
+        .or_else(|| std::env::var(ENV_HOST_PORT).ok().and_then(|s| s.parse().ok()))
+        .unwrap_or(27015);
+    if let Err(e) = run(ticks, port) {
+        eprintln!("host_feed: {e}");
+        std::process::exit(if e.starts_with("starting") || e.starts_with("the host exited") || e.contains("TRS_HOST_CMD") { 2 } else { 1 });
+    }
+}

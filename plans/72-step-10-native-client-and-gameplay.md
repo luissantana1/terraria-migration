@@ -617,3 +617,57 @@ Per-tick figures are arithmetic on the totals above. In A the NPC pump runs abou
 2. Repeat the census with local-player input (the playtest scripts, or `ORACLE_INPUT=1`) before cutting the 10b-5, 10b-8 and 10b-12
    batches? Those rows are unmeasured, not empty.
 3. Allow a counter in the generated `Tile` setters (a rewriter change) to measure tile writers by origin?
+
+## 10a.2 status
+
+Built compile-only, 2026-12-18 (Haiku build agent). Layer driver in `trs_ui`, the layer chain run each frame by the client, the real-host check of the NPC and projectile `feed_snapshot()` paths. No snapshot bump, no new client-kept value, no input bit, no command kind. Commit: see the local log (`10a.2:`).
+
+**Files**
+- `rust/crates/trs_ui/src/layer_driver.rs` (new): `Wiring` (`Ported(module)` / `Stub(owner sub-step)`), `vanilla_wiring()` (all 43 names, in vanilla's order, checked against `LayerTable::vanilla()`), `LayerDriver` (table, hooks, the wired set), `draw_interface()` (`DrawInterface`: the layers in order through the hooks, the caller's draw only for wired layers, the chain stops at the first false, then `PendingMouseText` under `ui_matrix(ui_scale)`), `InterfaceFrame`/`LayerRun` records, `ui_matrix()`. 5 tests.
+- `rust/crates/trs_ui/src/lib.rs`: `pub mod layer_driver;`.
+- `rust/crates/trs_client/src/main.rs`: the driver is built once and run per frame before the clear/render (after the sprite draws); exit line `[client] layers: N frames, M layer visits (43 layers, 0 wired)`. UI scale is `1.0` (no settings read yet).
+- `rust/crates/trs_client/src/npcs.rs`, `projectiles.rs`: `row_count()`, and `player_row_count()` on `Projs` (accessors for the check; no behaviour change).
+- `rust/crates/trs_client/examples/host_feed.rs` (new): the real-host check (below).
+
+**Layer wiring (43 layers; none is called by the client yet, so every visit is a recorded no-op)**
+
+| Status | Layers (module or owner) |
+|---|---|
+| Ported (trs_ui draw exists, not called) | Town NPC House Banners (`house_banners`, state stand-in, Q11), Ingame Options (`ingame_options`), Invasion Progress Bars (`invasion_bar`), Map / Minimap (`minimap`), Hair Window (`hair_window`), Dresser Window (`dresser_window`), NPC / Sign Dialog (`npc_chat_sign`), Interface Logic 3 and 4 (`interface_logic`), Hotbar (`inworld::hotbar_layer`), Radial Hotbars (`radial_hotbars`), Mouse Text (`mouse_text`), Player Chat (`chat_layer`), Cursor (`cursor`), Mouse Over (`mouse_over`), Interact Item Icon (`interact_icon`) |
+| Stub, 10a.4 | Entity Markers, Tile Grid Option, Wire Selection |
+| Stub, 10a.5 | Smart Cursor Targets, Laser Ruler, Ruler, Fancy UI, Entity Health Bars, Resource Bars, Info Accessories Bar, Builder Accessories Bar |
+| Stub, 10a.6 | Inventory, Mouse Item / NPC Head |
+| Stub, 10a.7 | Sign Tile Bubble, Death Text |
+| Stub, 10a.9 | Emote Bubbles, Achievement Complete Popups, Settings Button |
+| Stub, 10a.2 | Interface Logic 2 (logic only, no draw port) |
+| Stub, 10a.11 | Interface Logic 1, Gamepad Lock On, Hide UI Toggle, Capture Manager Check, Control Hints, Diagnose Net, Debug Stuff |
+| Stub, 13 | MP Player Names |
+
+The Ported/Stub split is by module name and draw function name (checked by grep), not by reading each draw. Wiring a layer means `mark_wired(name)` plus its draw in the caller's closure; that is the sub-steps' job.
+
+**Record compares (B)**
+- The driver emits order, scale, wiring and results only; it draws nothing yet, so it has no draw records to compare with the recorder scenes.
+- The per-module compares that exist for the ported draws pass, run unchanged: `cargo test --release -p trs_ui --test bars --test equip_page --test hotbar_layer --test inventory_coins --test inventory_layer --test slots_hotbar1 --test text_chat` (1 + 1 + 1 + 5 + 1 + 3 + 4 passed, 0 failed; the hotbar and equip tests read the game install for fonts).
+- The layer order was compared with the pristine source (`layers.rs` `vanilla_table_equals_pristine_main`, and the driver's test), not with a recorder log: the repository has no recorded layer-mark log (`"layer"` marks) to compare. A recorder run would need the probe (`UI_RECORD`), not run here.
+
+**Real-host check (C)**
+- `host_feed` example on a slot 2 copy (`~/.cache/ref-sandbox-slots/slot2`, runtime `runtime-slots/slot2`, port 27102, host port 7779, PID stop by the host link; `TRS_HOST_TICKLOG` on; no `ORACLE_HASH`; the scratch script is `scratchpad/feed-slot2.sh`, not committed). Two runs of 600 ticks: `feed-p1.txt` and `feed-p2.txt` in the scratchpad.
+- Every tick: NPC rows = snapshot NPC rows (2 on every tick), projectile rows = snapshot projectile rows (0), player side table = snapshot player rows (0), and `Npcs::visual_clocks()` tfve equals the sim's `timeForVisualEffects % 216000` at each feed, `GlobalTimeWrappedHourly` in range. Result: 0 checks failed in both runs; lock-step 599 of 599 steps.
+- No panics, no row loss. The host was stopped by the host link (SIGKILL, as in 10a.1's `host_loop`).
+- Coverage gap (the finding): the idle headless world gave no projectile rows and no player side-table rows in 600 ticks (`snapshot entities max 2, player side table max 0`), so the projectile and owner feed paths were fed empty lists only. They are not exercised with data. A world with projectiles or a connected player is needed for that (not available here without a command).
+- Rust side: no bug found in the feed paths. C#/host side: no issue found in this run.
+
+**Not done (listed so the next sub-steps see them)**
+- Item 7 accessors (char/world select, world creation nodes, controls buttons, bestiary snap names, emotes, achievements, `UIKeybindingSliderItem` gamepad hook): not added here; the plan maps them to 10a.6/10a.8/10a.9.
+- Navigator immediate write: `link_points::link_points_to_navigator` (9c4c2) applies the records after the draws. Vanilla writes them inside the draw, so this becomes immediate when the draws are wired (no caller yet).
+- Scale matrices: `ui_matrix()` only. The game-zoom matrix (`PlayerInput.SetZoom_World`) is not in Rust yet; the layer records carry the `ScaleType` so the caller can apply it.
+- UI scale: fixed at 1.0 in `main.rs`; vanilla's is the settings' `UIScale` (decision below).
+
+**Decisions needed**
+1. UI scale source for the driver (`Main.UIScale` from the settings): read it now (client-side config, no snapshot change) or with 10a.12 (settings)? Recommend 10a.12.
+2. Confirm the Ported/Stub table above (by module name); the sub-steps 10a.4-10a.11 will correct it when they wire each layer.
+3. A projectile- and player-bearing world for the feed check (the idle world has none): the user's play session, or a scratch command in 10a.11 (needs OK: command kind).
+
+**UNKNOWN**
+- The real draw order against a vanilla recorder run (no recorder log in the repo).
+- Whether the windowed client draws the stub visits without cost (not run; no window run requested).

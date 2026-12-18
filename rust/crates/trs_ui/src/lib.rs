@@ -74,6 +74,7 @@ pub mod interface_logic;
 pub mod invasion_bar;
 pub mod house_banners;
 pub mod layer_draws;
+pub mod layer_driver;
 pub mod radial_hotbars;
 pub mod reforge_panel;
 pub mod item_lines;
