@@ -319,3 +319,48 @@ Plan 63:337 says 201013 retires at 8d (8d is closed). `runtime/libterraria_rs.so
 Whether a headless managed host runs a single-player session without the netcode (10a.0); live CALL/service counts per family and
 which ids run by default (10b-1); the exact count of `Microsoft.Xna` math-type-only files (10a.13); whether `trs_lang` is called at
 run time by any `trs_ui` screen; the `TRS_CONTENT` default copy tool; performance of the native frame with a sim tick added.
+
+## 10a.0 status
+
+Built compile-only, 2026-12-18 (Haiku build agent). Q1 option (a): a headless managed host (the `server/` build, TerrariaServer.exe under mono) driven by the native client over a loopback transport. No layout changed: the snapshot dump and the `PlayerLocalInput` channel are the existing ones.
+
+**Repo note:** the git repository is `terraria-migration/` (its own `.git`, branch master). The parent `Terraria-port-decomp/` is not a repository, so paths here are relative to `terraria-migration/`.
+
+**Files**
+- `csharp/common/PortDiag/HostTransport.cs` (new, hand-written): the listener, the down and up frames, lock-step.
+- `csharp/common/PortDiag/SimHost.cs` (hand-written, 3 lines): `BeginTick` calls `HostTransport.BeginTick()` after its `On` check; `PublishSnapshot` builds the dump when `HostTransport.Enabled` (not only when `SIM_SNAPSHOT_DUMP` is set); `WriteDump` writes the file only when `DumpPath` is set and calls `HostTransport.SendDump(bytes)`. No rewriter-generated file was touched.
+- `rust/crates/trs_client/src/host_link.rs` (new): framing, `encode_up`/`decode_up`, `decode_down`, `HostLink` (spawn, connect, `read_snapshot`, `write_up`, `step`, `shutdown`), the scratch guard, tests.
+- `rust/crates/trs_client/src/lib.rs`: `pub mod host_link;`.
+- `rust/crates/trs_client/examples/host_loop.rs` (new): the scripted loop, N ticks, prints version, rows, tick and timing per tick; exit 0 on success.
+
+**Enabling**
+- Host side: env `TRS_HOST_PORT=<port>` (absent: no change in behaviour). `SIM_INTERFACE=1` is required for snapshots; the Rust client sets it on the child.
+- Client side: `TRS_HOST_CMD="<program and args>"` (split on whitespace, no shell), run on a scratch copy only. The guard refuses any command that contains `ref-sandbox-1` or `.local/share/Terraria`. The port is the example's second argument or `TRS_HOST_PORT` (default 27015).
+- Stop: `HostLink::shutdown()` or drop kills the child by its PID (`Child::kill`); nothing is killed by name.
+
+**Transport layout**
+- Loopback TCP, 127.0.0.1. Every frame is a u32 little-endian length followed by the payload.
+- Down (host to client), one frame per tick, sent at `EndTick` after the publish: the dump bytes exactly as `SIM_SNAPSHOT_DUMP` writes them (magic `TRSSNAP1`, version 59, row count, world part, rows, trail table, player, lights, item, container, stations, UI, pulse and client-effect sections). The client decodes with `terraria_rs::sim::snapshot::decode_dump` and rejects any version other than 59.
+- Up (client to host), one frame per tick after the first: 80 bytes, the `PlayerLocalInput` layout. `player` i32 at 0, `controls` u32 at 4, `requests` u32 at 8, `light_bits` u8 at 12, `command_count` u8 at 13 (at most 4), 2 reserved bytes at 14, then four 16-byte command records at 16 (`kind` u16, `reserved` u16, `ints` i32 x 3). The host rejects a frame whose length is not 80 or whose count is over 4.
+- Not carried in the up-frame: the 42-byte per-tick `PlayerInput` words (direction, gravity, mouse, selected item, cube and wing light). Those stay the host's own capture (`SimInput.Capture`). The up-frame carries the `PlayerLocalInput` words only.
+
+**Pacing (implemented: lock-step)**
+- The host opens the listener at its first `BeginTick` and blocks in accept until the client connects. The client retries the connection for 120 s.
+- Tick 1 runs without an up-frame, since the client has no snapshot yet. From tick 2 on, `BeginTick` blocks until it reads one up-frame. The client's `step` reads a down-frame, then writes its up-frame, so the order cannot deadlock.
+- The up-frame is read and kept (`HostTransport.Last`, counters `Received` and `Commands`). The sim does NOT apply it yet: the `PlayerLocalInput` channel in `PlayerBridge.cs` still packs the host's own capture with zero command records. Applying it is 10a.11.
+- Any transport error (including the client closing) logs `[HOST] transport off` once and turns the transport off; the host then free-runs as before. It does not exit.
+
+**Tests and builds**
+- `tools/build-server.sh`: csc exit 0, 0 errors, 710 warnings. None come from `HostTransport.cs` (grepped the log).
+- `cargo build --release --workspace`: exit 0, 0 errors, no warnings from the new files. `cargo build --release -p trs_client --example host_loop`: exit 0.
+- `cargo test --release --lib -p trs_client host_link`: 11 passed. Full `cargo test --release --lib -p trs_client`: 179 passed, 0 failed (168 existing plus 11).
+- The new tests need no host: frame round trip and back-to-back frames, partial reads one byte at a time, truncated and oversize frames, the 80-byte layout, the all-zero no-op up-frame, bad counts and lengths, the v4 and short-dump rejects, an empty v59 dump, the scratch guard.
+
+**Smoke: NOT run.** The host was not started. I did not confirm the slot-copy procedure against `tools/run-oracle-server.sh`, so I did not run a scratch smoke. What did run: `host_loop` with `TRS_HOST_CMD` unset, with a missing program, with `/bin/false` (reported as "the host exited before it connected") and with a sandbox path. Each exits 2 with a clear message and leaves no process behind.
+
+**UNKNOWN (carried to the census and the first real run)**
+- Whether the headless host with `SIM_INTERFACE=1` and no client input runs a full tick sequence in lock-step (the step 10 UNKNOWN on single-player without netcode).
+- The per-tick cost: `WriteDump` builds the full dump (UI, containers, stations, client effects) on every tick when the transport is on. Not measured. The frame budget of the lock-step loop is also not measured.
+- The host's up-frame read has no timeout: it blocks until the client writes or closes. A hung client therefore hangs the host until it is killed by PID.
+- A client that disconnects makes the host free-run instead of exiting. Decide at 10a.1 whether the host should exit.
+- Applying the up-frame to the sim (the command records and the words) is 10a.11, not this sub-step.

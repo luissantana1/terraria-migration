@@ -10,6 +10,7 @@ pub mod effects;
 pub mod emote_ctx;
 pub mod entities;
 pub mod filters;
+pub mod host_link;
 pub mod info_inputs;
 pub mod link_points;
 pub mod craft_inputs;

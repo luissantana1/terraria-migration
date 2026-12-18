@@ -582,6 +582,7 @@ internal static unsafe class SimHost
 	internal static void BeginTick()
 	{
 		if (!On) return;
+		HostTransport.BeginTick(); // Plan 72, 10a.0: lock-step with the native client when TRS_HOST_PORT is set (HostTransport.cs).
 		_tick = Main.GameUpdateCount;
 		LightRecorder.BeginTick();
 		trs_sim_begin_tick(_tick);
@@ -702,7 +703,7 @@ internal static unsafe class SimHost
 		PushClientFx();
 		trs_sim_snapshot_publish();
 		Entities += n;
-		if (!string.IsNullOrEmpty(DumpPath)) WriteDump(world, n, nt, np, npl);
+		if (!string.IsNullOrEmpty(DumpPath) || HostTransport.Enabled) WriteDump(world, n, nt, np, npl);
 	}
 
 	// Version 44 (decision 27): the item table's shape. Rows 0-58 inventory, 59-78 armor, 79-88 dye, 89-93 miscEquips, 94-98 miscDyes,
@@ -1912,7 +1913,8 @@ internal static unsafe class SimHost
 			for (int i = 0; i < sizeof(NativeEffect); i++) bytes[tat + i] = pf[i];
 			tat += sizeof(NativeEffect);
 		}
-		System.IO.File.WriteAllBytes(DumpPath, bytes);
+		if (!string.IsNullOrEmpty(DumpPath)) System.IO.File.WriteAllBytes(DumpPath, bytes);
+		HostTransport.SendDump(bytes); // Plan 72, 10a.0: the same bytes go down the transport when TRS_HOST_PORT is set.
 	}
 
 	private static void WriteU32(byte[] b, int at, uint v)
