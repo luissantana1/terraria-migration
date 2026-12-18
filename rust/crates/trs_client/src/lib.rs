@@ -22,6 +22,7 @@ pub mod link_points;
 pub mod craft_inputs;
 pub mod input_feed;
 pub mod input_harness;
+pub mod inventory_layer;
 pub mod item_inputs;
 pub mod lights;
 pub mod loading;

@@ -251,6 +251,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.5 (part 2): the HUD layers. The client-kept values (buff alpha, cursor pulse, button edges), the mouse of the
     // frame (a raw collector over the same events), and the strings (filled once the English tables are loaded).
     let mut hud = trs_client::hud::HudState::new();
+    // Plan 72, 10a.6 item 1: the inventory layer's client-kept state (coin slots, sort hover); the open path waits for 10a.11.
+    let mut inv_state = trs_client::inventory_layer::InventoryState::default();
     let mut hud_input = trs_platform::RawInputCollector::new();
     let mut hud_labels: Option<trs_client::hud::HudLabels> = None;
     let mut hud_labels_tried = false;
@@ -266,6 +268,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Invasion Progress Bars");
     layers.mark_wired("Vanilla: Entity Health Bars");
     layers.mark_wired("Vanilla: Town NPC House Banners");
+    layers.mark_wired("Vanilla: Inventory");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -688,6 +691,33 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 "Vanilla: Town NPC House Banners" => {
                     if let Err(e) = trs_client::hud::draw_house_banners_layer(&hud_screen, local_grav_dir) {
                         eprintln!("[client] house banners: {e}");
+                    }
+                    true
+                }
+                "Vanilla: Inventory" => {
+                    // Layer 27 (`DrawInterface_27_Inventory`): closed (`playerInventory` false, a caller value) it draws nothing.
+                    if let (true, Some(h), Some(fonts), Some(snap)) = (ui_bridge.ready(), hotbar_frame.as_ref(), ui_bridge.fonts(), snap_now) {
+                        if let Some(t) = trs_client::inventory_layer::phase1_table(snap) {
+                            let text = trs_ui::textdraw::TextInput { pulse: h.frame.mouse_text_colour, mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: h.glyph_time };
+                            let gate = trs_client::inventory_layer::InventoryGate {
+                                player_inventory: false,
+                                mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32],
+                                mouse_left: hud_screen.mouse_left,
+                                mouse_left_release: hud_screen.mouse_left_release,
+                                ignore_mouse_interface: false,
+                                pending_actions: false,
+                                mouse_text: false,
+                                chest: -1,
+                                npc_shop: 0,
+                                crafting_visible: false,
+                                pips_use_grid: false,
+                                mouse_text_colour: h.frame.mouse_text_colour,
+                                back_size: [52, 52],
+                            };
+                            if let Err(e) = trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &h.frame, &text, &gate, hud_screen.ui_scale) {
+                                eprintln!("[client] inventory: {e:?}");
+                            }
+                        }
                     }
                     true
                 }

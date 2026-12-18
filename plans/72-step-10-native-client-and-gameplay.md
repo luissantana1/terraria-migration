@@ -1921,3 +1921,16 @@ crafting `inventoryBack` (Interface Logic 2 pulse, Main.cs 46679-46691): the hot
 
 **UNKNOWN:** the chest, bank, shop and crafting draws have no live check; the compares for 6b/6c are owed (the recorder scenes).
 
+
+### 10a.6 pass 3 (2026-12-18, Haiku build agent: items 1-6 of the coordinator's list)
+
+**Item 1, phase 1 (DONE, commit below):** `rust/crates/trs_client/src/inventory_layer.rs` (new): `draw_phase1` composes the trash slot
+(`inventory_trash`, 41902), the 10 x 5 grid (`inventory_grid`, 41917-41926), the coin row (`inventory_coin_row`, 42638-42655), the ammo
+label and row (`inventory_ammo_label`, `inventory_ammo`, 42656-42672) and the sort button (`inventory_sort_button`, 42771-42796) in
+vanilla's order (`PHASE1_STEPS`). `chest_or_shop_visible` is the `ChestOrShopUIVisible` getter (Main.cs 3035-3049); `grid_box_hit` and
+`slot_box_hit` are the DrawInventory hit tests. Layer 27 is wired in `main.rs` (`mark_wired("Vanilla: Inventory")`, the arm calls
+`draw_layer`); the gate `player_inventory` is `false` (caller value, decision 3), so the closed path draws nothing, as
+`DrawInterface_27_Inventory` does. 4 tests (order, chest-or-shop getter, grid limits, slot box edge). Not in phase 1: title "Inventory"
+(Lang.inter[4]), bestiary and emote buttons, map icons, radial dpad, page icons, advisor card, hotbar lock icon (`draw_hotbar_lock_icon`,
+its `LockIcon` gate is owed), equip pages (phase 2), containers and windows (phase 3). Mouse interface for the trash, coin and ammo slots
+uses the caller's `back_size` (52 x 52 stand-in until the InventoryBack size is read from the assets).
