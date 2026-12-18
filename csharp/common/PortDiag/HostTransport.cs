@@ -35,7 +35,10 @@ namespace Terraria.PortDiag;
 //     change (and on the first tick): the frame's type byte 0x84, 3 zero bytes, a u32 container count, then per container a
 //     key i32, flags u8, 3 zero bytes, a u32 row count and the rows (268 bytes each, encoded by Rust:
 //     trs_sim_nearby_encode). Layout: rust/crates/terraria_rs/src/sim/nearby.rs.
-//   Every down-frame payload starts with its type byte: 0x80 snapshot, 0x81 tile response, 0x82 side, 0x83 banners, 0x84 nearby.
+//   down (host to client), UI feed (plan 72, 10a.7 item 1, decision 1), one per tick BEFORE the snapshot: kind 0x85 (UiFeedKind), a
+//     20-byte header (flags bit 0 signBubble, signX and signY i32 at 8 and 12, the line count u16 at 16), then the chat monitor lines,
+//     newest first (timeLeft i32, widthLimitInPixels i32, r g b a, text length u16 and the UTF-16 units). Layout: plan 72 "10a.7 batch".
+//   Every down-frame payload starts with its type byte: 0x80 snapshot, 0x81 tile response, 0x82 side, 0x83 banners, 0x84 nearby, 0x85 UI feed.
 //   The client dispatches on that byte, never on the length (plan 72, "10a.6 A1 framing").
 //   up (client to host), one per tick after the first: the 80-byte PlayerLocalInput (terraria_rs player.rs): player i32,
 //     controls u32, requests u32, light bits u8, command count u8, reserved 2 bytes, four command records of 16 bytes
@@ -92,6 +95,13 @@ internal static class HostTransport
 	internal const byte BannerKind = 0x83;
 	internal const int BannerTypes = 293;
 	internal const int BannerBytes = 1799;
+	// Plan 72, 10a.7 item 1 (user decision 1, 2026-12-18, no bump): the UI feed, kind 0x85, variable length: a 20-byte header
+	// (kind, flags with bit 0 signBubble, signX and signY i32 at 8 and 12, the line count u16 at 16), then one record per chat
+	// line, newest first: timeLeft i32, widthLimitInPixels i32, r g b a, the text length u16 (UTF-16 units) and the units.
+	internal const byte UiFeedKind = 0x85;
+	internal const int UiFeedHeaderBytes = 20;
+	internal const int UiChatMaxLines = 500;
+	internal const int UiChatMaxUnits = 2048;
 	private const int CommandCountOffset = 13;
 	private const int MaxFrameBytes = 64 << 20;
 	private const int DefaultTimeoutMs = 10000;
@@ -233,6 +243,9 @@ internal static class HostTransport
 			// Plan 72, 10a.6: the banner block (kind 0x83, 1799 bytes), after the side block and before the snapshot.
 			byte[] banners = BuildBanners();
 			_stream.Write(banners, 0, banners.Length);
+			// Plan 72, 10a.7 item 1: the UI feed (sign bubble and chat monitor lines), every tick.
+			byte[] feed = BuildUiFeed();
+			_stream.Write(feed, 0, feed.Length);
 			// Plan 72, 10a.6 A2: the nearby chests block, when its bytes changed (and on the first tick).
 			if (BuildNearby(SimHost.ItemOwnerSlot()))
 			{
@@ -317,6 +330,59 @@ internal static class HostTransport
 			WriteI64(b, o + SideBankAt + 8 * i, total);
 		}
 		return b;
+	}
+
+	// Plan 72, 10a.7 item 1 (decision 1): the UI feed as one length-prefixed frame. The chat lines are `Main.chatMonitor`'s
+	// RemadeChatMonitor._messages (private: read by reflection, cached), each a ChatMessageContainer (OriginalText, _color,
+	// _widthLimitInPixels, _timeLeft). With no RemadeChatMonitor (or a dedicated host that never adds lines) the count is 0.
+	// The sign bubble is `Main.signBubble` with `Main.signX` and `Main.signY` (pixels, as vanilla draws layer 19).
+	private static readonly System.Reflection.FieldInfo ChatMessagesField = typeof(Terraria.GameContent.UI.Chat.RemadeChatMonitor).GetField("_messages", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+	private static readonly System.Reflection.FieldInfo ChatColorField = typeof(Terraria.UI.Chat.ChatMessageContainer).GetField("_color", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+	private static readonly System.Reflection.FieldInfo ChatWidthField = typeof(Terraria.UI.Chat.ChatMessageContainer).GetField("_widthLimitInPixels", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+	private static readonly System.Reflection.FieldInfo ChatTimeField = typeof(Terraria.UI.Chat.ChatMessageContainer).GetField("_timeLeft", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+	private static byte[] BuildUiFeed()
+	{
+		var lines = new List<byte>();
+		int count = 0;
+		var monitor = Main.chatMonitor as Terraria.GameContent.UI.Chat.RemadeChatMonitor;
+		var messages = monitor == null || ChatMessagesField == null ? null : ChatMessagesField.GetValue(monitor) as System.Collections.IList;
+		if (messages != null)
+		{
+			foreach (object o in messages)
+			{
+				if (count >= UiChatMaxLines) break;
+				var m = (Terraria.UI.Chat.ChatMessageContainer)o;
+				var c = (Microsoft.Xna.Framework.Color)ChatColorField.GetValue(m);
+				int width = (int)ChatWidthField.GetValue(m);
+				int time = (int)ChatTimeField.GetValue(m);
+				string text = m.OriginalText ?? "";
+				int units = Math.Min(text.Length, UiChatMaxUnits);
+				AppendI32(lines, time);
+				AppendI32(lines, width);
+				lines.Add(c.R); lines.Add(c.G); lines.Add(c.B); lines.Add(c.A);
+				lines.Add((byte)units); lines.Add((byte)(units >> 8));
+				for (int i = 0; i < units; i++) { char ch = text[i]; lines.Add((byte)ch); lines.Add((byte)(ch >> 8)); }
+				count++;
+			}
+		}
+		int payload = UiFeedHeaderBytes + lines.Count;
+		byte[] b = new byte[4 + payload];
+		WriteU32(b, 0, (uint)payload);
+		int o2 = 4;
+		b[o2] = UiFeedKind;
+		b[o2 + 4] = (byte)(Main.signBubble ? 1 : 0);
+		WriteI32(b, o2 + 8, Main.signX);
+		WriteI32(b, o2 + 12, Main.signY);
+		b[o2 + 16] = (byte)count;
+		b[o2 + 17] = (byte)(count >> 8);
+		lines.CopyTo(0, b, o2 + UiFeedHeaderBytes, lines.Count);
+		return b;
+	}
+
+	private static void AppendI32(List<byte> l, int v)
+	{
+		l.Add((byte)v); l.Add((byte)(v >> 8)); l.Add((byte)(v >> 16)); l.Add((byte)(v >> 24));
 	}
 
 	// Plan 72, 10a.6 side block 2: the banner state as one length-prefixed frame (4 + BannerBytes bytes). Reads the public

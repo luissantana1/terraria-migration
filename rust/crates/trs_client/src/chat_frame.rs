@@ -10,7 +10,10 @@ use trs_lang::format::Arg;
 use trs_render::ui::{UiBatch, UiError};
 use trs_ui::chat_box::ChatBoxState;
 use trs_ui::chat_layer::{draw_player_chat_layer, PlayerChatLayerIn, PlayerChatLayerOut};
-use trs_ui::chat_monitor::ChatMonitor;
+use trs_ui::chat::ChatError;
+use trs_ui::chat_message::WrapEnv;
+use trs_ui::chat_monitor::{chat_line_width_limit, ChatMonitor, HostLine};
+use crate::host_link::HostUiFeed;
 use trs_ui::draw::Assets;
 use trs_ui::npc_chat_layers::{draw_npc_chat_layer, NpcChatIn, NpcChatOut, NpcChatState};
 use trs_ui::npc_chat_panel::PanelIn;
@@ -19,7 +22,7 @@ use trs_ui::npc_chat_portrait_table::PortraitCtx;
 use trs_ui::npc_chat_portrait::DummyDraw;
 use trs_ui::npc_chat_sign::gui_chat_draw_gate;
 use trs_ui::npc_chat_portrait::CornerIn;
-use trs_ui::textdraw::{TextFonts, TextInput};
+use trs_ui::textdraw::{FontId, TextFonts, TextInput};
 use trs_ui::you_died::{draw_you_died, respawn_seconds, GamepadHints, SkipBlockers, YouDiedIn, YouDiedOut, YouDiedState};
 
 /// The default key label of the jump trigger (`{InputTrigger_Jump}` in `Game.RespawnSkip`). The real binding is read by the
@@ -212,6 +215,20 @@ pub fn npc_gate(text_empty: bool, sign_open: bool) -> bool {
     gui_chat_draw_gate(text_empty, sign_open, false)
 }
 
+/// Plan 72, 10a.7 item 1 (decision 1): the chat monitor takes the host's lines every tick (`Main.chatMonitor`'s
+/// `RemadeChatMonitor._messages`, newest first), wrapped at the chat width of this screen. Returns whether the lines were rebuilt.
+pub fn sync_chat_monitor(monitor: &mut ChatMonitor, fonts: &TextFonts, screen_width: i32, ui_scale: f32, feed: &HostUiFeed) -> Result<bool, ChatError> {
+    let env = WrapEnv { font: fonts.font(FontId::MouseText), break_most: false, chat_line_width_limit: chat_line_width_limit(screen_width, ui_scale) };
+    let lines: Vec<HostLine> = feed.chat.iter().map(|l| HostLine { text: l.text.clone(), color: l.color, width_limit_px: l.width_limit_px, time_left: l.time_left }).collect();
+    monitor.sync_host(&env, &lines)
+}
+
+/// Plan 72, 10a.7 item 1 (decision 1): the sign bubble's pixel position (`Main.signX`, `Main.signY`) while `Main.signBubble` is
+/// set; `None` otherwise (layer 19 draws nothing).
+pub fn sign_bubble_at(feed: Option<&HostUiFeed>) -> Option<[i32; 2]> {
+    feed.filter(|f| f.sign_bubble).map(|f| [f.sign_x, f.sign_y])
+}
+
 /// The NPC type of the talked-to NPC (for the portrait key), from the snapshot's NPC rows; 0 with none.
 pub fn talk_npc_type(snap: &Snapshot, talk_npc: i32) -> i32 {
     if talk_npc < 0 {
@@ -275,6 +292,15 @@ mod tests {
         assert!(!npc_gate(true, false), "no text and no sign: closed");
         assert!(npc_gate(false, false), "text: open");
         assert!(npc_gate(true, true), "a sign: open");
+    }
+
+    #[test]
+    fn the_sign_bubble_is_the_host_position_only_while_the_bubble_flag_is_set() {
+        let on = HostUiFeed { sign_bubble: true, sign_x: 320, sign_y: 160, chat: vec![] };
+        assert_eq!(sign_bubble_at(Some(&on)), Some([320, 160]), "vanilla's signX and signY in pixels");
+        let off = HostUiFeed { sign_bubble: false, sign_x: 320, sign_y: 160, chat: vec![] };
+        assert_eq!(sign_bubble_at(Some(&off)), None, "signBubble false: layer 19 draws nothing");
+        assert_eq!(sign_bubble_at(None), None, "no feed this tick");
     }
 
     #[test]

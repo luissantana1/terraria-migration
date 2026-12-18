@@ -53,7 +53,7 @@ pub fn vanilla_wiring() -> Vec<(&'static str, Wiring)> {
         ("Vanilla: Invasion Progress Bars", Ported("invasion_bar")),
         ("Vanilla: Map / Minimap", Ported("minimap")),
         ("Vanilla: Diagnose Net", Stub("10a.11 (debug overlay)")),
-        ("Vanilla: Sign Tile Bubble", Stub("10a.7 (signs)")),
+        ("Vanilla: Sign Tile Bubble", Ported("sign_bubble")),
         ("Vanilla: Hair Window", Ported("hair_window")),
         ("Vanilla: Dresser Window", Ported("dresser_window")),
         ("Vanilla: NPC / Sign Dialog", Ported("npc_chat_sign")),

@@ -286,6 +286,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Player Chat");
     layers.mark_wired("Vanilla: NPC / Sign Dialog");
     layers.mark_wired("Vanilla: Death Text");
+    layers.mark_wired("Vanilla: Sign Tile Bubble");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -818,9 +819,32 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 "Vanilla: Player Chat" => {
                     if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
+                        // Plan 72, 10a.7 item 1 (decision 1): the monitor's lines are the host's, every tick (the UI feed).
+                        if let Some(feed) = sim.as_ref().and_then(|s| s.ui_feed()) {
+                            if let Err(e) = trs_client::chat_frame::sync_chat_monitor(&mut chat.monitor, &fonts, hud_screen.width, hud_screen.ui_scale, feed) {
+                                eprintln!("[client] chat monitor: {e:?}");
+                            }
+                        }
                         let text = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
                         if let Err(e) = trs_client::chat_frame::draw_player_chat(&mut ui_batch, &fonts, ui_bridge.assets(), &mut chat, [hud_screen.width, hud_screen.height], text, hud_screen.mouse_left, hud_screen.mouse_left_release) {
                             eprintln!("[client] player chat: {e:?}");
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Sign Tile Bubble" => {
+                    // Plan 72, 10a.7 item 1 (decision 1): layer 19 at the host's `signX`, `signY` while `signBubble` is set.
+                    if let (true, Some(snap), Some(sign)) = (ui_bridge.ready(), snap_now, trs_client::chat_frame::sign_bubble_at(sim.as_ref().and_then(|s| s.ui_feed()))) {
+                        if let Some((p, r)) = trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
+                            let zoom = hud_screen.zoom;
+                            let tl = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * zoom)];
+                            let screen = trs_ui::inworld::Screen { width: hud_screen.width, height: hud_screen.height, position: tl, mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32], grav_dir: local_grav_dir };
+                            // Only the position, width and gravity read the bubble; the other fields are the caller's zero values.
+                            let pv = trs_ui::inworld::PlayerView { position: [r.x, r.y], width: r.width, height: r.height, velocity: [r.velocity_x, r.velocity_y], shadow_pos2: [0.0; 2], ruler_line: false, ruler_grid: false, builder_ruler: 0, builder_grid: 0, spectating: -1, dead: p.dead != 0 };
+                            let colour = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
+                            if let Err(e) = trs_ui::npc_chat_layers::draw_sign_bubble_layer(&mut ui_batch, ui_bridge.assets(), &screen, &pv, Some(sign), colour) {
+                                eprintln!("[client] sign bubble: {e:?}");
+                            }
                         }
                     }
                     true

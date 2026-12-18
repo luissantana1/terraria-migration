@@ -68,6 +68,124 @@ pub const BANNER_BYTES: usize = 1799;
 const BANNER_CLAIM_AT: usize = 4;
 const BANNER_NEW_AT: usize = 590;
 const BANNER_KILL_AT: usize = 627;
+/// Plan 72, 10a.7 item 1 (user decision 1, 2026-12-18, no bump): the UI feed, a down-frame before the snapshot, kind u8 = 0x85.
+/// Header (20 bytes): kind, three zero bytes, flags u8 (bit 0 `Main.signBubble`, bits 1-7 zero), three zero bytes, `signX` i32
+/// (offset 8, `Main.signX`, pixels), `signY` i32 (offset 12), the chat line count u16 (offset 16, at most
+/// [`UI_CHAT_MAX_LINES`]), two zero bytes. Then one record per line, newest first (`RemadeChatMonitor._messages`): `timeLeft`
+/// i32 (`_timeLeft`, at least 0), `widthLimitInPixels` i32 (-1 follows the chat width), the colour r, g, b, a (u8 x 4), the
+/// text length in UTF-16 units u16 (at most [`UI_CHAT_MAX_UNITS`]) and the units, little-endian. Sent every tick.
+pub const UI_FEED_KIND: u8 = 0x85;
+pub const UI_FEED_HEADER_BYTES: usize = 20;
+/// `RemadeChatMonitor.MaxMessages` (500): the most lines the feed carries.
+pub const UI_CHAT_MAX_LINES: usize = 500;
+/// The longest line text the feed carries (UTF-16 units). The chat input is cut to the chat width, so a typed line is far
+/// shorter; the writer cuts anything longer (a stated bound, plan 72 "## 10a.7 status").
+pub const UI_CHAT_MAX_UNITS: usize = 2048;
+
+/// One line of the host's chat monitor: the message as `ChatMessageContainer` holds it (`OriginalText`, `_color`,
+/// `_widthLimitInPixels`, `_timeLeft`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostChatLine {
+    pub text: Vec<u16>,
+    pub color: [u8; 4],
+    pub width_limit_px: i32,
+    pub time_left: i32,
+}
+
+/// The UI feed of one tick: the sign bubble (`Main.signBubble` and its pixel position) and the chat monitor's lines.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HostUiFeed {
+    pub sign_bubble: bool,
+    pub sign_x: i32,
+    pub sign_y: i32,
+    /// Newest first, as `RemadeChatMonitor._messages`.
+    pub chat: Vec<HostChatLine>,
+}
+
+/// Encodes a UI feed payload (the frame adds the length with [`encode_frame`]). Rejects too many lines, a text over
+/// [`UI_CHAT_MAX_UNITS`], and a negative timer or a width limit below -1.
+pub fn encode_ui_feed(f: &HostUiFeed) -> Result<Vec<u8>, String> {
+    if f.chat.len() > UI_CHAT_MAX_LINES {
+        return Err(format!("ui feed: {} chat lines, the most is {UI_CHAT_MAX_LINES}", f.chat.len()));
+    }
+    let mut b = vec![0u8; UI_FEED_HEADER_BYTES];
+    b[0] = UI_FEED_KIND;
+    b[4] = f.sign_bubble as u8;
+    b[8..12].copy_from_slice(&f.sign_x.to_le_bytes());
+    b[12..16].copy_from_slice(&f.sign_y.to_le_bytes());
+    b[16..18].copy_from_slice(&(f.chat.len() as u16).to_le_bytes());
+    for line in &f.chat {
+        if line.text.len() > UI_CHAT_MAX_UNITS {
+            return Err(format!("ui feed: a chat text of {} units, the most is {UI_CHAT_MAX_UNITS}", line.text.len()));
+        }
+        if line.time_left < 0 || line.width_limit_px < -1 {
+            return Err(format!("ui feed: a chat line with time {} and width {}", line.time_left, line.width_limit_px));
+        }
+        b.extend_from_slice(&line.time_left.to_le_bytes());
+        b.extend_from_slice(&line.width_limit_px.to_le_bytes());
+        b.extend_from_slice(&line.color);
+        b.extend_from_slice(&(line.text.len() as u16).to_le_bytes());
+        for u in &line.text {
+            b.extend_from_slice(&u.to_le_bytes());
+        }
+    }
+    Ok(b)
+}
+
+/// Whether a payload is a UI feed (dispatch on the type byte, as the other blocks).
+pub fn is_ui_feed_payload(p: &[u8]) -> bool {
+    p.first() == Some(&UI_FEED_KIND)
+}
+
+/// Decodes a UI feed payload. Rejects a wrong kind, non-zero reserved bytes, flag bits above bit 0, more lines than the
+/// most, a truncated record, a negative timer, a width below -1, and trailing bytes.
+pub fn decode_ui_feed(b: &[u8]) -> Result<HostUiFeed, String> {
+    if b.len() < UI_FEED_HEADER_BYTES {
+        return Err(format!("ui feed of {} bytes, the header is {UI_FEED_HEADER_BYTES}", b.len()));
+    }
+    if b[0] != UI_FEED_KIND {
+        return Err(format!("ui feed kind {:#x}, want {UI_FEED_KIND:#x}", b[0]));
+    }
+    if b[1..4] != [0, 0, 0] || b[5..8] != [0, 0, 0] || b[18..20] != [0, 0] {
+        return Err("ui feed reserved bytes are not zero".into());
+    }
+    if b[4] & !1 != 0 {
+        return Err(format!("ui feed flags {:#x} use bits the port does not know", b[4]));
+    }
+    let count = u16::from_le_bytes([b[16], b[17]]) as usize;
+    if count > UI_CHAT_MAX_LINES {
+        return Err(format!("ui feed: {count} chat lines, the most is {UI_CHAT_MAX_LINES}"));
+    }
+    let mut at = UI_FEED_HEADER_BYTES;
+    let mut chat = Vec::with_capacity(count);
+    for _ in 0..count {
+        if b.len() < at + 14 {
+            return Err("ui feed: a chat record is cut short".into());
+        }
+        let time_left = i32_at(b, at);
+        let width_limit_px = i32_at(b, at + 4);
+        let color = [b[at + 8], b[at + 9], b[at + 10], b[at + 11]];
+        let units = u16::from_le_bytes([b[at + 12], b[at + 13]]) as usize;
+        at += 14;
+        if units > UI_CHAT_MAX_UNITS {
+            return Err(format!("ui feed: a chat text of {units} units, the most is {UI_CHAT_MAX_UNITS}"));
+        }
+        if b.len() < at + 2 * units {
+            return Err("ui feed: a chat text is cut short".into());
+        }
+        let text = (0..units).map(|i| u16::from_le_bytes([b[at + 2 * i], b[at + 2 * i + 1]])).collect();
+        at += 2 * units;
+        if time_left < 0 || width_limit_px < -1 {
+            return Err(format!("ui feed: a chat line with time {time_left} and width {width_limit_px}"));
+        }
+        chat.push(HostChatLine { text, color, width_limit_px, time_left });
+    }
+    if at != b.len() {
+        return Err(format!("ui feed: {} trailing bytes", b.len() - at));
+    }
+    Ok(HostUiFeed { sign_bubble: b[4] & 1 != 0, sign_x: i32_at(b, 8), sign_y: i32_at(b, 12), chat })
+}
+
 /// The largest request, a side and in tiles (the host refuses more).
 pub const MAX_TILE_SIDE: i32 = 512;
 pub const MAX_TILE_REQUEST_TILES: i64 = 262_144;
@@ -247,6 +365,8 @@ pub struct SnapshotFrame {
     /// Plan 72, 10a.6 A2: the nearby chests block the host sent this tick (`None` when it sent none: the set and the contents
     /// did not change, and the client keeps the last block it read, see [`HostLink::nearby`]).
     pub nearby: Option<Vec<NearbyChest>>,
+    /// Plan 72, 10a.7 item 1: the UI feed (sign bubble and chat monitor lines) the host sent this tick (`None` when none came).
+    pub ui_feed: Option<HostUiFeed>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -468,6 +588,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut side: Option<HostSide> = None;
     let mut banners: Option<HostBanners> = None;
     let mut nearby: Option<Vec<NearbyChest>> = None;
+    let mut ui_feed: Option<HostUiFeed> = None;
     loop {
         let payload = read_frame(r)?;
         let kind = match payload.first() {
@@ -502,11 +623,21 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            UI_FEED_KIND => {
+                if ui_feed.is_some() {
+                    return Ok(Err("two ui feeds before one snapshot".into()));
+                }
+                match decode_ui_feed(&payload) {
+                    Ok(u) => ui_feed = Some(u),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
             SNAP_KIND => {
                 return Ok(decode_down(&payload).map(|mut f| {
                     f.side = side;
                     f.banners = banners;
                     f.nearby = nearby;
+                    f.ui_feed = ui_feed;
                     f
                 }));
             }
@@ -614,7 +745,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -1293,6 +1424,110 @@ mod tests {
         two.extend(encode_frame(&down_payload(13, &dump)).unwrap());
         let err = read_tick_down(&mut std::io::Cursor::new(two)).unwrap().err().unwrap();
         assert!(err.contains("two banner blocks"), "{err}");
+    }
+
+    fn sample_feed() -> HostUiFeed {
+        HostUiFeed {
+            sign_bubble: true,
+            sign_x: 4096,
+            sign_y: -48,
+            chat: vec![
+                HostChatLine { text: "Hi".encode_utf16().collect(), color: [255, 240, 20, 255], width_limit_px: -1, time_left: 600 },
+                HostChatLine { text: "ab\u{e9}".encode_utf16().collect(), color: [1, 2, 3, 4], width_limit_px: 300, time_left: 0 },
+            ],
+        }
+    }
+
+    #[test]
+    fn ui_feed_layout_is_a_20_byte_header_then_the_lines_at_the_offsets_of_the_plan() {
+        let b = encode_ui_feed(&sample_feed()).unwrap();
+        // Header: kind, zeros, flags (bit 0 set), zeros, signX 4096, signY -48, two lines.
+        assert_eq!(b[0], UI_FEED_KIND);
+        assert_eq!(b[1..4], [0, 0, 0]);
+        assert_eq!(b[4], 1);
+        assert_eq!(b[5..8], [0, 0, 0]);
+        assert_eq!(i32_at(&b, 8), 4096);
+        assert_eq!(i32_at(&b, 12), -48);
+        assert_eq!(b[16..18], [2, 0]);
+        assert_eq!(b[18..20], [0, 0]);
+        // First line at 20: timeLeft 600, width -1, colour, 2 units "Hi" (H = 0x48, i = 0x69).
+        assert_eq!(i32_at(&b, 20), 600);
+        assert_eq!(i32_at(&b, 24), -1);
+        assert_eq!(b[28..32], [255, 240, 20, 255]);
+        assert_eq!(b[32..34], [2, 0]);
+        assert_eq!(b[34..38], [0x48, 0, 0x69, 0]);
+        // Second line at 38: timeLeft 0, width 300, 3 units.
+        assert_eq!(i32_at(&b, 38), 0);
+        assert_eq!(i32_at(&b, 42), 300);
+        assert_eq!(b[46..50], [1, 2, 3, 4]);
+        assert_eq!(b[50..52], [3, 0]);
+        assert_eq!(b.len(), 52 + 6);
+    }
+
+    #[test]
+    fn ui_feed_round_trips_every_field() {
+        let f = sample_feed();
+        assert_eq!(decode_ui_feed(&encode_ui_feed(&f).unwrap()).unwrap(), f);
+        let empty = HostUiFeed::default();
+        assert_eq!(encode_ui_feed(&empty).unwrap().len(), UI_FEED_HEADER_BYTES);
+        assert_eq!(decode_ui_feed(&encode_ui_feed(&empty).unwrap()).unwrap(), empty);
+    }
+
+    #[test]
+    fn ui_feed_decode_rejects_bad_kind_reserved_flags_counts_and_values() {
+        let good = encode_ui_feed(&sample_feed()).unwrap();
+        let mut b = good.clone();
+        b[0] = 0x86;
+        assert!(decode_ui_feed(&b).is_err(), "kind");
+        for at in [1usize, 5, 18] {
+            let mut b = good.clone();
+            b[at] = 1;
+            assert!(decode_ui_feed(&b).unwrap_err().contains("reserved"), "reserved at {at}");
+        }
+        let mut b = good.clone();
+        b[4] = 0b10;
+        assert!(decode_ui_feed(&b).unwrap_err().contains("flags"), "unknown flag bit");
+        let mut b = good.clone();
+        b[16..18].copy_from_slice(&501u16.to_le_bytes());
+        assert!(decode_ui_feed(&b).unwrap_err().contains("chat lines"), "more than 500 lines");
+        assert!(decode_ui_feed(&good[..30]).unwrap_err().contains("cut short"), "a truncated record");
+        let mut b = good.clone();
+        b.push(0);
+        assert!(decode_ui_feed(&b).unwrap_err().contains("trailing"), "a trailing byte");
+        let mut b = good.clone();
+        b[20..24].copy_from_slice(&(-1i32).to_le_bytes());
+        assert!(decode_ui_feed(&b).unwrap_err().contains("time"), "a negative timer");
+        let mut b = good.clone();
+        b[24..28].copy_from_slice(&(-2i32).to_le_bytes());
+        assert!(decode_ui_feed(&b).unwrap_err().contains("width"), "a width below -1");
+        let mut b = good.clone();
+        b[32..34].copy_from_slice(&2049u16.to_le_bytes());
+        assert!(decode_ui_feed(&b).unwrap_err().contains("units"), "a text over the bound");
+        assert!(decode_ui_feed(&good[..10]).is_err(), "a short header");
+        let too_many = HostUiFeed { chat: vec![HostChatLine { text: vec![], color: [0; 4], width_limit_px: -1, time_left: 0 }; 501], ..Default::default() };
+        assert!(encode_ui_feed(&too_many).is_err(), "encoder: more than 500 lines");
+        let long = HostUiFeed { chat: vec![HostChatLine { text: vec![65; 2049], color: [0; 4], width_limit_px: -1, time_left: 0 }], ..Default::default() };
+        assert!(encode_ui_feed(&long).is_err(), "encoder: a text over the bound");
+    }
+
+    #[test]
+    fn a_tick_reads_the_ui_feed_between_the_banners_and_the_snapshot() {
+        let dump = empty_dump(SNAP_VERSION);
+        let mut wire = encode_frame(&encode_side(&sample_side())).unwrap();
+        wire.extend(encode_frame(&encode_banners(&sample_banners()).unwrap()).unwrap());
+        wire.extend(encode_frame(&encode_ui_feed(&sample_feed()).unwrap()).unwrap());
+        wire.extend(encode_frame(&down_payload(21, &dump)).unwrap());
+        let frame = read_tick_down(&mut std::io::Cursor::new(wire)).unwrap().unwrap();
+        assert_eq!(frame.tick, 21);
+        assert_eq!(frame.ui_feed, Some(sample_feed()));
+        let frame = read_tick_down(&mut std::io::Cursor::new(encode_frame(&down_payload(22, &dump)).unwrap())).unwrap().unwrap();
+        assert_eq!(frame.ui_feed, None);
+        let block = encode_frame(&encode_ui_feed(&sample_feed()).unwrap()).unwrap();
+        let mut two = block.clone();
+        two.extend(block);
+        two.extend(encode_frame(&down_payload(23, &dump)).unwrap());
+        let err = read_tick_down(&mut std::io::Cursor::new(two)).unwrap().err().unwrap();
+        assert!(err.contains("two ui feeds"), "{err}");
     }
 
     #[test]

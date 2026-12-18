@@ -2896,3 +2896,36 @@ match the baseline set, or compare the trace and the non-entity hashes (`htile`,
 **Commits:** none of the 10a.6 code changed in this check. Scratch trees and logs are in
 `/tmp/claude-1000/s/098085521772/scratchpad/repro/` (`tree-d2681c3`, `tree-1aa1473^` built with `tools/build-server.sh` in the scratch tree; the real
 `build-server/` is the HEAD build `736d027d60a6` from the working tree at 8d368bd). Slots 3 and 4 only; no `csharp/` or `tools/` change.
+
+## 10a.7 batch (2026-12-18, Haiku build agent: the user's five decisions)
+
+No snapshot bump (v60 stays), no input bit. New typed down-frames only; the side block (0x82, 180 bytes) is unchanged.
+
+**Item 1 (decision 1): chat monitor lines and the sign bubble (DONE, compile and unit level; not live-driven).**
+- New down-frame, kind 0x85 (`UI_FEED_KIND`, C# `UiFeedKind`), every tick: sent after the banner block (0x83) and before the
+  nearby block (0x84) and the snapshot. Variable length (the frame's u32 length).
+- Layout: header 20 bytes: kind u8 0x85; bytes 1-3 zero; flags u8 at 4 (bit 0 `Main.signBubble`, bits 1-7 zero); bytes 5-7 zero;
+  `signX` i32 at 8 and `signY` i32 at 12 (`Main.signX`, `Main.signY`, pixels, as layer 19 reads them); the chat line count u16 at 16
+  (at most 500, `RemadeChatMonitor.MaxMessages`); bytes 18-19 zero. Then one record per line, newest first: `timeLeft` i32
+  (`_timeLeft`, at least 0), `widthLimitInPixels` i32 (-1 follows the chat width), colour r, g, b, a (u8 x 4), text length u16
+  (UTF-16 units, at most 2048: the writer cuts longer text, a stated bound), the units little-endian.
+- Worst-case size: 20 + 500 x (14 + 2 x 2048) = about 1.03 MB (a frame cap of 64 MB, `MAX_FRAME_BYTES`). Typical: a few lines.
+- C# writer: `HostTransport.BuildUiFeed` (`csharp/common/PortDiag/HostTransport.cs`): `Main.chatMonitor` as
+  `RemadeChatMonitor`, its private `_messages` read by reflection (cached `FieldInfo`s), and `_color`, `_widthLimitInPixels`,
+  `_timeLeft` on each `ChatMessageContainer`. A dedicated host that never adds lines (`Main.dedServ` guard in `AddNewMessage`) sends 0.
+- Rust reader: `host_link::{UI_FEED_KIND, HostUiFeed, HostChatLine, encode_ui_feed, decode_ui_feed, is_ui_feed_payload}`;
+  `read_tick_down` dispatches on the type byte; `SnapshotFrame::ui_feed`; `SimLink::ui_feed()` (`frame.rs`).
+- Client: `trs_ui::chat_monitor::ChatMonitor::sync_host` (same texts, colours and widths keep the wrapped lines and take the new
+  timers; otherwise the list is rebuilt, newest first); `chat_frame::sync_chat_monitor` (the `WrapEnv` from the mouse-text font
+  and `chat_line_width_limit`), called from the "Vanilla: Player Chat" closure (layer 34). The client's own `update` (the timer
+  decrement) is not called live, so the host's timers drive the closed-chat visibility each tick.
+- Layer 19 (Sign Tile Bubble): the closure "Vanilla: Sign Tile Bubble" in `main.rs` (wired; `layer_driver` row now `Ported`).
+  Drawn when `signBubble` is set, at (`signX`, `signY`); the screen origin is the HUD camera less half the screen over the zoom
+  (`HudScreen`), the local player's position, width and gravity from the snapshot. The other `PlayerView` fields are caller zeros
+  (the bubble reads position, width and gravity only).
+- Tests: `host_link` (layout at the offsets above, round trip, rejects: kind, reserved bytes, flag bits, 501 lines, cut records,
+  trailing bytes, negative timer, width below -1, text over 2048, the encoder's bounds, the frame order and the repeated block),
+  `chat_monitor` (the host lines newest first with the host timers and the closed-chat rule; the kept wrap on an unchanged list),
+  `chat_frame` (the sign position only with the flag). Counts in the close-out.
+- Owed: the user's recorder compare of layers 34 and 19 with a chat line and a sign open (no scene in `trs_ui/tests/data`); a live
+  run with a chat line (the sandbox world has no chat traffic: the feed is a count of 0 until the host adds lines).

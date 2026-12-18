@@ -36,6 +36,16 @@ pub struct ChatMonitor {
     pub last_chat_width_limit: i32,
 }
 
+/// One line of the host's chat monitor (the UI feed, plan 72 10a.7 item 1): the text as sent (`OriginalText`), the colour, the
+/// width limit (-1 follows the chat width) and the timer (`_timeLeft`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostLine {
+    pub text: Vec<u16>,
+    pub color: Rgba,
+    pub width_limit_px: i32,
+    pub time_left: i32,
+}
+
 impl Default for ChatMonitor {
     fn default() -> Self {
         Self::new()
@@ -71,6 +81,28 @@ impl ChatMonitor {
     /// `Clear()`.
     pub fn clear(&mut self) {
         self.messages.clear();
+    }
+
+    /// Plan 72, 10a.7 item 1: takes the host's chat monitor lines (newest first, the host's `_messages`). When the host's
+    /// texts, colours and width limits equal the held lines, the held (wrapped) lines are kept and take the host's timers;
+    /// otherwise the list is rebuilt from the host's lines. Returns whether it was rebuilt.
+    pub fn sync_host(&mut self, env: &WrapEnv, lines: &[HostLine]) -> Result<bool, ChatError> {
+        let same = self.messages.len() == lines.len()
+            && self.messages.iter().zip(lines).all(|(m, l)| m.original_text == l.text && m.color == l.color && m.width_limit_px == l.width_limit_px);
+        if same {
+            for (m, l) in self.messages.iter_mut().zip(lines) {
+                m.time_left = l.time_left;
+            }
+            return Ok(false);
+        }
+        let mut built = Vec::with_capacity(lines.len().min(MAX_MESSAGES));
+        for l in lines.iter().take(MAX_MESSAGES) {
+            let mut c = ChatMessageContainer::set_contents(env, &l.text, l.color, l.width_limit_px)?;
+            c.time_left = l.time_left;
+            built.push(c);
+        }
+        self.messages = built;
+        Ok(true)
     }
 
     /// `Update()`: when `Main.ChatLineWidthLimit` changed since the last update (the env's width), every container is marked
@@ -304,6 +336,45 @@ mod tests {
         }
         assert_eq!(m.messages.len(), MAX_MESSAGES, "the cap is 500");
         assert_eq!(m.show_count, SHOW_COUNT);
+    }
+
+    #[test]
+    fn the_host_lines_are_the_monitor_lines_newest_first_with_the_host_timers() {
+        let f = font();
+        let e = env(&f, 1000);
+        let mut m = ChatMonitor::new();
+        let host = vec![
+            HostLine { text: u("three"), color: WHITE, width_limit_px: -1, time_left: 590 },
+            HostLine { text: u("two"), color: [255, 240, 20, 255], width_limit_px: 300, time_left: 0 },
+        ];
+        assert!(m.sync_host(&e, &host).unwrap(), "a new list is built");
+        assert_eq!(m.messages.len(), 2);
+        assert_eq!(String::from_utf16_lossy(&m.messages[0].original_text), "three", "newest first, as the host sends");
+        assert_eq!(m.messages[0].time_left, 590, "the host's timer, not the 600 of SetContents");
+        assert_eq!(m.messages[1].color, [255, 240, 20, 255]);
+        assert_eq!(m.messages[1].width_limit_px, 300);
+        assert!(!m.messages[1].can_be_shown_when_chat_is_closed(), "time 0: hidden while the chat is closed");
+        assert!(m.messages[0].can_be_shown_when_chat_is_closed());
+    }
+
+    #[test]
+    fn the_same_host_lines_keep_the_wrapped_lines_and_take_only_the_new_timers() {
+        let f = font();
+        let e = env(&f, 1000);
+        let mut m = ChatMonitor::new();
+        let mut host = vec![HostLine { text: u("abc"), color: WHITE, width_limit_px: -1, time_left: 100 }];
+        assert!(m.sync_host(&e, &host).unwrap());
+        let wrapped = m.messages[0].parsed.clone();
+        host[0].time_left = 99;
+        assert!(!m.sync_host(&e, &host).unwrap(), "the same texts, colours and widths: kept");
+        assert_eq!(m.messages[0].parsed, wrapped);
+        assert_eq!(m.messages[0].time_left, 99);
+        host.insert(0, HostLine { text: u("new"), color: WHITE, width_limit_px: -1, time_left: 600 });
+        assert!(m.sync_host(&e, &host).unwrap(), "a new line rebuilds the list");
+        assert_eq!(m.messages.len(), 2);
+        assert_eq!(String::from_utf16_lossy(&m.messages[0].original_text), "new", "the newest line is first");
+        assert_eq!(String::from_utf16_lossy(&m.messages[1].original_text), "abc");
+        assert_eq!(m.messages[1].time_left, 99);
     }
 
     #[test]
