@@ -500,3 +500,120 @@ Haiku build agent, 2026-12-18. User decision "Client sets 60 Hz": with the host 
 - The up-frame is still a no-op (10a.11 wires it).
 
 **OPEN (stay open; listed in section 10):** the 2.6 s stall at tick 65655 with `ORACLE_HASH` (10a.1 run 3); the 620-760 ms first tick.
+
+## 10b-1 census
+
+Haiku build agent, 2026-12-18. **No behaviour change.** The only code is a counter that is off unless `TRS_CENSUS=1`
+(`csharp/common/PortDiag/CensusCounter.cs`, new; one guarded line at the top of each executor in `PlayerBridge.cs`,
+`NpcBridge.cs`, `ItemCalls.cs`, `ProjectileBridge.cs`, and in `SimHost.cs` for phases and ticks). Server build
+(`tools/build-server.sh`): csc exit 0, 0 errors, 710 warnings. Analyzer: `tools/census-summary.py` (read-only; reads the `[CENSUS]`
+lines and the C# and Rust id tables). Full analyzer output: `reports/10b1-census-summary.md` (gitignored, regenerate with the
+script).
+
+**Runs.** Headless oracle server on slot copies (`ORACLE_SLOT=2`/`3` through `tools/run-oracle-server.sh`); the sandbox and real
+saves were not written. Every run printed `[CENSUS] begin ... end` at exit, so the counts are complete for the run.
+
+| Run | Scenario | Other switch | Ticks (`BeginTick`) | `[run-config]` cap | Log (reports/, gitignored) |
+|---|---|---|---|---|---|
+| A | `PLAYER_CENSUS=1` (scripted synthetic player) | `TILE_GRID_SHADOW` unset | 7,318 | 900 s | `run-server-562491.log` |
+| B | plain (oracle's synthetic remote player only) | unset | 6,118 | - | `run-server-562567.log` |
+| C | as A | `TILE_GRID_SHADOW=1` | 7,318 | 1500 s | `run-server-571914.log` |
+| D | as B | `TILE_GRID_SHADOW=1` | 6,118 | - | `run-server-571986.log` |
+
+Why C and D: in A and B the log says `[ITEM] ITEM_LIVE=1 needs TILE_GRID_SHADOW=1 (the native tile grid is absent); the items stay
+managed`, so the item rows are 0 there. C and D are the first runs with the item pump live. Player, NPC and projectile counts are the
+same in A and C, and in B and D. Switches on: the `[run-config]` line of each log lists them (RUST_LIVE, PLAYER_LIVE, NPC_LIVE,
+NPC_FRAME_SIM, PROJECTILE_LIVE, SIM_LIVE, SIM_EFFECTS, ITEM_LIVE, ITEM_DEFAULTS_LIVE, RECIPE_LIVE, LOOT_LIVE, DROPS_LIVE, SHOPS_LIVE).
+`TILE_GRID_LIVE`, `SIM_INTERFACE` and `TRS_CENSUS` are not on that line; the `[CENSUS]` lines prove `TRS_CENSUS=1` was set, and
+the other two are not claimed here.
+
+**Measured per family** (totals over the run; per tick = total / ticks; A/C and B/D are identical for the non-item rows).
+
+| Family | A/C scripted | B/D plain | Distinct ids hit (A / B) | Never hit in any run |
+|---|---|---|---|---|
+| Player CALLs (`player.call`) | 1,019,657 (139 per tick) | 799,580 (131 per tick) | 241 / 93 of 402 | 298 of 402 |
+| Player services (`player.service`) | 125,979 (17.2 per tick) | 91,243 (14.9 per tick) | 65 / 18 | 228 of 292 (see gap 6) |
+| Player presentations (kind 11) | 3,538 (212000 = 3,118) | 3,486 (212000 = 3,486) | 17 / 1 | - |
+| NPC CALLs (`npc.call`) | 686,937 (94 per tick) | 828,582 (135 per tick) | 36 / 36 of 43 | 7 of 43 |
+| NPC services (`npc.service`) | 174,097 (24 per tick) | 199,683 (33 per tick) | 35 / 33 | no universe table |
+| NPC presentations (kind 11) | 298 | 19 | - | - |
+| Item services (`item.service`, C/D only) | 39,818 (5.4 per tick) | 169,346 (27.7 per tick) | 2 of 7 ids (1, 7) | ids 2-6 |
+| Item CALLs (kind 20) | 0 | 0 | 0 | all |
+| Item NetSend (kind 15) | 79 | 39 | - | - |
+| Projectile scheduler (`proj.sched`) | 11,600 (1.6 per tick) | 11,557 (1.9 per tick) | 9 / 7 | - |
+| Projectile kill (`proj.kill`) | 1,408 | 1,386 | 67 / 67 | - |
+| Projectile damage (`proj.damage`) | 3 (id 273) | 5 (id 273) | 1 / 1 | - |
+| Projectile simple AI (`proj.simpleai`) | 0 | 0 | 0 / 0 | - |
+| `Main.rand` round trips (kinds 1-3) | 0 | 0 | - | - |
+| Managed phases (`phase`) | 139,042 = 19 x 7,318 | 116,242 = 19 x 6,118 | 19 / 19 | none |
+
+Per-tick figures are arithmetic on the totals above. In A the NPC pump runs about 3.7 NPCs per tick (npc service id 1
+= 26,782 over 7,318 ticks).
+
+**Notes, each from a named log line or the summary file:**
+- **Player CALLs that ran (A, top):** `RecalculateLuck` 71,670, `UpdateBootVisualEffects` 71,670, `UpdateFishingBobber` 71,670,
+  `KillMeForGood` 57,464, `UpdateLuckFactors` 35,835, `CloneToLastVisualized` 10,362, `RotatedRelativePoint` 7,908 (from
+  `reports/10b1-census-summary.md`, `player.call` section).
+- **Player CALLs never hit** include `ItemCheck*`, `ItemCheckWrapped`, `CheckMana`, the melee and pick helpers, the mount family
+  (`MountTryDismount`, `MountFlight`, ...), `QuickGrapple`, `QuickMount`, `DelBuff`, `ClearBuff`, `HurtByOther`, `ApplyDamageToNpc`,
+  `GetHurtTile`, `KillMeByOther`, `UpdateBiomes`, `Update_NPCCollision`. In C/D the item pump runs the item-use family natively
+  (player CALL totals equal A/B), so those ids are native-side or not reached. "Never hit" means "not reached by these scenarios".
+- **NPC CALLs never hit (7):** `RemoveWaterPerishable`, `CastLights`, `DoDeathEvents`, `DeathEventsBeforeLoot`, `UpdateGravity`,
+  `SpawnBoss`, `SpawnSkeletron`.
+- **NPC services, top:** id 1 26,782 (= `Ai` CALL count, `npc.call` A), 155001 26,780, 155002 18,460, 153001 16,724, 700/702/708
+  8,317 each, 712 7,607. Id 1 is `ServiceSetGravity` (`NpcBridge.cs` line 149). Other ids have no name table in this pass.
+- **Player services, top (A):** `U13_S_QUERY` 18,063, `U15_FACTS` 15,992, `U20NpcsFound` 14,646, `U13_S_LOCK_ON` 14,334,
+  `SVC_HOST_TICKS` 7,199, `U12TouchedWrite` 7,179. The smart cursor and track services did not run in any run (the census player
+  has no local input, so "not exercised", not "not reached in play").
+- **Projectile scheduler (A):** 200 3,338, 205 3,338 (PreAI), 201 3,315, 117 `SwitchTiles` 1,433 (B: 1,784), 202 99, 103 40, 100 20,
+  203 12, 204 5. **Kill ids (A):** 64 311, 3 180, 1 168 (`TryCancelChannel`), 2 167 (`SendData(29)`), 5 164, 9 89, 34 45, 11 24,
+  then 58 more ids with at most 20 each. **Damage:** id 273, 3 times.
+- **StrikeNpc** (kind 16): 2 in A, 0 in B. The managed `NPC.HitEffect` ran at most twice per run here.
+- **`Main.rand` round trips: 0** in all four runs (kinds 1-3 never reached managed code). This does NOT measure managed draws
+  made directly by phase bodies (gap 2).
+- **Phases:** all 19 phase wrappers ran on every tick (phase total = 19 x ticks in both A and B).
+- **Summary lines:** A's `[PLAYER-CENSUS] live=1 phases=51/51 nativeCalls=2516927 managedCalls=41 failures=0`;
+  C's `[NPC] update: native=1788362 managed=0 failures=0`. The `[TILE-GRID-OWNER] reads=6 hostWrites=8 ...` line is a constant
+  self-test value (`Oracle.cs` line 281, `RecordCoverage(6,8)`), not a measurement.
+
+**Not measured:**
+1. **Tile writers, by origin and by total.** No counter. The `Tile` setters are generated (`server/`, rewriter-only); a counter
+   there would be a rewriter change. The `[TILE-GRID-OWNER]` line is the constant above.
+2. **`Main.rand` draws made directly by managed phase bodies** (`SpawnNPCs`, `UpdateDust`, `UpdateGores`, `UpdateTime`, ...). The
+   counter is on the pumps only; `UnifiedRandom` has no counter.
+3. **Managed work that has no CALL or service id** (for example the spawn path inside `SpawnNPCs`, `Dust`/`Gore` updates, and
+   `NPC.HitEffect` beyond the 2 strikes). Their counts are unknown; the phases that contain them are counted but not timed.
+4. **Scenarios that do not exercise the rows:** smart cursor, chests and banks, torches, mounts (movement only), quick buff and
+   quick mount, reforge, quick craft, house banners, track services, and item services 2-6. The scripted local-player route is
+   `tools/run-player-playtest-auto.sh`, `tools/run-npc-playtest-auto.sh` and `tools/run-projectile-playtest-auto.sh` (these need the
+   windowed client; not run here). The oracle's `ORACLE_INPUT=1` scripted item use (`csharp/server/PortDiag/Oracle.cs` line 2028)
+   is another route; not run in this pass.
+5. **Names for NPC service ids and the 2xxxxx player service ids beyond the top list.** Listed as yielded; not mapped.
+6. **Player service universe.** The analyzer's header prints 335 ids, but the never-hit count uses 292. I did not resolve which is
+   right; read "228 of 292" as the analyzer's figure, not a checked one.
+7. **Universes are regex-read** from the C# tables and the Rust `player_unit_id` consts (`tools/census-summary.py`). An id defined
+   some other way is missed; "never hit" is relative to those tables.
+8. **Timing.** Counts only; no per-phase CPU time, and the counter's own cost is not measured. The counts print at `ProcessExit`,
+   so a SIGKILL loses them.
+
+**Proposed regrouping of 10b-2..10b-12** (replaces the "bound" rows of section 5b; a proposal for the user, not decided):
+
+| Sub-step (proposed) | Measured scope | Change from 5b |
+|---|---|---|
+| 10b-2 native RNG streams (Q13) | 0 round trips on the pumps; direct phase-body draws unmeasured (gap 2) | Re-scope or drop after gap 2 is measured. Needs the user's decision either way (Q13). |
+| 10b-3 native tile grid and writers | writers unmeasured (gap 1) | Keep; size unknown until a writer counter exists. |
+| 10b-4 time and town spawn | `UpdateTime` ran every tick (phase 16) | Keep as managed phase bodies; no CALL work measured. |
+| 10b-5 smart cursor | did not run (gap 4) | Keep; these runs cannot validate it. |
+| 10b-6 dust, gore, floating text, leashed, particles | phases 13, 10, 15, 14, 3: every tick | Keep; body cost only (no counts exist). |
+| 10b-7 pressure plates, RevengeManager, `tileSolid`, counter | phases 8, 6, 4, 17, 0: every tick | Keep; small. |
+| 10b-8 player CALLs | 241 ids ran (A); about 139 CALLs per tick | Shrink to the ids that ran. Never-hit ids go to a later batch with a note. |
+| 10b-9 projectile side-effect services | scheduler 200, 201, 205, 117, 202, 203, 204 ran; `proj.simpleai` 0; damage 3 | Keep 200/201/205/117. Move `proj.simpleai` and most of the kill tail to "only if the census finds them". |
+| 10b-10 NPC CALLs and services | 36 of 43 CALL ids ran; 686,937 calls (A) | Largest by count. Start with the per-NPC-tick ids. Drop the 7 never-hit ids from the first batch. |
+| 10b-11 item services and quick craft | 2 of 7 services ran (`CanPullItem`, `Special`); 5.4 to 27.7 per tick | Shrink to those two first; the other five need a scenario. Quick craft and reforge: not measured (gap 4). |
+| 10b-12 chests, track services, house banners | chest, bank and track rows did not run | Unmeasured; needs a scenario (gap 4). Keep the rows marked "not exercised". |
+
+**Decisions needed (user):**
+1. Q13 (RNG): the round trips the plan planned to remove are 0 on these paths. Keep 10b-2 pending gap 2, or drop it?
+2. Repeat the census with local-player input (the playtest scripts, or `ORACLE_INPUT=1`) before cutting the 10b-5, 10b-8 and 10b-12
+   batches? Those rows are unmeasured, not empty.
+3. Allow a counter in the generated `Tile` setters (a rewriter change) to measure tile writers by origin?

@@ -589,6 +589,7 @@ internal static unsafe partial class NpcBridge
 	/// Execute one command. Generic kinds run here; presentation and service ids go to the family partials.
 	private static bool Execute(NPC npc, ref NativeNpcCommand c, ref NativeNpcHostResult result)
 	{
+		if (CensusCounter.On) CensusCounter.Command("npc", c.Kind, c.Ints[0], -1); // 10b-1 census (TRS_CENSUS=1)
 		// The contact entry (ABI 30, Player.Update_NPCCollision) and the spawn entries (ABI 31) have no NPC: kinds that act
 		// on the pumped NPC fail. A spawn entry may spawn with the sources that need no NPC (2..4) and make spawn CALLs.
 		if (npc == null)

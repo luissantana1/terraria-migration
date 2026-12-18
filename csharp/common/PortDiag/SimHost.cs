@@ -559,6 +559,7 @@ internal static unsafe class SimHost
 		if (_phasesState != 1) return false;
 		for (int k = trs_sim_tick_next(); k >= 0; k = trs_sim_tick_next())
 		{
+			CensusCounter.Hit("phase", k); // 10b-1 census (TRS_CENSUS=1)
 			main.__SimPhase(k);
 			PhasesRun++;
 		}
@@ -582,6 +583,7 @@ internal static unsafe class SimHost
 	internal static void BeginTick()
 	{
 		if (!On) return;
+		CensusCounter.Hit("tick", 0); // 10b-1 census (TRS_CENSUS=1)
 		HostTransport.BeginTick(); // Plan 72, 10a.0: lock-step with the native client when TRS_HOST_PORT is set (HostTransport.cs).
 		_tick = Main.GameUpdateCount;
 		LightRecorder.BeginTick();

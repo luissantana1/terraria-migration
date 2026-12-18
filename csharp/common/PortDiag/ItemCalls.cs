@@ -33,6 +33,7 @@ internal static unsafe class ItemCalls
 	internal static bool Execute(int slot, NativeNpcCommand* c, NativeItemHostResult* host, byte* state, out string reason)
 	{
 		reason = null;
+		if (CensusCounter.On) CensusCounter.Command("item", c->Kind, c->Ints[0], -1); // 10b-1 census (TRS_CENSUS=1)
 		switch (c->Kind)
 		{
 			case NpcCommandKind.Presentation: return Presentation(c, state, out reason);

@@ -937,6 +937,7 @@ internal static unsafe partial class PlayerBridge
 				if (command.Kind == NpcCommandKind.Done) { done = command; return 0; }
 				if (++steps > MaxSteps) return StatusTooManySteps;
 				*host = default;
+				if (CensusCounter.On) CensusCounter.Site = (long)entry * 1000 + state->Phase; // 10b-1 census: the entry and phase that yielded the command
 				long callStart = PlayerTiming.Now();
 				bool executedOk = Execute(p, ref command, host);
 				PlayerTiming.Add(PlayerTiming.ManagedCall, callStart);
@@ -998,6 +999,7 @@ internal static unsafe partial class PlayerBridge
 	/// Execute one command. Generic kinds run here; presentation and service ids go to the unit partials.
 	private static bool Execute(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result)
 	{
+		if (CensusCounter.On) CensusCounter.Command("player", c.Kind, c.Ints[0], CensusCounter.Site); // 10b-1 census (TRS_CENSUS=1)
 		switch (c.Kind)
 		{
 			case NpcCommandKind.RngNextMax: result->IntValue = Main.rand.Next(c.Ints[0]); return true;

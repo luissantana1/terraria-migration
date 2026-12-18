@@ -794,6 +794,7 @@ internal static unsafe partial class ProjectileBridge
 
 	private static NativeProjectileSchedulerHostResult ExecuteSchedulerCommand(Projectile projectile,NativeProjectileSchedulerState* state,ref NativeProjectileKillCommand command)
 	{
+		if(CensusCounter.On)CensusCounter.Hit("proj.sched",command.Kind); // 10b-1 census (TRS_CENSUS=1)
 		NativeProjectileSchedulerHostResult result=default;NativeProjectileRecord record=state->Record;NativeProjectileAux aux=state->Aux;if(_updateBoundaryNativeArmed&&(command.Kind==200||command.Kind==201||command.Kind==203||command.Kind==100))_updateBoundaryNative.Add(new UpdateBoundary{Kind=command.Kind==100?203:(int)command.Kind,Record=record,Aux=aux});Apply(projectile,ref record,ref aux);
 		try
 		{
@@ -925,6 +926,7 @@ internal static unsafe partial class ProjectileBridge
 	// EvP reactions of the local player (parry, 1091's heal, banner, Hurt, StatusPlayer, the trap source). Rust decides when.
 	private static void DamageOtherService(Projectile projectile,ref NativeProjectileKillCommand command,ref NativeProjectileSchedulerHostResult result)
 	{
+		if(CensusCounter.On)CensusCounter.Hit("proj.damage",command.Kind); // 10b-1 census (TRS_CENSUS=1)
 		int i=command.Ints[0];
 		switch(command.Kind)
 		{
@@ -1769,6 +1771,7 @@ internal static unsafe partial class ProjectileBridge
 		NativeProjectileRecord record=default;NativeProjectileAux aux=default;Pack(projectile,ref record,ref aux);int frames=projectile.type>=0&&projectile.type<Main.projFrames.Length?Main.projFrames[projectile.type]:0;NativeProjectileAiSimpleInput input=BuildSimpleAiInput(ref record,frames);int status=trs_projectile_ai_simple_start(&record,&aux,&input,out NativeProjectileAiSimpleState state,out NativeProjectileKillCommand command);int steps=0;
 		while(status==0&&command.Kind!=0&&steps++<1024)
 		{
+			if(CensusCounter.On)CensusCounter.Hit("proj.simpleai",command.Kind); // 10b-1 census (TRS_CENSUS=1)
 			NativeProjectileSchedulerHostResult result=default;
 			NativeProjectileRecord staged=state.Record;NativeProjectileAux stagedAux=state.Aux;Apply(projectile,ref staged,ref stagedAux);
 			if(command.Kind==1)result.IntValue=Main.rand.Next(command.Ints[0],command.Ints[1]);
@@ -4954,6 +4957,7 @@ internal static unsafe partial class ProjectileBridge
 
 	private static NativeProjectileKillResult ExecuteKillCommand(Projectile projectile,ref NativeProjectileKillCommand command)
 	{
+		if(CensusCounter.On)CensusCounter.Hit("proj.kill",command.Kind); // 10b-1 census (TRS_CENSUS=1)
 		NativeProjectileKillResult result=new NativeProjectileKillResult{Status=0};
 		switch(command.Kind)
 		{
