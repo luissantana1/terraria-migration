@@ -12,11 +12,23 @@ fn run(ticks: u32, port: u16) -> Result<(), String> {
     let mut link = HostLink::spawn(port)?;
     let input = PlayerLocalInput::default();
     let t0 = Instant::now();
+    let mut prev: Option<u32> = None;
+    let mut exact = 0u32;
+    let mut steps = 0u32;
     for k in 0..ticks {
         let t = Instant::now();
         let frame = link.step(&input)?;
+        // The host's own tick counter (WorldSnap.tick), read from each snapshot: lock-step means +1 per step.
+        let tick = frame.snapshot.world.tick;
+        if let Some(p) = prev {
+            steps += 1;
+            if tick == p.wrapping_add(1) {
+                exact += 1;
+            }
+        }
+        prev = Some(tick);
         println!(
-            "tick {k:>5}  snapshot v{}  rows {:>5}  {:>8.3} ms",
+            "tick {k:>5}  host tick {tick:>6}  snapshot v{}  rows {:>5}  {:>8.3} ms",
             frame.version,
             frame.rows,
             t.elapsed().as_secs_f64() * 1000.0
@@ -24,6 +36,7 @@ fn run(ticks: u32, port: u16) -> Result<(), String> {
     }
     let total = t0.elapsed().as_secs_f64();
     println!("ticks {ticks}  frames {}  total {:.3} s  {:.3} ms/tick", link.frames(), total, total * 1000.0 / ticks.max(1) as f64);
+    println!("lock-step: host tick advanced by exactly 1 in {exact} of {steps} steps");
     let status = link.shutdown()?;
     println!("host stopped: {status}");
     Ok(())

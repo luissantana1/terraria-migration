@@ -28,6 +28,10 @@ pub const UP_PAYLOAD_BYTES: usize = 80;
 pub const MAX_FRAME_BYTES: usize = 64 << 20;
 /// How long the client keeps retrying the connection (the host opens its listener at its first tick).
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(120);
+/// Read and write timeout on the connection, in milliseconds (the host's `TRS_HOST_TIMEOUT_MS`, same default). A host that
+/// goes silent for this long is an error, not a hang.
+pub const ENV_HOST_TIMEOUT: &str = "TRS_HOST_TIMEOUT_MS";
+pub const DEFAULT_HOST_TIMEOUT_MS: u64 = 10_000;
 
 /// Paths the host must never run from: the sandbox originals and the real saves (CLAUDE.md, saves and processes).
 const FORBIDDEN_PATHS: [&str; 2] = ["ref-sandbox-1", ".local/share/Terraria"];
@@ -180,6 +184,23 @@ impl HostLink {
         }
     }
 
+    /// The read and write timeout from `TRS_HOST_TIMEOUT_MS` (default 10 s).
+    pub fn timeout() -> Duration {
+        let ms = std::env::var(ENV_HOST_TIMEOUT).ok().and_then(|s| s.parse::<u64>().ok()).filter(|&v| v > 0).unwrap_or(DEFAULT_HOST_TIMEOUT_MS);
+        Duration::from_millis(ms)
+    }
+
+    /// The error for a failed read or write. If the host has exited, its status is part of the message (it is the
+    /// real cause: a host that timed out or lost the client exits with a code and a line on its stderr).
+    fn host_error(&mut self, what: &str, e: &io::Error) -> String {
+        let timed_out = matches!(e.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock);
+        match self.child.try_wait() {
+            Ok(Some(status)) => format!("{what}: the host exited ({status}) after {} snapshots: {e}", self.frames),
+            _ if timed_out =>format!("{what}: no reply from the host within {:?} (host still running): {e}", Self::timeout()),
+            _ => format!("{what}: {e}"),
+        }
+    }
+
     pub fn port(&self) -> u16 {
         self.port
     }
@@ -191,7 +212,10 @@ impl HostLink {
 
     /// Reads one down-frame (the snapshot of the tick that just ended).
     pub fn read_snapshot(&mut self) -> Result<SnapshotFrame, String> {
-        let payload = read_frame(&mut self.stream).map_err(|e| format!("reading a snapshot frame: {e}"))?;
+        let payload = match read_frame(&mut self.stream) {
+            Ok(p) => p,
+            Err(e) => return Err(self.host_error("reading a snapshot frame", &e)),
+        };
         self.frames += 1;
         decode_down(&payload)
     }
@@ -202,7 +226,7 @@ impl HostLink {
         let frame = encode_frame(&payload).map_err(|e| e.to_string())?;
         match self.stream.write_all(&frame).and_then(|_| self.stream.flush()) {
             Ok(()) => Ok(()),
-            Err(e) => Err(format!("writing an up-frame: {e}")),
+            Err(e) => Err(self.host_error("writing an up-frame", &e)),
         }
     }
 
@@ -233,6 +257,9 @@ fn connect(port: u16, child: &mut Child) -> Result<TcpStream, String> {
         match TcpStream::connect(("127.0.0.1", port)) {
             Ok(stream) => {
                 stream.set_nodelay(true).map_err(|e| format!("setting up the connection: {e}"))?;
+                let timeout = HostLink::timeout();
+                stream.set_read_timeout(Some(timeout)).map_err(|e| format!("setting the read timeout: {e}"))?;
+                stream.set_write_timeout(Some(timeout)).map_err(|e| format!("setting the write timeout: {e}"))?;
                 return Ok(stream);
             }
             Err(e) => {

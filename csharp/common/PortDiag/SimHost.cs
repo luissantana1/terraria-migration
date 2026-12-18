@@ -1781,6 +1781,7 @@ internal static unsafe class SimHost
 	// Version 10: then the player side table (a u32 count and the packed NativePlayerSnap rows).
 	private static void WriteDump(NativeWorldSnap world, int n, int nt, int np, int npl)
 	{
+		HostTransport.BuildBegin(); // Plan 72, 10a.0 live test: the dump build time is measured from here to the send.
 		int ws = sizeof(NativeWorldSnap), rs = sizeof(NativeEntitySnap), trs = sizeof(NativeTrailRow), tps = sizeof(NativeTrailPoint), pls = sizeof(NativePlayerSnap);
 		int trailAt = 16 + ws + n * rs;
 		int nl = LightRecorder.TickLights.Count, ls = sizeof(LightRecorder.Row);
@@ -1913,8 +1914,8 @@ internal static unsafe class SimHost
 			for (int i = 0; i < sizeof(NativeEffect); i++) bytes[tat + i] = pf[i];
 			tat += sizeof(NativeEffect);
 		}
-		if (!string.IsNullOrEmpty(DumpPath)) System.IO.File.WriteAllBytes(DumpPath, bytes);
 		HostTransport.SendDump(bytes); // Plan 72, 10a.0: the same bytes go down the transport when TRS_HOST_PORT is set.
+		if (!string.IsNullOrEmpty(DumpPath)) System.IO.File.WriteAllBytes(DumpPath, bytes);
 	}
 
 	private static void WriteU32(byte[] b, int at, uint v)

@@ -364,3 +364,40 @@ Built compile-only, 2026-12-18 (Haiku build agent). Q1 option (a): a headless ma
 - The host's up-frame read has no timeout: it blocks until the client writes or closes. A hung client therefore hangs the host until it is killed by PID.
 - A client that disconnects makes the host free-run instead of exiting. Decide at 10a.1 whether the host should exit.
 - Applying the up-frame to the sim (the command records and the words) is 10a.11, not this sub-step.
+
+## 10a.0 live test
+
+Haiku build agent, 2026-12-18. Code changes first, then a live run on slot 1 (`runtime-slots/slot1`, `~/.cache/ref-sandbox-slots/slot1`, `TRS_HOST_PORT=27101`, world `Kingdom_of_Hoodlums.wld` copied into the slot). Nothing written to `ref-sandbox-1` or `~/.local/share/Terraria`; no `pkill`; every process stopped by PID; none left.
+
+**Code changes (10a.0 follow-up)**
+- `csharp/common/PortDiag/HostTransport.cs`: every wait is bounded by `TRS_HOST_TIMEOUT_MS` (default 10000): the accept, each up-frame read and each send. On a timeout or a lost client the host logs one line to stderr and exits (`Environment.Exit`): code 3 timeout, 4 client lost, 5 listener error, 6 bad up-frame. It no longer free-runs. Timing: dump build (`BuildBegin` in `WriteDump` to the send), send, and up-frame wait, mean and max, printed to stderr every 100 ticks and at exit.
+- `csharp/common/PortDiag/SimHost.cs`: `WriteDump` calls `HostTransport.BuildBegin()` first; the send now comes before the optional `DumpPath` file write, so the build timing excludes the file write.
+- `rust/crates/trs_client/src/host_link.rs`: read and write timeouts on the connection (same `TRS_HOST_TIMEOUT_MS`); a failed read or write reports the host's exit status when the host has exited (`the host exited (code) after N snapshots`), or "no reply within ... (host still running)" on a timeout.
+- `rust/crates/trs_client/examples/host_loop.rs`: prints the host's own tick counter per step and a lock-step line.
+
+**Builds (all 0 errors)**
+- `tools/build-server.sh`: csc exit 0, 0 errors, 710 warnings (same count as before; none from `HostTransport.cs`). Log `reports/rebuild-server.log`.
+- `cargo build --release --workspace --examples`: exit 0.
+- `cargo test --release --lib -p trs_client host_link`: 11 passed.
+
+**Live run (300 ticks, `reports/10a0-live-run3.log`)**
+- Command: `host_loop 300 27101` with `TRS_HOST_CMD="/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all SIM_INTERFACE=1 ORACLE_HASH=<slot>/oracle-10a0-run3.txt ORACLE_TICKS=1000000 <slot>/TerrariaServer.bin.x86_64 -world <slot world> -savedirectory <slot sandbox> -port 7778 -noupnp"`, cwd = the slot runtime. The host is the binary, not the `TerrariaServer` launcher script (the script does not `exec`, so a kill by PID would orphan mono).
+- Result: 300 snapshots read, 299 up-frames written, `host stopped: signal: 9` (the Rust shutdown by PID), `host_loop exit 0`. Rows went from 2 (tick 0) to 25 (tick 299). The oracle trace shows the world loaded (players 1, npcs 2 to 8, items 16 by tick 180).
+- Lock-step: the host's `[HOST] timing (every 100 ticks) ticks 100/200/300` lines count 100, 200, 300 sends, so one snapshot per tick. The host's `WorldSnap.tick` field reads 0 in every snapshot, so `host_loop`'s per-step tick check does not work (it reports 0 of 299); that field is not the tick counter in v59. The oracle trace is the tick source: `tick=N` and `guc=` advance by exactly 1 on every line (181 lines, 0 steps out of unit). The trace is short because the host was SIGKILLed: the trace is buffered (`AutoFlush` false) and the unflushed tail is lost. Not a lock-step failure.
+- Host timing, cumulative to tick 300: dump build mean 0.218 ms, max 8.383 ms; send mean 0.029 ms, max 0.393 ms; up-frame wait mean 0.018 ms, max 0.593 ms.
+- Client time per step (`host_loop`, 299 steps after the first): median 2.35 ms, p90 21.3 ms, mean 16.1 ms, max 2649 ms (step 119). Slow steps also at 149 (57 ms), 217 (257 ms), 232 (113 ms). The first step (first snapshot) was 620 ms. The client step includes the host's whole tick; the sim's own tick cost is not measured separately, and the 2.6 s, 257 ms and 113 ms stalls are unexplained (host sim or mono GC, not the dump: its max build was 8.4 ms).
+- Faithfulness: the world loaded and the row count grows plausibly (2 to 25). No vanilla comparison was made; this is a transport run, not a gameplay compare.
+
+**Negative tests**
+- A, client sends nothing (`reports/10a0-live-negA-host.log`, `scratchpad/silent_client.py`): the client read one snapshot and then sent nothing. The host logged `[HOST] exiting (code 3): no up-frame from the client within 5000 ms (after 1 snapshots)` and exited; the client saw the close. PASS.
+- B, client killed mid-run (`reports/10a0-live-negB.log`): `kill -KILL` on `host_loop` at about tick 117. The host logged `[HOST] exiting (code 4): sending a snapshot to the client failed: ... The socket has been shut down.` and exited on its own. PASS. No process left.
+
+**Failures found (honest)**
+- Run 1 (`reports/10a0-live-run1.log`): no tick, `host_loop: no connection on 127.0.0.1:27101 after 120s: Connection refused`, exit 1. The host never listened. Cause: the dedicated server's loop calls `Update` only when `Netplay.HasFullyConnectedClients || Oracle.ForceUpdate()` (`server/Terraria/Main.cs` DedServ; `csharp/server/PortDiag/Oracle.cs` `ForceUpdate` is true only when `ORACLE_HASH` is set). A thread dump shows the Main thread asleep in DedServ and no `[SIM]` line. So a headless run needs `ORACLE_HASH` (a trace path) even though nothing is being recorded for the oracle; the run-3 command sets it to a file under the slot. Decision needed: make the host tick on `TRS_HOST_PORT` alone (a change in `csharp/server/`, outside this step's scope) or keep the oracle env in the host command.
+- The host's timeout path (negative A) and the lost-client path (negative B) were exercised; the Rust side reports the host's exit status in its error (not exercised: run 1 failed before any such error).
+- The oracle script was not run: its slot setup was copied by hand (sandbox copy, rsync of `runtime/`, library, dllmap rewrite, exe), and `[run-config]` does not apply.
+- `host_loop` used the built example binary, not `cargo run` (same build, no rebuild).
+
+**Processes:** none left (checked after each run). Slot 1 files: `runtime-slots/slot1`, `~/.cache/ref-sandbox-slots/slot1` (both written by this run; the sandbox copy is a scratch copy).
+
+**Next (10a.1 or the decision above):** decide how the headless host ticks without `ORACLE_HASH`; measure the host's sim tick cost (not only dump build and send); fix the tick counter the Rust side reads (`WorldSnap.tick` is 0).
