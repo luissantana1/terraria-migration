@@ -213,7 +213,17 @@ internal static unsafe partial class PlayerBridge
 				return true;
 			case BuffCallEmoteLocalPlayer:
 				// EmoteBubble.MakeLocalPlayerEmote(a1) (EmoteBubble.cs 279; pristine 12206, 12225, 146-148 by the caller).
-				EmoteBubble.MakeLocalPlayerEmote(a1);
+				// Plan 72 10b: the linked host (netMode 2, LinkedLocal.Active) acts as the local player, so it takes vanilla's netMode 0
+				// branch (the bubble and the NPC reaction, a living local player) instead of the server packet 120 that netMode 2 sends.
+				if (LinkedLocal.Active && Main.netMode == 2)
+				{
+					if (!Main.LocalPlayer.dead)
+					{
+						EmoteBubble.NewBubble(a1, new WorldUIAnchor(Main.LocalPlayer), 360);
+						EmoteBubble.CheckForNPCsToReactToEmoteBubble(a1, Main.LocalPlayer);
+					}
+				}
+				else EmoteBubble.MakeLocalPlayerEmote(a1);
 				return true;
 			case BuffCallPlayHungrySound:
 				// SoundEngine.PlaySound(SoundID.Hungry) (pristine 12226; the position-less overload).

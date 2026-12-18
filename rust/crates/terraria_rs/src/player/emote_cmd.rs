@@ -124,6 +124,8 @@ pub struct EmoteFacts {
     pub local: bool,
     /// `Player.dead` (`MakeLocalPlayerEmote` does nothing for a dead local player).
     pub dead: bool,
+    /// The linked host's local scope (`PLAYER_WORLD_LINKED_LOCAL`, plan 72 10b): the netMode 2 host acts as the local player.
+    pub linked_local: bool,
 }
 
 /// The verdict, in this order.
@@ -155,7 +157,7 @@ pub fn emote_verdict(f: &EmoteFacts) -> EmoteVerdict {
     if f.reserved != 0 {
         return EmoteVerdict::Malformed;
     }
-    if f.net_mode != 0 {
+    if f.net_mode != 0 && !f.linked_local {
         return EmoteVerdict::Multiplayer;
     }
     if !f.local {
@@ -196,6 +198,7 @@ pub fn start(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerComm
         net_mode: state.input.net_mode,
         local: state.record.who_am_i == state.input.my_player,
         dead: state.record.dead != 0,
+        linked_local: state.input.has(PLAYER_WORLD_LINKED_LOCAL),
     };
     match emote_verdict(&facts) {
         EmoteVerdict::Pick => {
@@ -230,7 +233,19 @@ mod emote_tests {
     use super::*;
 
     fn ok() -> EmoteFacts {
-        EmoteFacts { id: 3, word: Some(EmoteWord { window_open: true, click: true, unlocks: 0 }), reserved: 0, net_mode: 0, local: true, dead: false }
+        EmoteFacts { id: 3, word: Some(EmoteWord { window_open: true, click: true, unlocks: 0 }), reserved: 0, net_mode: 0, local: true, dead: false, linked_local: false }
+    }
+
+    #[test]
+    fn the_linked_local_scope_admits_netmode_2_and_real_multiplayer_still_declines() {
+        // Plan 72 10b: the linked host (netMode 2 with the local scope bit) emotes as the local player.
+        assert_eq!(emote_verdict(&EmoteFacts { net_mode: 2, linked_local: true, ..ok() }), EmoteVerdict::Pick);
+        assert_eq!(emote_verdict(&EmoteFacts { net_mode: 2, linked_local: true, local: false, ..ok() }), EmoteVerdict::NotLocal);
+        assert_eq!(emote_verdict(&EmoteFacts { net_mode: 2, linked_local: true, dead: true, ..ok() }), EmoteVerdict::Dead);
+        assert_eq!(emote_verdict(&EmoteFacts { id: 500, net_mode: 2, linked_local: true, ..ok() }), EmoteVerdict::Malformed, "malformed still first");
+        // Real multiplayer (no scope bit) still declines.
+        assert_eq!(emote_verdict(&EmoteFacts { net_mode: 2, ..ok() }), EmoteVerdict::Multiplayer);
+        assert_eq!(emote_verdict(&EmoteFacts { net_mode: 1, ..ok() }), EmoteVerdict::Multiplayer);
     }
 
     fn with(f: EmoteFacts, change: impl Fn(&mut EmoteWord)) -> EmoteFacts {
