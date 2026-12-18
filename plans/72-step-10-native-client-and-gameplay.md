@@ -1874,3 +1874,50 @@ No window run, no visual check (the user's check waits until 10a.14).
 - The `CanBeEquipped` port uses `proj_hook`, `vanity_pet` and `light_pet` from `terraria_rs::item::native_lookups`; the generated
   sets were not compared with the install's values in this sub-step.
 
+### 10a.6 pass 2 (2026-12-18, coordinator's continue: 6b, 6c, then the inventory open path)
+
+Commits: 66e5b1b (6b: chest panel inputs, TryPlacingInChest just-check, bank favourite rule, hint text), d7d8d65 (6c: shop panel
+input). Commits of pass 1: 261723d, 5fb35ce, 1e5f4d9, 9146ca5. Status stays PARTIAL.
+
+**Built (pass 2)**
+- `rust/crates/trs_client/src/container_frame.rs` (new): `chest_lang` (the legacy `inter`, `chestType`, `chestType2`, `dresserType`;
+  bank names `inter[32]`, `inter[33]`, item 3813, item 4076, ChestUI.cs 140-152), `container_items` (rows to `InvItem`, `item_animated`),
+  `chest_name` (the snapshot name units, `name_len`, packed fields copied), `chest_panel_input` (ChestFrame to ChestPanelInput, no glow),
+  `blocked_from_transfer` (ChestUI.cs 1186-1202), `can_place_in_chest` (TryPlacingInChest with `justCheck`, 1205-1260: the first stackable
+  slot ends the stack pass; a free slot otherwise), `shop_panel_input` (ShopFrame to ShopPanelInput; `custom_currency` -1, bank totals
+  from the snapshot). 11 tests.
+- `rust/crates/trs_client/src/alt_click.rs`: `hint_text(action, misc)` (`Lang.misc[hint_misc_index]`), 1 more test (10 total).
+- Chest placement fact for the alternate click: `container_frame::can_place_in_chest` (feeds `AltFacts.chest_can_place`).
+
+**Items (pass 2)**
+| Item | State | Reason / what is left |
+|---|---|---|
+| 6b chest panel (ChestUI 500-505) | PARTIAL (inputs only) | `chest_panel` draw exists (trs_ui, 8d5 compares); input builder done. Not called: the draw is inside the inventory layer (`DrawInventory` 42712), which needs the open state (caller until 10a.11). Chest link points not produced (the slot draw's `LinkPointOut` path not connected) |
+| 6b bank rows (piggy, safe, forge, void) | PARTIAL | rows and totals come from the snapshot (`ContainerSection.rows`, `bank_coins`); the savings draw (`savings_panel`) is not called (same open-state gate). The bank's name text: `chest_lang` |
+| 6b sender kind 8 | DONE (sender exists) | `senders::chest_button_from_out` (buttons 0-4); rename 5-6 no record; not driven live |
+| Kind 23 chest caller (`container = player.chest`) | PARTIAL | `route_live` takes `HoveredSlot.container`; container hover hooks are not fed from the chest grid yet |
+| Chest slot clicks (kinds B/C, contexts 3/4/32) | NOT ROUTED (decision) | the sim's native paths cover contexts 0 and 2 only (`player/u56_slot.rs`); the managed fallback for the container contexts is unverified. Needs a decision (route to the managed body or a native path) |
+| Alt-click adapter (`SlotHost::alternate_click_action`) | PARTIAL | the hint text (`hint_text`) and the chest fact (`can_place_in_chest`) are done; the trait itself (about 40 methods in `trs_input` `SlotHost`) is not implemented by any client type |
+| 6c shop panel (NPC shop, layer 27 block) | PARTIAL (inputs only) | `shop_panel_input` done; the draw is in `DrawInventory` (open-state gate). Shop buy sender (kind 10) exists (`shop_buy_from_out`). Custom prices: read (`item_inputs::shop_custom_prices`) but no draw or hover consumer in `shop_panel`, the price is the sim's; custom currency path (8g9b) owed |
+| 6c crafting window (NewCraftingUI, CraftingUI) | PARTIAL | the panel draw and the craft gate exist (`crafting_panel`, `craft_click`, craft_inputs). Not built: the `CraftingPanelInput` builder needs the description's font measure (a caller value from the font) and the managed gate `allowed_to_craft` (TryAllowingToCraftRecipe, a managed call) and the window's `visible` (caller). `focusRecipe` is the approved client-kept `PipsState` (plan 70 decision 73), not new |
+| 6c BannerClaimingUI 11002, guide slot | NOT STARTED | no port of the banner claim draw in trs_ui (`grep`: none); the guide slot is part of the crafting window |
+| 6c reforge window | BLOCKED: needs a decision | the reforge slot's item (`reforgeItem`) is not in the snapshot (layout lists 0..12; no reforge row); holding it on the client is a new client-kept value. Kind 12 sender exists (`reforge_from_out`) |
+| 6c senders 9-12 | sender side exists | kind 9 (sort, router), 10 (shop buy), 11 (craft; quick craft bit 27 stays 10b-11), 12 (reforge) in `senders.rs`; no live driver for 10-12 |
+| Item 15 compares (crafting 20000+/20030/20031, reforge 304) | NOT RUN | no recorder run; crafting input not built, so there is nothing to compare |
+| 6a open path (DrawInventory orchestration, ~900 C# lines) | NOT STARTED | the open state is a caller value (decision 3, recommended); the draws it calls exist in trs_ui. Not written in this pass |
+
+**Blocked, not built (the user's questions, as the coordinator asked):** (1) `invAlpha` as a client-kept value for the hotbar and
+crafting `inventoryBack` (Interface Logic 2 pulse, Main.cs 46679-46691): the hotbar keeps the 220 stand-in; (2) the hotbar click
+`changeItem`: a new command kind or input bit is needed (`player.changeItem`, record.rs 666, is sim-owned).
+
+**Verification (pass 2):** `cargo build --release --workspace`: clean (4 s incremental). `trs_client` lib: 263 passed, 0 failed
+(container_frame 6 + shop test, alt_click 10). `trs_ui` not changed. No window run.
+
+**Decisions needed (new):**
+5. Chest slot clicks (kinds B and C on contexts 3, 4, 32): route them to the managed fallback, or add native handling for the
+   container contexts (a sim change: a bump is not needed, but the sim's entry behaviour changes; ask first).
+6. Reforge slot item source: snapshot row (bump, ask) or client-kept (new client-kept value, ask).
+7. Crafting window `visible` and the banner claim window: caller values until 10a.11, or client-kept (new value, ask).
+
+**UNKNOWN:** the chest, bank, shop and crafting draws have no live check; the compares for 6b/6c are owed (the recorder scenes).
+
