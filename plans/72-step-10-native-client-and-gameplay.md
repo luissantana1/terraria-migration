@@ -1747,3 +1747,78 @@ closed inventory (pass 5; open path at 10a.6). Invasion Progress Bars: Wired (pa
 Banners: Wired as the empty stand-in (Q11). Smart Cursor Targets, Entity Health Bars, Laser Ruler, Ruler, Fancy UI: Not wired
 (reasons above). Radial Hotbars, Mouse Text, Mouse Over, Interact Item Icon: Not wired (8e1 hover code).
 
+### 10a.5 pass 6 and CLOSE-OUT (2026-12-18, the user's answers to pass 5's decisions)
+
+**Commits of pass 6:** c0c2d1f (fish finder and stopwatch in the info bar, the approved kept values), aedccf2 (entity health
+bars). Pass 5 commits: 7bfac2c, 6e5046b, 9a218d6, a59efda. Pass 4: 82a723b. Pass 3: de5652d, 65d3dce. Pass 2: 1eb8082. Pass 1:
+575d4ae.
+
+**Client-kept values (approved by the user, plus the existing approved ones of 10a.5). Each is UI-only, computed on the client, not
+in the snapshot:**
+
+| Value | Vanilla cite | Owner in the client | Reset / advanced | Approval |
+|---|---|---|---|---|
+| `displayedFishingInfo` (fish power text) | Main.cs 48002 (`Player` field) | `info_text::InfoKept.displayed_fishing_info` | set when the power line is composed (not the warning bait); empty at start | user, pass 6 (1) |
+| `speedSlice[60]` (stopwatch speed history) | Player.cs 1393; Main.cs 48140-48196 | `InfoKept.speed_slice` | zeros at start; advanced only when the stopwatch line is drawn | user, pass 6 (1) |
+| `invasionProgressDisplayLeft`, alpha, report counter seen (invasion bar) | Main.cs 48797 (`ReportInvasionProgress` sets 160), 48806 region | `HudState.invasion: InvasionBarState` (defined in trs_ui) | 0 at start; display counter 160 on a new report, runs down per frame | user, pass 6 (1) |
+| `accCritterGuideCounter`/`Number` | Main.cs 48056-48090 | `InfoKept.critter` | counter 0 at start; scan at 0, counts down otherwise; drawn-only | plan 70 decisions 24, 26 |
+| `accThirdEyeCounter`/`Number` | Main.cs 48122-48150 | `InfoKept.third_eye` | as the critter guide | plan 70 decisions 24, 26 |
+| `destroyerHB` (Vector2) | Main.cs 362, 46948-46954 | `HudState.destroyer_hb` | (0,0) at start; moves 1/50 a frame to the Destroyer's head | plan 70 decision 17 |
+| `Main.mouseTextColor` pulse | Main.cs (mouseTextColor steps) | `HudState.mouse_text` (`MouseTextPulse`, stepped per sim tick as the cursor) | default 0, change 1 | plan 70 (2026-12-08 row) |
+| `Main.hotbarScale[10]` | Main.cs 1758 | `HudState.hotbar` (`HotbarState`) | 1.0 for the selected slot, 0.75 others | plan 70 decision 24 |
+| `Main.CursorColor` pulse, `buffAlpha` | Main.cs 190-255, buff alpha | `HudState.cursor`, `buff_alpha` | per sim tick | plan 70 decision 22 |
+
+**Stopwatch: PARTIAL.** Its speed uses the velocity, the mount term (`mount.Type == 43`), honey and wet divisors. Not in the snapshot
+and treated as absent: the instant movement of the frame (`instantMovementAccumulatedThisFrame`), the down dash
+(`isPerformingJump_DownDash`), the slime mount's extra Y term, merman, trident, shimmer wet and ignore water. These are named gaps.
+
+**Entity Health Bars: WIRED (layer 14).** `hud::ClientBarReads` implements `HealthBarReads`: `Lighting.Brightness` and
+`Lighting.GetColor` from the client's light engine (`trs_world::light::Engine::light`, with `GLOBAL_BRIGHTNESS`), and
+`Collision.CanHit(a,1,1,b,1,1)` through `terraria_rs::npc::can_hit_points` over the native tile grid (loaded by `effects.rs`, see
+`native_world::load_collision_grid`). With no light engine (`TRS_LIGHTING=0`) the world is fully lit. The NPC rows come from the v40
+fields (`npc_bar_of`); the setting is `Main.HealthBarDrawSettings` = 1 (above) until 10a.12; expert from the event bit. Gaps: townNPC
+(not in v40: the layer's `town_npc` is false; it matters only for `ai0 == 5` town NPCs, a named gap); the Destroyer's sequence is
+as the layer draws it. Tests: the two hand-built reads (fully lit, fresh engine dark); the existing `inworld` compare (16 pass). The
+batch sampler is Point, not compared against a recording.
+
+**Invasion Progress Bars:** WIRED (pass 5). Its client state is the approved `invasion` row above. The mode
+(`invasionProgressMode`) is a client setting: 0 until 10a.12 (user decision: 0).
+
+**Rulers stay off** (user decision): `ruler_line`, `ruler_grid` and `shadow_pos2` are not in the snapshot; a bump waits for 10b.
+
+### 10a.5 FINAL TABLE (close-out)
+
+| Layer (driver name) | State | Reason / what is left |
+|---|---|---|
+| Resource Bars | WIRED | classic set, breath, buff row; golf power hook, bar hover texts (8e1), buff removal command and buff text: not built (user) |
+| Cursor | WIRED | `cursor_override` -1 (hover code 8e1), smart off (10b-5), `rainbow`, `mouse_interface` not fed to the input (10a.11), housing and camera states off |
+| Hotbar | PARTIAL | `inventoryBack` fixed 220 (10a.6); clicks (`changeItem`) and `mouseInterface` returned, not applied (senders 10a.6, input 10a.11); hover name/rarity returned, not drawn (8e1); `playerInventory`, `blockMouse`, `ignoreMouse`, `controlTorch` fixed false; glow hook false; composition compare 10b-8 |
+| Hotbar real-size compare | DONE | 10 states, about 1,000 calls equal to the records |
+| Info Accessories Bar | PARTIAL | fish while a bobber is out and stopwatch: done with the kept values above; stopwatch partial (named terms); DPS meter (no damage feed: not in snapshot, a snapshot value needs a bump); ore finder's name (`Lang.GetMapObjectName`, the table is not ported); jar of souls' banner line (`BannerToNPC` table and `GetKillCount` not ported); hover and toggle click returned, not applied (8e1 and 10a.6) |
+| Builder Accessories Bar | WIRED for the closed inventory | vanilla draws it only with the inventory open (Main.cs 48434-48440); open path (labels `BuilderLabels`, ruler bits, sign) is 10a.6 |
+| Radial Hotbars | NOT WIRED | the radial bindings (`CircularRadial`, `QuicksRadial`) and the trigger are client states not in the client; 10a.6 (inventory) and 10a.11 (input) |
+| Mouse Text | NOT WIRED | the hover name text comes from the hotbar, info and world hovers (8e1); outputs are returned, not applied (10a.6, 8e1) |
+| Interact Item Icon | NOT WIRED | the cursor item icon state, `hovering_npc`, the wand ammo are hover-code state (8e1, 10a.6) |
+| Mouse Over | NOT WIRED | world drops, other players, NPC stage: the hover code (8e1) |
+| Entity Health Bars | WIRED | see above; townNPC named gap |
+| Invasion Progress Bars | WIRED | mode 0 until 10a.12 |
+| Town NPC House Banners | WIRED as the empty stand-in (Q11) | real state 10b-12; the UI icons (`DrawNPCHousesInUI`, Main.cs 42398) need the inventory's equip page and gamepad inputs (10a.6) |
+| Smart Cursor Targets | NOT WIRED | lighting at the target tile and the locked tile's active and replaceable bits (`PlaceThing_IsReplaceableBlock` not ported); the sim-owned switch stays paused (10b-5) |
+| Laser Ruler, Ruler | NOT WIRED (user: stay off) | `ruler_line`, `ruler_grid`, `shadow_pos2` not in the snapshot: 10b |
+| Fancy UI | NOT WIRED | needs the `UserInterface` state machine and its host trait (the client does not run that state yet): 10a.6 or later |
+| Advisor card (owed item 3 part 2) | NOT WIRED | drawn with the inventory (`achievement_advisor::inventory_card_position`): 10a.6 |
+
+**Carried to 10a.6 and the hover wiring (the list of the close-out):** Radial Hotbars, Mouse Text, Interact Item Icon, Mouse Over,
+Fancy UI; the rest of the hotbar (clicks and hover outputs, `inventoryBack`, composition compare 10b-8); the builder bar's open path;
+the advisor card; the Info bar's hover and toggle click. Later: smart cursor targets (10b-5 switch paused); rulers (10b); house
+banner real state (10b-12); the health bars' townNPC (snapshot value, a bump: ask first). Settings values (10a.12): the health bar
+setting (default 1), the invasion mode (default 0), the mouse border and the UI scale.
+
+**Verification at close-out:** `cargo build --release --workspace`: clean. `trs_client` lib: 239 pass. `trs_ui` lib: 1267 pass, 4
+ignored. Compares: `hotbar_layer`, `hotbar_real_size`, `slots_hotbar1` (3), `equip_page` (3 in one binary), `inworld` (16), `bars` (1),
+`bars_real_size` (3, earlier run, client-only code since), `inworld2` (6 pass, 1 ignored). The combined runs exceed the 100 s bound and
+were run in groups. No window run, no visual check: the user's check waits until 10a.14.
+
+**Pending user decisions (none block the close):** the health bar setting and invasion mode saved values (10a.12); townNPC as a
+snapshot value (a bump, ask first); whether the stopwatch's missing terms should be added to the snapshot (a bump, ask first).
+
