@@ -6513,3 +6513,67 @@ page 24 hover and selected entries (E1b gap) are unchanged.
 
 **Handoff:** E1 slot text is 30/30 with the 4 caller-owned alternate-click segments removed; fixtures 19 and 29 are closed (the
 Transfer line was never a difference). The next text work is the alternate-click table (10a) and the page 24 hover entries.
+
+## Kind 23 extension status (2026-12-18)
+
+Scope (user decision 2026-12-18): the hover clear of `newAndShiny` also covers the open chest and the banks, as vanilla's
+`ItemSlot.LeftClick` (ItemSlot.cs 893) and `RightClick` (1621) clear it for every array. Compile and unit tests only: no probe,
+no battery, no live driver, no game run, no hash check. No snapshot change, no input bit, no new CALL op or command kind, no item
+rows for entry 917, no new dependency.
+
+**Final layout (kind 23, CALL 866 op 23)**
+
+| item | value |
+|---|---|
+| command kind / entry / unit | 23 `CLEAR_NEW_AND_SHINY` / 917 / 57 (unchanged); `PLAYER_UNIT_COUNT` 58, `PLAYER_ENTRY_SLOTS` 928 (unchanged) |
+| record `ints` | `[0]` context, `[1]` slot, `[2]` facts word: bit 0 `pending`, bits 1..=30 reserved (negative or reserved bit = malformed) |
+| contexts and slot ranges | 0 and 2: owner's inventory `Player.inventory`, slots 0..=57. 3: open chest `Main.chest[player.chest]` (`player.chest >= 0`), slots 0..=39. 4: open bank piggy (`player.chest` -2 `bank`), safe (-3 `bank2`), forge (-4 `bank3`), slots 0..=39. 32: void vault (-5 `bank4`), slots 0..=39 |
+| CALL 866 op 23 | `SLOT_FX_CLEAR_NEW_AND_SHINY` 23; i2 context, i3 slot (unchanged; the executor resolves the array) |
+| Rust verdict order | `Malformed` (word; context not in {0, 2, 3, 4, 32}; slot outside the context's range), `Multiplayer` (netMode != 0), `NotLocal`, `Pending`, `Clear` |
+| C# executor order | local player and netMode 0; the context's array (context 0/2: slot 0..57; 3: `Main.chest[p.chest]` exists; 4: `p.chest` -2, -3 or -4; 32: `p.chest` -5); slot in range (`< length`, and 0..39 for the chest-like contexts); no pending action; then `newAndShiny = false` |
+| router | `RouteInput.container` (`Player.chest`); contexts 3, 4, 32 push the clear only (slot 0..39), never the click records; `ClickRouter.clear_sent` is `(context, container, slot)` |
+
+**Files (code commit, explicit paths)**
+- `rust/crates/terraria_rs/src/player/clear_new_cmd.rs`: `CHEST_LAST_SLOT` 39, `last_slot(context)`, the chest and bank verdicts, the
+  doc comments; tests `a_record_clears_chest_and_bank_slots`, the malformed-context list (1, 5, 8, 29, 33, -1), the multiplayer and
+  entry tests for context 3 and a bank slot.
+- `rust/crates/terraria_rs/src/player.rs`: the kind 23 and op 23 doc comments only.
+- `rust/crates/trs_client/src/click_router.rs`: `RouteInput.container`, `hover_clear` (shared by the owner's inventory and the chest
+  contexts), the chest branch of `route_slot`; tests `a_chest_or_bank_hover_sends_its_clear_and_nothing_else`,
+  `a_chest_hover_without_the_flag_sends_nothing_and_pending_blocks_it`, `the_same_slot_of_another_container_sends_its_own_clear`, and
+  the updated `pending_actions_send_no_clear_and_other_contexts_send_none`.
+- `rust/crates/trs_client/src/senders.rs`: the sender doc; `kind_23_record_is_context_slot_and_the_facts_word` extended to contexts
+  3, 4 and 32 (round trip).
+- `csharp/common/PortDiag/PlayerSlotCalls.cs`: the op 23 executor per context, the kind 23 comment, and the VANILLA DIFFERENCE comment
+  on the multiplayer decline (decision 113, until step 13). Hand-written; no rewriter.
+
+**Tests (all run, all pass)**
+- `cargo build --release --workspace`: finished, 0 errors.
+- `timeout 200 cargo test --release --lib -p terraria_rs`: 1967 passed, 0 failed.
+- `timeout 200 cargo test --release --lib -p trs_client`: 168 passed, 0 failed.
+- `timeout 200 cargo test --release --lib -p trs_ui`: 1262 passed, 0 failed, 4 ignored. The last status recorded 1 ignored; trs_ui
+  was not edited here, so the change of the ignored count is not from this extension (not investigated).
+- `tools/build-server.sh`: `csc exit=0 errors=0 warnings=710`. `tools/build-host.sh`: `csc exit=0 errors=0 warnings=715`
+  (warning counts unchanged).
+
+**What was NOT run:** no probes, no batteries, no live driver, no game, no hash checks (compile and unit tests only).
+
+**Gaps and differences**
+1. **Multiplayer declines** (kinds 16-23 in netMode != 0). VANILLA DIFFERENCE until step 13 (decision 113). Recorded in the C#
+   comment and here; in multiplayer the sparkle stays on chest, bank and inventory slots.
+2. **Other arrays are not cleared**: armour, dyes, the NPC shop rows and the other contexts (1, 5 to 29, 33 ...) still keep the
+   sparkle. Not in the user's extension; still a difference to decide. The shop's buy-once clear is kind 10 (`ShopClearNew`).
+3. **Router has no caller yet** (as before). The chest caller must read the flag from the open container rows of the snapshot
+   (`ContainerSection.rows`, `CONTAINER_ROWS` 40) and pass `container = player.chest` (the snapshot's container key). The flag in the
+   chest rows is the item record's `new_and_shiny`; not verified in a live run.
+4. **Slot range 0..39.** A world chest resized above 40 comes only from a multiplayer message (`MessageBuffer` 155), which declines;
+   the executor checks the array length too. A single-player chest is 40 slots (`Chest.DefaultMaxItems`).
+5. **Only the clear.** Chest and bank clicks (take, transfer, quick stack) are not routed; their branches are the chest sub-step's.
+6. **Hover key includes the container**, so the same slot of piggy and safe sends its own clear. A container switch while the
+   pointer stays on the same slot in the same snapshot is the only case that waits for the next hover (not seen in code reading).
+
+**Layout row for VALIDATION_RULES:** kind 23 `CLEAR_NEW_AND_SHINY`, entry 917, CALL 866 op 23; record `[context, slot, facts word]`;
+contexts 0/2 (slot 0..57), 3, 4, 32 (slot 0..39); verdicts Malformed, Multiplayer, NotLocal, Pending, Clear.
+
+**Handoff.** The chest caller (the open-container hover in `trs_client`) feeds `RouteInput` from the snapshot container rows and
+`container` from `Player.chest`; then the live check of the sparkle on a chest slot waits for the user's play test (`tools/PLAYTEST_9.md`).
