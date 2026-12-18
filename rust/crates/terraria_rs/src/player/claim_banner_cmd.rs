@@ -192,7 +192,7 @@ mod claim_banner_tests {
         assert!(admits(PLAYER_ENTRY_CLAIM_BANNER));
         assert!(player_admitted(PLAYER_ENTRY_CLAIM_BANNER), "919 is wired (kind 25, unit 57)");
         assert!(player_admitted(PLAYER_ENTRY_HOTBAR_SELECT), "918 stays the hotbar");
-        assert!(!player_admitted(PLAYER_ENTRY_CLAIM_BANNER + 1), "920 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_QUICK_STACK + 1), "921 is not wired");
         assert_eq!(PLAYER_ENTRY_CLAIM_BANNER >> 4, PLAYER_UNIT_DRESSER, "919 is inside unit 57");
         assert_eq!(player_item_rows(PLAYER_ENTRY_CLAIM_BANNER), 0, "the claim is a managed write (op 25), no item rows");
         assert_eq!(PLAYER_ENTRY_SLOTS, 928, "not raised");

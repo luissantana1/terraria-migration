@@ -357,7 +357,7 @@ pub struct InventoryOut {
     pub drawn: Vec<&'static str>,
     pub mouse_interface: bool,
     pub sort: InventorySortOut,
-    /// The quick stack button's output (its link point 301 and the sounds; the click `quick_stack_all_chests` has no sender yet).
+    /// The quick stack button's output (its link point 301, the sounds, and the click `quick_stack_all_chests`, sent as kind 26).
     pub quick_stack: Option<trs_ui::stack_to_chests::StackToChestsOut>,
     /// The page icons' output: the new `EquipPageSelected` and `EquipPage` the caller stores in [`InventoryState`].
     pub page: Option<trs_ui::inventory_icons::PageIconsOut>,
@@ -1012,7 +1012,7 @@ pub fn draw_inventory(
         npc_shop: g.npc_shop,
     };
     // The quick stack to chests button (Main.cs 42745-42760): drawn only with no chest and no shop open (`stack_to_chests`'s gate).
-    // Its click (`QuickStackAllChests`) has no command kind yet: the output carries it for the caller (plan 72, owed).
+    // Its click (`QuickStackAllChests`) is sent as kind 26 by `route_outputs` (plan 72 10a.6 follow-up).
     let stk_in = trs_ui::stack_to_chests::StackToChestsInput {
         mouse: g.mouse,
         mouse_left: g.mouse_left,
@@ -1105,6 +1105,10 @@ pub fn route_outputs(out: &InventoryOut, g: &InventoryGate, rows: &[terraria_rs:
     }
     if let Some((index, amount, clear_new)) = out.banner_claim {
         crate::click_router::route_banner_claim(index, amount, clear_new, &mut live.queue);
+    }
+    if out.quick_stack.as_ref().is_some_and(|s| s.quick_stack_all_chests) {
+        // The quick stack click (Main.cs 42741): kind 26; the click sound is the stack_to_chests output's.
+        crate::click_router::route_quick_stack(&mut live.queue);
     }
     for rec in &out.craft_records {
         live.queue.push(*rec);

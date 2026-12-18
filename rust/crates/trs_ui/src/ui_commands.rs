@@ -116,6 +116,9 @@ fn vanilla_rows() -> Vec<(&'static str, u16, Vec<UiEvent>, SenderStatus)> {
         // Plan 72 10a.6 (B1, kind 25, entry 919): the banner claim window's request (`trs_ui::banner_claim::ListOut::claim`); the
         // client sends it through `trs_client::banner_frame::route_claim` (`click_router::route_banner_claim`).
         ("CLAIM_BANNER", PLAYER_LOCAL_CMD_CLAIM_BANNER, vec![ev("trs_ui/src/banner_claim.rs", "pub claim: Option<(i32, i32)>")], RecordBuilt),
+        // Plan 72 10a.6 follow-up (user decision 2, entry 920): the quick stack button's click (`QuickStackAllChests`, Main.cs 42741); the
+        // client sends it from `StackToChestsOut::quick_stack_all_chests` (`trs_client::click_router::route_quick_stack`).
+        ("QUICK_STACK", PLAYER_LOCAL_CMD_QUICK_STACK, vec![ev("trs_ui/src/stack_to_chests.rs", "pub quick_stack_all_chests: bool")], RecordBuilt),
     ]
 }
 
@@ -229,12 +232,12 @@ mod tests {
     }
 
     #[test]
-    fn kinds_0_to_25_each_once_and_equal_the_constants_in_the_sim() {
+    fn kinds_0_to_26_each_once_and_equal_the_constants_in_the_sim() {
         let r = CommandRegistry::vanilla();
-        assert_eq!(r.len(), 26);
+        assert_eq!(r.len(), 27);
         let mut kinds: Vec<u16> = r.entries().iter().map(|e| e.kind).collect();
         kinds.sort();
-        assert_eq!(kinds, (0..=25).collect::<Vec<u16>>());
+        assert_eq!(kinds, (0..=26).collect::<Vec<u16>>());
         // The names and numbers equal the `PLAYER_LOCAL_CMD_*` constants of `player.rs`, and there are no others.
         let src = read("terraria_rs/src/player.rs");
         let mut consts = Vec::new();
@@ -246,7 +249,7 @@ mod tests {
             }
         }
         consts.retain(|(n, _)| n != "COMMAND_SLOTS");
-        assert_eq!(consts.len(), 26);
+        assert_eq!(consts.len(), 27);
         for (n, k) in &consts {
             let e = r.by_name(n).unwrap_or_else(|| panic!("{n} is not in the list"));
             assert_eq!(e.kind, *k, "{n}");
@@ -281,7 +284,7 @@ mod tests {
         // Kind 1's click is the input bit.
         assert!(client.contains("REQ_HOTBAR_LOCK_TOGGLE"));
         let built: Vec<u16> = r.entries().iter().filter(|e| e.sender == SenderStatus::RecordBuilt).map(|e| e.kind).collect();
-        assert_eq!(built, vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);
+        assert_eq!(built, vec![2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]);
         // Plan 71 9e2: kinds 11 and 12 have senders now; no kind of 9..=22 is unbuilt.
         assert_eq!(r.entries().iter().filter(|e| e.kind >= 9 && e.sender == SenderStatus::NotBuilt).count(), 0);
     }
@@ -296,7 +299,7 @@ mod tests {
             ints[0] > 0
         })).unwrap();
         assert_eq!(kind, MOD_KIND_START);
-        assert_eq!(r.len(), 27);
+        assert_eq!(r.len(), 28);
         assert_eq!(r.by_kind(kind).unwrap().name, "mod_fire");
         assert_eq!(r.by_name("mod_fire").unwrap().sender, SenderStatus::Mod);
         assert!(r.by_name("mod_fire").unwrap().has_handler());
@@ -321,7 +324,7 @@ mod tests {
         assert_eq!(r.unregister("CRAFT"), Err(CommandError::Unknown("CRAFT".into())));
         assert!(r.unregister("mod_fire").is_ok() && r.by_name("mod_fire").is_none());
         // Vanilla entries are untouched.
-        assert_eq!(CommandRegistry::vanilla().len(), 26);
+        assert_eq!(CommandRegistry::vanilla().len(), 27);
         assert!(r.by_kind(PLAYER_LOCAL_CMD_PYLON_TELEPORT).is_some());
     }
 }

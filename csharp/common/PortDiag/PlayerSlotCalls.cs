@@ -87,6 +87,9 @@ internal static class SlotCall
 	// amount (1..65535), i4 clear_new (0 or 1). The executor is vanilla's HandleBannerClaimRequest and HandleBannerClaimResponse (granted),
 	// with the fake cursor add and remove left out (they cancel). Number 25.
 	internal const int ClaimBanner = 25;
+	// kind 26 (entry 920, plan 72 10a.6 follow-up, user decision 2): the quick stack button's click, vanilla's Player.QuickStackAllChests (no
+	// arguments). The sound 12 is the client's. Number 26.
+	internal const int QuickStack = 26;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -471,6 +474,19 @@ internal static unsafe partial class PlayerBridge
 						}
 					}
 					if ((granted > 0 && claimable[banner] == 0) || clear != 0) Terraria.GameContent.BannerSystem.ClearNewBanner(banner);
+					return true;
+				}
+			case SlotCall.QuickStack:
+				// kind 26 (plan 72 10a.6 follow-up): Main.cs 42741 `player[myPlayer].QuickStackAllChests()`, the local player only. Vanilla does
+				// nothing while the inventory is locked (Player.cs 23368), which the managed method checks itself. The chest store is flushed
+				// before the managed stack (its rows must be current) and again after it (the borrowed chests' rows reach the store before any
+				// native read of this tick). VANILLA DIFFERENCE until step 13 (decision 113): kind 26 declines in multiplayer; the linked host's
+				// local scope (LinkedLocal) counts as netMode 0.
+				{
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || (Main.netMode != 0 && !LinkedLocal.Active)) return false;
+					if (ChestBridge.On) ChestBridge.BeforeNative();
+					p.QuickStackAllChests();
+					if (ChestBridge.On) ChestBridge.BeforeNative();
 					return true;
 				}
 			case SlotCall.DresserApply:

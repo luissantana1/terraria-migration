@@ -2401,6 +2401,7 @@ single-player (the rows it covers are then removed from this table in that sub-s
 | 9 | Local-only actions (kinds 20-23) | apply under the scope (2026-12-18, one commit per kind). Differences that remain: kind 20 and the buff emotes (CALL 631) take vanilla's netMode 0 branch (bubble, NPC reaction); kind 22 omits the request packet (vanilla sends it to a dummy socket: no effect); kind 21 setters run directly (SendToServerOrLoopback recycles at netMode 2: no effect) | apply | done (kinds 20-23); the remaining differences are rows 1-8 |
 | 10 | Kind 24 (hotbar click) | applies in the linked scope; declines in real multiplayer (no scope bit) | applies | done (10a.6 driver test above) |
 | 11 | Multiplayer verdicts (kinds 16-22 and the request paths) | decline at netMode 2 as before (decision 113) | apply | step 13 (not 10b) |
+| 12 | Quick stack (kind 26, entry 920, 10a.6 follow-up) and the claim and hover clear (kind 25) in real multiplayer | decline at netMode 2 (no linked scope): the quick stack does nothing; the claim and the hover clear do nothing | `QuickStackAllChests` (Main.cs 42741) and the claim run | step 13 (decision 113, with rows 11) |
 
 Not differences (listed so they are not re-opened): the fall start row (set to the spawn row, as vanilla's spawn does); the
 world save and the sandbox save directory (unchanged, as the dedicated server runs them); the real saves (never written).
@@ -2723,4 +2724,25 @@ to the hover clear too (a real multiplayer difference until step 13, as the clai
 - Checks: `cargo test --release --lib -p terraria_rs claim_banner` 9 passed; `cargo test --release --lib -p trs_client` 316 passed (the router, sender and the two hover-gate
   tests included); `tools/build-server.sh` csc 0 errors (warnings 710).
 - Live: not run for this item (no world has banners; the claim and clear are covered by the unit tests and the C# build).
+
+**Item 2: quick stack, kind 26 (DONE; compile and unit level; not driven live).** User decision 2: a new kind, the user's OK given in the
+batch. Local command kind 26 (`PLAYER_LOCAL_CMD_QUICK_STACK`), entry 920 (`PLAYER_ENTRY_QUICK_STACK`, unit 57; `PLAYER_ENTRY_SLOTS`
+stays 928), CALL 866 op 26 (`SLOT_FX_QUICK_STACK`). No input bit, no snapshot change (v60).
+- Record `ints`: all three reserved and 0 (`[0, 0, 0]`); any non-zero int is `Malformed`. The mode is read from the managed settings
+  (`Settings.StackToChestsPreferredMode`), as vanilla does.
+- Yield: CALL 866 op 26, no arguments. Verdicts in order: `Malformed`, `Multiplayer` (`netMode != 0` without
+  `PLAYER_WORLD_LINKED_LOCAL`; a vanilla difference until step 13, row 12), `NotLocal`, `Stack`. Module
+  `terraria_rs/src/player/quick_stack_cmd.rs` (kind 24/25 shape).
+- C# executor: `SlotCall.QuickStack` in `csharp/common/PortDiag/PlayerSlotCalls.cs`: the local player only (`Main.player[myPlayer]`),
+  `ChestBridge.BeforeNative()` before and after the managed `p.QuickStackAllChests()` (the same flush the sort uses). The sound 12 is the
+  client's (`stack_to_chests` plays it on the click), not the executor's; the order is the stack, then the sound, as vanilla.
+- Client: `senders::quick_stack_record()`, `click_router::route_quick_stack`, sent from `inventory_layer::route_outputs` when
+  `StackToChestsOut::quick_stack_all_chests` is set (the click). Registry row `QUICK_STACK` in `trs_ui/src/ui_commands.rs`.
+- Guard asserts of the older kinds' tests moved from 920 to 921 (about 15 sites; the messages name 920 as kind 26). The registry tests
+  count 27 kinds (0..=26); the mod kind test counts 28.
+- Not live: the channel record is not dispatched by the native tick (`has_command` reads only kinds 1 and 8; kinds 24 and 25 are driven
+  the same way, by a managed route that runs the entry, see `csharp/common/PortDiag/HotbarDrive.cs`). A live stack needs such a driver
+  (or the rewriter route), which the user has not asked for in this batch; flagged as a decision for the parent.
+Checks: `cargo test --release --lib -p terraria_rs` 2007 passed (includes 9 claim, 8 quick stack, and the guard moves);
+`-p trs_client` 317 passed; `-p trs_ui` 1288 passed, 4 ignored; `tools/build-server.sh` csc 0 errors (warnings 710).
 

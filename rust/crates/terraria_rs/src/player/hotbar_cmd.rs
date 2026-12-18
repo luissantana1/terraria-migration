@@ -190,7 +190,7 @@ mod hotbar_tests {
         assert!(admits(PLAYER_ENTRY_HOTBAR_SELECT));
         assert!(player_admitted(PLAYER_ENTRY_HOTBAR_SELECT), "918 is wired (kind 24, unit 57)");
         assert!(player_admitted(PLAYER_ENTRY_CLEAR_NEW_AND_SHINY), "917 stays the clear");
-        assert!(!player_admitted(PLAYER_ENTRY_CLAIM_BANNER + 1), "920 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_QUICK_STACK + 1), "921 is not wired");
         assert_eq!(PLAYER_ENTRY_HOTBAR_SELECT >> 4, PLAYER_UNIT_DRESSER, "918 is inside unit 57");
         assert_eq!(player_item_rows(PLAYER_ENTRY_HOTBAR_SELECT), 0, "the select is a managed write (op 24), no item rows");
         assert_eq!(PLAYER_ENTRY_SLOTS, 928, "not raised");

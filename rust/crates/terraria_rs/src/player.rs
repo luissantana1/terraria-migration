@@ -873,6 +873,10 @@ pub const PLAYER_ENTRY_HOTBAR_SELECT: i32 = 918;
 /// Entry 919 (plan 72 10a.6, user decisions 2026-12-18): the banner claim, local command kind 25 (`PLAYER_LOCAL_CMD_CLAIM_BANNER`),
 /// unit 57 (inside 912..927, so [`PLAYER_ENTRY_SLOTS`] is unchanged). Native checks; op 25 (`SLOT_FX_CLAIM_BANNER`); see `player/claim_banner_cmd.rs`.
 pub const PLAYER_ENTRY_CLAIM_BANNER: i32 = 919;
+/// Entry 920 (plan 72 10a.6 follow-up, user decision 2, 2026-12-18): the quick stack button, local command kind 26
+/// (`PLAYER_LOCAL_CMD_QUICK_STACK`), unit 57 (inside 912..927, so [`PLAYER_ENTRY_SLOTS`] is unchanged). Native checks; op 26
+/// (`SLOT_FX_QUICK_STACK`); see `player/quick_stack_cmd.rs`.
+pub const PLAYER_ENTRY_QUICK_STACK: i32 = 920;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1630,6 +1634,8 @@ pub const SLOT_FX_HOTBAR_SELECT: i32 = 24;
 /// `clear_new` (0 or 1: the host clears the banner's `newBanner` highlight). The managed side grants the item and lowers
 /// `claimableBanners` (`BannerSystem.HandleBannerClaimRequest`). Number 25 (`player/claim_banner_cmd.rs`).
 pub const SLOT_FX_CLAIM_BANNER: i32 = 25;
+/// CALL 866 op 26 (plan 72 10a.6 follow-up, kind 26): the quick stack (`QuickStackAllChests`), no arguments; `player/quick_stack_cmd.rs`.
+pub const SLOT_FX_QUICK_STACK: i32 = 26;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1915,6 +1921,9 @@ pub const PLAYER_LOCAL_CMD_HOTBAR_SELECT: u16 = 24;
 /// (0..=292), `ints[1]` the amount (1..=65535), `ints[2]` the facts word of `player/claim_banner_cmd.rs` (`ClaimWord`: bit 0 `clear_new`).
 /// No input bit.
 pub const PLAYER_LOCAL_CMD_CLAIM_BANNER: u16 = 25;
+/// Kind 26 `QUICK_STACK` (plan 72 10a.6 follow-up, user decision 2, 2026-12-18), run as entry [`PLAYER_ENTRY_QUICK_STACK`]. `ints` are
+/// all reserved (0); the stack's mode is read from the managed settings. No input bit.
+pub const PLAYER_LOCAL_CMD_QUICK_STACK: u16 = 26;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2977,6 +2986,7 @@ pub mod sacrifice_cmd;
 pub mod clear_new_cmd;
 pub mod hotbar_cmd;
 pub mod claim_banner_cmd;
+pub mod quick_stack_cmd;
 pub mod custom_currency;
 pub mod pick_movement;
 pub(crate) mod minecart;
@@ -3039,7 +3049,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
         PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
         PLAYER_UNIT_SLOT => u56_slot::admits(entry),
-        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry) || claim_banner_cmd::admits(entry),
+        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry) || claim_banner_cmd::admits(entry) || quick_stack_cmd::admits(entry),
         _ => false,
     }
 }
@@ -3116,6 +3126,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_CLEAR_NEW_AND_SHINY => clear_new_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_HOTBAR_SELECT => hotbar_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_CLAIM_BANNER => claim_banner_cmd::advance(state, host, ctx),
+        PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_QUICK_STACK => quick_stack_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER => dresser_cmd::advance(state, host, ctx),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }

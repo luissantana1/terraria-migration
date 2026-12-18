@@ -17,7 +17,7 @@ use trs_input::xna_gen::Keys;
 use trs_ui::inworld::{InventorySortOut, INVENTORY_SORT_POS, INVENTORY_SORT_SIZE};
 
 use crate::item_inputs::{slot_alt_record, slot_equip_record, slot_left_record, slot_right_record, slot_toggle_record, StackSplitClocks};
-use crate::senders::{claim_banner_record, clear_new_record, hotbar_select_record, inv_sort_record, CommandQueue};
+use crate::senders::{claim_banner_record, clear_new_record, hotbar_select_record, inv_sort_record, quick_stack_record, CommandQueue};
 
 /// `Main.mouseLeftRelease` (Main.cs 1764) and `Main.mouseRightRelease` (Main.cs 1766): the buttons were NOT held at the end of the
 /// last draw. A press is `mouseLeft && mouseLeftRelease`, so it is an edge: held now, free at the last draw. The static bools start
@@ -81,6 +81,13 @@ pub fn route_banner_claim(banner: i32, amount: i32, clear_new: bool, q: &mut Com
         return false;
     }
     q.push(claim_banner_record(banner, amount, clear_new));
+    true
+}
+
+/// Plan 72 10a.6 follow-up (user decision 2): the quick stack button's click (`QuickStackAllChests`) queues kind 26. The click's sound
+/// (12) is the caller's (`stack_to_chests` plays it). Returns whether a record was queued (always, on a click).
+pub fn route_quick_stack(q: &mut CommandQueue) -> bool {
+    q.push(quick_stack_record());
     true
 }
 
@@ -373,6 +380,17 @@ mod tests {
         let mut clear = terraria_rs::player::PlayerLocalInput::default();
         assert_eq!(q.fill(&mut clear), 1);
         assert_eq!({ clear.commands[0].ints }, [5, 0, 1], "amount 0, clear_new");
+    }
+
+    #[test]
+    fn a_quick_stack_click_queues_one_kind_26_record() {
+        let mut q = CommandQueue::default();
+        assert!(route_quick_stack(&mut q));
+        assert_eq!(q.len(), 1);
+        let mut input = terraria_rs::player::PlayerLocalInput::default();
+        assert_eq!(q.fill(&mut input), 1);
+        assert!(input.has_command(terraria_rs::player::PLAYER_LOCAL_CMD_QUICK_STACK));
+        assert_eq!({ input.commands[0].ints }, [0, 0, 0]);
     }
 
     fn held_clocks() -> ClickRouter {

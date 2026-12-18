@@ -29,7 +29,7 @@ use terraria_rs::player::{
     PLAYER_LOCAL_CMD_HAIR_BUY, PLAYER_LOCAL_CMD_HAIR_CHANGE, PLAYER_LOCAL_CMD_INV_SORT, PLAYER_LOCAL_CMD_NPC_TALK,
     PLAYER_LOCAL_CMD_PYLON_TELEPORT, PLAYER_LOCAL_CMD_RESPAWN_SKIP, PLAYER_LOCAL_CMD_SACRIFICE, PLAYER_LOCAL_CMD_SET_POWER,
     PLAYER_LOCAL_CMD_REFORGE, PLAYER_LOCAL_CMD_SHOP_BUY, PLAYER_LOCAL_COMMAND_SLOTS, PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY,
-    PLAYER_LOCAL_CMD_HOTBAR_SELECT, PLAYER_LOCAL_CMD_CLAIM_BANNER,
+    PLAYER_LOCAL_CMD_HOTBAR_SELECT, PLAYER_LOCAL_CMD_CLAIM_BANNER, PLAYER_LOCAL_CMD_QUICK_STACK,
 };
 use trs_ui::chat::Rgba;
 use trs_ui::crafting::CraftingPanelOut;
@@ -142,6 +142,12 @@ pub fn hotbar_select_record(slot: i32, locked: bool) -> PlayerLocalCommand {
 /// host clears the banner's newBanner highlight).
 pub fn claim_banner_record(banner: i32, amount: i32, clear_new: bool) -> PlayerLocalCommand {
     record(PLAYER_LOCAL_CMD_CLAIM_BANNER, [banner, amount, ClaimWord { clear_new }.encode()])
+}
+
+/// The kind 26 record (`QUICK_STACK`, plan 72 10a.6 follow-up, user decision 2): one click on the quick stack button
+/// (`QuickStackAllChests`, Main.cs 42741). All three ints are reserved (0); the mode is read from the managed settings.
+pub fn quick_stack_record() -> PlayerLocalCommand {
+    record(PLAYER_LOCAL_CMD_QUICK_STACK, [0, 0, 0])
 }
 
 /// The kind 8 record (`CHEST_BUTTON`) for the chest panel's clicked button, if it is one of the five native buttons.
@@ -575,6 +581,7 @@ mod tests_hotbar {
         assert_eq!(ClaimWord::decode(r.ints[2]), Some(ClaimWord { clear_new: true }), "round trip");
         assert_eq!({ claim_banner_record(0, 1, false).ints }, [0, 1, 0]);
         assert_eq!({ claim_banner_record(7, 0, true).ints }, [7, 0, 1], "the hover clear: amount 0, clear_new");
+        assert_eq!(({ quick_stack_record().kind }, { quick_stack_record().ints }), (PLAYER_LOCAL_CMD_QUICK_STACK, [0, 0, 0]));
     }
 
     #[test]
