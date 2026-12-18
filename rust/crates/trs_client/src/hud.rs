@@ -4,18 +4,20 @@
 //! pulse, the button edges), which the user approved as UI-only client values (decision 22 of plan 70).
 
 use trs_lang::manager::LanguageManager;
+use trs_present::npc_draw_boss::MouseTextPulse;
 use trs_render::ui::{UiBatch, UiError};
 use trs_render::{Blend, SpriteSampler};
 use trs_ui::cursor::{cursor_layer, CursorColor, CursorEnv, CursorOut, GamepadCursor};
 use trs_ui::draw::Assets;
-use trs_ui::inworld::{bars_layer_runs, BarLabels, ResourceSet};
+use trs_ui::inworld::{bars_layer_runs, hotbar_layer, BarLabels, HotbarOut, HotbarState, ResourceSet};
+use trs_ui::slot::SlotDrawError;
 use trs_ui::layer_driver::ui_matrix;
 use trs_ui::resource_bars_layer::resource_bars_layer;
-use trs_ui::textdraw::TextFonts;
+use trs_ui::textdraw::{TextFonts, TextInput};
 
 use terraria_rs::sim::snapshot::Snapshot;
 
-use crate::hud_inputs::{bar_player, bars_ui, buff_flags, local_player, HudScreen};
+use crate::hud_inputs::{bar_player, bars_ui, buff_flags, local_player, HotbarFrame, HudScreen};
 
 /// `Main.mouseColor` at start-up (Main.cs 68135). The other value it takes, `selColor` (Main.cs 51439), is set only by a colour
 /// picker; the client does not have one yet, so the default stands.
@@ -63,6 +65,10 @@ impl HudLabels {
 pub struct HudState {
     pub buff_alpha: [f32; 44],
     pub cursor: CursorColor,
+    /// `Main.mouseTextColor` (the pulse of the hotbar's text and the tooltips), stepped once per sim tick as the cursor is.
+    pub mouse_text: MouseTextPulse,
+    /// `Main.hotbarScale[10]` (client-kept, decision 24 of plan 70).
+    pub hotbar: HotbarState,
     last_tick: Option<u64>,
     prev_left: bool,
     prev_right: bool,
@@ -78,7 +84,7 @@ impl Default for HudState {
 
 impl HudState {
     pub fn new() -> Self {
-        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0 }
+        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0 }
     }
 
     /// One frame's tick: the cursor pulse steps once per new sim tick when linked (`sim_tick` is the latest tick), and once per
@@ -94,6 +100,7 @@ impl HudState {
         };
         if step {
             self.cursor.update(DEFAULT_MOUSE_COLOR);
+            self.mouse_text.update();
         }
     }
 
@@ -170,6 +177,18 @@ pub fn draw_cursor_layer(state: &HudState, batch: &mut UiBatch, assets: &Assets,
     let out = cursor_layer(batch, assets, &env, &state.cursor)?;
     batch.end()?;
     Ok(Some(out))
+}
+
+/// Layer 30 "Hotbar" (`DrawInterface_30_Hotbar` = `Main.GUIHotbarDrawInner`): the selected name, the ten slots and the selected
+/// overlay. The hover and click outputs are returned, not applied: the click (`changeItem`) waits for the senders (10a.6) and
+/// `mouseInterface` for the input feedback (10a.11). The frame comes from [`crate::hud_inputs::hotbar_frame`].
+pub fn draw_hotbar_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, frame: &HotbarFrame, screen: &HudScreen) -> Result<HotbarOut, SlotDrawError> {
+    let input = frame.input();
+    let text = TextInput { pulse: frame.frame.mouse_text_colour, mouse: [screen.mouse[0] as f32, screen.mouse[1] as f32], glyph_time: frame.glyph_time };
+    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale)))?;
+    let out = hotbar_layer(batch, assets, fonts, &text, &frame.frame, &mut state.hotbar, &input)?;
+    batch.end()?;
+    Ok(out)
 }
 
 #[cfg(test)]

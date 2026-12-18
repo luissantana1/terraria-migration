@@ -7,9 +7,14 @@
 //! - [`HudScreen`] is the frame's client values: the window, the camera, the zoom, the UI scale, the mouse and its buttons.
 
 use terraria_rs::content_sets::buff::MOUNT_TYPE;
+use terraria_rs::item::id_sets::IS_FOOD;
 use terraria_rs::item::lookup_table::{LIGHT_PET, VANITY_PET};
-use terraria_rs::sim::snapshot::{EntitySnap, PlayerSnap, WorldSnap, SNAP_EVENT_EXPERT, SNAP_PLAYER};
-use trs_ui::inworld::{BarPlayer, BarsUi};
+use terraria_rs::item_record::ItemRecord;
+use terraria_rs::sim::snapshot::{EntitySnap, PlayerSnap, Snapshot, WorldSnap, SNAP_EVENT_EXPERT, SNAP_PLAYER};
+use trs_ui::inworld::{BarPlayer, BarsUi, HotbarInput, HotbarItem};
+use trs_ui::slot::SlotFrame;
+
+use crate::item_inputs::{self, item_table, SlotInput};
 
 /// `Main.buffNoTimeDisplay` as vanilla sets it in `Main.SetupBuffs` (Main.cs 9220-9239 and 9352-9356): these literal buff types
 /// (every write of `buffNoTimeDisplay[n] = true` in `pristine/Terraria/Main.cs`, checked by the test `no_time_list_is_vanillas`),
@@ -117,6 +122,129 @@ pub fn bars_ui<'a>(screen: &HudScreen, w: &WorldSnap, buff_flags: &'a dyn Fn(i32
     }
 }
 
+/// The item ids that `Main.InitializeItemAnimations` registers by literal `RegisterItemAnimation` calls (Main.cs 3738-3772; the
+/// loop over `ItemID.Sets.IsFood` is the other source, see [`item_animated`]).
+pub const ITEM_ANIMATION_IDS: [i32; 16] = [3581, 3580, 75, 575, 547, 520, 548, 521, 549, 3453, 3454, 3455, 4068, 4069, 4070, 5644];
+
+/// `Main.itemAnimations[t] != null`, the hotbar's `Animated` (ItemSlot.cs `DrawItem`): the literal registrations and the food loop.
+pub fn item_animated(t: i32) -> bool {
+    ITEM_ANIMATION_IDS.contains(&t) || IS_FOOD.get(t) != 0
+}
+
+/// The client values of the hotbar that the snapshot does not hold (the caller's, see the status of plan 72, 10a.5 phase 3).
+pub struct HotbarFacts<'a> {
+    /// `Lang.inter[37]` (`LegacyInterface.37`): the name text of an empty selection.
+    pub fallback: &'a str,
+    /// `Item.AffixName()` of a record (the caller holds the `Localization`).
+    pub affix: &'a dyn Fn(&ItemRecord) -> String,
+    /// `Main.mouseTextColor` (the pulse) and `Main.inventoryBack` (the draw-time colour the inventory draw sets).
+    pub mouse_text: u8,
+    pub inventory_back: [u8; 4],
+    /// `Main.playerInventory`, `PlayerInput.IgnoreMouseInterface`, `Main.blockMouse`, `LocalPlayer.controlTorch`: client states, off
+    /// until their owners exist (the inventory and the input layer).
+    pub player_inventory: bool,
+    pub ignore_mouse_interface: bool,
+    pub block_mouse: bool,
+    pub control_torch: bool,
+    /// `Main.GlobalTimeWrappedHourly` (the glyph animation of the text draw).
+    pub glyph_time: f32,
+}
+
+/// One frame of the hotbar's inputs, owned (the layer takes it through [`HotbarFrame::input`]).
+pub struct HotbarFrame {
+    pub slots: [HotbarItem; 10],
+    pub selected: Option<HotbarItem>,
+    pub fallback: String,
+    pub frame: SlotFrame,
+    pub player_inventory: bool,
+    pub ghost: bool,
+    pub spectating: i32,
+    pub hb_locked: bool,
+    pub ignore_mouse_interface: bool,
+    pub control_torch: bool,
+    pub channel: bool,
+    pub block_mouse: bool,
+    pub mouse: [i32; 2],
+    pub mouse_left: bool,
+    pub glyph_time: f32,
+}
+
+impl HotbarFrame {
+    /// The layer's input of this frame (`trs_ui::inworld::HotbarInput`).
+    pub fn input(&self) -> HotbarInput<'_> {
+        HotbarInput {
+            player_inventory: self.player_inventory,
+            ghost: self.ghost,
+            spectating: self.spectating,
+            slots: self.slots.clone(),
+            selected: self.selected.clone(),
+            fallback_name: &self.fallback,
+            mouse: self.mouse,
+            mouse_left: self.mouse_left,
+            hb_locked: self.hb_locked,
+            ignore_mouse_interface: self.ignore_mouse_interface,
+            control_torch: self.control_torch,
+            channel: self.channel,
+            block_mouse: self.block_mouse,
+        }
+    }
+}
+
+/// The hotbar's frame from the snapshot (the local player's row, the owner's item table) and the client's values. `None` when
+/// there is no local player or no item table (the layer then draws nothing).
+pub fn hotbar_frame(snap: &Snapshot, screen: &HudScreen, facts: &HotbarFacts) -> Option<HotbarFrame> {
+    let (p, _row) = local_player(&snap.players, &snap.entities)?;
+    let t = item_table(&snap.items, snap.item_owner).ok()?;
+    let hb = item_inputs::hotbar(&p, &t);
+    let sc = item_inputs::scalars(&p);
+    let gate = item_inputs::hover_gate(&p, facts.control_torch, facts.block_mouse, facts.ignore_mouse_interface);
+    let item_of = |slot: &SlotInput, count: i32| HotbarItem {
+        item: slot.item,
+        color: slot.color,
+        count,
+        animated: item_animated(slot.item.type_),
+        affix_name: if slot.is_air() { String::new() } else { (facts.affix)(&slot.item) },
+    };
+    let slots: [HotbarItem; 10] = std::array::from_fn(|k| {
+        let s = &hb.slots[k];
+        item_of(&s.item, s.count.unwrap_or(-1))
+    });
+    // `LocalPlayer.HeldItem` = `inventory[selectedItem]`; outside the inventory there is none.
+    let selected = usize::try_from(hb.selected).ok().and_then(|i| t.inventory.get(i)).map(|s| item_of(s, -1));
+    Some(HotbarFrame {
+        slots,
+        selected,
+        fallback: facts.fallback.to_string(),
+        frame: SlotFrame {
+            selected_item: hb.selected,
+            hotbar: hb.hotbar,
+            has_override: hb.overridden,
+            inventory_back: facts.inventory_back,
+            mouse_text_colour: facts.mouse_text,
+            ess_scale: p.held_ess_scale,
+            g_fade: p.held_g_fade,
+            disco: p.held_disco,
+            new_and_shiny_override: false,
+            do_glowing_mouse_item_draw: false,
+            owned_notification_projectiles: sc.owned_1098 > 0 || sc.owned_1123 > 0,
+            potion_delay: sc.potion_delay,
+            potion_delay_time: sc.potion_delay_time,
+            mana_potion_delay: sc.mana_potion_delay,
+        },
+        player_inventory: facts.player_inventory,
+        ghost: p.ghost != 0,
+        spectating: p.spectating,
+        hb_locked: hb.locked,
+        ignore_mouse_interface: gate.ignore_mouse_interface,
+        control_torch: gate.control_torch,
+        channel: gate.channel,
+        block_mouse: gate.block_mouse,
+        mouse: [screen.mouse[0] as i32, screen.mouse[1] as i32],
+        mouse_left: screen.mouse_left,
+        glyph_time: facts.glyph_time,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,5 +331,15 @@ mod tests {
         assert!(u.expert_mode && u.vampire_seed && u.mouse_left && u.mouse_right_release && !u.mouse_right);
         assert!(u.in_game_ui_visible && !u.player_inventory && !u.ingame_options);
         assert_eq!((u.buff_flags)(19), 0b110);
+    }
+
+    /// `Main.itemAnimations[t] != null`: the literal registrations (Main.cs 3738-3772) and the food loop.
+    #[test]
+    fn item_animated_is_the_registered_set() {
+        let ids: BTreeSet<i32> = ITEM_ANIMATION_IDS.iter().copied().collect();
+        assert_eq!(ids.len(), ITEM_ANIMATION_IDS.len(), "the literal ids are distinct");
+        assert!(item_animated(3581) && item_animated(5644) && item_animated(75));
+        assert!(item_animated(353), "a food item (ItemID.Sets.IsFood) is animated");
+        assert!(!item_animated(1) && !item_animated(0) && !item_animated(-1));
     }
 }

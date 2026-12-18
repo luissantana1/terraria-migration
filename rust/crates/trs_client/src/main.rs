@@ -256,6 +256,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut hud_labels_tried = false;
     layers.mark_wired("Vanilla: Resource Bars");
     layers.mark_wired("Vanilla: Cursor");
+    layers.mark_wired("Vanilla: Hotbar");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -577,6 +578,27 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             mouse_right_release: hud_right_release,
             cursor_scale: hud.cursor.scale,
         };
+        // Plan 72, 10a.5 phase 3: the hotbar's frame, owned (the name texts come from the loaded `Localization`). `inventoryBack` is
+        // the value the recordings show with the inventory closed (220; the inventory layer sets it when it is wired).
+        let hotbar_frame = match (snap_now, loader.as_ref().and_then(|l| l.localization.as_ref())) {
+            (Some(snap), Some(loc)) => {
+                let affix = |r: &terraria_rs::item_record::ItemRecord| loc.lang.affix_name(&loc.manager, r.type_, i32::from(r.prefix), None).unwrap_or_default();
+                let fallback = loc.lang.legacy.get("inter").and_then(|v| v.get(37)).cloned().unwrap_or_default();
+                let facts = trs_client::hud_inputs::HotbarFacts {
+                    fallback: &fallback,
+                    affix: &affix,
+                    mouse_text: hud.mouse_text.color,
+                    inventory_back: [220, 220, 220, 220],
+                    player_inventory: false,
+                    ignore_mouse_interface: false,
+                    block_mouse: false,
+                    control_torch: false,
+                    glyph_time: snap.world.global_time_wrapped_hourly as f32,
+                };
+                trs_client::hud_inputs::hotbar_frame(snap, &hud_screen, &facts)
+            }
+            _ => None,
+        };
         // Layer draws: a wired layer waits (draws nothing) until the UI bridge is ready; the bridge runs while any layer is wired.
         let bridge_on = ui_bridge_on || layers.wired_count() > 0;
         if bridge_on {
@@ -597,6 +619,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
                         if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
                             eprintln!("[client] cursor: {e:?}");
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Hotbar" => {
+                    if let (true, Some(f), Some(fonts)) = (ui_bridge.ready(), hotbar_frame.as_ref(), ui_bridge.fonts()) {
+                        if let Err(e) = trs_client::hud::draw_hotbar_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, f, &hud_screen) {
+                            eprintln!("[client] hotbar: {e:?}");
                         }
                     }
                     true

@@ -1649,3 +1649,40 @@ snapshot data it lacks beyond what the bars read from the v59 rows, which the te
   D1 (preload the item and buff sheets during the splash) is the user's; the bridge loads them on demand for now.
 - **Wired / stub table (this pass):** Resource Bars: Wired (10a.5 phase 2). Cursor: Wired (10a.5 pass 3, `de5652d`).
   All other HUD rows as in 10a.2 and the table above.
+
+### 10a.5 pass 4 (2026-12-18, Haiku build agent: hotbar, one layer)
+
+- **Hotbar: PARTIAL (wired, commit below).** Layer 30 `Vanilla: Hotbar` draws `inworld::hotbar_layer` (`Main.GUIHotbarDrawInner`,
+  Main.cs 44500-44566) with the frame from `hud_inputs::hotbar_frame` (owned, built in `main.rs` before the layer draw) and
+  `hud::draw_hotbar_layer` (Point/Clamp, the UI matrix, as the recorded batch). The producers: `item_table` and `item_inputs::hotbar`
+  (the ten slots, the counts of the owner only, `-1` otherwise), `item_inputs::scalars` (potion delays, the owned notification
+  counts), `hover_gate`, the held item `inventory[selectedItem]`, `AffixName` through `Localization.lang.affix_name` (per frame,
+  11 items), the name fallback `Lang.inter[37]` (`LegacyInterface.37`, `legacy["inter"][37]`), the animated flag (`item_animated`:
+  the 16 literal `RegisterItemAnimation` ids of Main.cs 3738-3772 plus the `ItemID.Sets.IsFood` loop, Main.cs 3766-3770), and the
+  frame's `essScale`, `gFade`, `DiscoR/G/B` from the local player's row (`held_ess_scale`, `held_g_fade`, `held_disco`, the
+  client globals copied per row, snapshot v26). `HudState` keeps `hotbar` (`Main.hotbarScale`, decision 24) and `mouse_text`
+  (`Main.mouseTextColor`, `MouseTextPulse`, stepped with the cursor's tick rule).
+- **Hotbar gaps, each named:**
+  1. `Main.inventoryBack` is a draw-time value that the inventory draw writes (Main.cs 42341, 42382, 42410); it is fixed at
+     `[220,220,220,220]`, the value every recording shows with the inventory closed (`invBack=220,...` in the hotbar fixtures). The
+     inventory layer replaces it when it is wired.
+  2. The click (`changeItem`, `HotbarOut::change_item`) and `mouseInterface` (`HotbarOut::mouse_interface`) are returned, not
+     applied: the click needs the senders (10a.6), the feedback to the input layer needs 10a.11.
+  3. The hover outputs (`hover_name`, `hover_rare`: the tooltip) are returned and not drawn (8e1 tooltips).
+  4. `Main.playerInventory`, `blockMouse`, `IgnoreMouseInterface` and `controlTorch` are fixed `false` (client states: the
+     inventory, the input layer, the keybindings; D7 of pass 2). `controlTorch` is the named step 9 gap.
+  5. `new_and_shiny_override` false, `do_glowing_mouse_item_draw` false (the glow hook, 8e1).
+  6. The composition compare (owed item 1, `SelectedItemState`, Player.cs 399-552) waits for 10b-8: not built.
+  7. No real-size variant yet: the hotbar fixtures use the install's `Images/Inventory_Back` (52x52, the fixture size). To add.
+  8. Dynamic item sheets (`Images/Item_{n}`) load on demand (D1): the first draw of an item waits, as the bars.
+- **Verification:** `cargo build --release --workspace` clean (3.65 s incremental). `trs_client` hud tests 10 pass (the new one:
+  `item_animated_is_the_registered_set`). `trs_ui` compares pass: `hotbar_layer`, `slots_hotbar1`, `equip_page`, `bars`,
+  `bars_real_size` (the layer code is not changed by this pass).
+- **Not started (same as pass 3, in the order of the brief):** Info Accessories Bar and Builder Accessories Bar (layer 2; the
+  `174 + mH` at Main.cs 42033 and 46501, the advisor `num41`/`num42` at 42303-42315), Radial Hotbars, Mouse Text, Interact Item
+  Icon, Mouse Over (layer 3; the hover code, 8e1), Entity Health Bars, Invasion Progress Bars, House Banners (Q11 stand-in, owed
+  item 6), Smart Cursor Targets (8c1 part 3), Laser Ruler and Ruler, Fancy UI (layer 4).
+
+**Wired / stub table (after pass 4):** Resource Bars: Wired (phase 2). Cursor: Wired (pass 3). Hotbar: Partial (pass 4, gaps 1-8
+above). All other HUD rows as in 10a.2.
+
