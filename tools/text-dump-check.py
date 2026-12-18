@@ -10,10 +10,13 @@ Rules (the only ones; anything else is a difference):
   Rust dump writes them from the navigator on page 0 (probe pass E1b), so they are compared like the other states.
 - slots: the lines `[ins-slot]`, `[ins-slot-locks]`, `[ins-slot-state]` of each fixture must be equal. The cursor mode is
   "Mouse" in both (the probe starts in mouse mode; the revert is not observed).
-- caller-owned segments: the alternate-click entry ("Trash" on the Trash key, [g:4] or SmartSelect) is the caller's table
-  (ItemSlot.GetAlternateClickAction, outside cs 3983-4505; the Rust view holds it as `alternate`, unset in the fixtures),
-  and the QuickMount build and attack entries of the slot fixtures are the caller's building and fast-use rules. Both are
-  removed from the VANILLA side only, and counted; a Rust-side entry is never removed.
+- caller-owned segments: the alternate-click entry ("Trash", "Transfer" or "Sell" on the Trash key, [g:4] or SmartSelect)
+  is the caller's table (ItemSlot.GetAlternateClickAction, cs 4476-4495: the default arm of the MOUSE-AIR switch; the Rust
+  view holds it as `alternate`, unset in the fixtures). It is removed from the VANILLA side only, and only for a fixture
+  whose vanilla mouse is air (probe pass E1c: the same "SmartSelect: Transfer" text is the producer's own bottom part,
+  cs 4401-4404, when the mouse is not air, and it must not be removed there). The QuickMount build and attack entries are
+  the item-fact rules (cs 4547-4590); they are compared as the rest (probe pass E1c set the facts in fixtures 19 and 29).
+  Counted; a Rust-side entry is never removed.
 - pages: a vanilla line with ` error=` is a probe-state gap (a text that throws in the probe, see the status): reported as
   not compared, with the count. The vanilla ` shown=` part (the navigator's whole text) is not compared (the Rust dump has
   the page parts only); it is removed from the vanilla line before the comparison.
@@ -51,18 +54,17 @@ CALLER_TRASH = re.compile(r"(\[g:4\]|SmartSelect|\[SmartSelect\]): (Trash|Transf
 CALLER_QUICKMOUNT = re.compile(r"QuickMount: (Attack|Build|Quick Use)$")
 
 
-def strip_caller(line, key, counts):
-    """Removes the caller-owned segments of a vanilla line (see the docstring); counts them."""
+def strip_caller(line, key, counts, mouse_air):
+    """Removes the caller-owned alternate-click segments of a vanilla line (see the docstring); counts them. The
+    QuickMount entries are not removed (probe pass E1c)."""
     if not (line.startswith("[ins-slot] ") or line.startswith("[ins-page] ")):
         return line
     segments = line.split("   ")
     kept = []
     for seg in segments:
-        if CALLER_TRASH.search(seg.strip()):
+        # Page lines (no mouse state in the line) keep the removal of the earlier passes: the page rows of E1 were compared with it.
+        if CALLER_TRASH.search(seg.strip()) and (line.startswith("[ins-page] ") or key in mouse_air):
             counts["caller_trash"] += 1
-            continue
-        if line.startswith("[ins-slot] ") and CALLER_QUICKMOUNT.search(seg.strip()):
-            counts["caller_quickmount"] += 1
             continue
         kept.append(seg)
     return "   ".join(kept)
@@ -79,8 +81,14 @@ def main():
 
     vanilla = {}
     skipped = set()
-    counts = {"page_error_skipped": 0, "caller_trash": 0, "caller_quickmount": 0}
-    for line in read(vanilla_path):
+    counts = {"page_error_skipped": 0, "caller_trash": 0}
+    lines = read(vanilla_path)
+    # The alternate-click table is the mouse-air arm only: the fixtures whose vanilla mouse is air.
+    mouse_air = set()
+    for line in lines:
+        if line.startswith("[ins-slot-state] ") and " mouse=air:" in line:
+            mouse_air.add(("[ins-slot]", line.split(" ")[1]))
+    for line in lines:
         key = key_of(line)
         if key is None:
             continue
@@ -90,7 +98,7 @@ def main():
                 skipped.add(key)
                 continue
             line = line.split(" shown=", 1)[0]
-        line = strip_caller(line, key, counts)
+        line = strip_caller(line, key, counts, mouse_air)
         vanilla.setdefault(key, []).append(line)
 
     rust = {}
@@ -127,7 +135,7 @@ def main():
     for group, c in sorted(groups.items()):
         print(f"{group}: compared={c['compared']} equal={c['equal']}")
     print(f"not compared: vanilla page texts that throw (probe state gap): {counts['page_error_skipped']} lines")
-    print(f"caller-owned vanilla segments removed: alternate Trash {counts['caller_trash']}, QuickMount {counts['caller_quickmount']}")
+    print(f"caller-owned vanilla segments removed: alternate Trash/Transfer/Sell (mouse-air fixtures) {counts['caller_trash']}")
     print(f"rust lines whose vanilla text throws (not compared): {counts.get('page_error_not_compared', 0)}")
     print(f"differences: {len(failures)}")
     for key, v, r in failures[:show]:

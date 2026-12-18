@@ -791,6 +791,7 @@ mod tests {
             match key {
                 "LegacyMisc.54" => "Take",
                 "LegacyMisc.55" => "Take One",
+                "LegacyMisc.60" => "Attack",
                 "LegacyMisc.65" => "Place",
                 "LegacyMisc.67" => "Equip",
                 "LegacyMisc.74" => "Trash",
@@ -861,6 +862,20 @@ mod tests {
     /// A single equippable item (Equip is offered for stack 1 with `CanBeEquipped`).
     fn equip(item_type: i32) -> SlotItem {
         SlotItem { can_be_equipped: true, ..it(item_type, 1, 1) }
+    }
+
+    /// The item facts of the vanilla items the probe pass E1c fixtures use (TextProbe `[fact]` lines, Item.SetDefaults).
+    /// The Copper Shortsword (damage 5, useStyle 13, useTime 13, no ammo): a building item with an attack (LegacyMisc 60).
+    fn shortsword(item: SlotItem) -> SlotItem {
+        SlotItem { damage: 5, use_style: 13, use_time: 13, ..item }
+    }
+    /// The Copper Broadsword (damage 9, useStyle 1, useTime 20): the same attack rule.
+    fn broadsword(item: SlotItem) -> SlotItem {
+        SlotItem { damage: 9, use_style: 1, use_time: 20, ..item }
+    }
+    /// The Torch (damage -1, useStyle 1, useTime 10, createTile 4): a building item that places a tile (LegacyMisc 61).
+    fn torch(item: SlotItem) -> SlotItem {
+        SlotItem { damage: -1, use_style: 1, use_time: 10, create_tile: 4, ..item }
     }
 
     struct Run {
@@ -1102,16 +1117,17 @@ mod tests {
         assert_eq!(r.log, vec!["shift:true", "shift:false"]);
     }
 
-    /// F19, context 8, empty slot and an equippable armour in the mouse (cs 4192-4194: Place), then Transfer since the
-    /// context is not a quick-drop one and the mouse fits (cs 4401-4404). OPEN (probe pass E1b): vanilla's probe shows
-    /// Place only for this fixture, so the Transfer line here is the C# reading, not the probe result (see the status).
+    /// F19, context 8, empty slot and an equippable broadsword in the mouse (cs 4192-4194: Place), then Transfer since the
+    /// context is not a quick-drop one and the mouse fits (cs 4401-4404), then QuickMount Attack for the building item
+    /// (cs 4547-4590, the mouse is a weapon with use style and use time: 9 damage, no ammo). Vanilla's probe (E1c) gives
+    /// the same three segments in this order.
     #[test]
     fn fixture_19_ctx8_empty_slot_equippable_mouse_transfer() {
         let mut f = fake();
-        f.mouse = equip(7);
+        f.mouse = SlotItem { use_style: 1, use_time: 20, damage: 9, ..equip(7) };
         f.take_personal = true;
         let r = run(&mut f, SlotArray::Null, 8, 0, &[]);
-        assert_eq!(r.text, s(&["[MouseLeft]: Place   ", "[SmartSelect]: Transfer   "]));
+        assert_eq!(r.text, s(&["[MouseLeft]: Place   ", "[SmartSelect]: Transfer   ", "[QuickMount]: Attack   "]));
         assert!(r.log.is_empty());
     }
 
@@ -1225,10 +1241,10 @@ mod tests {
     fn fixture_29_ctx5_prefix_item_in_mouse_transfer() {
         let mut f = fake();
         f.single = it(4, 1, 1);
-        f.mouse = SlotItem { can_have_prefixes: true, ..it(9, 1, 1) };
+        f.mouse = SlotItem { can_have_prefixes: true, use_style: 1, use_time: 20, damage: 9, ..it(9, 1, 1) };
         f.take_personal = true;
         let r = run(&mut f, SlotArray::Null, 5, 0, &[]);
-        assert_eq!(r.text, s(&["[MouseLeft]: Place   ", "[SmartSelect]: Transfer   "]));
+        assert_eq!(r.text, s(&["[MouseLeft]: Place   ", "[SmartSelect]: Transfer   ", "[QuickMount]: Attack   "]));
         assert!(r.log.is_empty());
     }
 
@@ -1293,35 +1309,35 @@ mod tests {
         let (mut ctx, mut slot) = (0, 0);
         match n {
             1 => {}
-            2 => f.single = equip(2),
+            2 => f.single = shortsword(equip(2)),
             3 => {
                 f.single = equip(2);
                 pressed.push("Grapple");
             }
-            4 => f.single = it(6, 5, 999),
+            4 => f.single = torch(it(6, 5, 999)),
             5 => {
-                f.single = it(6, 5, 999);
-                f.mouse = it(6, 3, 999);
+                f.single = torch(it(6, 5, 999));
+                f.mouse = torch(it(6, 3, 999));
             }
             6 => {
-                f.single = SlotItem { openable_bag: true, ..it(4, 1, 1) };
+                f.single = SlotItem { openable_bag: true, ..shortsword(it(4, 1, 1)) };
                 pressed.push("Grapple");
             }
-            7 => f.single = SlotItem { has_item_swap: true, ..it(5, 1, 1) },
+            7 => f.single = SlotItem { has_item_swap: true, ..shortsword(it(5, 1, 1)) },
             8 => {
                 f.mouse = it(9, 1, 1);
                 pressed.push("SmartSelect");
             }
             9 => {
                 f.single = equip(2);
-                f.mouse = equip(3);
+                f.mouse = broadsword(equip(3));
             }
             10 => {
                 f.single = equip(2);
                 ctx = 1;
             }
             11 => {
-                f.mouse = equip(3);
+                f.mouse = broadsword(equip(3));
                 ctx = 2;
             }
             12 => {
@@ -1329,8 +1345,8 @@ mod tests {
                 ctx = 4;
             }
             13 => {
-                f.single = it(6, 5, 999);
-                f.mouse = it(6, 3, 999);
+                f.single = torch(it(6, 5, 999));
+                f.mouse = torch(it(6, 3, 999));
                 ctx = 3;
             }
             14 => {
@@ -1346,8 +1362,8 @@ mod tests {
                 ctx = 15;
             }
             17 => {
-                f.single = it(7, 3, 9);
-                f.mouse = it(7, 2, 9);
+                f.single = torch(it(7, 3, 9));
+                f.mouse = torch(it(7, 2, 9));
                 ctx = 15;
             }
             18 => {
@@ -1355,7 +1371,7 @@ mod tests {
                 ctx = 8;
             }
             19 => {
-                f.mouse = equip(7);
+                f.mouse = broadsword(equip(7));
                 f.take_personal = true;
                 ctx = 8;
             }
@@ -1409,7 +1425,7 @@ mod tests {
             }
             29 => {
                 f.single = it(4, 1, 1);
-                f.mouse = SlotItem { can_have_prefixes: true, ..it(9, 1, 1) };
+                f.mouse = SlotItem { can_have_prefixes: true, ..broadsword(it(9, 1, 1)) };
                 f.take_personal = true;
                 ctx = 5;
             }
