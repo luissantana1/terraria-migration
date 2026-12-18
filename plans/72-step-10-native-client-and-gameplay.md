@@ -2291,3 +2291,98 @@ is at HEAD (the server build was rebuilt from HEAD). This is a MAJOR change for 
 **Gates.** No snapshot bump, no command kind, no generated-code change in this step. `tools/build-server.sh`: csc 0 errors (710
 warnings, HEAD). Logs: `/tmp/claude-1000/s/098085521772/scratchpad/live-hb1.txt` (version mismatch), `live-hb2.txt` and
 `live-probe1.txt` (crash 1), `live-fix1.txt` (crash 2), `base-trace.jsonl` / `new-trace.jsonl` (recorder check).
+
+## Linked local scope and kind 24 live test (status)
+
+Build agent (Haiku), 2026-12-18. User decisions: the linked host (`TRS_HOST_PORT`) STAYS netMode 2; its local player is the
+client's player for the tick (the census owner-scope pattern); the accepted differences are listed below; kind 24 re-run after
+the switch. The single-player attempt (netMode 0) stays rejected (section "Host as single-player (linked) status").
+
+**How the local player is created.** `LinkedLocal.Begin` (`csharp/common/PortDiag/LinkedLocal.cs`), once, on the first linked tick:
+`SyntheticPlayer.Activate()` (the existing slot-0 character: life 200, mana 20, spawn position, name "PortDiag", no scripted
+actions, no items unless `SNAP_ITEM_FIXTURE`), then `fallStart` set to the spawn row. Without the `fallStart` line the first landing
+counts a fall from row 0 and kills the player (fall damage is local-only, so the oracle's remote synthetic player never saw it).
+That death was the first live crash: it ran the character save below, which threw on the host.
+
+**How it is scoped.** `SimHost.BeginTick` calls `LinkedLocal.Begin()` after `HostTransport.BeginTick()` (the client's up-frame is
+read first) and before `HotbarDrive.Tick()`. It saves `Main.myPlayer` (255 on the dedicated host) and sets it to 0 for the tick. `SimHost.EndTick`
+is now a wrapper (`EndTickBody` inside `try`/`finally { LinkedLocal.End(); }`), so the slot is restored after the publish. `Active`
+is also written into the native input: `PlayerBridge.BuildInput` sets `WorldFlags` bit 29 (`PLAYER_WORLD_LINKED_LOCAL`, Rust
+`player.rs`). `netMode` itself is unchanged (2), so every other netMode branch keeps the dedicated behaviour. Without `TRS_HOST_PORT`
+`Begin` and `End` return at once.
+
+**Changes (commits in the log: the local scope commit and this docs commit).**
+- `LinkedLocal.cs` (new, hand-written): the scope and the creation above.
+- `SimHost.cs`: the Begin hook; the EndTick wrapper.
+- `PlayerBridge.cs`: bit 29 in `BuildInput`.
+- `PlayerSlotCalls.cs` (kind 24 executor): the netMode 0 check becomes `netMode != 0 && !LinkedLocal.Active` declines.
+- `PlayerHurtCalls.cs` (hurt call 763, `KillMeSaveToon`): no character save while the scope is active (the linked host has no
+  client `Main.Achievements`; `InternalSavePlayer` threw on its thread-pool thread and killed the process). Listed as a difference.
+- `PlayerItems.cs` (`RunEntry`, used only by `HotbarDrive`): `Ready()` first. Without it the first native entry NRE'd in
+  `EnsureContext` (the packing tables are allocated by the startup check, which no player update had run yet).
+- Rust `player.rs`: `PLAYER_WORLD_LINKED_LOCAL = 1 << 29`. `player/hotbar_cmd.rs`: `HotbarFacts.linked_local`; `Multiplayer` now
+  means `net_mode != 0 && !linked_local`. Test `the_linked_local_scope_admits_netmode_2_and_real_multiplayer_still_declines`.
+  The verdict for every other kind is unchanged (kinds 20-23 still decline at netMode 2: owed, see the differences table).
+
+**Kind 24 live test (linked, slot 3, `HOTBAR_DRIVE=1`, `TRS_HOST_PORT`, host_loop 130 ticks, world The_Dope_Base).** Log:
+`/tmp/claude-1000/s/098085521772/scratchpad/live-linked5.txt` (the clean run; earlier runs linked1-4 are the failed ones above).
+- Tick 20, slot 3: `ran`, `changeItem 3`; tick 21: `selected 3`, `changeItem -1`. Result: the selection ends right.
+- Tick 40, slot 5 with the locked word: `declined`; the selection stays 3 (`hbLocked False`, so the lock is the record's word, not
+  the player's). The locked record leaves the selection unchanged.
+- Tick 60, slot 7: `ran`, `changeItem 7`; tick 61: `selected 7`.
+- Tick 80 (slot 10) and tick 100 (slot 0, reserved bit): `declined` (malformed); the selection stays 7.
+- No crash, 130 ticks, host stopped by PID (SIGKILL from host_loop). The managed `changeItem` write ends right through the native
+  two-way sync, so no direct native record write was needed.
+- `myPlayer 0` at each send (the scope), `netMode 2`, `who 0`.
+
+**Unlinked baseline (plan 64 recorder, the gate for the unlinked path).** `env -u TRS_HOST_PORT GAMEPLAY_TRACE=... PLAYER_CENSUS=1
+ORACLE_SLOT=4 tools/run-oracle-server.sh Kingdom_of_Hoodlums <out> 1500`, current build and a HEAD build (C# from `git archive HEAD`
+in a scratch tree, Rust library the current one: the Rust change only reads bit 29, which the unlinked path never sets). Both
+1500-tick traces and both oracle files are byte-identical (`cmp`), world check `36be1e8e59558b175afd4db6303424b8` in both.
+
+**Hashes.** `build-server/TerrariaServer.exe` `513db6caaa1b74e8b9d9e28551c27ec1`; `libterraria_rs.so` (release)
+`29494118bf74d8ab4eb89ada48d8241f`; `examples/host_loop` `275636da89d071d8b6a9f76807e42359`; `examples/host_feed`
+`ccc1caf023a91242f9715b0769181382`. `SNAP_VERSION` 60 (no bump). No generated file under `server/` or `host/` changed; no sound-table
+source changed (no `gen-sound-effects` rerun).
+
+**Builds and tests.** `tools/build-server.sh`: csc 0 errors (710 warnings, as before). `cargo test --release -p terraria_rs --lib
+hotbar`: 10 passed. `cargo test --release --lib -p trs_client`: 288 passed. `cargo build --release -p trs_client --example host_loop
+--example host_feed`: built. No `tools/rewriter` change.
+
+**Owed.** Kinds 20-23 (emote, set power, sacrifice, clear) still decline at netMode 2 in their Rust verdicts and C# executors: the
+same `LinkedLocal.Active` condition applies to each, one commit per kind with its test. The linked host's live Select path for the
+client's own clicks (not the driver) waits for the input channel (10a.11).
+
+## Accepted differences until 10b (dedicated host while linked)
+
+User decision 2026-12-18: while `TRS_HOST_PORT` is set, the host runs netMode 2 with the client's player as local (the scope above).
+These rows are the differences from vanilla single-player that remain, each with what vanilla single-player does. They are
+TEMPORARY during step 10. **Rule:** each 10b sub-step that moves one of these parts into Rust must make it behave as vanilla
+single-player (the rows it covers are then removed from this table in that sub-step's commit).
+
+| # | Part | Dedicated host while linked (now) | Vanilla single-player | Moved by |
+|---|------|-----------------------------------|-----------------------|----------|
+| 1 | Net mode gates (`netMode == 2` / `!= 2` / `== 0` / `!= 0`; the pristine counts are in section 1 of "Host as single-player (linked) status") | netMode 2: the server branches run (sync, packets, `NetMessage.SendData` sends) | netMode 0: local branches, `SendData` returns at once | 10b (the sub-step that owns each path) |
+| 2 | Local player ownership | slot 0 is local for the tick (`Main.myPlayer` 0), so owner-only code runs for slot 0; `NPC.cs` 82264 (`netMode == 0 && owner == myPlayer`) stays false | netMode 0 and myPlayer 0: owner-only code runs for slot 0 in both `netMode == 0 || Owner == myPlayer` and the NPC branch | 10b-1 (owner scope) |
+| 3 | Item reservation (`WorldItem.cs` 139) | reserved to slot 0 under the scope (was 255 outside it) | reserved to slot 0 | done in effect by the scope; re-check at 10b-1 |
+| 4 | Enemy spawning | spawns run through the server path, gated by the synthetic player's nearness; no client-side spawn bookkeeping | spawns near the local player, local spawn branches | 10b (NPC spawn) |
+| 5 | Time, weather, events (`UpdateTime`, `UpdateWeather`, `UpdateInvasion`, `SkipToTime`, slime rain start/stop) | netMode 2 sync branches run; the local `SkyManager` branches do not | netMode 0 local branches | 10b-4 (time/weather) |
+| 6 | Chat and commands (`DoUpdate_HandleChat`) | netMode 2 path (chat goes to the server, no local `ChatManager.Commands`) | netMode 0: `ChatManager.Commands` runs locally | 10b (chat) |
+| 7 | Crafting and achievements (`CraftingRequests.cs` 106, `AchievementsHelper.cs` 202) | netMode 2 request path (decision 75); `Main.Achievements` is null on the host | netMode 0: crafts from the local list; achievements saved | 10b (crafting), 10b (achievements) |
+| 8 | Character save (`.plr`) | not written on death (`KillMeSaveToon` guarded by `LinkedLocal.Active`) nor on the timer; the world save (`saveAndPlay`) is the same | `.plr` written on death, and on the autosave timer (every 10 minutes on netMode 0, Main.cs 20134; every 5 minutes on netMode 1) | 10b (save path) |
+| 9 | Local-only actions (kinds 20-23) | decline at netMode 2 (their verdicts still check netMode) | apply | owed: one commit per kind (see the status above) |
+| 10 | Kind 24 (hotbar click) | applies in the linked scope; declines in real multiplayer (no scope bit) | applies | done (10a.6 driver test above) |
+| 11 | Multiplayer verdicts (kinds 16-22 and the request paths) | decline at netMode 2 as before (decision 113) | apply | step 13 (not 10b) |
+
+Not differences (listed so they are not re-opened): the fall start row (set to the spawn row, as vanilla's spawn does); the
+world save and the sandbox save directory (unchanged, as the dedicated server runs them); the real saves (never written).
+
+## Snapshot bump checklist (every bump)
+
+Every snapshot version bump (`SNAP_VERSION` in `rust/crates/terraria_rs/src/sim/snapshot.rs`, needs the user's OK first) also needs,
+in this order and before any live run:
+1. Rebuild the server (`tools/build-server.sh`, csc 0 errors) and the native library (`cargo build --release -p terraria_rs`).
+2. Rebuild the host examples that link the snapshot layout: `cargo build --release -p trs_client --example host_loop --example host_feed --offline`
+   (their snapshot version is compiled in; a stale one fails with `snapshot version N, this build reads M`, as v60 found on 2026-12-18).
+3. Only then the gate chain (`reports/tmp-60-gate/gates-60.sh` is the v60 example; it runs no cargo, so steps 1-2 come first).
+The v60 bump did not list step 2; it was found by a live run and rebuilt on 2026-12-18 (see the v60 status above).
