@@ -20,11 +20,13 @@ pub mod paint;
 mod paint_settings;
 pub mod tile_data;
 mod tiles;
+pub mod trees;
 mod walls;
 
 pub use liquid::{draw_liquid, draw_liquid_behind_tile};
 pub use paint::PaintPass;
 pub use tiles::draw_tiles;
+pub use trees::{draw_trees, TreeDraw};
 pub use walls::draw_walls;
 
 /// A texture the draw commands use, by content key.
@@ -46,6 +48,12 @@ pub enum Tex {
     BlackTile,
     /// `Images/Wall_Outline` (`TextureAssets.WallOutline`).
     WallOutline,
+    /// `Images/Tree_Tops_{n}` (`TextureAssets.TreeTop[n]`): tree tops and palm tops (plan 72, 10a.4).
+    TreeTop(u16),
+    /// `Images/Tree_Branches_{n}` (`TextureAssets.TreeBranch[n]`).
+    TreeBranch(u16),
+    /// `Images/CageTop_{n}` (`TextureAssets.CageTop[n]`): the critter cage's lid.
+    CageTop(u16),
 }
 
 impl Tex {
@@ -59,6 +67,9 @@ impl Tex {
             Tex::Water(n) => format!("Images/Misc/water_{n}"),
             Tex::BlackTile => "Images/Black_Tile".to_string(),
             Tex::WallOutline => "Images/Wall_Outline".to_string(),
+            Tex::TreeTop(n) => format!("Images/Tree_Tops_{n}"),
+            Tex::TreeBranch(n) => format!("Images/Tree_Branches_{n}"),
+            Tex::CageTop(n) => format!("Images/CageTop_{n}"),
         }
     }
 }

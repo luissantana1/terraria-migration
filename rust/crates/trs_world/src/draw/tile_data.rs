@@ -108,6 +108,14 @@ pub struct DrawAnim {
     pub party_is_up: bool,
     /// `Main.remixWorld` (a world flag: wind blows below the surface instead); false.
     pub remix_world: bool,
+    /// `TileDrawing._treeWindCounter`: the tree sway's phase, advanced once per frame by the update (`Update`, 1/240 s
+    /// plus a term for `|WindForVisuals|`); the port's update does not drive it yet, so 0 (vanilla's start value).
+    pub tree_wind_counter: f64,
+    /// `Main.SettingsEnabled_TilesSwayInWind` (the option, on by default; off makes `GetWindCycle` return 0).
+    pub tiles_sway_in_wind: bool,
+    /// `WorldGen.hallowBG` (the hallow background style, 0-4; `GetHollowTreeFoliageStyle` reads it). The caller sets it
+    /// from the header's `setBG(4, style)` byte (`header_bg.set_bg[4]`) when the file has one; 0 otherwise.
+    pub hallow_bg: i32,
     /// `Animation.GetTemporaryFrame(x, y)`: running temporary animations by top-left tile; none.
     pub temporary_frames: HashMap<(i32, i32), i32>,
     /// `PressurePlateHelper.PressurePlatesPressed` keys; none pressed.
@@ -126,6 +134,9 @@ impl Default for DrawAnim {
             local_player_center_x: 0.0,
             party_is_up: false,
             remix_world: false,
+            tree_wind_counter: 0.0,
+            tiles_sway_in_wind: true,
+            hallow_bg: 0,
             temporary_frames: HashMap::new(),
             pressure_plates_pressed: Default::default(),
         }

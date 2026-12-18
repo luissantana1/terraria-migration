@@ -291,6 +291,15 @@ impl Out<'_> {
         self.draw_tex(Tex::Tile(info.ty), info, pos, src, info.color);
     }
 
+    /// A critter cage's lid: the cage-top texture, painted with the tile's paint through the cage-top settings.
+    fn draw_cage_top(&mut self, info: &Info, pos: [f32; 2], src: [i32; 4], style: u16) {
+        if src[2] <= 0 || src[3] <= 0 {
+            return;
+        }
+        let paint = super::paint::cage_top_paint(info.tile.color());
+        self.layers[self.layer].push(DrawCmd { paint, corners: None, size: None, tex: Tex::CageTop(style), src, pos, color: info.color, flip_x: info.flip_x });
+    }
+
     fn draw_tex(&mut self, tex: Tex, info: &Info, pos: [f32; 2], src: [i32; 4], color: [u8; 4]) {
         if src[2] <= 0 || src[3] <= 0 {
             return;
@@ -328,6 +337,16 @@ pub fn draw_tiles(w: &World, env: &DrawEnv, area: Area, solid_layer: bool, water
     }
 }
 
+/// `TileDrawing.DrawSingleTile`'s test for drawing a tile at all: visible, and lit, glowing or bright (a fullbright or
+/// 318 wall). `glows` is whether the tile has a glow mask, a flame or a glow texture. Tree specials queue on the same test
+/// (`CacheSpecialDraws_Part1`'s `skipDraw`).
+pub(super) fn is_drawn(env: &DrawEnv, tile: &Tile, x: i32, y: i32, glows: bool) -> bool {
+    let lit = env.light(x, y);
+    let lit = lit[0] >= 1 || lit[1] >= 1 || lit[2] >= 1 || tile_sets::IGNORE_DRAW_LIGHT_CONDITIONS.has(tile.tile_type as u32);
+    let wall_bright = tile.wall > 0 && (tile.wall == 318 || tile.fullbright_wall());
+    is_visible(tile, env) && (lit || glows || wall_bright)
+}
+
 /// `TileDrawing.DrawSingleTile`, without particles and the vision effects.
 fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<DrawCmd>; 3], blacks: &mut BlackStrips) {
     let tile = *w.tile(x, y);
@@ -345,11 +364,8 @@ fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<
     let ty = tile.tile_type;
     let light = env.light(x, y);
     let visible = is_visible(&tile, env);
-    let lit = light[0] >= 1 || light[1] >= 1 || light[2] >= 1 || tile_sets::IGNORE_DRAW_LIGHT_CONDITIONS.has(ty as u32);
     let glows = d.glow.is_some() || main::TILE_GLOW_MASK.get(ty as u32) != -1 || main::TILE_FLAME.has(ty as u32);
-    let wall_bright = tile.wall > 0 && (tile.wall == 318 || tile.fullbright_wall());
-    let draws = visible && (lit || glows || wall_bright);
-    if !draws {
+    if !is_drawn(env, &tile, x, y, glows) {
         // DrawOwnBlacks: a visible tile that is not drawn becomes part of a black strip (on the tiles layer).
         if visible {
             blacks.add(x, y, &mut layers[LAYER_TILES]);
@@ -670,9 +686,12 @@ fn draw_basic_tile(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, rect: 
     }
     let lid = tile_sets::CRITTER_CAGE_LID_STYLE.get(ty);
     if lid >= 0 {
-        // The cage body; the lid comes from a separate cage-top texture (`Images/CageTop_*`), not ported yet.
+        // The cage body, and its lid from the cage-top texture (`Images/CageTop_*`): TileDrawing 1687-1700. Style 0's lid
+        // is cut at the texture's 108-pixel repeat.
         if (lid < 3 && rect[1] % 54 == 0) || (lid >= 3 && rect[1] % 36 == 0) {
             o.draw(info, at(0.0, 8.0), [rect[0], rect[1] + 8, rect[2], rect[3] - 8]);
+            let lid_x = if lid == 0 { rect[0] % 108 } else { rect[0] };
+            o.draw_cage_top(info, at(0.0, -2.0), [lid_x, 0, rect[2], 10], lid as u16);
         } else {
             o.draw(info, pos, rect);
         }
@@ -829,6 +848,33 @@ mod tests {
 
     /// The paint of a tile is the pass of `GetTileDrawTexture`: paint 5 on stone (no special groups) is pass 5; on dirt (a
     /// special-group tile, `DefaultDirt`) the grass paints move to 28-39, so paint 5 is pass 32; paint 0 is no pass.
+    #[test]
+    fn a_critter_cage_draws_its_body_and_its_lid() {
+        // Cage 275 (lid style 0) at frame (0, 0): its rect Y is 0, a multiple of 54, so the body moves 8 px down and the
+        // lid (the cage-top texture's first 10 rows) sits 2 px above the tile (TileDrawing 1687-1700). Style 0's lid
+        // source X is the rect X modulo 108.
+        let mut w = world();
+        block(&mut w, 10, 12, 275, 0, 0);
+        let mut out = Vec::new();
+        draw_tiles(&w, &DrawEnv::default(), area(), false, 0, &mut out);
+        let body = out.iter().find(|c| c.tex == Tex::Tile(275)).expect("body");
+        let lid = out.iter().find(|c| c.tex == Tex::CageTop(0)).expect("lid");
+        // The tile's normal position is (160, 194): its top offset is 2 (`tile_draw_data`, the cage stands 2 px lower).
+        assert_eq!(body.pos, [160.0, 202.0]);
+        assert_eq!(body.src[1], 8);
+        assert_eq!(lid.pos, [160.0, 192.0]);
+        assert_eq!(lid.src, [0, 0, body.src[2], 10]);
+        assert_eq!(lid.paint, None);
+        // A painted cage's lid carries the cage-top settings' pass.
+        block(&mut w, 10, 12, 275, 0, 0);
+        w.tile_mut(10, 12).set_color(3);
+        out.clear();
+        draw_tiles(&w, &DrawEnv::default(), area(), false, 0, &mut out);
+        let lid = out.iter().find(|c| c.tex == Tex::CageTop(0)).unwrap();
+        assert_eq!(lid.paint, super::super::paint::cage_top_paint(3));
+        assert!(lid.paint.is_some());
+    }
+
     #[test]
     fn a_painted_tile_carries_its_pass_and_settings() {
         let mut w = world();

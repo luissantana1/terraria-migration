@@ -78,6 +78,27 @@ pub fn cage_top_settings() -> PaintSettings {
     record(t::CAGE_TOP)
 }
 
+/// The pass a tree top or branch of foliage `index` and `style` is drawn with (`TilePaintSystemV2`'s tree lookups, which
+/// prepare the shader with `GetTreeFoliageSettings(index, style)`). `None` for no paint: vanilla's unpainted texture is
+/// the same pixels as pass 0 (`Default`), so the plain path draws it.
+pub fn foliage_paint(paint: u8, index: i32, style: i32) -> Option<PaintPass> {
+    if paint & 31 == 0 {
+        return None;
+    }
+    let settings = foliage_settings(index, style);
+    Some(PaintPass { pass: pass_index(paint, settings.use_special_groups, settings.use_wall_shader_hacks), settings })
+}
+
+/// The pass a cage top is drawn with (`TilePaintSystemV2.TryGetCageTopAndRequestIfNotReady`, `GetCageTopSettings`).
+/// `None` for no paint (`LookupCageTopDrawTexture` takes the unpainted texture when `PaintColor` is 0).
+pub fn cage_top_paint(paint: u8) -> Option<PaintPass> {
+    if paint & 31 == 0 {
+        return None;
+    }
+    let settings = cage_top_settings();
+    Some(PaintPass { pass: pass_index(paint, settings.use_special_groups, settings.use_wall_shader_hacks), settings })
+}
+
 /// `Main.ConvertPaintIdToTileShaderIndex(paint, uses_special_groups, use_wall_shader_hacks)`: the TileShader pass index
 /// (0-43) for a paint id. `paint` is masked to its five bits.
 pub fn pass_index(paint: u8, special_groups: bool, wall_shader_hacks: bool) -> u8 {

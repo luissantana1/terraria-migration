@@ -194,7 +194,7 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
     // where section 1 starts, as `LoadWorld_Version2` does.
     let (mut more_lightning_seed, mut no_lightning_seed) = (false, false);
     if version >= 323 {
-        let (more, no, set_bg) = rest_of_world_flags(&mut r, version)?;
+        let (more, no, set_bg) = rest_of_world_flags(&mut r, version, &mut header_bg.tree_tops)?;
         (more_lightning_seed, no_lightning_seed) = (more, no);
         header_bg.set_bg = set_bg;
         if r.pos != positions[1] {
@@ -227,7 +227,7 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
 /// `DD2Event.Load`, `TreeTopsInfo.Load` and `ExtraSpawnPointManager.Read`), read in vanilla's order and skipped but
 /// for what the port needs: returns (`Main.moreLightningSeed`, `Main.noLightningSeed`) (2535-2536, version 323 and
 /// later). Ends after the world manifest string (version 299 and later), the end of the world header.
-fn rest_of_world_flags(r: &mut Reader<'_>, version: i32) -> Result<(bool, bool, Option<[u8; 13]>), WldError> {
+fn rest_of_world_flags(r: &mut Reader<'_>, version: i32, tree_tops: &mut [i32; 13]) -> Result<(bool, bool, Option<[u8; 13]>), WldError> {
     let v = version;
     // _tempTime, dayTime, moonPhase, bloodMoon, eclipse, dungeonX/Y, crimson.
     r.bytes(8 + 1 + 4 + 1 + 1 + 4 + 4 + 1)?;
@@ -314,9 +314,12 @@ fn rest_of_world_flags(r: &mut Reader<'_>, version: i32) -> Result<(bool, bool, 
         r.bytes(4 + 3)?; // the lantern night
     }
     if v >= 211 {
-        // `TreeTopsInfo.Load`: reads at most `AreaId.Count` (13) of the saved variations.
+        // `TreeTopsInfo.Load`: reads at most `AreaId.Count` (13) of the saved variations (`WorldGen.TreeTops`, plan 72
+        // 10a.4: the tree-top draws read them as `GetTreeStyle(area)`).
         let n = r.i32()?.clamp(0, 13) as usize;
-        r.bytes(4 * n)?;
+        for v in tree_tops.iter_mut().take(n) {
+            *v = r.i32()?;
+        }
     }
     if v >= 212 {
         r.bytes(2)?; // forceHalloweenForToday, forceXMasForToday

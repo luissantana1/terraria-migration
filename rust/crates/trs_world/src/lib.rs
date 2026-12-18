@@ -67,6 +67,10 @@ pub struct HeaderBg {
     pub ice_back_style: i32,
     pub jungle_back_style: i32,
     pub hell_back_style: i32,
+    /// `WorldGen.TreeTops`'s variations by area (`TreeTopsInfo.AreaId`, 0-12: forest 1-4, corruption, jungle, snow,
+    /// hallow, crimson, desert, ocean, glowing mushroom, underworld), read from the header of file version 211 and
+    /// later; zeros before that (plan 72, 10a.4).
+    pub tree_tops: [i32; 13],
     /// `WorldGen.setBG(0..12, style)` as the file holds them (the `setBG` bytes 0-7 after the Cobalt, Mythril and
     /// Adamantite tiers, then 8, 9 and 10-12). Read for file versions 323 and later, the path that reaches the end of
     /// the header; `None` before that (the header's end is not checked there, so these bytes are not read).
