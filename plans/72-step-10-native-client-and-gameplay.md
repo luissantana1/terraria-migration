@@ -660,7 +660,7 @@ Built compile-only, 2026-12-18 (Haiku build agent). Layer driver in `trs_ui`, th
 | Stub, 10a.4 | Entity Markers, Tile Grid Option, Wire Selection |
 | Stub, 10a.5 | Smart Cursor Targets, Laser Ruler, Ruler, Fancy UI, Entity Health Bars, Resource Bars, Info Accessories Bar, Builder Accessories Bar |
 | Stub, 10a.6 | Inventory, Mouse Item / NPC Head |
-| Stub, 10a.7 | Sign Tile Bubble, Death Text |
+| Stub, 10a.7 (superseded by `## 10a.7 status`: Player Chat, NPC / Sign Dialog and Death Text wired; Sign Tile Bubble, Hair Window, Dresser Window, Achievement Complete Popups and the boss bars still stub or unfed) | Sign Tile Bubble, Hair Window, Dresser Window |
 | Stub, 10a.9 | Emote Bubbles, Achievement Complete Popups, Settings Button |
 | Stub, 10a.2 | Interface Logic 2 (logic only, no draw port) |
 | Stub, 10a.11 | Interface Logic 1, Gamepad Lock On, Hide UI Toggle, Capture Manager Check, Control Hints, Diagnose Net, Debug Stuff |
@@ -2799,3 +2799,36 @@ game install, regenerated locally like the culture table.
 - `tools/gen-sound-effects.py` was rerun after the C# edits of items 1-3 (746 sites, 24 manual); only the source hash in the header of
   `sound_effects_gen.rs` changed; `--check` matches; `trs_client` sound tests 17 passed; no test cite moved.
 
+## 10a.7 status
+
+Haiku build agent, 2026-12-18. Chat, NPC chat, signs, hair and dresser, death screen, popups and boss bars (senders 13-18). Commits: `ab3d197` (items 1, 2 and 4: player chat, NPC and sign dialog, death text, and the death-text helpers), then the close-out commit (`10a.7:` plan section). No snapshot bump, no new input bit, no new command kind, no new client-kept value beyond the ones listed below. No live run, no window run, no visual check (the user's, 10a.14).
+
+**Per-layer state (10a.7).**
+
+| # | Layer (table name) | State | Where | Owed (the blocker, exact input) |
+|---|---|---|---|---|
+| 1 | Player Chat (34) | WIRED, box closed and monitor empty: draws nothing today | `chat_frame::draw_player_chat`, `draw_player_chat_layer` | (a) chat lines: the snapshot carries no chat lines (the host holds them; `ChatMonitor` has no feed). Needs a feed: a snapshot field (a bump, needs the user's OK) or a side-block field (no bump, decision 12 pattern). (b) the open path (`drawingPlayerChat`, typing, `chatText`): the input layer (10a.11). (c) the send (8e2m): deferred, no kind. (d) the monitor fade and hover: follow (a). |
+| 2a | NPC / Sign Dialog (23) | WIRED for the panel: frame and `npcChatText` from the snapshot (v56/v57); draws when the text or a sign is open | `chat_frame::draw_npc_chat`, `npc_chat_layers::draw_npc_chat_layer` | (a) the choice buttons: `choices` is empty (8e3e, NPC choices, decision 2): so the buttons 2500-2503 and the Shop/Chat/Hair/Dresser labels do not draw. (b) the portrait: `PortraitOption::Disabled` because the NPC dimensions (`NPC.SetDefaults`, frame width, town pet offsets) are not in the snapshot. (c) the corner item: `npcChatCornerItem` is not in the snapshot (0). (d) `Close()` clears `npcChatText` in vanilla: the sim's side, not done (the host applies it). |
+| 2b | Sign Tile Bubble (19) | STUB (not called): needs the sign's world position | `npc_chat_layers::draw_sign_bubble_layer` (sign `None` gives nothing) | the open or hover sign's X and Y (`Main.sign[i]`): not in the snapshot (the UI section has `sign_index`, `hover_sign_index` and the texts only). A snapshot or side-block field. |
+| 2c | Sender kinds 13-18 | BUILT (senders exist, 10a.6-10a.7 records); the router queue takes kind 13 (`respawn_skip_from_out`) | `senders.rs` (`npc_talk_from_click`, `elder_slime_free_from_click`, `hair_change_record`, `hair_buy_record`, `dresser_from_out`), `route_live` queue | no NPC choice can be clicked yet (2a(a)), so kinds 14-18 are not produced; kind 13 needs the jump edge (5 below). The host applies them at 10a.11. |
+| 3 | Hair Window (21, 2600-2605) | STUB (not called): no open path | `npc_chat_layers::draw_hair_layer`, `hair_window*`, `picker_state` | the window opens from the NPC chat's hair button (8e3e). The draw and the click (kinds 16, 17) are built in `trs_ui` and `senders`; a closed window draws nothing and emits nothing. The recorder scene for 2600-2605 is owed (none in `trs_ui/tests/data`). |
+| 3 | Dresser Window (22, 2800-2813) | STUB (not called): no open path | `npc_chat_layers::draw_dresser_layer`, `dresser_window*` | the clothes button (8e3e). The draw and kind 18 are built. The recorder scene is owed. |
+| 4 | Death Text (37) | WIRED: draws the death line, the dropped coins line, the respawn timer line and the skip text | `chat_frame::draw_death`, `death_texts`, `value_to_coins`, `skip_blockers` | (a) the jump edge (the respawn skip, kind 13): the input layer (10a.11); `jump` is false. (b) the gamepad hints: off (step 9 / 10a.11). (c) the jump label: `Space` (the vanilla default); the real binding is the input layer's (`GenerateInputTag`). (d) the skip blockers: the snapshot carries only the allowed bit (`UI_LOCAL_SKIP_ALLOWED`), so the allowed case clears all blockers and the other case sets `near_block_npc`; the parts (ghost, pvp, deadTime, bosses, moon) are not in the snapshot. |
+| 5a | Achievement Complete Popups (16) | STUB (not called): no event feed | `in_game_popups::InGameNotifications` | the achievement unlock events from the sim (decision 130: the feed). Not in the snapshot. Stub layer 16 is 10a.9's row too. |
+| 5b | Popup text (`PopupText.DrawItemTextPopups`, Main.cs 63776, in `DoDraw`, not a layer) | NOT WIRED: no feed | `popup_text::PopupTextManager` | the item and NPC popup events (`PopupText.NewText`) from the sim: not in the snapshot. A feed (a snapshot or side-block field) is needed. |
+| 5c | Boss bars (`BigBossProgressBar.Draw`, Main.cs 46802, in the layer 15 closure, after the invasion bar) | NOT WIRED: partial inputs | `big_progress_bar::BigProgressBarSystem`, `big_progress_bar_bosses` | (a) the spawn key (`GetMatchingSpawnParams`: scale, players, difficulty) is not in the snapshot. (b) the reference life max of six bosses needs `NPC.SetDefaults` (not ported): the bars would show a wrong max. (c) `HealthBarDrawSettings` is a client setting (10a.12). (d) the head textures (`NpcHeadBoss`) are the caller's. Wiring the framework now would show wrong maxima, so it waits for (a) and (b). |
+
+**Client-kept values (10a.7):** `ChatFrame.box_state` (`ChatBoxState`, the box's count and state), `ChatFrame.monitor` (`ChatMonitor`, empty), `ChatFrame.death` (`YouDiedState`: the skip frames and the button edge), `ChatFrame.npc` (`NpcChatState`: the buttons' hover, the portrait counter, the picker). No hair or dresser state yet (their windows are closed). Caller values: `JUMP_LABEL_DEFAULT` ("Space"), `PortraitOption::Disabled`, `corner_item` 0, `choices` empty, `g_fade` 255, `disco` [0; 3], `using_gamepad` false.
+
+**Vanilla-difference rows (new, for the accepted differences table):** (1) the NPC panel shows its text but no buttons and no portrait (until 8e3e and the NPC data); (2) the death skip label is `Space` whatever the binding; (3) the death skip blockers are the snapshot's allowed result, not the parts (the same result, since the snapshot is computed by the managed side).
+
+**Checks.** `cargo build --release --workspace --offline` exit 0, 0 errors. `cargo test --release -p trs_client --lib chat_frame`: 7 passed (vanilla `ValueToCoins` split and lowercase, the jump-tag substitution, the skip bit, the NPC text as UTF-16, the NPC gate, the respawn seconds `(int)(1 + t/60)`). `cargo test --release -p trs_ui --test text_chat`: 4 passed (the chat compare: `text_vanilla_chat.txt`). `cargo test --release -p trs_ui --lib` filtered to the 10a.7 modules (`you_died`, `npc_chat`, `chat_layer`, `chat_box`, `chat_monitor`, `hair`, `dresser`, `big_progress`, `in_game_popups`, `popup_text`, `npc_chat_sign`): 179 passed.
+
+**Owed compares (the user's recorder run; no scene for these exists in `trs_ui/tests/data`):** the hair window 2600-2605, the dresser window 2800-2813, the NPC chat 2500+ (plan 70 names an `npcchat` scene: 2 sprites and 5 text; it is not in the repo), the death screen (layer 37), the boss bars, and the achievement popups.
+
+**Decisions needed (the user):**
+1. The chat lines and the sign coordinates (2b, 1a): a snapshot field (a bump: your OK) or a side-block field (no bump, the 10a.4/10a.6 pattern). Recommend the side block.
+2. The popup feed (5a, 5b): the item, NPC and achievement events. Side block or snapshot; recommend the side block with the sim's event queue.
+3. The boss bars (5c): the spawn key and the six reference life maxima need `NPC.SetDefaults` (a port) or a side field; say which.
+4. The NPC choices (8e3e, decision 2): the hair, dresser and shop buttons are the gate of items 2a and 3. Say when 8e3e is in scope.
+5. The jump label and the jump edge: the real binding and the trigger come from the input layer (10a.11): confirm the death skip waits for it.
