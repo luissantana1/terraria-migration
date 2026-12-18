@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use trs_render::{Renderer, Sprite, TextureId};
-use trs_world::draw::{self, Area, DrawCmd, DrawEnv, Tex};
+use trs_world::draw::{self, Area, DrawCmd, DrawEnv, Tex, TreeDraw};
 use trs_world::frame::{Framer, SECTION_H, SECTION_W};
 use trs_world::light::sky::{self, SkyInputs};
 use trs_world::light::{Engine, LightEnv, Rect};
@@ -45,6 +45,45 @@ pub struct WorldView {
     /// `TRS_PAINT=1`: painted tiles and walls are drawn through their TileShader passes (plan 69, 7g2 e). Off, every draw is
     /// the plain sprite, as before 7g2.
     paint_passes: bool,
+    /// The tree tops, branches and palm tops of this frame (plan 72, 10a.4), drawn after the solid tiles.
+    trees: Vec<TreeDraw>,
+}
+
+/// vanilla's `TileDrawing.Update` step of `_treeWindCounter` for one tick (TileDrawing.cs 377):
+/// `+= 1/240 + 1/240 * lerp(|wind|, 0.08, 1.2, clamped) * 2`.
+pub fn tree_wind_advance(counter: f64, wind: f32) -> f64 {
+    let num = ((wind.abs() as f64 - 0.08) / (1.2 - 0.08)).clamp(0.0, 1.0);
+    counter + 1.0 / 240.0 + 1.0 / 240.0 * num * 2.0
+}
+
+/// One tree record as a sprite: `pos` is where the origin lands (vanilla's `spriteBatch.Draw(position, origin)`), so the
+/// destination's top left is `pos - origin` in view pixels, scaled by the zoom with the origin. The source is drawn 1:1.
+pub fn tree_sprite(t: &TreeDraw, texture: trs_render::TextureId, cam: [f32; 2], zoom: f32, paint_passes: bool) -> Sprite {
+    let [sx, sy, sw, sh] = t.src.map(|v| v as f32);
+    let (shader, params) = match (paint_passes, t.paint) {
+        (true, Some(p)) => paint_sprite(p),
+        _ => (trs_render::ShaderId::NONE, [0.0; 8]),
+    };
+    let dst_x = (t.pos[0] - cam[0] - t.origin[0]) * zoom;
+    let dst_y = (t.pos[1] - cam[1] - t.origin[1]) * zoom;
+    Sprite {
+        rot: t.rotation,
+        origin: t.origin,
+        flip_x: false,
+        flip_y: false,
+        blend: trs_render::Blend::Alpha,
+        corners: None,
+        texture,
+        src: [sx, sy, sw, sh],
+        dst: [dst_x, dst_y, sw * zoom, sh * zoom],
+        color: t.color.map(|v| v as f32 / 255.0),
+        shader,
+        params,
+        dye: None,
+        dye_image: None,
+        clip: None,
+        sampler: trs_render::SpriteSampler::Point,
+    }
 }
 
 /// The sprite's pass and parameters for a painted draw (plan 69, 7g2 d and e): the pass's id, and the six settings in
@@ -80,7 +119,18 @@ impl WorldView {
             lit_this_frame: false,
             behind: Vec::new(),
             paint_passes: crate::switches::layer_on("TRS_PAINT", &["1"]),
+            trees: Vec::new(),
         }
+    }
+
+    /// Sets `Main.WindForVisuals` for the draws (the snapshot's `windSpeedCurrent`, read by the tile sway and the trees).
+    pub fn set_wind(&mut self, wind: f32) {
+        self.env.wind_for_visuals = wind;
+    }
+
+    /// One host tick of vanilla's `TileDrawing.Update`: the tree sway counter advances by the wind of this tick.
+    pub fn advance_tree_wind(&mut self) {
+        self.env.anim.tree_wind_counter = tree_wind_advance(self.env.anim.tree_wind_counter, self.env.wind_for_visuals);
     }
 
     /// One drawn frame of the client-kept smoothed mushroom value (plan 69, L3 part 3; vanilla's `Main.Draw`, Main.cs 63312).
@@ -237,31 +287,31 @@ impl WorldView {
         let after_walls = self.cmds.len();
         draw::draw_tiles(&self.world, &self.env, area, false, style, &mut self.cmds);
         draw::draw_tiles(&self.world, &self.env, area, true, style, &mut self.cmds);
+        // The special-tile queue after the tiles (vanilla's `DrawTrees`, plan 72 10a.4): tree tops, branches, palm tops.
+        let after_solid = self.cmds.len();
+        self.trees.clear();
+        draw::draw_trees(&self.world, &self.env, area, &mut self.trees);
         draw::draw_liquid(&self.world, &self.env, liquid_area, style, false, &mut self.cmds);
         self.waiting = 0;
         // Vanilla draws the world at 1× at integer screen positions (`(int)screenPosition`), then scales the result by
         // the zoom about the screen centre; scaling each quad's destination gives the same pixels with nearest sampling.
         let cam = [tl[0].floor(), tl[1].floor()];
         let z = self.zoom;
+        let trees = std::mem::take(&mut self.trees);
         let mut behind = Some(std::mem::take(&mut self.behind));
-        for (i, c) in self.cmds.iter().enumerate() {
+        for i in 0..=self.cmds.len() {
             if i == after_walls {
                 out.extend(behind.take().unwrap_or_default());
             }
-            let tex = *self.textures.entry(c.tex).or_insert(None);
-            let tex = match tex {
-                Some(t) => t,
-                None => match content.texture(&c.tex.key(), renderer) {
-                    Some(t) => {
-                        self.textures.insert(c.tex, Some(t));
-                        t
+            if i == after_solid {
+                for t in &trees {
+                    if let Some(tex) = self.texture_for(t.tex, content, renderer) {
+                        out.push(tree_sprite(t, tex, cam, z, self.paint_passes));
                     }
-                    None => {
-                        self.waiting += 1;
-                        continue;
-                    }
-                },
-            };
+                }
+            }
+            let Some(c) = self.cmds.get(i).copied() else { break };
+            let Some(tex) = self.texture_for(c.tex, content, renderer) else { continue };
             let [sx, sy, sw, sh] = c.src.map(|v| v as f32);
             let src = if c.flip_x { [sx + sw, sy, -sw, sh] } else { [sx, sy, sw, sh] };
             let color = c.color.map(|v| v as f32 / 255.0);
@@ -274,6 +324,25 @@ impl WorldView {
             out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners, texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, dw * z, dh * z], color, shader, params, dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point });
         }
         out.extend(behind.take().unwrap_or_default());
+        self.trees = trees;
+    }
+
+    /// The texture of a draw, once loaded; a draw whose texture is not ready counts in `waiting` and is skipped.
+    fn texture_for(&mut self, tex: Tex, content: &mut Content, renderer: &dyn Renderer) -> Option<TextureId> {
+        let loaded = *self.textures.entry(tex).or_insert(None);
+        match loaded {
+            Some(t) => Some(t),
+            None => match content.texture(&tex.key(), renderer) {
+                Some(t) => {
+                    self.textures.insert(tex, Some(t));
+                    Some(t)
+                }
+                None => {
+                    self.waiting += 1;
+                    None
+                }
+            },
+        }
     }
 }
 
@@ -308,3 +377,53 @@ mod paint_tests {
     }
 }
 
+
+#[cfg(test)]
+mod tree_tests {
+    use super::*;
+
+    /// vanilla's `_treeWindCounter` step (TileDrawing.cs 377): 1/240 at rest, 3/240 at wind 1.2 or more, the lerp between.
+    #[test]
+    fn the_tree_counter_advances_by_vanillas_wind_formula() {
+        assert!((tree_wind_advance(0.0, 0.0) - 1.0 / 240.0).abs() < 1e-12);
+        assert!((tree_wind_advance(0.0, 0.08) - 1.0 / 240.0).abs() < 1e-12);
+        assert!((tree_wind_advance(0.0, 1.2) - 3.0 / 240.0).abs() < 1e-12);
+        assert!((tree_wind_advance(0.0, 5.0) - 3.0 / 240.0).abs() < 1e-12, "clamped above 1.2");
+        // Half way (0.64): the lerp is 0.5, so the step is 2/240 whatever the sign of the wind.
+        assert!((tree_wind_advance(0.0, 0.64) - 2.0 / 240.0).abs() < 1e-6);
+        assert!((tree_wind_advance(0.0, -0.64) - 2.0 / 240.0).abs() < 1e-6);
+    }
+
+    /// The view keeps the wind for the draws and advances the counter once per tick.
+    #[test]
+    fn the_view_advances_the_counter_per_tick_at_its_wind() {
+        let mut v = WorldView::new(trs_world::World::new(40, 40), 1);
+        v.set_wind(1.2);
+        v.advance_tree_wind();
+        v.advance_tree_wind();
+        assert!((v.env.anim.tree_wind_counter - 6.0 / 240.0).abs() < 1e-12);
+        assert_eq!(v.env.wind_for_visuals, 1.2);
+    }
+
+    /// A tree record maps to a sprite whose origin lands at the record's position: the destination's top left is the
+    /// position minus the origin, scaled by the zoom, and the rotation and origin are passed to the sprite.
+    #[test]
+    fn a_tree_record_maps_to_a_sprite_about_its_origin() {
+        let t = TreeDraw {
+            tex: Tex::TreeTop(1),
+            src: [82, 0, 80, 80],
+            pos: [168.0, 336.0],
+            rotation: 0.08,
+            origin: [40.0, 80.0],
+            color: [200, 100, 50, 255],
+            paint: None,
+        };
+        let s = tree_sprite(&t, trs_render::TextureId::WHITE, [100.0, 300.0], 2.0, false);
+        assert_eq!(s.src, [82.0, 0.0, 80.0, 80.0]);
+        assert_eq!(s.dst, [56.0, -88.0, 160.0, 160.0]);
+        assert_eq!(s.origin, [40.0, 80.0]);
+        assert_eq!(s.rot, 0.08);
+        assert_eq!(s.color[0], 200.0 / 255.0);
+        assert_eq!(s.shader, trs_render::ShaderId::NONE);
+    }
+}

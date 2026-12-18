@@ -320,6 +320,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             trs_client::tile_feed::apply_side(&mut v.world, side);
                         }
                     }
+                    // Plan 72, 10a.4: vanilla's `TileDrawing.Update` runs once per tick and advances the tree sway counter by
+                    // this tick's `Main.WindForVisuals` (the snapshot's wind).
+                    if let (Some(v), Some(snap)) = (world.as_mut(), s.snapshot()) {
+                        v.set_wind(snap.world.wind_speed);
+                        v.advance_tree_wind();
+                    }
                 }
             }
         }
@@ -329,6 +335,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             Some(s) => s.snapshot(),
             None => dump_held.as_ref(),
         };
+        // Unlinked (the dump): the wind of the held snapshot for the draws; the counter is advanced by ticks only (linked).
+        if let (false, Some(v), Some(snap)) = (linked, world.as_mut(), snap_now) {
+            v.set_wind(snap.world.wind_speed);
+        }
         let local_grav_dir: f32 = snap_now.and_then(|s| s.players.iter().find(|p| p.index == 0)).map(|p| p.grav_dir).unwrap_or(1.0);
         // Linked: the NPC and projectile layers take this tick's rows (their visual clocks restart at the feed).
         if let Some(snap) = snap_now.filter(|_| linked) {

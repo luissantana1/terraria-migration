@@ -44,6 +44,11 @@ tables. Cites in older plans are partly stale (section 9): every sub-step starts
   (`AssetInitializer.LoadSplashAssets` 81-92, a fresh `UnifiedRandom().Next(1, 11)`, not `Main.rand`), and `TRS_SPLASH_SET`
   still forces one set; textures stay on demand (decision 2 of 10a.3); the text lookups are connected with each screen's
   wiring sub-step (10a.5 on), so nothing changes for text now.
+- **10a.4 side-block agent choices (approved by the user, 2026-12-18):** (1) the side block goes every tick; (2) the
+  background styles (`set_bg`) are read from the `WorldGen` statics that `setBG` writes; (3) the tree-top variations
+  (`tree_tops`) are sent every tick; (4) the plan 69 layer switches flip on for a linked client only (the file path is
+  unchanged). Also: the `SceneMetrics` scan driver (`apply_scene_metrics` in `audio.rs`, `SceneMetricsHost`) goes into
+  10a.10 (audio wiring), and the user's visual check waits until 10a.14 (the end of 10a), not 10a.4 or 10a.5.
 
 Rows from `PLATFORM_ARCHITECTURE.md` 573-574:
 
@@ -137,7 +142,7 @@ The sub-steps below assume (a). If the user picks (c) the order becomes 10b-1 ..
 | 10a.7 Chat, NPC chat, signs, hair and dresser, death screen, popups, boss bars | 8e/8g draws, chat text, NPC choice buttons, senders 13-18 | 10a.2, 10a.6 | M | open and close through the router |
 | 10a.8 Menus and screens | `DrawMenu` (49569), `menu.rs`/`menu_flow.rs`/`ScreenRegistry`, `MenuItemPositions`, point 2000, menu tail, char/world select and creation | 10a.2, 10a.3, 10a.7 | L (split title / char / world) | title to world select to play and back on a scratch profile |
 | 10a.9 Map, bestiary, emotes, achievements, creative, settings | minimap and full map, bestiary, emotes, creative powers, achievements, ingame options and controls, creative toggle 311 | 10a.8 | L (split by screen) | each opens, shows the vanilla layout, returns |
-| 10a.10 Audio wiring | `ClientAudio` default on; effect queue; music decide per tick; ambience; focus; SDL stream (`--features audio` on); soak harness | 10a.1, 10a.4 | M | the headless audio harness passes; listening and soak are the user's |
+| 10a.10 Audio wiring | `ClientAudio` default on; effect queue; music decide per tick; ambience; focus; SDL stream (`--features audio` on); soak harness; the `SceneMetrics` scan driver (`apply_scene_metrics` in `audio.rs`, `SceneMetricsHost`: the side block's `HostSide::scene_world` feeds it; answered 2026-12-18) | 10a.1, 10a.4 | M | the headless audio harness passes; listening and soak are the user's |
 | 10a.11 Input wiring and `TRS_INPUT` switch-over | the per-frame order (item 10), `apply_controls_outs`, profiles, gamepad, text input, `save_settings` sites | 10a.2, 10a.6 | M | scratch scripted session runs through the layer; default only after the user's PLAYTEST_9 B, C |
 | 10a.12 Save, load, settings | `.plr`/`.wld` read natively (writer decision Q5), player/world lists, `config.json`/`Preferences` | 10a.8, 10a.11 | L (writer excluded) | a scratch scenario loads and saves through the chosen path |
 | ~~10a.13 Sim host without FNA (Q2)~~ DROPPED (Q2: client only) | remove `Microsoft.Xna` from `server/`/`host/` sim code or replace the math types (rewriter only), remove the FNA references (`host/Terraria.csproj:225`, `server/TerrariaServer.csproj:213`) | 10a.1 (can run beside 10a.2-9) | L | `tools/build-server.sh` and `build-host.sh` 0 errors without `work/FNA.dll`; plan 64 census equal |
@@ -1470,3 +1475,23 @@ Built 2026-12-18 (Haiku build agent, side-block part). Layout: `## 10a.4 side bl
 - Whether `tree_tops` changes in a long run (not in 620 ticks).
 - Tile update trace inside the host (the mechanism inferred, not logged per update).
 - The first-tick stall (OPEN).
+
+## 10a.4 trees wiring status
+
+Built 2026-12-18 (Haiku build agent, part 1 of the 10a.4/10a.5 batch; compile-only).
+
+- `rust/crates/trs_client/src/world_view.rs`: `draw_trees` is called in `WorldView::draw` after the solid tiles and
+  before the front liquid (vanilla's special queue after the tiles). Each `TreeDraw` becomes a `Sprite` by `tree_sprite`:
+  `rot` = the sway rotation, `origin` = the record's origin (source pixels), destination top left = position minus origin,
+  scaled by the zoom. Textures come through `Content::texture` on demand (`Images/Tree_Tops_n`, `Images/Tree_Branches_n`,
+  `Images/Glow_n` for the ash glow masks and `Images/CageTop_n`), the same keys as vanilla's `TextureAssets`.
+  The draw loop now goes through `texture_for` (same behaviour as before for the tiles).
+- Wind: `tree_wind_advance` is vanilla's `TileDrawing.Update` step (TileDrawing.cs 377: `+= 1/240 + 1/240 * lerp(|wind|, 0.08, 1.2) * 2`).
+  `main.rs` advances it once per linked tick and sets `DrawEnv::wind_for_visuals` from the tick's snapshot
+  `world.wind_speed` (`Main.WindForVisuals` = `windSpeedCurrent`); unlinked (dump) the wind is set per frame, no advance.
+- Tests (trs_client `world_view::tree_tests`, 3 new): the counter step at wind 0, 0.08, 0.64, 1.2 and 5.0; the view's
+  counter after two ticks at wind 1.2 (6/240); a tree record maps to the expected sprite fields.
+- Builds: `cargo build --release --workspace` clean; `cargo test --release -p trs_client --lib` 213 passed;
+  `cargo test --release -p trs_world --lib` 235 passed.
+- Not done: the owed compare of one scene's tree draws against vanilla's `DrawTrees` (needs a recorder run; the user's
+  visual check waits until 10a.14).
