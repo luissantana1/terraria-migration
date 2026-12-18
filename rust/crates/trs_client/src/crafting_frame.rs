@@ -1,0 +1,157 @@
+//! Plan 72, 10a.6 item 3: the crafting window's gate and inputs that the client can build from the snapshot.
+//!
+//! - [`try_allowing_to_craft`]: `Main.TryAllowingToCraftRecipe` (pristine Main.cs 43216-43249), the managed gate of the craft click
+//!   (`allowed_to_craft` in `trs_ui::crafting::CraftGate`, Main.cs 43180 and 43213). It reads the carried item (`mouseItem`, the
+//!   snapshot's row 12), the fake cursor item (a client static, `FakeCursorItem`: air until the cursor code is wired), and the
+//!   personal-inventory fit (`ItemSpace(mouseItem).CanTakeItemToPersonalInventory` and `GetItem`), which is the caller's (owed:
+//!   `ItemSpace` is not ported; see [`PersonalFit`]).
+//! - [`craft_owned_and_available`]: the recipe book's owned counts and the available recipes from the owner's inventory (the
+//!   nearby chests are not in the snapshot: owed), the environment from the stations section (`craft_inputs`).
+//!
+//! Not here (owed, plan 72 item 3): the crafting panel's draw call and its `CraftingPanelInput` (visible is a caller value until
+//! decision 7 is answered), the description measure (`measure` over the loaded fonts, a caller value at the call), and `focusRecipe`
+//! through `PipsState` (decision 73: approved, the state holder is not in the layer yet).
+
+use terraria_rs::item::prefix::can_have_prefixes;
+use terraria_rs::item::recipe::RecipeBook;
+use terraria_rs::item::stacking::can_stack;
+use terraria_rs::item_record::ItemRecord;
+use terraria_rs::sim::snapshot::StationsSection;
+
+use crate::craft_inputs::{craft_available, craft_environment, craft_owned};
+use crate::item_inputs::SlotInput;
+
+/// `Item.IsAir` (Item.cs 386): `type` not positive, or the stack not positive.
+pub fn is_air(i: &ItemRecord) -> bool {
+    i.type_ <= 0 || i.stack <= 0
+}
+
+/// The result of the gate: `allowed` is the return value, `moved` the out parameter `movedAnItemToAllowCrafting`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AllowOut {
+    pub allowed: bool,
+    pub moved: bool,
+}
+
+/// The personal-inventory fit of the carried item (`LocalPlayer.ItemSpace(mouseItem).CanTakeItemToPersonalInventory` and
+/// `LocalPlayer.GetItem(mouseItem, ...)`): a caller value. `can_take` is the space check; `take` returns the carried item that is
+/// left after the inventory took what it could (air when all of it went in). Until `ItemSpace` is ported, the client passes
+/// [`PersonalFit::none`], which never fits (the gate then answers on the carried item only).
+pub struct PersonalFit<'a> {
+    pub can_take: bool,
+    /// `GetItem`: the caller's move (it changes the player's inventory and returns what is left of the carried item).
+    pub take: Option<&'a mut dyn FnMut(&ItemRecord) -> ItemRecord>,
+}
+
+impl<'a> PersonalFit<'a> {
+    /// No personal inventory fit (owed `ItemSpace`): the gate never moves an item.
+    pub fn none() -> PersonalFit<'a> {
+        PersonalFit { can_take: false, take: None }
+    }
+}
+
+/// `TryAllowingToCraftRecipe(currentRecipe, tryFittingItemInInventoryToAllowCrafting, out movedAnItemToAllowCrafting)` (Main.cs
+/// 43216-43249). `mouse` is `Main.mouseItem`, `fake` is `FakeCursorItem.Item` (air when none), `create` is the recipe's created item,
+/// `try_fitting` the flag (the click passes `usingGamepad`, the update passes false).
+pub fn try_allowing_to_craft(mouse: &ItemRecord, fake: &ItemRecord, create: &ItemRecord, try_fitting: bool, fit: &mut PersonalFit) -> AllowOut {
+    let mut moved = false;
+    let mut item = *mouse;
+    let mut flag = false;
+    if !is_air(fake) {
+        item = *fake;
+        flag = true;
+    }
+    if is_air(&item) {
+        return AllowOut { allowed: true, moved };
+    }
+    if !can_have_prefixes(item.type_, item.accessory != 0, item.vanity != 0) && can_stack(item.type_, item.prefix, create.type_, create.prefix) && item.stack + create.stack <= item.max_stack {
+        return AllowOut { allowed: true, moved };
+    }
+    if let (true, false, Some(take)) = (try_fitting, flag, fit.take.as_mut()) {
+        if !fit.can_take {
+            return AllowOut { allowed: false, moved };
+        }
+        // `GetItem` moves what the inventory takes; the carried item becomes what is left.
+        let left = take(mouse);
+        if is_air(&left) {
+            return AllowOut { allowed: true, moved: true };
+        }
+        // Vanilla re-reads `mouseItem` after the move (the checks below use the new value).
+        let after = left;
+        if !can_have_prefixes(after.type_, after.accessory != 0, after.vanity != 0) && can_stack(after.type_, after.prefix, create.type_, create.prefix) && after.stack + create.stack <= after.max_stack {
+            moved = true;
+            return AllowOut { allowed: true, moved };
+        }
+        return AllowOut { allowed: false, moved };
+    }
+    AllowOut { allowed: false, moved }
+}
+
+/// The owned counts and the available recipes from the owner's inventory and the stations (the nearby chests and banks are not in the
+/// snapshot: they count as absent). `Err` is the first inventory row that the recipe counts refuse (`craft_owned`).
+pub fn craft_owned_and_available(book: &RecipeBook, inventory: &[SlotInput], st: &StationsSection, zones: (bool, bool, bool)) -> Result<(std::collections::HashMap<i32, i32>, Vec<usize>), usize> {
+    let owned = craft_owned(inventory, &[])?;
+    let env = craft_environment(st, zones.0, zones.1, zones.2);
+    let available = craft_available(book, &owned, &env);
+    Ok((owned, available))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rec(t: i32, stack: i32, max: i32) -> ItemRecord {
+        ItemRecord { type_: t, stack, max_stack: max, ..ItemRecord::default() }
+    }
+
+    #[test]
+    fn air_carried_item_allows_crafting() {
+        let mut fit = PersonalFit::none();
+        assert_eq!(try_allowing_to_craft(&rec(0, 0, 0), &rec(0, 0, 0), &rec(5, 1, 99), false, &mut fit), AllowOut { allowed: true, moved: false });
+    }
+
+    #[test]
+    fn a_stackable_carried_item_of_the_result_type_with_room_allows_crafting() {
+        let mut fit = PersonalFit::none();
+        let create = rec(5, 2, 99);
+        // 10 + 2 <= 99 and the item is not prefixable (a plain stackable): allowed without a move.
+        assert_eq!(try_allowing_to_craft(&rec(5, 10, 99), &rec(0, 0, 0), &create, false, &mut fit), AllowOut { allowed: true, moved: false });
+        // No room: 98 + 2 > 99.
+        assert_eq!(try_allowing_to_craft(&rec(5, 98, 99), &rec(0, 0, 0), &create, false, &mut fit), AllowOut { allowed: false, moved: false });
+    }
+
+    #[test]
+    fn the_fake_cursor_item_takes_the_place_of_the_carried_item() {
+        let mut fit = PersonalFit::none();
+        let create = rec(5, 1, 99);
+        // The carried item is air, but the fake cursor holds a full stack: the fake item is checked, and it is not allowed.
+        assert_eq!(try_allowing_to_craft(&rec(0, 0, 0), &rec(5, 99, 99), &create, false, &mut fit), AllowOut { allowed: false, moved: false });
+    }
+
+    #[test]
+    fn a_personal_fit_that_takes_everything_moves_the_item() {
+        let mut take = |_: &ItemRecord| ItemRecord::default();
+        let mut fit = PersonalFit { can_take: true, take: Some(&mut take) };
+        let create = rec(5, 1, 99);
+        // Full stack carried (not allowed by itself); the inventory takes it all: allowed and moved.
+        let out = try_allowing_to_craft(&rec(9, 3, 1), &rec(0, 0, 0), &create, true, &mut fit);
+        assert_eq!(out, AllowOut { allowed: true, moved: true });
+    }
+
+    #[test]
+    fn no_fit_is_tried_without_the_flag_or_with_a_fake_cursor() {
+        let mut calls = 0;
+        let mut take = |_: &ItemRecord| {
+            calls += 1;
+            ItemRecord::default()
+        };
+        {
+            let mut fit = PersonalFit { can_take: true, take: Some(&mut take) };
+            // try_fitting false: not tried.
+            assert!(!try_allowing_to_craft(&rec(9, 3, 1), &rec(0, 0, 0), &rec(5, 1, 99), false, &mut fit).allowed);
+            // A fake cursor item: not tried (flag true).
+            assert!(!try_allowing_to_craft(&rec(9, 3, 1), &rec(7, 1, 1), &rec(5, 1, 99), true, &mut fit).allowed);
+        }
+        assert_eq!(calls, 0);
+    }
+}

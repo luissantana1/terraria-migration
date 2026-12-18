@@ -1960,3 +1960,31 @@ so no record is made in the running client. Owed: the void vault's pulse bytes (
 the chest glow (8d5e), the quick-stack button (42745-42760), the chest link points (the chest panel's `LinkPointOut` are not applied), the
 chest index for a world chest (kind 8 and kind 23 need it: the sim's `player.chest`), the chest's rename (buttons 5-6 are the client's, not sent).
 The reforge and guide block (42463-42635) is item 3/4. 2 new tests (kinds 8/9 queueing, button 5 has no record), 7 tests in the module.
+
+**Item 3, crafting (PARTIAL):** `rust/crates/trs_client/src/crafting_frame.rs` (new). `try_allowing_to_craft` is the port of
+`Main.TryAllowingToCraftRecipe` (Main.cs 43216-43249): the carried item and the fake cursor item, `CanHavePrefixes` (terraria_rs
+`item::prefix`), `Item.CanStack` (`item::stacking`, with the prefixes), and the personal fit as a caller closure (`PersonalFit`; the fit
+is `ItemSpace(mouseItem).CanTakeItemToPersonalInventory` and `GetItem`, not ported: `PersonalFit::none()` until it is). The click path
+passes `usingGamepad` as `try_fitting`, the update path passes false. `craft_owned_and_available` builds the owned counts and the available
+recipes from the owner's inventory and the stations (the nearby chests and banks are not in the snapshot: owed). 5 tests. NOT DONE:
+the crafting panel's draw and its `CraftingPanelInput` (`visible` is `NewCraftingUI.Visible`, a caller value until decision 7 is answered);
+the description font measure (`trs_ui::textdraw::measure` over the loaded fonts, to be passed at the call); `focusRecipe` through `PipsState`
+(decision 73 approved; the state holder is not in the layer yet). The reforge window (`reforgeItem`, decision 6) and the guide slot
+(`guideItem`, a client static: new client-kept value, needs the user's OK) are not wired.
+
+**Item 5, the client's slot-host adapter (PARTIAL):** `rust/crates/trs_client/src/slot_host.rs` (new). `ClientSlotHost` holds the recorder
+`trs_input::pages_inventory_text::SlotView` filled from the owner's table (inventory, armour, dyes, misc equips and dyes, trash, carried
+item), implements `SlotHost` and `ItemInstructionHost` (delegation; the mutations are recorded in `actions()`, not applied), and computes
+`alternate_click_action` per call from the record and the client's `AltFacts` (`alt_click::alternate_click_action`, the hint text from
+`Lang.misc`, the cursor override). `slot_item_of` maps the record to `SlotItem`. 4 tests. Partial: `CanStack` (the recorder compares types
+only, the item port's gap), `can_take_to_personal` (caller), `SlotItem::can_be_quick_used` (default false: no field mapped yet), the guide
+and reforge slots (empty until items 3 and 4), `nav_page` and `banners` (caller values), and the applied side of the mutations (10a.11).
+
+**Item 4, banner claim and the guide slot (NOT STARTED):** `BannerClaimingUI.cs` is 510 lines (`DrawBannersList` 82-175, `DrawGridToggle`
+241-289, `DrawBannersGrid` 290-432, scrolling and pips 433-510). No banner-claim draw exists in `trs_ui`. The claimable-banner list needs a data
+source that the snapshot does not hold (the banner kill counts of the owner); that is a decision, not a port detail. The guide slot is
+`guideItem` (a client static, DrawInventory 42587-42592): a new client-kept value (user's OK). Both are owed to the user's decision.
+
+**Item 6, compares (NOT RUN for the crafting and reforge scenes):** no recorder scene exists in `rust/crates/trs_ui/tests/data` or `reports/`
+for the crafting slots 20000+, 20030, 20031 or the reforge slot 304 (grep: none). Producing them needs a vanilla recorder run (the oracle, on
+a quiet machine: owed to the user). The existing inventory fixture compares (grid, ammo, trash, coins, equip page) are run in this pass.
