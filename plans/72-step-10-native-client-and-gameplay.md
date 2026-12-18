@@ -1988,3 +1988,24 @@ source that the snapshot does not hold (the banner kill counts of the owner); th
 **Item 6, compares (NOT RUN for the crafting and reforge scenes):** no recorder scene exists in `rust/crates/trs_ui/tests/data` or `reports/`
 for the crafting slots 20000+, 20030, 20031 or the reforge slot 304 (grep: none). Producing them needs a vanilla recorder run (the oracle, on
 a quiet machine: owed to the user). The existing inventory fixture compares (grid, ammo, trash, coins, equip page) are run in this pass.
+
+**10a.6 pass 3 FINAL TABLE (the coordinator's six items; commits c4d2019, 2ed0b96, 5e81a89, 1e369e3, and the close-out below)**
+
+| Item | State | Reason / what is left |
+|---|---|---|
+| 1 inventory open path (DrawInventory orchestration) | PARTIAL: phases 1-3 built (trash, grid, coins, ammo, PvP and bestiary and emote buttons, page icons, equip pages 0 and 2, shop and chest panels, sort) | owed: title, lock icon, radial dpad, advisor, map icons, EquipPage 1 housing, EquipPage 2 buff block, quick stack button, crafting, reforge and guide block (items 3, 4); closed in the client (caller `playerInventory`, decision 3) |
+| 2 chest, bank, shop panels; kind 23 caller; kind 8 sender | PARTIAL | panels drawn from the orchestration; kind 8 (`chest_button_from_out`), 9, 10 and the kind 23 hover pushed to `LiveRoute` (`route_outputs`); not applied (10a.11). Chest index for a world chest and the void vault pulse owed; chest link points not applied |
+| 3 crafting window | PARTIAL | `TryAllowingToCraftRecipe` ported (`crafting_frame.rs`, 5 tests), owned and available builder; panel draw, `CraftingPanelInput`, description measure, focusRecipe (PipsState) owed; `visible` caller (decision 7) |
+| 4 BannerClaimingUI 11002 and guide slot | NOT STARTED | the 510-line port and the claimable-banner data source (not in the snapshot) are owed; the guide item is a client static (new value, needs OK) |
+| 5 SlotHost adapter (alternate_click_action) | PARTIAL | `slot_host.rs`: `ClientSlotHost` over `SlotView`, alternate click per call (4 tests); CanStack, can_take_to_personal, can_be_quick_used, guide and reforge slots owed; mutations recorded, not applied |
+| 6 vanilla compares | PARTIAL: existing inventory compares run and equal (grid, ammo, trash, coins, equip page, hotbar) | crafting 20000+/20030/20031 and reforge 304: no recorder scene exists in the repo; needs a vanilla recorder run (owed to the user) |
+
+**Verification (pass 3):** `cargo build --release --workspace`: clean (warnings in trs_ui and trs_client predate this pass; none from the new modules).
+`cargo test --release -p trs_client --lib`: 279 passed. `cargo test --release -p trs_ui --lib`: 1267 passed, 4 ignored. Compare tests
+(release): `equip_page` 1 passed (26 s), `hotbar_layer` 1 passed (39 s), `inventory_coins` 5 passed, `inventory_layer` 1 passed. The debug build of
+`equip_page` takes over 100 s, so it is run in release. No window run, no visual check.
+
+**Decisions still needed (for the user):** (a) `invAlpha` for `inventoryBack` (carried from pass 2); (b) the hotbar click `changeItem` command kind;
+(c) the reforge slot source (`reforgeItem`, decision 6) and the guide slot (`guideItem`, a client static: a new client-kept value); (d) the banner
+claim window's state (caller or client-kept) and the claimable-banner data source (item 4); (e) the crafting window's `visible` (decision 7: caller or
+client-kept); (f) the world chest index for kind 8 and kind 23 (not in the snapshot; the sim's `player.chest` value must be sent or read).
