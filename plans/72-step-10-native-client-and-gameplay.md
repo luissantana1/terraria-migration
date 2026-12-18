@@ -2392,6 +2392,8 @@ single-player (the rows it covers are then removed from this table in that sub-s
 | 1 | Net mode gates (`netMode == 2` / `!= 2` / `== 0` / `!= 0`; the pristine counts are in section 1 of "Host as single-player (linked) status") | netMode 2: the server branches run (sync, packets, `NetMessage.SendData` sends) | netMode 0: local branches, `SendData` returns at once | 10b (the sub-step that owns each path) |
 | 2 | Local player ownership | slot 0 is local for the tick (`Main.myPlayer` 0), so owner-only code runs for slot 0; `NPC.cs` 82264 (`netMode == 0 && owner == myPlayer`) stays false | netMode 0 and myPlayer 0: owner-only code runs for slot 0 in both `netMode == 0 || Owner == myPlayer` and the NPC branch | 10b-1 (owner scope) |
 | 3 | Item reservation (`WorldItem.cs` 139) | reserved to slot 0 under the scope (was 255 outside it) | reserved to slot 0 | done in effect by the scope; re-check at 10b-1 |
+| 4 | Hover-only `newBanner` clear (10a.6, banner window) | the highlight clears only with a claim (kind 25 `clear_new`); hovering the window sends nothing | `BannerSystem.ClearNewBanner` on hover (the highlight goes at once) | the user (decision 1 of "10a.6 final close-out"): a new command kind with the user's OK, or keep the difference |
+| 5 | Reforge savings and owner's bank totals (10a.6) | the savings line shows the four bank totals only while a bank or shop is open (the v53 block is zero otherwise) | `ItemSlot.DrawSavings` draws the owner's totals whenever the reforge window is open | 10a.7 or a snapshot decision (a bump needs the user's OK) |
 | 4 | Enemy spawning | spawns run through the server path, gated by the synthetic player's nearness; no client-side spawn bookkeeping | spawns near the local player, local spawn branches | 10b (NPC spawn) |
 | 5 | Time, weather, events (`UpdateTime`, `UpdateWeather`, `UpdateInvasion`, `SkipToTime`, slime rain start/stop) | netMode 2 sync branches run; the local `SkyManager` branches do not | netMode 0 local branches | 10b-4 (time/weather) |
 | 6 | Chat and commands (`DoUpdate_HandleChat`) | netMode 2 path (chat goes to the server, no local `ChatManager.Commands`) | netMode 0: `ChatManager.Commands` runs locally | 10b (chat) |
@@ -2645,3 +2647,59 @@ registry was missing kind 25 since 78ac4d0 (fixed in 3febcd5).
 
 **Owed to 10a.7+ (carried):** the banner window draw, grid, info-bar kill text and strings (B1); the crafting panel draw, reforge text
 and slot, guide slot (B2); a live run with containers in range (A2); a live claim (no world with banners; the sandbox has none).
+
+## 10a.6 final close-out (2026-12-18, Haiku build agent: items 1-6)
+
+Commits since the base (11470f6): `6d44781` items 1-2 (banner window and grid), `e2703c5` item 3 (kill line), `faadf7d` item 4 part
+(pip list, grid, toggles, crafting window), `762ddd2` reforge text, savings and slot 5, `4f6d007` guide slot 7 and requirements line,
+`8e3dac0` quick stack button, `654adab` owed steps with exact inputs, `70cbd4b` banner toggle literal names (test fix), `0dfaa12` the
+crafting window's `visible` follows the toggle events. No snapshot bump, no new input bit, no new command kind.
+
+**Wired / drawn / owed (10a.6 final).**
+
+| # | Item | State | Where | Owed (carried to 10a.7+) |
+|---|------|-------|-------|--------------------------|
+| 1 | Banner claim window: title, rows (SlotDraw context 35), route to kind 25 | wired and drawn; unit tests only (no recorder scene) | `trs_ui/banner_claim.rs`, `trs_client/banner_frame.rs`, `inventory_layer` | the banner recorder scene (user) |
+| 2 | Banner grid and list/grid toggle (`DrawBannersGrid`, pristine 330-510) | wired and drawn; toggle sprites are literal `Banner_Toggle_0..3` | `banner_claim::grid_frame`, `draw_grid`, `draw_toggle` | the banner recorder scene (user) |
+| 3 | Info bar jar of souls kill line (0x83 block) | wired | `info_text::kill_line`, `hud::draw_info_layer` | the NPC name is the info bar's closure; check against `Lang.GetNPCNameValue` |
+| 4a | Crafting: pip list, pip grid, both toggles, crafting window (visible branch) | wired and drawn; kind 11 sender through `craft_from_out` | `inventory_layer` crafting section, `crafting_frame::CraftFacts`, `recipe_frame` | the crafting recorder scenes 20000+/20030/20031 (user); the window's `visible` opens only from the toggles (decision 7) |
+| 4b | Reforge label, price text, savings line (draw), reforge slot 5 (draw), button | drawn | `reforge_panel::reforge_label`, `reforge_savings_text`, `alpha_darken_hex3`; `draw_reforge_slot` | the slot's click (`ItemSlot.Handle`, context 5); the savings totals outside a bank or shop (row 5 above); the reforge recorder scene 304 (user) |
+| 4c | Guide slot 7 (draw), guide air line (`Lang.inter[24]`), requirement line for recipes with no station | drawn | `inventory_layer` guide block, `crafting_frame::recipe_requirements_text` | the guide name line (`Lang.inter[21]` + item name: no item-name source on the facts; `trs_lang` has `names.item_name(mgr, id)`, wire it from `Localization` in `main.rs`); the station line (`Lang.GetMapObjectName`: the map legend names are not in `trs_lang`); the slot's click (`ItemSlot.Handle`, context 7) |
+| 5a | Quick stack to chests button (42745-42760) | drawn (`stack_to_chests`) | `inventory_layer` (before sort) | the click `QuickStackAllChests` has no command kind (a new kind needs the user's OK); the stack-mode save (`save_settings`) is the caller's |
+| 5b | Hotbar lock icon (41933) | owed | `STEPS` row | `GetBuilderAccsCountToShow` (inworld 3219, not ported) for `pushSideToolsUp`; HbLock textures and hover text. `hb_locked` is in the snapshot |
+| 5c | Radial dpad (41935) | owed | `STEPS` row | gamepad stage, staged last (decision 9, plan 71); no trs_ui draw |
+| 5d | Achievement advisor card (41938-41942) | owed | `STEPS` row | the advisor's state and achievement inputs (plan 72 item 3 of 10a.5); `achievement_advisor::inventory_card_position` exists |
+| 5e | Map icons (41944-42033) | owed | `STEPS` row | the map-enabled flag and the icon textures in the layer (the map block is in v58) |
+| 5f | EquipPage 2 buff block (42198-42252) | owed | `STEPS` row | the buff text handlers (`BuffTextHandlers` read owned projectile counts the snapshot does not carry, `hud.rs` 155) and the `meleeBuff` table (not ported); `bar_player`/`bars_ui` inputs exist |
+| 5g | EquipPage 1 housing (DrawNPCHousesInUI, 42259) | owed | `STEPS` row | the house banner state (10b-12) |
+| 6 | Compares (run now): `inventory_layer` 1, `inventory_coins` 1, `equip_page` 5, `hotbar_layer` 1, `bars` 1, `slots_hotbar1` 3, `text_chat` 4 | all pass | `cargo test --release -p trs_ui --test ...` (groups under 100 s) | crafting 20000+/20030/20031 and reforge 304 have no `trs_ui` compare suite: the user's recorder run is needed |
+
+**Client-kept values (10a.6):** `InventoryState.crafting_visible` (`NewCraftingUI.Visible`, set by the toggle events at the end of the
+frame: `ToggleNewCrafting` flips, `CloseNewCrafting` clears); `PipsState` (`focus` = `focusRecipe`, `rec_start`, `fast_scroll`,
+offsets); `CraftingToggles` (`craft_from_chests`, `pips_use_grid`); `CraftingUiState` (selection, grid first-seen order, scroll);
+`StackToChestsState` (`allChestStackHover`, the stack mode); `BannerClaimState` and `GridState`; `ReforgeState` (`reforgeScale`,
+`mouseReforge`, `reforgeCooldown`); `SimLink::nearby` (the last nearby block: the host sends changes only).
+
+**Caller values (not from the snapshot; each with its vanilla source):** `guide_air` (`guideItem.IsAir` is true until the guide
+item is in the frame's record path, which it now is: `reforge_frame::guide_item`; the gate still passes `true`, to be checked at 10a.7);
+`classic_grid_control` false (`Player.Settings.CraftingGridControl`); `shift_in_use` false (`ItemSlot.ShiftInUse`); `inventory_scale`
+0.85 (`Main.inventoryScale`); `invBottom` 258 (`Main.cs` 6753, set at world load; 210 is the field default before it); the savings
+`g_fade` 255 and `disco` [0; 3] (the non-shop values; the shop passes its own); `ui_scale` from the HUD (`Main.UIScale`).
+
+**Vanilla-difference rows (added to the accepted differences table):** row 4 (hover-only `newBanner` clear: vanilla clears on hover,
+the port clears only with a claim; decision 1 open) and row 5 (the reforge savings line shows the bank totals only while a bank or
+shop is open). One draw-order difference, not a behaviour difference: the reforge savings and price text are drawn after the reforge
+button (vanilla draws them before it); the three do not overlap on screen, so the pixels are the same.
+
+**Decisions needed (the user):**
+1. Hover-only `newBanner` clear: a new command kind (with your OK), or keep row 4.
+2. Quick stack to chests click (`QuickStackAllChests`): a new command kind is needed; say if it may be added (it is a wire change).
+3. The owner's bank totals for the reforge savings line: the snapshot sends them only while a bank or shop is open. Sending them
+   always is a snapshot change (a bump needs your OK, per the rule for snapshot bumps).
+4. The guide slot's station line needs the map legend names (`Lang.GetMapObjectName`): generate the table from the game install
+   (the same way as the culture table), or leave the station recipes' requirement line off.
+
+**Checks (this pass):** `cargo build --release --workspace --offline` exit 0 (786 warnings; no baseline build of 6d44781 was run,
+so the count is not compared). `cargo test --release -p trs_client --lib` 314 passed, 0 failed. `cargo test --release -p trs_ui --lib`
+1288 passed, 0 failed, 4 ignored. Compares: group 1 (`inventory_layer`, `inventory_coins`, `equip_page`, `hotbar_layer`) and group 2
+(`bars`, `slots_hotbar1`, `text_chat`) each pass, all under 100 s per group.
