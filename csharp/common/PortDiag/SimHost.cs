@@ -588,6 +588,7 @@ internal static unsafe class SimHost
 		CensusCounter.Hit("tick", 0); // 10b-1 census (TRS_CENSUS=1)
 		HostTransport.BeginTick(); // Plan 72, 10a.0: lock-step with the native client when TRS_HOST_PORT is set (HostTransport.cs).
 		_tick = Main.GameUpdateCount;
+		HotbarDrive.Tick(); // plan 72 10a.6: HOTBAR_DRIVE=1 only (oracle copies); inert otherwise
 		LightRecorder.BeginTick();
 		trs_sim_begin_tick(_tick);
 	}

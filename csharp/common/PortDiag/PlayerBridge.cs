@@ -206,7 +206,7 @@ internal static class PlayerEntry
 	internal const int ChestButton = 902; // unit 56 slot (plan 70 8d2e E-a): the chest panel's buttons, kind G (button 4 native, 0-3 declined)
 	internal const int InvSort = 903; // unit 56 slot (plan 70 8d4b, decision 58): the inventory sort button, kind I (command kind 9)
 	internal const int FirstItemEntry = 208;
-	internal const int Slots = 912; // 57 units * 16 (units 43..54 are the item pump's: never routed here)
+	internal const int Slots = 928; // 58 units * 16 (units 43..54 are the item pump's: never routed here); 928 = Rust PLAYER_ENTRY_SLOTS (plan 72 10a.6: was 912, entries 912+ crashed the arrays)
 }
 
 internal static unsafe partial class PlayerBridge
