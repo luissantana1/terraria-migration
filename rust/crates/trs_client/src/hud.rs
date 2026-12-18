@@ -24,8 +24,8 @@ use trs_ui::textdraw::{TextFonts, TextInput};
 use terraria_rs::sim::snapshot::Snapshot;
 
 use crate::hud_inputs::{bar_player, bars_ui, buff_flags, local_player, HotbarFrame, HudScreen};
-use crate::info_inputs::{builder_gates, builder_status, info_player, info_world, CritterKept, ThirdEyeKept};
-use crate::info_text::{info_other, InfoTexts};
+use crate::info_inputs::{builder_gates, builder_status, info_player, info_world};
+use crate::info_text::{info_other, InfoKept, InfoTexts};
 
 /// `Main.mouseColor` at start-up (Main.cs 68135). The other value it takes, `selColor` (Main.cs 51439), is set only by a colour
 /// picker; the client does not have one yet, so the default stands.
@@ -78,7 +78,7 @@ pub struct HudState {
     /// `Main.hotbarScale[10]` (client-kept, decision 24 of plan 70).
     pub hotbar: HotbarState,
     /// `accCritterGuideCounter`/`Number` and `accThirdEyeCounter`/`Number` (client-kept, advanced only when their line is drawn).
-    pub info_kept: (CritterKept, ThirdEyeKept),
+    pub info_kept: InfoKept,
     /// `invasionProgressDisplayLeft`, `alpha` and the report counter seen (the invasion bar's own state, as `trs_ui` defines it).
     pub invasion: InvasionBarState,
     last_tick: Option<u64>,

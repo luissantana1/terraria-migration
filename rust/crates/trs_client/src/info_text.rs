@@ -21,6 +21,67 @@ use crate::info_inputs::{
     OreLine, ThirdEyeKept, ThirdEyeLine, WeatherKind, WeatherLine,
 };
 
+/// The info accessories' client-kept values (vanilla's `Main` and `Player` fields the draw writes; see plan 72 pass 6 for the list).
+#[derive(Clone, Debug)]
+pub struct InfoKept {
+    /// `accCritterGuideCounter`/`Number` (`Player`), advanced when the critter line is drawn.
+    pub critter: CritterKept,
+    /// `accThirdEyeCounter`/`Number` (`Player`), advanced when the third eye line is drawn.
+    pub third_eye: ThirdEyeKept,
+    /// `displayedFishingInfo` (`Player`, Main.cs 48002): the fishing power text, kept for the draws with a bobber out.
+    pub displayed_fishing_info: String,
+    /// `speedSlice[60]` (`Player`, Player.cs 1393): the stopwatch's speed history, advanced when the stopwatch line is drawn.
+    pub speed_slice: [f32; 60],
+}
+
+impl Default for InfoKept {
+    fn default() -> Self {
+        InfoKept { critter: CritterKept::default(), third_eye: ThirdEyeKept::default(), displayed_fishing_info: String::new(), speed_slice: [0.0; 60] }
+    }
+}
+
+/// `Math.Round(double)` (to even at a half): the stopwatch's shown speed.
+fn round_half_even(x: f64) -> f64 {
+    let r = x.round();
+    if (x - x.trunc()).abs() == 0.5 {
+        2.0 * (x / 2.0).round()
+    } else {
+        r
+    }
+}
+
+/// The stopwatch's speed (`DrawInfoAccs`, Main.cs 48140-48197): the velocity's length over the last `1 + 6 |v|` ticks (the slice
+/// is shifted and the rest of it takes the average), scaled to mph, and divided by 4 in honey and by 2 when wet. The terms the
+/// snapshot does not carry are treated as absent (named gaps in plan 72 pass 6): the instant movement of the frame, the down dash,
+/// the slime mount's extra Y term, merman, trident, shimmer and ignore water. `mount_43` is `mount.Type == 43` with the mount on.
+pub fn stopwatch_speed(slice: &mut [f32; 60], velocity: [f32; 2], mount_43: bool, wet: bool, honey_wet: bool) -> f64 {
+    let mut v = velocity;
+    if mount_43 && velocity[1] != 0.0 {
+        v[1] += velocity[1];
+    }
+    let len = (v[0] * v[0] + v[1] * v[1]).sqrt();
+    let n = ((1.0 + len * 6.0) as i32).clamp(1, 60) as usize;
+    for i in (1..n).rev() {
+        slice[i] = slice[i - 1];
+    }
+    slice[0] = len;
+    let mut sum = 0.0f32;
+    for (m, s) in slice.iter_mut().enumerate() {
+        if m < n {
+            sum += *s;
+        } else {
+            *s = sum / n as f32;
+        }
+    }
+    let mut speed = sum / n as f32 * 216000.0f32 / 42240.0f32;
+    if honey_wet {
+        speed /= 4.0;
+    } else if wet {
+        speed /= 2.0;
+    }
+    f64::from(speed)
+}
+
 /// The `GameUI` keys of the info accessories (`Language.GetTextValue`). A `{0}` in a template is the argument.
 pub const KEYS: [&str; 39] = [
     "GameUI.TimeAtMorning",
@@ -172,7 +233,7 @@ pub fn info_other(
     snap: &Snapshot,
     p: &PlayerSnap,
     row: &EntitySnap,
-    kept: &mut (CritterKept, ThirdEyeKept),
+    kept: &mut InfoKept,
     num: usize,
     npc_name: &dyn Fn(i32) -> String,
 ) -> Option<InfoOther> {
@@ -185,13 +246,17 @@ pub fn info_other(
         2 => {
             let bobber = bobber_out(&snap.entities, 0);
             match fish_line(p, bobber) {
-                FishLine::Kept => None,
+                FishLine::Kept => text(kept.displayed_fishing_info.clone(), false, false),
                 FishLine::Warning => text(t.get("GameUI.FishingWarning"), false, false),
-                FishLine::Power(level) => text(fmt1(&t.get("GameUI.FishingPower"), level), false, false),
+                FishLine::Power(level) => {
+                    let s = fmt1(&t.get("GameUI.FishingPower"), level);
+                    kept.displayed_fishing_info = s.clone();
+                    text(s, false, false)
+                }
             }
         }
         // Third eye (Main.cs 48095-48099).
-        5 => match third_eye(&mut kept.1, &snap.entities, center) {
+        5 => match third_eye(&mut kept.third_eye, &snap.entities, center) {
             ThirdEyeLine::None => text(t.get("GameUI.NoEnemiesNearby"), true, false),
             ThirdEyeLine::Count(1) => text(t.get("GameUI.OneEnemyNearby"), false, false),
             ThirdEyeLine::Count(n) => text(fmt1(&t.get("GameUI.EnemiesNearby"), n), false, false),
@@ -201,15 +266,19 @@ pub fn info_other(
             crate::info_inputs::TallyLine::None => text(t.get(NO_KILL_COUNT), true, false),
             crate::info_inputs::TallyLine::Kill { .. } => None,
         },
-        // Stopwatch (Main.cs 48197): the speed is not in the snapshot.
-        9 => None,
+        // Stopwatch (Main.cs 48140-48197): the speed history is kept here; see `stopwatch_speed` for the terms not carried.
+        9 => {
+            let mount_43 = p.mount_active != 0 && p.mount_type == 43;
+            let speed = stopwatch_speed(&mut kept.speed_slice, [row.velocity_x, row.velocity_y], mount_43, p.wet != 0, p.honey_wet != 0);
+            text(fmt1(&t.get("GameUI.Speed"), round_half_even(speed) as i64), false, false)
+        }
         // Ore finder (Main.cs 48012 and 48030): none, or the ore's name (not composed).
         10 => match ore_line(&snap.world) {
             OreLine::None => text(t.get("GameUI.NoTreasureNearby"), true, false),
             OreLine::Found { .. } => None,
         },
         // Critter guide (Main.cs 48067 and 48076-48080): none, or the NPC's name (gold for the gold critters).
-        11 => match critter_guide(&mut kept.0, &snap.entities, center) {
+        11 => match critter_guide(&mut kept.critter, &snap.entities, center) {
             CritterLine::None => text(t.get("GameUI.NoRareCreatures"), true, false),
             CritterLine::Npc(slot) => {
                 let ty = snap.entities.iter().find(|e| e.kind == terraria_rs::sim::snapshot::SNAP_NPC && e.index == slot).map(|e| e.type_)?;
@@ -262,5 +331,33 @@ mod tests {
         assert_eq!(weather_text(&t, mostly), "Mostly Cloudy");
         assert_eq!(t.labels.time_am, t.get("GameUI.TimeAtMorning"));
         assert!(!t.labels.hover[1].is_empty() && t.labels.hover[8].is_empty());
+    }
+
+    /// Hand-built cases of the stopwatch: at rest the speed is 0; at a steady 2 px a tick the slice fills with it and the speed is
+    /// `2 * 216000 / 42240` = 10.2 (shown 10); the wet divisor halves it.
+    #[test]
+    fn stopwatch_speed_hand_cases() {
+        let mut slice = [0.0f32; 60];
+        assert_eq!(stopwatch_speed(&mut slice, [0.0, 0.0], false, false, false), 0.0);
+        let mut slice = [0.0f32; 60];
+        let mut last = 0.0;
+        for _ in 0..60 {
+            last = stopwatch_speed(&mut slice, [2.0, 0.0], false, false, false);
+        }
+        assert_eq!(round_half_even(last), 10.0);
+        let mut wet = [0.0f32; 60];
+        let mut w = 0.0;
+        for _ in 0..60 {
+            w = stopwatch_speed(&mut wet, [2.0, 0.0], false, true, false);
+        }
+        assert!((w - last / 2.0).abs() < 1e-3, "wet halves the speed");
+    }
+
+    #[test]
+    fn round_is_to_even_at_a_half() {
+        assert_eq!(round_half_even(2.5), 2.0);
+        assert_eq!(round_half_even(3.5), 4.0);
+        assert_eq!(round_half_even(2.4), 2.0);
+        assert_eq!(round_half_even(2.6), 3.0);
     }
 }
