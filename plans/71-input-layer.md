@@ -6431,3 +6431,85 @@ size, not a match: the 10a wiring must set those facts and the alternate-click t
 - Ask the user for the go on the TextProbe copy (fixture 19 and 29 trace above). Without it, E1 stays open for 19 and 29 only.
 - The 10a wiring must fill the alternate-click table and the quick-mount item facts (the table above).
 - Hover and selected entries of page 24 (NewCraftingUI 242-248 and the hover branch) are the next gap for the gamepad probe.
+
+## Probe pass E1c status (2026-12-18)
+
+Scope: the OPEN item of E1b (slot fixtures 19 and 29, "SmartSelect: Transfer"). Code commit 92d1905 (explicit paths:
+`rust/crates/trs_input/src/item_slot_instructions.rs`, `tools/text-dump-check.py`); this status is the second commit.
+
+**Finding: the premise of E1b was wrong, and the cause is the comparer, not the C#, the probe state or the Rust code.**
+Vanilla does print "SmartSelect: Transfer" for both fixtures. The E1 raw dump (`scratchpad/e1/vanilla-text.raw`, lines 72 and
+102) already has `MouseLeft: Place   SmartSelect: Transfer   QuickMount: Attack`. The comparer's `CALLER_TRASH` rule
+(alternate-click Trash/Transfer/Sell) matched "SmartSelect: Transfer" as a segment anywhere in the line and removed it from the
+vanilla side. That text is not the alternate-click table: it is the producer's own bottom part (ItemSlot.cs 4401-4404), reached
+when the mouse is NOT air. The alternate-click table (cs 4476-4495) is only in the mouse-air arm. The E1b table of caller-owned
+segments was therefore wrong for the bottom part. Removing "QuickMount: Attack" first then left "Transfer" at the end of the
+line in E1b's reading, which is why the stripped line looked like "MouseLeft: Place" only.
+
+**Measured values (scratch probe, `scratchpad/e1c/src/TextProbe.cs` = a copy of the committed TextProbe with a print-only
+addition; built with the E1 refs to `scratchpad/e1c/build/TextProbe.exe`, run in the copy `scratchpad/e1c/run` with the same
+Mono launcher; the committed TextProbe.cs is unchanged; outputs `scratchpad/e1c/run2.out`, its `[dbg]` and `[fact]` lines):**
+
+| Field | fixture 19 (ctx 8) | fixture 29 (ctx 5) |
+|---|---|---|
+| `canQuickDropAt[context]` (ItemSlot.cs 409-416, reflection) | false | false |
+| mouse item | Copper Broadsword (type 3508), stack 1, not air | same |
+| `player.ItemSpace(mouse)`: CanTakeItem / VoidVault | true / false | true / false |
+| `CanTakeItemToPersonalInventory` (Player.cs 39549-39570, 246-252) | true | true |
+| empty inventory slots | 58 | 58 |
+| `Lang.misc[76]` (Transfer) / `inter[121]` (Drop Item) / `misc[54]` (Take) | Transfer / Drop Item / Take | same |
+| vanilla text (raw, before the comparer) | `MouseLeft: Place   SmartSelect: Transfer   QuickMount: Attack` | same |
+
+So the C# path is: not quick-drop, CanTakeItemToPersonalInventory true, so Transfer (4401-4404); then the building entry adds
+QuickMount: Attack (4547-4551 with IsABuildingItem: useStyle 1, useTime 20 > 0, damage 9, ammo 0 -> LegacyMisc 60).
+
+**Decision by side:** the comparer was wrong (it stripped a non-caller segment). The Rust views (fixtures 19 and 29 with
+`take_personal`) were right on Transfer. The E1b question is closed.
+
+**What else was wrong (the real residual):** the QuickMount segments (11 slot lines) were removed from vanilla as "caller-owned".
+They are item-fact rules (cs 4547-4590) whose Rust entry exists (`try_entering_building_mode`); the fixtures did not set the
+facts. Fixed in the Rust fixtures, not in the code: the item facts of the vanilla items, from the `[fact]` lines of the scratch
+probe (damage, ammo, useStyle, useTime, createTile, createWall, CanBeQuickUsed):
+- Copper Shortsword (3507): damage 5, useStyle 13, useTime 13, no ammo -> Attack. Copper Broadsword (3508): damage 9, useStyle 1,
+  useTime 20 -> Attack. Torch (8): damage -1, useStyle 1, useTime 10, createTile 4 -> Build. Gel (23): not a building item.
+- `item_slot_instructions.rs`: helpers `shortsword`, `broadsword`, `torch`; applied in `dump_fixture` to fixtures 2, 4, 5, 6, 7,
+  9, 11, 13, 17, 19, 29 (the dump is the one the comparer reads); the unit tests of 19 and 29 set the same facts and expect
+  "QuickMount: Attack" in vanilla's order (Place, Transfer, Attack); test lookup gets `LegacyMisc.60` = "Attack".
+- The other unit tests (e.g. fixtures 02-17 in the test module) do not set the facts; they test other lines and still pass. The
+  dump and the unit tests of those fixtures differ on the building facts: a known inconsistency to align later.
+
+**Comparer change (`tools/text-dump-check.py`):** (1) alternate-click Trash/Transfer/Sell removal only for slot fixtures whose
+vanilla mouse is air (`[ins-slot-state] ... mouse=air:`), and always kept for page lines (page lines carry no mouse state; the
+E1 page rows were compared with that rule). (2) The QuickMount removal is gone (the facts are modelled now).
+
+**Results (scratch dumps `scratchpad/e1c/rust/` from the three ignored dump tests with `TRS_TEXT_TABLES=scratchpad/e1/english.tsv`;
+comparer output `scratchpad/e1c/check4.out`, exit 0):**
+
+| Group | Compared | Equal |
+|---|---|---|
+| Compose (states 1-15) | 15 | 15 |
+| Slot text | 30 | 30 |
+| Slot locks | 30 | 30 |
+| Slot state | 30 | 30 |
+| Pages | 1702 | 1702 |
+
+"differences: 0". Caveat that remains, counted and not modelled: the comparer still removes 4 vanilla segments from slot lines,
+"SmartSelect: Trash" in mouse-air fixtures 02, 04, 07 and 10 (the alternate-click table, cs 601-680 with Options, ShiftInUse,
+chest and reforge state; the Rust fake `alt` is unset). Modelling it needs the table port (the 10a caller), not a fixture value,
+so it is not set by hand here. Slot 30/30 is therefore "equal after removing the 4 caller-owned alternate-click segments".
+Page rows: 152 alternate segments removed in total (slot 4 + page rows), as before.
+
+**Tests and build.** `cargo test --release --lib -p trs_input -- item_slot`: 59 passed, 2 ignored. `cargo test --release --lib -p
+trs_input`: 751 passed, 0 failed, 11 ignored. `cargo build --release --workspace`: finished. The three dump tests ran (scratch).
+The compose and page dumps run via `instructions::tests::write_compose_text_dump` and `pages_inventory::tests::write_page_text_dump`.
+
+**Not run:** no hash, no game, no play test, no live client. The probe run was bounded (`timeout 300`), it exited 0; no processes
+left (checked with pgrep). Nothing was read from or written to `~/.local/share/Terraria`, `~/.cache/ref-sandbox-1`, or the user's
+input profiles.
+
+**Open:** (1) the 4 alternate-click segments (fixtures 02, 04, 07, 10): the table port is the 10a caller's job, as E1b said. (2)
+align the building facts of the unit tests of fixtures 02-17 with the dump (cosmetic for the dump, but two sources now). (3) the
+page 24 hover and selected entries (E1b gap) are unchanged.
+
+**Handoff:** E1 slot text is 30/30 with the 4 caller-owned alternate-click segments removed; fixtures 19 and 29 are closed (the
+Transfer line was never a difference). The next text work is the alternate-click table (10a) and the page 24 hover entries.
