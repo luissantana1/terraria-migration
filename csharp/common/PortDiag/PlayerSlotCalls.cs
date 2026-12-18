@@ -320,7 +320,8 @@ internal static unsafe partial class PlayerBridge
 				// power's kind. The powers' own network sync stays managed (nothing is sent in netMode 0).
 				{
 					int powerId = c.Ints[2], value = c.Ints[3];
-					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || Main.netMode != 0) return false;
+					// Plan 72 10b: the linked host's local scope (LinkedLocal) counts as netMode 0 for the local player.
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || (Main.netMode != 0 && !LinkedLocal.Active)) return false;
 					if (powerId < 0 || powerId > ushort.MaxValue) return false;
 					Terraria.GameContent.Creative.ICreativePower power;
 					if (!Terraria.GameContent.Creative.CreativePowerManager.Instance.TryGetPower((ushort)powerId, out power)) return false;

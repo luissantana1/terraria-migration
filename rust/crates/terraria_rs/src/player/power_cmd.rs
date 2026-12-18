@@ -140,6 +140,8 @@ pub struct PowerFacts {
     pub net_mode: i32,
     /// This entry's player is the local player.
     pub local: bool,
+    /// The linked host's local scope (`PLAYER_WORLD_LINKED_LOCAL`, plan 72 10b): the netMode 2 host acts as the local player.
+    pub linked_local: bool,
 }
 
 /// The verdict, in this order.
@@ -171,7 +173,7 @@ pub fn power_verdict(f: &PowerFacts) -> PowerVerdict {
     if !value_ok(kind, f.value) {
         return PowerVerdict::Malformed;
     }
-    if f.net_mode != 0 {
+    if f.net_mode != 0 && !f.linked_local {
         return PowerVerdict::Multiplayer;
     }
     if !f.local {
@@ -203,7 +205,7 @@ pub fn start(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerComm
     let id = a.int()?;
     let value = a.int()?;
     let word_raw = a.int()?;
-    let facts = PowerFacts { id, value, word: PowerWord::decode(word_raw), net_mode: state.input.net_mode, local: state.record.who_am_i == state.input.my_player };
+    let facts = PowerFacts { id, value, word: PowerWord::decode(word_raw), net_mode: state.input.net_mode, local: state.record.who_am_i == state.input.my_player, linked_local: state.input.has(PLAYER_WORLD_LINKED_LOCAL) };
     match power_verdict(&facts) {
         PowerVerdict::Set => {
             let c = power_call(id, value)?;
@@ -237,7 +239,18 @@ mod power_tests {
     use super::*;
 
     fn ok() -> PowerFacts {
-        PowerFacts { id: POWER_GODMODE, value: 1, word: Some(PowerWord { window_open: true, click: true, permitted: true, journey: true }), net_mode: 0, local: true }
+        PowerFacts { id: POWER_GODMODE, value: 1, word: Some(PowerWord { window_open: true, click: true, permitted: true, journey: true }), net_mode: 0, local: true, linked_local: false }
+    }
+
+    #[test]
+    fn the_linked_local_scope_admits_netmode_2_and_real_multiplayer_still_declines() {
+        // Plan 72 10b: the linked host (netMode 2 with the local scope bit) sets powers as the local player.
+        assert_eq!(power_verdict(&PowerFacts { net_mode: 2, linked_local: true, ..ok() }), PowerVerdict::Set);
+        assert_eq!(power_verdict(&PowerFacts { net_mode: 2, linked_local: true, local: false, ..ok() }), PowerVerdict::NotLocal);
+        assert_eq!(power_verdict(&PowerFacts { id: 99, net_mode: 2, linked_local: true, ..ok() }), PowerVerdict::Malformed, "malformed still first");
+        // Real multiplayer (no scope bit) still declines.
+        assert_eq!(power_verdict(&PowerFacts { net_mode: 2, ..ok() }), PowerVerdict::Multiplayer);
+        assert_eq!(power_verdict(&PowerFacts { net_mode: 1, ..ok() }), PowerVerdict::Multiplayer);
     }
 
     fn with(f: PowerFacts, change: impl Fn(&mut PowerWord)) -> PowerFacts {
