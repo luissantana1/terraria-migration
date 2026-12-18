@@ -5,6 +5,19 @@ PLAN FIRST, THEN STOP. Nothing in this plan is built until the user answers the 
 The two surveys behind it (Haiku, read-only, 2026-12-18) are summarised here; their file:line cites are repeated in the
 tables. Cites in older plans are partly stale (section 9): every sub-step starts with a re-grep of its own cites.
 
+## Answered by the user 2026-12-18
+
+- **Q1 tick driver:** (a), a headless managed host process driven over a local transport with the existing snapshot and
+  command layouts, proven by the 10a.0 spike.
+- **Q2 FNA scope:** client only. FNA leaves with the C# client in 10a (no extra work: the Rust client never used FNA).
+  The headless host keeps FNA and its XNA math types until the host itself goes away (10b/15b); no rewriter edits for it.
+  **Sub-step 10a.13 is dropped.** 10a.14 keeps the FNA references the host build needs.
+- **Q13 RNG:** keep vanilla's single `Main.rand` order wherever it can be reproduced; per-phase streams only as a named
+  difference, decided by the user at 10b-2.
+- **Still open:** Q3-Q12, Q14, Q15 (asked one by one). Proposed to the user, not yet answered: every 10b sub-step that
+  moves a phase out of the managed host keeps the plan 64 gameplay recorder (`GAMEPLAY_TRACE`) working on the port side,
+  so the comparison with vanilla never goes blind.
+
 Rows from `PLATFORM_ARCHITECTURE.md` 573-574:
 
 | Step | Depends on | Done when |
@@ -100,7 +113,7 @@ The sub-steps below assume (a). If the user picks (c) the order becomes 10b-1 ..
 | 10a.10 Audio wiring | `ClientAudio` default on; effect queue; music decide per tick; ambience; focus; SDL stream (`--features audio` on); soak harness | 10a.1, 10a.4 | M | the headless audio harness passes; listening and soak are the user's |
 | 10a.11 Input wiring and `TRS_INPUT` switch-over | the per-frame order (item 10), `apply_controls_outs`, profiles, gamepad, text input, `save_settings` sites | 10a.2, 10a.6 | M | scratch scripted session runs through the layer; default only after the user's PLAYTEST_9 B, C |
 | 10a.12 Save, load, settings | `.plr`/`.wld` read natively (writer decision Q5), player/world lists, `config.json`/`Preferences` | 10a.8, 10a.11 | L (writer excluded) | a scratch scenario loads and saves through the chosen path |
-| 10a.13 Sim host without FNA (Q2) | remove `Microsoft.Xna` from `server/`/`host/` sim code or replace the math types (rewriter only), remove the FNA references (`host/Terraria.csproj:225`, `server/TerrariaServer.csproj:213`) | 10a.1 (can run beside 10a.2-9) | L | `tools/build-server.sh` and `build-host.sh` 0 errors without `work/FNA.dll`; plan 64 census equal |
+| ~~10a.13 Sim host without FNA (Q2)~~ DROPPED (Q2: client only) | remove `Microsoft.Xna` from `server/`/`host/` sim code or replace the math types (rewriter only), remove the FNA references (`host/Terraria.csproj:225`, `server/TerrariaServer.csproj:213`) | 10a.1 (can run beside 10a.2-9) | L | `tools/build-server.sh` and `build-host.sh` 0 errors without `work/FNA.dll`; plan 64 census equal |
 | 10a.14 Remove the C# client and retarget tooling | delete the FNA client parts (`Main` draw/update/UI, `csharp/client/`), retarget `run-*-playtest-auto.sh`, `run-playtest.sh`; vanilla reference kept (Q6); refresh `runtime/libterraria_rs.so` | all | L | no FNA in the client build; the user's play of PLAYTEST_8/9 scenarios on the native client |
 
 Dependency sketch: 10a.0 -> 10a.1 -> {10a.2, 10a.3, 10a.10 (with 10a.4)}; 10a.2 -> {10a.5, 10a.6}; 10a.6 -> {10a.7, 10a.11};
