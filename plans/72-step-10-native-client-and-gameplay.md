@@ -2504,3 +2504,16 @@ Also: `tools/gen-sound-effects.py` was rerun after the `PlayerSlotCalls.cs` line
   beyond the 4 in vanilla order set an overflow flag, and the crafting window counts only the sent chests (a stated difference, to
   be decided: raise the bound, or request the block only while crafting is open, which needs a new input bit and the user's OK).
 - Nothing reads the block before the crafting panel is built (10a.7), so the item can wait without losing work.
+
+**Checks and hashes (items 1-3 and the blocked item 4; SNAP_VERSION 60, no bump).**
+- Unlinked baseline (the recipe in "Linked local scope"; slot 4, Kingdom_of_Hoodlums, 1500 ticks, `[run-config]` all unset):
+  oracle file and the GAMEPLAY_TRACE file byte-identical (`cmp`) to the pre-item baseline (`base-oracle.txt`, `base-trace.jsonl` from
+  the 14:27 run of today), world check `36be1e8e59558b175afd4db6303424b8`. That run used `TerrariaServer.exe` `c07848e1804dc97a2ce9e0cad669f319`
+  (before the comment-only rebuild of e65fb74; the comment does not change behaviour).
+- Final artifacts: `build-server/TerrariaServer.exe` `9cc5caa0b874d0ff6fe8523a31fbef38`; `libterraria_rs.so` (release)
+  `593c88260ed415ccb1514778fa922465`; `examples/host_loop` `1d8a203a6a65d687de84857927333cfe`; `examples/host_feed`
+  `4d946dd3f7c68abb4d5cb15e8a24e168`.
+- Linked live run (slot 3, 130 ticks, after items 1 and 2): side block and banner block in 130 of 130 ticks each, lock-step 129 of 129.
+- Tests: `terraria_rs` lib 1993 passed; `trs_client` lib 294 passed; `trs_ui` `banner_tables` 2 passed; `tools/gen-sound-effects.py --check` matches.
+- `cargo build --release --workspace` clean; `tools/build-server.sh` csc 0 errors (warnings 710, as before).
+- Not run: a live kind 25 claim (no world with banners), the vanilla recorder compare of the banner window, the crafting window.
