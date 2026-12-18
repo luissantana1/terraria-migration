@@ -2445,3 +2445,26 @@ Live (slot 3, linked, `runtime-slots/slot3`, 130 ticks, script `banner-linked-sl
 130 of 130 ticks, banner block in 130 of 130 ticks, lock-step 129 of 129 steps. The sandbox world has no banners, so every
 banner value was 0 in the live run (the value checks are the unit tests). `host_loop` prints the block counts and the
 last banner totals (new in this item).
+
+**Item 2: kind 25 CLAIM_BANNER (DONE, compile and unit level; not driven live).** Local command kind 25
+(`PLAYER_LOCAL_CMD_CLAIM_BANNER`), entry 919 (`PLAYER_ENTRY_CLAIM_BANNER`, unit 57, inside 912..927: `PLAYER_ENTRY_SLOTS` stays 928),
+CALL 866 op 25 (`SLOT_FX_CLAIM_BANNER`, the next free op after 24).
+- Record `ints`: `[0]` banner (0..=292), `[1]` amount (1..=65535), `[2]` facts word (`ClaimWord`: bit 0 `clear_new`; bits 1..=30
+  reserved; negative is malformed). No input bit.
+- Yield: CALL 866 op 25, `ints` `[866, 25, banner, amount, clear_new]`.
+- Verdicts in order: `Malformed` (word, banner, amount), `Multiplayer` (netMode != 0 without `PLAYER_WORLD_LINKED_LOCAL`; declines until
+  step 13, decision 113), `NotLocal`, `Claim`. Module `terraria_rs/src/player/claim_banner_cmd.rs` (kind 24's shape).
+- C# executor: `SlotCall.ClaimBanner` in `csharp/common/PortDiag/PlayerSlotCalls.cs`. It does `HandleBannerClaimRequest` and the granted
+  branch of `HandleBannerClaimResponse` on the managed statics: amount below 1 is 1 (the Rust side never sends 0), the granted number is
+  `min(amount, claimableBanners[banner])`, the count drops, a count of 0 clears `newBanner` (`BannerSystem.ClearNewBanner`), the item goes
+  to the mouse cursor (inventory open, alive, stack fits) or is spawned. The fake cursor add and remove are left out (they cancel).
+  `clear_new` also clears the highlight (decision: the host clears it from a command). Declines in real multiplayer (kind 25 is a vanilla
+  difference until step 13). The linked scope counts as netMode 0.
+- Client: `senders::claim_banner_record(banner, amount, clear_new)` and `click_router::route_banner_claim` (queues the record only for an
+  amount of 1 or more). Nothing calls the router yet: the banner window is not built (10a.7).
+- Older entries: the unwired guard moved from 919 to 920 in the earlier kinds' tests (14 assertions, messages included). No behaviour change.
+- Not run: a live claim. The sandbox world has no banners, so there is nothing to grant; the claim path is covered by the Rust verdict tests
+  and the C# build only (0 errors). A live claim needs a world with `claimableBanners` above 0 (a test fixture, owed).
+Checks: `tools/build-server.sh` csc 0 errors (after the executor, twice); `cargo build --release --workspace` clean (49 s);
+`cargo test --release --lib -p terraria_rs` 1993 passed (8 new in `claim_banner_cmd`); `cargo test --release --lib -p trs_client` 294
+passed; the two examples built; linked live run (slot 3, 130 ticks) still clean: block sizes 130 of 130 each, lock-step 129 of 129.

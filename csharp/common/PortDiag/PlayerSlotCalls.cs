@@ -83,6 +83,10 @@ internal static class SlotCall
 	// kind 24 (entry 918, plan 72 10a.6, user approval 2026-12-18): the hotbar click after the native checks. i2 the hotbar slot (0..9), i3 reserved.
 	// The executor sets Main.player[myPlayer].changeItem = slot (pristine Main.cs 44531-44538; Player.cs 25279 consumes it). Number 24.
 	internal const int HotbarSelect = 24;
+	// kind 25 (entry 919, plan 72 10a.6, user decisions 2026-12-18): the banner claim after the native checks. i2 the banner (0..292), i3 the
+	// amount (1..65535), i4 clear_new (0 or 1). The executor is vanilla's HandleBannerClaimRequest and HandleBannerClaimResponse (granted),
+	// with the fake cursor add and remove left out (they cancel). Number 25.
+	internal const int ClaimBanner = 25;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -440,6 +444,31 @@ internal static unsafe partial class PlayerBridge
 					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || (Main.netMode != 0 && !LinkedLocal.Active)) return false;
 					if (slot < 0 || slot > 9 || p.hbLocked) return false;
 					p.changeItem = slot;
+					return true;
+				}
+			case SlotCall.ClaimBanner:
+				// kind 25 (plan 72 10a.6): BannerClaimingUI's claim. VANILLA DIFFERENCE until step 13 (decision 113): kind 25 declines in
+				// multiplayer. The linked host's local scope (LinkedLocal) counts as netMode 0. The grant follows BannerSystem.HandleBannerClaimRequest:
+				// the amount below 1 is 1, the granted number is min(amount, claimableBanners[banner]), the count drops by it, a count of 0
+				// clears newBanner; the item goes to the mouse cursor when the inventory is open and the player is alive and the stack fits,
+				// else it is spawned (HandleBannerClaimResponse). clear_new also clears the highlight (the host's ClearNewBanner).
+				{
+					int banner = c.Ints[2], amount = c.Ints[3], clear = c.Ints[4];
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || (Main.netMode != 0 && !LinkedLocal.Active)) return false;
+					if (banner < 0 || banner >= Terraria.GameContent.BannerSystem.MaxBannerTypes || amount < 1 || amount > 65535) return false;
+					ushort[] claimable = Terraria.GameContent.BannerSystem.GetClaimableBannerCounts();
+					int granted = Math.Min(amount, (int)claimable[banner]);
+					if (granted > 0)
+					{
+						claimable[banner] = (ushort)(claimable[banner] - granted);
+						int item = Terraria.GameContent.BannerSystem.BannerToItem(banner);
+						int left = granted;
+						if ((!Main.playerInventory || p.dead || !Main.mouseItem.TryAddStack(item, ref left)) && left > 0)
+						{
+							p.QuickSpawnItem(p.GetItemSource_InventoryOverflow(), item, left);
+						}
+					}
+					if ((granted > 0 && claimable[banner] == 0) || clear != 0) Terraria.GameContent.BannerSystem.ClearNewBanner(banner);
 					return true;
 				}
 			case SlotCall.DresserApply:

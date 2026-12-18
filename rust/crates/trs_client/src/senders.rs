@@ -21,6 +21,7 @@ use terraria_rs::player::respawn_skip_cmd::SkipWord;
 use terraria_rs::player::sacrifice_cmd::SacrificeWord;
 use terraria_rs::player::clear_new_cmd::ClearWord;
 use terraria_rs::player::hotbar_cmd::HotbarWord;
+use terraria_rs::player::claim_banner_cmd::ClaimWord;
 use terraria_rs::player::craft_cmd::CraftWord;
 use terraria_rs::player::reforge_cmd::{price_words, ReforgeWord};
 use terraria_rs::player::{
@@ -28,7 +29,7 @@ use terraria_rs::player::{
     PLAYER_LOCAL_CMD_HAIR_BUY, PLAYER_LOCAL_CMD_HAIR_CHANGE, PLAYER_LOCAL_CMD_INV_SORT, PLAYER_LOCAL_CMD_NPC_TALK,
     PLAYER_LOCAL_CMD_PYLON_TELEPORT, PLAYER_LOCAL_CMD_RESPAWN_SKIP, PLAYER_LOCAL_CMD_SACRIFICE, PLAYER_LOCAL_CMD_SET_POWER,
     PLAYER_LOCAL_CMD_REFORGE, PLAYER_LOCAL_CMD_SHOP_BUY, PLAYER_LOCAL_COMMAND_SLOTS, PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY,
-    PLAYER_LOCAL_CMD_HOTBAR_SELECT,
+    PLAYER_LOCAL_CMD_HOTBAR_SELECT, PLAYER_LOCAL_CMD_CLAIM_BANNER,
 };
 use trs_ui::chat::Rgba;
 use trs_ui::crafting::CraftingPanelOut;
@@ -134,6 +135,13 @@ pub fn clear_new_record(context: i32, slot: i32, pending: bool) -> PlayerLocalCo
 /// `hbLocked`). The router sends it only for a click the hotbar layer accepted (vanilla's `!hbLocked` and `!blockMouse` gate).
 pub fn hotbar_select_record(slot: i32, locked: bool) -> PlayerLocalCommand {
     record(PLAYER_LOCAL_CMD_HOTBAR_SELECT, [slot, 0, HotbarWord { locked }.encode()])
+}
+
+/// The kind 25 record (`CLAIM_BANNER`, plan 72 10a.6, user decisions 2026-12-18): the claim of `amount` (1..=65535) of banner `banner`
+/// (0..=292) from BannerClaimingUI's click. `ints` are the banner, the amount and the facts word (`ClaimWord`: bit 0 `clear_new`, the
+/// host clears the banner's newBanner highlight).
+pub fn claim_banner_record(banner: i32, amount: i32, clear_new: bool) -> PlayerLocalCommand {
+    record(PLAYER_LOCAL_CMD_CLAIM_BANNER, [banner, amount, ClaimWord { clear_new }.encode()])
 }
 
 /// The kind 8 record (`CHEST_BUTTON`) for the chest panel's clicked button, if it is one of the five native buttons.
@@ -559,6 +567,14 @@ mod tests_clear_new {
 #[cfg(test)]
 mod tests_hotbar {
     use super::*;
+
+    #[test]
+    fn kind_25_record_is_banner_amount_and_the_clear_word() {
+        let r = claim_banner_record(292, 3, true);
+        assert_eq!(({ r.kind }, { r.ints }), (PLAYER_LOCAL_CMD_CLAIM_BANNER, [292, 3, 1]));
+        assert_eq!(ClaimWord::decode(r.ints[2]), Some(ClaimWord { clear_new: true }), "round trip");
+        assert_eq!({ claim_banner_record(0, 1, false).ints }, [0, 1, 0]);
+    }
 
     #[test]
     fn kind_24_record_is_slot_zero_and_the_locked_word() {

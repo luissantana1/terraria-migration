@@ -207,7 +207,7 @@ mod clear_new_tests {
         assert!(admits(PLAYER_ENTRY_CLEAR_NEW_AND_SHINY));
         assert!(player_admitted(PLAYER_ENTRY_CLEAR_NEW_AND_SHINY), "917 is wired (kind 23, unit 57)");
         assert!(player_admitted(PLAYER_ENTRY_SACRIFICE), "916 stays the sacrifice");
-        assert!(!player_admitted(PLAYER_ENTRY_HOTBAR_SELECT + 1), "919 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_CLAIM_BANNER + 1), "920 is not wired");
         assert_eq!(PLAYER_ENTRY_CLEAR_NEW_AND_SHINY >> 4, PLAYER_UNIT_DRESSER, "917 is inside unit 57");
         assert_eq!(player_item_rows(PLAYER_ENTRY_CLEAR_NEW_AND_SHINY), 0, "the clear is a managed write (op 23), no item rows");
         assert_eq!(PLAYER_ENTRY_SLOTS, 928, "not raised");
