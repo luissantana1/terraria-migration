@@ -1097,3 +1097,87 @@ frame) is therefore unchecked for the loading state.
 - The vanilla draw of the splash against the port (no recorder scene exists for the splash; a visual check is the user's).
 - Whether the runtime-path texture requests (98 sites) all resolve (only checked when the data reaches them).
 - The four extra sprite fonts: their glyph metrics are not compared with vanilla (nothing draws them yet).
+
+## 10a.4 status
+
+**Result: STOPPED before any code, on the transport decision (not built).** No Rust or C# file changed; the workspace
+builds clean (`cargo build --release --offline --workspace`, 0 errors; the warnings are the existing unused imports) and
+`cargo test --release --offline -p trs_client --lib` passes (193). No real-host run: the live world path does not exist yet,
+so there was nothing to run on a slot copy. No snapshot change, no new client-kept value, no input bit, no command kind.
+
+**Data flow today (measured in the code)**
+- The world view is fed only from a file: `TRS_WORLD=path.wld` (`rust/crates/trs_client/src/main.rs` 139-160) loads
+  `trs_world::wld::load` into `WorldView` (`world_view.rs`). `TRS_LIGHTING=0` and `TRS_TIME` act on that view.
+- The host link (10a.0/10a.1, `host_link.rs`, `frame.rs` `SimLink`) carries the snapshot dump only: entity rows, player,
+  projectile, UI and world scalars. The v59 `WorldSnap` (`terraria_rs/src/sim/snapshot.rs` 2193) has no tile grid, no
+  liquids and no walls. It carries `sandstorm` (2252) and `town_npcs` (362) among the SceneMetrics inputs.
+- The entity stand-ins (`entities.rs`, `TRS_ENTITIES`), NPCs, projectiles, players, dust and gore read the snapshot
+  rows; `native_world.rs` reads the tile grid through `load_collision_grid(&World)`, i.e. the file world.
+- The live tile grid lives in the managed host, not in the client:
+  - the native grid is `terraria_rs::tile_grid` (16-byte `TileRecord`), filled by the rewritten managed `Tile` setters
+    only when `TILE_GRID_LIVE=1` (`csharp/common/PortDiag/PortDiagEnv.cs` 14, `csharp/WIRING.md` 452); by default the
+    managed `Tile` storage is authoritative and the native grid is a shadow;
+  - the host is a separate process (mono), so the client cannot read its memory.
+- The transport is lock-step (`csharp/common/PortDiag/HostTransport.cs`): one down-frame per tick (8-byte tick plus dump),
+  one up-frame per tick. `ReadUp` (256-272) rejects any up-frame whose length is not `UpPayloadBytes` (80) with
+  `ExitProtocol`. There is no tile message in either direction.
+- `SceneMetrics` needs more than the snapshot: `MainUpdateInputs` and `SceneWorld` (`trs_world/src/scene_metrics.rs`
+  211-229, 874-886) and the `TileView` trait (173) that scans `Main.tile`. So the metrics also need the live tile grid.
+  Of the item 13 inputs, the snapshot carries `sandstorm` and `town_npcs`; `dungeon_y`, `remix_world`, `infected_seed`,
+  `dual_dungeons_seed`, `drunk_world`, slime rain, `happyFunTorchTime`, `detectCreature`, `windSpeedTarget` and the seed
+  flags are not in it (grep of `sim/snapshot.rs`, 2026-12-18).
+
+**Route options for the live tile grid (decision needed; not chosen here)**
+- **A. Tile request frames on the up-direction socket (recommended).** `ReadUp` accepts a frame of a length other than 80
+  as a request (a kind byte, then x, y, w, h); the host answers from managed `Main.tile` during the wait, before the tick,
+  with w*h `TileRecord`s (16 bytes each, the layout that exists in `terraria_rs::tile_grid`); the client asks for the
+  visible rectangle each frame (about 100 x 60 tiles, about 96 KB, over localhost) and keeps a chunk cache. Answers match
+  the tick the snapshot came from. Costs: a round trip inside the lock-step frame, and a new frame type (a wire-format
+  change: the full gate set per CLAUDE.md, and the user's OK on the layout). The host change is in `csharp/common` only
+  (`tools/build-server.sh` for the 0-error check).
+- **B. Full grid at connect, then a dirty list per tick.** Needs dirty tracking in the managed `Tile` setters (rewriter
+  edits to `server/` only) and a bigger first transfer (a 4200 x 1200 world is about 80 MB of records). More work than A.
+- **C. The host writes a `.wld` copy periodically.** No protocol change, but the data is stale between writes and it adds
+  disk I/O; not a live feed.
+- **D. Shared memory on the native grid.** Not recommended: the grid is in the host's process, and this is outside the
+  transport's design.
+
+**Plan 69 layer switches default-on: deferred.** The switches (`TRS_PAINT`, `TRS_ENTITIES`, `TRS_DUST`, `TRS_NPCS`,
+`TRS_PLAYERS`, `TRS_PROJ`, `TRS_BG`, `TRS_ENTITY_LIGHTS`, `TRS_FILTERS`, `TRS_LIGHT_GPU`) only mean something once the feed is
+live. Turning them on now would switch the file-world path and the fixture stand-ins (`entities::source`) on by default,
+which is the wrong source. Doing it with the feed is the plan.
+
+**Shader coverage (the three FXB effects; the port has no FXB reader, the GLSL is generated from the disassembly)**
+Sources: `tools/pixel-shader-passes-status.json` (64 passes), `tools/tile-shader-status.json` (45), `tools/screen-shader-passes-status.json` (27),
+the generated tables `trs_present/src/dye_program.rs` (40), `misc_program.rs` (16), `screen_program.rs` (23), and
+`trs_render_vk/shaders/` (`dye/p00-p39`, `misc/m00-m15`, `tile/p00-p43`, `screen/s03-s26` less `s09`, `horizon_clouds.frag`).
+
+| Effect | Vanilla passes | Port | Covered | Gaps and checks |
+|---|---|---|---|---|
+| PixelShader.xnb | 64 (0-63) | dye 40 + misc 16 generated; horizon_clouds.frag | 56 of 64 by name | 8 not in the generated tables: 0 `Default` (vanilla uses `Passes[0]` at about 30 draw sites: the port's sprite path must equal `Default`, check the body); 1 `ColorOnly` is in a generated table; 6 `ArmorSilverTrim`, 19 and 21 `ArmorPlaid`, 20 `ArmorDev`, 23 `ArmorBasicColor`, 45 `ArmorForceField`: no literal registration in pristine (the keys may be built by a computed name; check which of them are bound, the plan 69 count was 40 dye passes); 54 `FinalFractal`: its pair `FinalFractalVertex` (55) is in the misc table, the fragment body of 54 is not checked. |
+| TileShader.xnb | 45 (0-44) | tile/p00-p43 | all bound passes (0-43) | pass 44 unbound in vanilla (not needed). The tree-top and cage-top family (`T`, plan 69 7g2 table) was BLOCKED at 7g2: re-check its status before claiming full coverage. |
+| ScreenShader.xnb | 27 (0-26) | screen/s03-s26 less s09 (23) | all 23 bound passes (3-8, 10-26) | 4 unbound in pristine (0 `Default`, 1 `OverlayGlow`, 2 `FilterColor`, 9 `MonoFix`): not reached, recorded (plan 69 s1). |
+
+Verdict for the user's question: the 23 ScreenShader passes and the 44 bound TileShader passes have GLSL and device checks;
+PixelShader has the dye and misc passes (56 of 64), and the 8 names above need a check before "covered" is claimed.
+Pass 0 (`Default`) is the one that matters most, because the C# client's sprite path uses it widely.
+
+**Tests and builds**
+- `cargo build --release --offline --workspace`: clean (0 errors).
+- `cargo test --release --offline -p trs_client --lib`: 193 passed.
+- The world draw against the recorder scenes at matched states: not run (no live world path; the recorder scenes need the
+  feed or a file world, and the file-world scenes are the ones 10a.4 replaces).
+
+**Decisions needed (user)**
+1. Route A, B, C or D for the tile grid. Route A needs the layout: request kind byte, rectangle (x, y, w, h), response of
+   `TileRecord`s; the full gate set (a wire-format change). OK to build A?
+2. SceneMetrics side block (Q12): the values not in the snapshot (listed above) and their layout. Give the layout or ask
+   the coordinator to propose one; this is a second new wire layout (no snapshot bump).
+3. Plan 69 defaults: when to flip them (with the feed, as planned here, or now for the file world).
+4. Shader checks: the 8 PixelShader names, and the tree-top TileShader family status.
+
+**Unknowns**
+- Whether the 5 armour passes (ArmorSilverTrim, ArmorPlaid, ArmorDev, ArmorBasicColor, ArmorForceField) are bound in
+  vanilla through a computed key.
+- The fragment body of PixelShader pass 54 (`FinalFractal`).
+- Live tile-request latency in lock-step (not measured; no route built).
