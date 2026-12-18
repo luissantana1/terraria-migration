@@ -9,8 +9,9 @@
 //!
 //! `TRS_CONTENT`: the loading state runs by default. `TRS_CONTENT=0` (or `off`) turns it off, and the client goes straight to
 //! the frame, as before. Any other value is the install path (`trs_assets`).
-//! `TRS_SPLASH=quick` uses vanilla's quick splash timings (`quickSplash`, pristine 53603-53734). `TRS_SPLASH_SET=n` picks the
-//! splash set `Splash_n_0..2` (vanilla picks at random from 1 to 10; the port picks 1 unless set).
+//! `TRS_SPLASH=quick` uses vanilla's quick splash timings (`quickSplash`, pristine 53603-53734). The splash set `Splash_n_0..2`
+//! is picked at random from 1 to 10 as vanilla does (`AssetInitializer.LoadSplashAssets` 81-92: `new UnifiedRandom().Next(1, 11)`,
+//! a fresh generator of its own, not `Main.rand`). `TRS_SPLASH_SET=n` (1-10) forces one set.
 
 use std::time::{Duration, Instant};
 
@@ -123,6 +124,21 @@ pub struct Loader {
     step_times: Vec<(Step, Duration)>,
 }
 
+/// The splash set for this run: `TRS_SPLASH_SET` when it holds a number from 1 to 10, else vanilla's random pick
+/// (`Next(1, 11)` on a fresh generator seeded by `seed`). A value outside 1-10 is ignored, as before.
+pub fn splash_set(forced: Option<&str>, seed: i32) -> u32 {
+    if let Some(n) = forced.and_then(|v| v.trim().parse::<u32>().ok()).filter(|n| (1..=10).contains(n)) {
+        return n;
+    }
+    trs_world::rng::UnifiedRandom::new(seed).next_range(1, 11) as u32
+}
+
+/// A seed for the splash pick: the clock, as vanilla's `UnifiedRandom()` seeds from `Environment.TickCount`.
+fn seed_now() -> i32 {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    (nanos as u64 ^ (nanos >> 32) as u64) as i32
+}
+
 impl Loader {
     /// The loading state from the environment, or `None` when `TRS_CONTENT=0` (or `off`) turns it off.
     pub fn from_env(content: &Content) -> Option<Loader> {
@@ -131,7 +147,8 @@ impl Loader {
             return None;
         }
         let quick = std::env::var("TRS_SPLASH").is_ok_and(|v| v == "quick");
-        let set = std::env::var("TRS_SPLASH_SET").ok().and_then(|v| v.parse::<u32>().ok()).filter(|n| (1..=10).contains(n)).unwrap_or(1);
+        let forced = std::env::var("TRS_SPLASH_SET").ok();
+        let set = splash_set(forced.as_deref(), seed_now());
         Some(Loader::new(content.installed(), if quick { QUICK } else { NORMAL }, set))
     }
 
@@ -378,6 +395,23 @@ mod tests {
         assert!(loader.finished());
         assert!(!loader.active());
         assert!(loader.report.lines[0].contains("no install"));
+    }
+
+    #[test]
+    fn splash_set_is_random_one_to_ten_unless_forced() {
+        let mut seen = std::collections::BTreeSet::new();
+        for seed in 0..2000 {
+            let set = splash_set(None, seed);
+            assert!((1..=10).contains(&set), "set {set} out of 1-10");
+            seen.insert(set);
+        }
+        assert_eq!(seen.len(), 10, "every set 1-10 is picked over 2000 seeds");
+        assert_eq!(splash_set(Some("7"), 1), 7);
+        assert_eq!(splash_set(Some(" 3 "), 1), 3);
+        // Out-of-range or unparsable values fall back to the random pick.
+        assert!((1..=10).contains(&splash_set(Some("11"), 5)));
+        assert!((1..=10).contains(&splash_set(Some("x"), 5)));
+        assert_eq!(splash_set(Some("11"), 5), splash_set(None, 5));
     }
 
     #[test]

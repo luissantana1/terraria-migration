@@ -14,7 +14,7 @@
 //!                               `trs-extract-assets`, then the usual Steam paths). Also: the content loading state runs by
 //!                               default (vanilla's LoadContent order, the splash each frame; plan 72, 10a.3); `TRS_CONTENT=0`
 //!                               turns it off
-//! - `TRS_SPLASH=quick`          vanilla's quick splash timings; `TRS_SPLASH_SET=n` the splash set 1-10 (default 1)
+//! - `TRS_SPLASH=quick`          vanilla's quick splash timings; `TRS_SPLASH_SET=n` forces the splash set 1-10 (default: random 1-10, as vanilla)
 //! - `TRS_LOAD=tiles,walls`      stream these `Images/` sheet groups (or file-name prefixes) and show them
 //! - `TRS_EXIT_WHEN_LOADED=s`    quit s seconds after everything requested is loaded
 //! - `TRS_WORLD=path.wld`        draw this world (read-only); arrow keys pan, `=` / `-` or the wheel zoom (1-2×)

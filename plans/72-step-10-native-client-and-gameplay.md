@@ -39,6 +39,12 @@ tables. Cites in older plans are partly stale (section 9): every sub-step starts
   (c) Quick craft and reforge counters (decision 2): left unmeasured. 10b-11 is sized from the C# source instead (section 5b:
   quick craft entries and the shared craft chain, reforge click; C# 1,049, Rust est. 2,900).
 
+- **10a.3 answers (2026-12-18, Part 1 of the 10a.3/10a.4 batch):** the splash default keeps vanilla's full timing
+  (`TRS_SPLASH=quick` stays the test switch); the splash set is picked at random 1-10 as vanilla
+  (`AssetInitializer.LoadSplashAssets` 81-92, a fresh `UnifiedRandom().Next(1, 11)`, not `Main.rand`), and `TRS_SPLASH_SET`
+  still forces one set; textures stay on demand (decision 2 of 10a.3); the text lookups are connected with each screen's
+  wiring sub-step (10a.5 on), so nothing changes for text now.
+
 Rows from `PLATFORM_ARCHITECTURE.md` 573-574:
 
 | Step | Depends on | Done when |
