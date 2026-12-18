@@ -739,7 +739,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 mouse_text: false,
                                 chest,
                                 npc_shop: sec.npc_shop,
-                                crafting_visible: false,
+                                crafting_visible: inv_state.crafting_visible,
                                 pips_use_grid: false,
                                 edit_chest: false,
                                 net_mode: 0,

@@ -7,7 +7,7 @@
 //!   the page icons (`DrawPageIcons`), and the equipment page content of EquipPage 0 (armour, accessories, dyes) and EquipPage 2
 //!   (misc equips and dyes), with the armour's `num20` shift of the extra accessory slots folded into the layout's map push.
 //!
-//! Not done (phase 3 and owed): the title "Inventory" (`Lang.inter[4]`), the hotbar lock icon, the radial dpad, the advisor card, the
+//! Not done (owed): the hotbar lock icon, the radial dpad, the advisor card, the
 //! map icons (`mapEnabled`, plan 70 8f is not drawn here), EquipPage 1 (the housing draw `DrawNPCHousesInUI`), the EquipPage 2 buff block
 //! (`draw_equip_page_buffs`, needs the bar player), the containers and windows (chest, savings, shop, crafting, reforge, guide slot,
 //! banner claim, creative menu). See [`STEPS`] for the full list with each step's state.
@@ -48,15 +48,28 @@ pub enum StepState {
     Owed(&'static str),
 }
 
+/// The title's position (`new Vector2(40f, 0f) + vector`, with `vector` (0, 0) at the screen origin).
+pub const TITLE_POS: [f32; 2] = [40.0, 0.0];
+
+/// `Lang.inter[4]` (the title); empty when the table has no entry 4.
+pub fn title_text(inter: &[String]) -> &str {
+    inter.get(4).map(|s| s.as_str()).unwrap_or("")
+}
+
+/// The title's colour: `mouseTextColor` on the three channels and the alpha (Main.cs 41904).
+pub fn title_color(mouse_text: u8) -> [u8; 4] {
+    [mouse_text, mouse_text, mouse_text, mouse_text]
+}
+
 /// The steps of the open path, in vanilla's order (`DrawInventory` line numbers in the names).
 pub const STEPS: [(&str, StepState); 23] = [
     ("PvP and team icons (DrawPVPIcons, 41890)", StepState::Drawn),
     ("bestiary button (DrawBestiaryIcon, 41900)", StepState::Drawn),
     ("emote bubbles button (DrawEmoteBubblesButton, 41901)", StepState::Drawn),
     ("trash slot (DrawTrashItemSlot, context 6, 41902)", StepState::Drawn),
-    ("title \"Inventory\" (Lang.inter[4], 41904)", StepState::Owed("phase 3: the title is one MouseText string, not a trs_ui draw yet")),
+    ("title \"Inventory\" (Lang.inter[4], 41904)", StepState::Drawn),
     ("inventory grid, slots 0-49 (41917-41926)", StepState::Drawn),
-    ("hotbar lock icon (DrawHotbarLockIcon, 41933)", StepState::Owed("needs the hotbar lock gate in the frame")),
+    ("hotbar lock icon (DrawHotbarLockIcon, 41933)", StepState::Owed("pushSideToolsUp needs GetBuilderAccsCountToShow (the builder gates, inworld 3219) in the frame; the icon draw is trs_ui draw_hotbar_lock_icon")),
     ("radial dpad (ItemSlot.DrawRadialDpad, 41935)", StepState::Owed("no trs_ui draw yet")),
     ("achievement advisor card (41938-41942)", StepState::Owed("advisor card inputs (plan 72 item 3 of 10a.5)")),
     ("map icons (mapEnabled, 41944-42033)", StepState::Owed("the map is plan 70 8f, not drawn on the inventory yet")),
@@ -91,6 +104,9 @@ pub struct InventoryState {
     pub equip_page_selected: i32,
     /// The reforge button's state across frames (`reforgeScale`, `mouseReforge`, `reforgeCooldown`).
     pub reforge: ReforgeState,
+    /// `NewCraftingUI.Visible` (plan 72, 10a.6 item 4; the client-kept value approved 2026-12-18): false until the crafting window can open
+    /// (input, 10a.11). The gate reads it as `crafting_visible`.
+    pub crafting_visible: bool,
 }
 
 /// The player's facts that the snapshot holds (the local player's row, the owner's UI flags and difficulty).
@@ -385,6 +401,14 @@ pub fn draw_inventory(
     inventory_trash(batch, assets, fonts, text, f, inv_item(&t.trash), [0, 0], chest_or_shop, &mut state.coin)?;
     out.drawn.push(STEPS[3].0);
 
+    // The title (DrawInventory 41904): `Lang.inter[4]` at (40, 0) in MouseText, origin 0, scale 1, colour `mouseTextColor` on all four
+    // channels. The text is the loaded legacy `inter` table, which comes with the container inputs (no title without them).
+    if let Some(c) = cont {
+        let units: Vec<u16> = title_text(&c.lang.inter).encode_utf16().collect();
+        trs_ui::textdraw::draw_string(batch, fonts, trs_ui::textdraw::FontId::MouseText, &units, TITLE_POS, title_color(g.mouse_text_colour), [0.0, 0.0], [1.0, 1.0]).map_err(ui)?;
+        out.drawn.push(STEPS[4].0);
+    }
+
     out.mouse_interface |= grid_box_hit(g.mouse, g.ignore_mouse_interface);
     for j in 0..5 {
         for i in 0..10 {
@@ -658,8 +682,17 @@ mod tests {
     #[test]
     fn drawn_steps_are_the_ones_the_code_draws() {
         let drawn: Vec<&str> = STEPS.iter().filter(|s| s.1 == StepState::Drawn).map(|s| s.0).collect();
-        assert_eq!(drawn.len(), 14);
+        assert_eq!(drawn.len(), 15);
         assert!(STEPS.iter().any(|s| matches!(s.1, StepState::Owed(_))));
+    }
+
+    #[test]
+    fn the_title_is_inter_4_at_forty_zero_in_the_mouse_text_colour() {
+        let inter: Vec<String> = ["a", "b", "c", "d", "Inventory", "f"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(title_text(&inter), "Inventory", "Lang.inter[4]");
+        assert_eq!(title_text(&inter[..4]), "", "no entry 4: no title");
+        assert_eq!(TITLE_POS, [40.0, 0.0]);
+        assert_eq!(title_color(200), [200, 200, 200, 200], "mouseTextColor on all four channels");
     }
 
     #[test]
