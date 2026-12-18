@@ -4,8 +4,8 @@
 //! `Images/UI/DisplaySlots_{n}`, `Images/Player_Hair_{n}`, `Images/MapBG{n}`, the world creation icons) are not here: the bridge
 //! loads them on demand (see `ui_bridge`).
 
-/// The static UI sheets (335 names).
-pub const UI_SHEETS: [&str; 335] = [
+/// The static UI sheets (339 names).
+pub const UI_SHEETS: [&str; 339] = [
     "Images/Black_Tile",
     "Images/Bubble",
     "Images/Chat",
@@ -49,7 +49,6 @@ pub const UI_SHEETS: [&str; 335] = [
     "Images/Extra_79",
     "Images/Extra_8",
     "Images/Extra_9",
-    "Images/fade-out",
     "Images/Flame",
     "Images/HairStyleBack",
     "Images/HealthBar1",
@@ -79,6 +78,8 @@ pub const UI_SHEETS: [&str; 335] = [
     "Images/Inventory_Back9",
     "Images/Inventory_Tick_Off",
     "Images/Inventory_Tick_On",
+    "Images/Item/Boss_Bag",
+    "Images/Item/Boss_Bag_2",
     "Images/Item_1",
     "Images/Item_1071",
     "Images/Item_1543",
@@ -93,8 +94,6 @@ pub const UI_SHEETS: [&str; 335] = [
     "Images/Item_5660",
     "Images/Item_87",
     "Images/Item_91",
-    "Images/Item/Boss_Bag",
-    "Images/Item/Boss_Bag_2",
     "Images/Item_Test",
     "Images/Lock_0",
     "Images/Lock_1",
@@ -107,10 +106,10 @@ pub const UI_SHEETS: [&str; 335] = [
     "Images/MagicPixel",
     "Images/Mana",
     "Images/Map/Arrow",
-    "Images/MapBG1",
-    "Images/MapDeath",
     "Images/Map/Marker",
     "Images/Map/Pings",
+    "Images/MapBG1",
+    "Images/MapDeath",
     "Images/NPC_Head_17",
     "Images/OneDropLogo",
     "Images/Projectile_12",
@@ -159,6 +158,10 @@ pub const UI_SHEETS: [&str; 335] = [
     "Images/UI/Achievement_InnerPanelBottom_Large",
     "Images/UI/Achievement_InnerPanelTop",
     "Images/UI/Achievements",
+    "Images/UI/Banner_Toggle_0",
+    "Images/UI/Banner_Toggle_1",
+    "Images/UI/Banner_Toggle_2",
+    "Images/UI/Banner_Toggle_3",
     "Images/UI/Bestiary",
     "Images/UI/Bestiary/Button_Back",
     "Images/UI/Bestiary/Button_Border",
@@ -270,6 +273,9 @@ pub const UI_SHEETS: [&str; 335] = [
     "Images/UI/InnerPanelBackground",
     "Images/UI/MapPing",
     "Images/UI/OnePixel",
+    "Images/UI/PVP_0",
+    "Images/UI/PVP_1",
+    "Images/UI/PVP_2",
     "Images/UI/PanelBackground",
     "Images/UI/PanelBorder",
     "Images/UI/PlayerBackground",
@@ -294,9 +300,6 @@ pub const UI_SHEETS: [&str; 335] = [
     "Images/UI/PlayerResourceSets/HorizontalBars/MP_Panel_Middle",
     "Images/UI/PlayerResourceSets/HorizontalBars/MP_Panel_Right",
     "Images/UI/PlayerResourceSets/HorizontalBars/Panel_Left",
-    "Images/UI/PVP_0",
-    "Images/UI/PVP_1",
-    "Images/UI/PVP_2",
     "Images/UI/Radial",
     "Images/UI/Reforge_0",
     "Images/UI/Reforge_1",
@@ -340,5 +343,6 @@ pub const UI_SHEETS: [&str; 335] = [
     "Images/UI/WorldGen/Outer_Crimson",
     "Images/UI/WorldGen/Outer_Lower",
     "Images/UI/WorldGen/Outer_Random",
+    "Images/fade-out",
     "Images/x",
 ];

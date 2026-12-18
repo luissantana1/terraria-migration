@@ -590,6 +590,9 @@ pub fn draw_grid(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &Sl
     Ok(())
 }
 
+/// `TextureAssets.BannerToggle[0..4]` (`Images/UI/Banner_Toggle_n`, AssetInitializer.cs 570-573; the array has four entries).
+pub const BANNER_TOGGLE_TEXTURES: [&str; 4] = ["Images/UI/Banner_Toggle_0", "Images/UI/Banner_Toggle_1", "Images/UI/Banner_Toggle_2", "Images/UI/Banner_Toggle_3"];
+
 /// `BannerClaimingUI.DrawGridToggle`'s sprite (BannerClaimingUI.cs 245-302): `Images/UI/Banner_Toggle_n` at its centre, and the
 /// notification icon at `(x, y - 7)` when a claimable banner is new (`Utils.DrawNotificationIcon`, `time_hourly` the hourly clock).
 /// Nothing is drawn when there are no claimable banners (`visible` false). The selected-page indicator
@@ -598,7 +601,7 @@ pub fn draw_toggle(batch: &mut UiBatch, assets: &Assets, t: &ToggleOut, time_hou
     if !t.visible {
         return Ok(());
     }
-    crate::crafting_pips::draw_toggle_sprite(batch, assets, "Images/UI/Banner_Toggle", [t.pos.0, t.pos.1], t.frame)?;
+    crate::crafting_pips::draw_toggle_texture(batch, assets, BANNER_TOGGLE_TEXTURES[t.frame.min(3)], [t.pos.0, t.pos.1])?;
     if t.notification {
         crate::npc_chat_buttons::notification_icon(batch, assets, [t.pos.0 as f32, (t.pos.1 - 7) as f32], time_hourly)?;
     }

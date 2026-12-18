@@ -651,7 +651,12 @@ impl CraftingToggles {
 
 /// Draws one toggle sprite (`Images/UI/Craft_Toggle_n` or `Images/UI/ChestCraft_n`) centred on `pos`, at scale 1, as vanilla.
 pub fn draw_toggle_sprite(batch: &mut UiBatch, assets: &Assets, name: &str, pos: [i32; 2], frame: usize) -> Result<(), SlotDrawError> {
-    let t = assets.get(&format!("{name}_{frame}"));
+    draw_toggle_texture(batch, assets, &format!("{name}_{frame}"), pos)
+}
+
+/// A toggle sprite by its full texture name (the caller's literal names, for the static sheet list), at its centre.
+pub fn draw_toggle_texture(batch: &mut UiBatch, assets: &Assets, full_name: &str, pos: [i32; 2]) -> Result<(), SlotDrawError> {
+    let t = assets.get(full_name);
     let origin = [t.size[0] as f32 / 2.0, t.size[1] as f32 / 2.0];
     batch.draw(t.id, t.size, None, Dst::Pos([pos[0] as f32, pos[1] as f32]), [255; 4], 0.0, origin, [1.0, 1.0], 0, 0.0)?;
     Ok(())
