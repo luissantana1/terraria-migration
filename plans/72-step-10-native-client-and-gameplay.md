@@ -2349,9 +2349,36 @@ source changed (no `gen-sound-effects` rerun).
 hotbar`: 10 passed. `cargo test --release --lib -p trs_client`: 288 passed. `cargo build --release -p trs_client --example host_loop
 --example host_feed`: built. No `tools/rewriter` change.
 
-**Owed.** Kinds 20-23 (emote, set power, sacrifice, clear) still decline at netMode 2 in their Rust verdicts and C# executors: the
-same `LinkedLocal.Active` condition applies to each, one commit per kind with its test. The linked host's live Select path for the
-client's own clicks (not the driver) waits for the input channel (10a.11).
+**Owed.** The linked host's live Select path for the client's own clicks (not the driver) waits for the input channel (10a.11).
+Kinds 20-23 are done (see the next section); their live drives were not run (unit tests and the build only).
+
+## Linked local scope: kinds 20-23 (status)
+
+Build agent (Haiku), 2026-12-18, on the coordinator's go-ahead. Each kind applies under the linked scope with the same condition:
+Rust verdict `Multiplayer` only when `net_mode != 0 && !linked_local` (the bit `PLAYER_WORLD_LINKED_LOCAL` from the input), and the
+C# executor's netMode check becomes `netMode != 0 && !LinkedLocal.Active`. Real multiplayer (no bit) still declines. One commit per kind:
+- 616bd6d kind 20 (emote pick, entry 914, CALL 631): the verdict; the shared `BuffCallEmoteLocalPlayer` executor takes the netMode 0
+  branch under the scope (`NewBubble` and `CheckForNPCsToReactToEmoteBubble`, a living local player) instead of the packet 120.
+  Affects the buff emotes (146-148) under the scope too.
+- e0f0cf7 kind 21 (set power, entry 915, CALL op 21): the verdict and the executor check.
+- cf0728b kind 22 (sacrifice, entry 916, CALL op 22): the verdict and the executor. Under the scope the executor does the
+  `CreativeUI.SacrificeItem` netMode 0 effects in the pristine order without its request packet: `NetManager.SendToServer` asserts
+  `!dedServ` and sends on a null socket on the dedicated host. Vanilla single-player sends the packet to a dummy socket (no effect).
+- a352b91 kind 23 (clear new-and-shiny, entry 917, CALL op 23): the verdict (all contexts, chests included) and the executor check.
+Each Rust verdict has a test `the_linked_local_scope_admits_netmode_2_and_real_multiplayer_still_declines` (emote, power, sacrifice,
+clear). Kinds 21 and 23 need no extra branch: their executors call the setters or the slot directly.
+
+**Checks after the four kinds.** `tools/build-server.sh`: csc 0 errors. `cargo build --release -p terraria_rs`: built.
+`cargo test --release -p terraria_rs --lib`: 1985 passed. `cargo test --release --lib -p trs_client`: 288 passed.
+`cargo build --release -p trs_client --example host_loop --example host_feed --offline`: built. Linked kind 24 live regression
+(slot 3, `hotbar-linked-slot3.sh`, 130 ticks, log `live-linked6.txt`): the same as before (ran at 20 and 60, declined at 40, 80, 100; selection 3 then 7; no crash).
+Unlinked baseline (plan 64 recorder, slot 4, 1500 ticks): the trace and the oracle file are byte-identical to the HEAD baseline (the
+pre-10b tree), world check `36be1e8e59558b175afd4db6303424b8`.
+Hashes: `build-server/TerrariaServer.exe` `4768695e0bd47e3975c99d092575a50d`; `libterraria_rs.so` (release)
+`e7069d41dd8e15eb75a580ad3ff034a9`; `examples/host_loop` `275636da89d071d8b6a9f76807e42359`; `examples/host_feed`
+`ccc1caf023a91242f9715b0769181382`. The earlier hashes (in the status above) were for the state before kinds 20-23.
+Not run: live drives for kinds 20-23 (no driver; unit tests and builds only).
+Correction to the kind 21 commit message: `SendToServerOrLoopback` recycles the packet at netMode 2 (no send), so there is no packet to note.
 
 ## Accepted differences until 10b (dedicated host while linked)
 
@@ -2370,7 +2397,7 @@ single-player (the rows it covers are then removed from this table in that sub-s
 | 6 | Chat and commands (`DoUpdate_HandleChat`) | netMode 2 path (chat goes to the server, no local `ChatManager.Commands`) | netMode 0: `ChatManager.Commands` runs locally | 10b (chat) |
 | 7 | Crafting and achievements (`CraftingRequests.cs` 106, `AchievementsHelper.cs` 202) | netMode 2 request path (decision 75); `Main.Achievements` is null on the host | netMode 0: crafts from the local list; achievements saved | 10b (crafting), 10b (achievements) |
 | 8 | Character save (`.plr`) | not written on death (`KillMeSaveToon` guarded by `LinkedLocal.Active`) nor on the timer; the world save (`saveAndPlay`) is the same | `.plr` written on death, and on the autosave timer (every 10 minutes on netMode 0, Main.cs 20134; every 5 minutes on netMode 1) | 10b (save path) |
-| 9 | Local-only actions (kinds 20-23) | decline at netMode 2 (their verdicts still check netMode) | apply | owed: one commit per kind (see the status above) |
+| 9 | Local-only actions (kinds 20-23) | apply under the scope (2026-12-18, one commit per kind). Differences that remain: kind 20 and the buff emotes (CALL 631) take vanilla's netMode 0 branch (bubble, NPC reaction); kind 22 omits the request packet (vanilla sends it to a dummy socket: no effect); kind 21 setters run directly (SendToServerOrLoopback recycles at netMode 2: no effect) | apply | done (kinds 20-23); the remaining differences are rows 1-8 |
 | 10 | Kind 24 (hotbar click) | applies in the linked scope; declines in real multiplayer (no scope bit) | applies | done (10a.6 driver test above) |
 | 11 | Multiplayer verdicts (kinds 16-22 and the request paths) | decline at netMode 2 as before (decision 113) | apply | step 13 (not 10b) |
 
