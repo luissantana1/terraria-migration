@@ -68,6 +68,9 @@ fn run(ticks: u32, port: u16) -> Result<(), String> {
     let mut tiles_total = 0u64;
     // Plan 72, 10a.6: the side (148 B) and banner (1799 B) blocks per tick, and the last banner block's totals.
     let (mut side_ticks, mut banner_ticks) = (0u32, 0u32);
+    // Plan 72, 10a.6 A2: the nearby chests blocks (sent only when they change), and the last one's container and row counts.
+    let mut nearby_ticks = 0u32;
+    let mut last_nearby: Option<Vec<trs_client::host_link::NearbyChest>> = None;
     let mut last_banners: Option<trs_client::host_link::HostBanners> = None;
     for k in 0..ticks {
         // The request of this tick: the visible rectangle, jumped by a large scroll every 100 ticks (wrapped in the world).
@@ -89,6 +92,7 @@ fn run(ticks: u32, port: u16) -> Result<(), String> {
         let (frame, block) = link.step_with(&input, rect)?;
         if frame.side.is_some() { side_ticks += 1; }
         if let Some(h) = &frame.banners { banner_ticks += 1; last_banners = Some(h.clone()); }
+        if let Some(c) = &frame.nearby { nearby_ticks += 1; last_nearby = Some(c.clone()); }
         step_ms.push(t.elapsed().as_secs_f64() * 1000.0);
         let after = link.tile_stats();
         tile_ms.push(after.sum_ms - before.sum_ms);
@@ -159,6 +163,10 @@ fn run(ticks: u32, port: u16) -> Result<(), String> {
     println!("lock-step: host tick advanced by exactly 1 in {exact} of {steps} steps");
     let tiles = link.tile_stats();
     println!("block sizes: side (148 B) in {side_ticks} of {ticks} ticks; banners (1799 B) in {banner_ticks} of {ticks} ticks");
+    match &last_nearby {
+        Some(c) => println!("nearby blocks: {nearby_ticks} sent (changes only); last: {} containers, {} rows", c.len(), c.iter().map(|x| x.rows.len()).sum::<usize>()),
+        None => println!("nearby blocks: none sent in {ticks} ticks"),
+    }
     if let Some(h) = &last_banners {
         let claim: u64 = h.claimable.iter().map(|&c| c as u64).sum();
         let new_on = h.new_banner.iter().filter(|&&n| n).count();

@@ -2537,3 +2537,37 @@ The client's `read_tick_down` dispatches on the type byte (never the length). An
 **Up-frames (client to host): kept as they are, and why.** The two up-frames are the 20-byte tile request (kind byte 1 at offset 0, already typed) and the 80-byte input frame. They differ in length and the host reads them in a fixed order (tile requests, then exactly one input frame), so a length check plus the tile kind byte tells them apart. The input frame has no free byte at its start (`player` is i32 at 0); its two reserved bytes (14-15) are part of the `PlayerLocalInput` layout the sim reads, so a type byte there would change that layout. Shifting the input to 81 bytes would change the 80-byte layout the plan pins. The user allowed keeping up as is with a reason.
 
 **Checks (A1):** `tools/build-server.sh` csc 0 errors (warnings 710); `cargo build --release --workspace --offline` clean; `cargo test --release --lib -p trs_client host_link` 28 passed (new: the type-byte test, the unprefixed-layout reject, unknown, misplaced and empty types, the truncated side, banner and snapshot); `terraria_rs` `sim::nearby` 5 passed; the two examples built. Live (slot 3, linked, `banner-linked-slot3.sh` as `a1-framing`, port 27113, 130 ticks): lock-step 129 of 129; side block in 130 of 130 ticks; banner block in 130 of 130; tile request 1, served (48 bytes); host stopped by SIGKILL from the link as before.
+
+## 10a.6 A2 nearby chests frame 0x84 (status, 2026-12-18)
+
+User decision (Part A, A2, option (a)): Rust encodes the rows. Build agent (Haiku), 2026-12-18. No snapshot bump (v60), no input bit, no rewriter change (hand-written C# in `csharp/common`).
+
+**Which containers (vanilla, `pristine/Terraria/Recipe.cs` 370-401, `pristine/Terraria/GameContent/NearbyChests.cs`):** the managed host asks vanilla's own lists, in vanilla's order, and sends EVERY one (no cap, no overflow flag):
+the open container (`Player.chest` != -1), the void bag (`useVoidBag()` and `chest != -5`: `bank4`), then with `Player.Settings.CraftFromNearbyChests` the banks in range (`NearbyChests.GetBanksInRangeOf`, copied before the world list is asked for because both share one scratch list), then the world chests within 600 px (`GetChestsInRangeOf`) that are not `IsLockedOrInUse()`. Duplicates are dropped by key. Owner: `SimHost.ItemOwnerSlot()` (`Main.myPlayer` when active, else the first active slot; slot 0 in the linked scope).
+Store keys: a world chest is its index (0..7999); a bank is `bank_key(slot, bank)` = 8000 + 4 x slot + bank (bank = `-2 - Chest.index`: `bank` 0, `bank2` 1, `bank3` 2, `bank4` 3). An out-of-array chest has no key and is not sent.
+
+**Rows:** Rust reads them from the native chest store (`chest_store`, the same store the open container's section reads), as the 268-byte `ItemRow`s (list `ITEM_LIST_CHEST` 13, slot k, `ItemRecord` or the empty record where absent). Colour: zero (the crafting window reads counts, not colours; the store keeps no colours).
+
+**Layout (payload; the transport adds the u32 length), all little-endian:**
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | type 0x84 (`NEARBY_KIND`) |
+| 1 | 3 | zero |
+| 4 | 4 | count u32: the containers that follow |
+| then, per container | 12 | key i32; flags u8 (bit 0 open container, bit 1 bank; other bits must be zero); 3 zero bytes; rows u32 |
+| then | 268 x rows | the packed `ItemRow`s (`snapshot::item_row_bytes`) |
+
+Limits (decoder): count at most 8,008 (8000 world chests and 4 banks of one player), rows at most 200 (`MAX_ITEMS`), a bank flag exactly when key >= 8000, no trailing bytes. The empty frame is 8 bytes.
+
+**Export (ABI addition, `rust/crates/terraria_rs/src/sim/nearby.rs`):** `int32 trs_sim_nearby_encode(const int32* keys, int32 nkeys, int32 open_key, uint8* out, int32 cap)`: returns the byte count the frame needs (always); writes the frame only when `cap` fits it; negative on a bad argument (`-SIM_BAD_ARGUMENT`). The C# calls it once per tick with a reusable 64 KB buffer (grown once when needed).
+
+**When it is sent:** on the first tick, and after any tick whose encoded bytes differ from the last frame sent (the set or any row changed). The comparison is of the whole encoded payload byte by byte (exact, so no hash to reason about). The host writes it after the banner block and before the snapshot. The client keeps the last block: `HostLink::nearby()` (`host_link.rs`), and `SnapshotFrame::nearby` is the block of that tick (`None` when none was sent). Order in a tick: side, banners, nearby (when sent), snapshot.
+
+**Client:** `host_link::read_tick_down` decodes the block by its type byte (two blocks before one snapshot are a protocol error; a malformed block is a protocol error). `NearbyChest { key, open, bank, rows: Vec<ItemRow> }` (`pub use` from `terraria_rs::sim::nearby`).
+Feeding `crafting_frame.rs` (`craft_owned_and_available`'s nearby-chest input) is item B2.
+
+**Checks (A2):** `tools/build-server.sh` csc 0 errors (warnings 710); `cargo build --release --workspace --offline` clean; `cargo test --release --lib -p terraria_rs nearby` 6 passed (layout, bank round trip with flags and values, unknown keys, the decoder rejects, the C entry size/fit rule); `cargo test --release --lib -p trs_client host_link` 30 passed (new: the nearby block between banners and the snapshot, the held state reset, two blocks an error, a malformed block an error); the two examples built (`host_loop` prints `nearby blocks: N sent (changes only); last: C containers, R rows`).
+Live, linked (slot 3, `banner-linked-slot3.sh` as `a2-nearby`, port 27115, 130 ticks): lock-step 129 of 129; side and banners 130 of 130; nearby block sent 1 of 130 ticks (the first tick; nothing changed after: the synthetic player has no chest in range at the spawn). Tile request served.
+Unlinked baseline (slot 4, `run-oracle-server.sh Kingdom_of_Hoodlums <out> 1500`, `PLAYER_CENSUS=1`, `TRS_HOST_PORT` unset): oracle file and GAMEPLAY_TRACE byte-identical (`cmp`) to the pre-item baseline (`base-oracle.txt`, `base-trace.jsonl` in the scratchpad); world check `36be1e8e59558b175afd4db6303424b8`; `[run-config]` all unset. (The baseline is the stored pre-item run, not a fresh HEAD build: the unlinked path never reaches the new code, `SendDump` returns when the transport is off.)
+Owed: a live run with a chest or bank in range (the row path is unit-tested only); a fixture world with containers near the synthetic player.

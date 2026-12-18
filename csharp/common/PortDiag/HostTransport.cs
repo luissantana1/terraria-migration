@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Terraria.GameContent;
 
@@ -94,6 +95,15 @@ internal static class HostTransport
 	internal const int ExitTimeout = 3, ExitLost = 4, ExitListen = 5, ExitProtocol = 6;
 
 	private static bool _init, _hooked, _finalDone;
+	// Plan 72, 10a.6 A2: the encoder's buffer, the last nearby frame sent (its payload) and its length, and the count sent.
+	private static byte[] _nearbyBuf = new byte[64 << 10];
+	private static byte[] _nearbyLast;
+	private static int _nearbyLen;
+	private static long _nearbySent;
+	private const int WorldChests = 8000;
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern unsafe int trs_sim_nearby_encode(int* keys, int nkeys, int openKey, byte* output, int cap);
 	private static int _port = -1;
 	private static int _timeoutMs = DefaultTimeoutMs;
 	private static TcpListener _listener;
@@ -219,6 +229,15 @@ internal static class HostTransport
 			// Plan 72, 10a.6: the banner block (kind 0x83, 1799 bytes), after the side block and before the snapshot.
 			byte[] banners = BuildBanners();
 			_stream.Write(banners, 0, banners.Length);
+			// Plan 72, 10a.6 A2: the nearby chests block, when its bytes changed (and on the first tick).
+			if (BuildNearby(SimHost.ItemOwnerSlot()))
+			{
+				uint nl = (uint)_nearbyLen;
+				byte[] nhead = { (byte)nl, (byte)(nl >> 8), (byte)(nl >> 16), (byte)(nl >> 24) };
+				_stream.Write(nhead, 0, 4);
+				_stream.Write(_nearbyLast, 0, _nearbyLen);
+				_nearbySent++;
+			}
 			// Plan 72, 10a.6 A1: the snapshot payload is the type byte SnapKind, the tick (8 bytes), then the dump.
 			uint total = (uint)(1 + TickHeaderBytes + bytes.Length);
 			byte[] head = new byte[4 + 1 + TickHeaderBytes];
@@ -314,6 +333,89 @@ internal static class HostTransport
 		}
 		return b;
 	}
+	// Plan 72, 10a.6 A2: the containers vanilla's crafting reads (Recipe.CollectItemsFromChests, Recipe.cs 370-401), in vanilla's
+	// order: the open container (Player.chest), the void bag (useVoidBag and chest != -5: bank4), then with
+	// Player.Settings.CraftFromNearbyChests the banks in range (NearbyChests.GetBanksInRangeOf) and the world chests in range
+	// (GetChestsInRangeOf, 600 px) that are not IsLockedOrInUse. The lists are vanilla's own; each container is named by its
+	// store key (a world chest index, or the bank key of the owner's slot: ChestStore bank_key = 8000 + 4 * slot + bank).
+	// Returns the keys (no duplicates) and the open container's key (-1 when none).
+	private static int[] NearbyKeys(int slot, out int openKey)
+	{
+		openKey = -1;
+		var keys = new List<int>();
+		if (slot < 0) return keys.ToArray();
+		Player p = Main.player[slot];
+		if (p.chest != -1)
+		{
+			int k = KeyOfChest(p.GetCurrentContainer(), slot);
+			openKey = k;
+			AddKey(keys, k);
+		}
+		if (p.useVoidBag() && p.chest != -5) AddKey(keys, KeyOfChest(p.bank4, slot));
+		if (Player.Settings.CraftFromNearbyChests)
+		{
+			// The bank list is copied before the world list is asked for: NearbyChests shares one scratch list.
+			foreach (PositionedChest pc in NearbyChests.GetBanksInRangeOf(p)) AddKey(keys, KeyOfChest(pc.chest, slot));
+			foreach (PositionedChest pc in NearbyChests.GetChestsInRangeOf(p.position))
+			{
+				if (!pc.chest.IsLockedOrInUse()) AddKey(keys, KeyOfChest(pc.chest, slot));
+			}
+		}
+		return keys.ToArray();
+	}
+
+	// The store key of a managed chest: a world chest is its index (Main.chest[index]); a bank is the bank key of `slot`
+	// (Chest.index -2 is bank, -3 bank2, -4 bank3, -5 bank4). -1 for null or any other chest (an out-of-array chest).
+	private static int KeyOfChest(Chest c, int slot)
+	{
+		if (c == null) return -1;
+		if (c.bankChest)
+		{
+			int bank = -2 - c.index;
+			return bank < 0 || bank > 3 ? -1 : WorldChests + 4 * slot + bank;
+		}
+		return c.index >= 0 && c.index < WorldChests && Main.chest[c.index] == c ? c.index : -1;
+	}
+
+	private static void AddKey(List<int> keys, int key)
+	{
+		if (key >= 0 && !keys.Contains(key)) keys.Add(key);
+	}
+
+	// Plan 72, 10a.6 A2: the nearby chests frame for this tick (the payload, kind 0x84), encoded by Rust (trs_sim_nearby_encode,
+	// sim/nearby.rs). Returns false when the bytes are the same as the last frame sent (then nothing is sent: the client keeps
+	// the last block). The comparison is of the whole encoded payload (exact, no hash collision to reason about).
+	private static unsafe bool BuildNearby(int slot)
+	{
+		int openKey;
+		int[] keys = NearbyKeys(slot, out openKey);
+		int need;
+		fixed (int* pk = keys)
+		{
+			fixed (byte* pb = _nearbyBuf)
+			{
+				need = trs_sim_nearby_encode(pk, keys.Length, openKey, pb, _nearbyBuf.Length);
+			}
+			if (need < 0) Die(ExitProtocol, "nearby chests: the encoder refused its arguments (" + need + ")");
+			if (need > _nearbyBuf.Length)
+			{
+				_nearbyBuf = new byte[need];
+				fixed (byte* pb = _nearbyBuf) need = trs_sim_nearby_encode(pk, keys.Length, openKey, pb, _nearbyBuf.Length);
+				if (need < 0 || need > _nearbyBuf.Length) Die(ExitProtocol, "nearby chests: the encoder changed its size (" + need + ")");
+			}
+		}
+		_nearbyLen = need;
+		if (_nearbyLast != null && _nearbyLast.Length == need)
+		{
+			bool same = true;
+			for (int i = 0; i < need && same; i++) same = _nearbyLast[i] == _nearbyBuf[i];
+			if (same) return false;
+		}
+		_nearbyLast = new byte[need];
+		Array.Copy(_nearbyBuf, _nearbyLast, need);
+		return true;
+	}
+
 	private static void LogTick(ulong tick)
 	{
 		if (!_tickLogTried)

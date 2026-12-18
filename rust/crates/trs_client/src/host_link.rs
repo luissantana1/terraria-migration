@@ -22,7 +22,9 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use terraria_rs::player::{PlayerLocalCommand, PlayerLocalInput, PLAYER_LOCAL_COMMAND_SLOTS};
-use terraria_rs::sim::nearby::{decode_nearby, NearbyChest, NEARBY_KIND};
+use terraria_rs::sim::nearby::{decode_nearby, NEARBY_KIND};
+/// Plan 72, 10a.6 A2: one container of the nearby chests block (`terraria_rs::sim::nearby`).
+pub use terraria_rs::sim::nearby::NearbyChest;
 use terraria_rs::sim::snapshot::{decode_dump, Snapshot, SNAP_VERSION};
 use terraria_rs::tile_grid::TileRecord;
 use trs_world::scene_metrics::SceneWorld;
@@ -611,6 +613,8 @@ pub struct HostLink {
     port: u16,
     frames: u64,
     tiles: TileStats,
+    /// Plan 72, 10a.6 A2: the last nearby chests block read (kept until the host sends a new one, as the host sends only changes).
+    nearby: Option<Vec<NearbyChest>>,
 }
 
 impl HostLink {
@@ -633,7 +637,7 @@ impl HostLink {
             .spawn()
             .map_err(|e| format!("starting {program}: {e}"))?;
         match connect(port, &mut child) {
-            Ok(stream) => Ok(Self { child, stream, port, frames: 0, tiles: TileStats::default() }),
+            Ok(stream) => Ok(Self { child, stream, port, frames: 0, tiles: TileStats::default(), nearby: None }),
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -666,6 +670,12 @@ impl HostLink {
     /// Snapshot frames read so far.
     pub fn frames(&self) -> u64 {
         self.frames
+    }
+
+    /// Plan 72, 10a.6 A2: the nearby chests the host last sent (the containers vanilla's crafting reads; `None` until the first
+    /// block). The host sends a block only when its bytes change, so this is the state at the latest tick the host reported.
+    pub fn nearby(&self) -> Option<&[NearbyChest]> {
+        self.nearby.as_deref()
     }
 
     /// The client-side tile request timing so far.
@@ -705,6 +715,9 @@ impl HostLink {
             Ok(Err(e)) => Err(e),
             Ok(Ok(frame)) => {
                 self.frames += 1;
+                if let Some(c) = &frame.nearby {
+                    self.nearby = Some(c.clone());
+                }
                 Ok(frame)
             }
         }
@@ -1135,6 +1148,42 @@ mod tests {
         two.extend(encode_frame(&down_payload(4, &dump)).unwrap());
         let err = read_tick_down(&mut std::io::Cursor::new(two)).unwrap().err().unwrap();
         assert!(err.contains("two side blocks"), "{err}");
+    }
+
+    #[test]
+    fn a_tick_reads_the_nearby_block_between_the_banners_and_the_snapshot() {
+        let dump = empty_dump(SNAP_VERSION);
+        let nearby = terraria_rs::sim::nearby::encode_nearby(&[12, 40], 12);
+        let mut wire = encode_frame(&encode_side(&sample_side())).unwrap();
+        wire.extend(encode_frame(&encode_banners(&sample_banners()).unwrap()).unwrap());
+        wire.extend(encode_frame(&nearby).unwrap());
+        wire.extend(encode_frame(&down_payload(11, &dump)).unwrap());
+        let frame = read_tick_down(&mut std::io::Cursor::new(wire)).unwrap().unwrap();
+        assert_eq!(frame.tick, 11);
+        assert!(frame.side.is_some() && frame.banners.is_some());
+        let got = frame.nearby.expect("a nearby block");
+        assert_eq!(got.iter().map(|c| (c.key, c.open, c.bank)).collect::<Vec<_>>(), vec![(12, true, false), (40, false, false)]);
+        // A tick without the block has none (the client keeps its last one).
+        let frame = read_tick_down(&mut std::io::Cursor::new(encode_frame(&down_payload(12, &dump)).unwrap())).unwrap().unwrap();
+        assert!(frame.nearby.is_none());
+        // Two nearby blocks before one snapshot are a protocol error, as for the side block.
+        let block = encode_frame(&nearby).unwrap();
+        let mut two = block.clone();
+        two.extend(block);
+        two.extend(encode_frame(&down_payload(13, &dump)).unwrap());
+        let err = read_tick_down(&mut std::io::Cursor::new(two)).unwrap().err().unwrap();
+        assert!(err.contains("two nearby chests"), "{err}");
+    }
+
+    #[test]
+    fn a_malformed_nearby_block_is_a_protocol_error() {
+        let dump = empty_dump(SNAP_VERSION);
+        let mut bad = terraria_rs::sim::nearby::encode_nearby(&[12], -1);
+        bad[2] = 9; // a reserved byte of the header
+        let mut wire = encode_frame(&bad).unwrap();
+        wire.extend(encode_frame(&down_payload(14, &dump)).unwrap());
+        let err = read_tick_down(&mut std::io::Cursor::new(wire)).unwrap().err().unwrap();
+        assert!(err.contains("reserved"), "{err}");
     }
 
     fn sample_banners() -> HostBanners {
