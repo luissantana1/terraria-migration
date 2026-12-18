@@ -36,6 +36,15 @@ use trs_ui::slot::{InvItem, SlotDrawError, SlotFrame};
 use trs_ui::textdraw::{TextFonts, TextInput};
 
 use crate::banner_frame::{draw_window, BannerStrings, BannerWindowState, PipsView, WindowIn, WindowOut};
+use crate::crafting_frame::{recipe_frame, try_allowing_to_craft, CraftFacts, PersonalFit, RecipeFrame};
+use terraria_rs::player::PlayerLocalCommand;
+use terraria_rs::player::craft_cmd::CraftWord;
+use trs_ui::crafting::{crafting_panel, CraftGate, CraftingPanelInput, CraftingPanelOut, CraftingUiState};
+use trs_ui::crafting_pips::{
+    draw_recipes_grid, draw_recipes_list, draw_toggle_sprite, pips_gate, ChestToggleIn, CraftingToggles, GridToggleIn, PipsEvent, PipsGateIn,
+    PipsInput, PipsOut, PipsState,
+};
+use trs_ui::textdraw::{measure, FontId};
 use crate::container_frame::{chest_name, chest_panel_input, shop_panel_input, ChestFrame, ShopFrame};
 use crate::host_link::HostBanners;
 use trs_ui::banner_claim::{GridInput, ListInput};
@@ -118,6 +127,12 @@ pub struct InventoryState {
     /// `Main.craftingAlpha` (starts at 1) and `Main.craftingHide` as the last frame left it (the hovers set it; the fade reads it).
     pub crafting_alpha: f32,
     pub crafting_hide: bool,
+    /// The pip list's state (`focusRecipe`, `recStart`, the ease offsets; decision 73) and the toggles (`CraftFromNearbyChests`;
+    /// `PipsUseGrid` is `pips.use_grid`, synced around the pip draws).
+    pub crafting_pips: PipsState,
+    pub toggles: CraftingToggles,
+    /// The crafting window's selection and scroll (`NewCraftingUI`, decision 73).
+    pub crafting_ui: CraftingUiState,
 }
 
 impl InventoryState {
@@ -167,11 +182,13 @@ pub struct PlayerFacts {
     /// `player.hostile` (the owner's UI flags) and `player.team`.
     pub hostile: bool,
     pub team: i32,
+    /// The crafting zones `(ZoneSnow, ZoneGraveyard, unlockedBiomeTorches)` (the owner's status and flags).
+    pub zones: (bool, bool, bool),
 }
 
 /// The facts of the local player from the snapshot (`None` when there is no local player row).
 pub fn player_facts(snap: &Snapshot) -> Option<PlayerFacts> {
-    let (p, _row) = local_player(&snap.players, &snap.entities)?;
+    let (p, row) = local_player(&snap.players, &snap.entities)?;
     let owner = usize::from(snap.item_owner);
     let ui = snap.ui.players.get(owner).copied().unwrap_or_default();
     let hostile = ui.flags & terraria_rs::sim::snapshot::UI_PLAYER_HOSTILE != 0;
@@ -182,6 +199,11 @@ pub fn player_facts(snap: &Snapshot) -> Option<PlayerFacts> {
         master: ui.difficulty >= 2,
         hostile,
         team: p.team,
+        zones: (
+            row.status & terraria_rs::sim::snapshot::SNAP_STATUS_ZONE_SNOW != 0,
+            p.zone_graveyard != 0,
+            p.unlocked_biome_torches != 0,
+        ),
     })
 }
 
@@ -272,6 +294,14 @@ pub struct InventoryGate {
     pub time_hourly: f32,
     /// `TextureAssets.CraftUpButton` width and height (the arrows' hit boxes).
     pub button_size: [i32; 2],
+    /// `Main.UIScale` (the crafting window's layout root; caller).
+    pub ui_scale: f32,
+    /// `guideItem.IsAir` (the craft click's gate; caller until the guide item is in the frame).
+    pub guide_air: bool,
+    /// `Player.Settings.CraftingGridControl == Classic` (caller: the setting is managed).
+    pub classic_grid_control: bool,
+    /// `PlayerInput.Triggers.Current.Shift`-style `ShiftInUse` (caller).
+    pub shift_in_use: bool,
     /// `editChest` (the chest panel's rename state; caller).
     pub edit_chest: bool,
     /// `netMode` (0 in single player) and `teamBasedSpawnsSeed` (world flag: caller until the world flags are in the frame).
@@ -334,6 +364,16 @@ pub struct InventoryOut {
     pub banner_claim: Option<(i32, i32, bool)>,
     /// `Main.craftingHide` as this frame's draws set it (carried to the next frame's fade).
     pub craft_hide: bool,
+    /// The kind 11 records of the frame's crafts (the pip list's craft click, the crafting window's click), in the order they were made.
+    pub craft_records: Vec<PlayerLocalCommand>,
+    /// The pip toggles' events the managed side must perform (the new window's open and close, the grid control, the setting's save).
+    pub pips_events: Vec<PipsEvent>,
+    /// The crafting window's output when it drew.
+    pub crafting: Option<CraftingPanelOut>,
+    /// The first container row the recipe counts refused (the crafting section did not run this frame).
+    pub recipe_error: Option<usize>,
+    /// The sounds the frame's draws ask for, in vanilla's order (`SoundEngine.PlaySound` ids; the caller plays them).
+    pub sounds: Vec<i32>,
 }
 
 /// `Main.player[myPlayer].chest` from the v60 snapshot's open chest index (plan 72, 10a.6 item 1): -1 closed, 0 to 7999 a
@@ -400,6 +440,7 @@ pub fn draw_inventory(
     g: &InventoryGate,
     cont: Option<&ContainerInputs>,
     bn: Option<&BannerInputs>,
+    cr: Option<&CraftFacts>,
 ) -> Result<InventoryOut, SlotDrawError> {
     let mut out = InventoryOut::default();
     if !g.player_inventory {
@@ -542,6 +583,150 @@ pub fn draw_inventory(
     out.drawn.push(STEPS[15].0);
     out.reforge = Some(rf);
 
+    // The crafting section (Main.DrawInventory 42594-42635): with the crafting window visible, `NewCraftingUI.DrawUI` draws; else the
+    // pip list (`CraftingUI.DrawRecipesList`) and the pip toggles, in the `else if` that the banner window also sits in (`pips_gate`).
+    // The grid (`DrawRecipesGrid`) draws after the banner window, outside that `else if`, as vanilla's `PipsUseGrid && !flag9`.
+    let mut rec_frame: Option<RecipeFrame> = None;
+    if let Some(c) = cr {
+        let n = t.inventory.len().min(INVENTORY_SLOTS);
+        match recipe_frame(c, &t.inventory[..n]) {
+            Ok(rf) => rec_frame = Some(rf),
+            Err(i) => out.recipe_error = Some(i),
+        }
+    }
+    let mut release_right = g.mouse_right_release;
+    if let (Some(c), Some(rf)) = (cr, rec_frame.as_ref()) {
+        let gate = pips_gate(&PipsGateIn {
+            new_visible: g.crafting_visible,
+            in_reforge_menu: g.reforge.in_menu,
+            tile_entity_in_use: g.tile_entity_in_use,
+            creative_menu_open: g.creative_menu_open,
+            page_recipes: !state.pips.page_banners,
+            in_guide_craft_menu: g.in_guide_craft_menu,
+            pips_use_grid,
+            chest_or_shop_visible: chest_or_shop,
+            gamepad: g.using_gamepad,
+            num52: adj_y,
+        });
+        let word = CraftWord {
+            stack_split: g.stack_split,
+            super_fast_stack: g.super_fast_stack,
+            craft_from_nearby: state.toggles.craft_from_chests,
+            stack_delay: 0,
+            pending: g.pending_actions,
+            shift_held: g.shift_in_use,
+            quick_craft: false,
+        };
+        let craft_fn = |ty: i32, st: i32| crate::craft_inputs::craft_record(ty, st);
+        let description = c.inter.get(25).map(|s| s.as_str()).unwrap_or("");
+        let desc_units: Vec<u16> = description.encode_utf16().collect();
+        if g.crafting_visible {
+            // NewCraftingUI.DrawUI (the window is closed in the running client: `visible` is the client-kept value, 10a.11).
+            let sel = state.crafting_ui.selected;
+            let create = sel.and_then(|r| c.book.entries.get(r)).map(|e| e.result);
+            let allowed = match create.and_then(|(ty, st)| crate::craft_inputs::craft_record(ty, st).ok()) {
+                Some(create_rec) => try_allowing_to_craft(&t.carried.item, &ItemRecord::default(), &create_rec, false, &mut PersonalFit::none()).allowed,
+                None => true,
+            };
+            let cpi = CraftingPanelInput {
+                visible: true,
+                mouse: g.mouse,
+                mouse_left: g.mouse_left,
+                mouse_left_release: release,
+                mouse_right: g.mouse_right,
+                mouse_right_release: release_right,
+                ignore_mouse_interface: g.ignore_mouse_interface,
+                screen: [g.screen_width as f32, g.screen_height as f32],
+                ui_scale: g.ui_scale,
+                description_size: measure(fonts, FontId::MouseText, &desc_units),
+                filter_count: 11,
+                scroll_wheel: 0,
+                inventory_back: f.inventory_back,
+                inter: c.inter,
+                book: c.book,
+                owned: &rf.owned,
+                available: &rf.available,
+                env: &rf.env,
+                record: &craft_fn,
+                craft: CraftGate {
+                    focus_recipe: sel,
+                    guide_air: g.guide_air,
+                    using_or_reusing: false,
+                    locked_from_crafting: false,
+                    prevent: false,
+                    current: None,
+                    current_max_one: false,
+                    stack_split: g.stack_split,
+                    hover_override_click: false,
+                    allowed_to_craft: allowed,
+                },
+                slot_points: None,
+            };
+            let co = crafting_panel(batch, assets, fonts, text, f, &mut state.crafting_ui, &cpi)?;
+            out.mouse_interface |= co.mouse_interface;
+            if co.select_sound {
+                out.sounds.push(12);
+            }
+            if let Some(rec) = crate::senders::craft_from_out(&co, word) {
+                out.craft_records.push(rec);
+            }
+            out.crafting = Some(co);
+        } else if gate.list {
+            // The pip list (CraftingUI.DrawRecipesList, the recipes page or the guide menu) with the fast scroll synced.
+            state.crafting_pips.fast_scroll = state.pips.fast_scroll;
+            let pin = PipsInput {
+                mouse: g.mouse,
+                mouse_left: g.mouse_left,
+                mouse_left_release: release,
+                mouse_right: g.mouse_right,
+                mouse_right_release: release_right,
+                ignore_mouse_interface: g.ignore_mouse_interface,
+                creative_interface: g.creative_interface,
+                highlight_things_for_mouse: g.highlight_for_mouse,
+                inventory_back: f.inventory_back,
+                screen: [g.screen_width, g.screen_height],
+                inter: c.inter,
+                book: c.book,
+                available: &rf.available,
+                record: &craft_fn,
+            };
+            if gate.in_pip_crafting {
+                let po = draw_recipes_list(batch, assets, fonts, text, f, &mut state.crafting_pips, &pin, adj_y, middle_y, tip)?;
+                apply_pips(&po, &mut out, &mut state.pips.page_banners, &mut release, &mut release_right, g, &word);
+            }
+            state.pips.fast_scroll = state.crafting_pips.fast_scroll;
+        }
+        // The pip toggles (CraftingUI.DrawGridToggle 11001, DrawCraftFromNearbyChestsToggle 11003): present only with the block.
+        if let Some(pos) = gate.grid_toggle {
+            let mut tg = state.toggles;
+            tg.pips_use_grid = state.pips.use_grid;
+            let (frame, po) = tg.grid_toggle(&GridToggleIn {
+                point_id: 11001,
+                mouse: g.mouse,
+                pos,
+                ignore_mouse_interface: g.ignore_mouse_interface,
+                page_recipes: !state.pips.page_banners,
+                new_visible: g.crafting_visible,
+                classic: g.classic_grid_control,
+                mouse_left: g.mouse_left,
+                left_release: release,
+                mouse_right: g.mouse_right,
+                right_release: release_right,
+            });
+            draw_toggle_sprite(batch, assets, "Images/UI/Craft_Toggle", pos, frame)?;
+            apply_pips(&po, &mut out, &mut state.pips.page_banners, &mut release, &mut release_right, g, &word);
+            state.toggles = tg;
+            state.pips.use_grid = tg.pips_use_grid;
+        }
+        if let Some(pos) = gate.chest_toggle {
+            let mut tg = state.toggles;
+            let (frame, po) = tg.chest_toggle(&ChestToggleIn { point_id: 11003, mouse: g.mouse, pos, ignore_mouse_interface: g.ignore_mouse_interface, mouse_left: g.mouse_left, left_release: release });
+            draw_toggle_sprite(batch, assets, "Images/UI/ChestCraft", pos, frame)?;
+            apply_pips(&po, &mut out, &mut state.pips.page_banners, &mut release, &mut release_right, g, &word);
+            state.toggles = tg;
+        }
+    }
+
     // The banner window (Main.DrawInventory 42594-42635): the list (when the banners page is up), the grid toggle and the grid. The
     // gates are the caller's: the block is skipped while the crafting window, the reforge menu, a tile entity or the creative menu
     // is up (vanilla's `else if`); the grid draws while the creative menu is closed (`!flag9`).
@@ -554,7 +739,7 @@ pub fn draw_inventory(
             mouse_left: g.mouse_left,
             mouse_right: g.mouse_right,
             mouse_left_release: release,
-            mouse_right_release: g.mouse_right_release,
+            mouse_right_release: release_right,
             creative_interface: g.creative_interface,
             ignore_mouse_interface: g.ignore_mouse_interface,
             mouse_item_air: t.carried.is_air(),
@@ -593,6 +778,7 @@ pub fn draw_inventory(
             grid: gi,
             title_colour: tip,
             time_hourly: g.time_hourly,
+            toggle_adj_y: craft_adj_after_gamepad(adj_y, g, chest_or_shop),
         };
         let wo = draw_window(batch, assets, fonts, &mut state.banner, &mut state.pips, &wi, f, text)?;
         out.mouse_interface |= wo.mouse_interface;
@@ -603,6 +789,58 @@ pub fn draw_inventory(
         out.banner_claim = crate::banner_frame::claim_of(&wo.list, b.banners);
         out.drawn.push(STEPS[23].0);
         out.banner = Some(wo);
+    }
+
+    // The crafting grid (`DrawRecipesGrid`, `PipsUseGrid && !flag9` and the recipes page): after the banner window, as vanilla.
+    if let (Some(c), Some(rf)) = (cr, rec_frame.as_ref()) {
+        let gate = pips_gate(&PipsGateIn {
+            new_visible: g.crafting_visible,
+            in_reforge_menu: g.reforge.in_menu,
+            tile_entity_in_use: g.tile_entity_in_use,
+            creative_menu_open: g.creative_menu_open,
+            page_recipes: !state.pips.page_banners,
+            in_guide_craft_menu: g.in_guide_craft_menu,
+            pips_use_grid: state.pips.use_grid,
+            chest_or_shop_visible: chest_or_shop,
+            gamepad: g.using_gamepad,
+            num52: adj_y,
+        });
+        if gate.grid {
+            let word = CraftWord {
+                stack_split: g.stack_split,
+                super_fast_stack: g.super_fast_stack,
+                craft_from_nearby: state.toggles.craft_from_chests,
+                stack_delay: 0,
+                pending: g.pending_actions,
+                shift_held: g.shift_in_use,
+                quick_craft: false,
+            };
+            let craft_fn = |ty: i32, st: i32| crate::craft_inputs::craft_record(ty, st);
+            state.crafting_pips.fast_scroll = state.pips.fast_scroll;
+            let mut tg = state.toggles;
+            tg.pips_use_grid = state.pips.use_grid;
+            let pin = PipsInput {
+                mouse: g.mouse,
+                mouse_left: g.mouse_left,
+                mouse_left_release: release,
+                mouse_right: g.mouse_right,
+                mouse_right_release: release_right,
+                ignore_mouse_interface: g.ignore_mouse_interface,
+                creative_interface: g.creative_interface,
+                highlight_things_for_mouse: g.highlight_for_mouse,
+                inventory_back: f.inventory_back,
+                screen: [g.screen_width, g.screen_height],
+                inter: c.inter,
+                book: c.book,
+                available: &rf.available,
+                record: &craft_fn,
+            };
+            let po = draw_recipes_grid(batch, assets, fonts, text, f, &mut state.crafting_pips, &mut tg, &pin)?;
+            apply_pips(&po, &mut out, &mut state.pips.page_banners, &mut release, &mut release_right, g, &word);
+            state.toggles = tg;
+            state.pips.use_grid = tg.pips_use_grid;
+            state.pips.fast_scroll = state.crafting_pips.fast_scroll;
+        }
     }
 
     // Coins and ammo (42638-42672).
@@ -697,13 +935,14 @@ pub fn draw_layer(
     g: &InventoryGate,
     cont: Option<&ContainerInputs>,
     bn: Option<&BannerInputs>,
+    cr: Option<&CraftFacts>,
     ui_scale: f32,
 ) -> Result<InventoryOut, SlotDrawError> {
     if !g.player_inventory {
         return Ok(InventoryOut::default());
     }
     batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Point, Some(trs_ui::layer_driver::ui_matrix(ui_scale)))?;
-    let out = draw_inventory(batch, assets, fonts, state, t, pf, f, text, g, cont, bn)?;
+    let out = draw_inventory(batch, assets, fonts, state, t, pf, f, text, g, cont, bn, cr)?;
     batch.end()?;
     Ok(out)
 }
@@ -739,6 +978,46 @@ pub fn route_outputs(out: &InventoryOut, g: &InventoryGate, rows: &[terraria_rs:
     }
     if let Some((index, amount, clear_new)) = out.banner_claim {
         crate::click_router::route_banner_claim(index, amount, clear_new, &mut live.queue);
+    }
+    for rec in &out.craft_records {
+        live.queue.push(*rec);
+    }
+}
+
+/// The toggle's `adjY` after the gamepad shift (`num52 -= 132` in the pip block only, Main.cs 42600-42601): the banner toggle reads it.
+pub fn craft_adj_after_gamepad(adj_y: i32, g: &InventoryGate, chest_or_shop: bool) -> i32 {
+    if !g.in_guide_craft_menu && !chest_or_shop && g.using_gamepad {
+        adj_y - 132
+    } else {
+        adj_y
+    }
+}
+
+/// The pip draw's and the pip toggles' outputs (the sounds, the page, the release clears, the craft click, the events).
+#[allow(clippy::too_many_arguments)]
+fn apply_pips(po: &PipsOut, out: &mut InventoryOut, page_banners: &mut bool, release: &mut bool, release_right: &mut bool, g: &InventoryGate, word: &CraftWord) {
+    if po.mouse_interface {
+        out.mouse_interface = true;
+    }
+    if po.craft_hide {
+        out.craft_hide = true;
+    }
+    if po.left_release_used {
+        *release = false;
+    }
+    if po.right_release_used {
+        *release_right = false;
+    }
+    for ev in &po.events {
+        match ev {
+            PipsEvent::Sound12 => out.sounds.push(12),
+            PipsEvent::ChangePipsPage => *page_banners = false,
+            other => out.pips_events.push(other.clone()),
+        }
+    }
+    if let Some(recipe) = po.craft_click {
+        let button = if g.mouse_left { 0 } else { 1 };
+        out.craft_records.push(crate::senders::craft_record(recipe as i32, button, *word));
     }
 }
 
@@ -800,6 +1079,10 @@ mod tests {
             highlight_for_mouse: false,
             time_hourly: 0.0,
             button_size: [0, 0],
+            ui_scale: 1.0,
+            guide_air: true,
+            classic_grid_control: false,
+            shift_in_use: false,
             edit_chest: false,
             net_mode: 0,
             team_based_spawns_seed: false,
@@ -851,6 +1134,47 @@ mod tests {
         let all = trs_ui::banner_claim::ListOut { claim: Some((12, 3)), ..Default::default() };
         assert_eq!(crate::banner_frame::claim_of(&all, Some(&b)), Some((12, 3, true)));
         assert_eq!(crate::banner_frame::claim_of(&trs_ui::banner_claim::ListOut::default(), Some(&b)), None);
+    }
+
+    #[test]
+    fn a_pip_craft_click_sends_kind_11_with_the_left_button_and_the_facts_word() {
+        let g = InventoryGate { mouse_left: true, ..gate_for_tests() };
+        let word = CraftWord { stack_split: 1, super_fast_stack: 0, craft_from_nearby: true, stack_delay: 0, pending: false, shift_held: false, quick_craft: false };
+        let po = PipsOut { craft_click: Some(5), ..PipsOut::default() };
+        let mut out = InventoryOut::default();
+        let (mut page, mut rel, mut rel_r) = (false, true, true);
+        apply_pips(&po, &mut out, &mut page, &mut rel, &mut rel_r, &g, &word);
+        assert_eq!(out.craft_records.len(), 1);
+        assert_eq!(out.craft_records[0], crate::senders::craft_record(5, 0, word));
+        // Right button only: button 1.
+        let g_right = InventoryGate { mouse_left: false, mouse_right: true, ..gate_for_tests() };
+        let mut out2 = InventoryOut::default();
+        apply_pips(&po, &mut out2, &mut page, &mut rel, &mut rel_r, &g_right, &word);
+        assert_eq!(out2.craft_records[0], crate::senders::craft_record(5, 1, word));
+    }
+
+    #[test]
+    fn the_pip_events_play_sound_12_and_change_the_page_and_the_rest_are_managed() {
+        let g = gate_for_tests();
+        let word = CraftWord { stack_split: 0, super_fast_stack: 0, craft_from_nearby: true, stack_delay: 0, pending: false, shift_held: false, quick_craft: false };
+        let po = PipsOut { events: vec![PipsEvent::Sound12, PipsEvent::ChangePipsPage, PipsEvent::CloseNewCrafting], left_release_used: true, ..PipsOut::default() };
+        let mut out = InventoryOut::default();
+        let (mut page, mut rel, mut rel_r) = (true, true, true);
+        apply_pips(&po, &mut out, &mut page, &mut rel, &mut rel_r, &g, &word);
+        assert_eq!(out.sounds, vec![12]);
+        assert!(!page, "ChangePipsPage moves the page to the recipes");
+        assert!(!rel && rel_r, "the left release is consumed, the right one is not");
+        assert_eq!(out.pips_events, vec![PipsEvent::CloseNewCrafting]);
+    }
+
+    #[test]
+    fn the_toggle_reads_the_gamepad_shift_only_outside_the_guide_and_the_chest() {
+        let g = InventoryGate { using_gamepad: true, ..gate_for_tests() };
+        assert_eq!(craft_adj_after_gamepad(60, &g, false), -72, "num52 - 132");
+        assert_eq!(craft_adj_after_gamepad(60, &g, true), 60, "a chest or shop shows: no shift");
+        let guide = InventoryGate { in_guide_craft_menu: true, ..g };
+        assert_eq!(craft_adj_after_gamepad(60, &guide, false), 60);
+        assert_eq!(craft_adj_after_gamepad(60, &gate_for_tests(), false), 60, "no gamepad: no shift");
     }
 
     #[test]

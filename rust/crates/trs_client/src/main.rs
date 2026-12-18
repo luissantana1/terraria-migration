@@ -253,6 +253,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut hud = trs_client::hud::HudState::new();
     // Plan 72, 10a.6 item 1: the inventory layer's client-kept state (coin slots, sort hover); the open path waits for 10a.11.
     let mut inv_state = trs_client::inventory_layer::InventoryState::new();
+    // Plan 72, 10a.6 item 4: the recipe book (built once) and the English `Lang.inter` table (loaded with the HUD labels).
+    let craft_book: Option<terraria_rs::item::recipe::RecipeBook> = terraria_rs::item::recipe::RecipeBook::build().ok();
+    let mut craft_inter: Option<Vec<String>> = None;
     // The live route of the inventory's records (kinds 8-10 and the kind 23 hover); the queue is read by the host from 10a.11 on.
     let mut inv_route = trs_client::route_live::LiveRoute::new();
     // Plan 72, 10a.6 item 2: `Main.invAlpha` (the client-kept fade, decision 71; stepped by layer 24, `inventoryBack` is its byte).
@@ -586,6 +589,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Ok(l) => chest_lang = Some(l),
                     Err(e) => eprintln!("[client] chest strings: {e}"),
                 }
+                craft_inter = loc.lang.legacy.get("inter").cloned();
                 match trs_client::banner_frame::banner_strings(loc) {
                     Ok(s) => banner_strings = Some(s),
                     Err(e) => eprintln!("[client] banner strings: {e}"),
@@ -732,6 +736,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             };
                             let cont = chest_lang.as_ref().map(|lang| trs_client::inventory_layer::ContainerInputs { section: sec, lang, tile, stack_split: 1, mouse_right: hud_screen.mouse_right });
                             let gate = trs_client::inventory_layer::InventoryGate {
+                                ui_scale: hud_screen.ui_scale,
+                                guide_air: true,
+                                classic_grid_control: false,
+                                shift_in_use: false,
                                 player_inventory: false,
                                 screen_width: hud_screen.width,
                                 screen_height: hud_screen.height,
@@ -785,7 +793,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 (Some(strings), banners) => Some(trs_client::inventory_layer::BannerInputs { banners, strings }),
                                 _ => None,
                             };
-                            match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), bn.as_ref(), hud_screen.ui_scale) {
+                            // The crafting facts (plan 72, 10a.6 item 4): the book, the strings, the nearby block (kept by the link), the stations and the zones.
+                            let nearby: &[terraria_rs::sim::nearby::NearbyChest] = sim.as_ref().and_then(|s| s.nearby()).unwrap_or(&[]);
+                            let cr = match (craft_book.as_ref(), craft_inter.as_ref()) {
+                                (Some(book), Some(inter)) => Some(trs_client::crafting_frame::CraftFacts { book, inter, nearby, stations: &snap.stations, zones: pf.zones }),
+                                _ => None,
+                            };
+                            match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), bn.as_ref(), cr.as_ref(), hud_screen.ui_scale) {
                                 Ok(out) => trs_client::inventory_layer::route_outputs(&out, &gate, &sec.rows, &mut inv_route, &trs_client::route_live::RouteFrame::default()),
                                 Err(e) => eprintln!("[client] inventory: {e:?}"),
                             }

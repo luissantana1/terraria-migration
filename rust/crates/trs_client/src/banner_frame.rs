@@ -74,6 +74,8 @@ pub struct WindowIn<'a> {
     pub title_colour: [u8; 4],
     /// `Main.GlobalTimeWrappedHourly` (the notification icon's clock).
     pub time_hourly: f32,
+    /// The toggle's `adjY` (`num52` after the gamepad shift of the pip block; the list reads the unshifted one).
+    pub toggle_adj_y: i32,
 }
 
 /// What one frame of the window produced.
@@ -165,7 +167,7 @@ pub fn draw_window(
             mouse_left: w.list.mouse_left,
             mouse_left_release: w.list.mouse_left_release,
             ignore_mouse_interface: w.list.ignore_mouse_interface,
-            adj_y: w.list.adj_y,
+            adj_y: w.toggle_adj_y,
             guide_menu: w.in_guide_menu,
             on_banners_page: pips.page_banners,
             use_grid: pips.use_grid,

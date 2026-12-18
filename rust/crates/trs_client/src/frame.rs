@@ -60,6 +60,8 @@ pub struct SimLink<S: TickSource> {
     /// The client's pace: one tick request per period (the host does not sleep for its own pacing when linked).
     limiter: FrameLimiter,
     latest: Option<SnapshotFrame>,
+    /// Plan 72, 10a.6 item 4: the last nearby chests block the host sent (kept until the next one: the host sends only changes).
+    nearby: Option<Vec<terraria_rs::sim::nearby::NearbyChest>>,
     /// Tick requests made so far.
     pub requests: u64,
     step_sum: Duration,
@@ -79,6 +81,7 @@ impl<S: TickSource> SimLink<S> {
             input: PlayerLocalInput::default(),
             limiter: FrameLimiter::new(fps),
             latest: None,
+            nearby: None,
             requests: 0,
             step_sum: Duration::ZERO,
             step_max: Duration::ZERO,
@@ -101,6 +104,9 @@ impl<S: TickSource> SimLink<S> {
         self.step_max = self.step_max.max(dt);
         self.requests += 1;
         let info = TickInfo { tick: frame.tick, rows: frame.rows };
+        if let Some(c) = &frame.nearby {
+            self.nearby = Some(c.clone());
+        }
         self.latest = Some(frame);
         Ok((info, block))
     }
@@ -118,6 +124,11 @@ impl<S: TickSource> SimLink<S> {
     /// Plan 72, 10a.6 item 1: the banner block (claimable counts, new bits, kill counts) of the latest tick, `None` when the host sent none.
     pub fn banners(&self) -> Option<&HostBanners> {
         self.latest.as_ref().and_then(|f| f.banners.as_ref())
+    }
+
+    /// Plan 72, 10a.6 item 4: the nearby chests the host last sent (`None` until the first block).
+    pub fn nearby(&self) -> Option<&[terraria_rs::sim::nearby::NearbyChest]> {
+        self.nearby.as_deref()
     }
 
     /// The host's tick of the latest snapshot.

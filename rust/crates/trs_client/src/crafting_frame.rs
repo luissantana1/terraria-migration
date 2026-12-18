@@ -9,21 +9,47 @@
 //!   containers the host sent in the nearby chests block (plan 72, 10a.6 A2: `HostLink::nearby`, in vanilla's order), the
 //!   environment from the stations section (`craft_inputs`).
 //!
-//! Not here (owed, plan 72 item 3): the crafting panel's draw call and its `CraftingPanelInput` (visible is a caller value until
-//! decision 7 is answered), the description measure (`measure` over the loaded fonts, a caller value at the call), and `focusRecipe`
-//! through `PipsState` (decision 73: approved, the state holder is not in the layer yet).
+//! Plan 72, 10a.6 item 4: [`CraftFacts`] (the book, the strings, the nearby containers, the stations and the zones of the frame) and
+//! [`recipe_frame`] (the owned counts, the available list and the environment of the frame). The inventory layer draws the pip view
+//! and the crafting window from them (`inventory_layer`). `focusRecipe` is `PipsState::focus` (decision 73).
+
+use std::collections::HashMap;
 
 use terraria_rs::item::prefix::can_have_prefixes;
 use terraria_rs::item::recipe::RecipeBook;
+use terraria_rs::item::recipe_avail::{Environment, RecipeChest};
 use terraria_rs::item::stacking::can_stack;
 use terraria_rs::item_record::ItemRecord;
 use terraria_rs::sim::snapshot::StationsSection;
 
-use terraria_rs::item::recipe_avail::RecipeChest;
-
 use crate::craft_inputs::{craft_available, craft_environment, craft_owned};
 use crate::host_link::NearbyChest;
 use crate::item_inputs::SlotInput;
+
+/// The crafting frame's facts: the book (built once), `Lang.inter` (English), the nearby containers (the last block the host sent),
+/// the stations section and the owner's zones `(snow, graveyard, unlocked biome torches)`.
+pub struct CraftFacts<'a> {
+    pub book: &'a RecipeBook,
+    pub inter: &'a [String],
+    pub nearby: &'a [NearbyChest],
+    pub stations: &'a StationsSection,
+    pub zones: (bool, bool, bool),
+}
+
+/// The recipe state of one frame: the owned counts, the available recipes (book indices, in book order) and the environment.
+pub struct RecipeFrame {
+    pub owned: HashMap<i32, i32>,
+    pub available: Vec<usize>,
+    pub env: Environment,
+}
+
+/// `Recipe.UpdateRecipeList` for the frame: the owner's items (the first slots of `inventory`), then the nearby containers, then the
+/// environment. `Err` is the first container row the counts refuse (`craft_owned_and_available`).
+pub fn recipe_frame(cf: &CraftFacts, inventory: &[SlotInput]) -> Result<RecipeFrame, usize> {
+    let (owned, available) = craft_owned_and_available(cf.book, inventory, cf.nearby, cf.stations, cf.zones)?;
+    let env = craft_environment(cf.stations, cf.zones.0, cf.zones.1, cf.zones.2);
+    Ok(RecipeFrame { owned, available, env })
+}
 
 /// `Item.IsAir` (Item.cs 386): `type` not positive, or the stack not positive.
 pub fn is_air(i: &ItemRecord) -> bool {
@@ -101,7 +127,7 @@ pub fn craft_owned_and_available(
     nearby: &[NearbyChest],
     st: &StationsSection,
     zones: (bool, bool, bool),
-) -> Result<(std::collections::HashMap<i32, i32>, Vec<usize>), usize> {
+) -> Result<(HashMap<i32, i32>, Vec<usize>), usize> {
     let pairs: Vec<Vec<(i32, i32)>> = nearby.iter().map(|c| c.rows.iter().map(|r| (r.rec.type_, r.rec.stack)).collect()).collect();
     let chests: Vec<RecipeChest> = nearby
         .iter()
