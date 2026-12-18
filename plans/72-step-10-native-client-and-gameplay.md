@@ -1822,3 +1822,55 @@ were run in groups. No window run, no visual check: the user's check waits until
 **Pending user decisions (none block the close):** the health bar setting and invasion mode saved values (10a.12); townNPC as a
 snapshot value (a bump, ask first); whether the stopwatch's missing terms should be added to the snapshot (a bump, ask first).
 
+## 10a.6 status
+
+Build agent (Haiku), 2026-12-18. Commits: 261723d (alternate-click table), 5fb35ce (live route producer), 1e5f4d9 (import
+fix). Status: PARTIAL. 6a started (producers only, no layer wired); 6b and 6c not started. No snapshot bump, no new client-kept value,
+no input bit, no command kind. The up-frame still carries the no-op input (`frame.rs`); the host does not apply the records (10a.11).
+
+**Built (6a)**
+- `rust/crates/trs_client/src/alt_click.rs` (new): `ItemSlot.GetAlternateClickAction` (pristine UI/ItemSlot.cs 601-661),
+  `GetSellOrTrash` (186-195), the six `AlternateClickAction` values (cursor 6-10, `Lang.misc` 74/76/68/75). Caller facts for what
+  needs other state: `chest_can_place` (`ChestUI.TryPlacingInChest`, 6b), `can_take_to_personal` (`ItemSpace`), `tile_entity_shift`
+  (`TileEntity.GetShiftClickAction`). Options at vanilla's defaults (`DisableLeftShiftTrashCan` true, `DisableQuickTrash` false)
+  until 10a.12. 9 tests, all branches.
+- `rust/crates/trs_client/src/route_live.rs` (new): `grid_slot_at` (the DrawInventory cell test, 10x5, `num`/`num2` 0, scale 0.85,
+  back size from the texture), `can_favorite_at` (0, 1, 2, 32), `can_item_swap_at` (0, 3, 4, 8, 10, 32), `can_be_equipped`
+  (Item.cs 1160-1177), `slot_facts` (from the item record and the `OPENABLE_BAG`/`HAS_ITEM_SWAP` sets), `LiveRoute` (router, queue,
+  stack-split clocks; `route_hovered(inventory_open, hovered, frame)`, `fill_up` at 4 records, `end_draw`). 9 tests, including a
+  kind B record and a kind 23 hover clear round-tripped through `host_link::encode_up` and `decode_up`.
+
+**Items (the list of the sub-step)**
+| Item | State | Reason / what is left |
+|---|---|---|
+| 2 alternate-click table | PARTIAL | pure port done (alt_click.rs). `SlotHost::alternate_click_action` adapter (hint text through `trs_lang`) not written; the three caller facts wait for 6b and the snapshot's item space |
+| 4 bag-click `mouseRightRelease` clear | DONE in the router | `click_router.rs` `route_slot` clears `mouse_right_release` at push for openable and swap (9e, read this run, not re-tested here) |
+| 9 kinds 2-7 and 23 live routing | PARTIAL (producer only) | `LiveRoute` built and tested against `encode_up`; not called by the running client (inventory open state is input-owned, 10a.11); the host does not apply it (10a.11) |
+| 9 kind 23 caller (`container = player.chest`, `ContainerSection.rows`) | PARTIAL | `HoveredSlot.container` and the hover key are in place; the chest and bank row reads (`item_inputs::bank_rows`, `shop_rows`) are not connected to a hover (6b) |
+| Hotbar `changeItem` (click) | BLOCKED: NEEDS OK | no command kind or input bit carries a hotbar click; `player.changeItem` is sim-owned (`terraria_rs/src/player/record.rs` 666). Needs a new command kind (or a reuse decision); the user's OK |
+| Interface Logic 2 `invAlpha` pulse (inventoryBack) | BLOCKED: NEEDS OK | `DrawInterface_24_InterfaceLogic2` (pristine Main.cs 46679-46691) writes `inventoryBack` each frame from `invAlpha` (180-240, step 0.2). It is a new client-kept value; the hotbar keeps the 220 stand-in until the user's OK |
+| Inventory layer (27, `DrawInventory`) | NOT WIRED | closed path draws nothing exactly (`DrawInterface_27`: `if (playerInventory)`); open path needs the caller's open state (input, 10a.11) and the DrawInventory orchestration (about 900 lines C#, Main.cs 41876-42700 region): not written. The trs_ui draws exist with fixture compares (`inventory_grid`, `inventory_ammo`, `inventory_trash`, `inventory_coin_row`, `inventory_sort_button`, `equip_page0/2`) |
+| Mouse Item / NPC Head (stub 10a.6) | NOT WIRED | not started |
+| Chests: ChestUI 500-505, sender kind 8, bank rows (6b) | NOT STARTED | `chest_panel`, `savings_panel` exist in trs_ui; layers, click wiring and the rename clicks (buttons 5, 6: no record) are owed |
+| Crafting, shop, BannerClaimingUI 11002, guide slot, senders 9-12, reforge (6c) | NOT STARTED | `shop_panel`, `crafting_panel`, `reforge_panel` exist in trs_ui; kind 11 quick craft bit 27 stays 10b-11 (sender side only, as specified) |
+| Item 15 compares (crafting 20000+/20030/20031, reforge 304) | NOT RUN | no recorder run this sub-step |
+| Advisor card, Radial Hotbars, Mouse Text, Interact Item Icon, Mouse Over, Fancy UI | NOT WIRED | owed (unchanged from the 10a.5 close-out list) |
+
+**Verification:** `cargo build --release --workspace`: clean (after the import fix, no warning from the new code). `trs_client` lib:
+256 passed, 0 failed (alt_click 9, route_live 9 among them). `trs_ui` not changed this sub-step, its tests not re-run.
+No window run, no visual check (the user's check waits until 10a.14).
+
+**Decisions needed (for the user)**
+1. `invAlpha` (Interface Logic 2 pulse) as a client-kept value for the hotbar's `inventoryBack`: approve (it is UI-only, computed per
+   draw frame from a fixed sequence) or keep the 220 stand-in until the inventory layer.
+2. Hotbar click `changeItem`: a new command kind (number and CALL op to choose) or an existing record with a reserved flag. Needed
+   before the hotbar click is live.
+3. Inventory open state (`playerInventory`): a caller value until 10a.11 (recommended), or a client-kept value now.
+4. `Options.DisableLeftShiftTrashCan` and `DisableQuickTrash`: vanilla defaults until 10a.12 (no decision needed unless the user wants
+   the setting read earlier).
+
+**UNKNOWN**
+- Whether the router's `new_and_shiny` hover clear matches the live snapshot timing (the clear is sent only in a live hover; no live run).
+- The `CanBeEquipped` port uses `proj_hook`, `vanity_pet` and `light_pet` from `terraria_rs::item::native_lookups`; the generated
+  sets were not compared with the install's values in this sub-step.
+
