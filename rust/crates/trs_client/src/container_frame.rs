@@ -12,7 +12,7 @@
 
 use terraria_rs::sim::snapshot::{ContainerScalars, ItemRow};
 use trs_lang::data::Localization;
-use trs_ui::inworld::{ChestLang, ChestPanelInput, TileRef};
+use trs_ui::inworld::{ChestLang, ChestPanelInput, ShopPanelInput, TileRef};
 use trs_ui::slot::InvItem;
 
 use terraria_rs::item::stacking::can_stack;
@@ -127,6 +127,44 @@ pub fn chest_panel_input<'a>(f: &ChestFrame<'a>, name: &'a [u16], pulse: &'a [u8
     }
 }
 
+/// The shop panel's inputs (10a.6c, `ItemSlot`/`DrawInventory` shop block, Main.cs 42663-42700): the frame's mouse and gates, the
+/// client's `Main.stackSplit` (the buy gate; `stack_split` is the caller's), the snapshot's `npc_shop`, the four bank totals and the
+/// chest id. `custom_currency` is -1 (no custom currency path yet: 8g9b is owed) and `pips_use_grid` is the caller's.
+#[derive(Clone, Copy, Debug)]
+pub struct ShopFrame {
+    pub mouse: [i32; 2],
+    pub ignore_mouse_interface: bool,
+    pub mouse_left: bool,
+    pub mouse_left_release: bool,
+    pub mouse_right: bool,
+    pub stack_split: i32,
+    pub chest: i32,
+    pub npc_shop: i32,
+    pub pips_use_grid: bool,
+    pub inv_bottom: i32,
+    pub mouse_text_color: u8,
+    pub bank_coins: [i64; 4],
+}
+
+/// Builds the shop panel's input from the frame and the container section (its rows are the shop's, see [`container_items`]).
+pub fn shop_panel_input(f: &ShopFrame) -> ShopPanelInput {
+    ShopPanelInput {
+        mouse: f.mouse,
+        ignore_mouse_interface: f.ignore_mouse_interface,
+        mouse_left: f.mouse_left,
+        mouse_left_release: f.mouse_left_release,
+        mouse_right: f.mouse_right,
+        stack_split: f.stack_split,
+        chest: f.chest,
+        npc_shop: f.npc_shop,
+        pips_use_grid: f.pips_use_grid,
+        inv_bottom: f.inv_bottom,
+        mouse_text_color: f.mouse_text_color,
+        custom_currency: -1,
+        bank_coins: f.bank_coins,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,3 +257,33 @@ mod tests {
         assert!(p.glow.is_none());
     }
 }
+
+#[cfg(test)]
+mod shop_tests {
+    use super::*;
+
+    #[test]
+    fn shop_input_takes_the_snapshot_coins_and_no_custom_currency() {
+        let f = ShopFrame {
+            mouse: [100, 200],
+            ignore_mouse_interface: false,
+            mouse_left: true,
+            mouse_left_release: true,
+            mouse_right: false,
+            stack_split: 1,
+            chest: -1,
+            npc_shop: 4,
+            pips_use_grid: false,
+            inv_bottom: 300,
+            mouse_text_color: 200,
+            bank_coins: [1, 2, 3, 4],
+        };
+        let p = shop_panel_input(&f);
+        assert_eq!(p.npc_shop, 4);
+        assert_eq!(p.custom_currency, -1);
+        assert_eq!(p.bank_coins, [1, 2, 3, 4]);
+        assert!(p.mouse_left && p.mouse_left_release && !p.mouse_right);
+        assert_eq!(p.chest, -1);
+    }
+}
+
