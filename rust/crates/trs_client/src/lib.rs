@@ -37,5 +37,6 @@ pub mod sound_effects_gen;
 pub mod proj_ported_draw;
 pub mod senders;
 pub mod projectiles;
+pub mod route_live;
 pub mod players;
 pub mod world_view;
