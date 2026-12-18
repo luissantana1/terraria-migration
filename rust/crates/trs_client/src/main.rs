@@ -37,6 +37,7 @@
 //! - `TRS_ENTITY_LIGHTS=1`      the sim's light list from the `TRS_SNAPSHOT_DUMP` rows added to the light map, kept per update as vanilla does (plan 69, 7g6 s4)
 //! - `TRS_INPUT=1`              the input layer on the window: events through the collector and `run_input_tick`, one dump line per frame in the T1 probe's format (plan 71, 9f1); `TRS_INPUT_PROFILES=dir` (a copy of `input profiles.json`), `TRS_INPUT_RECORD=path` (the raw script), `TRS_INPUT_WORDS=1` (the input words)
 //! - `TRS_AUDIO=1`              the title screen's audio over the real content and an SDL3 stream (build with `--features audio`; plan 70, 8h9); `TRS_CONFIG=path` reads the three volumes from a `config.json`
+//! - `TRS_UI_BRIDGE=1`          the production UI asset bridge (plan 72, 10a.5): the static UI sheets, the fonts and the sprite remap run each frame; nothing is drawn into it yet; the exit line reports what loaded
 //! - `TRS_NPCS_LOG=1`            with `TRS_NPCS=1`: one line per NPC drawn (slot, type, frame, screen box)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
@@ -242,6 +243,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.2: the layer driver (`DrawInterface`): vanilla's 43 layers each frame; none is wired to a draw yet.
     let mut layers = trs_ui::layer_driver::LayerDriver::vanilla();
     let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
+    // Plan 72, 10a.5 (asset bridge): the production UI assets, fonts and the sprite remap. Off unless `TRS_UI_BRIDGE=1`, which runs
+    // the bridge each frame with nothing drawn into it (the report line at exit shows what loaded).
+    let ui_bridge_on = env_flag("TRS_UI_BRIDGE", false);
+    let mut ui_bridge = trs_client::ui_bridge::UiBridge::new();
+    let mut ui_batch = trs_render::ui::UiBatch::new();
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -530,6 +536,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let ui_frame = layers.draw_interface(&mut |_| true, &mut |_m| {}, 1.0);
         layer_frames += 1;
         layer_visits += ui_frame.runs.len() as u64;
+        if ui_bridge_on {
+            ui_bridge.begin_frame(&mut content, &mut renderer);
+            sprites.extend(ui_bridge.finish(&mut ui_batch, &mut content, &mut renderer));
+        }
         let clear = match &world {
             Some(v) => [v.sky_color[0] as f32 / 255.0, v.sky_color[1] as f32 / 255.0, v.sky_color[2] as f32 / 255.0, 1.0],
             None => [0.10, 0.14, 0.22, 1.0],
@@ -585,6 +595,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
     }
     eprintln!("[client] layers: {layer_frames} frames, {layer_visits} layer visits ({} layers, {} wired)", layers.table().layers().len(), 0);
+    if ui_bridge_on {
+        let r = ui_bridge.report();
+        eprintln!(
+            "[client] UI bridge: static sheets {}/{} ready, {} failed; fonts ready {}; dynamic sheets ready {}, failed {}, pending {}; ready {}",
+            r.static_ready, r.static_total, r.static_failed, r.fonts_ready, r.dynamic_ready, r.dynamic_failed, r.dynamic_pending, ui_bridge.ready()
+        );
+    }
     let s = renderer.stats();
     eprintln!(
         "[client] exit: frames {} skipped {} swapchain rebuilds {} sprites dropped {} validation errors {} warnings {}{}",

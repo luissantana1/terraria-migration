@@ -27,6 +27,8 @@ pub mod png;
 pub mod sound_effects;
 pub mod switches;
 pub mod tile_feed;
+pub mod ui_bridge;
+pub mod ui_sheets;
 pub mod sound_effects_gen;
 pub mod proj_ported_draw;
 pub mod senders;

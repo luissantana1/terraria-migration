@@ -275,6 +275,26 @@ impl Content {
         }
     }
 
+    /// The atlas texture of page `page` of the font at `index`, uploaded (extruded, as the atlas does) the first time it is
+    /// asked for (plan 72, 10a.5: the production UI bridge gives its font pages to the batch). `None` when the font is not
+    /// loaded or the upload fails.
+    pub fn font_page(&mut self, index: usize, page: u32, renderer: &mut dyn Renderer) -> Option<TextureId> {
+        Self::upload_font_page(&mut self.font_pages, &self.fonts, index, page, renderer)
+    }
+
+    fn upload_font_page(pages: &mut HashMap<(usize, u32), TextureId>, fonts: &[FontSlot], index: usize, page: u32, renderer: &mut dyn Renderer) -> Option<TextureId> {
+        if let Some(t) = pages.get(&(index, page)) {
+            return Some(*t);
+        }
+        let font = fonts.get(index)?.font.as_ref()?.as_ref()?;
+        let texture = font.pages.get(page as usize)?;
+        let padded = atlas::extrude(texture, atlas::PAD);
+        let data = TextureData { width: padded.width, height: padded.height, pad: atlas::PAD, rgba: padded.rgba };
+        let t = renderer.add_texture(data).ok()?;
+        pages.insert((index, page), t);
+        Some(t)
+    }
+
     /// Text in the game's font with a dark border, as vanilla's `Utils.DrawBorderString` draws it (the four
     /// diagonal-free offsets, then the text). Font pages are added to the atlas the first time a glyph uses them.
     pub fn draw_text(&mut self, renderer: &mut dyn Renderer, text: &str, x: f32, y: f32, color: [f32; 4], out: &mut Vec<Sprite>) {
@@ -283,21 +303,7 @@ impl Content {
         let border = [0.0, 0.0, 0.0, color[3]];
         for (dx, dy, c) in [(-2.0, 0.0, border), (2.0, 0.0, border), (0.0, -2.0, border), (0.0, 2.0, border), (0.0, 0.0, color)] {
             for g in &self.glyphs {
-                let tex = match self.font_pages.get(&(0, g.page)) {
-                    Some(t) => *t,
-                    None => {
-                        let page = &font.pages[g.page as usize];
-                        let padded = atlas::extrude(page, atlas::PAD);
-                        let data = TextureData { width: padded.width, height: padded.height, pad: atlas::PAD, rgba: padded.rgba };
-                        match renderer.add_texture(data) {
-                            Ok(t) => {
-                                self.font_pages.insert((0, g.page), t);
-                                t
-                            }
-                            Err(_) => continue,
-                        }
-                    }
-                };
+                let Some(tex) = Self::upload_font_page(&mut self.font_pages, &self.fonts, 0, g.page, renderer) else { continue };
                 let [sx, sy, sw, sh] = g.src.map(|v| v as f32);
                 out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners: None, texture: tex, src: [sx, sy, sw, sh], dst: [x + g.x + dx, y + g.y + dy, sw, sh], color: trs_render::premultiply(c), shader: trs_render::ShaderId::NONE, params: [0.0; 8], dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point });
             }

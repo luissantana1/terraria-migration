@@ -3,7 +3,8 @@
 //! named assets (`Assets`: the asset path to a `TextureId` and its size), so a widget keeps the texture it was built with.
 //! The audio is a hook point: a widget that asks for a sound appends its id to `ElementTree::sounds` (the mixer is 8g).
 
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use trs_render::ui::{UiBatch, UiError};
@@ -23,6 +24,10 @@ pub struct Tex {
     pub size: [u32; 2],
 }
 
+/// The id of a texture that is not loaded in a production `Assets` (plan 72, 10a.5). A sprite with this id is dropped by the
+/// client, so a draw of a missing texture shows nothing.
+pub const MISSING_TEXTURE: TextureId = TextureId(u32::MAX);
+
 /// The UI's textures by asset path (`Images/UI/PanelBorder`). The probe's texture table fills it (`tests/data`).
 #[derive(Clone, Debug, Default)]
 pub struct Assets {
@@ -31,11 +36,20 @@ pub struct Assets {
     by_name: HashMap<String, usize>,
     /// The fonts and the glyph texture of the text widgets (plan 70, 8b4); set by the caller before a text widget is built.
     fonts: Option<Rc<TextFonts>>,
+    /// Production mode (plan 72, 10a.5): a name that was not added gives [`MISSING_TEXTURE`] (size 0) instead of a panic, and
+    /// the name is recorded in `missing`.
+    soft: bool,
+    missing: RefCell<BTreeSet<String>>,
 }
 
 impl Assets {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// An empty set for the client (plan 72, 10a.5): missing names are soft (see [`Assets::missing_names`]).
+    pub fn production() -> Self {
+        Self { soft: true, ..Self::default() }
     }
 
     /// Adds a texture by its asset path. A name already added keeps its texture.
@@ -50,12 +64,32 @@ impl Assets {
         tex
     }
 
-    /// The texture of an asset path. Panics when the path was not added (a fixture bug, as vanilla's request would fail).
+    /// The number of textures in the set.
+    pub fn len(&self) -> usize {
+        self.textures.len()
+    }
+
+    /// Whether the set has no texture.
+    pub fn is_empty(&self) -> bool {
+        self.textures.is_empty()
+    }
+
+    /// The texture of an asset path. Panics when the path was not added (a fixture bug, as vanilla's request would fail);
+    /// a production set returns [`MISSING_TEXTURE`] and records the name instead.
     pub fn get(&self, name: &str) -> Tex {
         match self.by_name.get(name) {
             Some(&i) => self.textures[i],
+            None if self.soft => {
+                self.missing.borrow_mut().insert(name.to_string());
+                Tex { id: MISSING_TEXTURE, size: [0, 0] }
+            }
             None => panic!("UI texture not loaded: {name}"),
         }
+    }
+
+    /// The names a production set was asked for and does not have since the last call, in name order (the call clears them).
+    pub fn take_missing(&self) -> Vec<String> {
+        std::mem::take(&mut *self.missing.borrow_mut()).into_iter().collect()
     }
 
     /// The texture of an asset path, `None` when it was not added (vanilla: a texture not loaded is null).
@@ -76,6 +110,11 @@ impl Assets {
     /// The asset path of a texture id.
     pub fn name(&self, id: TextureId) -> &str {
         &self.names[id.0 as usize]
+    }
+
+    /// The asset path of a texture id, `None` for an id this set did not make (such as [`MISSING_TEXTURE`]).
+    pub fn find_name(&self, id: TextureId) -> Option<&str> {
+        self.names.get(id.0 as usize).map(String::as_str)
     }
 }
 
