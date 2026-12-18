@@ -5,8 +5,9 @@
 //!   snapshot's row 12), the fake cursor item (a client static, `FakeCursorItem`: air until the cursor code is wired), and the
 //!   personal-inventory fit (`ItemSpace(mouseItem).CanTakeItemToPersonalInventory` and `GetItem`), which is the caller's (owed:
 //!   `ItemSpace` is not ported; see [`PersonalFit`]).
-//! - [`craft_owned_and_available`]: the recipe book's owned counts and the available recipes from the owner's inventory (the
-//!   nearby chests are not in the snapshot: owed), the environment from the stations section (`craft_inputs`).
+//! - [`craft_owned_and_available`]: the recipe book's owned counts and the available recipes from the owner's inventory and the
+//!   containers the host sent in the nearby chests block (plan 72, 10a.6 A2: `HostLink::nearby`, in vanilla's order), the
+//!   environment from the stations section (`craft_inputs`).
 //!
 //! Not here (owed, plan 72 item 3): the crafting panel's draw call and its `CraftingPanelInput` (visible is a caller value until
 //! decision 7 is answered), the description measure (`measure` over the loaded fonts, a caller value at the call), and `focusRecipe`
@@ -18,7 +19,10 @@ use terraria_rs::item::stacking::can_stack;
 use terraria_rs::item_record::ItemRecord;
 use terraria_rs::sim::snapshot::StationsSection;
 
+use terraria_rs::item::recipe_avail::RecipeChest;
+
 use crate::craft_inputs::{craft_available, craft_environment, craft_owned};
+use crate::host_link::NearbyChest;
 use crate::item_inputs::SlotInput;
 
 /// `Item.IsAir` (Item.cs 386): `type` not positive, or the stack not positive.
@@ -87,10 +91,24 @@ pub fn try_allowing_to_craft(mouse: &ItemRecord, fake: &ItemRecord, create: &Ite
     AllowOut { allowed: false, moved }
 }
 
-/// The owned counts and the available recipes from the owner's inventory and the stations (the nearby chests and banks are not in the
-/// snapshot: they count as absent). `Err` is the first inventory row that the recipe counts refuse (`craft_owned`).
-pub fn craft_owned_and_available(book: &RecipeBook, inventory: &[SlotInput], st: &StationsSection, zones: (bool, bool, bool)) -> Result<(std::collections::HashMap<i32, i32>, Vec<usize>), usize> {
-    let owned = craft_owned(inventory, &[])?;
+/// The owned counts and the available recipes from the owner's inventory, the containers of the nearby chests block (`nearby`,
+/// in the order the host sent them: the open container, the void bag, the banks, then the world chests; each row counts by its
+/// type and stack, as `Recipe.CollectItems` does) and the stations. The host sends only the containers vanilla's crafting reads, so
+/// none is filtered here (`locked_or_in_use` is false). `Err` is the first row the recipe counts refuse (`craft_owned`).
+pub fn craft_owned_and_available(
+    book: &RecipeBook,
+    inventory: &[SlotInput],
+    nearby: &[NearbyChest],
+    st: &StationsSection,
+    zones: (bool, bool, bool),
+) -> Result<(std::collections::HashMap<i32, i32>, Vec<usize>), usize> {
+    let pairs: Vec<Vec<(i32, i32)>> = nearby.iter().map(|c| c.rows.iter().map(|r| (r.rec.type_, r.rec.stack)).collect()).collect();
+    let chests: Vec<RecipeChest> = nearby
+        .iter()
+        .zip(pairs.iter())
+        .map(|(c, p)| RecipeChest { id: c.key as u32, locked_or_in_use: false, slots: p.as_slice(), max_items: p.len() })
+        .collect();
+    let owned = craft_owned(inventory, &chests)?;
     let env = craft_environment(st, zones.0, zones.1, zones.2);
     let available = craft_available(book, &owned, &env);
     Ok((owned, available))
@@ -102,6 +120,25 @@ mod tests {
 
     fn rec(t: i32, stack: i32, max: i32) -> ItemRecord {
         ItemRecord { type_: t, stack, max_stack: max, ..ItemRecord::default() }
+    }
+
+    #[test]
+    fn nearby_chest_rows_count_towards_the_owned_items_after_the_inventory() {
+        use crate::item_inputs::SlotInput;
+        use terraria_rs::item::recipe::RecipeBook;
+        use terraria_rs::sim::snapshot::{ItemRow, StationsSection};
+        // Inventory: 3 of item 9. A nearby chest row: 4 of item 9. Owned: 7 (`Recipe.CollectItems` sums the chests too).
+        // The inventory is the player's 58 slots (`Recipe.CollectItems` reads all of them): slot 0 holds the 3.
+        let mut inv = vec![SlotInput { list: 0, slot: 0, item: ItemRecord::default(), color: [0; 4] }; 58];
+        inv[0].item = rec(9, 3, 99);
+        let row = ItemRow { list: 13, slot: 0, rec: rec(9, 4, 99), color: [0; 4] };
+        let nearby = vec![NearbyChest { key: 12, open: true, bank: false, rows: vec![row] }];
+        let book = RecipeBook::build().unwrap();
+        let st = StationsSection::default();
+        let (owned, _) = craft_owned_and_available(&book, &inv, &nearby, &st, (false, false, false)).unwrap();
+        assert_eq!(owned.get(&9), Some(&7));
+        let (owned0, _) = craft_owned_and_available(&book, &inv, &[], &st, (false, false, false)).unwrap();
+        assert_eq!(owned0.get(&9), Some(&3));
     }
 
     #[test]
