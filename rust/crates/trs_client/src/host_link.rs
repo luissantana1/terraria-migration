@@ -46,6 +46,16 @@ pub const TILE_RECORD_BYTES: usize = 16;
 /// Plan 72, 10a.4 side block (user decision 2026-12-18): a 148-byte down-frame before each tick's snapshot, kind u8 = 0x82.
 pub const SIDE_KIND: u8 = 0x82;
 pub const SIDE_BYTES: usize = 148;
+/// Plan 72, 10a.6 side block 2 (user decision 2026-12-18, option C): the banner state, a 1799-byte down-frame after the side
+/// block and before the snapshot, kind u8 = 0x83. Layout: kind, three zero bytes, `claimableBanners` u16 x 293 at offset 4,
+/// the `newBanner` bits x 293 at offset 590 (bit i is byte 590 + i/8, bit i%8; bits 293-295 must be zero), `killCount` i32 x 293
+/// at offset 627. Sent every tick (plan 72, "## 10a.6 side block 2 and kind 25 (status)").
+pub const BANNER_KIND: u8 = 0x83;
+pub const BANNER_TYPES: usize = 293;
+pub const BANNER_BYTES: usize = 1799;
+const BANNER_CLAIM_AT: usize = 4;
+const BANNER_NEW_AT: usize = 590;
+const BANNER_KILL_AT: usize = 627;
 /// The largest request, a side and in tiles (the host refuses more).
 pub const MAX_TILE_SIDE: i32 = 512;
 pub const MAX_TILE_REQUEST_TILES: i64 = 262_144;
@@ -220,6 +230,20 @@ pub struct SnapshotFrame {
     pub snapshot: Snapshot,
     /// Plan 72, 10a.4: the side block the host sent before this tick's snapshot (`None` when none came).
     pub side: Option<HostSide>,
+    /// Plan 72, 10a.6: the banner block the host sent before this tick's snapshot (`None` when none came).
+    pub banners: Option<HostBanners>,
+}
+
+/// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
+/// the NPC kill counts that feed the claim window and the info bar's jar of souls line).
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostBanners {
+    /// `claimableBanners[i]` (ushort, 293 entries).
+    pub claimable: Vec<u16>,
+    /// `newBanner[i]` (the highlight).
+    pub new_banner: Vec<bool>,
+    /// `killCount[i]` (int, 293 entries).
+    pub kill_count: Vec<i32>,
 }
 
 /// Plan 72, 10a.4 side block: the world's scene flags and header background values, as the host holds them at the tick.
@@ -357,10 +381,58 @@ pub fn is_side_payload(p: &[u8]) -> bool {
     p.len() == SIDE_BYTES && p[0] == SIDE_KIND
 }
 
+/// Whether a down-frame payload is a banner block (its length and kind byte).
+pub fn is_banner_payload(p: &[u8]) -> bool {
+    p.len() == BANNER_BYTES && p[0] == BANNER_KIND
+}
+
+/// Encodes a banner block payload ([`BANNER_BYTES`]; the frame adds the length). Rejects vectors that are not 293 long.
+pub fn encode_banners(h: &HostBanners) -> Result<Vec<u8>, String> {
+    if h.claimable.len() != BANNER_TYPES || h.new_banner.len() != BANNER_TYPES || h.kill_count.len() != BANNER_TYPES {
+        return Err(format!("banner block needs {BANNER_TYPES} entries per array"));
+    }
+    let mut b = vec![0u8; BANNER_BYTES];
+    b[0] = BANNER_KIND;
+    for (i, c) in h.claimable.iter().enumerate() {
+        b[BANNER_CLAIM_AT + 2 * i..BANNER_CLAIM_AT + 2 * i + 2].copy_from_slice(&c.to_le_bytes());
+    }
+    for (i, on) in h.new_banner.iter().enumerate() {
+        if *on {
+            b[BANNER_NEW_AT + i / 8] |= 1 << (i % 8);
+        }
+    }
+    for (i, k) in h.kill_count.iter().enumerate() {
+        b[BANNER_KILL_AT + 4 * i..BANNER_KILL_AT + 4 * i + 4].copy_from_slice(&k.to_le_bytes());
+    }
+    Ok(b)
+}
+
+/// Decodes a banner block payload. Rejects any length other than [`BANNER_BYTES`], a kind other than [`BANNER_KIND`],
+/// non-zero reserved bytes (1-3), and newBanner bits 293-295 (the spare bits of the last byte).
+pub fn decode_banners(b: &[u8]) -> Result<HostBanners, String> {
+    if b.len() != BANNER_BYTES {
+        return Err(format!("banner block of {} bytes, want {BANNER_BYTES}", b.len()));
+    }
+    if b[0] != BANNER_KIND {
+        return Err(format!("banner block kind {:#x}, want {BANNER_KIND:#x}", b[0]));
+    }
+    if b[1..4] != [0, 0, 0] {
+        return Err("banner block reserved bytes are not zero".into());
+    }
+    if b[BANNER_NEW_AT + BANNER_TYPES / 8] & (0xffu8 << (BANNER_TYPES % 8)) != 0 {
+        return Err("banner block newBanner bits past 292 are not zero".into());
+    }
+    let claimable = (0..BANNER_TYPES).map(|i| u16::from_le_bytes([b[BANNER_CLAIM_AT + 2 * i], b[BANNER_CLAIM_AT + 2 * i + 1]])).collect();
+    let new_banner = (0..BANNER_TYPES).map(|i| b[BANNER_NEW_AT + i / 8] & (1 << (i % 8)) != 0).collect();
+    let kill_count = (0..BANNER_TYPES).map(|i| i32_at(b, BANNER_KILL_AT + 4 * i)).collect();
+    Ok(HostBanners { claimable, new_banner, kill_count })
+}
+
 /// Reads the down-frames of one tick from `r`: an optional side block (at most one), then the snapshot. The outer error is
 /// an I/O failure; the inner one a protocol error (bad side block, two side blocks, bad snapshot).
 pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, String>> {
     let mut side: Option<HostSide> = None;
+    let mut banners: Option<HostBanners> = None;
     loop {
         let payload = read_frame(r)?;
         if is_side_payload(&payload) {
@@ -373,8 +445,19 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
             }
             continue;
         }
+        if is_banner_payload(&payload) {
+            if banners.is_some() {
+                return Ok(Err("two banner blocks before one snapshot".into()));
+            }
+            match decode_banners(&payload) {
+                Ok(h) => banners = Some(h),
+                Err(e) => return Ok(Err(e)),
+            }
+            continue;
+        }
         return Ok(decode_down(&payload).map(|mut f| {
             f.side = side;
+            f.banners = banners;
             f
         }));
     }
@@ -475,7 +558,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -981,6 +1064,84 @@ mod tests {
         two.extend(encode_frame(&down_payload(4, &dump)).unwrap());
         let err = read_tick_down(&mut std::io::Cursor::new(two)).unwrap().err().unwrap();
         assert!(err.contains("two side blocks"), "{err}");
+    }
+
+    fn sample_banners() -> HostBanners {
+        let mut claimable = vec![0u16; BANNER_TYPES];
+        let mut new_banner = vec![false; BANNER_TYPES];
+        let mut kill_count = vec![0i32; BANNER_TYPES];
+        claimable[0] = 1;
+        claimable[292] = 65535;
+        claimable[9] = 300;
+        new_banner[0] = true;
+        new_banner[9] = true;
+        new_banner[292] = true;
+        kill_count[0] = 5;
+        kill_count[292] = -7;
+        kill_count[150] = 123_456;
+        HostBanners { claimable, new_banner, kill_count }
+    }
+
+    #[test]
+    fn banner_block_layout_is_1799_bytes_with_the_offsets_of_the_plan() {
+        let b = encode_banners(&sample_banners()).unwrap();
+        assert_eq!(BANNER_BYTES, 4 + 586 + 37 + 1172, "1799 payload bytes");
+        assert_eq!(b.len(), BANNER_BYTES);
+        assert_eq!(b[0], 0x83);
+        assert_eq!(&b[1..4], &[0, 0, 0]);
+        assert_eq!(&b[4..6], &1u16.to_le_bytes(), "claimable[0] at offset 4");
+        assert_eq!(&b[4 + 2 * 292..4 + 2 * 292 + 2], &65535u16.to_le_bytes(), "claimable[292] at offset 588");
+        assert_eq!(b[590], 0b0000_0001, "newBanner[0] is bit 0 of byte 590");
+        assert_eq!(b[591], 0b0000_0010, "newBanner[9] is bit 1 of byte 591");
+        assert_eq!(b[590 + 36], 0b0001_0000, "newBanner[292] is bit 4 of byte 626");
+        assert_eq!(&b[627..631], &5i32.to_le_bytes(), "killCount[0] at offset 627");
+        assert_eq!(&b[627 + 4 * 292..627 + 4 * 292 + 4], &(-7i32).to_le_bytes(), "killCount[292] last");
+        assert_eq!(b.len(), 627 + 1172);
+    }
+
+    #[test]
+    fn banner_block_round_trips_every_entry() {
+        let h = sample_banners();
+        assert_eq!(decode_banners(&encode_banners(&h).unwrap()).unwrap(), h);
+        let mut none = sample_banners();
+        none.new_banner = vec![false; BANNER_TYPES];
+        assert_eq!(decode_banners(&encode_banners(&none).unwrap()).unwrap(), none);
+    }
+
+    #[test]
+    fn banner_block_decode_rejects_bad_length_kind_reserved_and_spare_bits() {
+        let good = encode_banners(&sample_banners()).unwrap();
+        assert!(decode_banners(&good[..1798]).unwrap_err().contains("1798"));
+        let mut kind = good.clone();
+        kind[0] = 0x82;
+        assert!(decode_banners(&kind).unwrap_err().contains("kind"));
+        let mut reserved = good.clone();
+        reserved[3] = 1;
+        assert!(decode_banners(&reserved).unwrap_err().contains("reserved"));
+        let mut spare = good.clone();
+        spare[590 + 36] |= 0b0010_0000; // index 293
+        assert!(decode_banners(&spare).unwrap_err().contains("newBanner"));
+        assert!(encode_banners(&HostBanners { claimable: vec![0; 3], new_banner: vec![false; 3], kill_count: vec![0; 3] }).is_err());
+    }
+
+    #[test]
+    fn a_tick_reads_the_banner_block_after_the_side_block_before_the_snapshot() {
+        let dump = empty_dump(SNAP_VERSION);
+        let mut wire = encode_frame(&encode_side(&sample_side())).unwrap();
+        wire.extend(encode_frame(&encode_banners(&sample_banners()).unwrap()).unwrap());
+        wire.extend(encode_frame(&down_payload(11, &dump)).unwrap());
+        let frame = read_tick_down(&mut std::io::Cursor::new(wire)).unwrap().unwrap();
+        assert_eq!(frame.tick, 11);
+        assert_eq!(frame.side, Some(sample_side()));
+        assert_eq!(frame.banners, Some(sample_banners()));
+        let frame = read_tick_down(&mut std::io::Cursor::new(encode_frame(&down_payload(12, &dump)).unwrap())).unwrap().unwrap();
+        assert_eq!(frame.banners, None);
+        let block = encode_frame(&encode_banners(&sample_banners()).unwrap()).unwrap();
+        let mut two = block.clone();
+        two.extend(block);
+        two.extend(encode_frame(&down_payload(13, &dump)).unwrap());
+        let err = read_tick_down(&mut std::io::Cursor::new(two)).unwrap().err().unwrap();
+        assert!(err.contains("two banner blocks"), "{err}");
     }
 
     #[test]

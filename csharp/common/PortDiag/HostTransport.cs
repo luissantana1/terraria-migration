@@ -5,6 +5,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
+using Terraria.GameContent;
 
 namespace Terraria.PortDiag;
 
@@ -66,6 +67,11 @@ internal static class HostTransport
 	// Plan 72, 10a.4 side block (layout in the header comment and plan 72 "10a.4 side block layout").
 	internal const byte SideKind = 0x82;
 	internal const int SideBytes = 148;
+	// Plan 72, 10a.6 side block 2 (user decision 2026-12-18, option C): the banner state, a down-frame before the snapshot,
+	// kind 0x83, 1799-byte payload (layout in plan 72 "## 10a.6 side block 2 and kind 25 (status)").
+	internal const byte BannerKind = 0x83;
+	internal const int BannerTypes = 293;
+	internal const int BannerBytes = 1799;
 	private const int CommandCountOffset = 13;
 	private const int MaxFrameBytes = 64 << 20;
 	private const int DefaultTimeoutMs = 10000;
@@ -195,6 +201,9 @@ internal static class HostTransport
 			// Plan 72, 10a.4: the side block goes first (kind 0x82, 148 bytes), then the snapshot frame.
 			byte[] side = BuildSide();
 			_stream.Write(side, 0, side.Length);
+			// Plan 72, 10a.6: the banner block (kind 0x83, 1799 bytes), after the side block and before the snapshot.
+			byte[] banners = BuildBanners();
+			_stream.Write(banners, 0, banners.Length);
 			uint total = (uint)(TickHeaderBytes + bytes.Length);
 			byte[] head = new byte[4 + TickHeaderBytes];
 			head[0] = (byte)total; head[1] = (byte)(total >> 8); head[2] = (byte)(total >> 16); head[3] = (byte)(total >> 24);
@@ -261,6 +270,33 @@ internal static class HostTransport
 		return b;
 	}
 
+	// Plan 72, 10a.6 side block 2: the banner state as one length-prefixed frame (4 + BannerBytes bytes). Reads the public
+	// getters of BannerSystem (server/Terraria/GameContent/BannerSystem.cs: GetClaimableBannerCounts, IsNewBanner,
+	// GetKillCount). Layout: kind 0x83, 3 zero bytes, claimable u16 x 293 (offset 4), newBanner bits x 293 (offset 590, bit i
+	// is byte 590 + i/8, bit i%8; bits 293-295 zero), killCount i32 x 293 (offset 627). Sent every tick (1799 bytes).
+	private static byte[] BuildBanners()
+	{
+		byte[] b = new byte[4 + BannerBytes];
+		WriteU32(b, 0, (uint)BannerBytes);
+		int o = 4;
+		b[o] = BannerKind;
+		ushort[] claimable = BannerSystem.GetClaimableBannerCounts();
+		for (int i = 0; i < BannerTypes; i++)
+		{
+			ushort c = claimable[i];
+			b[o + 4 + 2 * i] = (byte)c;
+			b[o + 4 + 2 * i + 1] = (byte)(c >> 8);
+		}
+		for (int i = 0; i < BannerTypes; i++)
+		{
+			if (BannerSystem.IsNewBanner(i)) b[o + 590 + i / 8] |= (byte)(1 << (i % 8));
+		}
+		for (int i = 0; i < BannerTypes; i++)
+		{
+			WriteI32(b, o + 627 + 4 * i, BannerSystem.GetKillCount(i));
+		}
+		return b;
+	}
 	private static void LogTick(ulong tick)
 	{
 		if (!_tickLogTried)

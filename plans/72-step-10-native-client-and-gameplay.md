@@ -2413,3 +2413,35 @@ in this order and before any live run:
    (their snapshot version is compiled in; a stale one fails with `snapshot version N, this build reads M`, as v60 found on 2026-12-18).
 3. Only then the gate chain (`reports/tmp-60-gate/gates-60.sh` is the v60 example; it runs no cargo, so steps 1-2 come first).
 The v60 bump did not list step 2; it was found by a live run and rebuilt on 2026-12-18 (see the v60 status above).
+
+## 10a.6 side block 2 and kind 25 (status)
+
+Build agent (Haiku), 2026-12-18, the user's five decisions of the same day. No snapshot bump (v60 stays), no input bit.
+
+**Item 1: banner side block (DONE, kind 0x83).** Option (C) of the banner proposal. A new down-frame before each tick's
+snapshot (after the 0x82 side block): a u32 length 1799, then the payload. Every tick, full state (no change-detection:
+1,799 bytes per tick on localhost, no sequence state, a late client still gets it on its first snapshot).
+
+| Payload offset | Size | Field | C# source (`server/Terraria/GameContent/BannerSystem.cs`) |
+|---|---|---|---|
+| 0 | 1 | kind = 0x83 (`BannerKind`) | none |
+| 1 | 3 | zero | none |
+| 4 | 586 | `claimableBanners[0..293]` u16 LE | `GetClaimableBannerCounts()` (line 126 array; `BannerSystem.MaxBannerTypes` 293) |
+| 590 | 37 | `newBanner` bits: bit i is byte 590 + i/8, bit i%8; bits 293-295 zero | `IsNewBanner(i)` (array line 128) |
+| 627 | 1172 | `killCount[0..293]` i32 LE | `GetKillCount(i)` (array line 125) |
+
+Total 1799. The host writes it in `HostTransport.BuildBanners` (`csharp/common/PortDiag/HostTransport.cs`), from the public
+getters only. Correction to the brief: the kill counts are the static `BannerSystem.killCount` array, not an NPC field or
+`Main.player[0]` state; the claim counts and the highlight are the same static class (world state, not the local player).
+
+Client: `host_link::{BANNER_KIND, BANNER_BYTES, HostBanners, encode_banners, decode_banners, is_banner_payload}`;
+`read_tick_down` takes at most one banner block per tick (a second is a protocol error) and stores it in
+`SnapshotFrame::banners`. Decode rejects length, kind, reserved bytes 1-3 and newBanner bits 293-295.
+Tests (4 in `host_link`): the offsets above, round trip, the rejects, and the tick order (side, banners, snapshot).
+
+Checks: `tools/build-server.sh` csc 0 errors (warnings 710, as before); `cargo test --release --lib -p trs_client banner`
+4 passed; `cargo build --release -p trs_client --example host_loop --example host_feed --offline` built.
+Live (slot 3, linked, `runtime-slots/slot3`, 130 ticks, script `banner-linked-slot3.sh` in the scratchpad): side block in
+130 of 130 ticks, banner block in 130 of 130 ticks, lock-step 129 of 129 steps. The sandbox world has no banners, so every
+banner value was 0 in the live run (the value checks are the unit tests). `host_loop` prints the block counts and the
+last banner totals (new in this item).
