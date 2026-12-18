@@ -1709,4 +1709,10 @@ above). All other HUD rows as in 10a.2.
   and link points are returned and not applied (tooltips 8e1, click 10a.6, link points step 9, feedback 10a.11).
 - Compares: `inworld2` (settings, hints, info, builder: 6 passed, the fixture strings are the same text the real tables give).
   trs_client hud and info_text tests pass.
+- **Builder Accessories Bar: WIRED for the closed inventory (layer 31), open path owed.** `hud::draw_builder_layer` calls
+  `builder_toggles` at (10, 77) with the producers `builder_status` and `builder_gates`. Vanilla draws the bar only with
+  `playerInventory` (Main.cs 48434-48440), which this client does not have until 10a.6, so it draws nothing now (exact for the
+  closed inventory). Open path owed to 10a.6: the toggle labels (`BuilderLabels`, `trs_lang`, still `default`), the ruler line and
+  grid bits (`ruler_line`, `ruler_grid`, false now), and the sign (passed as `p.sign`). Its compare is `inworld2`'s builder fixtures
+  (the layer function; the driver's open path is not compared yet).
 

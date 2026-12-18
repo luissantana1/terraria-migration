@@ -9,7 +9,7 @@ use trs_render::ui::{UiBatch, UiError};
 use trs_render::{Blend, SpriteSampler};
 use trs_ui::cursor::{cursor_layer, CursorColor, CursorEnv, CursorOut, GamepadCursor};
 use trs_ui::draw::Assets;
-use trs_ui::inworld::{bars_layer_runs, hotbar_layer, info_accessories, BarLabels, HotbarOut, HotbarState, InfoOut, InfoUi, ResourceSet};
+use trs_ui::inworld::{bars_layer_runs, builder_toggles, hotbar_layer, info_accessories, BarLabels, BuilderLabels, BuilderOut, BuilderUi, HotbarOut, HotbarState, InfoOut, InfoUi, ResourceSet};
 use trs_ui::slot::SlotDrawError;
 use trs_ui::layer_driver::ui_matrix;
 use trs_ui::resource_bars_layer::resource_bars_layer;
@@ -18,7 +18,7 @@ use trs_ui::textdraw::{TextFonts, TextInput};
 use terraria_rs::sim::snapshot::Snapshot;
 
 use crate::hud_inputs::{bar_player, bars_ui, buff_flags, local_player, HotbarFrame, HudScreen};
-use crate::info_inputs::{info_player, info_world, CritterKept, ThirdEyeKept};
+use crate::info_inputs::{builder_gates, builder_status, info_player, info_world, CritterKept, ThirdEyeKept};
 use crate::info_text::{info_other, InfoTexts};
 
 /// `Main.mouseColor` at start-up (Main.cs 68135). The other value it takes, `selColor` (Main.cs 51439), is set only by a colour
@@ -229,6 +229,27 @@ pub fn draw_info_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Asset
     let out = info_accessories(batch, assets, fonts, &ip, &w, &ui, &texts.labels, &other);
     batch.end()?;
     state.info_kept = kept.into_inner();
+    Ok(Some(out?))
+}
+
+/// Layer 31 "Builder Accessories Bar" (`DrawInterface_31_BuilderAccToggles` = `Main.DrawBuilderAccToggles(10, 77)`). Vanilla draws it only
+/// with the inventory open (`playerInventory`, Main.cs 48434-48440); the client's inventory is not wired until 10a.6, so the
+/// inventory is closed here and nothing is drawn. The open path's inputs (the toggle labels from `trs_lang`, the ruler line and grid
+/// bits) are not passed yet: they belong to the inventory's wiring.
+pub fn draw_builder_layer(batch: &mut UiBatch, assets: &Assets, snap: &Snapshot, screen: &HudScreen) -> Result<Option<BuilderOut>, UiError> {
+    let Some((p, _row)) = local_player(&snap.players, &snap.entities) else { return Ok(None) };
+    let status = builder_status(&p);
+    let gates = builder_gates(&p);
+    let ui = BuilderUi {
+        player_inventory: false,
+        mouse: [screen.mouse[0] as i32, screen.mouse[1] as i32],
+        ignore_mouse_interface: false,
+        mouse_left: screen.mouse_left,
+        mouse_left_release: screen.mouse_left_release,
+    };
+    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale)))?;
+    let out = builder_toggles(batch, assets, [10.0, 77.0], &status, false, false, &gates, p.sign, &ui, &BuilderLabels::default());
+    batch.end()?;
     Ok(Some(out?))
 }
 

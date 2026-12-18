@@ -260,6 +260,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Cursor");
     layers.mark_wired("Vanilla: Hotbar");
     layers.mark_wired("Vanilla: Info Accessories Bar");
+    layers.mark_wired("Vanilla: Builder Accessories Bar");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -646,6 +647,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         match trs_client::hud::draw_info_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, t, snap, &hud_screen, [v.world.width as i32, v.world.height as i32], &npc_name_of) {
                             Ok(_) => {}
                             Err(e) => eprintln!("[client] info accessories: {e:?}"),
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Builder Accessories Bar" => {
+                    if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
+                        if let Err(e) = trs_client::hud::draw_builder_layer(&mut ui_batch, ui_bridge.assets(), snap, &hud_screen) {
+                            eprintln!("[client] builder accessories: {e:?}");
                         }
                     }
                     true
