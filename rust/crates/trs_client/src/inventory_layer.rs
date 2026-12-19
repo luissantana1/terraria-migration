@@ -1461,4 +1461,33 @@ mod emote_button_tests {
         let away = draw_emote_bubbles_button(&mut batch, &assets, &mut state, &input([100, 100], false)).unwrap();
         assert_eq!(away.open, None, "a click outside the button does nothing");
     }
+
+    #[test]
+    fn the_bestiary_button_opens_the_bestiary_on_a_click_inside_its_rectangle() {
+        // Plan 72, 10a.9 follow-up item 1: the button is at (498, 278) 30 by 30 (`draw_menu_button`, Main.cs 43272-43283). Its
+        // gate is the client's `playerInventory` (`inventory_toggle`): the inventory draw returns nothing while it is closed, so
+        // the button is reachable only after an Escape press has opened the inventory. This test covers the click itself.
+        let assets = crate::achievements_client::tests::assets();
+        let mut batch = UiBatch::new();
+        batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Point, None).unwrap();
+        let mut state = MenuButtonsState::default();
+        let out = trs_ui::inventory_icons::draw_bestiary_icon(&mut batch, &assets, &mut state, &input([513, 293], false)).unwrap();
+        assert_eq!(out.open, Some(MenuOpen::Bestiary));
+        assert!(out.click_sound, "sound 12 on the click");
+        let blocked = trs_ui::inventory_icons::draw_bestiary_icon(&mut batch, &assets, &mut state, &input([513, 293], true)).unwrap();
+        assert_eq!(blocked.open, None, "a pending inventory action blocks the button");
+        let emote_spot = trs_ui::inventory_icons::draw_bestiary_icon(&mut batch, &assets, &mut state, &input([549, 293], false)).unwrap();
+        assert_eq!(emote_spot.open, None, "the emote button's rectangle is not the bestiary's");
+    }
+
+    #[test]
+    fn the_inventory_gate_is_closed_until_the_escape_toggle_opens_it() {
+        // The gate the draws read is the client's flag (`inventory_toggle::InventoryToggle::open`): closed at start, opened by one
+        // Escape press with no window open, so the bestiary button above is reachable live.
+        let mut t = crate::inventory_toggle::InventoryToggle::default();
+        t.sync_host(false);
+        assert!(!t.open());
+        t.escape_toggle();
+        assert!(t.open());
+    }
 }

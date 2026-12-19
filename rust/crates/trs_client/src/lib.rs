@@ -45,6 +45,7 @@ pub mod crafting_frame;
 pub mod input_feed;
 pub mod input_harness;
 pub mod inventory_layer;
+pub mod inventory_toggle;
 pub mod item_inputs;
 pub mod lights;
 pub mod loading;

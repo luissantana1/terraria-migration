@@ -265,6 +265,12 @@ impl BestiaryClient {
         self.drain_sounds();
     }
 
+    /// `Main.playerInventory` set by the last close (`IngameFancyUI.Close` sets it), taken once: the caller copies it to the
+    /// client's inventory flag (plan 72, 10a.9 follow-up item 1, `inventory_toggle`).
+    pub fn take_inventory_open(&mut self) -> bool {
+        std::mem::take(&mut self.host.player_inventory)
+    }
+
     /// The exit button (`Click_GoBack`): the sound 11, then `IngameFancyUI.Close(quiet: true)`; the screen is dropped.
     pub fn close(&mut self) {
         self.host.sounds.push(SOUND_CANCEL);

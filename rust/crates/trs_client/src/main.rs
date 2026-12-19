@@ -256,6 +256,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // sends (`IN_CREATIVE_MENU`, set by `ToggleCreativeMenu`'s trigger); the edge is taken once per frame, in the frame loop below.
     let mut creative = trs_client::creative_client::CreativeClient::default();
     let (mut creative_bit_prev, mut creative_toggle_pending) = (false, false);
+    // Plan 72, 10a.9 follow-up item 1: the client-kept `Main.playerInventory` (the bestiary button and the inventory gate read it).
+    let mut inventory = trs_client::inventory_toggle::InventoryToggle::default();
     let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
     // Plan 72, 10a.9f: the in-game options window and the settings button (`IngameOptions`), the achievements page it opens
     // (`IngameFancyUI.OpenAchievements`), and the fullscreen toggle the window asks for (applied after the layer chain).
@@ -408,10 +410,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         trs_client::escape_rule::EscapeTarget::Fancy => {
                             if bestiary.is_open() {
                                 bestiary.close();
+                                inventory.fancy_closed();
                             } else if emote.is_open() {
                                 emote.escape_close();
                             } else if achievements.is_open() {
                                 achievements.escape_close();
+                                inventory.fancy_closed();
                             } else {
                                 creative.close();
                                 if let Some(a) = &mut audio {
@@ -422,7 +426,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         // Plan 72, 10a.9 item 6: the chat closes with no sound and the press ends there (vanilla reads no Inventory trigger
                         // while `WritingText` is set, PlayerInput.cs 1504, so `ToggleInv` does not run on that press).
                         trs_client::escape_rule::EscapeTarget::Chat => chat.close_player_chat(),
-                        trs_client::escape_rule::EscapeTarget::PassToHost => {}
+                        // `ToggleInv`'s last step (the inventory). The host's own NPC talk and NPC chat steps (6-7) are not
+                        // in the client: while the host has one open, the press is left as it was (owed to 10a.11).
+                        trs_client::escape_rule::EscapeTarget::PassToHost => {
+                            let host_talk = sim.as_ref().and_then(|s| s.dresser()).is_some_and(|d| d.talk_npc_set || d.npc_chat_text_set);
+                            if !host_talk {
+                                let sound = inventory.escape_toggle();
+                                if let Some(a) = &mut audio {
+                                    a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(i32::from(sound)))]);
+                                }
+                            }
+                        }
                     }
                 }
                 // Arrow keys (USB HID 79-82: right, left, down, up) pan the world view.
@@ -781,7 +795,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         };
         // Plan 72, 10a.9 decision 3 (2026-12-19): `Main.playerInventory` is the host's flag from the dresser feed (kind 0x8A, bit 5),
         // not a placeholder. The host sets it on the inventory key, on chest and shop opens, and clears it on close (vanilla).
-        let host_inventory_open = sim.as_ref().and_then(|s| s.dresser()).is_some_and(|d| d.player_inventory);
+        // Plan 72, 10a.9 follow-up item 1: the host's flag is copied on its edge; the Escape toggle is the client's (`inventory_toggle`).
+        inventory.sync_host(sim.as_ref().and_then(|s| s.dresser()).is_some_and(|d| d.player_inventory));
+        let host_inventory_open = inventory.open();
         // Plan 72, 10a.5 phase 3: the hotbar's frame, owned (the name texts come from the loaded `Localization`). `inventoryBack` is
         // `(byte)invAlpha` from the layer 24 step (plan 72, 10a.6 item 2; it was a 220 stand-in before).
         // Plan 72, 10a.6 item 2: `DrawInterface_24_InterfaceLogic2` (pristine Main.cs 46678-46704) steps `invAlpha` once per interface draw and
@@ -1588,6 +1604,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, true) = (ui_bridge.ready(), bestiary.is_open()) {
                         let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
                         bestiary.update(mouse, hud_screen.mouse_left, hud_screen.mouse_right);
+                        // The bestiary's own Back closes the screen and sets `playerInventory` (`IngameFancyUI.Close`).
+                        if bestiary.take_inventory_open() {
+                            inventory.fancy_closed();
+                        }
                         let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
                         if let Err(e) = bestiary.draw(mouse, hud_screen.mouse_left, pulse, &mut ui_batch) {
                             eprintln!("[client] bestiary: {e:?}");
