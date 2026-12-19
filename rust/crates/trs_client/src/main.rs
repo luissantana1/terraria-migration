@@ -373,6 +373,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.11: the pointer and the layers' mouse-interface flag of the last frame, the held hotbar key and `Main.blockMouse`.
     let mut last_aim = trs_client::host_link::Aim::default();
     let mut frame_mouse_interface = false;
+    let mut prev_hud_left = false;
+    let mut block_mouse = trs_client::input_send::BlockMouse::default();
     let mut hotbar_prev_key: Option<i32> = None;
     // The buff type under the mouse this frame (147 is the banner buff: `Main.bannerMouseOver`), -1 for none.
     let mut buff_hover_type: i32 = -1;
@@ -522,7 +524,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     trs_client::input_send::hotbar_choice(h.hotbar(), f, &mut hotbar_prev_key)
                 });
                 let hb_locked = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).is_some_and(|(p, _)| p.hb_locked != 0);
-                let up = trs_client::input_send::build_input(words, frame_mouse_interface, false, hotbar, hb_locked, &mut inv_route);
+                let up = trs_client::input_send::build_input(words, frame_mouse_interface, block_mouse.world_frame(prev_hud_left), hotbar, hb_locked, &mut inv_route);
                 s.set_input(up, last_aim);
             }
             match s.tick_with(rect) {
@@ -864,6 +866,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         let hud_pin = hud_input.snapshot();
         let (hud_left, hud_right, hud_left_release, hud_right_release) = hud.buttons(hud_pin.mouse.buttons[0], hud_pin.mouse.buttons[1]);
+        prev_hud_left = hud_left;
         let link_tick = if linked { sim.as_ref().and_then(|s| s.latest_tick()) } else { None };
         hud.tick(link_tick);
         mouse_text.tick();
@@ -1018,6 +1021,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     platform.stop_text_input();
                 }
             }
+            block_mouse.menu_frame();
             if let Err(e) = menu.draw(&mut ui_batch, ui_bridge.assets(), fonts.as_deref(), &frame, &mut menu_report) {
                 eprintln!("[menu] draw: {e:?}");
             }

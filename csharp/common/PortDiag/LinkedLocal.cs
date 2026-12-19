@@ -109,6 +109,11 @@ internal static class LinkedLocal
 		Main.mouseLeftRelease = !_prevLeft; Main.mouseRightRelease = !_prevRight;
 		Main.mouseLeft = c.MouseLeft; Main.mouseRight = c.MouseRight;
 		_prevLeft = c.MouseLeft; _prevRight = c.MouseRight;
+		// Item 3: the client's shift and control keys as Main.keyState (linked scope only; ItemSlot.ShiftInUse and ControlInUse read it).
+		var keys = new System.Collections.Generic.List<Microsoft.Xna.Framework.Input.Keys>();
+		if ((requests & SimInput.ShiftHeldReq) != 0) keys.Add(Microsoft.Xna.Framework.Input.Keys.LeftShift);
+		if ((requests & SimInput.ControlHeldReq) != 0) keys.Add(Microsoft.Xna.Framework.Input.Keys.LeftControl);
+		Main.keyState = new Microsoft.Xna.Framework.Input.KeyboardState(keys.ToArray());
 		Main.blockMouse = (requests & SimInput.BlockMouseReq) != 0;
 		p.mouseInterface = (requests & SimInput.MouseInterfaceReq) != 0;
 		int count = Math.Min((int)f[13], 4);
@@ -149,6 +154,33 @@ internal static class LinkedLocal
 		if (_log) Console.WriteLine("[LINKED] slot click kind " + kind + " context " + context + " slot " + slot + " mouseItem " + Main.mouseItem.type + "x" + Main.mouseItem.stack);
 	}
 
+	// Kinds 2 and 5 to 12 (favourite toggle, trash, equip, hide icons, chest buttons, inventory sort, shop buy, craft, reforge): the
+	// native entry is run with the record's ints as the arguments (kind 5 unpacks its word as u56_slot.rs alt_entry_args does) and the
+	// carried item (and the trash row for kind 5) as the loose rows, as the managed wrappers pack them. A decline does nothing here:
+	// the client sent the record only for a click its own checks accepted, and vanilla's managed body needs the draw's mouse state.
+	private static void ApplySlotEntry(Player p, int kind, int i0, int i1, int i2)
+	{
+		bool ran;
+		switch (kind)
+		{
+		case 8: ran = PlayerBridge.RunChestButton(p, i0, () => { }); break;
+		case 9: ran = PlayerBridge.RunInvSort(p, () => { }); break;
+		default:
+		{
+			int entry = kind switch { 2 => PlayerEntry.SlotToggle, 5 => PlayerEntry.SlotAlt, 6 => PlayerEntry.SlotEquip, 7 => PlayerEntry.SlotHide, 10 => 904, 11 => 905, _ => 906 };
+			PlayerArgs a = default;
+			a.I(i0); a.I(i1);
+			if (kind == 5) { a.I(i2 & 0xFF); a.I((i2 >> 8) & 0xFFFF); } else a.I(i2);
+			a.Loose0 = Main.mouseItem;
+			if (kind == 5) { a.Loose1 = p.trashItem; a.MaxRowPlus1 = PlayerBridge.ItemRowLoose0 + 2; }
+			else a.MaxRowPlus1 = PlayerBridge.ItemRowLoose0 + 1;
+			ran = PlayerBridge.Wants(p, entry) && PlayerBridge.RunEntry(p, entry, ref a);
+			break;
+		}
+		}
+		if (_log) Console.WriteLine("[LINKED] slot command kind " + kind + " -> " + (ran ? "ran" : "declined"));
+	}
+
 	// One command record: kind u16 at +0, ints i32 x 3 at +4. Kinds 13 to 27 are the entries 894 + kind, whose arguments are the three
 	// ints as they are (respawn skip, NPC talk and the elder slime, hair, dresser, pylon, emote, power, sacrifice, clear-new, hotbar,
 	// banner, quick stack, NPC interact). Kind 1 (hotbar lock) is read by the native player module from the record (BuildInput copies
@@ -158,6 +190,7 @@ internal static class LinkedLocal
 	{
 		int kind = f[at] | (f[at + 1] << 8);
 		if (kind == 3 || kind == 4) { ApplySlotClick(p, kind, BitConverter.ToInt32(f, at + 4), BitConverter.ToInt32(f, at + 8), BitConverter.ToInt32(f, at + 12)); return; }
+		if ((kind >= 5 && kind <= 12) || kind == 2) { ApplySlotEntry(p, kind, BitConverter.ToInt32(f, at + 4), BitConverter.ToInt32(f, at + 8), BitConverter.ToInt32(f, at + 12)); return; }
 		if (kind < 13 || kind > 27) return;
 		PlayerArgs a = default;
 		a.I(BitConverter.ToInt32(f, at + 4)); a.I(BitConverter.ToInt32(f, at + 8)); a.I(BitConverter.ToInt32(f, at + 12));

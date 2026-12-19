@@ -58,6 +58,30 @@ pub fn build_input(words: (u32, u32), mouse_interface: bool, block_mouse: bool, 
     input
 }
 
+/// `Main.blockMouse` as the client keeps it (plan 72 10a.11 item 4, bit 18). The client-side sources are the title menu: a frame of
+/// `Main.DrawMenu` sets it (pristine Main.cs 52434 on a mode change, 52448 with the button up), so a click that leaves the menu enters
+/// the world with it set; the capture mode's (43956) is not ported. `TriggersSet` clears it whenever the left button is up
+/// (TriggersSet.cs 846 and 903), which the first world frame after a release does. The host's own item-use sources
+/// (Player.cs) set it inside its tick, after reading the bit.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BlockMouse {
+    value: bool,
+}
+
+impl BlockMouse {
+    /// A menu frame ran.
+    pub fn menu_frame(&mut self) {
+        self.value = true;
+    }
+    /// A world frame with the left button `mouse_left`; returns the value to send.
+    pub fn world_frame(&mut self, mouse_left: bool) -> bool {
+        if !mouse_left {
+            self.value = false;
+        }
+        self.value
+    }
+}
+
 /// The settings are memory-only until 10a.12: vanilla's `Main.SaveSettings()` sites (the options toggles, the controls and the volume
 /// sliders) call this and nothing is written. 10a.12 replaces the body with the managed host's config persistence.
 pub fn save_settings_hook() {}
@@ -68,6 +92,17 @@ mod tests {
 
     fn facts() -> HotbarFacts {
         HotbarFacts { selected: 2, hb_locked: false, inventory_open: false }
+    }
+
+    #[test]
+    fn a_click_out_of_the_menu_blocks_the_mouse_until_the_button_is_released() {
+        let mut b = BlockMouse::default();
+        assert!(!b.world_frame(false));
+        b.menu_frame();
+        assert!(b.world_frame(true));
+        assert!(b.world_frame(true));
+        assert!(!b.world_frame(false));
+        assert!(!b.world_frame(true));
     }
 
     #[test]
