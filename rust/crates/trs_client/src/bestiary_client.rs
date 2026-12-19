@@ -136,6 +136,9 @@ pub fn texts(lookup: &dyn Fn(&str) -> String) -> BestiaryTexts {
 
 /// The client's bestiary: the screen (once built), the Fancy UI state, the search box and the values of this frame.
 pub struct BestiaryClient {
+    /// Plan 72, 10a.9 decision 2: the tracker rows of the progress feed (kills, nearby and chat flags per NPC type), kept for the
+    /// entries when the bestiary's database is ported (owed: no entry is drawn from them yet). Empty until the first block.
+    pub tracker: Vec<crate::progress_feed::BestiaryRow>,
     screen: Option<BestiaryScreen>,
     fancy: IngameFancyUI,
     host: IngameState,
@@ -157,6 +160,7 @@ pub struct BestiaryClient {
 impl Default for BestiaryClient {
     fn default() -> Self {
         Self {
+            tracker: Vec::new(),
             screen: None,
             fancy: IngameFancyUI::default(),
             host: IngameState::default(),

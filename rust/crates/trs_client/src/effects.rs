@@ -82,6 +82,8 @@ pub struct Effects {
     draw_back_gore: bool,
     /// The emote bubbles of the NPC effects (`EmoteBubble.byID`), updated once per tick.
     emotes: EmotePool,
+    /// Plan 72, 10a.9 decision 2: the player bubbles of the progress feed, as (host id, local id) pairs.
+    host_bubbles: Vec<(i32, i32)>,
     /// NPC effects of the frames that ran before the view had a presented light; spawned when it has one.
     queued: Vec<PendingEffect>,
     /// The NPC effects made so far: dust, gore, burst dust and emotes (for the exit report).
@@ -127,6 +129,7 @@ impl Effects {
             gore_sizes: vec![None; GORE_ID_COUNT as usize + 1],
             draw_back_gore: false,
             emotes: EmotePool::new(EMOTE_COUNT),
+            host_bubbles: Vec::new(),
             queued: Vec::new(),
             made: [0; 4],
             waiting: 0,
@@ -345,6 +348,25 @@ impl Effects {
             }
         }
         self.gore_sizes = std::mem::take(&mut nw.gore_sizes);
+    }
+
+    /// Plan 72, 10a.9 decision 2 (2026-12-19): the player emote bubbles of the progress feed. A host bubble that is not known yet
+    /// becomes a bubble anchored to the player (the host's emote, life and start life), and the local clock runs it down; a bubble
+    /// the host has dropped (or the local clock has ended) leaves the map. The NPC bubbles stay the NPC effects' own.
+    pub fn sync_player_bubbles(&mut self, feed: &[crate::progress_feed::HostBubble]) {
+        let live: Vec<i32> = self.emotes.bubbles.iter().map(|b| b.id).collect();
+        self.host_bubbles.retain(|(_, local)| live.contains(local));
+        for hb in feed {
+            if self.host_bubbles.iter().any(|(h, _)| *h == hb.id) {
+                continue;
+            }
+            let anchor = Anchor::Entity { kind: EntityKind::Player, index: usize::from(hb.player) };
+            let local = self.emotes.new_bubble(hb.emote, anchor, hb.life_start);
+            if let Some(b) = self.emotes.bubbles.iter_mut().find(|b| b.id == local) {
+                b.life_time = hb.life;
+            }
+            self.host_bubbles.push((hb.id, local));
+        }
     }
 
     /// The emote bubbles (`EmoteBubble.DrawAll`, drawn after the world and the NPCs): `pose` gives an anchored NPC's pose

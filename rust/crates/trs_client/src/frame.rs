@@ -161,6 +161,11 @@ impl<S: TickSource> SimLink<S> {
         self.latest.as_ref().and_then(|f| f.dresser.as_ref())
     }
 
+    /// Plan 72, 10a.9 decision 2: the progress feed (kind 0x8D) of the latest tick, `None` when none came.
+    pub fn progress(&self) -> Option<&crate::progress_feed::HostProgressFeed> {
+        self.latest.as_ref().and_then(|f| f.progress.as_ref())
+    }
+
     /// Plan 72, 10a.7 follow-up item 3f: the visual state (kind 0x8B) of the latest tick, if the host sent one.
     pub fn visual(&self) -> Option<&crate::host_link::HostVisual> {
         self.latest.as_ref().and_then(|f| f.visual.as_ref())
@@ -244,7 +249,7 @@ mod tests {
                 self.rects.push(rect);
                 TileBlock { rect, world_w: 100, world_h: 50, records: vec![Default::default(); rect.tiles()] }
             });
-            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, menu_lists: None }, block))
+            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None }, block))
         }
     }
 

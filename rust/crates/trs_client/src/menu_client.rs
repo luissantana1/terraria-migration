@@ -281,6 +281,8 @@ pub struct MenuClient {
     pub world_select: Option<WorldSelectScreen>,
     /// The achievements page (`Main.MenuUI` state, `OpenMenuUiScreen("achievements")`; plan 72, 10a.9d).
     pub achievements: AchievementsClient,
+    /// Plan 72, 10a.9 decision 2: the achievement list of the page, from the progress feed (set by the frame loop; empty until it comes).
+    pub achievements_list: Vec<trs_ui::achievement_data::AchievementIn>,
     /// The menu's clock (advanced one tick per [`MenuClient::tick`]; read by every screen's `FrameInput`).
     pub frame_time: FrameTime,
     /// The world creation screen (`UIWorldCreation`, from the world select's New button).
@@ -335,6 +337,7 @@ impl MenuClient {
             creation: None,
             world_select: None,
             achievements: AchievementsClient::default(),
+            achievements_list: Vec::new(),
             frame_time: FrameTime::default(),
             world_creation: None,
             world_record: WorldRecord::default(),
@@ -833,7 +836,7 @@ impl MenuClient {
     fn open_achievements(&mut self, assets: &Assets, screen: [i32; 2]) {
         let texts = achievements_client::texts(&|k: &str| self.key(k));
         self.note("achievement list: not fed (10a.9d; the snapshot and the frames carry no achievement data)");
-        self.achievements.open_title(screen, 1.0, assets, texts, Vec::new());
+        self.achievements.open_title(screen, 1.0, assets, texts, self.achievements_list.clone());
     }
 
     fn open_world_creation(&mut self, assets: &Assets, screen: [i32; 2]) {

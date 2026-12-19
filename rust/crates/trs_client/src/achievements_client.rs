@@ -17,7 +17,7 @@
 //! a clock by one game tick (1000 / 60 ms) per update. Passing zero would keep the clicks off for good.
 
 use trs_render::ui::{UiBatch, UiError};
-use trs_ui::achievement_data::{AchievementIn, AchievementTexts};
+use trs_ui::achievement_data::{AchievementIn, AchievementTexts, Category};
 use trs_ui::achievements_menu::{AchievementsMenu, AchievementsOut, MenuInput};
 use trs_ui::draw::{Assets, DrawInput};
 use trs_ui::ingame::{IngameFancyUI, IngameHost};
@@ -25,6 +25,7 @@ use trs_ui::textdraw::{self, FontId, TextFonts, TextInput};
 use trs_ui::user_interface::FrameInput;
 
 use crate::audio_adapt::ui_sound;
+use crate::progress_feed::{AchievementRec, HostProgressFeed};
 use crate::bestiary_client::IngameState;
 use crate::sound_effects::FxSound;
 
@@ -173,6 +174,55 @@ impl AchievementsClient {
 
 }
 
+/// Plan 72, 10a.9 decision 2 (2026-12-19): the page's list, kept from the progress feed (kind 0x8D). The feed sends the list
+/// once (and again when its count changes) and the completion bits every tick, so the last list is kept here.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AchievementFeed {
+    recs: Vec<AchievementRec>,
+    done: Vec<bool>,
+}
+
+impl AchievementFeed {
+    /// Takes one tick's feed: the list when it came, and the completion bits.
+    pub fn update(&mut self, p: &HostProgressFeed) {
+        if let Some(list) = &p.achievement_list {
+            self.recs = list.clone();
+        }
+        self.done = p.achievement_done.clone();
+    }
+
+    /// The page's list: the names and descriptions are the language keys `Achievements.<name>_Name` and `_Description` (vanilla's
+    /// `Achievement` constructor). The tracker values are not in the feed (owed), so no item has a tracker value here.
+    pub fn list(&self, lookup: &dyn Fn(&str) -> String) -> Vec<AchievementIn> {
+        self.recs
+            .iter()
+            .enumerate()
+            .map(|(i, r)| AchievementIn {
+                id: i as i32,
+                name: r.name.clone(),
+                friendly_name: lookup(&format!("Achievements.{}_Name", r.name)),
+                description: lookup(&format!("Achievements.{}_Description", r.name)),
+                description_key: format!("Achievements.{}_Description", r.name),
+                category: category_of(r.category),
+                completed: self.done.get(i).copied().unwrap_or(false),
+                icon_index: i32::from(r.icon),
+                tracker: None,
+            })
+            .collect()
+    }
+}
+
+/// `Achievement.Category` (`AchievementCategory`: -1 None, 0 Slayer, 1 Collector, 2 Explorer, 3 Challenger).
+pub fn category_of(v: i8) -> Category {
+    match v {
+        0 => Category::Slayer,
+        1 => Category::Collector,
+        2 => Category::Explorer,
+        3 => Category::Challenger,
+        _ => Category::None,
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -307,5 +357,33 @@ pub(crate) mod tests {
         let fx = c.take_fx();
         assert_eq!(fx.iter().filter(|f| **f == FxSound::Legacy(ui_sound(12))).count(), 1, "the back hover plays 12 once");
         assert!(c.is_open(), "a hover does not close the page");
+    }
+
+    #[test]
+    fn the_feed_list_maps_names_categories_and_completion() {
+        let mut f = AchievementFeed::default();
+        let p = HostProgressFeed {
+            bubbles: Vec::new(),
+            bubbles_cut: false,
+            achievement_done: vec![false, true],
+            achievement_list: Some(vec![
+                AchievementRec { name: "TIMBER".into(), category: 0, icon: 3, has_tracker: true },
+                AchievementRec { name: "BUGS".into(), category: -1, icon: 0, has_tracker: false },
+            ]),
+            bestiary: None,
+        };
+        f.update(&p);
+        let l = f.list(&|k| format!("<{k}>"));
+        assert_eq!(l.len(), 2);
+        assert_eq!(l[0].friendly_name, "<Achievements.TIMBER_Name>");
+        assert_eq!(l[0].category, Category::Slayer);
+        assert!(!l[0].completed && l[1].completed, "the bits follow the list order");
+        assert_eq!(l[0].icon_index, 3);
+        assert_eq!(l[1].category, Category::None);
+        // A later tick without the list keeps the list and takes the new bits.
+        f.update(&HostProgressFeed { achievement_list: None, achievement_done: vec![true, true], ..p });
+        let l = f.list(&|k| k.to_string());
+        assert!(l[0].completed && l[1].completed);
+        assert_eq!(l[0].name, "TIMBER");
     }
 }

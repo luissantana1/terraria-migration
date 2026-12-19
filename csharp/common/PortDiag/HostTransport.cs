@@ -276,6 +276,9 @@ internal static class HostTransport
 			// Plan 72, 10a.7 follow-up item 3f (no bump): the visual state (kind 0x8B), every tick: disco, gFade and the master colour.
 			byte[] visual = VisualFeed.Build();
 			_stream.Write(visual, 0, visual.Length);
+			// Plan 72, 10a.9 decision 2 (progress feed, no bump): the emote bubbles, the achievements and the bestiary tracker, every tick.
+			byte[] progress = ProgressFeed.Build();
+			_stream.Write(progress, 0, progress.Length);
 			// Plan 72, 10a.8b/c (menu lists, no bump): the saved characters and worlds, every tick (read once, see MenuListFeed).
 			byte[] menuLists = MenuListFeed.Build();
 			_stream.Write(menuLists, 0, menuLists.Length);

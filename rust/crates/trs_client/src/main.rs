@@ -259,6 +259,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // (`IngameFancyUI.OpenAchievements`), and the fullscreen toggle the window asks for (applied after the layer chain).
     let mut options = trs_client::options_client::OptionsClient::default();
     let mut achievements = trs_client::achievements_client::AchievementsClient::default();
+    // Plan 72, 10a.9 decision 2: the achievement list and completion bits, kept from the progress feed (kind 0x8D).
+    let mut ach_feed = trs_client::achievements_client::AchievementFeed::default();
     let mut options_fullscreen = false;
     // Plan 72, 10a.9f decision 10: the window's "Save and Quit" (`MenuClient::return_to_title`, after the draw).
     let mut options_save_quit = false;
@@ -477,6 +479,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             Some(s) => s.snapshot(),
             None => dump_held.as_ref(),
         };
+        // Plan 72, 10a.9 decision 2: the progress feed of the tick: the achievement list (the page and the title's page take it) and
+        // the bestiary rows (kept for the entries, owed). The emote bubbles are read where the emote draws (below).
+        if let Some(p) = sim.as_ref().and_then(|s| s.progress()) {
+            ach_feed.update(p);
+            if let Some(fx) = effects.as_mut() {
+                fx.sync_player_bubbles(&p.bubbles);
+            }
+            if let Some(rows) = &p.bestiary {
+                bestiary.tracker = rows.clone();
+            }
+            let lookup_ach = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
+            menu.achievements_list = ach_feed.list(&lookup_ach);
+        }
         // Unlinked (the dump): the wind of the held snapshot for the draws; the counter is advanced by ticks only (linked).
         if let (false, Some(v), Some(snap)) = (linked, world.as_mut(), snap_now) {
             v.set_wind(snap.world.wind_speed);
@@ -628,7 +643,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     on.then(|| trs_client::effects::DustDyeCtx { time: snap_now.map_or(0.0, |s| s.world.global_time_wrapped_hourly), residue: pl.dye_residue, images })
                 });
                 fx.front(v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), dust_ctx.as_ref(), &mut sprites);
-                let pose = |kind, index| npcs.as_ref().and_then(|n| n.pose(kind, index, entity_alpha));
+                // Plan 72, 10a.9 decision 2: a player's bubble is anchored at the player's entity row (Entity.Top: x plus half the width).
+                let pose = |kind, index| match kind {
+                    trs_present::emote::EntityKind::Player => snap_now.and_then(|s| {
+                        s.entities.iter().find(|e| e.kind == terraria_rs::sim::snapshot::SNAP_PLAYER && e.index == index as i32).map(|e| trs_present::emote::EntityPose {
+                            top_x: e.x + e.width as f32 / 2.0,
+                            visual_y: e.y,
+                            direction: i32::from(e.direction),
+                            width: e.width,
+                        })
+                    }),
+                    _ => npcs.as_ref().and_then(|n| n.pose(kind, index, entity_alpha)),
+                };
                 fx.bubbles(v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &pose, &mut sprites);
             }
             let dt = t0.elapsed();
@@ -992,7 +1018,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     }
                                     if w.outcome.open_achievements {
                                         let texts = trs_client::achievements_client::texts(&lookup);
-                                        achievements.open_in_game([hud_screen.width, hud_screen.height], hud_screen.ui_scale, ui_bridge.assets(), texts, Vec::new());
+                                        achievements.open_in_game([hud_screen.width, hud_screen.height], hud_screen.ui_scale, ui_bridge.assets(), texts, ach_feed.list(&lookup));
                                     }
                                     if w.outcome.toggle_fullscreen {
                                         options_fullscreen = true;
