@@ -39,6 +39,7 @@ use trs_ui::user_interface::FrameInput;
 
 use crate::menu_lists::HostMenuLists;
 use crate::text_entry::{feed, EntryKey, EntryTarget, TextEntry, CHARACTER_NAME_MAX, SEED_BOX_NO_LIMIT, WORLD_NAME_MAX};
+use trs_ui::text_box_panel::TextBoxPanel;
 
 /// The localized keys the select screens read (`Language.GetText`/`GetTextValue`, the vanilla keys of UICharacterSelect and
 /// UICharacterListItem). They are resolved once with the menu's own keys.
@@ -353,6 +354,11 @@ pub struct MenuClient {
     /// The secret seeds enabled (`WorldGen.SecretSeed.Enabled`), as `SECRET_SEEDS` indices (client-kept; the creation screen's
     /// `EnableSecretSeed` and `ClearAllSecretSeeds` outs change it).
     secret_enabled: Vec<usize>,
+    /// The box panel of the open text box (plan 72, 10a.9 item 3; `trs_ui::text_box_panel`): built when a box opens or its label,
+    /// hint or limit changes, dropped when no box is open. Drawn over the menu by [`MenuClient::draw`].
+    box_panel: Option<TextBoxPanel>,
+    /// The screen size of the last tick (the box panel is centred on it).
+    box_screen: [i32; 2],
 }
 
 impl MenuClient {
@@ -389,6 +395,8 @@ impl MenuClient {
             random_names: RandomWorldNames::default(),
             random_names_loaded: false,
             secret_enabled: Vec::new(),
+            box_panel: None,
+            box_screen: [1280, 720],
             hair_unlocks: None,
             entry: None,
             clipboard: String::new(),
@@ -472,6 +480,27 @@ impl MenuClient {
             }
             // The bestiary's search box is the bestiary client's (`bestiary_client`); the menu never opens it.
             EntryTarget::BestiarySearch => {}
+        }
+    }
+
+    /// The box panel of the open text box: built (or rebuilt) when the box, its label, its hint or its limit differs from the
+    /// panel's, and its contents are set each frame. The hint is the empty-text placeholder of the field the box belongs to
+    /// (`UI.PlayerEmptyName` for the character name, `UI.WorldCreationNameEmpty` for the world name; the seed box has none, a
+    /// stated gap). Dropped when no box is open.
+    fn sync_box(&mut self, assets: &Assets) {
+        let Some(e) = self.entry.clone() else {
+            self.box_panel = None;
+            return;
+        };
+        let hint_key = box_hint_key(&e.target);
+        let hint = if hint_key.is_empty() { String::new() } else { self.key(hint_key) };
+        let stale = self.box_panel.as_ref().is_none_or(|p| p.title() != e.title || p.hint() != hint || p.max_length() != e.max_units);
+        if stale {
+            let screen = [self.box_screen[0] as f32, self.box_screen[1] as f32];
+            self.box_panel = Some(TextBoxPanel::new(screen, 1.0, assets, &e.title, &hint, e.max_units));
+        }
+        if let Some(p) = self.box_panel.as_mut() {
+            p.set_contents(&e.text);
         }
     }
 
@@ -633,6 +662,7 @@ impl MenuClient {
     /// measured with them; before that the fixture measure is used). `lists` is the host's list of this tick (`None` when no
     /// host is linked: the lists stay as they were). Runs the open screen's input, the frame, and the events.
     pub fn tick(&mut self, loc: Option<&Localization>, assets: &Assets, fonts: Option<&TextFonts>, screen: [i32; 2], facts: &MenuFacts, mouse: TailMouse, lists: Option<&HostMenuLists>) -> MenuFrame {
+        self.box_screen = screen;
         self.frames += 1;
         self.last_mouse = mouse;
         self.frame_time = FrameTime { total_ms: self.frame_time.total_ms + MENU_TICK_MS, elapsed_ms: MENU_TICK_MS };
@@ -1175,6 +1205,13 @@ impl MenuClient {
             None
         };
         draw_frame(batch, assets, fonts, frame, report, &mut ui)?;
+        // The open text box (decision 127) draws over the menu, as vanilla's keyboard state does (`trs_ui::text_box_panel`).
+        self.sync_box(assets);
+        if let Some(p) = self.box_panel.as_mut() {
+            let at = [m.x as f32, m.y as f32];
+            let input = DrawInput { mouse: at, left: m.left, trigger_left: false, ignore_mouse_interface: false, using_gamepad: false, text: TextInput { pulse: 0, mouse: at, glyph_time: 0.0 } };
+            p.draw(input, batch)?;
+        }
         // The achievements page draws over the menu (vanilla's `MenuUI` draw, one screen at a time).
         if let (true, Some(f)) = (self.achievements.is_open(), fonts) {
             self.achievements.draw(batch, f, [m.x as f32, m.y as f32], m.left, 0)?;
@@ -1203,6 +1240,7 @@ impl MenuClient {
         self.pending_keys.clear();
         self.sounds.clear();
         self.text = MenuText::default();
+        self.box_panel = None;
     }
 }
 
@@ -1215,6 +1253,16 @@ impl MenuRandom for MenuRng {
     }
     fn next_range(&mut self, min: i32, max: i32) -> i32 {
         self.0.next_range(min, max).unwrap_or(min)
+    }
+}
+
+/// The empty-text placeholder key of a box's field (`sync_box`): the character name and the world name have one; the seed box
+/// and the rest have none (`""`).
+pub fn box_hint_key(target: &EntryTarget) -> &'static str {
+    match target {
+        EntryTarget::CharacterName { .. } => "UI.PlayerEmptyName",
+        EntryTarget::WorldName { .. } => "UI.WorldCreationNameEmpty",
+        _ => "",
     }
 }
 
@@ -1536,6 +1584,20 @@ mod tests {
     /// The text boxes (decision 127): the seed box opens from the world creation's out, takes committed text and Backspace, and
     /// Enter ends it (the screen is not open here, so the submit does nothing). Escape ends a box too. The copy writes the
     /// clipboard once.
+    /// The name box of the creation and its hint key (`UICharacterNameButton`'s empty text is `UI.PlayerEmptyName`); the world
+    /// name's is `UI.WorldCreationNameEmpty`; the seed box has no placeholder (a stated gap: vanilla's seed box text is not read).
+    #[test]
+    fn the_name_box_opens_with_its_limit_and_its_hint_key() {
+        let mut c = MenuClient::new(1);
+        c.apply_creation_out(CreationOut::EditName { and_create: false });
+        let e = c.entry.clone().expect("the name box opens");
+        assert_eq!((e.target.clone(), e.max_units), (EntryTarget::CharacterName { and_create: false }, CHARACTER_NAME_MAX));
+        assert_eq!(box_hint_key(&e.target), "UI.PlayerEmptyName");
+        assert_eq!(box_hint_key(&EntryTarget::WorldName { creating: true }), "UI.WorldCreationNameEmpty");
+        assert_eq!(box_hint_key(&EntryTarget::WorldSeed), "");
+        assert!(c.box_panel.is_none(), "the panel is built on the first draw, which needs the assets");
+    }
+
     #[test]
     fn text_boxes_open_feed_and_close_and_copies_are_taken_once() {
         let mut c = MenuClient::new(1);
