@@ -3458,6 +3458,8 @@ pub struct HotbarOut {
     pub hover_name: Option<String>,
     /// `rare` (-12 for an expert item): the tooltip's colour (8e1).
     pub hover_rare: Option<i32>,
+    /// The hovered slot (0-9): `Main.HoverItem` is that slot's item (plan 72 round 4 item 4).
+    pub hover_slot: Option<usize>,
 }
 
 /// `Main.GUIHotbarDrawInner` (Main.cs 44500-44566), one frame. Order as vanilla: the gate, the selected name (`MouseText`, at
@@ -3525,6 +3527,7 @@ pub fn hotbar_layer(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, inp
             }
             out.hover_name = Some(text);
             out.hover_rare = Some(if slot.item.expert != 0 { -12 } else { slot.item.rare });
+            out.hover_slot = Some(k as usize);
         }
         // 44552-44554: `ItemSlot.Draw(..., 13, i, (num, y), light)` with `inventoryScale = hotbarScale[i]`.
         draw_hotbar_slot(

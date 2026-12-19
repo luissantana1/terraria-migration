@@ -6,7 +6,8 @@
 //! layer 33 (the hover name sets the cache, the ruler text, the instrument text), then `DrawPendingMouseText` after the last
 //! layer (the box, then the cursor again unless the map is full screen).
 //!
-//! Hover producers wired here: the hotbar's `hoverItemName` and `rare` (`HotbarOut::hover_name`). Not yet (owed): the inventory
+//! Hover producers wired here: the hotbar's `hoverItemName` and `rare` (`HotbarOut::hover_name`). Round 4 (the other producers are
+//! in `main.rs` with the item tooltip, `item_tooltip_client`). Not yet (owed): the inventory
 //! slots' hovers (`ItemSlot.MouseHover` through the inventory layer), the chests, shops, bestiary, emote and map hovers, and the
 //! NPC and boss names under the cursor (`mouseNPCType`), the item tooltip (`HoverItem`, 8e1c) and the buff tooltip.
 //!
@@ -47,6 +48,8 @@ pub struct FrameFacts {
     pub mouse_interface: bool,
     /// `Main.mapFullscreen`: the pending pass does not draw the cursor again.
     pub map_fullscreen: bool,
+    /// `Main.HoverItem.type` of this frame's hover (0 for air): an item tooltip takes the box (plan 72 round 4 item 4).
+    pub hover_item_type: i32,
 }
 
 impl MouseTextClient {
@@ -92,21 +95,22 @@ impl MouseTextClient {
 
     /// `DrawPendingMouseText`: the box (when the cache is valid), then the cursor again unless the map is full screen.
     /// A box that needs an item or buff tooltip (not ported) is skipped and the error is returned for the caller to name.
-    pub fn draw_pending(&mut self, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &FrameFacts, cursor_env: &CursorEnv, cc: &CursorColor, input: &TextInput, ui_scale: f32) -> Result<PendingOut, MouseTextError> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_pending(&mut self, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &FrameFacts, cursor_env: &CursorEnv, cc: &CursorColor, input: &TextInput, ui_scale: f32, extras: &mouse_text::BoxExtras) -> Result<PendingOut, MouseTextError> {
         let env = BoxEnv {
             mouse: f.mouse,
             screen: f.screen,
             thick_mouse: false,
             mouse_item_air: f.display_item_air,
             mouse_npc_type: -1,
-            hover_item_type: 0,
+            hover_item_type: f.hover_item_type,
             master_color: self.state.master.value,
             disco: [0, 0, 0],
             mc_color: MC_COLOR,
             hc_color: HC_COLOR,
         };
         batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(ui_matrix(ui_scale))).map_err(MouseTextError::Draw)?;
-        let out = mouse_text::draw_pending_mouse_text(batch, assets, fonts, &mut self.state, &env, cursor_env, cc, f.map_fullscreen, input);
+        let out = mouse_text::draw_pending_mouse_text_with(batch, assets, fonts, &mut self.state, &env, cursor_env, cc, f.map_fullscreen, input, extras);
         batch.end().map_err(MouseTextError::Draw)?;
         out
     }
@@ -127,6 +131,7 @@ pub fn mouse_text_facts(snap: &terraria_rs::sim::snapshot::Snapshot, screen: &cr
         selected_item_type: 0,
         mouse_interface: false,
         map_fullscreen: false,
+        hover_item_type: 0,
     }
 }
 
@@ -135,7 +140,7 @@ mod tests {
     use super::*;
 
     fn facts(hover: Option<(String, i32)>) -> FrameFacts {
-        FrameFacts { mouse: [100, 120], screen: [800, 600], hover, mouse_item_stack: 0, display_item_air: true, selected_item: 0, selected_item_type: 0, mouse_interface: false, map_fullscreen: false }
+        FrameFacts { mouse: [100, 120], screen: [800, 600], hover, mouse_item_stack: 0, display_item_air: true, selected_item: 0, selected_item_type: 0, mouse_interface: false, map_fullscreen: false, hover_item_type: 0 }
     }
 
     #[test]

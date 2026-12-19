@@ -243,14 +243,19 @@ pub fn grid_box_hit(mouse: [i32; 2], ignore: bool) -> bool {
 /// hotbar's hover. Air writes no name. Returns the (name, rare) of the slot under the mouse, or `None`. Layer 30 (the hotbar) draws
 /// after this layer, so its hover replaces this one, as vanilla's later write does.
 pub fn grid_hover(inventory: &[SlotInput], mouse: [i32; 2], ignore: bool, base_name: &dyn Fn(i32) -> String) -> Option<(String, i32)> {
+    let slot = grid_hover_slot(mouse, ignore)?;
+    item_hover(0, slot, &inventory.get(slot)?.item, base_name)
+}
+
+/// The slot of the inventory grid under the mouse (the loop of [`grid_hover`], first hit), for the hover item (`Main.HoverItem`).
+pub fn grid_hover_slot(mouse: [i32; 2], ignore: bool) -> Option<usize> {
     for j in 0..5usize {
         for i in 0..10usize {
             let slot = i + j * 10;
             let pos = [(20.0f32 + (i * 56) as f32 * 0.85) as i32, (20.0f32 + (j * 56) as f32 * 0.85) as i32];
-            if !slot_box_hit(mouse, pos, [52, 52], 0.85, ignore) {
-                continue;
+            if slot_box_hit(mouse, pos, [52, 52], 0.85, ignore) {
+                return Some(slot);
             }
-            return item_hover(0, slot, &inventory.get(slot)?.item, base_name);
         }
     }
     None

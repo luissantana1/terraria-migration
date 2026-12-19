@@ -264,6 +264,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // (`hoverItemName`, `rare`: set by the hover producers, read by layer 33; reset at the start of each draw).
     let mut mouse_text = trs_client::mouse_text_client::MouseTextClient::default();
     let mut mouse_hover: Option<(String, i32)> = None;
+    // Plan 72, 10a.9 round 4 item 4: `Main.HoverItem`, the item record behind the hover name (the producers set both); its type takes the box.
+    let mut hover_item: Option<terraria_rs::item_record::ItemRecord> = None;
     let mut blocked_named = false;
     let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
     // Plan 72, 10a.9f: the in-game options window and the settings button (`IngameOptions`), the achievements page it opens
@@ -1060,6 +1062,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // `MouseOversClear` (Main.cs 17223): the mouse text cache and this frame's hover name start empty.
         mouse_text.frame_start();
         mouse_hover = None;
+        hover_item = None;
         let ui_frame = layers.draw_interface(
             &mut |layer: &trs_ui::layers::Layer| match layer.name.as_str() {
                 "Vanilla: Resource Bars" => {
@@ -1141,6 +1144,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     // 57232-57234), rarity 0, drawn by layer 33 this frame.
                                     if let Some(t) = out.text.clone() {
                                         mouse_hover = Some((t, 0));
+                                        hover_item = None;
                                     }
                                     if let Some(rec) = trs_client::senders::pylon_from_out(&out.pylon) {
                                         inv_route.queue.push(rec);
@@ -1407,6 +1411,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         let mouse = [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32];
                                         if let Some(hv) = trs_client::inventory_layer::grid_hover(&t.inventory, mouse, gate.ignore_mouse_interface, &base) {
                                             mouse_hover = Some(hv);
+                                            hover_item = trs_client::inventory_layer::grid_hover_slot(mouse, gate.ignore_mouse_interface).and_then(|slot| t.inventory.get(slot)).map(|s| s.item);
                                         }
                                         // The open chest or bank (contexts 3, 4, 32) and the shop (15): the hovered slot's row (the container section).
                                         let container_slot = out.chest.as_ref().and_then(|c| c.hovered_slot).and_then(|slot| trs_ui::inworld::container_slot_context(gate.chest).map(|ctx| (ctx, slot)));
@@ -1415,6 +1420,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                             if let Some(row) = sec.rows.get(slot) {
                                                 if let Some(hv) = trs_client::inventory_layer::item_hover(ctx, slot, &row.rec, &base) {
                                                     mouse_hover = Some(hv);
+                                                    hover_item = Some(row.rec);
                                                 }
                                             }
                                         }
@@ -1683,6 +1689,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         // Plan 72, 10a.10 (mouse text producer): the hovered emote's text (`EmoteButton`'s hover), rarity 0, for layer 33.
                         if let Some(t) = emote.mouse_text.clone() {
                             mouse_hover = Some((t, 0));
+                            hover_item = None;
                         }
                     }
                     // Plan 72, 10a.9e: the creative powers page (`CreativeMenu.Update` and `Draw`, Main.cs 17696 and 42594). The toggle
@@ -1745,7 +1752,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     // Layer 33 (`DrawInterface_33_MouseText`): the hover name sets the cache, then the ruler and instrument texts.
                     if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
                         let facts = trs_client::mouse_text_client::mouse_text_facts(snap, &hud_screen, mouse_hover.clone());
-                        let layer = mouse_text.layer_in(&facts);
+                        let mut layer = mouse_text.layer_in(&facts);
+                        layer.opaque_box = options.settings().opaque_box_behind_tooltips;
                         let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
                         let input = trs_ui::textdraw::TextInput { pulse, mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
                         let resolve = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
@@ -1765,6 +1773,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 // The hotbar's hover (`ItemSlot.MouseHover`, `hoverItemName` and `rare`) feeds layer 33.
                                 if let Some(n) = out.hover_name.clone() {
                                     mouse_hover = Some((n, out.hover_rare.unwrap_or(0)));
+                                    hover_item = out.hover_slot.zip(snap_now.and_then(trs_client::inventory_layer::phase_table)).and_then(|(slot, t)| t.inventory.get(slot).map(|s| s.item));
                                 }
                             }
                             Err(e) => eprintln!("[client] hotbar: {e:?}"),
@@ -1786,7 +1795,30 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     let cursor_env = trs_client::hud::cursor_env(&hud_screen, Some(&p), snap);
                     let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
                     let input = trs_ui::textdraw::TextInput { pulse, mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
-                    match mouse_text.draw_pending(&mut ui_batch, ui_bridge.assets(), &fonts, &facts, &cursor_env, &hud.cursor, &input, hud_screen.ui_scale) {
+                    // The item tooltip (`Main.HoverItem`, round 4 item 4): the lines' inputs from the snapshot's UI section and the strings.
+                    let hover_rec = hover_item.filter(|i| i.type_ > 0 && i.stack > 0);
+                    facts.hover_item_type = hover_rec.map_or(0, |i| i.type_);
+                    let tip_loc = loader.as_ref().and_then(|l| l.localization.as_ref());
+                    let tip_inv = trs_client::inventory_layer::phase_table(snap);
+                    let line_text = tip_loc.map(|loc| trs_client::item_tooltip_client::LocText { loc });
+                    let tip_parts = match (tip_loc, hover_rec, tip_inv.as_ref()) {
+                        (Some(loc), Some(rec), Some(inv)) => {
+                            let held = inv.inventory.get(p.selected_item.max(0) as usize).map(|s| s.item);
+                            let npc_shop = snap.container.npc_shop;
+                            let diff = snap.ui.players.first().map_or(0, |s| s.difficulty);
+                            let env = trs_client::item_tooltip_client::line_env(snap, &rec, held.map_or(0, |h| h.crit), held.map_or(0, |h| h.type_), p.stealth, npc_shop, trs_ui::item_lines::Loadout::Outside, diff);
+                            Some((env, trs_client::item_tooltip_client::shop_in(&rec, npc_shop), trs_client::item_tooltip_client::shop_text(loc)))
+                        }
+                        _ => None,
+                    };
+                    let extras = match (&tip_parts, &line_text, &hover_rec) {
+                        (Some((env, shop, shop_text)), Some(text), Some(rec)) => trs_ui::mouse_text::BoxExtras {
+                            hover_item: Some(trs_ui::mouse_text::HoverItemIn { item: rec, line_env: env, text, shop, shop_text, opaque_box: options.settings().opaque_box_behind_tooltips, crafting_visible: false }),
+                            buff: None,
+                        },
+                        _ => trs_ui::mouse_text::BoxExtras::default(),
+                    };
+                    match mouse_text.draw_pending(&mut ui_batch, ui_bridge.assets(), &fonts, &facts, &cursor_env, &hud.cursor, &input, hud_screen.ui_scale, &extras) {
                         Ok(_) => {}
                         Err(trs_ui::mouse_text::MouseTextError::Blocked(what)) => {
                             // The item and buff tooltips are not ported (owed, 8e1c and 8e1g); the box is skipped and named once.

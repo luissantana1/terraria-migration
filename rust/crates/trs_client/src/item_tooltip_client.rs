@@ -1,0 +1,249 @@
+//! Plan 72, 10a.9 round 4 item 4: the item tooltip's producer (`Main.HoverItem`, `MouseText_DrawItemTooltip`'s inputs). The hover
+//! producers give the hovered item record next to the hover name; this module builds what `trs_ui::mouse_text::HoverItemIn`
+//! reads: the language texts ([`LocText`], over `trs_lang`), the player and world values of `GetLinesInfo` from the snapshot's
+//! UI section (plan 70 8e1d, v55), and the shop inputs.
+//!
+//! Gaps (named, not guessed):
+//! - the shop price: `GetItemExpectedPrice`'s town-NPC happiness modifier is not in the snapshot; the base `value` is used for the
+//!   buy and the sell price (a shop with a discount or a markup shows the unmodified price);
+//! - `shopSellbackHelper.GetAmount` (0: not in the snapshot);
+//! - the journey sacrifice lines (`Sacrifice::NotPorted`: the research counts come from the creative feed, the tooltip is skipped
+//!   with a named stop for a journey character);
+//! - the armour set bonus text (`armor_set_text`) and `tooltipPrefixComparisonItem` (`prefix_base`) are not fed: an item that
+//!   needs either one stops the tooltip with the port stop `trs_ui` names (the plain name box is not drawn instead).
+
+use terraria_rs::item_record::ItemRecord;
+use terraria_rs::sim::snapshot::{Snapshot, UI_LOCAL_MAGIC_QUIVER, UI_LOCAL_SPACE_GUN, UI_WORLD_DOWNED_PLANT_BOSS, UI_WORLD_TENTH_ANNIVERSARY, SNAP_EVENT_DD2_DOWNED_ANY, SNAP_EVENT_EXPERT, SNAP_EVENT_GET_GOOD_WORLD, SNAP_EVENT_MECH_QUEEN_UP};
+use trs_lang::data::Localization;
+use trs_lang::format::Arg;
+use trs_ui::item_lines::{LineEnv, LineText, Loadout, PlayerLineStats, WorldLineFlags};
+use trs_ui::item_lines_part3::Sacrifice;
+use trs_ui::item_tooltip::{ShopIn, ShopText};
+
+/// `Language.GetTextValue` and the `Lang` caches as `trs_ui`'s `LineText`.
+pub struct LocText<'a> {
+    pub loc: &'a Localization,
+}
+
+impl LineText for LocText<'_> {
+    fn value(&self, key: &str, args: &[i64]) -> String {
+        let a: Vec<Arg> = args.iter().map(|&v| Arg::Int(v as i32)).collect();
+        self.loc.manager.get_text_value_args(key, &a).unwrap_or_default()
+    }
+    fn value_named(&self, key: &str, name: &str) -> String {
+        self.loc.manager.get_text_value_args(key, &[Arg::Str(name.to_string())]).unwrap_or_default()
+    }
+    fn hover_name(&self, item: &ItemRecord, stack: i32) -> String {
+        let (ty, prefix) = (item.type_, item.prefix as i32);
+        let name = self.loc.lang.affix_name(&self.loc.manager, ty, prefix, None).unwrap_or_default();
+        if stack > 1 {
+            format!("{name} ({stack})")
+        } else {
+            name
+        }
+    }
+    fn item_name(&self, ty: i32) -> String {
+        self.loc.lang.item_name(&self.loc.manager, ty).value(&self.loc.manager.globals).unwrap_or_default()
+    }
+    fn item_tooltip(&self, ty: i32) -> Vec<String> {
+        // `ItemTooltip.FromLanguageKey`: the text split at new lines; an item with no key has none.
+        let key = match self.loc.lang.item_tooltip_keys.get(ty.max(0) as usize) {
+            Some(k) if !k.is_empty() && ty > 0 => k,
+            _ => return Vec::new(),
+        };
+        match self.loc.manager.find(key) {
+            Some(t) => t.value(&self.loc.manager.globals).map(|v| v.split('\n').map(str::to_string).collect()).unwrap_or_default(),
+            None => Vec::new(),
+        }
+    }
+}
+
+/// `Player.GetWeaponDamageMultiplier(item)` from the UI section's damage values (Player.cs 54117-54148).
+pub fn weapon_damage_multiplier(snap: &Snapshot, item: &ItemRecord) -> f32 {
+    use terraria_rs::content_sets::ammo::{IS_ARROW, IS_BULLET, IS_SPECIALIST};
+    let u = &snap.ui;
+    let (ammo, use_ammo) = (item.ammo, item.use_ammo);
+    let in_set = |set: &terraria_rs::content_sets::IdSet, t: i32| t >= 0 && set.get(t) != 0;
+    if item.melee != 0 {
+        u.melee_damage
+    } else if item.ranged != 0 {
+        if in_set(&IS_ARROW, use_ammo) || in_set(&IS_ARROW, ammo) {
+            u.bow_damage
+        } else if in_set(&IS_BULLET, use_ammo) || in_set(&IS_BULLET, ammo) {
+            u.gun_damage
+        } else if in_set(&IS_SPECIALIST, use_ammo) || in_set(&IS_SPECIALIST, ammo) {
+            u.specialist_damage
+        } else {
+            u.ranged_damage
+        }
+    } else if item.magic != 0 {
+        u.magic_damage
+    } else if item.summon != 0 {
+        u.summon_damage
+    } else {
+        1.0
+    }
+}
+
+/// The `LineEnv` of a hovered item: the stats of the UI section, the world flags, the held item. `local` is the local player's
+/// snapshot row (its `stealth`, `selected_item`, `held_type`).
+pub fn line_env(snap: &Snapshot, item: &ItemRecord, held_crit: i32, held_type: i32, stealth: f32, npc_shop: i32, loadout: Loadout, difficulty: u8) -> LineEnv {
+    let u = &snap.ui;
+    let ev = snap.world.event_flags;
+    LineEnv {
+        display_stack: item.stack,
+        name_color: [255; 4],
+        loadout,
+        chest_blocked: false,
+        player: PlayerLineStats {
+            weapon_damage_multiplier: weapon_damage_multiplier(snap, item),
+            rapid_attack_bonus: u.rapid_attack_bonus,
+            melee_crit: u.melee_crit,
+            ranged_crit: u.ranged_crit,
+            magic_crit: u.magic_crit,
+            held_crit,
+            held_type,
+            revolver_crit_bonus: u.revolver_crit_bonus,
+            minion_kb: u.minion_kb,
+            magic_quiver: u.local_flags & UI_LOCAL_MAGIC_QUIVER != 0,
+            stealth,
+            space_gun: u.local_flags & UI_LOCAL_SPACE_GUN != 0,
+            mana_cost: u.mana_cost,
+            has_item_905: false,
+            downed_dd2_any: ev & SNAP_EVENT_DD2_DOWNED_ANY != 0,
+        },
+        world: WorldLineFlags {
+            expert_mode: ev & SNAP_EVENT_EXPERT != 0,
+            downed_plant_boss: u.world_flags & UI_WORLD_DOWNED_PLANT_BOSS != 0,
+            tenth_anniversary_world: u.world_flags & UI_WORLD_TENTH_ANNIVERSARY != 0,
+            get_good_world: ev & SNAP_EVENT_GET_GOOD_WORLD != 0,
+            mechdusa: ev & SNAP_EVENT_MECH_QUEEN_UP != 0,
+            npc_shop,
+        },
+        old_kb: item.knock_back,
+        prefix_base: None,
+        show_loadout_share_hint: false,
+        armor_set_text: None,
+        sacrifice: if difficulty == 3 { Sacrifice::NotPorted } else { Sacrifice::NotJourney },
+        bestiary_notes: None,
+    }
+}
+
+/// The shop inputs of a hovered item (see the gaps: the price is the base value).
+pub fn shop_in(item: &ItemRecord, npc_shop: i32) -> ShopIn {
+    let value = item.value as i64;
+    ShopIn {
+        npc_shop,
+        value: item.value,
+        item_type: item.type_,
+        is_shop_item: item.is_a_shop_item != 0,
+        buy_once: item.buy_once != 0,
+        buy: item.buy != 0,
+        special_currency: item.shop_special_currency,
+        stack: item.stack,
+        estimate_stack: item.stack as i64,
+        sell_price: value,
+        buy_price: value,
+        sellback_amount: 0,
+    }
+}
+
+/// `Lang.inter[15..18]` and `Lang.tip[49..51]`.
+pub fn shop_text(loc: &Localization) -> ShopText {
+    let t = LocText { loc };
+    ShopText { units: [t.inter(15), t.inter(16), t.inter(17), t.inter(18)], tip_sell: t.tip(49), tip_buy: t.tip(50), tip_none: t.tip(51) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shop_text_keys_are_the_legacy_interface_and_tooltip_arrays() {
+        // `LineText::inter(i)` is `LegacyInterface.i` and `tip(i)` is `LegacyTooltip.i` (Lang.inter / Lang.tip).
+        struct K;
+        impl LineText for K {
+            fn value(&self, key: &str, _: &[i64]) -> String {
+                key.to_string()
+            }
+            fn value_named(&self, key: &str, _: &str) -> String {
+                key.to_string()
+            }
+            fn hover_name(&self, _: &ItemRecord, _: i32) -> String {
+                String::new()
+            }
+            fn item_name(&self, _: i32) -> String {
+                String::new()
+            }
+            fn item_tooltip(&self, _: i32) -> Vec<String> {
+                Vec::new()
+            }
+        }
+        assert_eq!(K.inter(15), "LegacyInterface.15");
+        assert_eq!(K.tip(51), "LegacyTooltip.51");
+    }
+
+    /// Player.cs 54117-54148: melee reads meleeDamage; a ranged weapon that uses arrows (ammo 40) reads bowEffectiveDamage, one that
+    /// uses bullets (97) gunEffectiveDamage, otherwise rangedDamage; magic and summon their own; anything else is 1.
+    #[test]
+    fn the_weapon_damage_multiplier_picks_the_class_value_of_vanilla() {
+        let mut snap = Snapshot::default();
+        snap.ui.melee_damage = 1.5;
+        snap.ui.ranged_damage = 1.25;
+        snap.ui.bow_damage = 1.75;
+        snap.ui.gun_damage = 1.125;
+        snap.ui.magic_damage = 2.0;
+        snap.ui.summon_damage = 2.5;
+        let mut it = ItemRecord::new_item();
+        assert_eq!(weapon_damage_multiplier(&snap, &it), 1.0, "a non-weapon");
+        it.melee = 1;
+        assert_eq!(weapon_damage_multiplier(&snap, &it), 1.5);
+        it.melee = 0;
+        it.ranged = 1;
+        it.use_ammo = 40;
+        assert_eq!(weapon_damage_multiplier(&snap, &it), 1.75, "arrows: bowEffectiveDamage");
+        it.use_ammo = 97;
+        assert_eq!(weapon_damage_multiplier(&snap, &it), 1.125, "bullets: gunEffectiveDamage");
+        it.use_ammo = 0;
+        assert_eq!(weapon_damage_multiplier(&snap, &it), 1.25);
+        it.ranged = 0;
+        it.magic = 1;
+        assert_eq!(weapon_damage_multiplier(&snap, &it), 2.0);
+        it.magic = 0;
+        it.summon = 1;
+        assert_eq!(weapon_damage_multiplier(&snap, &it), 2.5);
+    }
+
+    /// The real English tables (skipped without the install): type 1 is the Iron Pickaxe, it reads "Iron Pickaxe", with a prefix of 1 ("Large") the affix name is "Large Iron Pickaxe", and a stack of 3 adds
+    /// " (3)" (`Item.AffixName`, `Item.GetHoverName`); the shop's coin names and `Lang.tip[49]`.
+    #[test]
+    fn the_real_english_names_and_shop_texts() {
+        let Some(dir) = trs_assets::root::data_dir().map(|d| d.join("lang").join("en-US")) else { return };
+        let Ok(loc) = trs_lang::data::load_english(&dir) else { return };
+        let t = LocText { loc: &loc };
+        let mut it = ItemRecord::new_item();
+        it.type_ = 1;
+        assert_eq!(t.item_name(1), "Iron Pickaxe");
+        assert_eq!(t.hover_name(&it, 1), "Iron Pickaxe");
+        it.prefix = 1;
+        assert_eq!(t.hover_name(&it, 3), "Large Iron Pickaxe (3)");
+        let st = shop_text(&loc);
+        assert_eq!(st.units, ["platinum", "gold", "silver", "copper"].map(String::from));
+        assert!(!st.tip_sell.is_empty() && !st.tip_buy.is_empty() && !st.tip_none.is_empty());
+    }
+
+    #[test]
+    fn the_shop_inputs_follow_the_record() {
+        let mut it = ItemRecord::new_item();
+        it.type_ = 3;
+        it.stack = 5;
+        it.value = 120;
+        it.buy = 1;
+        it.is_a_shop_item = 1;
+        let s = shop_in(&it, 4);
+        assert_eq!((s.npc_shop, s.value, s.stack, s.estimate_stack, s.sell_price, s.buy_price), (4, 120, 5, 5, 120, 120));
+        assert!(s.buy && s.is_shop_item && !s.buy_once);
+        let sc = it.shop_special_currency;
+        assert_eq!(s.special_currency, sc);
+    }
+}
