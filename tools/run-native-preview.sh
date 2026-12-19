@@ -1,0 +1,32 @@
+#!/bin/bash
+# Look at the native Rust client linked to the headless C# host (plan 72, step 10a).
+# Runs on a fresh copy of the sandbox in its own slot ("preview"); never the real saves or ref-sandbox-1.
+# Input is on (TRS_INPUT=1) so the character can move; the default stays off until the user's PLAYTEST_9 checks.
+# Close the window to stop; the host exits when the client disconnects.
+# usage: tools/run-native-preview.sh [world file name in the sandbox's Worlds folder]
+set -u
+MT=/home/luis/games/Terraria-port-decomp/terraria-migration
+WORLD=${1:-Kingdom_of_Hoodlums.wld}
+SLOT_RT=$MT/runtime-slots/preview
+SLOT_SB=/home/luis/.cache/ref-sandbox-slots/preview
+PORT=27199
+
+for f in "$MT/rust/target/release/trs_client" "$MT/rust/target/release/libterraria_rs.so" "$MT/build-server/TerrariaServer.exe"; do
+  [ -e "$f" ] || { echo "missing $f (build first)"; exit 2; }
+done
+
+rm -rf "$SLOT_SB" && mkdir -p /home/luis/.cache/ref-sandbox-slots && cp -a /home/luis/.cache/ref-sandbox-1 "$SLOT_SB" || exit 2
+[ -e "$SLOT_SB/Worlds/$WORLD" ] || { echo "no world $WORLD in the sandbox copy"; ls "$SLOT_SB/Worlds"; exit 2; }
+mkdir -p "$SLOT_RT"
+rsync -a --delete --exclude TerrariaServer.exe --exclude TerrariaServer.exe.config --exclude libterraria_rs.so "$MT/runtime/" "$SLOT_RT/" || exit 2
+cp "$MT/rust/target/release/libterraria_rs.so" "$SLOT_RT/libterraria_rs.so" || exit 2
+sed "s#target=\"[^\"]*libterraria_rs.so\"#target=\"$SLOT_RT/libterraria_rs.so\"#" "$MT/runtime/TerrariaServer.exe.config" > "$SLOT_RT/TerrariaServer.exe.config"
+grep -q "target=\"$SLOT_RT/libterraria_rs.so\"" "$SLOT_RT/TerrariaServer.exe.config" || exit 2
+cp "$MT/build-server/TerrariaServer.exe" "$SLOT_RT/TerrariaServer.exe" || exit 2
+
+cd "$SLOT_RT" || exit 2
+echo "Starting the native client linked to the host (world $WORLD, slot preview, port $PORT)."
+TRS_INPUT=1 TRS_HOST_PORT=$PORT \
+TRS_HOST_CMD="/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all $SLOT_RT/TerrariaServer.bin.x86_64 -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB -port 7799 -noupnp" \
+  "$MT/rust/target/release/trs_client"
+echo "client exited with code $?"
