@@ -18,7 +18,7 @@
 use trs_render::ui::{UiBatch, UiError};
 use trs_ui::bestiary_grid::{EntryIn, UnlockState};
 use trs_ui::bestiary_screen::{BestiaryInput, BestiaryScreen, BestiaryTexts, Callbacks};
-use trs_ui::bestiary_table::built_in;
+use trs_ui::bestiary_table::{built_in, TrackerRow};
 use trs_ui::bestiary_screen_flow::BestiaryOut;
 use trs_ui::draw::{Assets, DrawInput};
 use trs_ui::ingame::{IngameFancyUI, IngameHost};
@@ -195,8 +195,8 @@ fn table_parts(tracker: &[BestiaryRow]) -> (Vec<EntryIn>, Callbacks) {
         );
     };
     // Tracker row n is the kill count of NPC type n (the progress feed's row order); a negative net id has no row.
-    let kills = |id: i32| tracker.get(id as usize).map_or(0, |r| r.kills);
-    let entries = table.entries_in(&kills);
+    let row = |id: i32| tracker.get(id as usize).map_or(TrackerRow::default(), |r| TrackerRow { kills: r.kills, nearby: r.nearby, chat: r.chat });
+    let entries = table.entries_in(&row);
     let states: Vec<UnlockState> = entries.iter().map(|e| e.unlock).collect();
     let callbacks = Callbacks {
         compare: Box::new(move |step, x, y| table.compare(step, x, y)),

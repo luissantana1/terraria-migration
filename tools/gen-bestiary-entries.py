@@ -35,7 +35,7 @@ def validate(text):
     if len(h) != 5:
         raise Bad("header has %d fields" % len(h))
     n, nf, ns = int(h[2]), int(h[3]), int(h[4])
-    counts = {"E": 0, "V": 0, "I": 0, "Q": 0, "F": 0, "S": 0}
+    counts = {"E": 0, "V": 0, "I": 0, "Q": 0, "F": 0, "S": 0, "P": 0}
     v_states = {}
     dense = {}
     for line in lines[1:]:
@@ -49,6 +49,10 @@ def validate(text):
                 raise Bad("E line out of order at %s" % f[1])
             if len(f) != 10:
                 raise Bad("E line %d has %d fields" % (counts["E"] - 1, len(f)))
+        elif k == "P":
+            # The provider's rule (plan 72, 10a.9 follow-up item 6): one per entry, the rule text is read by the client.
+            if not (0 <= int(f[1]) < n) or len(f) != 3 or not f[2]:
+                raise Bad("P line names no entry or has no rule")
         elif k == "V":
             i, st = int(f[1]), int(f[2])
             if not (0 <= i < n) or not (0 <= st <= 4):
@@ -61,6 +65,11 @@ def validate(text):
             if not (0 <= int(f[1]) < n) or not (0 <= int(f[2]) <= 4):
                 raise Bad("Q line names no entry or no unlock state")
         elif k == "F":
+            if len(f) != 6:
+                raise Bad("F line %s has %d fields (need the image field)" % (f[1], len(f)))
+            img = f[5]
+            if img != "-" and (img.count("|") != 1 or len(img.split("|")[1].split(",")) != 4):
+                raise Bad("F line %s: bad image field" % f[1])
             fits = f[4]
             if len(fits) != n or set(fits) - set("01"):
                 raise Bad("F line %s: fit string is not %d bits" % (f[1], n))
@@ -76,6 +85,8 @@ def validate(text):
         raise Bad("%d E lines for %d entries" % (counts["E"], n))
     if counts["F"] != nf or counts["S"] != ns:
         raise Bad("filter or sort step count differs from the header")
+    if counts["P"] != n:
+        raise Bad("%d P lines for %d entries" % (counts["P"], n))
     if counts["V"] != 5 * n:
         raise Bad("%d V lines for %d entries (need five each)" % (counts["V"], n))
     for i in range(n):

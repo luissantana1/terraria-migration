@@ -20,8 +20,14 @@ namespace Terraria.PortDiag;
 //   V  <index> <unlockState 0-4> <iconUnlocked 0|1> <hoverText>       (the icon's answers for each unlock state, the info as given)
 //   I  <index> <element position> <type> <category 0-6> <priority>     (category = vanilla's BestiaryInfoCategory order)
 //   Q  <index> <unlockState 0-4> <search string, lower-cased>       (one line per IProvideSearchFilterString answer, per state)
-//   F  <filter> <forcedDisplay: - 0 1> <name> <fits: a 0/1 per entry, in entry order>
+//   F  <filter> <forcedDisplay: - 0 1> <name> <fits: a 0/1 per entry, in entry order> <image: - or texture|x,y,w,h>
+//      (the image is `GetImage()`'s framed texture: the asset name and the source rectangle; plan 72 10a.9 follow-up item 6)
 //   S  <step> <hidden 0|1> <name> <ranks: a dense rank per entry, equal ranks = Compare 0>
+//   P  <index> <rule>                                  (the provider's rule inputs, plan 72 10a.9 follow-up item 6; see `Rule`)
+// Rule (leaves, and `highest:` followed by the leaves joined by '|'): `common:<quick 0|1>:<needed>` (the kill rule),
+// `critter` (the nearby flag), `town` (the chat flag), `gold:<gold net id>:<normal net ids, comma>:<gold set net ids, comma>`,
+// `salamander:<needed>` (the kill rule; its in-world cavern check is not dumped, the cavern types are random per world),
+// `static` (no rule: the entry keeps the unlock state of a fresh tracker). Net ids are the NPC types the tracker rows index.
 // The ranks are the order the sort steps give: a step's Compare is only read through the ranks, so the client's compare
 // is `rank[x] - rank[y]`, which equals the sign of vanilla's Compare for a total preorder (checked by the converter).
 internal static class BestiaryDump
@@ -69,6 +75,7 @@ internal static class BestiaryDump
 				.Append(Esc(provider)).Append('\t').Append(quick).Append('\t').Append(needed).Append('\t')
 				.Append(name).Append('\t')
 				.Append((int)info.UnlockState).Append('\n');
+			sb.Append("P\t").Append(i).Append('\t').Append(Rule(e.UIInfoProvider)).Append('\n');
 			// The icon's answers for each unlock state (its own GetUnlockState and GetHoverText over the given info).
 			for (int st = 0; st <= 4; st++)
 			{
@@ -105,7 +112,7 @@ internal static class BestiaryDump
 			var fits = new StringBuilder();
 			for (int i = 0; i < entries.Count; i++) fits.Append(filter.FitsFilter(entries[i]) ? '1' : '0');
 			sb.Append("F\t").Append(f).Append('\t').Append(forced).Append('\t')
-				.Append(Esc(Language.GetTextValue(filter.GetDisplayNameKey()))).Append('\t').Append(fits).Append('\n');
+				.Append(Esc(Language.GetTextValue(filter.GetDisplayNameKey()))).Append('\t').Append(fits).Append('\t').Append(FilterImage(filter)).Append('\n');
 		}
 
 		// Sort steps: `UpdateBeforeSorting` once (as SortEntries does before each sort), then the dense ranks of the entries.
@@ -133,6 +140,82 @@ internal static class BestiaryDump
 
 		File.WriteAllText(path, sb.ToString());
 		Console.WriteLine("[BESTIARY-DUMP] wrote " + path + ": entries " + entries.Count + ", filters " + filters.Count + ", sort steps " + steps.Count);
+	}
+
+	// The filter's image (`IEntryFilter.GetImage`): the framed texture's asset name and source rectangle, or `-` (no image, or the
+	// image could not be read). A `UIImageFramed` keeps the asset in `_texture` and the source in `_frame` (private fields).
+	private static string FilterImage(object filter)
+	{
+		try
+		{
+			var get = filter.GetType().GetMethod("GetImage");
+			if (get == null) return "-";
+			object img = get.Invoke(filter, null);
+			if (img == null) return "-";
+			object asset = Field(img, "_texture");
+			object frame = Field(img, "_frame");
+			string name = asset.GetType().GetProperty("Name").GetValue(asset) as string;
+			if (string.IsNullOrEmpty(name) || frame == null) return "-";
+			var r = (Microsoft.Xna.Framework.Rectangle)frame;
+			return Esc(name) + "|" + r.X + "," + r.Y + "," + r.Width + "," + r.Height;
+		}
+		catch (Exception)
+		{
+			return "-";
+		}
+	}
+
+	// The provider's rule as the client's table reads it (see the layout above). A nested highest-of-multiple is written as `unknown`.
+	private static string Rule(IBestiaryUICollectionInfoProvider p)
+	{
+		if (p == null) return "static";
+		if (p is HighestOfMultipleUICollectionInfoProvider h)
+		{
+			var subs = (IBestiaryUICollectionInfoProvider[])Field(h, "_providers");
+			var parts = new List<string>();
+			foreach (IBestiaryUICollectionInfoProvider sub in subs)
+			{
+				if (sub is HighestOfMultipleUICollectionInfoProvider) return "unknown";
+				parts.Add(Leaf(sub));
+			}
+			return "highest:" + string.Join("|", parts);
+		}
+		return Leaf(p);
+	}
+
+	private static string Leaf(IBestiaryUICollectionInfoProvider p)
+	{
+		switch (p)
+		{
+			case null: return "static";
+			case CommonEnemyUICollectionInfoProvider c:
+				return "common:" + ((bool)Field(c, "_quickUnlock") ? "1" : "0") + ":" + ((int)Field(c, "_killCountNeededToFullyUnlock")).ToString(CultureInfo.InvariantCulture);
+			case CritterUICollectionInfoProvider: return "critter";
+			case TownNPCUICollectionInfoProvider: return "town";
+			case SalamanderShellyDadUICollectionInfoProvider sal:
+				return "salamander:" + ((int)Field(sal, "_killCountNeededToFullyUnlock")).ToString(CultureInfo.InvariantCulture);
+			case GoldCritterUICollectionInfoProvider g:
+			{
+				int gold = NetIdOf((string)Field(g, "_goldCritterPersistentId"));
+				var normal = new List<string>();
+				foreach (string pid in (string[])Field(g, "_normalCritterPersistentId")) normal.Add(NetIdOf(pid).ToString(CultureInfo.InvariantCulture));
+				var set = new List<string>();
+				foreach (int id in Terraria.ID.NPCID.Sets.GoldCrittersCollection) set.Add(id.ToString(CultureInfo.InvariantCulture));
+				return "gold:" + gold.ToString(CultureInfo.InvariantCulture) + ":" + string.Join(",", normal) + ":" + string.Join(",", set);
+			}
+			default: return "static";
+		}
+	}
+
+	// The NPC net id of a persistent id (`ContentSamples.NpcNetIdsByPersistentIds`), -1 when there is none.
+	private static int NetIdOf(string persistentId)
+	{
+		return persistentId != null && Terraria.ID.ContentSamples.NpcNetIdsByPersistentIds.TryGetValue(persistentId, out int id) ? id : -1;
+	}
+
+	private static object Field(object o, string name)
+	{
+		return o.GetType().GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(o);
 	}
 
 	// vanilla UIBestiaryEntryInfoPage.GetBestiaryInfoCategory (the enum order is the group order).

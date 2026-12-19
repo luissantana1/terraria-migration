@@ -29,6 +29,36 @@ static BLOB: &str = include_str!(concat!(env!("OUT_DIR"), "/bestiary_entries.tsv
 /// The provider type whose unlock rule the client ports (`CommonEnemyUICollectionInfoProvider`).
 pub const COMMON_ENEMY: &str = "CommonEnemyUICollectionInfoProvider";
 
+/// One tracker row of an NPC type (the progress feed's bestiary row): the kill count and the nearby and chat flags.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TrackerRow {
+    pub kills: i32,
+    pub nearby: bool,
+    pub chat: bool,
+}
+
+/// A provider's unlock rule as the dump writes it (the `P` records; `csharp/common/PortDiag/BestiaryDump.cs` `Rule`). Net ids are
+/// the NPC types the tracker rows index.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Rule {
+    /// `CommonEnemyUICollectionInfoProvider`: the kill thresholds of the entry's net id.
+    Common { quick: bool, needed: i32 },
+    /// `CritterUICollectionInfoProvider`: the nearby flag (state 4), else 0.
+    Critter,
+    /// `TownNPCUICollectionInfoProvider`: the chat flag (state 4), else 0.
+    Town,
+    /// `GoldCritterUICollectionInfoProvider`: the best of the gold and the normal critters' nearby flags, and 0 unless one of the
+    /// gold collection is nearby (`TryFindingOneGoldCritterThatIsAlreadyUnlocked`).
+    Gold { gold: i32, normal: Vec<i32>, set: Vec<i32> },
+    /// `SalamanderShellyDadUICollectionInfoProvider`: the kill rule. Its in-world check (the random cavern types of the world) is
+    /// not in the table: the kill rule alone stands (owed, plan 72 10a.9 follow-up item 6).
+    Salamander { needed: i32 },
+    /// `HighestOfMultipleUICollectionInfoProvider`: the highest state of its providers.
+    Highest(Vec<Rule>),
+    /// No rule in the dump: the entry keeps its state at a fresh tracker.
+    Static,
+}
+
 /// One unlock state's answers of the icon: its unlock flag and its hover text.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct IconAnswer {
@@ -66,6 +96,8 @@ pub struct TableEntry {
     /// The search strings of each unlock state, lower-cased (`IProvideSearchFilterString` answers that are not null).
     pub search: [Vec<String>; 5],
     pub info: Vec<TableInfo>,
+    /// The provider's unlock rule (`P` records; [`Rule::Static`] when the record is absent).
+    pub rule: Rule,
 }
 
 /// One filter: its forced display, its name and the fit of each entry in the entry order.
@@ -74,6 +106,8 @@ pub struct TableFilter {
     pub name: String,
     pub forced: Option<bool>,
     pub fits: Vec<bool>,
+    /// The filter's image (`GetImage()`): the asset name and the source rectangle `[x, y, w, h]`; `None` for no image.
+    pub image: Option<(String, [i32; 4])>,
 }
 
 /// One sort step: its name, hidden flag and a dense rank of each entry (equal ranks: `Compare` 0).
@@ -143,6 +177,44 @@ pub fn unlock_from(v: i32) -> UnlockState {
     }
 }
 
+/// One leaf rule's state for the entry with net id `id` (`None` when the rule needs an id the entry lacks, or it is static).
+fn leaf_unlock(rule: &Rule, id: Option<i32>, row: &dyn Fn(i32) -> TrackerRow) -> Option<UnlockState> {
+    let nearby = |n: i32| row(n).nearby;
+    let four = |b: bool| if b { UnlockState::CanShowDropsWithDropRates } else { UnlockState::NotKnownAtAll };
+    match rule {
+        Rule::Common { quick, needed } => id.map(|id| common_enemy_unlock(row(id).kills, *quick, *needed)),
+        Rule::Salamander { needed } => id.map(|id| common_enemy_unlock(row(id).kills, false, *needed)),
+        Rule::Critter => id.map(|id| four(nearby(id))),
+        Rule::Town => id.map(|id| four(row(id).chat)),
+        Rule::Gold { gold, normal, set } => {
+            // `GetEntryUICollectionInfo`: the best of the gold and the normal critters; 0 stays 0; a gold collection with none
+            // nearby gives 0 (the entry's state is not the gold critter's when none of the collection was seen).
+            let mut best = four(nearby(*gold));
+            for &n in normal {
+                if four(nearby(n)) > best {
+                    best = four(nearby(n));
+                }
+            }
+            if best == UnlockState::NotKnownAtAll || !set.iter().any(|&n| nearby(n)) {
+                return Some(UnlockState::NotKnownAtAll);
+            }
+            Some(best)
+        }
+        Rule::Highest(subs) => {
+            let mut best = UnlockState::NotKnownAtAll;
+            for sub in subs {
+                if let Some(u) = leaf_unlock(sub, id, row) {
+                    if u > best {
+                        best = u;
+                    }
+                }
+            }
+            Some(best)
+        }
+        Rule::Static => None,
+    }
+}
+
 /// `CommonEnemyUICollectionInfoProvider.GetUnlockStateByKillCount(killCount, quickUnlock, fullKillCountNeeded)`, as written.
 pub fn common_enemy_unlock(kills: i32, quick: bool, needed: i32) -> UnlockState {
     let half = needed / 2;
@@ -163,6 +235,37 @@ pub fn common_enemy_unlock(kills: i32, quick: bool, needed: i32) -> UnlockState 
         return UnlockState::CanShowPortraitOnly;
     }
     UnlockState::NotKnownAtAll
+}
+
+/// One leaf of a rule text (`common:<quick>:<needed>`, `critter`, `town`, `gold:<gold>:<normal csv>:<set csv>`, `salamander:<needed>`,
+/// `static`).
+fn parse_leaf(s: &str, no: usize) -> Result<Rule, String> {
+    let f: Vec<&str> = s.split(':').collect();
+    let num = |i: usize| -> Result<i32, String> { f.get(i).ok_or(format!("bestiary table line {no}: rule {s:?} is short"))?.parse::<i32>().map_err(|_| format!("bestiary table line {no}: bad number in rule {s:?}")) };
+    let list = |i: usize| -> Result<Vec<i32>, String> {
+        let raw = f.get(i).copied().unwrap_or("");
+        if raw.is_empty() {
+            return Ok(Vec::new());
+        }
+        raw.split(',').map(|x| x.parse::<i32>().map_err(|_| format!("bestiary table line {no}: bad id in rule {s:?}"))).collect()
+    };
+    Ok(match f[0] {
+        "common" => Rule::Common { quick: num(1)? != 0, needed: num(2)? },
+        "critter" => Rule::Critter,
+        "town" => Rule::Town,
+        "gold" => Rule::Gold { gold: num(1)?, normal: list(2)?, set: list(3)? },
+        "salamander" => Rule::Salamander { needed: num(1)? },
+        "static" => Rule::Static,
+        _ => return Err(format!("bestiary table line {no}: unknown rule {s:?}")),
+    })
+}
+
+/// A rule text: a leaf, or `highest:` and its leaves joined by '|'.
+fn parse_rule(s: &str, no: usize) -> Result<Rule, String> {
+    match s.strip_prefix("highest:") {
+        Some(rest) => Ok(Rule::Highest(rest.split('|').map(|leaf| parse_leaf(leaf, no)).collect::<Result<Vec<Rule>, String>>()?)),
+        None => parse_leaf(s, no),
+    }
 }
 
 /// Parses the dump (see `csharp/common/PortDiag/BestiaryDump.cs` for the layout). The counts of the header are checked.
@@ -190,6 +293,7 @@ pub fn parse(text: &str) -> Result<BestiaryTable, String> {
             icons: Default::default(),
             search: Default::default(),
             info: Vec::new(),
+            rule: Rule::Static,
         });
     }
     let mut seen_e = 0usize;
@@ -222,9 +326,20 @@ pub fn parse(text: &str) -> Result<BestiaryTable, String> {
                     "-" => None,
                     v => Some(v.parse::<i32>().map_err(|_| "bestiary table: bad kills needed")?),
                 };
+                // The common enemy's rule is its E columns; a `P` record (below) replaces it when the dump wrote one.
+                if provider == COMMON_ENEMY {
+                    e.rule = Rule::Common { quick: e.quick_unlock.unwrap_or(false), needed: e.kills_needed.unwrap_or(0) };
+                }
                 e.provider = provider;
                 e.name = unescape(field(&f, 8, no)?);
                 e.unlock_static = unlock_from(int(&f, 9, no)?);
+            }
+            "P" => {
+                let i = int(&f, 1, no)? as usize;
+                if i >= n {
+                    return Err(format!("bestiary table line {no}: entry out of range"));
+                }
+                table.entries[i].rule = parse_rule(field(&f, 2, no)?, no)?;
             }
             "V" => {
                 let i = int(&f, 1, no)? as usize;
@@ -267,7 +382,18 @@ pub fn parse(text: &str) -> Result<BestiaryTable, String> {
                 if fits.len() != n {
                     return Err(format!("bestiary table line {no}: {} fits for {n} entries", fits.len()));
                 }
-                table.filters.push(TableFilter { name: unescape(field(&f, 3, no)?), forced, fits });
+                let image = match f.get(5).copied().unwrap_or("-") {
+                    "-" => None,
+                    raw => {
+                        let (name, rect) = raw.split_once('|').ok_or(format!("bestiary table line {no}: bad filter image"))?;
+                        let r: Vec<i32> = rect.split(',').map(|x| x.parse::<i32>().map_err(|_| format!("bestiary table line {no}: bad image rectangle"))).collect::<Result<Vec<i32>, String>>()?;
+                        if r.len() != 4 {
+                            return Err(format!("bestiary table line {no}: image rectangle has {} numbers", r.len()));
+                        }
+                        Some((unescape(name), [r[0], r[1], r[2], r[3]]))
+                    }
+                };
+                table.filters.push(TableFilter { name: unescape(field(&f, 3, no)?), forced, fits, image });
             }
             "S" => {
                 let raw = field(&f, 4, no)?;
@@ -293,16 +419,13 @@ pub fn built_in() -> Option<&'static BestiaryTable> {
 }
 
 impl BestiaryTable {
-    /// The client's entries for one tracker state. `kills` is the tracker's kill count of an NPC type (`tracker[net id]`),
-    /// zero when the row is missing.
-    pub fn entries_in(&self, kills: &dyn Fn(i32) -> i32) -> Vec<EntryIn> {
+    /// The client's entries for one tracker state. `row` is the tracker row of an NPC type (`tracker[net id]`), the default when the
+    /// row is missing.
+    pub fn entries_in(&self, row: &dyn Fn(i32) -> TrackerRow) -> Vec<EntryIn> {
         self.entries
             .iter()
             .map(|e| {
-                let unlock = match (e.provider.as_str(), e.quick_unlock, e.kills_needed, e.net_ids.first()) {
-                    (COMMON_ENEMY, Some(quick), Some(needed), Some(&id)) => common_enemy_unlock(kills(id), quick, needed),
-                    _ => e.unlock_static,
-                };
+                let unlock = leaf_unlock(&e.rule, e.net_ids.first().copied(), row).unwrap_or(e.unlock_static);
                 let icon = &e.icons[unlock as usize];
                 EntryIn {
                     unlock,
@@ -315,9 +438,9 @@ impl BestiaryTable {
             .collect()
     }
 
-    /// The filters as the screen takes them (no image: the dump does not carry the filter images).
+    /// The filters as the screen takes them (`has_image` when the dump gave the filter's image).
     pub fn filter_inputs(&self) -> Vec<FilterIn> {
-        self.filters.iter().map(|f| FilterIn { name: f.name.clone(), forced_display: f.forced, has_image: false }).collect()
+        self.filters.iter().map(|f| FilterIn { name: f.name.clone(), forced_display: f.forced, has_image: f.image.is_some() }).collect()
     }
 
     /// `fits[filter][entry]`.
@@ -398,14 +521,68 @@ mod tests {
     fn the_client_entries_follow_the_tracker_for_the_enemy_and_keep_the_others() {
         let t = parse(&fixture()).unwrap();
         // The tracker has 5 kills of net id 7 (the enemy: stats at 2 of 10 needed, drops without rates at 5).
-        let kills = |id: i32| if id == 7 { 5 } else { 0 };
-        let e = t.entries_in(&kills);
+        let row = |id: i32| TrackerRow { kills: if id == 7 { 5 } else { 0 }, ..Default::default() };
+        let e = t.entries_in(&row);
         assert_eq!(e[0].unlock, UnlockState::CanShowDropsWithoutDropRates);
         assert_eq!(e[0].hover_text, "Hover 3");
         assert!(e[0].unlocked_icon);
         // The critter keeps the dumped state (the fixture's static state 1) and its icon answers for that state.
         assert_eq!(e[1].unlock, UnlockState::CanShowPortraitOnly);
         assert_eq!(e[1].hover_text, "Bunny 1");
+    }
+
+    /// The tracker of the non-enemy rules: nearby for 5, 6 and 7 (a critter), chat with 9, kills 3 for 9 (the town NPC's row).
+    fn rows(id: i32) -> TrackerRow {
+        match id {
+            5 | 6 | 7 => TrackerRow { kills: 0, nearby: true, chat: false },
+            9 => TrackerRow { kills: 3, nearby: false, chat: true },
+            _ => TrackerRow::default(),
+        }
+    }
+
+    #[test]
+    fn the_critter_and_the_town_rules_read_the_nearby_and_chat_flags() {
+        // CritterUICollectionInfoProvider: 4 when the sample was nearby before, else 0 (Critter provider, Main.BestiaryTracker.Sights).
+        assert_eq!(leaf_unlock(&Rule::Critter, Some(5), &rows), Some(UnlockState::CanShowDropsWithDropRates));
+        assert_eq!(leaf_unlock(&Rule::Critter, Some(8), &rows), Some(UnlockState::NotKnownAtAll));
+        // TownNPCUICollectionInfoProvider: 4 when the NPC was chatted with (Chats), not by its sighting.
+        assert_eq!(leaf_unlock(&Rule::Town, Some(9), &rows), Some(UnlockState::CanShowDropsWithDropRates));
+        assert_eq!(leaf_unlock(&Rule::Town, Some(5), &rows), Some(UnlockState::NotKnownAtAll));
+        assert_eq!(leaf_unlock(&Rule::Town, None, &rows), None, "no net id: the entry keeps its static state");
+    }
+
+    #[test]
+    fn the_gold_critter_is_the_best_of_its_critters_and_needs_one_of_the_gold_set() {
+        // Gold 6 with normal 5 nearby: the best is 4, and the gold set {7} is nearby too.
+        let gold = Rule::Gold { gold: 6, normal: vec![5], set: vec![7] };
+        assert_eq!(leaf_unlock(&gold, Some(6), &rows), Some(UnlockState::CanShowDropsWithDropRates));
+        // The set {8} is not nearby: GoldCritterUICollectionInfoProvider gives 0 (TryFindingOneGoldCritterThatIsAlreadyUnlocked).
+        let no_set = Rule::Gold { gold: 6, normal: vec![5], set: vec![8] };
+        assert_eq!(leaf_unlock(&no_set, Some(6), &rows), Some(UnlockState::NotKnownAtAll));
+        // No critter nearby at all: 0.
+        let none = Rule::Gold { gold: 1, normal: vec![2], set: vec![7] };
+        assert_eq!(leaf_unlock(&none, Some(1), &rows), Some(UnlockState::NotKnownAtAll));
+    }
+
+    #[test]
+    fn the_highest_of_multiple_is_the_best_sub_provider_and_the_salamander_is_the_kill_rule() {
+        // HighestOfMultipleUICollectionInfoProvider: the max of the providers (a town NPC with chat beats a critter's 0).
+        let high = Rule::Highest(vec![Rule::Critter, Rule::Town]);
+        assert_eq!(leaf_unlock(&high, Some(9), &rows), Some(UnlockState::CanShowDropsWithDropRates));
+        // Salamander: the kill thresholds of its own kill count (3 kills of 10 needed).
+        assert_eq!(leaf_unlock(&Rule::Salamander { needed: 10 }, Some(9), &rows), Some(UnlockState::CanShowStats), "3 kills of 10: fifth is 2, so stats (Main.cs common thresholds)");
+    }
+
+    #[test]
+    fn the_rule_text_parses_into_the_provider_rules() {
+        assert_eq!(parse_rule("critter", 1), Ok(Rule::Critter));
+        assert_eq!(parse_rule("town", 1), Ok(Rule::Town));
+        assert_eq!(parse_rule("common:1:50", 1), Ok(Rule::Common { quick: true, needed: 50 }));
+        assert_eq!(parse_rule("gold:6:5,4:7,8", 1), Ok(Rule::Gold { gold: 6, normal: vec![5, 4], set: vec![7, 8] }));
+        assert_eq!(parse_rule("gold:6::", 1), Ok(Rule::Gold { gold: 6, normal: vec![], set: vec![] }));
+        assert_eq!(parse_rule("highest:common:0:10|critter", 1), Ok(Rule::Highest(vec![Rule::Common { quick: false, needed: 10 }, Rule::Critter])));
+        assert_eq!(parse_rule("static", 1), Ok(Rule::Static));
+        assert!(parse_rule("mystery", 1).is_err());
     }
 
     #[test]
