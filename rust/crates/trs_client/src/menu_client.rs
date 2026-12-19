@@ -26,6 +26,8 @@ use trs_ui::secret_seed::TableSeedHost;
 use trs_ui::world_creation::{RandomWorldNames, WorldCreationCaller, WorldCreationInput, WorldCreationOut, WorldCreationScreen};
 use trs_ui::world_list_item::{WorldColors, WorldItemContext, WorldItemOut, WorldItemTexts};
 use trs_ui::world_select::{WorldSelectInput, WorldSelectOut, WorldSelectScreen, WorldSelectTexts};
+use trs_ui::achievements_menu::AchievementsOut;
+use crate::achievements_client::{self, AchievementsClient};
 use trs_ui::character_select::{CharSelectInput, CharSelectOut, CharSelectScreen, CharSelectTexts};
 use trs_ui::draw::DrawInput;
 use trs_ui::menu_tail_a::{TailInput, TailMouse, TailTextures};
@@ -38,6 +40,12 @@ use crate::text_entry::{feed, EntryKey, EntryTarget, TextEntry, CHARACTER_NAME_M
 /// The localized keys the select screens read (`Language.GetText`/`GetTextValue`, the vanilla keys of UICharacterSelect and
 /// UICharacterListItem). They are resolved once with the menu's own keys.
 const SCREEN_KEYS: &[&str] = &[
+    "UI.Achievements",
+    "Achievements.SlayerCategory",
+    "Achievements.CollectorCategory",
+    "Achievements.ExplorerCategory",
+    "Achievements.ChallengerCategory",
+    "Achievements.NoCategory",
     "UI.SelectPlayer",
     "UI.Back",
     "UI.New",
@@ -259,6 +267,8 @@ pub struct MenuClient {
     pub creation: Option<CharCreationScreen>,
     /// The world select screen (`UIWorldSelect`, mode 6).
     pub world_select: Option<WorldSelectScreen>,
+    /// The achievements page (`Main.MenuUI` state, `OpenMenuUiScreen("achievements")`; plan 72, 10a.9d).
+    pub achievements: AchievementsClient,
     /// The world creation screen (`UIWorldCreation`, from the world select's New button).
     pub world_creation: Option<WorldCreationScreen>,
     /// The world screens' records (see [`WorldRecord`]).
@@ -310,6 +320,7 @@ impl MenuClient {
             want_screen: None,
             creation: None,
             world_select: None,
+            achievements: AchievementsClient::default(),
             world_creation: None,
             world_record: WorldRecord::default(),
             pending_world_name: String::new(),
@@ -607,6 +618,12 @@ impl MenuClient {
         for o in world_creation_outs {
             self.apply_world_creation_out(o);
         }
+        // The achievements page (10a.9d): its `Back` is `Main.menuMode = 0` (its `IngameFancyUI.Close()` plays sound 11 itself).
+        for o in self.achievements.update([mouse.x as f32, mouse.y as f32], mouse.left) {
+            if o == AchievementsOut::Back {
+                self.state.menu_mode = mode::MAIN;
+            }
+        }
         let input = self.input(screen, facts, mouse, assets, fonts);
         let frame = match fonts {
             Some(f) => {
@@ -620,6 +637,7 @@ impl MenuClient {
         };
         self.pending_keys = frame.missing_text.iter().filter(|k| !k.starts_with("Lang.menu[")).cloned().collect();
         self.route(&frame);
+        self.fx.extend(self.achievements.take_fx());
         if let (Some(name), Some(_)) = (self.want_screen, fonts) {
             self.want_screen = None;
             match name {
@@ -627,6 +645,7 @@ impl MenuClient {
                 "character_creation" => self.open_creation(assets, screen),
                 "world_select" => self.open_world_select(assets, screen),
                 "world_creation" => self.open_world_creation(assets, screen),
+                "achievements" => self.open_achievements(assets, screen),
                 _ => {}
             }
         }
@@ -793,6 +812,14 @@ impl MenuClient {
 
     /// The world creation screen (`UIWorldCreation`, from the world select's New button). The name starts as
     /// `Lang.gen[57] + " " + (WorldList.Count + 1)`; the random name lists are owed (the screen keeps the default name).
+    /// The achievements page (`UIAchievementsMenu` on `Main.MenuUI`, `OnActivate` with the title's top 220). The list is empty: the
+    /// achievement list and the completion states are not fed to the client (plan 72, 10a.9d); the page shows no cards.
+    fn open_achievements(&mut self, assets: &Assets, screen: [i32; 2]) {
+        let texts = achievements_client::texts(&|k: &str| self.key(k));
+        self.note("achievement list: not fed (10a.9d; the snapshot and the frames carry no achievement data)");
+        self.achievements.open_title(screen, 1.0, assets, texts, Vec::new());
+    }
+
     fn open_world_creation(&mut self, assets: &Assets, screen: [i32; 2]) {
         let player_creative = self.lists.players.get(self.state.selected_player).map(|p| p.difficulty == 3).unwrap_or(false);
         let input = WorldCreationInput {
@@ -966,6 +993,7 @@ impl MenuClient {
                 MenuEvent::OpenMenuUiScreen(name) => match *name {
                     "character_select" => self.want_screen = Some("character_select"),
                     "world_select" => self.want_screen = Some("world_select"),
+                    "achievements" => self.want_screen = Some("achievements"),
                     other => {
                         let text = format!("MenuUI screen {other} (not wired yet)");
                         self.note(&text);
@@ -1024,7 +1052,12 @@ impl MenuClient {
         } else {
             None
         };
-        draw_frame(batch, assets, fonts, frame, report, &mut ui)
+        draw_frame(batch, assets, fonts, frame, report, &mut ui)?;
+        // The achievements page draws over the menu (vanilla's `MenuUI` draw, one screen at a time).
+        if let (true, Some(f)) = (self.achievements.is_open(), fonts) {
+            self.achievements.draw(batch, f, [m.x as f32, m.y as f32], m.left, 0)?;
+        }
+        Ok(())
     }
 
     /// Whether the menu is still running (no outcome yet).
@@ -1389,6 +1422,16 @@ mod tests {
         assert_eq!(n.adjectives[0], "Abandoned");
         assert_eq!(n.locations[1], "Abyss");
         assert_eq!(n.nouns[0], "Ability");
+    }
+
+    /// 10a.9d: the title's achievements screen opens its page (the list is empty, not fed) and the page is not the fancy UI.
+    #[test]
+    fn the_achievements_screen_opens_the_page_with_the_title_texts() {
+        let mut c = MenuClient::new(1);
+        c.state.menu_mode = mode::MENU_UI_STATE;
+        c.open_achievements(&crate::achievements_client::tests::assets(), [1280, 720]);
+        assert!(c.achievements.is_open());
+        assert!(c.unapplied.iter().any(|t| t.starts_with("achievement list: not fed")), "the empty list is named");
     }
 
     #[test]

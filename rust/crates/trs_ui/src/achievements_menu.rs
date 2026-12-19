@@ -281,6 +281,12 @@ impl AchievementsMenu {
         tree.recalculate(self.root);
     }
 
+    /// The centre of the back button (the click target of the host and the tests).
+    pub fn back_centre(&self) -> [f32; 2] {
+        let d = self.ui.tree.dimensions(self.back);
+        [d.x + d.width / 2.0, d.y + d.height / 2.0]
+    }
+
     /// The toggles' values, for the host and the tests: `[slayer, collector, explorer, challenger]`.
     pub fn filter_state(&self) -> [bool; 4] {
         let mut out = [false; 4];
