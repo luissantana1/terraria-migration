@@ -3071,3 +3071,25 @@ The order in a tick: side 0x82, banners 0x83, UI 0x85, boss 0x87, choices 0x88, 
 **Vanilla-difference rows (for the accepted differences table).** (1) Popup text is drawn before the interface layers, not in DoDraw's order. (2) The popup glow sprites and the per-character effect offsets and colours are not drawn (the whole string is). (3) The fire dust of the crafted-item popups is not emitted. (4) The hair purchase is never sent (`buy_affordable` false) until the purse total is wired. (5) The hair gate treats the inventory, chest, shop and talk flags as clear. (6) The dresser voice colour is white. (7) The hair and dresser body previews are not drawn. (8) Disco, master colour and global time are 0 on the client; `bottomWorld` is the world height times 16. (9) Achievement popups do not appear (the decision above).
 
 **Decisions needed (the user).** (a) Achievements on the linked host: enable the manager on the host (single-player behaviour) or keep the dedicated-server behaviour (no completions, so no achievement popups). (b) Whether the popup draw order should follow vanilla's DoDraw exactly (it is an approximation now).
+
+## 10a.7 follow-up (Haiku build agent, 2026-12-19)
+
+Commits: 7d03d64 (item 2 popup order, items 3a and 3b hair purse and gate), 62e1d84 (3d dresser voice colour), dd7459b (3f visual frame 0x8B), 94a4207 (item 1 achievements). No snapshot bump (v60), no input bit, no new command kind or CALL op.
+
+**Per item:**
+1. Achievements (decision 1, single-player on the linked scope only): DONE for the linked host. `LinkedLocal.AchievementsOn` turns the manager on for the linked tick; the rewriter mode `achievements-linked` (guards on AchievementManager Save and Load, and the AchievementInitializer netMode gate) is idempotent (rerun reports 0 edits). Popup record type 4 (name, title, icon index) feeds the existing `trs_ui::in_game_popups` card; layer 16 "Vanilla: Achievement Complete Popups" is wired (`mark_wired`). Local save and load stays 15b, so no achievement persists. Owed: the completion sound (vanilla `SoundID.AchievementComplete` via the effect queue), the click that opens the achievements page (`OpenAchievementsAndGoto`, the page is not ported; the click removes the card only), the card's event outs (mouse interface and consumed release) are not applied yet.
+2. Popup order: vanilla DoDraw calls DrawItemTextPopups (63776) before DrawInterface (63806); the client already draws the popups first in `ui_batch`. Only the stale comment changed.
+3a. Hair purchase: `BuyIn.purse` is the real purse total (`purse_total`: coins in inventory slots 0..53 excluding 54..58, plus the four bank totals, combined as vanilla `CoinsCombineStacks`). Test: exactly 100000 buys, 99999 does not.
+3b. Hair gate from the snapshot: chat text, chest, npc shop, talkNPC, guide craft menu; tailor check is `NPCID.Stylist` (353). `playerInventory` stays false (no client toggle yet).
+3c. Hair and dresser body previews: NOT DONE. The body closures in `hair_window_layer.rs` and `dresser_window_layer.rs` are no-ops. The missing piece is a dummy `PlayerDrawSet` driven by the window's appearance and fed through the player draw path (`players.rs` `draw_body`); owed.
+3d. Dresser voice colour: `creation_voice::voice_color(feed.voice_variant)`. Test in `dresser_window_layer`.
+3e. Popup glow sprites (`TextureAssets.Extra[98]`), per-character offsets and colours, crafted-item fire dust: NOT DONE. `item_popup_feed::frame_values` still uses the placeholder glow size `[1, 1]`; owed.
+3f. Visual frame 0x8B (12 bytes: DiscoR, DiscoG, DiscoB, DiscoStyle, gFade, master colour direction, master colour f32 LE): disco, gFade and master colour come from the host statics. Global time uses the snapshot's `world.global_time_wrapped_hourly`. Owed: tile master-colour paint (TileDrawing 9757), tooltip master colour (no client caller), black fade (cannot cover popups yet).
+
+**Checks.**
+- Builds: `tools/build-server.sh` and `tools/build-host.sh` 0 errors after the final C# (server warnings 710, host 715). `cargo build --release -p terraria_rs` and the host examples build.
+- Tests (release, bounded): trs_ui 1304 lib plus integration targets pass; trs_client 359 lib plus 2 integration pass; terraria_rs 2015 lib pass.
+- Linked live (slot 3, 140 ticks, `scratch-repro/live-linked-slot3-10a7.sh`, `scratch-repro/runs/10a7-live/live-f1.txt`): `[HOST] linked achievements` logged; lock-step 139 of 139; checks failed 0; all nine down-frame blocks (0x82, 0x83, 0x85, 0x87, 0x88, 0x86, 0x89, 0x8A, 0x8B) on 140 of 140 ticks. No TerrariaServer left.
+- Identity: three unlinked census-on runs (slot 3, 1500 ticks): md5 8e8957b8 each (`scratch-repro/runs/id10a7f-{1,2,3}.txt`), world check 36be1e8e matches.
+
+**Owed (the user's decisions or later work):** items 3c and 3e above; the achievement sound and the achievements-page click; the recorder compares for the popup, hair and dresser windows.
