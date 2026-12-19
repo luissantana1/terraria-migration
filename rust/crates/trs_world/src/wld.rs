@@ -28,6 +28,8 @@ impl std::error::Error for WldError {}
 
 /// Versions 88 and later use the sectioned format (`LoadWorld_Version2`); older ones are not read.
 pub const MIN_VERSION: i32 = 88;
+/// The newest world format this reader knows (`WorldFile.GetAllMetadata`: a later version is `StatusID.LaterVersion`).
+pub const MAX_VERSION: i32 = 326;
 /// `FileMetadata`'s magic: "relogic" in the low 56 bits.
 const MAGIC: u64 = 27981915666277746;
 const FILE_TYPE_WORLD: u8 = 2;
@@ -91,6 +93,9 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
     let version = r.i32()?;
     if version < MIN_VERSION {
         return Err(WldError::Unsupported(format!("version {version} (before release 88)")));
+    }
+    if version > MAX_VERSION {
+        return Err(WldError::Unsupported(format!("version {version} (later than release {MAX_VERSION})")));
     }
     if version >= 135 {
         let meta = r.u64()?;
@@ -221,6 +226,251 @@ pub fn read(data: &[u8], save_slopes: &dyn Fn(u16) -> bool) -> Result<World, Wld
         return Err(WldError::Corrupt(format!("tiles end at {}, section 2 starts at {}", r.pos, positions[2])));
     }
     Ok(world)
+}
+
+/// Plan 72, 10a.12 close-out 2c: what the world list and the select screens show about a world file, read as vanilla's
+/// `WorldFile.GetAllMetadata` reads it (pristine WorldFile.cs 186-540: the format header, the world name, the seed, the unique id,
+/// the size, the game mode and the world-type flags, the two times, `hardMode`, the evil, `DefeatedMoonlord`), plus the section
+/// positions and the importance table size. Versions 88 to 326 only (the sectioned format): older and later ones are refused.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WorldInfo {
+    pub version: i32,
+    /// `FileMetadata`: the revision counter and the favourite bit (versions 135 and later; 0 and false before).
+    pub revision: u32,
+    pub favorite: bool,
+    /// The section start positions (`LoadWorld_Version2`: file format header end, world header, tiles, chests, signs, NPCs, ...).
+    pub sections: Vec<i32>,
+    /// The number of tile types the importance table covers.
+    pub importance_count: usize,
+    pub name: String,
+    /// The seed text (version 179 and later; "" before; version 179 stored an integer, kept as its decimal text).
+    pub seed: String,
+    pub generator_version: u64,
+    /// `WorldFileData.UniqueId` (a .NET `Guid` as stored: 16 bytes, version 181 and later; zeros before).
+    pub unique_id: [u8; 16],
+    pub world_id: i32,
+    /// `leftWorld`, `rightWorld`, `topWorld`, `bottomWorld`.
+    pub bounds: [i32; 4],
+    pub width: i32,
+    pub height: i32,
+    /// `GameMode`: 0 classic, 1 expert, 2 master, 3 journey (creative).
+    pub game_mode: i32,
+    pub drunk_world: bool,
+    pub for_the_worthy: bool,
+    pub anniversary: bool,
+    pub dont_starve: bool,
+    pub not_the_bees: bool,
+    pub remix_world: bool,
+    pub no_traps_world: bool,
+    pub zenith_world: bool,
+    pub skyblock_world: bool,
+    /// `DateTime.ToBinary()` of the creation and the last play (the last one from version 284); 0 when the file has none.
+    pub creation_time_binary: i64,
+    pub last_played_binary: i64,
+    pub has_crimson: bool,
+    pub is_hard_mode: bool,
+    pub defeated_moonlord: bool,
+}
+
+/// The size name key the select screen uses (`WorldFileData.SetWorldSize`): `Small`, `Medium`, `Large` or `Unknown`.
+impl WorldInfo {
+    pub fn size_name(&self) -> &'static str {
+        match self.width {
+            4200 => "Small",
+            6400 => "Medium",
+            8400 => "Large",
+            _ => "Unknown",
+        }
+    }
+
+    /// The seconds since 1970-01-01 of a `DateTime.ToBinary()` value, ignoring the kind bits (UTC and unspecified are exact; local
+    /// times are not converted). `None` for 0.
+    pub fn unix_seconds(binary: i64) -> Option<i64> {
+        if binary == 0 {
+            return None;
+        }
+        let ticks = binary & 0x3FFF_FFFF_FFFF_FFFF;
+        Some(ticks / 10_000_000 - 62_135_596_800)
+    }
+}
+
+/// Reads the list facts of the world file at `path`.
+pub fn load_info(path: &std::path::Path) -> Result<WorldInfo, WldError> {
+    let data = std::fs::read(path).map_err(|e| WldError::Io(format!("{}: {e}", path.display())))?;
+    read_info(&data)
+}
+
+/// The `.wld` files of a folder (`Worlds`) with their list facts, sorted by file name; a file that cannot be read is listed with its
+/// error (vanilla lists it as an invalid world). Read only.
+pub fn list_worlds(dir: &std::path::Path) -> Result<Vec<(std::path::PathBuf, Result<WorldInfo, WldError>)>, WldError> {
+    let mut paths: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .map_err(|e| WldError::Io(format!("{}: {e}", dir.display())))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.extension().map_or(false, |x| x == "wld"))
+        .collect();
+    paths.sort();
+    Ok(paths.into_iter().map(|p| {
+        let info = load_info(&p);
+        (p, info)
+    }).collect())
+}
+
+/// The tile hash of the oracle trace's `htile` column (`Oracle.cs` 2554-2571: FNV-1a over 8 little-endian bytes of `type`, `wall`,
+/// `liquid` and `sTileHeader` per tile, rows outside the world hashing nothing here) for the rectangle `x, y, w, h`, rows first
+/// (`y` outer, `x` inner), as the trace takes it. Used to check the native reader against the host's tiles.
+pub fn oracle_tile_hash(world: &World, x: i32, y: i32, w: i32, h: i32) -> u64 {
+    const OFFSET: u64 = 14695981039346656037;
+    const PRIME: u64 = 1099511628211;
+    let mut hash = OFFSET;
+    let mut put = |v: i64| {
+        for i in 0..8 {
+            hash = (hash ^ ((v >> (i * 8)) as u64 & 0xFF)).wrapping_mul(PRIME);
+        }
+    };
+    for yy in y..y + h {
+        for xx in x..x + w {
+            if xx < 0 || yy < 0 || xx as usize >= world.width || yy as usize >= world.height {
+                continue;
+            }
+            let t = world.tile(xx, yy);
+            put(t.tile_type as i64);
+            put(t.wall as i64);
+            put(t.liquid as i64);
+            put(t.s_header as i64);
+        }
+    }
+    hash
+}
+
+/// `WorldFile.GetAllMetadata` over the bytes of a world file (see [`WorldInfo`]).
+pub fn read_info(data: &[u8]) -> Result<WorldInfo, WldError> {
+    let mut r = Reader { data, pos: 0 };
+    let mut w = WorldInfo { version: r.i32()?, ..WorldInfo::default() };
+    let v = w.version;
+    if v < MIN_VERSION {
+        return Err(WldError::Unsupported(format!("version {v} (before release 88)")));
+    }
+    if v > MAX_VERSION {
+        return Err(WldError::Unsupported(format!("version {v} (later than release {MAX_VERSION})")));
+    }
+    if v >= 135 {
+        let meta = r.u64()?;
+        if meta & 0x00FF_FFFF_FFFF_FFFF != MAGIC {
+            return Err(WldError::Corrupt("not a Re-Logic file".into()));
+        }
+        if (meta >> 56) as u8 != FILE_TYPE_WORLD {
+            return Err(WldError::Corrupt(format!("file type {}, not a world", meta >> 56)));
+        }
+        w.revision = r.i32()? as u32;
+        w.favorite = r.u64()? & 1 != 0;
+    }
+    let n = r.i16()?;
+    if n < 3 {
+        return Err(WldError::Corrupt(format!("{n} section positions")));
+    }
+    w.sections = (0..n).map(|_| r.i32()).collect::<Result<_, _>>()?;
+    w.importance_count = r.u16()? as usize;
+    // The importance bits are packed eight to a byte (the reader of `read` unpacks them).
+    r.pos = w.sections[0].max(0) as usize;
+    if r.pos > data.len() {
+        return Err(WldError::Truncated);
+    }
+    w.name = r.string()?;
+    if v >= 179 {
+        w.seed = if v == 179 { r.i32()?.to_string() } else { r.string()? };
+        w.generator_version = r.u64()?;
+    }
+    if v >= 181 {
+        w.unique_id.copy_from_slice(r.bytes(16)?);
+    }
+    w.world_id = r.i32()?;
+    for b in w.bounds.iter_mut() {
+        *b = r.i32()?;
+    }
+    w.height = r.i32()?;
+    w.width = r.i32()?;
+    if v >= 209 {
+        w.game_mode = r.i32()?;
+        if v >= 222 {
+            w.drunk_world = r.u8()? != 0;
+            if v >= 227 {
+                w.for_the_worthy = r.u8()? != 0;
+            }
+            if v >= 238 {
+                w.anniversary = r.u8()? != 0;
+            }
+            if v >= 239 {
+                w.dont_starve = r.u8()? != 0;
+            }
+            if v >= 241 {
+                w.not_the_bees = r.u8()? != 0;
+            }
+            if v >= 249 {
+                w.remix_world = r.u8()? != 0;
+            }
+            if v >= 266 {
+                w.no_traps_world = r.u8()? != 0;
+            }
+            if v >= 267 {
+                w.zenith_world = r.u8()? != 0;
+            } else {
+                w.zenith_world = w.drunk_world && w.remix_world;
+                if w.zenith_world {
+                    w.no_traps_world = true;
+                }
+            }
+            if v >= 302 {
+                w.skyblock_world = r.u8()? != 0;
+            }
+        }
+    } else if v >= 112 {
+        w.game_mode = (r.u8()? != 0) as i32;
+    }
+    if v >= 141 {
+        w.creation_time_binary = r.u64()? as i64;
+    }
+    if v >= 284 {
+        w.last_played_binary = r.u64()? as i64;
+    }
+    // From here the file is at version 88 or later, so every `num >= N` gate below N = 88 of the vanilla method is true.
+    r.u8()?; // moonType
+    r.bytes(4 * 7)?; // treeX[3], treeStyle[4]
+    r.bytes(4 * 8)?; // caveBackX[3], caveBackStyle[4], iceBackStyle
+    r.bytes(4 * 2)?; // jungleBackStyle, hellBackStyle
+    r.bytes(4 + 4 + 8 + 8 + 8)?; // spawnTileX, spawnTileY, worldSurface, rockLayer, tempTime
+    r.bytes(1 + 4 + 1 + 1)?; // dayTime, moonPhase, bloodMoon, eclipse
+    r.bytes(4 + 4)?; // dungeonX, dungeonY
+    w.has_crimson = r.u8()? != 0;
+    r.bytes(3 + 1 + 4 + 2)?; // downedBoss1-3, queen bee, the three mechs and any, plantera, golem
+    r.bytes((v >= 118) as usize)?; // downedSlimeKing
+    r.bytes(7)?; // savedGoblin, savedWizard, savedMech, downedGoblins, downedClown, downedFrost, downedPirates
+    r.bytes(1 + 1 + 1)?; // shadowOrbSmashed, spawnMeteor, shadowOrbCount
+    r.i32()?; // altarCount
+    w.is_hard_mode = r.u8()? != 0;
+    r.bytes((v >= 257) as usize)?; // afterPartyOfDoom
+    r.bytes(4 + 4 + 4 + 8)?; // invasionDelay, invasionSize, invasionType, invasionX
+    r.bytes(if v >= 118 { 8 } else { 0 } + (v >= 113) as usize)?; // slimeRainTime, sundialCooldown
+    r.bytes(1 + 4 + 4)?; // raining, rainTime, maxRain
+    r.bytes(3 * 4)?; // the Cobalt, Mythril and Adamantite tiers
+    r.bytes(3 + 5)?; // setBG 0-7 as the first three and the next five bytes
+    r.bytes(4 + 2 + 4)?; // cloudBGActive, numClouds, windSpeedTarget
+    for _ in 0..r.i32()?.max(0) {
+        r.string()?; // the saved NPC names list
+    }
+    r.u8()?; // savedAngler
+    r.i32()?; // anglerQuest
+    r.bytes(1 + (v >= 129) as usize + (v >= 201) as usize)?; // savedStylist, savedTaxCollector, savedGolfer
+    r.bytes(4 + 4)?; // invasionSizeStart, the cultist delay
+    let n = r.i16()?.max(0) as usize; // `BannerSystem.ValidateWorld`: the kill counts, then the claimable banners
+    r.bytes(4 * n)?;
+    if v >= 289 {
+        let n = r.i16()?.max(0) as usize;
+        r.bytes(2 * n)?;
+    }
+    r.u8()?; // fastForwardTimeToDawn
+    r.bytes(3)?; // downedFishron, downedMartians, downedAncientCultist
+    w.defeated_moonlord = r.u8()? != 0;
+    Ok(w)
 }
 
 /// The rest of `WorldFile.LoadWorldFlags` after `Main.rockLayer` (WorldFile.cs 2099-2541, with `BannerSystem.Load`,
@@ -652,4 +902,42 @@ pub(crate) mod tests {
             assert!(set_bg[0] <= 73 && set_bg[1] <= 52 && set_bg[2] <= 6 && set_bg[3] <= 42, "styles {:?}", set_bg);
         }
     }
+
+    #[test]
+    fn later_and_earlier_versions_are_refused_by_both_readers() {
+        let sw = |_t: u16| false;
+        for v in [87i32, 327, 1000] {
+            let mut d = v.to_le_bytes().to_vec();
+            d.extend_from_slice(&[0; 64]);
+            assert!(matches!(read(&d, &sw), Err(WldError::Unsupported(_))), "read {v}");
+            assert!(matches!(read_info(&d), Err(WldError::Unsupported(_))), "read_info {v}");
+        }
+        assert!(read_info(&[1, 2]).is_err());
+    }
+
+    #[test]
+    fn unix_seconds_of_a_datetime_binary() {
+        // 2020-01-01T00:00:00Z is 637134336000000000 ticks.
+        assert_eq!(WorldInfo::unix_seconds(637134336000000000), Some(1577836800));
+        assert_eq!(WorldInfo::unix_seconds(637134336000000000 | (1i64 << 62)), Some(1577836800));
+        assert_eq!(WorldInfo::unix_seconds(0), None);
+    }
+
+    /// The scratch copy of a sandbox world (made read only by `scratch-repro/wld-test/`), when present: the info and the tiles agree
+    /// with each other and with the oracle's `htile` for the world at tick 0.
+    #[test]
+    fn a_scratch_copy_of_a_real_world_reads_info_and_tiles() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../scratch-repro/wld-test");
+        let Ok(list) = list_worlds(&dir) else { return };
+        for (path, info) in list {
+            let info = info.unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let world = load(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            assert_eq!((info.width as usize, info.height as usize), (world.width, world.height), "{}", path.display());
+            assert_eq!(info.name, world.name);
+            assert_eq!(info.version, world.version);
+            assert!(info.sections.len() >= 10 && info.sections.windows(2).all(|w| w[0] <= w[1]), "{:?}", info.sections);
+            assert!(matches!(info.size_name(), "Small" | "Medium" | "Large"), "{}", info.size_name());
+        }
+    }
 }
+

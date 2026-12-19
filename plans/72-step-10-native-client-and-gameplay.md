@@ -4222,3 +4222,27 @@ re-adopted with 0 ticks and saved again is EQUAL in every field (`plr_compare --
 equals the original" holds for every character except one saved at 0 life, where equality with vanilla (not with the file) is the rule
 (VALIDATION_RULES). New example `profile_adopt` (select by file name, N ticks, save). No host or wire change.
 
+### 2c: native `.wld` reading (commit "10a.12: wld reader")
+
+`trs_world::wld` already read the format header, the world header up to the lightning seeds, and the tile section. New:
+- `WorldInfo` / `read_info` / `load_info`: what the world list and select screens show, read as `WorldFile.GetAllMetadata` reads it (format
+  header: version, revision, favourite bit; the 11 section positions; the importance count; name, seed text, generator version, unique id,
+  world id, bounds, size and the size name, game mode, the nine world-type flags, creation and last-played times as `DateTime.ToBinary`,
+  crimson (evil), hard mode, `DefeatedMoonlord`). `list_worlds(dir)` lists a Worlds folder. `oracle_tile_hash` is the oracle trace's `htile`.
+- Unknown versions are refused by BOTH readers: before 88 (the old unsectioned format) and after 326 (`StatusID.LaterVersion`).
+- Example `wld_compare` (`info`, `htile`, and two-file compare of info fields and every tile). Example `wld_host_compare` (trs_client)
+  starts the host on a scratch world copy and compares the native read with what the host serves.
+- Checks, on read-only scratch copies of the five sandbox worlds (`scratch-repro/wld-test/`, md5 of the originals unchanged):
+  `wld_compare htile` of Kingdom_of_Hoodlums = `0x9209a398cfcbacf5`, equal to the `htile` of the oracle trace at tick 0 (the host's own
+  tiles around the spawn: `scratch-repro/base-oracle-fixed.txt`). (The old "md5 36be1e8e" world check of plans 5 and 15 is the md5 of a
+  world file that no longer exists in the sandbox; the oracle's `htile` is the live equivalent.) `wld_host_compare` on the same world
+  against the live host: the list row equal in name, size name, mode, hard mode, evil, moonlord, seed text and last played; 5,040,000
+  tiles compared (type, wall, liquid, the four header bytes), 5 differ: they are growth the host's world did during the 33 ticks the
+  compare takes (mud to jungle grass 59 to 60, a grass type, vines 62 growing on empty tiles), not reader errors; frame_x/frame_y differ on 11
+  tiles (the host frames lazily; not gating). Two worlds compared natively: probe_hard vs the original differ exactly in game mode (0 vs 1)
+  and hard mode (false vs true), 0 of 5,040,000 tiles.
+- Tests: trs_world 245 lib tests (new: refusal of 87, 327 and 1000, the DateTime conversion, a scratch-world reader test that skips when
+  `scratch-repro/wld-test/` is absent).
+- Not read natively yet (not needed by the lists): chests, signs, NPCs, tile entities, the rest of the world flags. The `.wld` WRITE stays
+  with the host until 15b (Q5).
+
