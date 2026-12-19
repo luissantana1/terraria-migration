@@ -282,6 +282,9 @@ internal static class HostTransport
 			// Plan 72, 10a.9 part 3 items 1-2 (creative feed, no bump): the Journey power state and the sacrifice research, every tick.
 			byte[] creative = CreativeFeed.Build();
 			_stream.Write(creative, 0, creative.Length);
+			// Plan 72, 10a.10 (scene extras, no bump): the held item, the torch and detector flags and the named chests, every tick.
+			byte[] extras = ExtrasFeed.Build();
+			_stream.Write(extras, 0, extras.Length);
 			// Plan 72, 10a.8b/c (menu lists, no bump): the saved characters and worlds, every tick (read once, see MenuListFeed).
 			byte[] menuLists = MenuListFeed.Build();
 			_stream.Write(menuLists, 0, menuLists.Length);

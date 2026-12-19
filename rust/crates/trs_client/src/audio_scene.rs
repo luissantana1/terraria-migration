@@ -6,19 +6,36 @@
 //! **Inputs.** The world tiles (`World`, a `TileView`), the host's scene scalars (`HostSide::scene_world`: the surface, the rock
 //! layer, the dungeon line, the world flags), the snapshot's rain and sandstorm bytes, the local player's centre and the camera.
 //!
-//! **Owed (named, defaults until wired).** The held item and the music box (`PerspectivePlayer` defaults: no item, no box),
-//! the torch time and the creature detector (off), the NPC positions (no NPC scan), the area to light (the visible tiles, not
+//! **Owed (named, defaults until wired).** The NPC positions (no NPC scan), the area to light (the visible tiles, not
 //! vanilla's `GetAreaToLight`), the tracked camera (none), and the lava pass of `Main.Ambience` (the lava strengths stay zero).
+//! The held item, the music box, the torch time and the detector come from the host's scene extras (`perspective_from`).
 //! Each is a value the scan reads; none is in the client's snapshot as the scan needs it.
 
 use trs_audio::ambience::AmbienceEnv;
 use trs_audio::music_scene::MusicScene;
 use trs_audio::update_audio::MusicEnv;
 use trs_world::ambient_scan::{AmbientScan, WaterfallEnv};
-use trs_world::scene_metrics::{MainUpdateInputs, PerspectivePlayer, Rect, ScanNpc, SceneMetricsHost, SceneWorld, Vec2f};
+use trs_world::scene_metrics::{MainUpdateInputs, PerspectivePlayer, PlayerMusicBox, Rect, ScanNpc, SceneMetricsHost, SceneWorld, Vec2f};
 use trs_world::World;
 
 use crate::audio::apply_scene_metrics;
+use crate::scene_extras::HostExtras;
+
+/// The local player's perspective fields from the host's scene extras (`scene_extras.rs`): the selected item, the music box it
+/// gives (`ApplyMusicBox`, on the client from the item type), and the torch and detector flags. The defaults when the host sent
+/// no extras this tick (no item, music box -1).
+pub fn perspective_from(extras: Option<&HostExtras>) -> PerspectivePlayer {
+    let Some(e) = extras else { return PerspectivePlayer::default() };
+    let mut mb = PlayerMusicBox::default();
+    mb.apply_music_box(e.selected_item_type);
+    PerspectivePlayer {
+        selected_item_type: e.selected_item_type,
+        music_box: mb.music_box,
+        music_box_silence: mb.music_box_silence,
+        happy_fun_torch_time: e.happy_fun_torch_time,
+        detect_creature: e.detect_creature,
+    }
+}
 
 /// The visible tiles inflated by 28 pixels (the stand-in for `GetAreaToLight()` inflated by (28, 28)): the left and top floored and
 /// the right and bottom ceiled, in tile units (`Rect` is integer).
@@ -38,6 +55,8 @@ pub struct SceneFrame<'a> {
     pub scene_world: SceneWorld,
     /// `LocalPlayer.Center` in world pixels.
     pub local_center: [f32; 2],
+    /// The local player's perspective fields (`perspective_from`).
+    pub perspective: PerspectivePlayer,
     /// The camera's top-left in world pixels and the screen size in pixels, and the zoom.
     pub camera: [f32; 2],
     pub screen: [i32; 2],
@@ -78,8 +97,7 @@ impl SceneDriver {
             is_capturing: false,
             object_tracking_camera: None,
             local_center: center,
-            // No held item, no music box, no torch time, no detector (owed; see the module note).
-            local_player: PerspectivePlayer { selected_item_type: 0, music_box: -1, music_box_silence: false, happy_fun_torch_time: false, detect_creature: false },
+            local_player: f.perspective,
             spectated_player: None,
             area_to_light_inflated: area,
         };
@@ -120,6 +138,18 @@ mod tests {
     /// Hand-computed: camera (0, 0), an 800 by 600 screen at zoom 1. Left: floor((0 - 28) / 16) = floor(-1.75) = -2. Right:
     /// ceil((0 + 800 + 28) / 16) = ceil(51.75) = 52, so the width is 54. Top: -2; bottom: ceil((600 + 28) / 16) = ceil(39.25) = 40,
     /// so the height is 42.
+    /// Hand-computed from `music_box_for_item`: item 562 is music box 0 (`562 - 562`), item 6146 silences the box (-1), and an
+    /// absent extras frame is the default perspective (no item, box -1).
+    #[test]
+    fn the_perspective_player_follows_the_held_item_through_the_music_box_rule() {
+        let music = perspective_from(Some(&HostExtras { selected_item_type: 562, happy_fun_torch_time: true, detect_creature: false, chests: vec![] }));
+        assert_eq!((music.selected_item_type, music.music_box, music.music_box_silence), (562, 0, false));
+        assert!(music.happy_fun_torch_time && !music.detect_creature);
+        let silent = perspective_from(Some(&HostExtras { selected_item_type: 6146, ..HostExtras::default() }));
+        assert_eq!((silent.music_box, silent.music_box_silence), (-1, true));
+        assert_eq!(perspective_from(None), PerspectivePlayer::default());
+    }
+
     #[test]
     fn the_visible_area_is_the_screen_in_tiles_inflated_by_28_pixels() {
         assert_eq!(visible_area([0.0, 0.0], [800, 600], 1.0), Rect { x: -2, y: -2, width: 54, height: 42 });
@@ -140,7 +170,7 @@ mod tests {
         let world = trs_world::World::new(200, 200);
         let mut d = SceneDriver::new();
         let sw = SceneWorld::new(50.0, 100.0);
-        let out = d.update(&SceneFrame { world: &world, scene_world: sw, local_center: [1600.0, 800.0], camera: [1400.0, 700.0], screen: [800, 600], zoom: 1.0 });
+        let out = d.update(&SceneFrame { world: &world, scene_world: sw, local_center: [1600.0, 800.0], perspective: PerspectivePlayer::default(), camera: [1400.0, 700.0], screen: [800, 600], zoom: 1.0 });
         assert_eq!(out.ambience.waterfall_strength, 0.0);
         assert_eq!(out.ambience.lava_strength, 0.0);
         assert_eq!(out.ambience.lavafall_strength, 0.0);

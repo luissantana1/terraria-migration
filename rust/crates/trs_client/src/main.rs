@@ -518,20 +518,22 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             None => dump_held.as_ref(),
         };
         // Plan 72, 10a.10: the in-game scene inputs of the audio driver (the metrics scan and the waterfall ambience) while a world
-        // is loaded and the host's snapshot is held; the title's defaults otherwise. The centre is the local player's row plus the
-        // vanilla player box (20 by 42): the row's position is the top-left.
+        // is loaded and the host's snapshot is held; the title's defaults otherwise. The centre is the local player's snapshot
+        // centre; the held item and flags come from the scene extras (0x8F).
         if let Some(a) = audio.as_mut() {
             match (world.as_ref(), snap_now, sim.as_ref().and_then(|s| s.side())) {
                 (Some(v), Some(snap), Some(side)) => {
                     let sw = side.scene_world(snap.world.world_surface, snap.world.rock_layer, snap.world.raining != 0, snap.world.sandstorm != 0, snap.world.tick);
                     let local_center = match trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
-                        Some((_, r)) => [r.x + 10.0, r.y + 21.0],
+                        Some((p, _)) => p.center,
                         None => v.camera,
                     };
+                    let perspective = trs_client::audio_scene::perspective_from(sim.as_ref().and_then(|s| s.extras()));
                     let out = scene_driver.update(&trs_client::audio_scene::SceneFrame {
                         world: &v.world,
                         scene_world: sw,
                         local_center,
+                        perspective,
                         camera: v.camera,
                         screen: {
                             let (sw_px, sh_px) = platform.drawable_size();
@@ -1083,6 +1085,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             // map tiles (the default names of the tile: the world tile is read at the hovered cell; custom names are owed).
                             let player_wall = trs_client::hud_inputs::local_player(&snap.players, &snap.entities).and_then(|(p, _)| trs_client::map_client::player_wall(&v.world, &p));
                             let chest_text = |x: i32, y: i32| -> Option<String> {
+                                // A named chest (the host's extras, plan 72, 10a.10) whose 2 by 2 cells hold this tile.
+                                if let Some(c) = sim.as_ref().and_then(|s| s.extras()).and_then(|e| {
+                                    e.chests.iter().find(|c| (0..2).contains(&(x - c.x)) && (0..2).contains(&(y - c.y)))
+                                }) {
+                                    return Some(c.name.clone());
+                                }
                                 let lang = chest_lang.as_ref()?;
                                 if x < 0 || y < 0 || x as usize >= v.world.width || y as usize >= v.world.height {
                                     return None;

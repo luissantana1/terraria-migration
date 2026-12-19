@@ -54,7 +54,9 @@ pub const FILTER_PER_ROW: i32 = 12;
 pub const FILTER_BUTTON: i32 = 32;
 pub const FILTER_SPACING: i32 = 2;
 pub const FILTER_OFFSET: f32 = 6.0;
-/// The shadow icon's sheet (`Icon_Tags_Shadow`): `Frame(16, 5, 0, 4)`.
+/// The shadow icon's sheet (`Icon_Tags_Shadow`): `Frame(16, 5, 0, 4)`. The filters' shadow images (`ByUnlockState`, `ByBoss`) use
+/// the same sheet with their own frames (the dump's image field).
+pub const SHADOW_TEXTURE: &str = "Images/UI/Bestiary/Icon_Tags_Shadow";
 pub const SHADOW_FRAME: (i32, i32, i32, i32) = (16, 5, 0, 4);
 /// The sort grid: 26 pixel rows with 2 pixels of spacing, a 126 wide panel that sits 118 pixels in from the right.
 pub const SORT_ROW: i32 = 28;

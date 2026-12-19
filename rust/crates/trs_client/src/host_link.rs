@@ -385,6 +385,8 @@ pub struct SnapshotFrame {
     pub progress: Option<crate::progress_feed::HostProgressFeed>,
     /// Plan 72, 10a.9 part 3 items 1-2: the creative feed (kind 0x8E, `creative_feed.rs`) of the tick, if sent.
     pub creative: Option<crate::creative_feed::HostCreativeFeed>,
+    /// Plan 72, 10a.10: the scene extras (kind 0x8F, `scene_extras.rs`) of the tick, if sent.
+    pub extras: Option<crate::scene_extras::HostExtras>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -616,6 +618,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut menu_lists: Option<crate::menu_lists::HostMenuLists> = None;
     let mut progress: Option<crate::progress_feed::HostProgressFeed> = None;
     let mut creative: Option<crate::creative_feed::HostCreativeFeed> = None;
+    let mut extras: Option<crate::scene_extras::HostExtras> = None;
     loop {
         let payload = read_frame(r)?;
         let kind = match payload.first() {
@@ -731,6 +734,15 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            crate::scene_extras::EXTRAS_KIND => {
+                if extras.is_some() {
+                    return Ok(Err("two scene extras before one snapshot".into()));
+                }
+                match crate::scene_extras::decode_extras(&payload) {
+                    Ok(h) => extras = Some(h),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
             crate::creative_feed::CREATIVE_KIND => {
                 if creative.is_some() {
                     return Ok(Err("two creative feeds before one snapshot".into()));
@@ -745,6 +757,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     f.visual = visual;
                     f.progress = progress;
                     f.creative = creative;
+                    f.extras = extras;
                     f.menu_lists = menu_lists;
                     f.npc_choices = npc_choices;
                     f.popups = popups;
@@ -1480,7 +1493,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
