@@ -3847,3 +3847,110 @@ and the `trs_ui` sprites already loaded).
 
 **Stops.** No snapshot bump, no input bit, no command kind, no frame kind: none needed for the wired parts. Missing 1 and 3 need the user's go
 (Decisions 2 and 3). Not done: any config or save write, any `server/` or `host/` edit, any `trs_render` change.
+
+## 10a.9 part 2 status (Haiku build agent, 2026-12-19; the user's decisions 1-10 of 2026-12-19)
+
+Commits (in order): 679d94a (inventory gate), 0890b86 (Escape rule), 0ac52b8 (MenuSettings cursor, smart, background fields), ee7b0b4
+(Extra_48 bridge), 70b6dcc (trs_render `update_texture`), 8da6fe0 (Save and Quit), 91b9d4d (progress feed 0x8D, C# and Rust), c9230bb
+(sound effects header after the C# change), eb5dafd (advanced seed options). Plus this section's commit. No snapshot bump (v60 stays), no
+input bit, no command kind (kind 28 was NOT needed: see decision 10 below), no CALL op, no entry slot.
+
+**Decision table (2026-12-19), what was done**
+
+| Decision | State | Where |
+|---|---|---|
+| 1 Minimap texture (approved `trs_render` in-place update) | PARTLY: the update path is built and tested (`Renderer::update_texture`, atlas `update`, frames wait for all in flight while an update is queued); the minimap does NOT draw yet (no window of the map is fed, no reveal feed, no draw call) | `trs_render/src/lib.rs`, `trs_render_vk/src/atlas.rs` (`check_update` test), `trs_render_vk/src/lib.rs` |
+| 1 Full map (fullscreen, zoom, pan, icons, pylon click kind 19) | NOT DONE (owed) | `map_client.rs` |
+| 2 New typed down-frame 0x8D | DONE for emote bubbles, achievements (list and bits), bestiary tracker rows; NOT for the journey powers (owed: the power list and per-power state are not read yet) | `csharp/common/PortDiag/ProgressFeed.cs`, `HostTransport.cs`, `trs_client/src/progress_feed.rs` |
+| 2 Emote bubbles over players, emote wheel | bubbles over players: fed and drawn from the player's entity row; the wheel: `Images/Extra_48` now settled by the bridge (decision 7) | `effects.rs` `sync_player_bubbles`, `main.rs` pose |
+| 2 Achievements page with real list and states | fed (title and in game: the in-game page opens with the list at open; the open page does not refresh) | `achievements_client.rs` `AchievementFeed` |
+| 2 Bestiary entries and tracker | tracker rows kept in `BestiaryClient::tracker`; NOT drawn (the entry table is blocker 2 of 10a.9b: the generator for the database order, filters, sort and info rows is owed) | `bestiary_client.rs` |
+| 2 Creative powers state, sacrifice page | NOT DONE (owed: the power state in a feed and the sacrifice research counts) | `creative_client.rs`, `senders.rs` kind 22 |
+| 3 Inventory gate from the open-window flags | DONE: `Main.playerInventory` is the dresser feed's bit 5 (host), in both the hotbar and the layer 27 gate; the bestiary, emote and advisor buttons are now reachable live when the host says the inventory is open | `main.rs` `host_inventory_open` |
+| 4 Escape | DONE for the client's windows, in vanilla's `ToggleInv` order: map (fullscreen), options window, fancy UI (bestiary, emotes, achievements, creative powers); a press no client window takes goes to the host as the Inventory bit (the input layer sends it at 10a.11; no live effect before then). Chat (`drawingPlayerChat`) is first in vanilla and is owed (no client chat-open flag until 8e2m). Press edge, no repeat (the old release toggle is gone) | `escape_rule.rs`, `main.rs` Escape arm |
+| 5 Controls and rebinding screen (second pass, trs_input profile in the client) | NOT DONE (owed) | `controls_screen*.rs`, `trs_input` |
+| 6 MenuSettings cursor, smart cursor, background scroll, cave parallax | DONE: `mouse_colour`, `mouse_border_colour` (the cursor style is the border colour: vanilla has no separate style; `ThickMouse` is the border's alpha), `smart_cursor_toggle_mode` (vanilla field `SmartCursorHoldCanReleaseMidUse`, the row's sense against Main.cs 4245 owed), `smart_axe_after_pickaxe`, `smart_blocks_enabled`, `bg_scroll`, `cave_parallax` | `trs_ui/src/menu.rs`, `options_client.rs` (`apply_option`, `Default`) |
+| 7 `Images/Extra_48` in the UI bridge (no snapshot change) | DONE: `ui_sheets::BRIDGE_EXTRA_SHEETS`, settled with the static sheets (the generated `UI_SHEETS` list and its source check unchanged) | `ui_sheets.rs`, `ui_bridge.rs` |
+| 8 Config writer | not started (10a.12, settings stay in memory) | none |
+| 9 Select-screen file actions | not done (10a.12, as decided) | none |
+| 9 Advanced seed menu options (KeyNames, icons) | DONE for the data: `tools/gen-seed-options.py` (`--check`), 10 options in Register order, `seed_options.rs` builds the screen's `SeedOptionIn` list and the typed-seed lookup; the screen's routing is NOT done (`OpenAdvancedSeedMenu` is still a note in `menu_client`; the creation-state caller and the host's `ToggleSeedOption` are owed) | `seed_options_gen.rs`, `seed_options.rs` |
+| 9 Box panel draw (name, world name and seed boxes) | NOT DONE (owed) | `trs_ui` box panel |
+| 10 Save and Quit | DONE without a new command kind: linked scope, the world save is skipped (no file is written), the title menu returns (`MenuClient::return_to_title`), the host keeps running. The host's invasion and notification resets are not sent (named). Needs `TRS_MENU=1` to show the title (without it the window's Save and Quit does nothing visible) | `options_client.rs` (`save_and_quit`), `menu_client.rs`, `main.rs` |
+
+**Progress feed 0x8D (decision 2, the layout pinned here).** Writer: `csharp/common/PortDiag/ProgressFeed.cs` (`ProgressFeed.Build`, called by
+`HostTransport.SendDump` after the visual feed, every tick). Reader: `trs_client/src/progress_feed.rs` (`decode_progress_feed`, the
+`SnapshotFrame::progress` field, `SimLink::progress()`). Payload after the u32 length, little-endian:
+- 0 kind `0x8D`; 1 version 1; 2 flags (bit 0 the achievement list follows; bit 1 bubbles were cut at 64; bit 2 the bestiary block
+  follows, only when it changed); 3 zero; 4 bubble count u16 (at most 64); 6 achievement count u16 (at most 1024); 8 bestiary rows u16
+  (0, or `NPCID.Count` with the block); 10 zero u16.
+- B bubbles of 20 bytes: id i32, emote i32, lifeTime i32, lifeTimeStart i32, player index u8, three zero bytes. Player anchors only.
+- ceil(A / 8) completion bytes, bit i of byte i / 8 is achievement i's `IsCompleted`, least bit first.
+- If bit 0: A records: name length u8 (1 to 64), the name's printable ASCII, category i8 (-1 None), icon index i16, has-tracker u8 (0/1).
+- If bit 2: N rows of 8 bytes: kills i32 (zero or more), flags u8 (bit 0 wasNearby, bit 1 chatWith), three zero bytes. Row n is NPC type n.
+Bounds, checks and the reader's errors are in `progress_feed::decode_progress_feed`. Tests: 5 (`progress_feed`), 1 for the achievement
+mapping (`the_feed_list_maps_names_categories_and_completion`).
+Known gaps of the layout: the achievement tracker values are not sent (the list carries has-tracker only; the page's tracker bar is
+empty); the achievement completion is global (the host has one `AchievementManager`), not per player; the list is re-sent only when its
+count changes, so a changed name at the same count is not seen; the journey power state is not in this frame.
+
+**Linked live check (slot 3, `scratch-repro/live-linked-slot3-10a9.sh`, `host_feed`, 140 ticks, log
+`scratch-repro/runs/10a9-live/live-f2.txt`).** Lock-step 139 of 139; every down-frame type on every tick, the progress frame (0x8D) on
+140 of 140; the last progress frame had 137 achievement bits (the list is sent once); checks failed 0; no TerrariaServer left.
+
+**Escape (decision 4), the rule.** `escape_rule::target` returns the first open client window in vanilla's `Player.ToggleInv` order
+(pristine Player.cs 4961-5070): chat (owed), fullscreen map, options window, fancy UI; otherwise `PassToHost`, and the host's `ToggleInv`
+runs steps 6-10 (talk, sign, clothes window, crafting, inventory) on its own state. Vanilla's toggle runs on the press edge
+(`DoUpdate_WhilePaused`, Main.cs 17531-17560), so the port does too. When the input layer reaches the host (10a.11) a press that the
+client consumes must clear the Inventory bit for that tick (named here so 10a.11 does it).
+
+**Save and Quit, decision 10 (answer: no kind 28).** Vanilla `IngameOptions` (IngameOptions.cs 312-316) sets `menuMode` 10 and
+`gameMenu`, then `WorldGen.SaveAndQuit` (WorldGen.cs 6660: sound 11, the invasion and notification resets, `Netplay.Disconnect`, the
+save thread). The linked scope needs none of the save: the client returns to the title (`MenuClient::return_to_title`), and the host
+keeps running with its world in memory; no file is written. The host-side resets are not sent: a kind would be needed for them (owed,
+not a decision the user has to take for the title path).
+
+**Checks.** `cargo build --release --workspace --offline` exit 0; `cargo build --release -p trs_client --example host_loop --example host_feed
+--offline` exit 0; `tools/build-server.sh` csc 0 errors (warnings 710, as before); `tools/build-host.sh` 0 errors (warnings 715);
+`tools/gen-sound-effects.py --check` matches (746 sites; the header hash re-derived, c9230bb); `tools/gen-seed-options.py --check` matches.
+Tests: `trs_client` lib 442 passed (was 406 at the start of this part; +escape_rule 4, +progress_feed 5, +achievement feed 1, +seed options 3,
++save and quit 1, +options 1 extra assertion set, +bridge 0); `trs_render` 15 passed; `trs_render_vk` update check 1 passed; the GPU tests of
+`trs_render_vk` were not run (no device check in this part). `trs_ui` lib 1311 passed (4 ignored), `terraria_rs` lib 2015 passed, `trs_lang`
+10 passed, `trs_render` 15 passed. `cargo build --release --workspace --offline` exit 0 after the last code change.
+
+**Identity (unlinked oracle, the census-on path).** Three runs of `scratch-repro/verify.sh id10a9 3 1 3` (slot 3, 1500 ticks):
+`scratch-repro/runs/id10a9/s3-r{1,2,3}.txt`, md5 8e8957b8 for all three (equal to `scratch-repro/base-oracle-fixed.txt`; each run's
+`[check] world` line matches its expected value). The C# change
+(`HostTransport`, `ProgressFeed`) reads the host state only; the unlinked path sends no typed frame to a client.
+
+**Owed (named, for the next sub-steps).**
+1. Minimap: a window of the discovered map uploaded through the atlas (the world-sized texture does not fit one 4096 page), the reveal
+   feed (`light_pass` over the view's light: `LightView::light` exists; nothing calls it), the bridge's external-texture registration
+   (the set id to the renderer's id), the draw call. Vanilla difference until then: the minimap draws nothing.
+2. Full map: fullscreen draw, three zooms, two styles, pan, icons (`MapIconOverlay`), pylon click (kind 19). Open and close is
+   `ToggleInv`'s first step and the map key (client-kept).
+3. Journey powers in the progress feed (the power list and per-power state): not read yet.
+4. Bestiary entry table (generator from `pristine/` for the database order, filters, sort, info rows) and drawing the tracker rows.
+5. Controls screen second pass (trs_input profile, rebinding, presets; saved only in memory).
+6. Advanced seed screen routing (`OpenAdvancedSeedMenu`): the creation-state caller, the `ToggleSeedOption` performer and the secret seeds.
+7. Box panel draw (name, world name, seed boxes).
+8. Sacrifice page (kind 22 sender exists; the research counts are not in any feed yet).
+9. Escape: chat first (8e2m), the host's sign/clothes/crafting/talk through the input layer (10a.11).
+
+**Vanilla-difference rows (for VALIDATION_RULES.md; not added here).**
+1. The minimap draws nothing (owed item 1).
+2. The emote bubbles of the players show (new), the NPC bubbles unchanged.
+3. The achievements page shows the list and the completion bits; the tracker bars are empty (the tracker values are not fed).
+4. The bestiary shows no entries (the tracker rows are received and kept).
+5. Escape closes the client's windows in vanilla's order; chat is not in the order yet.
+6. The volumes start at 1 (vanilla's statics), not the earlier 0 of the options client; config values are 10a.12's (no file is read).
+7. Save and Quit returns to the title; the host's invasion and notification resets are not sent; no save is written in the linked scope.
+
+**Client-kept values (this part).** `MenuSettings` cursor colours (255, 50, 95 and 64, 64, 64, 64), `cave_parallax` 0.88, `bg_scroll` 0,
+the smart cursor flags false; `OptionsClient` volumes 1, zoom and UI scale 1, map scale 1 (`InitialMapScale`); `BestiaryClient::tracker`
+(empty until the first block); `AchievementFeed` (the last list and bits); `Effects::host_bubbles` (the host-to-local bubble ids).
+
+**Decisions needed from the user.**
+1. Minimap window size (the texture cannot be world-sized in one atlas page; a window around the player, e.g. 512 by 512, is proposed).
+2. Journey power state: a new frame section in 0x8D (the version bumps to 2) or its own kind (0x8E).
+3. The bestiary entry table: generate it from `pristine/` now (a `tools/` generator with `--check`) or keep the bestiary empty until step 13.
+4. Escape while chat is open: wait for chat send (8e2m) before the chat rule, or close the chat on Escape now.
