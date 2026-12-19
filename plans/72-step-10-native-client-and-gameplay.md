@@ -3955,3 +3955,14 @@ the smart cursor flags false; `OptionsClient` volumes 1, zoom and UI scale 1, ma
 2. Journey power state: a new frame section in 0x8D (the version bumps to 2) or its own kind (0x8E).
 3. The bestiary entry table: generate it from `pristine/` now (a `tools/` generator with `--check`) or keep the bestiary empty until step 13.
 4. Escape while chat is open: wait for chat send (8e2m) before the chat rule, or close the chat on Escape now.
+
+## 10a.9a map / 10a.9f controls status (agent A)
+
+Commits (all `10a.9:`): 238c124 (item 3, volumes already vanilla, test), 7faad28 (item 6, Escape closes chat first), c26a52e (item 1, minimap tile pipeline), 83da1f7 (item 2, full map), ae22b5c (item 5 routing), 60ca728 (item 4, Controls screen).
+
+- Item 1, minimap: built, unit-tested (piece feed, dirty uploads, reveal). Headless only: no vanilla frame compare. Owed: hover text (needs layer 33 / `draw_pending_mouse_text`, not run by the client), NPC and boss heads (outlined target), player heads (`MapHeadRenderer`), tile and chest names, background wall (`player_wall` None draws nothing), worldSurface passed as 0.0, pylon names empty.
+- Item 2, full map: built, unit-tested; same owed list as item 1; ping network send owed.
+- Item 3, volumes: vanilla statics already 1f; test `the_volumes_start_at_the_vanilla_statics`.
+- Item 4, Controls: `controls_client.rs` holds a memory-only `PlayerInputProfile` (default preset); `IngameFancyUI.OpenKeybinds` opens `UIManageControls`; capture takes the next key (`keys_from_sdl_keycode`, `fix_keys_conflict`), Escape cancels; reset groups copy from the original; Back closes. Owed: profile switch, toggle and slider outs (recorded in `owed`), title Settings route, real frame clock (fixed 60 Hz step inside `update_at`), texts beyond the `Lang.menu` strings, Escape during a capture (the in-game Escape arm runs first), Mouse mode (not in the profile).
+- Item 5, advanced seed menu: `OpenAdvancedSeedMenu` opens `UIWorldCreationAdvanced` over the kept creation screen (tick serves the flag); `GoBack` returns to the creation; enabled options and secret count from the client; `ToggleSeedOption` kept in memory. Owed: secret seeds list routing, line spacing for the joined seed string, the box panel draws (name, world-name and seed boxes need the art per `text_entry.rs`).
+- Item 6, Escape: `escape_rule.rs` order chat, map, options, fancy, PassToHost; chat closing press does not reach the other windows.
