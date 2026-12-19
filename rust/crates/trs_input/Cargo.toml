@@ -9,3 +9,5 @@ publish.workspace = true
 [dependencies]
 # Workspace-internal (plan 71, 9f1): the input words (`PlayerInput`, `IN_*`, `REQ_*`) that `controls.rs` builds. No external crate.
 terraria_rs = { path = "../terraria_rs" }
+# The write guard (plan 72, 10a.12 close-out 2a): no write under the real saves. No external crate.
+trs_saveguard = { path = "../trs_saveguard" }

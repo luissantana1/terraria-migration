@@ -89,8 +89,18 @@ internal static class ProfileActions
 		Console.WriteLine("[PROFILE] refused: " + why);
 	}
 
+	// Plan 72, 10a.12 close-out 2a: every action writes, renames or deletes under the save folder or at its path, so each one is checked
+	// against the write guard first (SaveGuard: the real saves and the sandbox originals are refused unless TRS_ALLOW_REAL_SAVES=1).
+	// The action then does nothing (no partial write).
+	private static bool GuardPasses(Act a)
+	{
+		string target = string.IsNullOrEmpty(a.Path) ? (Main.ActivePlayerFileData != null ? Main.ActivePlayerFileData.Path : null) : a.Path;
+		return SaveGuard.Check(Main.SavePath) && (target == null || SaveGuard.Check(target));
+	}
+
 	private static void Run(Act a)
 	{
+		if (a.Action != SelectCharacter && !GuardPasses(a)) { Refuse("action " + a.Action + " " + a.Path + " (write guard)"); return; }
 		switch (a.Action)
 		{
 		case SelectCharacter:

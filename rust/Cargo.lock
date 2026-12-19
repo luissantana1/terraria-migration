@@ -514,6 +514,7 @@ dependencies = [
  "trs_present",
  "trs_render",
  "trs_render_vk",
+ "trs_saveguard",
  "trs_ui",
  "trs_world",
 ]
@@ -523,6 +524,7 @@ name = "trs_input"
 version = "0.1.0"
 dependencies = [
  "terraria_rs",
+ "trs_saveguard",
 ]
 
 [[package]]
@@ -568,6 +570,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "trs_saveguard"
+version = "0.1.0"
+
+[[package]]
 name = "trs_ui"
 version = "0.1.0"
 dependencies = [
@@ -583,6 +589,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "trs_audio",
+ "trs_saveguard",
 ]
 
 [[package]]

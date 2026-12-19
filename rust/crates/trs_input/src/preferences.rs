@@ -514,7 +514,7 @@ impl Preferences {
             return false;
         }
         if let Some(parent) = self.path.parent() {
-            if let Err(e) = fs::create_dir_all(parent) {
+            if let Err(e) = trs_saveguard::create_dir_all(parent) {
                 eprintln!("Unable to write preferences to {}: {e}", self.path.display());
                 return false;
             }
@@ -526,7 +526,7 @@ impl Preferences {
                 return false;
             }
         }
-        if let Err(e) = fs::write(&self.path, text) {
+        if let Err(e) = trs_saveguard::write(&self.path, text) {
             eprintln!("Unable to write preferences to {}: {e}", self.path.display());
             return false;
         }

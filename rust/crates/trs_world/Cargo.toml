@@ -13,3 +13,5 @@ flate2 = "1.1.10"
 # Workspace-internal (plan 70, 8h6c): `scene_metrics_music` converts the scan's result into `trs_audio::music_scene`'s caller
 # structs. trs_audio has no dependencies, so there is no cycle and no external crate is added.
 trs_audio = { path = "../trs_audio" }
+# The write guard (plan 72, 10a.12 close-out 2a): no write under the real saves. No external crate.
+trs_saveguard = { path = "../trs_saveguard" }

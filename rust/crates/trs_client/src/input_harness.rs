@@ -71,7 +71,7 @@ impl InputHarness {
         }
         let record = std::env::var("TRS_INPUT_RECORD").ok().filter(|p| !p.is_empty()).and_then(|p| {
             let path: PathBuf = p.into();
-            match File::create(&path) {
+            match trs_saveguard::create_file(&path) {
                 Ok(f) => {
                     let mut w = BufWriter::new(f);
                     let _ = writeln!(w, "{SCRIPT_HEADER}");

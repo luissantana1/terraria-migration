@@ -8,7 +8,9 @@
 //! seeds, the language, survives). A key the file does not have keeps the client's value. The first write of a run copies the file to
 //! `config.json.trs-bak` (a copy of what vanilla last wrote), once.
 //!
-//! The file is `TRS_CONFIG` if set, else `config.json` in `TRS_SAVE_DIR`, else vanilla's `~/.local/share/Terraria/config.json`.
+//! The file is `TRS_CONFIG` if set, else `config.json` in `TRS_SAVE_DIR`. Without either the client READS vanilla's
+//! `~/.local/share/Terraria/config.json` but never writes (the run is read-only; plan 72, 10a.12 close-out 2a), and every write
+//! goes through `trs_saveguard`, which refuses the real saves even when `TRS_CONFIG` names them unless `TRS_ALLOW_REAL_SAVES=1`.
 //! `TRS_CONFIG_WRITE=0` keeps the run read-only.
 
 use std::path::{Path, PathBuf};
@@ -19,15 +21,22 @@ use trs_ui::menu::{DoorOpeningPreference, MenuSettings, PortraitPreference};
 /// The lighting modes in `Lighting.Mode` order (`LightMode`: White, Retro, Trippy, Color), the key suffix of `UI.LightMode_`.
 pub const LIGHT_MODE_KEYS: [&str; 4] = ["White", "Retro", "Trippy", "Color"];
 
-/// The file's path from the environment (see the module doc), or `None` without a home directory.
-pub fn config_path() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("TRS_CONFIG").filter(|p| !p.is_empty()) {
+/// The file the environment names explicitly (`TRS_CONFIG`, else `TRS_SAVE_DIR/config.json`): the only file a run may write.
+pub fn config_write_path() -> Option<PathBuf> {
+    config_write_path_from(std::env::var_os("TRS_CONFIG"), std::env::var_os("TRS_SAVE_DIR"))
+}
+
+fn config_write_path_from(config: Option<std::ffi::OsString>, save_dir: Option<std::ffi::OsString>) -> Option<PathBuf> {
+    if let Some(p) = config.filter(|p| !p.is_empty()) {
         return Some(PathBuf::from(p));
     }
-    if let Some(d) = std::env::var_os("TRS_SAVE_DIR").filter(|p| !p.is_empty()) {
-        return Some(Path::new(&d).join("config.json"));
-    }
-    std::env::var_os("HOME").map(|h| Path::new(&h).join(".local/share/Terraria/config.json"))
+    save_dir.filter(|p| !p.is_empty()).map(|d| Path::new(&d).join("config.json"))
+}
+
+/// The file the run reads: [`config_write_path`], else vanilla's `~/.local/share/Terraria/config.json` (read only), or `None`
+/// without a home directory.
+pub fn config_path() -> Option<PathBuf> {
+    config_write_path().or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".local/share/Terraria/config.json")))
 }
 
 /// The window values of the file: the size and whether it was fullscreen.
@@ -93,7 +102,11 @@ impl SettingsFile {
     /// The file of the environment (see [`config_path`]); `None` without a path.
     pub fn from_env() -> Option<Self> {
         let write = std::env::var("TRS_CONFIG_WRITE").map_or(true, |v| v != "0");
-        config_path().map(|p| Self::open(p, write))
+        // Writing needs an explicit path; the fallback to the real config is read only.
+        match config_write_path() {
+            Some(p) => Some(Self::open(p, write)),
+            None => config_path().map(|p| Self::open(p, false)),
+        }
     }
 
     pub fn path(&self) -> &Path {
@@ -302,7 +315,7 @@ impl SettingsFile {
         if !self.backed_up && path.exists() {
             let bak = path.with_file_name("config.json.trs-bak");
             if !bak.exists() {
-                let _ = std::fs::copy(&path, &bak);
+                let _ = trs_saveguard::copy(&path, &bak);
             }
             self.backed_up = true;
         }
@@ -378,6 +391,32 @@ mod tests {
         assert!(f.save(&s, None));
         let after = std::fs::read_to_string(&p).unwrap();
         assert!(after.starts_with(&before[..before.len() - 2]), "{after}");
+    }
+
+    #[test]
+    fn only_an_explicit_path_is_a_write_path() {
+        use std::ffi::OsString;
+        let o = |s: &str| Some(OsString::from(s));
+        assert_eq!(config_write_path_from(o("/s/c.json"), o("/d")), Some(PathBuf::from("/s/c.json")));
+        assert_eq!(config_write_path_from(None, o("/d")), Some(PathBuf::from("/d/config.json")));
+        assert_eq!(config_write_path_from(o(""), o("")), None, "no fallback to the real config for writes");
+        assert_eq!(config_write_path_from(None, None), None);
+    }
+
+    #[test]
+    fn a_save_to_the_real_save_folder_is_refused_and_creates_nothing() {
+        // A fake home: the folder `.local/share/Terraria` is protected wherever it is.
+        let home = std::env::temp_dir().join(format!("trs-config-guard-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let p = home.join(".local/share/Terraria/config.json");
+        let mut f = SettingsFile::open(&p, true);
+        assert!(!f.save(&MenuSettings::default(), None));
+        assert!(!home.exists(), "the guard refuses before the folder is created");
+        // The same folder name outside the protected path is fine.
+        let q = home.join("slot/config.json");
+        let mut g = SettingsFile::open(&q, true);
+        assert!(g.save(&MenuSettings::default(), None));
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]

@@ -1054,3 +1054,15 @@ caches projectile state across calls, so writes from NPC/player/item/net code ar
 table, the list of outside writers and what remains are in `plans/54-projectile-one-call-update.md`. The
 `[PROJECTILE-UPDATE]` line now also prints `updateAllCalls`, `updateAllSnapshots`, `updateAllCommits` and the
 time spent in `UpdateAll` (`updateAllMicros`, `updateAllMicrosPerCall`).
+
+## Save guard (plan 72, 10a.12 close-out 2a; produced by tools/rewriter/)
+
+`Program.LaunchGame` calls `global::Terraria.PortDiag.SaveGuard.CheckStart(SavePath, LaunchParameters);` right after the `SavePath = ...`
+statement (server and host tree). Re-apply to a fresh decompile, then rebuild:
+
+```
+tools/rewriter/build.sh
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode save-guard --apply
+dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode save-guard --apply
+```
+

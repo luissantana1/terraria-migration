@@ -1,0 +1,11 @@
+[package]
+name = "trs_saveguard"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# The one place where the native side decides whether a path may be written (plan 72, 10a.12 close-out 2a): the real saves
+# (`~/.local/share/Terraria`, the same folder as `$XDG_DATA_HOME/Terraria`) and the sandbox originals (`~/.cache/ref-sandbox-1`)
+# are never written unless `TRS_ALLOW_REAL_SAVES=1`. No dependencies. Every writer of the client (config.json, input profiles,
+# the map file, backups) goes through these functions.
+[dependencies]

@@ -815,10 +815,10 @@ impl MapFileIo {
     pub fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
         if let Some(dir) = path.parent() {
             if !dir.as_os_str().is_empty() {
-                fs::create_dir_all(dir)?;
+                trs_saveguard::create_dir_all(dir)?;
             }
         }
-        fs::write(path, bytes)
+        trs_saveguard::write(path, bytes)
     }
 }
 

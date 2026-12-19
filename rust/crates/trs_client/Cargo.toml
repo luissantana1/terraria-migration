@@ -20,6 +20,9 @@ trs_input = { path = "../trs_input" }
 # Workspace-internal (plan 70, 8h9): the audio driver and the sound request adaptors. No external crate.
 trs_audio = { path = "../trs_audio" }
 
+# The write guard (plan 72, 10a.12 close-out 2a): no write under the real saves. No external crate.
+trs_saveguard = { path = "../trs_saveguard" }
+
 [features]
 # The SDL3 playback stream (default off; the stream is also off at run time unless TRS_AUDIO=1).
 audio = ["trs_platform/audio"]

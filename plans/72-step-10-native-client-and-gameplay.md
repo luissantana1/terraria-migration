@@ -4178,3 +4178,34 @@ Not done: character creation write (needs the appearance transfer to the host), 
 Owed compares: a vanilla-written config.json round trip against vanilla's own save of the same settings; a native read of a `.plr` of another version.
 New kinds, bits, snapshot fields: none. Decisions needed: whether the creation write goes through a new typed frame (up 0x92 action 9) or waits for 15b.
 
+## 10a.12 close-out status (Sonnet build agent, 2026-12-19; the user's answers of 2026-12-19)
+
+### Item 1: character creation write (decision: wait for 15b)
+
+No creation write. Only existing characters are read, selected, renamed, favourited, deleted and saved. Accepted difference until 15b:
+a character made in the native client's creation screen does not become a `.plr` (the screen runs and the character exists in the
+session only); vanilla writes the new `.plr` when the creation finishes. A player can notice it (the new character is not in the list
+after a restart). Moved by: step 15b (the native `.plr` writer).
+
+### 2a: write guard (commit "10a.12: write guard")
+
+Rule: no client (Rust) or host (C#) write under `~/.local/share/Terraria` (also `$XDG_DATA_HOME/Terraria`, `$HOME` and the passwd
+home, symbolic links resolved) or `~/.cache/ref-sandbox-1`, unless `TRS_ALLOW_REAL_SAVES=1`. Reads are not guarded.
+- Rust, one place: the new crate `trs_saveguard` (no dependencies; `check_write`, and `write`, `create_dir_all`, `copy`, `rename`,
+  `remove_file`, `remove_dir_all`, `create_file` that call it first). Used by the shared writer `trs_input::preferences::Preferences::save`
+  (config.json AND `input profiles.json`), `trs_world::map_file::MapFileIo::write` (the `.map` file), the config backup copy
+  (`config.json.trs-bak`) and the `TRS_INPUT_RECORD` file. A refusal logs `[saveguard] refusing to write ...` and fails the write with
+  `PermissionDenied` before anything is created. Tests: 6 in `trs_saveguard` (real paths, XDG, dot-dot, symlink, scratch and look-alike
+  allowed, opt-in, nothing created) and 2 new in `config_file`.
+- Config: `config_path()` still falls back to the real `config.json` for READS; `config_write_path()` is only `TRS_CONFIG` or
+  `TRS_SAVE_DIR/config.json`, and `SettingsFile::from_env` opens the fallback read-only.
+- C#, one place: `csharp/common/PortDiag/SaveGuard.cs`; the rewriter mode `save-guard` (server and host trees) inserts
+  `SaveGuard.CheckStart(SavePath, LaunchParameters)` right after `Program.LaunchGame` sets `SavePath`, so the process exits (code 97,
+  logged) before anything is written when the save folder or any path launch argument (`-world`, `-config`...) is protected: every
+  vanilla write (`.plr`, `.wld`, `.bak`, favorites.json, config.json) is below those. `ProfileActions` also checks each action's
+  target and `Main.SavePath` and refuses (no partial write). Managed test: `tools/build-saveguard-test.sh` +
+  `csharp/spike/headless/SaveGuardTest.cs` (12 checks, all ok, run with the game's Mono on scratch). Live: a host started with a
+  `-savedirectory` named `.local/share/Terraria` (under a fake HOME in scratch-repro) exits 97 and creates nothing; with
+  `TRS_ALLOW_REAL_SAVES=1` the same start proceeds. Identity: 3 runs md5 8e8957b833adac70280776bf50a70201.
+- Note: `tools/run-oracle-server.sh` without `ORACLE_SLOT` (the serial run on `ref-sandbox-1`) now exits 97; use a slot.
+
