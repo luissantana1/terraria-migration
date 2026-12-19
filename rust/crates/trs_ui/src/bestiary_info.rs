@@ -15,6 +15,7 @@
 use trs_render::ui::{UiBatch, UiError};
 
 use crate::bestiary_grid::UnlockState;
+use crate::bestiary_rows::{self as rows, HoverTip, StatsRow};
 use crate::bestiary_options::{self as opt, Rgba};
 use crate::bestiary_screen::{listen, set_panel_colors, show_search, BestiaryScreen};
 use crate::bestiary_screen_flow::BestiaryOut;
@@ -78,8 +79,18 @@ pub enum InfoRowIn {
         conditions: Option<Vec<Option<String>>>,
         text_scale: f32,
     },
-    /// A row the caller builds (the portrait, the flavour text, the stats): its height, and the caller draws it.
+    /// A row the caller builds (the portrait): its height, and the caller draws it.
     Caller { min_height: f32 },
+    /// `NamePlateInfoElement`: the entry's name (`???` is decided from the unlock state here).
+    NamePlate { name: String },
+    /// `NPCStatsReportInfoElement` (round 4).
+    Stats(StatsRow),
+    /// `FlavorTextBestiaryInfoElement`: the resolved flavour text.
+    Flavor { text: String },
+    /// `FilterProviderInfoElement`'s panel: the resolved name and the `Icon_Tags_Shadow` frame (x, y).
+    Spawn { name: String, frame: [i32; 2] },
+    /// `NPCKillCounterInfoElement`: the kill count and the `BestiaryInfo.Slain` hover text.
+    KillCounter { count: i32, hover: String },
 }
 
 /// One element of an entry's `Info` as the caller gives it: its group, its `IBestiaryPrioritizedElement.OrderPriority` (0 when
@@ -213,6 +224,8 @@ pub struct BestiaryInfoState {
     pub shown: Option<usize>,
     pub extra: ExtraBestiaryInfoPageInformation,
     pub item_lines: Vec<ItemLineRec>,
+    /// The hover texts of the element rows (the stats' icons, the spawn panels, the kill counter).
+    pub tips: Vec<HoverTip>,
 }
 
 /// The constructor of `UIBestiaryEntryInfoPage` on the info panel: the colours, the padding of 0, the list (its padding, the
@@ -353,10 +366,15 @@ fn new_item_line(tree: &mut ElementTree, assets: &Assets, row: &InfoRowIn, unloc
 }
 
 /// The row of the caller's element: a line, an item line, or the caller's own element of its height.
-fn build_row(tree: &mut ElementTree, assets: &Assets, row: &InfoRowIn, unlock: UnlockState, items: &mut Vec<ItemLineRec>) -> NodeId {
+fn build_row(tree: &mut ElementTree, assets: &Assets, row: &InfoRowIn, unlock: UnlockState, items: &mut Vec<ItemLineRec>, tips: &mut Vec<HoverTip>) -> NodeId {
     match row {
         InfoRowIn::Line { text, text_scale } => new_line(tree, assets, text, *text_scale),
         InfoRowIn::ItemLine { .. } => new_item_line(tree, assets, row, unlock, items),
+        InfoRowIn::NamePlate { name } => rows::new_name_plate(tree, assets, name, unlock),
+        InfoRowIn::Stats(r) => rows::new_stats(tree, assets, r, unlock, tips),
+        InfoRowIn::Flavor { text } => rows::new_flavor(tree, assets, text),
+        InfoRowIn::Spawn { name, frame } => rows::new_spawn(tree, assets, name, *frame, tips),
+        InfoRowIn::KillCounter { count, hover } => rows::new_kill_counter(tree, assets, *count, hover, tips),
         InfoRowIn::Caller { min_height } => {
             let id = tree.new_element("CallerInfoElement", KIND_ELEMENT);
             let e = tree.get_mut(id);
@@ -392,6 +410,7 @@ impl BestiaryScreen {
         let tree = &mut self.ui.tree;
         list::clear(tree, list);
         self.info.item_lines.clear();
+        self.info.tips.clear();
         self.info.shown = entry;
         if let Some(e) = entry {
             let elements = self.entry_info.get(e).cloned().unwrap_or_default();
@@ -400,7 +419,7 @@ impl BestiaryScreen {
                 let node = match step {
                     Step::Row(i) => {
                         let row = elements[i].row.as_ref().expect("plan keeps rows only");
-                        build_row(tree, &self.assets, row, unlock, &mut self.info.item_lines)
+                        build_row(tree, &self.assets, row, unlock, &mut self.info.item_lines, &mut self.info.tips)
                     }
                     Step::Separator => new_separator(tree, &self.assets),
                 };
@@ -408,6 +427,36 @@ impl BestiaryScreen {
             }
             let info = self.nodes.info;
             tree.recalculate(info);
+        }
+    }
+
+    /// The texture names the shown entry's rows draw from the dynamic set (the item icons; the kill counter's tombstone), so the
+    /// client can request them: the page is built once, so a texture that arrives later needs [`BestiaryScreen::refresh_info_assets`].
+    pub fn info_textures(&self) -> Vec<String> {
+        let Some(e) = self.info.shown else { return Vec::new() };
+        let mut out = Vec::new();
+        for el in self.entry_info.get(e).into_iter().flatten() {
+            match &el.row {
+                Some(InfoRowIn::ItemLine { item_texture, .. }) => out.push(item_texture.clone()),
+                Some(InfoRowIn::KillCounter { .. }) => out.push(format!("Images/Item_{}", rows::KILL_COUNTER_ITEM)),
+                _ => {}
+            }
+        }
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    /// Whether the page's own copy of the assets has no loaded texture of this name.
+    pub fn assets_lack(&self, name: &str) -> bool {
+        self.assets.find(name).is_none_or(|t| t.size[0] == 0)
+    }
+
+    /// Replaces the page's assets (the client's set, with the textures that arrived) and builds the shown entry's rows again.
+    pub fn refresh_info_assets(&mut self, assets: Assets) {
+        self.assets = assets;
+        if let Some(e) = self.info.shown {
+            self.fill_info(Some(e));
         }
     }
 
@@ -422,6 +471,11 @@ impl BestiaryScreen {
         for rec in &self.info.item_lines {
             if !rec.hide_hover && self.ui.tree.get(rec.node).is_mouse_hovering {
                 out.push(BestiaryOut::HoverItem { item_id: rec.item_id, notes: rec.notes.clone() });
+            }
+        }
+        for tip in &self.info.tips {
+            if self.ui.tree.get(tip.node).is_mouse_hovering {
+                out.push(BestiaryOut::MouseText(tip.text.clone()));
             }
         }
     }

@@ -69,10 +69,16 @@ def validate(text):
             # An info payload (plan 72, round 3 item 3): the letter and its value count, as the dump writes them.
             if not (0 <= int(f[1]) < n) or not f[2].isdigit():
                 raise Bad("R line names no entry or no element")
-            want = {"S": 11, "T": 5, "D": 9, "N": 7, "A": 5}.get(f[3] if len(f) > 3 else "")
+            kind = f[3] if len(f) > 3 else ""
+            want = {"S": 11, "T": 5, "N": 8, "A": 5, "C": 5, "K": 5, "L": 6}.get(kind)
+            if kind == "D":
+                # D: item, stackMin, stackMax, rate, conditions, show, descriptions count, then the descriptions (round 4).
+                if len(f) < 11 or not NUMBER.match(f[10]) or len(f) != 11 + int(f[10]):
+                    raise Bad("R line of entry %s: a D payload has the wrong field count" % f[1])
+                want = len(f)
             if want is None or len(f) != want:
                 raise Bad("R line of entry %s has an unknown payload or a wrong field count" % f[1])
-            numeric = {"S": (4, 5, 6, 7, 8, 9, 10), "D": (4, 5, 6, 7, 8), "A": (4,), "N": (5, 6), "T": ()}[f[3]]
+            numeric = {"S": (4, 5, 6, 7, 8, 9, 10), "D": (4, 5, 6, 7, 8, 9, 10), "A": (4,), "N": (5, 6, 7), "T": (), "C": (4,), "K": (4,), "L": (5,)}[kind]
             for idx in numeric:
                 if not NUMBER.match(f[idx]):
                     raise Bad("R line of entry %s: field %d is not a number" % (f[1], idx))

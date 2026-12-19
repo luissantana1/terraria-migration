@@ -18,7 +18,8 @@
 use trs_render::ui::{UiBatch, UiError};
 use trs_ui::bestiary_grid::{EntryIn, UnlockState};
 use trs_ui::bestiary_screen::{BestiaryInput, BestiaryScreen, BestiaryTexts, Callbacks};
-use trs_ui::bestiary_table::{built_in, TrackerRow};
+use trs_ui::bestiary_info::InfoElementIn;
+use trs_ui::bestiary_table::{built_in, InfoCtx, TrackerRow};
 use trs_ui::bestiary_screen_flow::BestiaryOut;
 use trs_ui::draw::{Assets, DrawInput};
 use trs_ui::ingame::{IngameFancyUI, IngameHost};
@@ -193,11 +194,12 @@ impl Default for BestiaryClient {
 /// The entries and their callbacks at this tracker (plan 72, 10a.9 item 2): vanilla's database from the generated table
 /// (`trs_ui::bestiary_table`), the unlock states from the kill rows of the tracker. Without the table (a clean build) there are
 /// no entries. The sort compare and the search read the table's ranks and strings of each entry's unlock state.
-fn table_parts(tracker: &[BestiaryRow], world: Option<i32>) -> (Vec<EntryIn>, Callbacks) {
+fn table_parts(tracker: &[BestiaryRow], world: Option<i32>, lookup: &dyn Fn(&str) -> String) -> (Vec<EntryIn>, Callbacks, Vec<Vec<InfoElementIn>>) {
     let Some(table) = built_in() else {
         return (
             Vec::new(),
             Callbacks { compare: Box::new(|_, _, _| 0), before_sort: Box::new(|_| {}), search_mask: Box::new(|_| Vec::new()) },
+            Vec::new(),
         );
     };
     // Tracker row n is the kill count of NPC type n (the progress feed's row order); a negative net id has no row.
@@ -210,17 +212,21 @@ fn table_parts(tracker: &[BestiaryRow], world: Option<i32>) -> (Vec<EntryIn>, Ca
         before_sort: Box::new(|_| {}),
         search_mask: Box::new(move |query| table.search_mask(&query.to_lowercase(), &states)),
     };
-    (entries, callbacks)
+    // The info rows (round 4 item 3): the element rules of each entry at its unlock state, with the kill counts of the tracker.
+    let kills = |id: i32| tracker.get(id as usize).map_or(0, |r| r.kills);
+    let ctx = InfoCtx { text: lookup, kills: &kills };
+    let info = entries.iter().enumerate().map(|(i, e)| table.info_for(i, e.unlock, &ctx)).collect();
+    (entries, callbacks, info)
 }
 
 /// The screen's input at this tracker: the table's filters, fits and sort steps, and the entries of [`table_parts`].
-fn screen_input(screen: [f32; 2], ui_scale: f32, assets: &Assets, texts: &BestiaryTexts, tracker: &[BestiaryRow], world: Option<i32>) -> BestiaryInput {
-    let (entries, callbacks) = table_parts(tracker, world);
+fn screen_input(screen: [f32; 2], ui_scale: f32, assets: &Assets, texts: &BestiaryTexts, tracker: &[BestiaryRow], world: Option<i32>, lookup: &dyn Fn(&str) -> String) -> (BestiaryInput, Vec<Vec<InfoElementIn>>) {
+    let (entries, callbacks, info) = table_parts(tracker, world, lookup);
     let (filters, fits, sort_steps) = match built_in() {
         Some(table) => (table.filter_inputs(), table.fits(), table.sort_inputs()),
         None => (Vec::new(), Vec::new(), Vec::new()),
     };
-    BestiaryInput { screen, ui_scale, entries, filters, fits, sort_steps, texts: texts.clone(), callbacks, assets: assets.clone() }
+    (BestiaryInput { screen, ui_scale, entries, filters, fits, sort_steps, texts: texts.clone(), callbacks, assets: assets.clone() }, info)
 }
 
 impl BestiaryClient {
@@ -256,13 +262,16 @@ impl BestiaryClient {
     /// The bestiary button's click (`DrawBestiaryIcon`, `Main.cs` 43349-43365): the sound 12, `SetTalkNPC(-1)`, then the open
     /// (`OpenUIState` covers the frame, clears the chat and closes the ingame windows when the fancy UI was closed) and
     /// `OnOpenPage`. The screen is built on the first open and kept (vanilla's `BestiaryUI` is one object).
-    pub fn open_from_button(&mut self, mouse: [f32; 2], screen: [f32; 2], ui_scale: f32, assets: &Assets, texts: &BestiaryTexts) {
+    pub fn open_from_button(&mut self, mouse: [f32; 2], screen: [f32; 2], ui_scale: f32, assets: &Assets, texts: &BestiaryTexts, lookup: &dyn Fn(&str) -> String) {
         self.host.end_npc_talk();
         self.host.sounds.push(SOUND_BUTTON);
         self.drain_sounds();
         let frame = self.frame_input(mouse, false, false);
         if self.screen.is_none() {
-            self.screen = Some(BestiaryScreen::new(screen_input(screen, ui_scale, assets, texts, &self.tracker, self.world_id)));
+            let (input, info) = screen_input(screen, ui_scale, assets, texts, &self.tracker, self.world_id, lookup);
+            let mut built = BestiaryScreen::new(input);
+            built.set_entry_info(info);
+            self.screen = Some(built);
             self.tracker_seen = self.tracker.clone();
             self.world_seen = self.world_id;
         }
@@ -300,17 +309,27 @@ impl BestiaryClient {
 
     /// The Fancy UI's update for this frame: the screen's mouse and clicks, and its out events. `Back` closes the screen;
     /// `SearchToggled` opens or closes the search box; the mouse text and the item hover are kept for the frame.
-    pub fn update(&mut self, mouse: [f32; 2], left: bool, right: bool) {
+    pub fn update(&mut self, mouse: [f32; 2], left: bool, right: bool, assets: &Assets, lookup: &dyn Fn(&str) -> String) {
         self.mouse_text = None;
         self.hover_item = None;
         // The tracker changed since the entries were made (a progress block): the unlock states follow it, the screen keeps its state.
         if self.screen.is_some() && (self.tracker != self.tracker_seen || self.world_id != self.world_seen) {
-            let (entries, callbacks) = table_parts(&self.tracker, self.world_id);
+            let (entries, callbacks, info) = table_parts(&self.tracker, self.world_id, lookup);
             if let Some(s) = self.screen.as_mut() {
                 s.replace_entries(entries, callbacks);
+                s.set_entry_info(info);
             }
             self.tracker_seen = self.tracker.clone();
             self.world_seen = self.world_id;
+        }
+        // The item icons of the shown entry's drop lines come from the dynamic texture set: they are requested here (`assets.get`
+        // records the name for the bridge), and the page is built again once one has arrived that its own copy lacks.
+        if let Some(s) = self.screen.as_mut() {
+            let wanted = s.info_textures();
+            let arrived = wanted.iter().any(|n| assets.get(n).size[0] > 0 && s.assets_lack(n));
+            if arrived {
+                s.refresh_info_assets(assets.clone());
+            }
         }
         let frame = self.frame_input(mouse, left, right);
         let outs = match self.screen.as_mut() {
@@ -429,7 +448,7 @@ mod tests {
     fn the_button_plays_12_and_opens_the_fancy_ui() {
         let mut b = BestiaryClient::default();
         let assets = fixture_assets();
-        b.open_from_button([0.0, 0.0], [1280.0, 720.0], 1.0, &assets, &texts_fixture());
+        b.open_from_button([0.0, 0.0], [1280.0, 720.0], 1.0, &assets, &texts_fixture(), &|k: &str| k.to_string());
         assert!(b.is_open());
         assert!(b.host.fancy_ui);
         assert_eq!(fx_ids(&b.take_fx()), vec![SOUND_BUTTON]);
@@ -442,7 +461,7 @@ mod tests {
     fn the_exit_plays_11_closes_quietly_and_sets_the_inventory_flag() {
         let mut b = BestiaryClient::default();
         let assets = fixture_assets();
-        b.open_from_button([0.0, 0.0], [1280.0, 720.0], 1.0, &assets, &texts_fixture());
+        b.open_from_button([0.0, 0.0], [1280.0, 720.0], 1.0, &assets, &texts_fixture(), &|k: &str| k.to_string());
         b.take_fx();
         b.close();
         assert!(!b.is_open());
@@ -466,7 +485,7 @@ mod tests {
     fn the_search_box_types_into_the_screen_and_escape_returns_to_the_start_text() {
         let mut b = BestiaryClient::default();
         let assets = fixture_assets();
-        b.open_from_button([0.0, 0.0], [1280.0, 720.0], 1.0, &assets, &texts_fixture());
+        b.open_from_button([0.0, 0.0], [1280.0, 720.0], 1.0, &assets, &texts_fixture(), &|k: &str| k.to_string());
         b.take_fx();
         // The screen's click sets `writing` (its toggle), then the box opens with the screen's text.
         b.screen.as_mut().unwrap().state.search = "wo".to_string();
@@ -486,7 +505,7 @@ mod tests {
     fn enter_keeps_the_search_text() {
         let mut b = BestiaryClient::default();
         let assets = fixture_assets();
-        b.open_from_button([0.0, 0.0], [1280.0, 720.0], 1.0, &assets, &texts_fixture());
+        b.open_from_button([0.0, 0.0], [1280.0, 720.0], 1.0, &assets, &texts_fixture(), &|k: &str| k.to_string());
         b.screen.as_mut().unwrap().state.writing = true;
         b.search_toggled();
         b.feed_text("slime", &[]);
@@ -499,7 +518,7 @@ mod tests {
     #[test]
     fn a_closed_screen_takes_no_input_and_draws_nothing() {
         let mut b = BestiaryClient::default();
-        b.update([0.0, 0.0], true, false);
+        b.update([0.0, 0.0], true, false, &fixture_assets(), &|k: &str| k.to_string());
         assert!(b.fx.is_empty());
         b.feed_text("x", &[]);
         assert!(!b.text_input_wanted());
@@ -524,7 +543,7 @@ mod tests {
         use trs_ui::bestiary_table::{built_in, COMMON_ENEMY};
         let Some(table) = built_in() else {
             // A clean build (no generated table): no entries, and the screen still builds.
-            let (entries, _) = table_parts(&[], None);
+            let (entries, _, _) = table_parts(&[], None, &|k: &str| k.to_string());
             assert!(entries.is_empty());
             return;
         };
@@ -537,11 +556,18 @@ mod tests {
         let needed = table.entries[i].kills_needed.expect("common enemy has kills needed");
         let row = |kills: i32| BestiaryRow { kills, nearby: false, chat: false };
         let mut tracker = vec![row(0); id + 1];
-        let (none, _) = table_parts(&tracker, None);
+        let (none, _, _) = table_parts(&tracker, None, &|k: &str| k.to_string());
         assert_eq!(none[i].unlock, trs_ui::bestiary_grid::UnlockState::NotKnownAtAll);
         tracker[id] = row(needed);
-        let (full, _) = table_parts(&tracker, None);
+        let (full, _, info) = table_parts(&tracker, None, &|k: &str| k.to_string());
         assert_eq!(full[i].unlock, trs_ui::bestiary_grid::UnlockState::CanShowDropsWithDropRates);
         assert_eq!(full.len(), table.entries.len());
+        // Round 4 item 3: the info rows follow the same tracker: a fresh tracker has no kill counter, the full one shows its count,
+        // and a fully known entry has its drop lines (the item texture names are the dynamic set's).
+        let rows = |all: &Vec<Vec<trs_ui::bestiary_info::InfoElementIn>>| all[i].iter().filter_map(|e| e.row.clone()).collect::<Vec<_>>();
+        let (_, _, fresh) = table_parts(&vec![row(0); id + 1], None, &|k: &str| k.to_string());
+        assert!(!rows(&fresh).iter().any(|r| matches!(r, trs_ui::bestiary_info::InfoRowIn::KillCounter { .. })));
+        assert!(rows(&info).iter().any(|r| matches!(r, trs_ui::bestiary_info::InfoRowIn::KillCounter { count, .. } if *count == needed)));
+        assert!(rows(&info).iter().any(|r| matches!(r, trs_ui::bestiary_info::InfoRowIn::Stats(_))));
     }
 }

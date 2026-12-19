@@ -28,8 +28,12 @@ namespace Terraria.PortDiag;
 //   R  <index> <element position> <payload>            (the data an info row reads, plan 72 10a.9 round 3 item 3; see `InfoPayload`)
 // InfoPayload (the letter, then the values): `S` NPC stats (npcId, lifeMax, defense, damage, knockbackResist, monetaryValue, hideStats
 // 0|1: NPCStatsReportInfoElement), `T` flavour text (the language key: FlavorTextBestiaryInfoElement), `D` a drop (itemId, stackMin,
-// stackMax, dropRate, the number of conditions: ItemDropBestiaryInfoElement's DropRateInfo), `N` a spawn condition (the name key and
-// the filter icon frame x, y: FilterProviderInfoElement), `A` a rare spawn (the rarity level: RareSpawnBestiaryInfoElement).
+// stackMax, dropRate, the number of conditions, show 0|1 (every condition's CanShowItemDropInUI: ItemDropBestiaryInfoElement.ShouldShowItem),
+// the number of descriptions, then the descriptions: each non-blank GetConditionDescription() of the non-null conditions, in order, as
+// UIBestiaryInfoItemLine.SetBestiaryNotesOnItemCache reads them; English at dump time), `N` a spawn condition (the name key, the filter
+// icon frame x, y and HideInPortraitInfo 0|1: FilterProviderInfoElement), `A` a rare spawn (the rarity level: RareSpawnBestiaryInfoElement),
+// `C` an item from catching the NPC (the item id: ItemFromCatchingNPCBestiaryInfoElement), `K` the kill counter (the NPC net id:
+// NPCKillCounterInfoElement._instance.netID), `L` the name plate (the language key and the NPC net id: NamePlateInfoElement).
 // Floats are written with "R" (round-trip).
 // Rule (leaves, and `highest:` followed by the leaves joined by '|'): `common:<quick 0|1>:<needed>` (the kill rule),
 // `critter` (the nearby flag), `town` (the chat flag), `gold:<gold net id>:<normal net ids, comma>:<gold set net ids, comma>`,
@@ -171,15 +175,33 @@ internal static class BestiaryDump
 		{
 			var d = (DropRateInfo)FieldUp(el, "_droprateInfo");
 			int conditions = d.conditions == null ? 0 : d.conditions.Count;
-			return "D\t" + d.itemId.ToString(inv) + "\t" + d.stackMin.ToString(inv) + "\t" + d.stackMax.ToString(inv) + "\t" + d.dropRate.ToString("R", inv) + "\t" + conditions.ToString(inv);
+			bool show = true;
+			var notes = new List<string>();
+			if (d.conditions != null)
+				foreach (IItemDropRuleCondition c in d.conditions)
+				{
+					if (c == null) continue;
+					if (!c.CanShowItemDropInUI()) show = false;
+					string text = c.GetConditionDescription();
+					if (!string.IsNullOrWhiteSpace(text)) notes.Add(Esc(text));
+				}
+			string tail = notes.Count == 0 ? "" : "\t" + string.Join("\t", notes);
+			return "D\t" + d.itemId.ToString(inv) + "\t" + d.stackMin.ToString(inv) + "\t" + d.stackMax.ToString(inv) + "\t" + d.dropRate.ToString("R", inv) + "\t" + conditions.ToString(inv)
+				+ "\t" + (show ? "1" : "0") + "\t" + notes.Count.ToString(inv) + tail;
 		}
 		if (el is FilterProviderInfoElement)
 		{
 			var frame = (Microsoft.Xna.Framework.Point)FieldUp(el, "_filterIconFrame");
-			return "N\t" + Esc(FieldUp(el, "_key") as string ?? "") + "\t" + frame.X.ToString(inv) + "\t" + frame.Y.ToString(inv);
+			return "N\t" + Esc(FieldUp(el, "_key") as string ?? "") + "\t" + frame.X.ToString(inv) + "\t" + frame.Y.ToString(inv) + "\t" + (((FilterProviderInfoElement)el).HideInPortraitInfo ? "1" : "0");
 		}
 		if (el is RareSpawnBestiaryInfoElement r)
 			return "A\t" + r.RarityLevel.ToString(inv);
+		if (el is ItemFromCatchingNPCBestiaryInfoElement)
+			return "C\t" + ((int)FieldUp(el, "_itemType")).ToString(inv);
+		if (el is NPCKillCounterInfoElement)
+			return "K\t" + ((Terraria.NPC)FieldUp(el, "_instance")).netID.ToString(inv);
+		if (el is NamePlateInfoElement)
+			return "L\t" + Esc(FieldUp(el, "_key") as string ?? "") + "\t" + ((int)FieldUp(el, "_npcNetId")).ToString(inv);
 		return null;
 	}
 

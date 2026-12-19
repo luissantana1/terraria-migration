@@ -14,8 +14,8 @@ pub fn static_sheet_keys() -> impl Iterator<Item = &'static str> {
     UI_SHEETS.iter().copied().chain(BRIDGE_EXTRA_SHEETS.iter().copied())
 }
 
-/// The static UI sheets (380 names).
-pub const UI_SHEETS: [&str; 381] = [
+/// The static UI sheets (389 names).
+pub const UI_SHEETS: [&str; 390] = [
     "Images/Black_Tile",
     "Images/Bubble",
     "Images/Chat",
@@ -224,6 +224,15 @@ pub const UI_SHEETS: [&str; 381] = [
     "Images/UI/Bestiary/Icon_Locked",
     "Images/UI/Bestiary/Icon_Rank_Light",
     "Images/UI/Bestiary/Icon_Tags_Shadow",
+    "Images/UI/Bestiary/Stat_Attack",
+    "Images/UI/Bestiary/Stat_Copper",
+    "Images/UI/Bestiary/Stat_Defense",
+    "Images/UI/Bestiary/Stat_Gold",
+    "Images/UI/Bestiary/Stat_HP",
+    "Images/UI/Bestiary/Stat_Knockback",
+    "Images/UI/Bestiary/Stat_Panel",
+    "Images/UI/Bestiary/Stat_Platinum",
+    "Images/UI/Bestiary/Stat_Silver",
     "Images/UI/BlockReplace_0",
     "Images/UI/BuilderIcons",
     "Images/UI/ButtonDelete",

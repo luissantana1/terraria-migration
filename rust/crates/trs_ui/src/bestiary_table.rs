@@ -22,12 +22,20 @@ use std::sync::OnceLock;
 
 use crate::bestiary_grid::{EntryIn, UnlockState};
 use crate::bestiary_options::FilterIn;
+use crate::bestiary_info::{InfoCategory, InfoElementIn, InfoRowIn};
+use crate::bestiary_rows::{knockback_key, StatsRow};
 use crate::bestiary_screen::SortStepIn;
 
 static BLOB: &str = include_str!(concat!(env!("OUT_DIR"), "/bestiary_entries.tsv"));
 
 /// The provider type whose unlock rule the client ports (`CommonEnemyUICollectionInfoProvider`).
 pub const COMMON_ENEMY: &str = "CommonEnemyUICollectionInfoProvider";
+
+/// The caller's inputs of [`BestiaryTable::info_for`]: the language text of a key and the kill count of an NPC net id.
+pub struct InfoCtx<'a> {
+    pub text: &'a dyn Fn(&str) -> String,
+    pub kills: &'a dyn Fn(i32) -> i32,
+}
 
 /// One tracker row of an NPC type (the progress feed's bestiary row): the kill count and the nearby and chat flags.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -110,11 +118,19 @@ pub enum InfoPayload {
     /// `FlavorTextBestiaryInfoElement`: the language key of the flavour text.
     Flavor(String),
     /// `ItemDropBestiaryInfoElement`: the item, its stack range, the drop rate and the number of its conditions.
-    Drop { item: i32, stack_min: i32, stack_max: i32, rate: f32, conditions: i32 },
-    /// `FilterProviderInfoElement` (the spawn conditions): the name key and the filter icon frame.
-    Spawn { key: String, frame: [i32; 2] },
+    /// `show` is `ShouldShowItem` (every condition's `CanShowItemDropInUI`, at dump time); `notes` are the non-blank
+    /// `GetConditionDescription` texts (round 4).
+    Drop { item: i32, stack_min: i32, stack_max: i32, rate: f32, conditions: i32, show: bool, notes: Vec<String> },
+    /// `FilterProviderInfoElement` (the spawn conditions): the name key, the filter icon frame and `HideInPortraitInfo`.
+    Spawn { key: String, frame: [i32; 2], hide_in_portrait: bool },
     /// `RareSpawnBestiaryInfoElement`: the rarity level.
     Rare(i32),
+    /// `ItemFromCatchingNPCBestiaryInfoElement`: the item id (round 4).
+    Catch(i32),
+    /// `NPCKillCounterInfoElement`: the NPC net id (round 4).
+    KillCounter(i32),
+    /// `NamePlateInfoElement`: the language key and the NPC net id (round 4).
+    NamePlate { key: String, npc_id: i32 },
 }
 
 /// One filter: its forced display, its name and the fit of each entry in the entry order.
@@ -432,9 +448,19 @@ pub fn parse(text: &str) -> Result<BestiaryTable, String> {
                         hide: int(&f, 10, no)? != 0,
                     },
                     "T" => InfoPayload::Flavor(unescape(field(&f, 4, no)?)),
-                    "D" => InfoPayload::Drop { item: int(&f, 4, no)?, stack_min: int(&f, 5, no)?, stack_max: int(&f, 6, no)?, rate: num(7)?, conditions: int(&f, 8, no)? },
-                    "N" => InfoPayload::Spawn { key: unescape(field(&f, 4, no)?), frame: [int(&f, 5, no)?, int(&f, 6, no)?] },
+                    "D" => {
+                        let count = int(&f, 10, no)?.max(0) as usize;
+                        let mut notes = Vec::with_capacity(count);
+                        for j in 0..count {
+                            notes.push(unescape(field(&f, 11 + j, no)?));
+                        }
+                        InfoPayload::Drop { item: int(&f, 4, no)?, stack_min: int(&f, 5, no)?, stack_max: int(&f, 6, no)?, rate: num(7)?, conditions: int(&f, 8, no)?, show: int(&f, 9, no)? != 0, notes }
+                    }
+                    "N" => InfoPayload::Spawn { key: unescape(field(&f, 4, no)?), frame: [int(&f, 5, no)?, int(&f, 6, no)?], hide_in_portrait: int(&f, 7, no)? != 0 },
                     "A" => InfoPayload::Rare(int(&f, 4, no)?),
+                    "C" => InfoPayload::Catch(int(&f, 4, no)?),
+                    "K" => InfoPayload::KillCounter(int(&f, 4, no)?),
+                    "L" => InfoPayload::NamePlate { key: unescape(field(&f, 4, no)?), npc_id: int(&f, 5, no)? },
                     other => return Err(format!("bestiary table line {no}: unknown info payload {other:?}")),
                 };
                 table.entries[i].payloads.push((k, p));
@@ -502,6 +528,62 @@ pub fn built_in() -> Option<&'static BestiaryTable> {
 impl BestiaryTable {
     /// The client's entries for one tracker state. `row` is the tracker row of an NPC type (`tracker[net id]`), the default when the
     /// row is missing.
+    /// The info elements of one entry for the info page (plan 72, 10a.9 round 4 item 3): the `ProvideUIElement` rules of each element
+    /// type, from the entry's payloads. `unlock` is the entry's state; `ctx` gives the language texts and the kill counts.
+    pub fn info_for(&self, entry: usize, unlock: UnlockState, ctx: &InfoCtx) -> Vec<InfoElementIn> {
+        let e = &self.entries[entry];
+        let payload = |k: usize| e.payloads.iter().find(|(i, _)| *i == k).map(|(_, p)| p);
+        let mut out = Vec::with_capacity(e.info.len());
+        for (k, info) in e.info.iter().enumerate() {
+            let category = match info.category {
+                0 => InfoCategory::Nameplate,
+                1 => InfoCategory::Portrait,
+                2 => InfoCategory::FlavorText,
+                3 => InfoCategory::Stats,
+                4 => InfoCategory::ItemsFromCatchingNPC,
+                5 => InfoCategory::ItemsFromDrops,
+                _ => InfoCategory::Misc,
+            };
+            let known = unlock != UnlockState::NotKnownAtAll;
+            let stats_ok = unlock >= UnlockState::CanShowStats;
+            let row = match (info.type_name.as_str(), payload(k)) {
+                ("NamePlateInfoElement", Some(InfoPayload::NamePlate { key, .. })) => Some(InfoRowIn::NamePlate { name: (ctx.text)(key) }),
+                // `NPCPortraitInfoElement` is drawn by the caller; its row is a 112 pixel spacer (the portrait is a gap).
+                ("NPCPortraitInfoElement", _) => Some(InfoRowIn::Caller { min_height: 112.0 }),
+                ("FlavorTextBestiaryInfoElement", Some(InfoPayload::Flavor(key))) if stats_ok => Some(InfoRowIn::Flavor { text: (ctx.text)(key) }),
+                ("NPCStatsReportInfoElement", Some(InfoPayload::Stats { life_max, defense, damage, knockback, monetary, hide, .. })) if known => Some(InfoRowIn::Stats(StatsRow {
+                    life_max: *life_max,
+                    damage: *damage,
+                    defense: *defense,
+                    knockback_word: (ctx.text)(knockback_key(*knockback)),
+                    monetary: *monetary as i32,
+                    hide_stats: *hide,
+                    hover: ["BestiaryInfo.Life", "BestiaryInfo.Attack", "BestiaryInfo.Defense", "BestiaryInfo.Knockback"].map(|k| (ctx.text)(k)),
+                })),
+                ("NPCKillCounterInfoElement", Some(InfoPayload::KillCounter(id))) => {
+                    let kills = (ctx.kills)(*id);
+                    (kills >= 1).then(|| InfoRowIn::KillCounter { count: kills, hover: (ctx.text)("BestiaryInfo.Slain") })
+                }
+                ("ItemDropBestiaryInfoElement", Some(InfoPayload::Drop { item, stack_min, stack_max, rate, show, notes, .. })) if *show && stats_ok => Some(InfoRowIn::ItemLine {
+                    item_id: *item,
+                    item_texture: format!("Images/Item_{item}"),
+                    stack_min: *stack_min,
+                    stack_max: *stack_max,
+                    drop_rate: *rate,
+                    conditions: Some(notes.iter().cloned().map(Some).collect()),
+                    text_scale: 1.0,
+                }),
+                ("ItemFromCatchingNPCBestiaryInfoElement", Some(InfoPayload::Catch(item))) if unlock >= UnlockState::CanShowDropsWithoutDropRates => {
+                    Some(InfoRowIn::Line { text: format!("catch item #{item}"), text_scale: 1.0 })
+                }
+                (_, Some(InfoPayload::Spawn { key, frame, hide_in_portrait })) if known && !hide_in_portrait => Some(InfoRowIn::Spawn { name: (ctx.text)(key), frame: *frame }),
+                _ => None,
+            };
+            out.push(InfoElementIn { category, priority: info.priority, row });
+        }
+        out
+    }
+
     pub fn entries_in(&self, row: &dyn Fn(i32) -> TrackerRow) -> Vec<EntryIn> {
         self.entries_in_world(row, None)
     }
@@ -690,18 +772,65 @@ mod tests {
     #[test]
     fn the_info_payloads_parse_into_their_entries() {
         let text = format!(
-            "{}\nR\t0\t0\tS\t5\t18\t0\t6\t0.25\t0.5\t1\nR\t0\t1\tT\tBestiary.Flavor\nR\t0\t2\tD\t74\t1\t2\t0.5\t0\nR\t0\t3\tN\tSpawn.Key\t3\t4\nR\t0\t4\tA\t2\n",
+            "{}\nR\t0\t0\tS\t5\t18\t0\t6\t0.25\t0.5\t1\nR\t0\t1\tT\tBestiary.Flavor\nR\t0\t2\tD\t74\t1\t2\t0.5\t1\t0\t1\tExpert only\nR\t0\t3\tN\tSpawn.Key\t3\t4\t1\nR\t0\t4\tA\t2\nR\t0\t5\tC\t2002\nR\t0\t6\tK\t5\nR\t0\t7\tL\tNPCName.Slime\t1\n",
             fixture()
         );
         let t = parse(&text).unwrap();
         let p = &t.entries[0].payloads;
-        assert_eq!(p.len(), 5);
+        assert_eq!(p.len(), 8);
         assert_eq!(p[0], (0, InfoPayload::Stats { npc_id: 5, life_max: 18, defense: 0, damage: 6, knockback: 0.25, monetary: 0.5, hide: true }));
         assert_eq!(p[1], (1, InfoPayload::Flavor("Bestiary.Flavor".into())));
-        assert_eq!(p[2], (2, InfoPayload::Drop { item: 74, stack_min: 1, stack_max: 2, rate: 0.5, conditions: 0 }));
-        assert_eq!(p[3], (3, InfoPayload::Spawn { key: "Spawn.Key".into(), frame: [3, 4] }));
+        assert_eq!(p[2], (2, InfoPayload::Drop { item: 74, stack_min: 1, stack_max: 2, rate: 0.5, conditions: 1, show: false, notes: vec!["Expert only".into()] }));
+        assert_eq!(p[3], (3, InfoPayload::Spawn { key: "Spawn.Key".into(), frame: [3, 4], hide_in_portrait: true }));
         assert_eq!(p[4], (4, InfoPayload::Rare(2)));
+        assert_eq!(p[5], (5, InfoPayload::Catch(2002)));
+        assert_eq!(p[6], (6, InfoPayload::KillCounter(5)));
+        assert_eq!(p[7], (7, InfoPayload::NamePlate { key: "NPCName.Slime".into(), npc_id: 1 }));
         assert!(parse(&format!("{}\nR\t0\t0\tZ\t1\n", fixture())).is_err(), "an unknown payload letter is an error");
+    }
+
+    /// Plan 72, 10a.9 round 4 item 3: `info_for` follows each element's `ProvideUIElement` null rules by unlock state.
+    #[test]
+    fn info_for_applies_the_unlock_rules_of_each_element() {
+        let mut text = fixture();
+        text.push_str("R\t0\t1\tL\tNPCName.Slime\t7\n");
+        let els = [
+            ("NPCStatsReportInfoElement", 3, "S\t7\t50\t2\t7\t0.5\t12000.5\t0"),
+            ("FlavorTextBestiaryInfoElement", 2, "T\tBestiary.Slime"),
+            ("ItemDropBestiaryInfoElement", 5, "D\t23\t1\t3\t0.5\t1\t1\t1\tAt night"),
+            ("ItemDropBestiaryInfoElement", 5, "D\t24\t1\t1\t1\t1\t0\t0"),
+            ("NPCKillCounterInfoElement", 3, "K\t7"),
+            ("SpawnConditionBestiaryInfoElement", 6, "N\tBiome.Forest\t2\t1\t0"),
+            ("SpawnConditionBestiaryInfoElement", 6, "N\tBiome.Hidden\t2\t1\t1"),
+        ];
+        for (k, (name, cat, payload)) in els.iter().enumerate() {
+            text.push_str(&format!("I\t0\t{}\t{name}\t{cat}\t0\nR\t0\t{}\t{payload}\n", k + 2, k + 2));
+        }
+        text.push_str("I\t0\t9\tNPCPortraitInfoElement\t1\t0\n");
+        let t = parse(&text).unwrap();
+        let tx = |k: &str| format!("<{k}>");
+        let kills = |_id: i32| 0;
+        let ctx = InfoCtx { text: &tx, kills: &kills };
+        let rows = |u: UnlockState, ctx: &InfoCtx| t.info_for(0, u, ctx).into_iter().map(|e| e.row).collect::<Vec<_>>();
+        // Not known at all: the name plate and the portrait spacer only.
+        let r = rows(UnlockState::NotKnownAtAll, &ctx);
+        assert_eq!(r.iter().filter(|r| r.is_some()).count(), 2);
+        // Portrait only: the stats take a row (their numbers are `???` at draw), the flavour and the drops do not (stats at 2).
+        let r = rows(UnlockState::CanShowPortraitOnly, &ctx);
+        assert!(matches!(&r[2], Some(InfoRowIn::Stats(s)) if s.monetary == 12000 && s.knockback_word == "<BestiaryInfo.KnockbackMedium>"));
+        assert!(r[3].is_none() && r[4].is_none(), "flavour text and drops need CanShowStats");
+        assert!(matches!(&r[7], Some(InfoRowIn::Spawn { name, frame }) if name == "<Biome.Forest>" && *frame == [2, 1]));
+        assert!(r[8].is_none(), "HideInPortraitInfo hides the spawn panel");
+        // Stats unlocked: the flavour and the shown drop (the hidden-condition drop stays out); no kills, no counter.
+        let r = rows(UnlockState::CanShowStats, &ctx);
+        assert!(matches!(&r[3], Some(InfoRowIn::Flavor { text }) if text == "<Bestiary.Slime>"));
+        assert!(matches!(&r[4], Some(InfoRowIn::ItemLine { item_id: 23, stack_max: 3, conditions: Some(c), .. }) if c == &vec![Some("At night".to_string())]));
+        assert!(r[5].is_none(), "ShouldShowItem is false");
+        assert!(r[6].is_none(), "no kills, no counter");
+        let kills5 = |_id: i32| 5;
+        let ctx5 = InfoCtx { text: &tx, kills: &kills5 };
+        let r = rows(UnlockState::CanShowStats, &ctx5);
+        assert!(matches!(&r[6], Some(InfoRowIn::KillCounter { count: 5, hover }) if hover == "<BestiaryInfo.Slain>"));
     }
 
     #[test]

@@ -1425,7 +1425,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         let lookup = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
                                         let texts = trs_client::bestiary_client::texts(&lookup);
                                         let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
-                                        bestiary.open_from_button(mouse, [hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, ui_bridge.assets(), &texts);
+                                        bestiary.open_from_button(mouse, [hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, ui_bridge.assets(), &texts, &lookup);
                                     }
                                     // Plan 72, 10a.9c: the emote button (`DrawEmoteBubblesButton`): the menu opens with the lists of the snapshot's flags.
                                     // The sheet's size is needed to size the buttons: `Images/Extra_48` is a bridge static (plan 72, 10a.9 decision 7), so the
@@ -1716,7 +1716,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     // clicks, the out events) and then its draw. The bars, the mouse over and the cursor of `IngameFancyUI.Draw` are not run.
                     if let (true, true) = (ui_bridge.ready(), bestiary.is_open()) {
                         let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
-                        bestiary.update(mouse, hud_screen.mouse_left, hud_screen.mouse_right);
+                        let b_lookup = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
+                        bestiary.update(mouse, hud_screen.mouse_left, hud_screen.mouse_right, ui_bridge.assets(), &b_lookup);
                         // The bestiary's own Back closes the screen and sets `playerInventory` (`IngameFancyUI.Close`).
                         if bestiary.take_inventory_open() {
                             inventory.fancy_closed();

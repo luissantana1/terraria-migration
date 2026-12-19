@@ -462,6 +462,12 @@ mod tests {
         a.add("Images/UI/CharCreation/Separator1", 6, 4);
         a.add("Images/UI/Bestiary/Icon_Locked", 24, 34);
         a.add("Images/Item_5", 16, 16);
+        a.add(&format!("Images/Item_{}", crate::bestiary_rows::KILL_COUNTER_ITEM), 32, 32);
+        for n in ["Stat_HP", "Stat_Attack", "Stat_Defense", "Stat_Knockback", "Stat_Platinum", "Stat_Gold", "Stat_Silver", "Stat_Copper"] {
+            a.add(&format!("Images/UI/Bestiary/{n}"), 96, 34);
+        }
+        a.add("Images/UI/Bestiary/Stat_Panel", 25, 25);
+        a.add("Images/UI/Bestiary/Icon_Tags_Shadow", 512, 160);
         let fonts = empty_fonts(&mut a);
         a.set_fonts(fonts);
         a
@@ -732,6 +738,65 @@ mod tests {
         s.set_search_text("x");
         assert_eq!(crate::list::count(&s.ui.tree, s.info_nodes.list), 0);
         assert_eq!(s.info.shown, None);
+    }
+
+    /// Plan 72, 10a.9 round 4 item 3: the element rows (`NPCStatsReportInfoElement` 109 px minus the missing coin row, the
+    /// spawn panel's 34 px, the kill counter's 30 px, the name plate's 24 px) with their hover texts.
+    #[test]
+    fn the_element_rows_take_vanilla_s_sizes_and_hover_texts() {
+        use crate::bestiary_info::{InfoCategory, InfoElementIn, InfoRowIn};
+        use crate::bestiary_rows::StatsRow;
+        let stats = |monetary: i32| {
+            InfoRowIn::Stats(StatsRow { life_max: 50, damage: 7, defense: 2, knockback_word: "None".into(), monetary, hide_stats: false, hover: ["Life", "Attack", "Defense", "Knockback"].map(String::from) })
+        };
+        let mk = |row| InfoElementIn { category: InfoCategory::Misc, priority: 0.0, row: Some(row) };
+        let rows = vec![
+            mk(InfoRowIn::NamePlate { name: "Slime".into() }),
+            mk(stats(0)),
+            mk(stats(12_000)),
+            mk(InfoRowIn::Spawn { name: "Forest".into(), frame: [3, 1] }),
+            mk(InfoRowIn::KillCounter { count: 12, hover: "Slain".into() }),
+            mk(InfoRowIn::Flavor { text: "A gooey blob.".into() }),
+        ];
+        let mut s = screen_with(vec![entry(UnlockState::CanShowDropsWithDropRates)], vec![vec![true]]);
+        s.set_entry_info(vec![rows]);
+        s.open(&input());
+        let first = s.shown[0].0;
+        click(&mut s, MouseKind::LeftClick, first, first);
+        let height = |s: &BestiaryScreen, n: NodeId| s.tree().get(n).height.pixels;
+        // Four stats tips per stats row, one for the spawn panel, one for the kill counter.
+        let texts: Vec<&str> = s.info.tips.iter().map(|t| t.text.as_str()).collect();
+        assert_eq!(texts, ["Life", "Attack", "Defense", "Knockback", "Life", "Attack", "Defense", "Knockback", "Forest", "Slain"]);
+        let plain = s.tree().get(s.info.tips[0].node).parent.unwrap();
+        let coins = s.tree().get(s.info.tips[4].node).parent.unwrap();
+        // 66 + 4 for the bottom edge without coins; 66 + 4 (separator) + 34 (coin row) + 4 with them.
+        assert_eq!(height(&s, plain), 70.0);
+        assert_eq!(height(&s, coins), 108.0);
+        assert_eq!(height(&s, s.info.tips[8].node), 34.0, "the spawn panel");
+        let counter = s.tree().get(s.info.tips[9].node).parent.unwrap();
+        assert_eq!(height(&s, counter), 30.0, "the kill counter's row");
+        // A hovered stats icon feeds the mouse text.
+        let node = s.info.tips[1].node;
+        s.ui.tree.get_mut(node).is_mouse_hovering = true;
+        let mut out = Vec::new();
+        s.hovered_items(&mut out);
+        assert_eq!(out, vec![BestiaryOut::MouseText("Attack".into())]);
+    }
+
+    #[test]
+    fn a_stats_row_of_an_unknown_state_reads_question_marks() {
+        use crate::bestiary_info::{InfoCategory, InfoElementIn, InfoRowIn};
+        use crate::bestiary_rows::StatsRow;
+        let row = InfoRowIn::Stats(StatsRow { life_max: 50, damage: 7, defense: 2, knockback_word: "None".into(), monetary: 0, hide_stats: false, hover: Default::default() });
+        let el = vec![InfoElementIn { category: InfoCategory::Stats, priority: 0.0, row: Some(row) }];
+        let mut s = screen_with(vec![entry(UnlockState::CanShowPortraitOnly)], vec![vec![true]]);
+        s.set_entry_info(vec![el]);
+        s.open(&input());
+        let first = s.shown[0].0;
+        click(&mut s, MouseKind::LeftClick, first, first);
+        let tip = s.info.tips[0].node;
+        let t = s.tree().get(tip).children()[0];
+        assert!(matches!(&s.tree().get(t).widget, Widget::Text(w) if w.text == "???"), "CanShowStats_2 is the first state that shows the numbers");
     }
 
     #[test]

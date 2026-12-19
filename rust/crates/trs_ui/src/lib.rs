@@ -131,6 +131,7 @@ pub mod big_progress_bar;
 pub mod big_progress_bar_bosses;
 pub mod bestiary_grid;
 pub mod bestiary_info;
+pub mod bestiary_rows;
 pub mod bestiary_options;
 pub mod bestiary_screen;
 pub mod achievement_advisor;
