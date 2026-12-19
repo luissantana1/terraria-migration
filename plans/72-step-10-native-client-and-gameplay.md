@@ -3966,3 +3966,42 @@ Commits (all `10a.9:`): 238c124 (item 3, volumes already vanilla, test), 7faad28
 - Item 4, Controls: `controls_client.rs` holds a memory-only `PlayerInputProfile` (default preset); `IngameFancyUI.OpenKeybinds` opens `UIManageControls`; capture takes the next key (`keys_from_sdl_keycode`, `fix_keys_conflict`), Escape cancels; reset groups copy from the original; Back closes. Owed: profile switch, toggle and slider outs (recorded in `owed`), title Settings route, real frame clock (fixed 60 Hz step inside `update_at`), texts beyond the `Lang.menu` strings, Escape during a capture (the in-game Escape arm runs first), Mouse mode (not in the profile).
 - Item 5, advanced seed menu: `OpenAdvancedSeedMenu` opens `UIWorldCreationAdvanced` over the kept creation screen (tick serves the flag); `GoBack` returns to the creation; enabled options and secret count from the client; `ToggleSeedOption` kept in memory. Owed: secret seeds list routing, line spacing for the joined seed string, the box panel draws (name, world-name and seed boxes need the art per `text_entry.rs`).
 - Item 6, Escape: `escape_rule.rs` order chat, map, options, fancy, PassToHost; chat closing press does not reach the other windows.
+
+## 10a.9b-e status (agent B)
+
+Date 2026-12-19. Commits by agent B: f7945d9 and 57367cf (items 1-2), 795aa7f (item 4), af10dbe (item 5), efbdc01 (sound effects header). No snapshot bump, no input bit, no new command kind.
+
+### Layouts
+
+- 0x8D progress feed: unchanged. Carries the emote bubbles, the achievement list and bits, and the bestiary tracker rows.
+- 0x8E creative feed (new, typed down-frame, version 1): header 8 bytes (kind 0x8E, version 1, flags bit0 journey, bit1 sacrifice block, local player u8, power count u16 = 15, research count u16); 15 power records of 8 bytes (flags bit0 on, bit1 unlocked, permission u8, 2 zero bytes, f32 value); slot 8 bytes (item i32, stack i32); tracker count u16, then 12-byte records (index u16, kind u8 0 int / 1 float, zero u8, value i32, max i32); the sacrifice block (research rows 12 bytes: item u16, zero u16, have i32, needed i32) only when it changed. Caps: sacrifice 8192 rows, trackers 1024, powers 15. Writer `csharp/common/PortDiag/CreativeFeed.cs`, reader `rust/crates/trs_client/src/creative_feed.rs`.
+
+### Per screen state
+
+- Journey powers (0x8E): wired with real state. Toggles follow the host each tick; the page rebuilds when the host's power input differs. Unit tests (creative_client, 2 cases) and the linked run show `powers on 1`. Headless and linked end-to-end: the page is not seen on screen (no visual check).
+- Sacrifice page: research counts, confirm click and result (stack-change inference, 3-tick timeout to CannotSacrifice). Unit tests 3; the in-game confirm is not run against the host. Unit-only.
+- Bestiary: entries are NOT generated. See "Needs the user" (item 3).
+- Achievements: tracker bars fed from 0x8E and applied in place to the open page (scroll kept). Tests: tracker_tests 2, creative_feed trackers 1. Unit-only.
+- Emotes: the bubble sync now removes a host player bubble the moment the host stops listing it (was: only at the local clock's end). The emote button's open path is tested (press on 534,278 gives MenuOpen::Emotes; blocked by a pending inventory action). Tests: effects 1, emote_button 1. Unit-only: the wheel and bubbles were not seen on screen.
+
+### Vanilla-difference rows
+
+- Emote button: the click sound is played before the tick, as vanilla (Main.cs 43290). Equal by reading.
+- Sacrifice result: vanilla reads the sacrifice from the server; here it is inferred from the slot stack change, so a sacrifice that changes the stack the same tick as another change is not distinguished. Difference to decide if it matters.
+- Achievement bars: values come from the host each tick; vanilla draws them from the local manager. Same numbers by construction, not yet compared.
+
+### Checks run
+
+- tools/build-server.sh: 0 errors (warnings 710). tools/build-host.sh: 0 errors (warnings 715). Both after the tracker C# change.
+- gen-sound-effects.py: regenerated (source hash only); --check: 746 sites match.
+- cargo test --release: trs_client lib 469 passed (468 + the emote test; 0 failed); trs_ui lib 1312 passed (4 ignored); terraria_rs lib 2015 passed; trs_lang 10 passed.
+- cargo build --release -p trs_client --example host_loop --example host_feed: 0 errors.
+- cargo build --release --workspace: FAILS in trs_client bin `main.rs` (lines 423 and 1106: `controls.capture_key(*keycode)` and `controls.update_at(...)` with 3 args, against `controls_client.rs` which is agent A's uncommitted work). Not from agent B's lines. Owed: a clean workspace build once agent A's controls work compiles.
+- Linked live check: `scratch-repro/runs/10a9-live/live-agentB150.txt`, slot 3, 150 ticks, lock-step 149 of 149, 0x8D 150 of 150, 0x8E 150 of 150, checks failed 0.
+- Identity (unlinked, census on, slot 3, 1500 ticks, 3 runs): md5 8e8957b833adac70280776bf50a70201 for all three, equal to `scratch-repro/base-oracle-fixed.txt`. Note: `scratch-repro/runs/id10a9/progress.txt` held stale lines from an earlier batch; the files were checked by hash, not by that file.
+
+### Needs the user
+
+- Item 3, bestiary entry table: not generated. Vanilla's entries are built at runtime (`AddEmptyEntries_CrittersAndEnemies_Automated` over `ContentSamples.NpcsByNetId`, sorted by town priority, `isLikeATownNPC`, critter, boss, biome group, aiStyle, power level, stars), so the order is not fixed by the pristine text. A static parse of `BestiaryDatabaseNPCsPopulator.cs` would be partial. Decision: (a) a runtime dump from the oracle (exact, needs a run and a committed generated file), or (b) a static partial table with the gap listed. Recommended: (a).
+- Workspace build: agent A's `controls_client.rs` and `main.rs` must compile before the workspace build is clean.
+- Visual, listening and play checks for emotes, achievement bars, the sacrifice page and the journey page remain the user's (visual check waits for the playable client).
