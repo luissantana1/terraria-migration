@@ -47,6 +47,43 @@ pub const UP_PAYLOAD_BYTES: usize = 80;
 /// Plan 72, 10a.4: the tile request up-frame (kind u8 = 1, three zero bytes, x, y, w, h as i32).
 pub const TILE_REQUEST_BYTES: usize = 20;
 pub const TILE_REQUEST_KIND: u8 = 1;
+/// Plan 72, 10a.11: the aim frame (client to host), a 20-byte typed up-frame sent before the input frame: kind u8 = 0x90, three zero
+/// bytes, the mouse's screen position (`Main.mouseX`, `mouseY`, i32 each) and the mouse's world position (`Main.MouseWorld`, f32
+/// each). The up-frames are told apart by their first byte (1 tile request, 0x90 aim); the input frame is the 80-byte one. No bump and
+/// no new command kind: the sim words carry no pointer, vanilla's `Main.mouseX` and `screenPosition` are the client's.
+pub const AIM_KIND: u8 = 0x90;
+pub const AIM_BYTES: usize = 20;
+
+/// The pointer of one tick (see [`AIM_KIND`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Aim {
+    pub mouse: [i32; 2],
+    pub world: [f32; 2],
+}
+
+/// The aim payload of `a` (little-endian, 20 bytes).
+pub fn encode_aim(a: &Aim) -> Vec<u8> {
+    let mut b = Vec::with_capacity(AIM_BYTES);
+    b.push(AIM_KIND);
+    b.extend_from_slice(&[0, 0, 0]);
+    for v in a.mouse {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    for v in a.world {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    b
+}
+
+/// The inverse of [`encode_aim`].
+pub fn decode_aim(b: &[u8]) -> Result<Aim, String> {
+    if b.len() != AIM_BYTES || b[0] != AIM_KIND {
+        return Err(format!("aim frame is {} bytes, kind {}; want {AIM_BYTES}, {AIM_KIND}", b.len(), b.first().copied().unwrap_or(0)));
+    }
+    let i = |o: usize| i32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
+    let f = |o: usize| f32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
+    Ok(Aim { mouse: [i(4), i(8)], world: [f(12), f(16)] })
+}
 /// The tile response down-frame: kind u8 = 0x81, three zero bytes, x, y, w, h, world width and height (i32), then the records.
 pub const TILE_RESPONSE_KIND: u8 = 0x81;
 pub const TILE_RESPONSE_HEADER_BYTES: usize = 28;
@@ -1515,9 +1552,16 @@ pub struct HostLink {
     tiles: TileStats,
     /// Plan 72, 10a.6 A2: the last nearby chests block read (kept until the host sends a new one, as the host sends only changes).
     nearby: Option<Vec<NearbyChest>>,
+    /// Plan 72, 10a.11: the pointer sent before each input frame (none until the client sets one).
+    aim: Option<Aim>,
 }
 
 impl HostLink {
+    /// Sets the pointer sent with every following tick (the aim frame, [`AIM_KIND`]).
+    pub fn set_aim(&mut self, a: Aim) {
+        self.aim = Some(a);
+    }
+
     /// Starts the host named by `TRS_HOST_CMD` on `port` and connects to it.
     pub fn spawn(port: u16) -> Result<Self, String> {
         let cmd = std::env::var(ENV_HOST_CMD).map_err(|_| format!("{ENV_HOST_CMD} is not set (the host command, on a scratch copy)"))?;
@@ -1537,7 +1581,7 @@ impl HostLink {
             .spawn()
             .map_err(|e| format!("starting {program}: {e}"))?;
         match connect(port, &mut child) {
-            Ok(stream) => Ok(Self { child, stream, port, frames: 0, tiles: TileStats::default(), nearby: None }),
+            Ok(stream) => Ok(Self { child, stream, port, frames: 0, tiles: TileStats::default(), nearby: None, aim: None }),
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -1625,6 +1669,12 @@ impl HostLink {
 
     /// Writes one up-frame (the input for the next tick).
     pub fn write_up(&mut self, input: &PlayerLocalInput) -> Result<(), String> {
+        if let Some(a) = self.aim {
+            let aim = encode_frame(&encode_aim(&a)).map_err(|e| e.to_string())?;
+            if let Err(e) = self.stream.write_all(&aim) {
+                return Err(self.host_error("writing an aim frame", &e));
+            }
+        }
         let payload = encode_up(input)?;
         let frame = encode_frame(&payload).map_err(|e| e.to_string())?;
         match self.stream.write_all(&frame).and_then(|_| self.stream.flush()) {
@@ -1690,6 +1740,19 @@ fn connect(port: u16, child: &mut Child) -> Result<TcpStream, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_aim_frame_round_trips_and_is_20_bytes_of_kind_0x90() {
+        let a = Aim { mouse: [640, -3], world: [1234.5, 99.25] };
+        let b = encode_aim(&a);
+        assert_eq!(b.len(), AIM_BYTES);
+        assert_eq!(&b[..4], &[0x90, 0, 0, 0]);
+        assert_eq!(decode_aim(&b).unwrap(), a);
+        assert!(decode_aim(&b[..19]).is_err());
+        let mut bad = b.clone();
+        bad[0] = TILE_REQUEST_KIND;
+        assert!(decode_aim(&bad).is_err());
+    }
     use terraria_rs::sim::snapshot::{DUMP_MAGIC, WorldSnap};
 
     /// A reader that returns at most one byte per call (partial reads).

@@ -51,6 +51,16 @@ pub struct InputHarness {
     record: Option<BufWriter<File>>,
     /// The last `controls` and `requests` words (for tests and the record).
     last_words: (u32, u32),
+    /// Plan 72, 10a.11: the hotbar key pressed this tick (`Triggers.Current.Hotbar1..10`, the last one wins: Player.cs 25287-25298) and
+    /// the wheel's whole notches (`ScrollWheelDelta / -120`, Player.cs 32094-32097; the caller applies the inventory and menu gates).
+    last_hotbar: HotbarInput,
+}
+
+/// The hotbar part of one input tick (see [`InputHarness::hotbar`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HotbarInput {
+    pub key: Option<i32>,
+    pub wheel_steps: i32,
 }
 
 impl InputHarness {
@@ -98,6 +108,7 @@ impl InputHarness {
             words: false,
             record: None,
             last_words: (0, 0),
+            last_hotbar: HotbarInput::default(),
         }
     }
 
@@ -195,6 +206,13 @@ impl InputHarness {
         let w = controls_from_triggers(&mut self.state, &mut self.env, &mut pack.current, &mut self.player, &ctx);
         let (controls, requests) = ({ w.controls }, { w.requests });
         self.last_words = (controls, requests);
+        let mut key = None;
+        for (i, down) in trs_input::hotbar_controls::hotbar_keys(&pack.current).iter().enumerate() {
+            if *down {
+                key = Some(i as i32);
+            }
+        }
+        self.last_hotbar = HotbarInput { key, wheel_steps: self.state.scroll_wheel_delta / -120 };
 
         // The dump line: the raw part as the probe prints it (keys only while focused, as the replay does), then the
         // vanilla tail after the tick.
@@ -230,6 +248,11 @@ impl InputHarness {
         println!("{line}");
         self.tick += 1;
         line
+    }
+
+    /// The hotbar key and wheel of the last tick.
+    pub fn hotbar(&self) -> HotbarInput {
+        self.last_hotbar
     }
 
     /// The last input word built (controls, requests).

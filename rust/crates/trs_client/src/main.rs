@@ -363,6 +363,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Mouse Over");
     // `Main.npcChatRelease`: false after an NPC click until the right button is released.
     let mut npc_chat_release = true;
+    // Plan 72, 10a.11: the pointer and the layers' mouse-interface flag of the last frame, the held hotbar key and `Main.blockMouse`.
+    let mut last_aim = trs_client::host_link::Aim::default();
+    let mut frame_mouse_interface = false;
+    let mut hotbar_prev_key: Option<i32> = None;
     // The buff type under the mouse this frame (147 is the banner buff: `Main.bannerMouseOver`), -1 for none.
     let mut buff_hover_type: i32 = -1;
     'main: loop {
@@ -500,6 +504,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 _ => None,
             };
+            // Plan 72, 10a.11 (a): this tick's input (the harness's words under `TRS_INPUT=1`, the queued command records, the hotbar key
+            // or wheel step) and the pointer go up with the request; the host applies them to the linked player.
+            {
+                let words = input.as_ref().map(|h| h.last_words()).unwrap_or((0, 0));
+                let hotbar = input.as_ref().and_then(|h| {
+                    let facts = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities).map(|(p, _)| (p.selected_item, p.hb_locked != 0)));
+                    let (selected, hb_locked) = facts.unwrap_or((0, false));
+                    let f = trs_client::input_send::HotbarFacts { selected, hb_locked, inventory_open: inventory.open() };
+                    trs_client::input_send::hotbar_choice(h.hotbar(), f, &mut hotbar_prev_key)
+                });
+                let hb_locked = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).is_some_and(|(p, _)| p.hb_locked != 0);
+                let up = trs_client::input_send::build_input(words, frame_mouse_interface, false, hotbar, hb_locked, &mut inv_route);
+                s.set_input(up, last_aim);
+            }
             match s.tick_with(rect) {
                 Err(e) => return Err(format!("host link: {e}").into()),
                 Ok((_, block)) => {
@@ -854,6 +872,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             mouse_right_release: hud_right_release,
             cursor_scale: hud.cursor.scale,
         };
+        {
+            let zoom = hud_screen.zoom.max(0.01);
+            let tl = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * zoom)];
+            last_aim = trs_client::host_link::Aim { mouse: hud_screen.mouse, world: [tl[0] + hud_screen.mouse[0] as f32 / zoom, tl[1] + hud_screen.mouse[1] as f32 / zoom] };
+            frame_mouse_interface = false;
+        }
         // Plan 72, 10a.9 decision 3 (2026-12-19): `Main.playerInventory` is the host's flag from the dresser feed (kind 0x8A, bit 5),
         // not a placeholder. The host sets it on the inventory key, on chest and shop opens, and clears it on close (vanilla).
         // Plan 72, 10a.9 follow-up item 1: the host's flag is copied on its edge; the Escape toggle is the client's (`inventory_toggle`).
@@ -1427,6 +1451,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             };
                             match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), bn.as_ref(), cr.as_ref(), hud_screen.ui_scale) {
                                 Ok(out) => {
+                                    frame_mouse_interface |= out.mouse_interface;
                                     // Plan 72, 10a.9 round 3 item 1: the grid's hover (`ItemSlot.Handle` -> `MouseHover` on the slot under the
                                     // mouse, Main.cs 41918-41932). The hotbar (layer 30, drawn after) replaces it when both are hovered.
                                     if let (true, Some(loc)) = (gate.player_inventory, loader.as_ref().and_then(|l| l.localization.as_ref())) {
@@ -1657,8 +1682,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             _ => None,
                         };
                         let text = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
-                        match trs_client::chat_frame::draw_death(&mut ui_batch, &fonts, &mut chat.death, snap, p.as_ref(), texts.as_ref(), [hud_screen.width, hud_screen.height], &text) {
-                            // The respawn skip is an out event (kind 13); the jump edge is the input layer's (10a.11), so none yet.
+                        match trs_client::chat_frame::draw_death(&mut ui_batch, &fonts, &mut chat.death, snap, p.as_ref(), texts.as_ref(), [hud_screen.width, hud_screen.height], &text, input.as_ref().is_some_and(|h| h.last_words().0 & terraria_rs::sim::input::IN_JUMP != 0)) {
+                            // The respawn skip is an out event (kind 13); the jump edge is the harness's `IN_JUMP` word (10a.11).
                             Ok(out) => {
                                 let allowed = snap.ui.local_flags & terraria_rs::sim::snapshot::UI_LOCAL_SKIP_ALLOWED != 0;
                                 if let Some(rec) = trs_client::senders::respawn_skip_from_out(&out, allowed) {
@@ -1697,6 +1722,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             match trs_client::chat_frame::draw_npc_chat(&mut ui_batch, ui_bridge.assets(), &fonts, &mut chat.npc, &facts) {
                                 // Plan 72 10a.7 item 4: a clicked choice queues kind 27 with its registry index.
                                 Ok(out) => {
+                                    // The NPC dialog's box takes the mouse (`player.mouseInterface`): the host's use-item gate while it is open.
+                                    frame_mouse_interface |= out.mouse_interface;
                                     if let Some((_, kind)) = out.buttons.as_ref().and_then(|b| b.interact) {
                                         trs_client::click_router::route_npc_interact(kind, &mut inv_route.queue);
                                     }
@@ -1919,6 +1946,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             // Plan 72, 10a.6 item 2 (kind 24): a hotbar click the layer accepted is queued as `HOTBAR_SELECT`; the host
                             // applies it at 10a.11 (the queue is not read yet, so nothing changes in the running client).
                             Ok(out) => {
+                                frame_mouse_interface |= out.mouse_interface;
                                 trs_client::click_router::route_hotbar_click(out.change_item, f.hb_locked, &mut inv_route.queue);
                                 // The hotbar's hover (`ItemSlot.MouseHover`, `hoverItemName` and `rare`) feeds layer 33.
                                 if let Some(n) = out.hover_name.clone() {

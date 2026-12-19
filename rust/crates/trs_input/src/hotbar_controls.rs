@@ -90,7 +90,7 @@ pub fn clamp_hotbar_offset(offset: i32) -> i32 {
 }
 
 /// `Triggers.Current.Hotbar1..10` as a list: index 0 is Hotbar1.
-fn hotbar_keys(t: &TriggersSet) -> [bool; 10] {
+pub fn hotbar_keys(t: &TriggersSet) -> [bool; 10] {
     [
         t.hotbar1(),
         t.hotbar2(),

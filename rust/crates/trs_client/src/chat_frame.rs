@@ -124,7 +124,7 @@ pub fn skip_blockers(local_flags: u8) -> SkipBlockers {
 }
 
 /// The death screen (layer 35, `DrawInterface_35_YouDied`) for one frame. With no local player, or not dead, nothing is drawn.
-pub fn draw_death(batch: &mut UiBatch, fonts: &TextFonts, state: &mut YouDiedState, snap: &Snapshot, p: Option<&PlayerSnap>, texts: Option<&DeathTexts>, screen: [i32; 2], input: &TextInput) -> Result<YouDiedOut, UiError> {
+pub fn draw_death(batch: &mut UiBatch, fonts: &TextFonts, state: &mut YouDiedState, snap: &Snapshot, p: Option<&PlayerSnap>, texts: Option<&DeathTexts>, screen: [i32; 2], input: &TextInput, jump: bool) -> Result<YouDiedOut, UiError> {
     let (Some(p), Some(t)) = (p, texts) else { return Ok(YouDiedOut::default()) };
     let skip = skip_blockers(snap.ui.local_flags);
     let i = YouDiedIn {
@@ -139,8 +139,8 @@ pub fn draw_death(batch: &mut UiBatch, fonts: &TextFonts, state: &mut YouDiedSta
         respawn_in_text: &t.respawn_in,
         respawn_skip_text: &t.respawn_skip,
         skip,
-        // The jump trigger is the input layer's (10a.11): no edge until then, so no respawn-skip request is made here.
-        jump: false,
+        // `PlayerInput.Triggers.Current.Jump` (plan 72, 10a.11: the input harness's `IN_JUMP` word of this frame; false without it).
+        jump,
         // The gamepad hints are the input layer's too (step 9 / 10a.11): not shown.
         gamepad: GamepadHints { show: false, drawing_player_chat: false, disable_display: true, text: "", game_menu: false, menu_mode_zero: true },
     };

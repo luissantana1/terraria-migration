@@ -192,6 +192,15 @@ internal static unsafe class SimInput
 			lb |= LbWingKnown;
 			SetLights(p.whoAmI, lb, cubeProj, wing);
 		}
+		// Plan 72, 10a.11: the linked player's client-decided words come from the wire (the host has no keyboard, no gamepad and no light map
+		// of its own): the requests and light bits as sent, with the dark and gamepad-idle readings of the controls. Unlinked: unchanged.
+		if (local && LinkedLocal.Active)
+		{
+			requests = LinkedLocal.WireRequests;
+			c |= LinkedLocal.WireControls & (DarkKnown | DarkSafe | GamepadIdle);
+			smart = LinkedLocal.WireLightBits;
+			lb = 0;
+		}
 		var words = new SimHost.NativePlayerInput
 		{
 			Player = p.whoAmI,

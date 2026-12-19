@@ -1,6 +1,8 @@
 using System;
 using System.Reflection;
+using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.GameInput;
 
 namespace Terraria.PortDiag;
 
@@ -39,6 +41,106 @@ internal static class LinkedLocal
 		_savedMyPlayer = Main.myPlayer;
 		Main.myPlayer = SyntheticPlayer.Slot;
 		Active = true;
+		ApplyInput();
+	}
+
+	// ---- Plan 72, 10a.11 (b): the client's input of this tick, applied to the linked player ----------------------------------------
+	// The words are the 80-byte PlayerLocalInput the transport read (HostTransport.Last): controls u32 at 4, requests u32 at 8, light
+	// bits at 12, command count at 13 and four 16-byte records from 16. The pointer is the aim frame (HostTransport.Aim*).
+	// The controls enter as vanilla's keyboard does: into PlayerInput.Triggers.Current (Player.Update_ReadInput then runs
+	// ResetControls and CopyInto for the local player, so jump, items, the inventory key and the rest take vanilla's own path; the
+	// edges come from Triggers.Update). The pointer sets Main.mouseX/mouseY, Main.screenPosition (so MouseWorld is the client's) and
+	// the mouse buttons. Hotbar selection is the kind 24 record (below). Before the first up-frame the words are zero.
+	internal static uint WireControls, WireRequests;
+	internal static byte WireLightBits;
+	private static bool _prevLeft, _prevRight;
+	// Test hook (LINKED_APPLY_LOG=1): one line per tick that changes anything.
+	private static readonly bool _log = PortDiagEnv.Get("LINKED_APPLY_LOG") == "1";
+
+	private static void ApplyInput()
+	{
+		byte[] f = HostTransport.Last;
+		uint controls = BitConverter.ToUInt32(f, 4), requests = BitConverter.ToUInt32(f, 8);
+		WireControls = controls; WireRequests = requests; WireLightBits = f[12];
+		Player p = Main.player[SyntheticPlayer.Slot];
+		if (p == null) return;
+		TriggersPack t = PlayerInput.Triggers;
+		if (t.Current.KeyStatus.Count == 0) t.Initialize();
+		t.Reset();
+		TriggersSet c = t.Current;
+		bool B(uint bit) => (controls & bit) != 0;
+		c.Up = B(SimInput.Up); c.Down = B(SimInput.Down); c.Left = B(SimInput.Left); c.Right = B(SimInput.Right);
+		c.Jump = B(SimInput.Jump); c.Grapple = B(SimInput.Hook); c.SmartSelect = B(SimInput.Torch); c.SmartCursor = B(SimInput.Smart);
+		c.QuickMount = B(SimInput.Mount); c.QuickHeal = B(SimInput.QuickHeal); c.QuickMana = B(SimInput.QuickMana);
+		c.Dash = B(SimInput.Dash); c.ArmorSetAbility = B(SimInput.ArmorSetAbility); c.Inventory = B(SimInput.Inv);
+		c.Throw = B(SimInput.Throw); c.OpenCreativePowersMenu = B(SimInput.CreativeMenu);
+		c.MapZoomIn = B(SimInput.MapZoomIn); c.MapZoomOut = B(SimInput.MapZoomOut); c.MapAlphaUp = B(SimInput.MapAlphaUp);
+		c.MapAlphaDown = B(SimInput.MapAlphaDown); c.MapFull = B(SimInput.MapFullScreen); c.MapStyle = B(SimInput.MapStyle);
+		// The use bits are the client's CopyInto result (mouse left past the interface gate, mouse right): back into the triggers.
+		c.MouseLeft = B(SimInput.UseItem); c.MouseRight = B(SimInput.UseTile);
+		t.Update();
+		if (HostTransport.HasAim)
+		{
+			Main.mouseX = HostTransport.AimMouseX; Main.mouseY = HostTransport.AimMouseY;
+			Main.screenPosition = new Vector2(HostTransport.AimWorldX - Main.mouseX, HostTransport.AimWorldY - Main.mouseY);
+		}
+		Main.mouseLeftRelease = !_prevLeft; Main.mouseRightRelease = !_prevRight;
+		Main.mouseLeft = c.MouseLeft; Main.mouseRight = c.MouseRight;
+		_prevLeft = c.MouseLeft; _prevRight = c.MouseRight;
+		Main.blockMouse = (requests & SimInput.BlockMouseReq) != 0;
+		p.mouseInterface = (requests & SimInput.MouseInterfaceReq) != 0;
+		int count = Math.Min((int)f[13], 4);
+		for (int k = 0; k < count; k++) ApplyCommand(p, f, 16 + 16 * k);
+		if (_log && (controls != 0 || count != 0)) Console.WriteLine("[LINKED] input controls 0x" + controls.ToString("x") + " requests 0x" + requests.ToString("x") + " commands " + count + " mouse " + Main.mouseX + "," + Main.mouseY + " world " + Main.MouseWorld);
+	}
+
+	// Kinds 3 and 4 (the left and right click of a slot, ItemSlot.LeftClick and RightClick on the owner's inventory or the open chest or
+	// bank): the click's Main state is set from the record's flags and the managed ItemSlot method runs, as vanilla's draw would call it;
+	// its rewritten wrapper then builds the entry's arguments from that state (PlayerSlotCalls.RunSlotLeft and RunSlotRight). Kind 4's third
+	// int packs the flags (bits 0 to 8) and the client clocks superFastStack, stackDelay and stackSplit (u56_slot.rs pack_right_word).
+	private static void ApplySlotClick(Player p, int kind, int context, int slot, int word)
+	{
+		Item[] inv = null;
+		switch (context)
+		{
+		case 0: case 2: inv = p.inventory; break;
+		case 3: if (p.chest >= 0 && p.chest < Main.chest.Length && Main.chest[p.chest] != null) inv = Main.chest[p.chest].item; break;
+		case 4: inv = p.bank.item; break;
+		case 32: inv = p.bank4.item; break;
+		}
+		if (inv == null || slot < 0 || slot >= inv.Length) { if (_log) Console.WriteLine("[LINKED] slot click kind " + kind + " context " + context + " slot " + slot + " ignored"); return; }
+		bool l = Main.mouseLeft, r = Main.mouseRight, lr = Main.mouseLeftRelease, rr = Main.mouseRightRelease;
+		if (kind == 3)
+		{
+			Main.mouseLeft = (word & SlotCall.LeftMouseLeft) != 0;
+			Main.mouseLeftRelease = (word & SlotCall.LeftMouseLeftRelease) != 0;
+			Terraria.UI.ItemSlot.LeftClick(inv, context, slot);
+		}
+		else
+		{
+			Main.mouseRight = (word & SlotCall.FlagMouseRight) != 0;
+			Main.mouseRightRelease = (word & SlotCall.FlagMouseRightRelease) != 0;
+			Main.superFastStack = (word >> 8) & 0xFF; Main.stackDelay = (word >> 16) & 0xFF; Main.stackSplit = (word >> 24) & 0xFF;
+			Terraria.UI.ItemSlot.RightClick(inv, context, slot);
+		}
+		Main.mouseLeft = l; Main.mouseRight = r; Main.mouseLeftRelease = lr; Main.mouseRightRelease = rr;
+		if (_log) Console.WriteLine("[LINKED] slot click kind " + kind + " context " + context + " slot " + slot + " mouseItem " + Main.mouseItem.type + "x" + Main.mouseItem.stack);
+	}
+
+	// One command record: kind u16 at +0, ints i32 x 3 at +4. Kinds 13 to 27 are the entries 894 + kind, whose arguments are the three
+	// ints as they are (respawn skip, NPC talk and the elder slime, hair, dresser, pylon, emote, power, sacrifice, clear-new, hotbar,
+	// banner, quick stack, NPC interact). Kind 1 (hotbar lock) is read by the native player module from the record (BuildInput copies
+	// the up-frame's records into Local). Kinds 2 to 12 (the slot clicks, chest buttons, sort, shop, craft, reforge) take the managed
+	// wrappers' arguments (the carried item row) and are not dispatched here: named in plan 72 "10a.11 status".
+	private static void ApplyCommand(Player p, byte[] f, int at)
+	{
+		int kind = f[at] | (f[at + 1] << 8);
+		if (kind == 3 || kind == 4) { ApplySlotClick(p, kind, BitConverter.ToInt32(f, at + 4), BitConverter.ToInt32(f, at + 8), BitConverter.ToInt32(f, at + 12)); return; }
+		if (kind < 13 || kind > 27) return;
+		PlayerArgs a = default;
+		a.I(BitConverter.ToInt32(f, at + 4)); a.I(BitConverter.ToInt32(f, at + 8)); a.I(BitConverter.ToInt32(f, at + 12));
+		bool ran = PlayerBridge.RunEntry(p, 894 + kind, ref a);
+		if (_log) Console.WriteLine("[LINKED] command kind " + kind + " entry " + (894 + kind) + " -> " + (ran ? "ran" : "declined"));
 	}
 
 	// The manager and the advisor are created as vanilla's client Initialize does (`Main.cs` 10811-10812; the dedicated host never runs

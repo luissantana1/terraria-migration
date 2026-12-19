@@ -683,6 +683,20 @@ internal static unsafe partial class PlayerBridge
 		SimHost.NativePlayerInput words = SimInput.LocalWords;
 		input.Local.Player = Main.myPlayer; input.Local.Controls = words.Controls; input.Local.Requests = words.Requests;
 		input.Local.LightBits = words.LightBits;
+		// Plan 72, 10a.11: the linked client's hotbar lock toggle (command kind 1) reaches the player module through the local channel.
+		// The other kinds are dispatched by LinkedLocal.ApplyCommand as entries, so only kind 1 records are copied here.
+		if (LinkedLocal.Active)
+		{
+			byte[] up = HostTransport.Last;
+			int n = Math.Min((int)up[13], 4), kept = 0;
+			for (int k = 0; k < n; k++)
+			{
+				if ((up[16 + 16 * k] | (up[17 + 16 * k] << 8)) != 1) continue;
+				for (int b = 0; b < 16; b++) input.Local.Commands[16 * kept + b] = up[16 + 16 * k + b];
+				kept++;
+			}
+			input.Local.CommandCount = (byte)kept;
+		}
 		return input;
 	}
 

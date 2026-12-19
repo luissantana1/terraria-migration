@@ -45,11 +45,17 @@ pub trait TickSource {
     /// One tick: optionally fetches the tiles of `tiles` (10a.4), sends `input` up, and returns the snapshot of the tick that
     /// ended with the tile block.
     fn step(&mut self, input: &PlayerLocalInput, tiles: Option<TileRect>) -> Result<(SnapshotFrame, Option<TileBlock>), String>;
+    /// Plan 72, 10a.11: the pointer sent with the following ticks (the aim frame). A source with no pointer ignores it.
+    fn set_aim(&mut self, _aim: crate::host_link::Aim) {}
 }
 
 impl TickSource for HostLink {
     fn step(&mut self, input: &PlayerLocalInput, tiles: Option<TileRect>) -> Result<(SnapshotFrame, Option<TileBlock>), String> {
         HostLink::step_with(self, input, tiles)
+    }
+
+    fn set_aim(&mut self, aim: crate::host_link::Aim) {
+        HostLink::set_aim(self, aim)
     }
 }
 
@@ -88,6 +94,13 @@ impl<S: TickSource> SimLink<S> {
         }
     }
 
+    /// Plan 72, 10a.11: the input of the next tick request (controls, requests, light bits and the command records) and its pointer.
+    /// The records of `input` are sent once: [`SimLink::tick_with`] clears them after the request.
+    pub fn set_input(&mut self, input: PlayerLocalInput, aim: crate::host_link::Aim) {
+        self.input = input;
+        self.source.set_aim(aim);
+    }
+
     /// The sim tick request of one frame. On success the new snapshot replaces the latest one; on error the latest one
     /// is kept and the error is returned (the caller ends the client: the host has exited or the link is broken).
     pub fn tick(&mut self) -> Result<TickInfo, String> {
@@ -99,6 +112,8 @@ impl<S: TickSource> SimLink<S> {
         self.limiter.wait();
         let t = Instant::now();
         let (frame, block) = self.source.step(&self.input, tiles)?;
+        // The command records are one-shot (vanilla's click happens once); the words are rebuilt by the caller each frame.
+        self.input = PlayerLocalInput::default();
         let dt = t.elapsed();
         self.step_sum += dt;
         self.step_max = self.step_max.max(dt);
@@ -261,6 +276,22 @@ mod tests {
             });
             Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None }, block))
         }
+    }
+
+    /// Plan 72, 10a.11: the input set for a tick goes up with that request only (the command records are one-shot).
+    #[test]
+    fn the_set_input_is_sent_once() {
+        let mut link = SimLink::new(FakeHost::default());
+        let mut up = PlayerLocalInput::default();
+        up.controls = 0x14;
+        up.command_count = 1;
+        link.set_input(up, crate::host_link::Aim::default());
+        link.tick().unwrap();
+        link.tick().unwrap();
+        let (a, b) = (link.source.inputs[0], link.source.inputs[1]);
+        let (c0, n0, c1, n1) = (a.controls, a.command_count, b.controls, b.command_count);
+        assert_eq!((c0, n0), (0x14, 1));
+        assert_eq!((c1, n1), (0, 0));
     }
 
     #[test]

@@ -78,6 +78,18 @@ internal static class HostTransport
 	// Plan 72, 10a.4: tile request and response frames (layouts in the header comment).
 	internal const int TileRequestBytes = 20;
 	internal const byte TileRequestKind = 1;
+	// Plan 72, 10a.11: the aim frame (client to host), a typed up-frame of the same 20 bytes as a tile request, told apart by its first
+	// byte: kind 0x90, three zero bytes, Main.mouseX and mouseY (i32), Main.MouseWorld X and Y (f32). Sent before the input frame; the
+	// last one read stays until the next (the client sets it once per frame). Not a snapshot field, no bump, no command kind.
+	internal const byte AimKind = 0x90;
+	private static bool _hasAim;
+	private static int _aimMouseX, _aimMouseY;
+	private static float _aimWorldX, _aimWorldY;
+	internal static bool HasAim => _hasAim;
+	internal static int AimMouseX => _aimMouseX;
+	internal static int AimMouseY => _aimMouseY;
+	internal static float AimWorldX => _aimWorldX;
+	internal static float AimWorldY => _aimWorldY;
 	internal const byte TileResponseKind = 0x81;
 	internal const int TileResponseHeaderBytes = 28;
 	internal const int TileRecordBytes = 16;
@@ -705,7 +717,15 @@ internal static class HostTransport
 			uint n = (uint)(head[0] | (head[1] << 8) | (head[2] << 16) | (head[3] << 24));
 			if (n == TileRequestBytes)
 			{
-				ServeTiles(ReadExact(TileRequestBytes));
+				byte[] req = ReadExact(TileRequestBytes);
+				if (req[0] == AimKind)
+				{
+					_aimMouseX = BitConverter.ToInt32(req, 4); _aimMouseY = BitConverter.ToInt32(req, 8);
+					_aimWorldX = BitConverter.ToSingle(req, 12); _aimWorldY = BitConverter.ToSingle(req, 16);
+					_hasAim = true;
+					continue;
+				}
+				ServeTiles(req);
 				continue;
 			}
 			if (n != UpPayloadBytes || n > MaxFrameBytes)
