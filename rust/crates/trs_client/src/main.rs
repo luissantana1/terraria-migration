@@ -248,6 +248,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let ui_bridge_on = env_flag("TRS_UI_BRIDGE", false);
     let mut ui_bridge = trs_client::ui_bridge::UiBridge::new();
     let mut ui_batch = trs_render::ui::UiBatch::new();
+    // Plan 72, 10a.8a (TRS_MENU=1): the title menu runs before the world (menu_client.rs). `TRS_MENU_SEED` seeds its stream.
+    let menu_on = env_flag("TRS_MENU", false);
+    let mut menu = trs_client::menu_client::MenuClient::new(env("TRS_MENU_SEED").and_then(|v| v.parse().ok()).unwrap_or(1));
+    let menu_facts = trs_client::menu_client::MenuFacts::default();
+    let mut menu_report = trs_client::menu_client::MenuDrawReport::default();
+    let mut menu_draws_seen = 0u64;
     // Plan 72, 10a.7 item 2 (popups): the static PopupText slots, replayed once per host tick and drawn every frame.
     let mut item_popups = trs_ui::item_popup::ItemPopupManager::default();
     let mut popup_tick_applied: Option<u64> = None;
@@ -713,6 +719,37 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                 }
             }
+        }
+        // Plan 72, 10a.8a (TRS_MENU=1): while the title menu runs, its frame replaces the world frame (vanilla's DrawMenu branch of
+        // DoDraw). The menu's draws go through the UI bridge; a Play ends the menu and the world frame runs from the next frame.
+        if menu_on && menu.running() {
+            let loc = loader.as_ref().and_then(|l| l.localization.as_ref());
+            ui_bridge.begin_frame(&mut content, &mut renderer);
+            let fonts = ui_bridge.fonts();
+            let mouse = trs_ui::menu_tail_a::TailMouse {
+                x: hud_screen.mouse[0] as i32,
+                y: hud_screen.mouse[1] as i32,
+                left: hud_screen.mouse_left,
+                left_release: hud_screen.mouse_left_release,
+                right: hud_screen.mouse_right,
+                right_release: hud_screen.mouse_right_release,
+            };
+            let frame = menu.tick(loc, ui_bridge.assets(), fonts.as_deref(), [dw as i32, dh as i32], &menu_facts, mouse);
+            menu_draws_seen += 1;
+            if let Err(e) = trs_client::menu_client::draw_frame(&mut ui_batch, ui_bridge.assets(), fonts.as_deref(), &frame, &mut menu_report) {
+                eprintln!("[menu] draw: {e:?}");
+            }
+            let out = ui_bridge.finish(&mut ui_batch, &mut content, &mut renderer);
+            renderer.render(&trs_render::Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &out, misc: &[], screen: &[] })?;
+            if !menu.running() {
+                eprintln!("[menu] end: {:?} after {} frames; mode {}", menu.outcome, menu.frames, trs_client::menu_client::mode_label(&menu.state));
+            }
+            last_frame = Some(Instant::now());
+            limiter.wait();
+            if menu.outcome == Some(trs_client::menu_client::MenuOutcome::Quit) {
+                break 'main;
+            }
+            continue;
         }
         // Plan 72, 10a.7 item 2 (popups): the host's PopupText.NewText calls of the tick are replayed once per host tick (then
         // UpdateItemText), and DrawItemTextPopups runs every frame. Vanilla calls it in DoDraw (pristine Main.cs 63776), after the
@@ -1213,6 +1250,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         eprintln!(
             "[client] UI bridge: static sheets {}/{} ready, {} failed; fonts ready {}; dynamic sheets ready {}, failed {}, pending {}; ready {}",
             r.static_ready, r.static_total, r.static_failed, r.fonts_ready, r.dynamic_ready, r.dynamic_failed, r.dynamic_pending, ui_bridge.ready()
+        );
+    }
+    if menu_on {
+        eprintln!(
+            "[menu] exit: frames {} draws {} mode {} sounds {:?} unapplied {:?} missing assets {:?} unresolved keys {:?} hooks skipped {:?} previews {} text skipped {}",
+            menu.frames, menu_draws_seen, trs_client::menu_client::mode_label(&menu.state), menu.sounds, menu.unapplied, menu_report.missing_assets, menu.unresolved_keys, menu_report.hooks_skipped, menu_report.previews_skipped, menu_report.text_skipped
         );
     }
     let s = renderer.stats();

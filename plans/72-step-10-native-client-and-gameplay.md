@@ -3103,3 +3103,58 @@ Commits: 7d03d64 (item 2 popup order, items 3a and 3b hair purse and gate), 62e1
 - Tests (release, bounded): trs_ui 1304 lib plus integration targets; trs_client 364 lib plus 2 integration; terraria_rs unchanged.
 - Linked live (slot 3, 140 ticks, `scratch-repro/runs/10a7-live/live-f2.txt`): `[HOST] linked achievements` logged, lock-step 139 of 139, checks failed 0, no TerrariaServer left.
 - Identity: three unlinked census-on runs (slot 3, 1500 ticks): md5 8e8957b8 each (`scratch-repro/runs/id10a7g-{1,2,3}.txt`).
+
+## 10a.8a status (title menu and menu tail, Haiku build agent, 2026-12-19)
+
+Scope: the client side of `trs_ui::menu` (the pure frame, plan 70 8g1a-8g1j) on the native client. New module
+`rust/crates/trs_client/src/menu_client.rs`: `MenuClient` (the `MenuState`, the presentation stream `MenuRng` over
+`UnifiedRandom` seeded from `TRS_MENU_SEED`, default 1), `MenuFacts` (the world-side inputs), `tick` (builds the `MenuInput`
+from the screen, the mouse, the textures and the English tables; runs `menu_frame_with`; routes the events), `draw_frame`
+(the `MenuDraw` records into one `UiBatch` at UI scale 1, alpha blend, linear sampler; a missing texture is named and skipped).
+Wired in `main.rs` behind `TRS_MENU=1`: the menu frame replaces the world frame before the popup replay; `PlayWorld` ends
+the menu (the world frame runs from the next frame), `QuitGame` ends the run; the exit line `[menu] exit:` lists the
+unapplied events, missing assets, unresolved keys and skipped records. No snapshot bump, no input bit, no command kind,
+no C# or rewriter change.
+
+**Text:** `Lang.menu[n]` is `loc.lang.legacy["menu"]` (the `LegacyMenu.n` table, 254 entries); a key the chain asks for
+(`Language.GetTextValue`) is looked up in the manager on the next frame; a key the manager lacks is listed in
+`unresolved_keys` (none in the live run).
+
+**Per screen (title, the mode chain's own part):**
+- Title (mode 0): wired. The logo draws (`Images/Logo` to `Logo6`), the item rows, the hover and click (two frames: the hover
+  sets the focus, the click sets `selectedMenu`, the next frame's chain routes it), the version line, the footer fade. Live:
+  windowed run `TRS_SPLASH=quick TRS_MENU=1 TRS_UI_BRIDGE=1`, 208 frames on mode 0, no draw error, no missing asset.
+- Single Player (row 0): routes to character select (mode 1, `SetMenuMode(1)`). Test-driven (headless, two-frame click).
+- Exit (row 6): `QuitGame`, the run ends. Test-driven.
+- Settings, Multiplayer, Credits, the hub, the language list and the rest of the chain: reached through the same
+  `trs_ui` branches; the client performs their mode change (state) and lists their host writes by name in `unapplied`.
+
+**Client-kept values (not the snapshot):** `MenuState` (the whole `Main` menu field set the port keeps), the presentation
+stream (`MenuRng`, the seed), the `MenuFacts` defaults: `world_surface` 150, `tile_color_r` 100, `day_time` true, `cave_parallax` 0,
+the three volumes 0.5, `bg_scroll` 0 (the fixture values of `menu::tests::input`). Owed: the menu's world facts are the
+managed host's (`worldSurface`, `dayTime`, the tile colour, the backdrop); until the host sends them, the title draws the
+fixture state.
+
+**Events performed:** `PlaySound` ids are collected in `MenuClient::sounds` (no audio yet; owed to 10a.10, `audio_adapt::menu_event`
+already maps them). `PlayWorld`, `QuitGame`, the mode, the UI state and the back lock. Events the chain raises but the
+client does not perform yet (named in `unapplied` in the live run): `ResetWorldScene`, `ClearChatMonitor`,
+`UpdateStarsAndClouds`, `SetBackground(0)`, `SetNetMode(0)` (title resets, no-ops while nothing is behind the menu; the
+stars and clouds are not ported). The rest of the host writes (`LoadPlayers`, `ErasePlayer`, `EraseWorld`, `OpenTextEntry`,
+`OpenNameEntry`, `SetGameMode`, `SetWorldEvil`, `SetWorldSize`, `HostAndPlay`, `StartRemoteConnection`, `ApplyDisplayMode`,
+`SaveSettings`, `ToggleFullScreen`, `ActivateCreditsRoll`, ...) are listed by name and are 10a.8b/c or later.
+
+**Skipped records (named):** `Hook(Fps)` (debug line), `Hook(Cursor)` and `Hook(PendingMouseText)` (the cursor layer 8e1
+and the mouse text are other layers: the title cursor is not drawn yet, owed), `Hook(AchievementCompletePopups)` (the popup
+layer draws it with the world). `PendingPlayerPreview` is 8g2 (the character preview, 10a.8b).
+
+**Owed (named):**
+- UI scale: `PreDrawMenu` (`trs_ui::menu::pre_draw_menu`, Main.cs 53384-53407) is not called yet; the menu draws at scale 1.
+- The title cursor (`DrawCursor(DrawThickCursor())`) and the pending mouse text: call the 8e1 cursor and mouse-text layers
+  from the menu frame (the hooks are in `MenuDraw::Hook`).
+- Recorder compare of the title (menu tail and point 2000): not run (owed; a vanilla draw compare of the title needs the
+  recorder on a quiet machine; the layer records are per call).
+- Title music (`trs_audio` menu track) and the title's sounds: owed to 10a.10.
+
+**Tests:** `trs_client` lib 370 passed (364 before, 6 new: the first frame is the main menu with the logo, the random
+stream repeats for one seed, a missing texture is named and skipped, the mode label, Single Player opens character select,
+Exit quits). Release build of the client binary and `cargo check -p trs_client` clean.
