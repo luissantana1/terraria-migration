@@ -1004,6 +1004,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         // Plan 72, 10a.9 item 2: `DrawMap` runs the fullscreen block when the map is open, the style 2 overlay when the
                         // style is 2, else the minimap (Main.cs 56433-57260). The full-map layers take the same inputs as the minimap.
                         if mc.view.fullscreen || mc.map_style == 2 {
+                            // The pylon names: `Lang.GetItemNameValue(GetPylonItemTypeFromTileStyle(kind))` (plan 72, 10a.9 item 5).
+                            let pylon_names: Vec<String> = match loader.as_ref().and_then(|l| l.localization.as_ref()) {
+                                Some(loc) => snap
+                                    .ui
+                                    .pylons
+                                    .iter()
+                                    .map(|p| {
+                                        let key = loc.lang.item_name(&loc.manager, trs_client::map_client::pylon_item_type(p.kind)).key().to_string();
+                                        loc.manager.get_text_value(&key).unwrap_or_default()
+                                    })
+                                    .collect(),
+                                None => Vec::new(),
+                            };
                             let full = trs_client::map_client::FullFrameIn {
                                 screen: [hud_screen.width, hud_screen.height],
                                 screen_position: hud_screen.camera,
@@ -1018,6 +1031,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 home,
                                 after_use,
                                 pylons: &snap.ui.pylons,
+                                world_surface: snap.world.world_surface,
+                                pylon_names: &pylon_names,
                             };
                             match trs_client::map_client::draw_full_layer(mc, &mut ui_batch, ui_bridge.assets(), &full) {
                                 Ok(out) => {

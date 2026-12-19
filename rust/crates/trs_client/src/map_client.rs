@@ -381,6 +381,51 @@ pub struct FullFrameIn<'a> {
     pub home: Option<[f32; 2]>,
     pub after_use: Option<[f32; 2]>,
     pub pylons: &'a [UiPylon],
+    /// `Main.worldSurface` of the snapshot (the background's surface line; plan 72, 10a.9 item 5).
+    pub world_surface: f64,
+    /// The name of each pylon of `pylons`, in its order (`Lang.GetItemNameValue` of the pylon item, [`pylon_item_type`]); an
+    /// empty name when the localization is not loaded.
+    pub pylon_names: &'a [String],
+}
+
+/// `TETeleportationPylon.GetPylonItemTypeFromTileStyle(kind)`: the item of a pylon kind (style 1 to 10; the others, 4876).
+pub fn pylon_item_type(kind: u8) -> i32 {
+    match kind {
+        1 => 4875,
+        2 => 4916,
+        3 => 4917,
+        4 => 4918,
+        5 => 4919,
+        6 => 4920,
+        7 => 4921,
+        8 => 4951,
+        9 => 5652,
+        10 => 5653,
+        _ => 4876,
+    }
+}
+
+/// The head textures of the client's assets: a town head is `Images/NPC_Head_{n}` (`TextureAssets.NpcHead`), a boss head
+/// `Images/NPC_Head_Boss_{n}` (`TextureAssets.NpcHeadBoss`). The outlined variants and the player heads (the `MapHeadRenderer`
+/// target, which needs the player's appearance drawn to a target) are owed: `None`, so they are not drawn.
+pub struct AssetHeads<'a> {
+    pub assets: &'a Assets,
+}
+
+impl MapHeads for AssetHeads<'_> {
+    fn town_head(&self, head: i32) -> Option<MapHeadTex> {
+        self.assets.find(&format!("Images/NPC_Head_{head}")).map(head_tex)
+    }
+    fn boss_head(&self, head: i32) -> Option<MapHeadTex> {
+        self.assets.find(&format!("Images/NPC_Head_Boss_{head}")).map(head_tex)
+    }
+    fn player_head(&self, _player: usize, _border: [u8; 4]) -> Option<Tex> {
+        None
+    }
+}
+
+fn head_tex(t: Tex) -> MapHeadTex {
+    MapHeadTex { raw_size: t.size, outlined: None }
 }
 
 /// What the full-map layers produced for the caller: the sounds in order (the caller queues them), the pylon click (kind 19 through
@@ -413,7 +458,7 @@ pub fn map_pieces(mc: &MapClient, assets: &Assets) -> MapPieces {
 pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets, f: &FullFrameIn) -> Result<FullLayerOut, UiError> {
     let pieces = map_pieces(mc, assets);
     let max = [mc.store.copy.width() as i32, mc.store.copy.height() as i32];
-    let world_surface = 0.0; // owed: the background's surface line (`Main.worldSurface`, not kept on the client yet)
+    let world_surface = f.world_surface;
     let bg = trs_ui::map_background::BgIn {
         player_wall: None,
         zones: trs_ui::map_background::BgZones::default(),
@@ -458,7 +503,13 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
     let icons: Vec<PylonIcon> = f
         .pylons
         .iter()
-        .map(|p| PylonIcon { tile: [p.x as i32, p.y as i32], kind: p.kind, revealed: mc.store.copy.is_revealed(p.x as i32, p.y as i32), name: "" })
+        .enumerate()
+        .map(|(i, p)| PylonIcon {
+            tile: [p.x as i32, p.y as i32],
+            kind: p.kind,
+            revealed: mc.store.copy.is_revealed(p.x as i32, p.y as i32),
+            name: f.pylon_names.get(i).map_or("", String::as_str),
+        })
         .collect();
     let pylon_tile = (mc.view.pylon_tile != [-1, -1]).then(|| [mc.view.pylon_tile[0] as i32, mc.view.pylon_tile[1] as i32]);
     let pylon_in = PylonsIn { pylons: &icons, near: false, map_fullscreen: mc.view.fullscreen, map_pylon_tile: pylon_tile, mouse_left: f.mouse_left, mouse_left_release: f.mouse_left_release };
@@ -477,7 +528,7 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
     let no_death = |_slot: usize| -> String { String::new() };
     let no_teleport = |_name: &str| -> String { String::new() };
     let data = FullData {
-        heads: &NoHeads,
+        heads: &AssetHeads { assets },
         ctx: HeadContext { local: 0, net_mode: 2, team_colors: &TEAM_COLOURS_UNFED },
         players: &[],
         raw_y: &[],
@@ -732,5 +783,37 @@ mod tests {
         // A store of another generation has other names: its pieces are not these.
         let other = MapClient::new(4200, 1200);
         assert_eq!(map_pieces(&other, &assets).get(1, 0), None);
+    }
+}
+
+#[cfg(test)]
+mod head_and_pylon_tests {
+    use super::*;
+
+    /// `GetPylonItemTypeFromTileStyle`: kinds 1 to 10 are their items, the rest (and 0) the default 4876.
+    #[test]
+    fn the_pylon_item_follows_the_vanilla_switch() {
+        assert_eq!(pylon_item_type(0), 4876);
+        assert_eq!(pylon_item_type(1), 4875);
+        assert_eq!(pylon_item_type(7), 4921);
+        assert_eq!(pylon_item_type(8), 4951);
+        assert_eq!(pylon_item_type(10), 5653);
+        assert_eq!(pylon_item_type(11), 4876);
+    }
+
+    /// The town and boss heads come from their own asset names; a missing texture is no head (not drawn).
+    #[test]
+    fn the_heads_are_the_asset_textures_by_index() {
+        let mut a = Assets::new();
+        a.add("Images/NPC_Head_4", 30, 28);
+        a.add("Images/NPC_Head_Boss_7", 40, 36);
+        let h = AssetHeads { assets: &a };
+        let t = h.town_head(4).expect("the town head 4 is loaded");
+        assert_eq!(t.raw_size, [30, 28]);
+        assert!(t.outlined.is_none(), "the outlined variant is owed");
+        assert!(h.town_head(5).is_none());
+        assert_eq!(h.boss_head(7).expect("boss head 7").raw_size, [40, 36]);
+        assert!(h.boss_head(4).is_none(), "a town head is not a boss head");
+        assert!(h.player_head(0, [0; 4]).is_none(), "the player heads are owed");
     }
 }
