@@ -831,6 +831,16 @@ impl AudioHarness {
         self.focused = focused;
     }
 
+    /// The volume settings the driver uses now (`Main.soundVolume`, `ambientVolume`, `musicVolume`).
+    pub fn volumes(&self) -> Volumes {
+        self.live.audio.volumes
+    }
+
+    /// Copies the menu's settings to the driver (memory only; the config writer is 10a.12).
+    pub fn set_volumes(&mut self, v: Volumes) {
+        self.live.audio.volumes = v;
+    }
+
     /// Runs the ticks that `dt` covers at 60 a second (at most 5 per call, as vanilla's `FrameSkip` catch-up).
     pub fn advance(&mut self, dt: std::time::Duration) {
         self.acc = (self.acc + dt.as_secs_f64()).min(5.0 / 60.0);

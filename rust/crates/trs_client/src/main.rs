@@ -281,6 +281,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.8a (TRS_MENU=1): the title menu runs before the world (menu_client.rs). `TRS_MENU_SEED` seeds its stream.
     let menu_on = env_flag("TRS_MENU", false);
     let mut menu = trs_client::menu_client::MenuClient::new(env("TRS_MENU_SEED").and_then(|v| v.parse().ok()).unwrap_or(1));
+    // Plan 72, 10a.10: the menu starts from the harness's volumes (the config's, when TRS_CONFIG is set).
+    if let Some(a) = audio.as_ref() {
+        menu.volumes = a.volumes();
+    }
     let menu_facts = trs_client::menu_client::MenuFacts::default();
     let mut menu_report = trs_client::menu_client::MenuDrawReport::default();
     let mut menu_draws_seen = 0u64;
@@ -900,6 +904,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 menu.clipboard = platform.clipboard_text();
             }
             let frame = menu.tick(loc, ui_bridge.assets(), fonts.as_deref(), [dw as i32, dh as i32], &menu_facts, mouse, lists_now);
+            // Plan 72, 10a.10: the volume settings the menu wrote this frame go to the audio driver.
+            if std::mem::take(&mut menu.volumes_changed) {
+                if let Some(a) = audio.as_mut() {
+                    a.set_volumes(menu.volumes);
+                }
+            }
             menu_draws_seen += 1;
             if let Some(a) = &mut audio {
                 a.queue_fx(menu.take_fx());

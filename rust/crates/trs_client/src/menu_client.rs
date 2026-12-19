@@ -350,6 +350,10 @@ pub struct MenuClient {
     clipboard_write: Option<String>,
     /// The sounds the menu plays through the effect queue this frame (the voice preview); taken by the window after a tick.
     fx: Vec<crate::sound_effects::FxSound>,
+    /// The three volume settings the menu writes (`Main.musicVolume` and the others; memory only until the config writer, 10a.12).
+    /// The window copies them to the audio driver when `volumes_changed` is set (plan 72, 10a.10).
+    pub volumes: trs_audio::env::Volumes,
+    pub volumes_changed: bool,
     /// The frame of the last voice preview (`_playedVoicePreviewThisFrame`).
     voice_preview_frame: Option<u64>,
     /// `AssignRandomWorldName`'s `Language.SelectRandom` sources, from the English table (see [`MenuClient::load_random_names`]).
@@ -407,6 +411,8 @@ impl MenuClient {
             clipboard: String::new(),
             clipboard_write: None,
             fx: Vec::new(),
+            volumes: trs_audio::env::Volumes::default(),
+            volumes_changed: false,
             voice_preview_frame: None,
         }
     }
@@ -1151,10 +1157,19 @@ impl MenuClient {
     /// Routes the frame's events: sounds and the end of the menu are performed, the menu's screens open and close, and the
     /// host writes are listed by name.
     fn route(&mut self, frame: &MenuFrame) {
+        self.route_events(&frame.events);
+    }
+
+    /// The event routing of [`MenuClient::route`], over the events alone (tests build no frame).
+    fn route_events(&mut self, events: &[MenuEvent]) {
         self.sounds.clear();
-        for e in &frame.events {
+        for e in events {
             match e {
                 MenuEvent::PlaySound(id) => self.sounds.push(*id),
+                MenuEvent::SetMusicVolume(_) | MenuEvent::SetSoundVolume(_) | MenuEvent::SetAmbientVolume(_) => {
+                    crate::audio::apply_menu_volume(&mut self.volumes, e);
+                    self.volumes_changed = true;
+                }
                 MenuEvent::PlayWorld => self.outcome = Some(MenuOutcome::Play),
                 MenuEvent::QuitGame => self.outcome = Some(MenuOutcome::Quit),
                 MenuEvent::OpenMenuUiScreen(name) => match *name {
@@ -1184,9 +1199,6 @@ impl MenuClient {
                 | MenuEvent::SetMenuMultiplayer(_)
                 | MenuEvent::SetBgScroll(_)
                 | MenuEvent::SetCaveParallax(_)
-                | MenuEvent::SetMusicVolume(_)
-                | MenuEvent::SetSoundVolume(_)
-                | MenuEvent::SetAmbientVolume(_)
                 | MenuEvent::ClearTextInput
                 | MenuEvent::ClearBackupConfirmation => {}
                 other => {
@@ -1768,6 +1780,17 @@ mod tests {
         let long = measure_mouse_text(&fonts, "Seed options and secret seeds")[0];
         assert!(short > 0.0, "the real font measures a word");
         assert!(long > short, "a longer string is wider than a shorter one");
+    }
+
+    /// Plan 72, 10a.10: the menu's volume writes go to the client's settings (`Main.musicVolume` and the two others), and the
+    /// window copies them to the audio driver when `volumes_changed` is set. Starting values are the harness's (default here).
+    #[test]
+    fn the_menu_volume_writes_set_the_settings_and_flag_the_driver() {
+        let mut c = MenuClient::new(1);
+        assert!(!c.volumes_changed);
+        c.route_events(&[MenuEvent::SetMusicVolume(0.25), MenuEvent::SetSoundVolume(0.5), MenuEvent::SetAmbientVolume(0.75)]);
+        assert_eq!(c.volumes, trs_audio::env::Volumes { sound: 0.5, ambient: 0.75, music: 0.25 });
+        assert!(c.volumes_changed);
     }
 }
 
