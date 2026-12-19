@@ -5,8 +5,10 @@
 //! What the screen's outs do here: `Back` closes the screen (vanilla `Main.menuMode = 1127` and `IngameFancyUI.Close`);
 //! `BeginRebind` starts a capture (`PlayerInput.ListenFor`): the next key of the window (Escape cancels) becomes the bind's
 //! single key, and the profile's key conflicts are fixed as vanilla's `FixKeysConflict` does; `ResetToDefaults` copies one
-//! settings group from the original (the default preset). The profile switch, the toggles and the sliders are owed (named in the
-//! status): the screen emits them and this module records them.
+//! settings group from the original (the named source preset). The profile switch (`SetSelectedProfile`, the five profiles of
+//! vanilla's `Profiles` in order, Custom selected), the toggles (D-pad layouts, thumbstick inversion, dash control, pan modes,
+//! glyph style) and the sliders (deadzones, hotbar radial hold time, inventory move cooldown) are performed here. Glyph style and
+//! dash control are client-kept (memory only, like the profile).
 
 use std::collections::HashMap;
 
@@ -17,7 +19,7 @@ use trs_input::enums::{InputMode as InInputMode, PresetProfiles};
 use trs_input::profile::{ButtonControlMode as InButtonMode, PlayerInputProfile};
 use trs_render::ui::{UiBatch, UiError};
 use trs_ui::controls_screen::{ButtonControlMode, ControlsBindings, ControlsInput, ControlsScreen, ControlsTexts, ControlsValues, DashPreference, InputMode};
-use trs_ui::controls_screen_c::{ControlsOut, ResetGroup};
+use trs_ui::controls_screen_c::{ControlsOption, ControlsOut, DpadKind, ResetGroup, Stick};
 use trs_ui::draw::{Assets, DrawInput};
 use trs_ui::textdraw::TextInput;
 use trs_ui::user_interface::FrameInput;
@@ -29,8 +31,25 @@ pub fn default_profile(name: &str) -> PlayerInputProfile {
     p
 }
 
-/// The profile's name at the start (vanilla's default preset is Redigit's Pick, `PresetProfiles.Redigit`).
-pub const DEFAULT_PROFILE_NAME: &str = "Redigit's Pick";
+/// A profile at a named preset (`new PlayerInputProfile(name)` then `Initialize(preset)`).
+pub fn preset_profile(name: &str, preset: PresetProfiles) -> PlayerInputProfile {
+    let mut p = PlayerInputProfile::new(name);
+    p.initialize(preset, &mut |c, style, mode| trs_input::presets_gen::reset(c, style, mode));
+    p
+}
+
+/// `PlayerInput.Initialize`'s `Profiles` in insertion order, and the selected one (`SetSelectedProfile("Custom")`).
+pub const SELECTED_PROFILE_NAME: &str = "Custom";
+/// `PlayerInput.OriginalProfiles`: the four presets the reset groups copy from (no Custom).
+const ORIGINAL_PRESETS: [(&str, PresetProfiles); 4] = [
+    ("Redigit's Pick", PresetProfiles::Redigit),
+    ("Yoraiz0r's Pick", PresetProfiles::Yoraiz0r),
+    ("Console (Playstation)", PresetProfiles::ConsolePS),
+    ("Console (Xbox)", PresetProfiles::ConsoleXBox),
+];
+
+/// The D-pad binds of the snap and radial layouts, in `DPadUp`, `DPadRight`, `DPadDown`, `DPadLeft` order.
+const DPAD_KEYS: [&str; 4] = ["DPadUp", "DPadRight", "DPadDown", "DPadLeft"];
 
 /// The screen's texts from the caller's lookups: `Lang.menu` by its vanilla index and the text keys (`UI.Keybindings`, `UI.Back`).
 pub fn texts(menu: &dyn Fn(usize) -> String, lookup: &dyn Fn(&str) -> String) -> ControlsTexts {
@@ -57,16 +76,22 @@ pub enum ControlsEffect {
 
 /// The client's Controls screen and the profile it edits (client-kept, memory only).
 pub struct ControlsClient {
-    /// `PlayerInput.CurrentProfile`.
+    /// `PlayerInput.CurrentProfile` (the selected entry of `profiles`).
     pub profile: PlayerInputProfile,
-    /// `PlayerInput.OriginalProfiles[...]`: the preset the reset groups copy from.
-    pub original: PlayerInputProfile,
+    /// `PlayerInput.Profiles`: the five profiles in vanilla's order; the entry at `selected` is stale while `profile` is loaded.
+    profiles: Vec<PlayerInputProfile>,
+    /// The index of the selected profile in `profiles`.
+    selected: usize,
+    /// `PlayerInput.OriginalProfiles`: the presets the reset groups copy from, by name.
+    originals: Vec<PlayerInputProfile>,
+    /// `GlyphTagHandler.GlyphStyle` (-1 auto, 1 PlayStation, 2 Switch, else Xbox): client-kept, memory only.
+    glyph_style: i32,
+    /// `Player.Settings.DashControl`: client-kept, memory only.
+    dash_control: DashPreference,
     /// The open screen (`IngameFancyUI.OpenKeybinds`); `None` when closed.
     pub screen: Option<ControlsScreen>,
     /// `PlayerInput.ListeningTrigger`: the bind the next key sets, and the mode it is set in.
     pub listening: Option<(String, InputMode)>,
-    /// The outs that are not performed yet (the profile switch, the toggles, the sliders), in order.
-    pub owed: Vec<String>,
     /// The screen's clock: one vanilla tick (1000/60 ms) per update (the real frame clock is owed).
     clock_ms: f64,
 }
@@ -100,9 +125,27 @@ fn ui_pan(m: InButtonMode) -> ButtonControlMode {
 impl ControlsClient {
     /// The default profile: vanilla's default preset for every mode (`PlayerInputProfile.Initialize`), and the original is the same.
     pub fn new() -> Self {
-        let profile = default_profile(DEFAULT_PROFILE_NAME);
-        let original = default_profile(DEFAULT_PROFILE_NAME);
-        ControlsClient { profile, original, screen: None, listening: None, owed: Vec::new(), clock_ms: 0.0 }
+        let profiles = vec![
+            preset_profile("Redigit's Pick", PresetProfiles::Redigit),
+            preset_profile("Yoraiz0r's Pick", PresetProfiles::Yoraiz0r),
+            preset_profile("Console (Playstation)", PresetProfiles::ConsolePS),
+            preset_profile("Console (Xbox)", PresetProfiles::ConsoleXBox),
+            preset_profile(SELECTED_PROFILE_NAME, PresetProfiles::Redigit),
+        ];
+        let selected = profiles.iter().position(|p| p.name == SELECTED_PROFILE_NAME).unwrap_or(0);
+        let profile = profiles[selected].clone();
+        let originals = ORIGINAL_PRESETS.iter().map(|(n, preset)| preset_profile(n, *preset)).collect();
+        ControlsClient {
+            profile,
+            profiles,
+            selected,
+            originals,
+            glyph_style: -1,
+            dash_control: DashPreference::AllowDoubleTap,
+            screen: None,
+            listening: None,
+            clock_ms: 0.0,
+        }
     }
 
     pub fn is_open(&self) -> bool {
@@ -127,16 +170,25 @@ impl ControlsClient {
             allow_editing: p.allow_editing,
             profile_name: p.name.clone(),
             profile_show_name: p.show_name().to_string(),
-            profile_names: vec![p.name.clone()],
-            original_profile_names: vec![self.original.name.clone()],
-            glyph_style: -1,
-            dash_control: DashPreference::AllowDoubleTap,
+            profile_names: self.profiles.iter().map(|q| q.name.clone()).collect(),
+            original_profile_names: self.originals.iter().map(|q| q.name.clone()).collect(),
+            glyph_style: self.glyph_style,
+            dash_control: self.dash_control,
             pan_keyboard: ui_pan(p.pan_control_keyboard),
             pan_gamepad: ui_pan(p.pan_control_gamepad),
             thumbstick_invert: [p.left_thumbstick_invert_x, p.left_thumbstick_invert_y, p.right_thumbstick_invert_x, p.right_thumbstick_invert_y],
             listening_trigger: self.listening.as_ref().map(|(b, _)| b.clone()),
             bindings: ControlsBindings { by_mode },
-            sliders: Default::default(),
+            sliders: trs_ui::controls_items::SliderValues {
+                triggers_deadzone: p.triggers_deadzone,
+                interface_deadzone_x: p.interface_deadzone_x,
+                left_thumbstick_deadzone_x: p.left_thumbstick_deadzone_x,
+                left_thumbstick_deadzone_y: p.left_thumbstick_deadzone_y,
+                right_thumbstick_deadzone_x: p.right_thumbstick_deadzone_x,
+                right_thumbstick_deadzone_y: p.right_thumbstick_deadzone_y,
+                hotbar_radial_hold_time: p.hotbar_radial_hold_time_required,
+                inventory_move_cd: p.inventory_move_cd,
+            },
         }
     }
 
@@ -208,6 +260,25 @@ impl ControlsClient {
         true
     }
 
+    /// Stores the loaded profile back into `profiles` and loads the entry at `index` (`SetSelectedProfile`).
+    fn select(&mut self, index: usize) {
+        self.profiles[self.selected] = self.profile.clone();
+        self.selected = index;
+        self.profile = self.profiles[index].clone();
+    }
+
+    /// The source preset of a reset (`OriginalProfiles[name]`); the first preset when the name has none.
+    fn original_named(&self, name: &str) -> PlayerInputProfile {
+        self.originals.iter().find(|q| q.name == name).unwrap_or(&self.originals[0]).clone()
+    }
+
+    fn refresh_values(&mut self) {
+        let values = self.values();
+        if let Some(screen) = self.screen.as_mut() {
+            screen.set_values(values);
+        }
+    }
+
     fn apply_outs(&mut self, outs: Vec<ControlsOut>) -> ControlsEffect {
         let mut effect = ControlsEffect::None;
         for o in outs {
@@ -221,9 +292,17 @@ impl ControlsClient {
                         self.listening = Some((b, input_mode));
                     }
                 }
-                ControlsOut::ResetToDefaults { group, input_mode, .. } => {
+                ControlsOut::SwitchProfile { name } => {
+                    // The next profile of the keys after the current one, wrapping (the screen names the next one).
+                    if let Some(i) = self.profiles.iter().position(|q| q.name == name) {
+                        self.select(i);
+                        self.listening = None;
+                    }
+                    self.refresh_values();
+                }
+                ControlsOut::ResetToDefaults { group, source_profile, input_mode } => {
                     let m = in_mode(input_mode);
-                    let original = self.original.clone();
+                    let original = self.original_named(&source_profile);
                     match group {
                         ResetGroup::Gameplay => self.profile.copy_gameplay_settings_from(&original, m),
                         ResetGroup::Hotbar => self.profile.copy_hotbar_settings_from(&original, m),
@@ -231,15 +310,90 @@ impl ControlsClient {
                         ResetGroup::Gamepad => self.profile.copy_gamepad_settings_from(&original, m),
                         ResetGroup::GamepadAdvanced => self.profile.copy_gamepad_advanced_settings_from(&original, m),
                     }
-                    let values = self.values();
-                    if let Some(screen) = self.screen.as_mut() {
-                        screen.set_values(values);
-                    }
+                    self.refresh_values();
                 }
-                other => self.owed.push(format!("{other:?}")),
+                ControlsOut::ToggleOption(option) => {
+                    self.toggle(option);
+                    self.refresh_values();
+                }
+                ControlsOut::Slider(change) => {
+                    self.slide(change);
+                    self.refresh_values();
+                }
             }
         }
         effect
+    }
+}
+
+impl ControlsClient {
+    /// `ControlsOption`s: the D-pad layouts (`sp1`, `sp2`), the thumbstick inversion (`sp14`..`sp17`), dash control (`sp20`), the
+    /// pan modes (`sp21`, `sp22`) and the glyph style (client-kept).
+    fn toggle(&mut self, option: ControlsOption) {
+        match option {
+            ControlsOption::DpadLayout { which, enable } => {
+                let prefix = match which {
+                    DpadKind::Snap => "DpadSnap",
+                    DpadKind::Radial => "DpadRadial",
+                };
+                let other = match which {
+                    DpadKind::Snap => "DpadRadial",
+                    DpadKind::Radial => "DpadSnap",
+                };
+                // Vanilla sets the four binds of the chosen layout in both gamepad modes; the other layout's binds are cleared.
+                for mode in [InInputMode::XBoxGamepad, InInputMode::XBoxGamepadUI] {
+                    let kc = self.profile.mode_mut(mode);
+                    for (i, key) in DPAD_KEYS.iter().enumerate() {
+                        let on = if enable { vec![key.to_string()] } else { Vec::new() };
+                        kc.key_status.set(&format!("{prefix}{}", i + 1), on);
+                        kc.key_status.set(&format!("{other}{}", i + 1), Vec::new());
+                    }
+                }
+            }
+            ControlsOption::ThumbstickInvert { stick, value } => match stick {
+                Stick::LeftX => self.profile.left_thumbstick_invert_x = value,
+                Stick::LeftY => self.profile.left_thumbstick_invert_y = value,
+                Stick::RightX => self.profile.right_thumbstick_invert_x = value,
+                Stick::RightY => self.profile.right_thumbstick_invert_y = value,
+            },
+            ControlsOption::DashControl { value } => self.dash_control = value,
+            ControlsOption::PanControl { gamepad, value } => {
+                if gamepad {
+                    self.profile.pan_control_gamepad = in_pan(value);
+                } else {
+                    self.profile.pan_control_keyboard = in_pan(value);
+                }
+            }
+            ControlsOption::GlyphStyle { value } => self.glyph_style = value,
+        }
+    }
+
+    /// A slider's write: the bind names the deadzone (`sp3` to `sp8`); the other two settings are their own fields.
+    fn slide(&mut self, change: trs_ui::controls_items::SliderChange) {
+        use trs_ui::controls_items::SliderSetting;
+        let p = &mut self.profile;
+        match change.setting {
+            SliderSetting::Deadzone(v) => match change.bind.as_str() {
+                "sp3" => p.triggers_deadzone = v,
+                "sp4" => p.interface_deadzone_x = v,
+                "sp5" => p.left_thumbstick_deadzone_x = v,
+                "sp6" => p.left_thumbstick_deadzone_y = v,
+                "sp7" => p.right_thumbstick_deadzone_x = v,
+                _ => p.right_thumbstick_deadzone_y = v,
+            },
+            SliderSetting::HotbarRadialHoldTime(v) => p.hotbar_radial_hold_time_required = v,
+            SliderSetting::InventoryMoveCd(v) => p.inventory_move_cd = v,
+        }
+    }
+}
+
+/// The screen's pan mode as the profile's (the same four).
+fn in_pan(m: ButtonControlMode) -> InButtonMode {
+    match m {
+        ButtonControlMode::Hold => InButtonMode::HOLD,
+        ButtonControlMode::Click => InButtonMode::CLICK,
+        ButtonControlMode::OnAlways => InButtonMode::ON_ALWAYS,
+        ButtonControlMode::OffAlways => InButtonMode::OFF_ALWAYS,
     }
 }
 
@@ -302,4 +456,76 @@ mod tests {
         assert!(!c.capture_key(0x61));
         assert_eq!(keys(&c, InputMode::Keyboard, "Hotbar1"), vec!["D1".to_string()]);
     }
+
+    #[test]
+    fn the_profile_switch_keeps_the_five_profiles_and_the_edits_of_each() {
+        let mut c = ControlsClient::new();
+        let v = c.values();
+        assert_eq!(c.profile.name, SELECTED_PROFILE_NAME, "Custom is the selected profile at start");
+        assert_eq!(v.profile_names, vec!["Redigit's Pick", "Yoraiz0r's Pick", "Console (Playstation)", "Console (Xbox)", "Custom"]);
+        assert_eq!(v.original_profile_names.len(), 4, "the originals have no Custom");
+        // An edit on Custom survives a switch away and back.
+        c.apply_outs(vec![ControlsOut::ToggleOption(ControlsOption::ThumbstickInvert { stick: Stick::LeftY, value: true })]);
+        c.apply_outs(vec![ControlsOut::SwitchProfile { name: "Console (Xbox)".into() }]);
+        assert_eq!(c.profile.name, "Console (Xbox)");
+        assert!(!c.profile.left_thumbstick_invert_y, "the Xbox console profile was not edited");
+        c.apply_outs(vec![ControlsOut::SwitchProfile { name: SELECTED_PROFILE_NAME.into() }]);
+        assert_eq!(c.profile.name, SELECTED_PROFILE_NAME);
+        assert!(c.profile.left_thumbstick_invert_y, "the Custom edit is kept");
+    }
+
+    #[test]
+    fn the_dpad_layout_sets_four_binds_in_both_gamepad_modes_and_clears_the_other() {
+        let mut c = ControlsClient::new();
+        c.apply_outs(vec![ControlsOut::ToggleOption(ControlsOption::DpadLayout { which: DpadKind::Snap, enable: true })]);
+        for mode in [InInputMode::XBoxGamepad, InInputMode::XBoxGamepadUI] {
+            let kc = c.profile.mode(mode);
+            assert_eq!(kc.key_status.get("DpadSnap1").unwrap(), &vec!["DPadUp".to_string()]);
+            assert_eq!(kc.key_status.get("DpadSnap4").unwrap(), &vec!["DPadLeft".to_string()]);
+            assert!(kc.key_status.get("DpadRadial1").unwrap().is_empty());
+        }
+        c.apply_outs(vec![ControlsOut::ToggleOption(ControlsOption::DpadLayout { which: DpadKind::Snap, enable: false })]);
+        assert!(c.profile.mode(InInputMode::XBoxGamepad).key_status.get("DpadSnap2").unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_sliders_write_their_field_and_the_values_show_it() {
+        use trs_ui::controls_items::{SliderChange, SliderSetting};
+        let mut c = ControlsClient::new();
+        c.apply_outs(vec![
+            ControlsOut::Slider(SliderChange { bind: "sp5".into(), fraction: 0.25, setting: SliderSetting::Deadzone(0.25) }),
+            ControlsOut::Slider(SliderChange { bind: "sp19".into(), fraction: 0.5, setting: SliderSetting::InventoryMoveCd(8) }),
+            ControlsOut::Slider(SliderChange { bind: "sp18".into(), fraction: 0.5, setting: SliderSetting::HotbarRadialHoldTime(150) }),
+        ]);
+        let v = c.values();
+        assert_eq!(c.profile.left_thumbstick_deadzone_x, 0.25);
+        assert_eq!(v.sliders.left_thumbstick_deadzone_x, 0.25);
+        assert_eq!(v.sliders.inventory_move_cd, 8);
+        assert_eq!(v.sliders.hotbar_radial_hold_time, 150);
+        // Memory only: the other deadzones keep the preset's value.
+        assert_eq!(v.sliders.triggers_deadzone, c.profile.triggers_deadzone);
+    }
+
+    #[test]
+    fn dash_control_glyph_style_and_the_pan_modes_are_kept_on_the_client() {
+        let mut c = ControlsClient::new();
+        c.apply_outs(vec![
+            ControlsOut::ToggleOption(ControlsOption::DashControl { value: DashPreference::OnlyThroughHotkeys }),
+            ControlsOut::ToggleOption(ControlsOption::GlyphStyle { value: 2 }),
+            ControlsOut::ToggleOption(ControlsOption::PanControl { gamepad: true, value: ButtonControlMode::OffAlways }),
+        ]);
+        let v = c.values();
+        assert_eq!(v.dash_control, DashPreference::OnlyThroughHotkeys);
+        assert_eq!(v.glyph_style, 2);
+        assert_eq!(v.pan_gamepad, ButtonControlMode::OffAlways);
+        assert_eq!(c.profile.pan_control_gamepad, InButtonMode::OFF_ALWAYS);
+    }
+
+    #[test]
+    fn a_reset_copies_from_the_named_original() {
+        let c = ControlsClient::new();
+        assert_eq!(c.original_named("Console (Xbox)").name, "Console (Xbox)");
+        assert_eq!(c.original_named("Custom").name, "Redigit's Pick", "Custom has no original: the first preset");
+    }
 }
+
