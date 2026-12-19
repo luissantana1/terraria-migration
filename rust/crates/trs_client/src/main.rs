@@ -258,6 +258,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let (mut creative_bit_prev, mut creative_toggle_pending) = (false, false);
     // Plan 72, 10a.9 follow-up item 1: the client-kept `Main.playerInventory` (the bestiary button and the inventory gate read it).
     let mut inventory = trs_client::inventory_toggle::InventoryToggle::default();
+    // Plan 72, 10a.9 follow-up item 4: the mouse text state (layer 33 and the pending pass) and this frame's hover name
+    // (`hoverItemName`, `rare`: set by the hover producers, read by layer 33; reset at the start of each draw).
+    let mut mouse_text = trs_client::mouse_text_client::MouseTextClient::default();
+    let mut mouse_hover: Option<(String, i32)> = None;
+    let mut blocked_named = false;
     let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
     // Plan 72, 10a.9f: the in-game options window and the settings button (`IngameOptions`), the achievements page it opens
     // (`IngameFancyUI.OpenAchievements`), and the fullscreen toggle the window asks for (applied after the layer chain).
@@ -343,6 +348,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.9f: the options window (layer 11, it stops the chain while open) and the settings button (layer 28).
     layers.mark_wired("Vanilla: Ingame Options");
     layers.mark_wired("Vanilla: Settings Button");
+    layers.mark_wired("Vanilla: Mouse Text");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -771,6 +777,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let (hud_left, hud_right, hud_left_release, hud_right_release) = hud.buttons(hud_pin.mouse.buttons[0], hud_pin.mouse.buttons[1]);
         let link_tick = if linked { sim.as_ref().and_then(|s| s.latest_tick()) } else { None };
         hud.tick(link_tick);
+        mouse_text.tick();
         let hud_screen = trs_client::hud_inputs::HudScreen {
             width: dw as i32,
             height: dh as i32,
@@ -997,6 +1004,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 Err(e) => eprintln!("[client] map pieces: {e:?}"),
             }
         }
+        // `MouseOversClear` (Main.cs 17223): the mouse text cache and this frame's hover name start empty.
+        mouse_text.frame_start();
+        mouse_hover = None;
         let ui_frame = layers.draw_interface(
             &mut |layer: &trs_ui::layers::Layer| match layer.name.as_str() {
                 "Vanilla: Resource Bars" => {
@@ -1624,6 +1634,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                     true
                 }
+                "Vanilla: Mouse Text" => {
+                    // Layer 33 (`DrawInterface_33_MouseText`): the hover name sets the cache, then the ruler and instrument texts.
+                    if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
+                        let facts = trs_client::mouse_text_client::mouse_text_facts(snap, &hud_screen, mouse_hover.clone());
+                        let layer = mouse_text.layer_in(&facts);
+                        let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
+                        let input = trs_ui::textdraw::TextInput { pulse, mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
+                        let resolve = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
+                        if let Err(e) = mouse_text.draw_layer(&mut ui_batch, &fonts, &input, &layer, &resolve, hud_screen.ui_scale) {
+                            eprintln!("[client] mouse text: {e:?}");
+                        }
+                    }
+                    true
+                }
                 "Vanilla: Hotbar" => {
                     if let (true, Some(f), Some(fonts)) = (ui_bridge.ready(), hotbar_frame.as_ref(), ui_bridge.fonts()) {
                         match trs_client::hud::draw_hotbar_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, f, &hud_screen) {
@@ -1631,6 +1655,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             // applies it at 10a.11 (the queue is not read yet, so nothing changes in the running client).
                             Ok(out) => {
                                 trs_client::click_router::route_hotbar_click(out.change_item, f.hb_locked, &mut inv_route.queue);
+                                // The hotbar's hover (`ItemSlot.MouseHover`, `hoverItemName` and `rare`) feeds layer 33.
+                                if let Some(n) = out.hover_name.clone() {
+                                    mouse_hover = Some((n, out.hover_rare.unwrap_or(0)));
+                                }
                             }
                             Err(e) => eprintln!("[client] hotbar: {e:?}"),
                         }
@@ -1642,6 +1670,28 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             &mut |_m| {},
             1.0,
         );
+        // `DrawPendingMouseText` (Main.cs 45872, after the chain): the box when layer 33 validated the cache, then the cursor again.
+        if ui_frame.pending_mouse_text {
+            if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
+                if let Some((p, _)) = trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
+                    let mut facts = trs_client::mouse_text_client::mouse_text_facts(snap, &hud_screen, mouse_hover.clone());
+                    facts.map_fullscreen = map_client.as_ref().is_some_and(|m| m.view.fullscreen);
+                    let cursor_env = trs_client::hud::cursor_env(&hud_screen, Some(&p), snap);
+                    let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
+                    let input = trs_ui::textdraw::TextInput { pulse, mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
+                    match mouse_text.draw_pending(&mut ui_batch, ui_bridge.assets(), &fonts, &facts, &cursor_env, &hud.cursor, &input, hud_screen.ui_scale) {
+                        Ok(_) => {}
+                        Err(trs_ui::mouse_text::MouseTextError::Blocked(what)) => {
+                            // The item and buff tooltips are not ported (owed, 8e1c and 8e1g); the box is skipped and named once.
+                            if !std::mem::replace(&mut blocked_named, true) {
+                                eprintln!("[client] mouse text: {what} not ported, the box is skipped");
+                            }
+                        }
+                        Err(e) => eprintln!("[client] mouse text: {e:?}"),
+                    }
+                }
+            }
+        }
         // The map's sounds of this frame (`PlaySound` ids of the fullscreen block and the overlay), queued after the draw.
         if let Some(a) = &mut audio {
             if !map_sounds.is_empty() {

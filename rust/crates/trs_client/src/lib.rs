@@ -27,6 +27,7 @@ pub mod info_text;
 pub mod info_inputs;
 pub mod link_points;
 pub mod menu_client;
+pub mod mouse_text_client;
 pub mod text_entry;
 pub mod controls_client;
 pub mod map_client;
