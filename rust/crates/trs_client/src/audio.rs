@@ -760,6 +760,8 @@ pub struct AudioHarness {
     live: LiveAudio,
     scene: MusicScene,
     tracker: TrackerFacts,
+    /// The in-game inputs of the current frame (plan 72, 10a.10; `set_frame`); `None` on the title screen.
+    frame: Option<crate::audio_scene::SceneOut>,
     focused: bool,
     acc: f64,
     #[cfg(feature = "audio")]
@@ -816,7 +818,7 @@ impl AudioHarness {
                 screen_height: 1080,
                 ..MusicScene::default()
             };
-            Some(AudioHarness { live, scene, tracker: TrackerFacts { game_menu: true, ..TrackerFacts::default() }, focused: true, acc: 0.0, _out: out })
+            Some(AudioHarness { live, scene, tracker: TrackerFacts { game_menu: true, ..TrackerFacts::default() }, frame: None, focused: true, acc: 0.0, _out: out })
         }
     }
 
@@ -829,6 +831,17 @@ impl AudioHarness {
 
     pub fn set_focus(&mut self, focused: bool) {
         self.focused = focused;
+    }
+
+    /// The in-game inputs of this frame (the scene metrics and the waterfall ambience, `audio_scene`): the music plays from them
+    /// and the game-menu flag is off until `clear_frame`.
+    pub fn set_frame(&mut self, out: crate::audio_scene::SceneOut) {
+        self.frame = Some(out);
+    }
+
+    /// Back to the title screen's inputs (no world loaded).
+    pub fn clear_frame(&mut self) {
+        self.frame = None;
     }
 
     /// The volume settings the driver uses now (`Main.soundVolume`, `ambientVolume`, `musicVolume`).
@@ -846,16 +859,25 @@ impl AudioHarness {
         self.acc = (self.acc + dt.as_secs_f64()).min(5.0 / 60.0);
         while self.acc >= 1.0 / 60.0 {
             self.acc -= 1.0 / 60.0;
-            self.scene.music_volume = self.live.audio.volumes.music;
-            let mut music_env = MusicEnv { game_menu: true, ..MusicEnv::default() };
-            music_env.surface_atmospherics = false;
+            let volumes = self.live.audio.volumes;
+            // In the world the frame's inputs play; on the title screen the game-menu defaults do (as before).
+            let (mut scene, music_env, ambience, game_menu) = match &self.frame {
+                Some(f) => (f.scene.clone(), f.env, f.ambience, false),
+                None => {
+                    let mut m = MusicEnv { game_menu: true, ..MusicEnv::default() };
+                    m.surface_atmospherics = false;
+                    (self.scene.clone(), m, AmbienceEnv::default(), true)
+                }
+            };
+            scene.music_volume = volumes.music;
+            let tracker = TrackerFacts { game_menu, ..self.tracker.clone() };
             let inp = AudioInputs {
                 focus: FocusEnv { is_selected_application: self.focused, ..FocusEnv::default() },
                 music_env,
-                scene: &self.scene,
-                ambience: AmbienceEnv::default(),
-                legacy: LegacyEnv { game_menu: true, ..LegacyEnv::default() },
-                tracker: &self.tracker,
+                scene: &scene,
+                ambience,
+                legacy: LegacyEnv { game_menu, ..LegacyEnv::default() },
+                tracker: &tracker,
             };
             self.live.audio.tick(&inp);
         }

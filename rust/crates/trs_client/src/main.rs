@@ -237,6 +237,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let entity_alpha = env("TRS_ENTITY_ALPHA").and_then(|s| s.parse::<f32>().ok()).unwrap_or(0.5);
     // Audio (plan 70, 8h9): off unless `TRS_AUDIO=1` (and a build with `--features audio`).
     let mut audio = trs_client::audio::AudioHarness::from_env();
+    // Plan 72, 10a.10: the scene metrics and ambience scan state (client-kept).
+    let mut scene_driver = trs_client::audio_scene::SceneDriver::new();
     let mut audio_last = Instant::now();
     // Input layer (plan 71, 9f1): off unless `TRS_INPUT=1`; the keyboard handler below stays the default path.
     let mut input = trs_client::input_harness::InputHarness::from_env();
@@ -515,6 +517,33 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             Some(s) => s.snapshot(),
             None => dump_held.as_ref(),
         };
+        // Plan 72, 10a.10: the in-game scene inputs of the audio driver (the metrics scan and the waterfall ambience) while a world
+        // is loaded and the host's snapshot is held; the title's defaults otherwise. The centre is the local player's row plus the
+        // vanilla player box (20 by 42): the row's position is the top-left.
+        if let Some(a) = audio.as_mut() {
+            match (world.as_ref(), snap_now, sim.as_ref().and_then(|s| s.side())) {
+                (Some(v), Some(snap), Some(side)) => {
+                    let sw = side.scene_world(snap.world.world_surface, snap.world.rock_layer, snap.world.raining != 0, snap.world.sandstorm != 0, snap.world.tick);
+                    let local_center = match trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
+                        Some((_, r)) => [r.x + 10.0, r.y + 21.0],
+                        None => v.camera,
+                    };
+                    let out = scene_driver.update(&trs_client::audio_scene::SceneFrame {
+                        world: &v.world,
+                        scene_world: sw,
+                        local_center,
+                        camera: v.camera,
+                        screen: {
+                            let (sw_px, sh_px) = platform.drawable_size();
+                            [sw_px as i32, sh_px as i32]
+                        },
+                        zoom: v.zoom,
+                    });
+                    a.set_frame(out);
+                }
+                _ => a.clear_frame(),
+            }
+        }
         // Plan 72, 10a.9 decision 2: the progress feed of the tick: the achievement list (the page and the title's page take it) and
         // the bestiary rows (kept for the entries, owed). The emote bubbles are read where the emote draws (below).
         if let Some(p) = sim.as_ref().and_then(|s| s.progress()) {
