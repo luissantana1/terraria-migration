@@ -1727,4 +1727,47 @@ mod tests {
         assert!(!h.option_enabled("drunk"));
         assert_eq!(h.secret_seed_interface_count(), 2);
     }
+
+    /// Plan 72, 10a.9 item 8: the advanced seed menu over the game's real fonts (the five `FontAssets` fonts decoded from the
+    /// extracted content, not the fixture's empty ones). `#[ignore]`: it needs the content (`TRS_CONTENT`, the port's Content copy
+    /// or a Steam install). Run: `cargo test -p trs_client --release -- --ignored real_fonts`.
+    #[test]
+    #[ignore = "needs the extracted game content (TRS_CONTENT, the port's Content copy or a Steam install)"]
+    fn the_advanced_seed_menu_builds_and_measures_with_the_real_fonts() {
+        use trs_ui::draw::Assets;
+        use trs_ui::popup_text::measure_mouse_text;
+        use trs_ui::textdraw::FontEntry;
+        let root = trs_assets::AssetRoot::find().expect("the extracted content (TRS_CONTENT or the port's Content copy)");
+        let mut a = Assets::production();
+        let mut entries = Vec::new();
+        for (key, _) in crate::ui_bridge::FONT_BY_ID.iter() {
+            let path = root.resolve(key).expect("font path");
+            let bytes = std::fs::read(&path).expect("font file");
+            let font = trs_assets::Font::from_xnb(&bytes).expect("font decodes");
+            let pages = font
+                .pages
+                .iter()
+                .enumerate()
+                .map(|(p, page)| {
+                    let t = a.add(&format!("Font:{key}:{p}"), page.width, page.height);
+                    (t.id, [page.width, page.height])
+                })
+                .collect();
+            entries.push(FontEntry { font, pages });
+        }
+        let glyph = a.add("Images/UI/Glyphs_0", 700, 84);
+        let fonts = trs_ui::textdraw::TextFonts::new(entries, glyph, false);
+        a.set_fonts(fonts.clone());
+
+        let mut c = MenuClient::new(1);
+        c.open_world_creation(&a, [1280, 720]);
+        c.open_advanced(&a, [1280, 720]);
+        assert!(c.advanced.is_some(), "the advanced screen is built over the creation screen");
+        // The real Mouse_Text font measures the text: a longer string is wider, and both are positive.
+        let short = measure_mouse_text(&fonts, "Seed")[0];
+        let long = measure_mouse_text(&fonts, "Seed options and secret seeds")[0];
+        assert!(short > 0.0, "the real font measures a word");
+        assert!(long > short, "a longer string is wider than a shorter one");
+    }
 }
+
