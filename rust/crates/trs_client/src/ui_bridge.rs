@@ -24,7 +24,7 @@ use trs_ui::draw::{Assets, Tex, MISSING_TEXTURE};
 use trs_ui::textdraw::{FontEntry, FontId, TextFonts};
 
 use crate::content::Content;
-use crate::ui_sheets::UI_SHEETS;
+use crate::ui_sheets::{static_sheet_keys, BRIDGE_EXTRA_SHEETS, UI_SHEETS};
 
 /// The glyph sheet of the text widgets (`TextureAssets.TextGlyph[0]`).
 pub const GLYPH_KEY: &str = "Images/UI/Glyphs_0";
@@ -148,9 +148,9 @@ impl UiBridge {
 
     fn settle_statics(&mut self, content: &mut Content, renderer: &dyn Renderer) {
         if self.statics.is_empty() {
-            self.statics = vec![Sheet::Pending; UI_SHEETS.len()];
+            self.statics = vec![Sheet::Pending; UI_SHEETS.len() + BRIDGE_EXTRA_SHEETS.len()];
         }
-        for (i, key) in UI_SHEETS.iter().enumerate() {
+        for (i, key) in static_sheet_keys().enumerate() {
             if self.statics[i] != Sheet::Pending {
                 continue;
             }
@@ -277,7 +277,7 @@ impl UiBridge {
     pub fn report(&self) -> BridgeReport {
         let static_ready = self.statics.iter().filter(|s| matches!(s, Sheet::Ready(_))).count();
         BridgeReport {
-            static_total: UI_SHEETS.len(),
+            static_total: UI_SHEETS.len() + BRIDGE_EXTRA_SHEETS.len(),
             static_ready,
             static_failed: self.statics.iter().filter(|s| **s == Sheet::Failed).count(),
             fonts_ready: self.fonts.is_some(),
@@ -395,7 +395,7 @@ mod tests {
         let r = b.report();
         assert_eq!(r.static_ready, 0);
         assert!(!r.fonts_ready);
-        assert_eq!(r.static_total, UI_SHEETS.len());
+        assert_eq!(r.static_total, UI_SHEETS.len() + BRIDGE_EXTRA_SHEETS.len());
     }
 
     #[test]

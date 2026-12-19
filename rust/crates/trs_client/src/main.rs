@@ -1175,7 +1175,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         bestiary.open_from_button(mouse, [hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, ui_bridge.assets(), &texts);
                                     }
                                     // Plan 72, 10a.9c: the emote button (`DrawEmoteBubblesButton`): the menu opens with the lists of the snapshot's flags.
-                                    // The sheet's size is needed to size the buttons; `Images/Extra_48` is not in the UI assets yet (plan 72, 10a.9c), so the menu does not open.
+                                    // The sheet's size is needed to size the buttons: `Images/Extra_48` is a bridge static (plan 72, 10a.9 decision 7), so the
+                                    // menu opens once the bridge has settled it (`sheet.size[0] > 0`).
                                     let sheet = ui_bridge.assets().get(trs_client::emote_client::EMOTE_SHEET);
                                     if out.open_emotes && ui_bridge.ready() && sheet.size[0] > 0 {
                                         let unlocks = snap_now.map_or(trs_ui::emote_menu::EmoteUnlocks::default(), |s| trs_client::emote_client::unlocks_from_flags(s.world.event_flags));

@@ -4,6 +4,16 @@
 //! `Images/UI/DisplaySlots_{n}`, `Images/Player_Hair_{n}`, `Images/MapBG{n}`, the world creation icons) are not here: the bridge
 //! loads them on demand (see `ui_bridge`).
 
+/// Plan 72, 10a.9 decision 7 (2026-12-19): sheets the bridge settles with the static ones, but that no trs_ui literal names
+/// (so the generated `UI_SHEETS` list and its source check stay as they are). `Images/Extra_48` is the emote wheel's sheet (the
+/// emote menu's button frames are sized by it; `trs_ui::emote_menu`, `effects.rs` EMOTE_SHEET).
+pub const BRIDGE_EXTRA_SHEETS: [&str; 1] = ["Images/Extra_48"];
+
+/// Every static sheet the bridge settles: [`UI_SHEETS`] then [`BRIDGE_EXTRA_SHEETS`].
+pub fn static_sheet_keys() -> impl Iterator<Item = &'static str> {
+    UI_SHEETS.iter().copied().chain(BRIDGE_EXTRA_SHEETS.iter().copied())
+}
+
 /// The static UI sheets (380 names).
 pub const UI_SHEETS: [&str; 380] = [
     "Images/Black_Tile",
