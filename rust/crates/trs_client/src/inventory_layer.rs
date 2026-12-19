@@ -378,6 +378,8 @@ pub struct InventoryOut {
     pub pips_events: Vec<PipsEvent>,
     /// The crafting window's output when it drew.
     pub crafting: Option<CraftingPanelOut>,
+    /// The bestiary button was clicked this frame (`MenuOpen::Bestiary`): the window opens the bestiary (`bestiary_client`).
+    pub open_bestiary: bool,
     /// The first container row the recipe counts refused (the crafting section did not run this frame).
     pub recipe_error: Option<usize>,
     /// The sounds the frame's draws ask for, in vanilla's order (`SoundEngine.PlaySound` ids; the caller plays them).
@@ -503,6 +505,7 @@ pub fn draw_inventory(
     };
     let bestiary = draw_bestiary_icon(batch, assets, &mut state.menu, &menu_in(release)).map_err(ui)?;
     out.mouse_interface |= bestiary.mouse_interface;
+    out.open_bestiary = bestiary.open == Some(trs_ui::inventory_icons::MenuOpen::Bestiary);
     if bestiary.consume_mouse_left_release {
         release = false;
     }

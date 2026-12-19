@@ -230,6 +230,18 @@ impl BestiaryScreen {
         out.push(BestiaryOut::SearchChanged { text: text.to_string() });
     }
 
+    /// Whether the search box takes typed text (`UISearchBar.IsWritingText`).
+    pub fn is_writing(&self) -> bool {
+        self.state.writing
+    }
+
+    /// The host's end of typing (the OS keyboard closed by Enter or Escape): the box lets go of the text, as a toggle would.
+    pub fn end_writing(&mut self) {
+        if self.state.writing {
+            self.toggle_search();
+        }
+    }
+
     /// `UISearchBar.ToggleTakingText`: the text box takes the typed text (its caret shows) or lets go of it.
     fn toggle_search(&mut self) {
         self.state.writing = !self.state.writing;

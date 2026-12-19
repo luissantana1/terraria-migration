@@ -30,6 +30,8 @@ pub enum EntryTarget {
     WorldSeed,
     /// A rename of a saved character or world (the `.plr`/`.wld` write is the host's, owed 10a.12; the text is kept here).
     Rename { world: bool, id: String },
+    /// The bestiary's search box (`UISearchBar`, plan 72 10a.9b): its text is the screen's search, kept by `bestiary_client`.
+    BestiarySearch,
 }
 
 /// One open text box.

@@ -23,13 +23,14 @@
 use crate::bestiary_grid::{self, EntryIn, GridState};
 use crate::bestiary_info::{self, BestiaryInfoState, InfoElementIn, InfoNodes};
 use crate::bestiary_options::{self as opt, FilterButton, FilterGrid, FilterIn, FilterState, Rgba, SortGrid, SortState};
-use crate::draw::Assets;
+use crate::draw::{draw_tree, Assets, DrawInput};
 use crate::input::MouseKind;
 use crate::style::StyleDimension as SD;
 use crate::text;
 use crate::tree::{ElementTree, NodeId, KIND_ELEMENT};
 use crate::user_interface::UserInterface;
 use crate::widgets::{self, Widget};
+use trs_render::ui::{UiBatch, UiError};
 
 /// `UIBestiaryEntryInfoPage`'s constructor width (`Width.Set(230f, 0f)`): the info column, and the sort and filter offsets.
 pub const INFO_PAGE_WIDTH: f32 = 230.0;
@@ -262,6 +263,16 @@ impl BestiaryScreen {
     /// The screen's tree (the layout and the draws read it).
     pub fn tree(&self) -> &ElementTree {
         &self.ui.tree
+    }
+
+    /// `UIBestiaryTest.Draw` (C# 519-524): the page's tree drawn from its root.
+    pub fn draw(&mut self, input: DrawInput, batch: &mut UiBatch) -> Result<(), UiError> {
+        draw_tree(&mut self.ui.tree, self.root, input, batch)
+    }
+
+    /// The sounds the widgets asked for since the last call, in order (`ElementTree::sounds`, drained by the host).
+    pub fn take_sounds(&mut self) -> Vec<i32> {
+        std::mem::take(&mut self.ui.tree.sounds)
     }
 }
 

@@ -244,6 +244,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut layers = trs_ui::layer_driver::LayerDriver::vanilla();
     // Plan 72, 10a.9a: the client-kept minimap and full map state (built with the world, on the first frame that has one).
     let mut map_client: Option<trs_client::map_client::MapClient> = None;
+    // Plan 72, 10a.9b: the bestiary screen (the inventory button opens it, the Fancy UI layer draws it) and whether its search box
+    // holds the OS text input.
+    let mut bestiary = trs_client::bestiary_client::BestiaryClient::default();
+    let mut bestiary_text_on = false;
     let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
     // Plan 72, 10a.5 (asset bridge): the production UI assets, fonts and the sprite remap. Off unless `TRS_UI_BRIDGE=1`, which runs
     // the bridge each frame with nothing drawn into it (the report line at exit shows what loaded).
@@ -315,6 +319,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Achievement Complete Popups");
     layers.mark_wired("Vanilla: Dresser Window");
     layers.mark_wired("Vanilla: Map / Minimap");
+    // Plan 72, 10a.9b: the Fancy UI layer runs the bestiary state only (the bars, mouse over and cursor of `IngameFancyUI.Draw` are owed).
+    layers.mark_wired("Vanilla: Fancy UI");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -829,6 +835,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if bridge_on {
             ui_bridge.begin_frame(&mut content, &mut renderer);
         }
+        // Plan 72, 10a.9b: the bestiary's search box takes this frame's committed text and key presses (decision 127).
+        if bestiary.is_open() {
+            let mut b_typed = String::new();
+            let mut b_keys: Vec<u32> = Vec::new();
+            for e in &events {
+                match e {
+                    Event::Text { utf8 } => b_typed.push_str(utf8),
+                    Event::Key { keycode, pressed: true, repeat: false, .. } => b_keys.push(*keycode),
+                    _ => {}
+                }
+            }
+            bestiary.feed_text(&b_typed, &b_keys);
+        }
         let ui_frame = layers.draw_interface(
             &mut |layer: &trs_ui::layers::Layer| match layer.name.as_str() {
                 "Vanilla: Resource Bars" => {
@@ -1011,7 +1030,16 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 _ => None,
                             };
                             match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), bn.as_ref(), cr.as_ref(), hud_screen.ui_scale) {
-                                Ok(out) => trs_client::inventory_layer::route_outputs(&out, &gate, &sec.rows, &mut inv_route, &trs_client::route_live::RouteFrame::default()),
+                                Ok(out) => {
+                                    trs_client::inventory_layer::route_outputs(&out, &gate, &sec.rows, &mut inv_route, &trs_client::route_live::RouteFrame::default());
+                                    // Plan 72, 10a.9b: the bestiary button (`DrawBestiaryIcon`): sound 12, then the open (`bestiary_client`).
+                                    if out.open_bestiary && ui_bridge.ready() {
+                                        let lookup = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
+                                        let texts = trs_client::bestiary_client::texts(&lookup);
+                                        let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
+                                        bestiary.open_from_button(mouse, [hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, ui_bridge.assets(), &texts);
+                                    }
+                                }
                                 Err(e) => eprintln!("[client] inventory: {e:?}"),
                             }
                         }
@@ -1237,6 +1265,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                     true
                 }
+                "Vanilla: Fancy UI" => {
+                    // Plan 72, 10a.9b: `DrawInterface_12_IngameFancyUI` for the bestiary state: the screen's update (the mouse, the
+                    // clicks, the out events) and then its draw. The bars, the mouse over and the cursor of `IngameFancyUI.Draw` are not run.
+                    if let (true, true) = (ui_bridge.ready(), bestiary.is_open()) {
+                        let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
+                        bestiary.update(mouse, hud_screen.mouse_left, hud_screen.mouse_right);
+                        let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
+                        if let Err(e) = bestiary.draw(mouse, hud_screen.mouse_left, pulse, &mut ui_batch) {
+                            eprintln!("[client] bestiary: {e:?}");
+                        }
+                    }
+                    true
+                }
                 "Vanilla: Hotbar" => {
                     if let (true, Some(f), Some(fonts)) = (ui_bridge.ready(), hotbar_frame.as_ref(), ui_bridge.fonts()) {
                         match trs_client::hud::draw_hotbar_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, f, &hud_screen) {
@@ -1255,6 +1296,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             &mut |_m| {},
             1.0,
         );
+        // Plan 72, 10a.9b: the bestiary's sounds go to the audio driver (taken every frame), and the search box starts or stops
+        // the OS text input when it opens or closes (its update can open it during the layer draw).
+        let bestiary_fx = bestiary.take_fx();
+        if let Some(a) = audio.as_mut() {
+            a.queue_fx(bestiary_fx);
+        }
+        if bestiary.text_input_wanted() != bestiary_text_on {
+            bestiary_text_on = !bestiary_text_on;
+            if bestiary_text_on {
+                platform.start_text_input();
+            } else {
+                platform.stop_text_input();
+            }
+        }
         layer_frames += 1;
         layer_visits += ui_frame.runs.len() as u64;
         if bridge_on {

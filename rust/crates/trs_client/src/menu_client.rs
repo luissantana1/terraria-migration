@@ -400,6 +400,8 @@ impl MenuClient {
                 let kind = if world { "world" } else { "character" };
                 self.note(&format!("{kind} rename {id} -> {:?}: the file write needs a host request kind (none yet: stopped, 10a.12)", e.text));
             }
+            // The bestiary's search box is the bestiary client's (`bestiary_client`); the menu never opens it.
+            EntryTarget::BestiarySearch => {}
         }
     }
 
