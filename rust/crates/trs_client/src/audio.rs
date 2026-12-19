@@ -787,8 +787,7 @@ impl AudioHarness {
                     return None;
                 }
             };
-            let volumes = std::env::var("TRS_CONFIG")
-                .ok()
+            let volumes = crate::config_file::config_path()
                 .and_then(|p| std::fs::read_to_string(p).ok())
                 .map(|t| volumes_from_config(&t))
                 .unwrap_or_default();

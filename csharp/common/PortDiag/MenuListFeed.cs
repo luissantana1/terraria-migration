@@ -24,6 +24,9 @@ internal static class MenuListFeed
 	private const int MaxString = 0xFFFF;
 	private static bool _loaded;
 
+	/// The lists are read again at the next tick (after a favourite, a rename or a delete).
+	internal static void Reload() { _loaded = false; }
+
 	internal static byte[] Build()
 	{
 		if (!_loaded)

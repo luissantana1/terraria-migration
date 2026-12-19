@@ -57,7 +57,29 @@ internal static class LinkedLocal
 		_savedMyPlayer = Main.myPlayer;
 		Main.myPlayer = SyntheticPlayer.Slot;
 		Active = true;
+		ProfileActions.Drain();
 		ApplyInput();
+	}
+
+	// Plan 72, 10a.12: true once a real character (a `.plr` of the profile) is the linked player; the stand-in kit is for the other case.
+	internal static bool CharacterAdopted { get; private set; }
+
+	/// `Main.SelectPlayer`'s effect for the linked slot: the file's character replaces the stand-in, placed at the world's spawn as a
+	/// player entering the world (`Player.Spawn(SpawningIntoWorld)`), its play timer running.
+	internal static void AdoptCharacter(Terraria.IO.PlayerFileData fd)
+	{
+		int slot = SyntheticPlayer.Slot;
+		Player np = fd.Player;
+		fd.SetAsActive();
+		np.whoAmI = slot;
+		np.active = true;
+		np.dead = false;
+		np.position = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 3) * 16);
+		np.velocity = Vector2.Zero;
+		np.Spawn(Terraria.PlayerSpawnContext.SpawningIntoWorld);
+		np.fallStart = (int)(np.position.Y / 16f);
+		fd.StartPlayTimer();
+		CharacterAdopted = true;
 	}
 
 	// Plan 72, 10a.11 follow-up 0 (the user's first windowed run showed an empty hotbar): a new vanilla character starts with a copper

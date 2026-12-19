@@ -49,6 +49,8 @@ pub trait TickSource {
     fn set_aim(&mut self, _aim: crate::host_link::Aim) {}
     /// Plan 72, 10a.11 follow-up 7d: chunk-aligned tile requests become delta requests. A source with no host ignores it.
     fn set_tile_delta(&mut self, _on: bool) {}
+    /// Plan 72, 10a.12: a profile action for the host (character select, favourite, rename, delete, save). A source with no host ignores it.
+    fn queue_profile(&mut self, _a: crate::profile_actions::ProfileAction) {}
 }
 
 impl TickSource for HostLink {
@@ -62,6 +64,10 @@ impl TickSource for HostLink {
 
     fn set_tile_delta(&mut self, on: bool) {
         HostLink::set_tile_delta(self, on)
+    }
+
+    fn queue_profile(&mut self, a: crate::profile_actions::ProfileAction) {
+        HostLink::queue_profile(self, a)
     }
 }
 
@@ -105,6 +111,11 @@ impl<S: TickSource> SimLink<S> {
     pub fn set_input(&mut self, input: PlayerLocalInput, aim: crate::host_link::Aim) {
         self.input = input;
         self.source.set_aim(aim);
+    }
+
+    /// Plan 72, 10a.12: see [`TickSource::queue_profile`].
+    pub fn queue_profile(&mut self, a: crate::profile_actions::ProfileAction) {
+        self.source.queue_profile(a);
     }
 
     /// Plan 72, 10a.11 follow-up 7d: see [`TickSource::set_tile_delta`].

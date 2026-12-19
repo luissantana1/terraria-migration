@@ -1651,11 +1651,18 @@ pub struct HostLink {
     nearby: Option<Vec<NearbyChest>>,
     /// Plan 72, 10a.11: the pointer sent before each input frame (none until the client sets one).
     aim: Option<Aim>,
+    /// Plan 72, 10a.12: the profile actions queued for the next up-frame (`profile_actions.rs`).
+    profile: Vec<crate::profile_actions::ProfileAction>,
     /// Plan 72, 10a.11 follow-up 7d: chunk-aligned tile requests go out as delta requests.
     tile_delta: bool,
 }
 
 impl HostLink {
+    /// Queues a profile action for the next up-frame (the host runs it at the start of its next tick).
+    pub fn queue_profile(&mut self, a: crate::profile_actions::ProfileAction) {
+        self.profile.push(a);
+    }
+
     /// Sets the pointer sent with every following tick (the aim frame, [`AIM_KIND`]).
     /// Plan 72, 10a.11 follow-up 7d: from now on a chunk-aligned request goes out as a delta request (the host answers only the chunks that
     /// changed since it last sent them); the caller keeps every chunk it has ever been sent (the cache is world sized). The priming 1 x 1
@@ -1687,7 +1694,7 @@ impl HostLink {
             .spawn()
             .map_err(|e| format!("starting {program}: {e}"))?;
         match connect(port, &mut child) {
-            Ok(stream) => Ok(Self { child, stream, port, frames: 0, tiles: TileStats::default(), nearby: None, aim: None, tile_delta: false }),
+            Ok(stream) => Ok(Self { child, stream, port, frames: 0, tiles: TileStats::default(), nearby: None, aim: None, profile: Vec::new(), tile_delta: false }),
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -1781,6 +1788,12 @@ impl HostLink {
 
     /// Writes one up-frame (the input for the next tick).
     pub fn write_up(&mut self, input: &PlayerLocalInput) -> Result<(), String> {
+        for a in std::mem::take(&mut self.profile) {
+            let f = encode_frame(&crate::profile_actions::encode_profile(&a)?).map_err(|e| e.to_string())?;
+            if let Err(e) = self.stream.write_all(&f) {
+                return Err(self.host_error("writing a profile frame", &e));
+            }
+        }
         if let Some(a) = self.aim {
             let aim = encode_frame(&encode_aim(&a)).map_err(|e| e.to_string())?;
             if let Err(e) = self.stream.write_all(&aim) {

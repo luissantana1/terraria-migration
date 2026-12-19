@@ -742,6 +742,12 @@ internal static class HostTransport
 				ServeTiles(req);
 				continue;
 			}
+			if (n == ProfileActions.FrameBytes)
+			{
+				byte[] pf = ReadExact(ProfileActions.FrameBytes);
+				if (pf[0] == ProfileActions.Kind) ProfileActions.Enqueue(pf);
+				continue;
+			}
 			if (n != UpPayloadBytes || n > MaxFrameBytes)
 			{
 				Die(ExitProtocol, "up-frame length " + n + ", want " + UpPayloadBytes + " (input) or " + TileRequestBytes + " (tile request)");

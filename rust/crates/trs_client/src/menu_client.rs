@@ -295,6 +295,9 @@ pub struct MenuClient {
     pub sounds: Vec<i32>,
     /// Out events the client does not perform yet, by their debug text (the host's writes; owed to 10a.8b/c and step 15).
     pub unapplied: Vec<String>,
+    /// Plan 72, 10a.12: the file actions the host performs (character select, favourite, rename, delete; world favourite and delete),
+    /// drained by the caller each frame and sent as profile frames.
+    pub host_actions: Vec<crate::profile_actions::ProfileAction>,
     /// Set when the menu ends this frame.
     pub outcome: Option<MenuOutcome>,
     /// Frames run.
@@ -354,6 +357,10 @@ pub struct MenuClient {
     /// The window copies them to the audio driver when `volumes_changed` is set (plan 72, 10a.10).
     pub volumes: trs_audio::env::Volumes,
     pub volumes_changed: bool,
+    /// Plan 72, 10a.12: the settings the title menu's pages read and write (the caller keeps them equal to the options client's).
+    pub settings: MenuSettings,
+    /// `SaveSettings()` was asked this frame (the caller writes `config.json`).
+    pub save_settings_requested: bool,
     /// The frame of the last voice preview (`_playedVoicePreviewThisFrame`).
     voice_preview_frame: Option<u64>,
     /// `AssignRandomWorldName`'s `Language.SelectRandom` sources, from the English table (see [`MenuClient::load_random_names`]).
@@ -379,6 +386,7 @@ impl MenuClient {
             unresolved_keys: Vec::new(),
             sounds: Vec::new(),
             unapplied: Vec::new(),
+            host_actions: Vec::new(),
             outcome: None,
             frames: 0,
             report: MenuDrawReport::default(),
@@ -413,6 +421,8 @@ impl MenuClient {
             fx: Vec::new(),
             volumes: trs_audio::env::Volumes::default(),
             volumes_changed: false,
+            settings: MenuSettings::default(),
+            save_settings_requested: false,
             voice_preview_frame: None,
         }
     }
@@ -486,8 +496,12 @@ impl MenuClient {
                 }
             }
             EntryTarget::Rename { world, id } => {
-                let kind = if world { "world" } else { "character" };
-                self.note(&format!("{kind} rename {id} -> {:?}: the file write needs a host request kind (none yet: stopped, 10a.12)", e.text));
+                if world {
+                    // `WorldFileData.Rename` loads and saves the world it renames; the host serves a world and cannot (step 15).
+                    self.note(&format!("world rename {id} -> {:?}: the served host cannot reload a world (owed, step 15)", e.text));
+                } else {
+                    self.host_actions.push(crate::profile_actions::ProfileAction::RenameCharacter(id, e.text.trim().to_string()));
+                }
             }
             // The bestiary's search box is the bestiary client's (`bestiary_client`); the menu never opens it.
             EntryTarget::BestiarySearch => {}
@@ -642,7 +656,7 @@ impl MenuClient {
             client_loop_running: false,
             selected_player_name,
             logo_size: [logo[0], logo[1]],
-            settings: MenuSettings::default(),
+            settings: self.settings.clone(),
             world_list,
             player_list_count: self.lists.players.len(),
             settings_unlock_world_evil: facts.settings_unlock_world_evil,
@@ -1043,9 +1057,8 @@ impl MenuClient {
                 let text = format!("world not joinable ({status_text}): the status line only, nothing is started");
                 self.note(&text);
             }
-            WorldItemOut::ToggleFavorite { id, favorite } => {
-                let text = format!("world favourite {id} -> {favorite} (host .wld write, owed 10a.12; nothing is written)");
-                self.note(&text);
+            WorldItemOut::ToggleFavorite { id, .. } => {
+                self.host_actions.push(crate::profile_actions::ProfileAction::FavoriteWorld(id));
             }
             WorldItemOut::Rename { id, .. } => {
                 let title = self.key("UI.Rename");
@@ -1053,7 +1066,8 @@ impl MenuClient {
             }
             WorldItemOut::CopySeed { text } => self.clipboard_write = Some(text),
             WorldItemOut::Delete { id } => {
-                let text = format!("world delete {id} (host delete, owed 10a.12; nothing is deleted)");
+                // The world's delete button opens the confirmation (mode 10 in vanilla); `MenuEvent::EraseWorld` is the yes.
+                let text = format!("world delete {id}: the confirmation's yes sends it");
                 self.note(&text);
             }
         }
@@ -1123,6 +1137,7 @@ impl MenuClient {
                 if let Some(i) = self.lists.players.iter().position(|p| p.id == id) {
                     self.state.selected_player = i;
                 }
+                self.host_actions.push(crate::profile_actions::ProfileAction::SelectCharacter(id));
                 self.state.menu_mode = mode::MULTIPLAYER;
             }
             // The delete button: `selectedPlayer` is the character and `menuMode = 5` (the confirmation).
@@ -1137,8 +1152,8 @@ impl MenuClient {
                 self.char_select = None;
                 self.want_screen = Some("character_creation");
             }
-            CharSelectOut::ToggleFavorite { id, favorite } => {
-                self.note(&format!("character favourite {id} -> {favorite}: the .plr write needs a host request kind (none yet: stopped, 10a.12)"));
+            CharSelectOut::ToggleFavorite { id, .. } => {
+                self.host_actions.push(crate::profile_actions::ProfileAction::FavoriteCharacter(id));
             }
             CharSelectOut::Rename { id } => {
                 let title = self.key("UI.Rename");
@@ -1170,7 +1185,24 @@ impl MenuClient {
                     crate::audio::apply_menu_volume(&mut self.volumes, e);
                     self.volumes_changed = true;
                 }
+                MenuEvent::SaveSettings => self.save_settings_requested = true,
+                MenuEvent::SetOption(o) => {
+                    if !crate::options_client::apply_option(&mut self.settings, o) {
+                        let text = format!("{o:?}: no settings field");
+                        self.note(&text);
+                    }
+                }
                 MenuEvent::PlayWorld => self.outcome = Some(MenuOutcome::Play),
+                MenuEvent::ErasePlayer(i) => {
+                    if let Some(p) = self.lists.players.get(*i) {
+                        self.host_actions.push(crate::profile_actions::ProfileAction::DeleteCharacter(p.id.clone()));
+                    }
+                }
+                MenuEvent::EraseWorld(i) => {
+                    if let Some(w) = self.lists.worlds.get(*i) {
+                        self.host_actions.push(crate::profile_actions::ProfileAction::DeleteWorld(w.id.clone()));
+                    }
+                }
                 MenuEvent::QuitGame => self.outcome = Some(MenuOutcome::Quit),
                 MenuEvent::OpenMenuUiScreen(name) => match *name {
                     "character_select" => self.want_screen = Some("character_select"),
@@ -1558,7 +1590,10 @@ mod tests {
         c.apply_select_out(CharSelectOut::Back);
         assert_eq!(c.state.menu_mode, mode::MAIN, "GoBackClick: menuMode 0");
         c.apply_select_out(CharSelectOut::ToggleFavorite { id: "x".into(), favorite: true });
-        assert!(c.unapplied.iter().any(|t| t.contains("favourite")), "the favourite write is named, not done");
+        use crate::profile_actions::ProfileAction as A;
+        // 10a.12: the host performs the file actions (select, favourite, the delete's yes).
+        c.route_events(&[MenuEvent::ErasePlayer(0)]);
+        assert_eq!(c.host_actions, vec![A::SelectCharacter("/saves/Players/a2.plr".into()), A::FavoriteCharacter("x".into()), A::DeleteCharacter("/saves/Players/a2.plr".into())]);
     }
 
     #[test]

@@ -42,6 +42,8 @@ pub struct OptionsOutcome {
     pub toggle_fullscreen: bool,
     /// The window's "Save and Quit" (IngameOptions.cs 312-316): the frame loop returns to the title menu (decision 10).
     pub save_and_quit: bool,
+    /// `Main.SaveSettings()` (plan 72, 10a.12): the caller writes `config.json` from [`OptionsClient::settings`].
+    pub save_settings: bool,
 }
 
 /// What the window's draw reports back to the frame loop.
@@ -237,6 +239,11 @@ impl OptionsClient {
         &self.settings
     }
 
+    /// Replaces the settings (the config load at the start, the title menu's writes).
+    pub fn set_settings(&mut self, s: MenuSettings) {
+        self.settings = s;
+    }
+
     /// The writes and hooks that are not done here, by name.
     pub fn unapplied(&self) -> &[String] {
         &self.unapplied
@@ -330,7 +337,7 @@ impl OptionsClient {
                 E::SetWindowOpen(v) => self.window_open = *v,
                 // `Main.playerInventory`: the inventory gate is a known blocker (`player_inventory` is false in main.rs).
                 E::SetPlayerInventory(_) => {}
-                E::SaveSettings => self.note("Main.SaveSettings: config.json write not done (10a.12; no file is written)"),
+                E::SaveSettings => out.save_settings = true,
                 E::ClosePlayerChat | E::ClearEditChest | E::ClearNpcChatText => {
                     self.note("chat and edit state at the window's open and close (owed: the chat frame's close, 10a.7)")
                 }
@@ -492,7 +499,7 @@ mod tests {
 
     #[test]
     fn settings_close_plays_sound_11_and_names_the_save() {
-        // IngameOptions.cs 99-111: sound 11 unless quiet, then `SaveSettings` (the write itself is 10a.12).
+        // IngameOptions.cs 99-111: sound 11 unless quiet, then `SaveSettings` (the caller writes the file, 10a.12).
         let mut c = OptionsClient::default();
         let mut out = OptionsOutcome::default();
         c.open(&mut out);
@@ -500,7 +507,7 @@ mod tests {
         c.close(false, &mut out);
         assert!(!c.window_open());
         assert_eq!(c.take_fx(), vec![sound(11)]);
-        assert!(c.unapplied().iter().any(|t| t.starts_with("Main.SaveSettings")));
+        assert!(out.save_settings, "the close asks the caller to write config.json");
     }
 
     #[test]

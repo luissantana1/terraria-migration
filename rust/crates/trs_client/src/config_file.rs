@@ -1,0 +1,390 @@
+//! Plan 72, 10a.12 (decision 130, G11): the client reads and writes `config.json` in vanilla's own keys and format
+//! (`Main.LoadSettings` and `Main.SaveSettings`, Main.cs 4194 and 4353), through `trs_input::preferences::Preferences` (the hand-written
+//! reader and writer that reproduces Newtonsoft's output). Settings carry over between the vanilla game and the port.
+//!
+//! What is read and written: the keys that `MenuSettings` holds (the volumes, the cursor colours, the smart cursor, the display and
+//! effects rows, the in-game options), `DisplayWidth` and `DisplayHeight` and `Fullscreen` (the window). Every other key of the file is
+//! kept as it is (vanilla writes the whole list; the port merges, so a key it does not own, the client UUID, the Razer profile, the secret
+//! seeds, the language, survives). A key the file does not have keeps the client's value. The first write of a run copies the file to
+//! `config.json.trs-bak` (a copy of what vanilla last wrote), once.
+//!
+//! The file is `TRS_CONFIG` if set, else `config.json` in `TRS_SAVE_DIR`, else vanilla's `~/.local/share/Terraria/config.json`.
+//! `TRS_CONFIG_WRITE=0` keeps the run read-only.
+
+use std::path::{Path, PathBuf};
+
+use trs_input::preferences::{Preferences, Value};
+use trs_ui::menu::{DoorOpeningPreference, MenuSettings, PortraitPreference};
+
+/// The lighting modes in `Lighting.Mode` order (`LightMode`: White, Retro, Trippy, Color), the key suffix of `UI.LightMode_`.
+pub const LIGHT_MODE_KEYS: [&str; 4] = ["White", "Retro", "Trippy", "Color"];
+
+/// The file's path from the environment (see the module doc), or `None` without a home directory.
+pub fn config_path() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("TRS_CONFIG").filter(|p| !p.is_empty()) {
+        return Some(PathBuf::from(p));
+    }
+    if let Some(d) = std::env::var_os("TRS_SAVE_DIR").filter(|p| !p.is_empty()) {
+        return Some(Path::new(&d).join("config.json"));
+    }
+    std::env::var_os("HOME").map(|h| Path::new(&h).join(".local/share/Terraria/config.json"))
+}
+
+/// The window values of the file: the size and whether it was fullscreen.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WindowFacts {
+    pub width: u32,
+    pub height: u32,
+    pub fullscreen: bool,
+}
+
+/// The settings file of one run.
+pub struct SettingsFile {
+    prefs: Preferences,
+    loaded: bool,
+    write: bool,
+    backed_up: bool,
+}
+
+fn portrait_to_vanilla(p: PortraitPreference) -> i64 {
+    match p {
+        PortraitPreference::Detailed => 0,
+        PortraitPreference::CloseUp => 1,
+        PortraitPreference::FullBodyRetro => 2,
+        PortraitPreference::Disabled => 3,
+    }
+}
+
+fn portrait_from_vanilla(v: i32) -> Option<PortraitPreference> {
+    Some(match v {
+        0 => PortraitPreference::Detailed,
+        1 => PortraitPreference::CloseUp,
+        2 => PortraitPreference::FullBodyRetro,
+        3 => PortraitPreference::Disabled,
+        _ => return None,
+    })
+}
+
+fn door_to_vanilla(d: DoorOpeningPreference) -> i64 {
+    match d {
+        DoorOpeningPreference::EnabledForEverything => 0,
+        DoorOpeningPreference::EnabledForGamepadOnly => 1,
+        DoorOpeningPreference::Disabled => 2,
+    }
+}
+
+fn door_from_vanilla(v: i32) -> Option<DoorOpeningPreference> {
+    Some(match v {
+        0 => DoorOpeningPreference::EnabledForEverything,
+        1 => DoorOpeningPreference::EnabledForGamepadOnly,
+        2 => DoorOpeningPreference::Disabled,
+        _ => return None,
+    })
+}
+
+impl SettingsFile {
+    /// Opens (and reads, when it exists) the file at `path`. `write` false keeps the run read-only.
+    pub fn open(path: impl Into<PathBuf>, write: bool) -> Self {
+        let mut prefs = Preferences::new(path);
+        let loaded = prefs.load();
+        SettingsFile { prefs, loaded, write, backed_up: false }
+    }
+
+    /// The file of the environment (see [`config_path`]); `None` without a path.
+    pub fn from_env() -> Option<Self> {
+        let write = std::env::var("TRS_CONFIG_WRITE").map_or(true, |v| v != "0");
+        config_path().map(|p| Self::open(p, write))
+    }
+
+    pub fn path(&self) -> &Path {
+        self.prefs.path()
+    }
+
+    /// True when the file existed and was read.
+    pub fn loaded(&self) -> bool {
+        self.loaded
+    }
+
+    /// The window values, when the file holds them.
+    pub fn window(&self) -> Option<WindowFacts> {
+        let p = &self.prefs;
+        if !p.contains("DisplayWidth") || !p.contains("DisplayHeight") {
+            return None;
+        }
+        let (w, h) = (p.get_i32("DisplayWidth", 0), p.get_i32("DisplayHeight", 0));
+        if w < 320 || h < 240 {
+            return None;
+        }
+        Some(WindowFacts { width: w as u32, height: h as u32, fullscreen: p.get_bool("Fullscreen", false) })
+    }
+
+    /// `Main.LoadSettings`: the file's values over `s` (a key the file lacks leaves the field as it is).
+    pub fn apply_to(&self, s: &mut MenuSettings) {
+        let p = &self.prefs;
+        let b = |k: &str, f: &mut bool| {
+            if p.contains(k) {
+                *f = p.get_bool(k, *f);
+            }
+        };
+        let i = |k: &str, f: &mut i32| {
+            if p.contains(k) {
+                *f = p.get_i32(k, *f);
+            }
+        };
+        let fl = |k: &str, f: &mut f32| {
+            if p.contains(k) {
+                *f = p.get_f32(k, *f);
+            }
+        };
+        b("AutoSave", &mut s.auto_save);
+        b("AutoPause", &mut s.auto_pause);
+        b("MapEnabled", &mut s.map_enabled);
+        b("PlayWhenUnfocused", &mut s.play_when_unfocused);
+        b("ShowItemText", &mut s.show_item_text);
+        i("InvasionBarMode", &mut s.invasion_progress_mode);
+        b("PlacementPreview", &mut s.placement_preview);
+        b("HighlightNewItems", &mut s.highlight_new_items);
+        b("MouseShowBuildingGrid", &mut s.mouse_show_building_grid);
+        b("GamepadDisableInstructionsDisplay", &mut s.gamepad_disable_instructions_display);
+        if p.contains("MinimapFrame") {
+            s.minimap_frame_key = p.get_string("MinimapFrame", &s.minimap_frame_key);
+        }
+        if p.contains("PlayerResourcesSet") {
+            s.resource_set_key = p.get_string("PlayerResourcesSet", &s.resource_set_key);
+        }
+        if p.contains("PortraitPreference") {
+            if let Some(v) = portrait_from_vanilla(p.get_i32("PortraitPreference", -1)) {
+                s.portrait_preference = v;
+            }
+        }
+        b("ShowBossBarHealthText", &mut s.boss_life_text);
+        b("FlashyEffectsInterface", &mut s.flashy_effects_interface);
+        i("FrameSkipMode", &mut s.frame_skip_mode);
+        if p.contains("LightingMode") {
+            if let Some(k) = LIGHT_MODE_KEYS.get(p.get_i32("LightingMode", -1).max(0) as usize).filter(|_| p.get_i32("LightingMode", -1) >= 0) {
+                s.light_mode_key = (*k).to_string();
+            }
+        }
+        i("GraphicsQuality", &mut s.qa_style);
+        b("BackgroundEnabled", &mut s.background_enabled);
+        b("GoreVisualsAllowed", &mut s.child_safety_disabled);
+        b("SettingsEnabled_MinersWobble", &mut s.miners_wobble);
+        b("SettingsEnabled_TilesSwayInWind", &mut s.tiles_sway_in_wind);
+        b("UseStormEffect", &mut s.use_storm_effects);
+        b("ForegroundSunlightEffects", &mut s.foreground_sunlight_effects);
+        b("UseHeatDistortion", &mut s.use_heat_distortion);
+        i("WaveQuality", &mut s.wave_quality);
+        b("UseScreenShake", &mut s.use_screen_shake);
+        b("FlashyEffectsWorld", &mut s.flashy_effects_world);
+        b("ReverseUpDownForArmorSetBonuses", &mut s.reversed_up_down_armor_set_bonuses);
+        b("DisableQuickTrash", &mut s.disable_quick_trash);
+        b("DisableLeftShiftTrashCan", &mut s.disable_left_shift_trash_can);
+        fl("VolumeMusic", &mut s.music_volume);
+        fl("VolumeSound", &mut s.sound_volume);
+        fl("VolumeAmbient", &mut s.ambient_volume);
+        if p.contains("Zoom") {
+            fl("Zoom", &mut s.game_zoom_target);
+            s.game_view_zoom = s.game_zoom_target;
+        }
+        if p.contains("UIScale") {
+            fl("UIScale", &mut s.ui_scale_wanted);
+            s.ui_scale = s.ui_scale_wanted;
+        }
+        fl("MapScale", &mut s.map_scale);
+        if p.contains("DoorAutoOpeningMode") {
+            if let Some(v) = door_from_vanilla(p.get_i32("DoorAutoOpeningMode", -1)) {
+                s.door_opening_preference = v;
+            }
+        }
+        if p.contains("HoverControlMode") {
+            s.hover_control_hold = p.get_i32("HoverControlMode", 0) == 0;
+        }
+        b("SettingsEnabled_AutoReuseAllItems", &mut s.auto_reuse_all_items);
+        b("SettingsEnabled_OpaqueBoxBehindTooltips", &mut s.opaque_box_behind_tooltips);
+        if let Some(Value::Object(m)) = p.value("MouseColor") {
+            let c = |k: &str, d: u8| match m.get(k) {
+                Some(Value::Int(v)) => (*v).clamp(0, 255) as u8,
+                _ => d,
+            };
+            s.mouse_colour = [c("R", s.mouse_colour[0]), c("G", s.mouse_colour[1]), c("B", s.mouse_colour[2]), 255];
+        }
+        if let Some(Value::Object(m)) = p.value("MouseBorderColor") {
+            let c = |k: &str, d: u8| match m.get(k) {
+                Some(Value::Int(v)) => (*v).clamp(0, 255) as u8,
+                _ => d,
+            };
+            s.mouse_border_colour = [c("R", s.mouse_border_colour[0]), c("G", s.mouse_border_colour[1]), c("B", s.mouse_border_colour[2]), c("A", s.mouse_border_colour[3])];
+        }
+        b("SmartCursorHoldCanReleaseMidUse", &mut s.smart_cursor_toggle_mode);
+        b("UseSmartAxeAfterSmartPickaxe", &mut s.smart_axe_after_pickaxe);
+        b("UseSmartCursorForCommonBlocks", &mut s.smart_blocks_enabled);
+        i("BackgroundParallax", &mut s.bg_scroll);
+    }
+
+    /// `Main.SaveSettings`: `s` and the window into the object, then the file. False when the run is read-only or the write failed.
+    pub fn save(&mut self, s: &MenuSettings, window: Option<WindowFacts>) -> bool {
+        if !self.write {
+            return false;
+        }
+        let put_b = |p: &mut Preferences, k: &str, v: bool| p.put(k, Value::Bool(v));
+        let put_i = |p: &mut Preferences, k: &str, v: i64| p.put(k, Value::Int(v));
+        let put_f = |p: &mut Preferences, k: &str, v: f32| p.put(k, Value::Single(v));
+        let p = &mut self.prefs;
+        put_b(p, "MapEnabled", s.map_enabled);
+        put_i(p, "InvasionBarMode", s.invasion_progress_mode as i64);
+        put_b(p, "AutoSave", s.auto_save);
+        put_b(p, "AutoPause", s.auto_pause);
+        put_b(p, "PlacementPreview", s.placement_preview);
+        put_b(p, "GoreVisualsAllowed", s.child_safety_disabled);
+        put_f(p, "VolumeSound", s.sound_volume);
+        put_f(p, "VolumeAmbient", s.ambient_volume);
+        put_f(p, "VolumeMusic", s.music_volume);
+        if let Some(w) = window {
+            put_b(p, "Fullscreen", w.fullscreen);
+            if !w.fullscreen {
+                put_i(p, "DisplayWidth", w.width as i64);
+                put_i(p, "DisplayHeight", w.height as i64);
+            }
+        }
+        put_i(p, "GraphicsQuality", s.qa_style as i64);
+        put_b(p, "BackgroundEnabled", s.background_enabled);
+        put_i(p, "FrameSkipMode", s.frame_skip_mode as i64);
+        if let Some(k) = LIGHT_MODE_KEYS.iter().position(|k| *k == s.light_mode_key) {
+            put_i(p, "LightingMode", k as i64);
+        }
+        put_i(p, "BackgroundParallax", s.bg_scroll as i64);
+        put_b(p, "ShowItemText", s.show_item_text);
+        put_b(p, "UseSmartCursorForCommonBlocks", s.smart_blocks_enabled);
+        put_b(p, "UseSmartAxeAfterSmartPickaxe", s.smart_axe_after_pickaxe);
+        put_b(p, "SmartCursorHoldCanReleaseMidUse", s.smart_cursor_toggle_mode);
+        put_b(p, "DisableLeftShiftTrashCan", s.disable_left_shift_trash_can);
+        put_b(p, "DisableQuickTrash", s.disable_quick_trash);
+        put_b(p, "HighlightNewItems", s.highlight_new_items);
+        put_b(p, "ReverseUpDownForArmorSetBonuses", s.reversed_up_down_armor_set_bonuses);
+        put_b(p, "MouseShowBuildingGrid", s.mouse_show_building_grid);
+        put_b(p, "GamepadDisableInstructionsDisplay", s.gamepad_disable_instructions_display);
+        put_b(p, "SettingsEnabled_MinersWobble", s.miners_wobble);
+        put_b(p, "SettingsEnabled_OpaqueBoxBehindTooltips", s.opaque_box_behind_tooltips);
+        put_b(p, "SettingsEnabled_TilesSwayInWind", s.tiles_sway_in_wind);
+        put_b(p, "SettingsEnabled_AutoReuseAllItems", s.auto_reuse_all_items);
+        put_b(p, "UseStormEffect", s.use_storm_effects);
+        put_b(p, "UseHeatDistortion", s.use_heat_distortion);
+        put_b(p, "ForegroundSunlightEffects", s.foreground_sunlight_effects);
+        put_i(p, "WaveQuality", s.wave_quality as i64);
+        let mut mc = trs_input::triggers::OrderedMap::new();
+        for (k, v) in [("R", s.mouse_colour[0]), ("G", s.mouse_colour[1]), ("B", s.mouse_colour[2])] {
+            mc.add(k, Value::Int(v as i64));
+        }
+        p.put("MouseColor", Value::Object(mc));
+        let mut mb = trs_input::triggers::OrderedMap::new();
+        for (k, v) in [("R", s.mouse_border_colour[0]), ("G", s.mouse_border_colour[1]), ("B", s.mouse_border_colour[2]), ("A", s.mouse_border_colour[3])] {
+            mb.add(k, Value::Int(v as i64));
+        }
+        p.put("MouseBorderColor", Value::Object(mb));
+        put_f(p, "Zoom", s.game_zoom_target);
+        put_f(p, "UIScale", s.ui_scale_wanted);
+        put_f(p, "MapScale", s.map_scale);
+        put_i(p, "DoorAutoOpeningMode", door_to_vanilla(s.door_opening_preference));
+        put_i(p, "HoverControlMode", if s.hover_control_hold { 0 } else { 1 });
+        put_b(p, "FlashyEffectsWorld", s.flashy_effects_world);
+        put_b(p, "FlashyEffectsInterface", s.flashy_effects_interface);
+        put_b(p, "PlayWhenUnfocused", s.play_when_unfocused);
+        put_b(p, "UseScreenShake", s.use_screen_shake);
+        put_i(p, "PortraitPreference", portrait_to_vanilla(s.portrait_preference));
+        if !s.minimap_frame_key.is_empty() {
+            p.put("MinimapFrame", Value::Str(s.minimap_frame_key.clone()));
+        }
+        if !s.resource_set_key.is_empty() {
+            p.put("PlayerResourcesSet", Value::Str(s.resource_set_key.clone()));
+        }
+        put_b(p, "ShowBossBarHealthText", s.boss_life_text);
+        let path = p.path().to_path_buf();
+        if !self.backed_up && path.exists() {
+            let bak = path.with_file_name("config.json.trs-bak");
+            if !bak.exists() {
+                let _ = std::fs::copy(&path, &bak);
+            }
+            self.backed_up = true;
+        }
+        self.prefs.save(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scratch(name: &str, text: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("trs-config-test-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("config.json");
+        std::fs::write(&p, text).unwrap();
+        p
+    }
+
+    const FILE: &str = "{\n  \"AutoSave\": false,\n  \"VolumeSound\": 0.5,\n  \"VolumeMusic\": 1.0,\n  \"ClientUUID\": \"abc\",\n  \"Fullscreen\": true,\n  \"DisplayWidth\": 1920,\n  \"DisplayHeight\": 1080,\n  \"LightingMode\": 3,\n  \"PortraitPreference\": 2,\n  \"DoorAutoOpeningMode\": 2,\n  \"MouseColor\": {\n    \"R\": 1,\n    \"G\": 2,\n    \"B\": 3\n  },\n  \"UIScale\": 1.12,\n  \"SecretSeeds\": []\n}";
+
+    #[test]
+    fn the_file_values_land_in_the_settings_and_the_missing_keys_keep_the_client_values() {
+        let p = scratch("read", FILE);
+        let f = SettingsFile::open(&p, true);
+        assert!(f.loaded());
+        let mut s = MenuSettings { auto_save: true, map_enabled: true, ..MenuSettings::default() };
+        f.apply_to(&mut s);
+        assert!(!s.auto_save, "the file says false");
+        assert!(s.map_enabled, "the file has no MapEnabled");
+        assert_eq!((s.sound_volume, s.music_volume), (0.5, 1.0));
+        assert_eq!(s.light_mode_key, "Color");
+        assert_eq!(s.portrait_preference, PortraitPreference::FullBodyRetro);
+        assert_eq!(s.door_opening_preference, DoorOpeningPreference::Disabled);
+        assert_eq!(s.mouse_colour, [1, 2, 3, 255]);
+        assert_eq!((s.ui_scale_wanted, s.ui_scale), (1.12, 1.12));
+        assert_eq!(f.window(), Some(WindowFacts { width: 1920, height: 1080, fullscreen: true }));
+    }
+
+    #[test]
+    fn a_save_keeps_the_unknown_keys_and_the_key_order_and_writes_vanillas_format() {
+        let p = scratch("save", FILE);
+        let mut f = SettingsFile::open(&p, true);
+        let mut s = MenuSettings::default();
+        f.apply_to(&mut s);
+        s.sound_volume = 0.25;
+        s.auto_save = true;
+        assert!(f.save(&s, Some(WindowFacts { width: 1280, height: 720, fullscreen: false })));
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(text.contains("\"ClientUUID\": \"abc\""), "an unowned key survives");
+        assert!(text.contains("\"SecretSeeds\": []"));
+        assert!(text.contains("\"VolumeSound\": 0.25,"), "a float is written as vanilla's R format");
+        assert!(text.contains("\"VolumeMusic\": 1.0,"));
+        assert!(text.contains("\"AutoSave\": true,"));
+        assert!(text.contains("\"DisplayWidth\": 1280,") && text.contains("\"Fullscreen\": false,"));
+        assert!(text.find("\"AutoSave\"").unwrap() < text.find("\"ClientUUID\"").unwrap(), "the file's key order is kept");
+        assert!(p.with_file_name("config.json.trs-bak").exists(), "the first write keeps a copy of the file");
+        // The written file reads back to the same settings.
+        let g = SettingsFile::open(&p, true);
+        let mut t = MenuSettings::default();
+        g.apply_to(&mut t);
+        assert_eq!((t.sound_volume, t.auto_save, t.light_mode_key.as_str()), (0.25, true, "Color"));
+    }
+
+    #[test]
+    fn an_unchanged_save_of_a_vanilla_file_is_byte_equal_for_the_keys_it_owns() {
+        // A file with only owned keys, in values the settings round trip exactly.
+        let p = scratch("same", "{\n  \"AutoSave\": true,\n  \"VolumeSound\": 0.5\n}");
+        let mut f = SettingsFile::open(&p, true);
+        let mut s = MenuSettings::default();
+        f.apply_to(&mut s);
+        let before = std::fs::read_to_string(&p).unwrap();
+        assert!(f.save(&s, None));
+        let after = std::fs::read_to_string(&p).unwrap();
+        assert!(after.starts_with(&before[..before.len() - 2]), "{after}");
+    }
+
+    #[test]
+    fn a_read_only_run_writes_nothing() {
+        let p = scratch("ro", FILE);
+        let mut f = SettingsFile::open(&p, false);
+        assert!(!f.save(&MenuSettings::default(), None));
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), FILE);
+    }
+}

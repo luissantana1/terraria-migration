@@ -96,12 +96,18 @@ fn main() {
 }
 
 fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
+    // Plan 72, 10a.12 (decision 130): `config.json` in vanilla's keys. Its window size is the default when `TRS_WINDOW` is not set; its
+    // `Fullscreen` applies only with `TRS_WINDOW_MODE=config` (a user's saved fullscreen is not forced on a preview run).
+    let mut settings_file = trs_client::config_file::SettingsFile::from_env();
+    let config_window = settings_file.as_ref().and_then(|f| f.window());
     let (w, h) = env("TRS_WINDOW")
         .and_then(|s| s.split_once('x').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))))
+        .or(config_window.map(|c| (c.width, c.height)))
         .unwrap_or((1280u32, 720u32));
     let mode = match env("TRS_WINDOW_MODE").as_deref() {
         Some("borderless") => WindowMode::Borderless,
         Some("fullscreen") => WindowMode::Fullscreen,
+        Some("config") if config_window.is_some_and(|c| c.fullscreen) => WindowMode::Fullscreen,
         _ => WindowMode::Windowed,
     };
     let options = Options {
@@ -281,6 +287,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.9f: the in-game options window and the settings button (`IngameOptions`), the achievements page it opens
     // (`IngameFancyUI.OpenAchievements`), and the fullscreen toggle the window asks for (applied after the layer chain).
     let mut options = trs_client::options_client::OptionsClient::default();
+    if let Some(f) = &settings_file {
+        let mut s = options.settings().clone();
+        f.apply_to(&mut s);
+        options.set_settings(s);
+        eprintln!("[client] settings: {} ({}, writes {})", f.path().display(), if f.loaded() { "read" } else { "absent: the defaults" }, if std::env::var("TRS_CONFIG_WRITE").is_ok_and(|v| v == "0") { "off" } else { "on" });
+    }
+    let mut options_save_settings = false;
+    let initial_settings = options.settings().clone();
+    let initial_window = (w, h);
     let mut achievements = trs_client::achievements_client::AchievementsClient::default();
     // Plan 72, 10a.9 decision 2: the achievement list and completion bits, kept from the progress feed (kind 0x8D).
     let mut ach_feed = trs_client::achievements_client::AchievementFeed::default();
@@ -296,6 +311,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let menu_on = env_flag("TRS_MENU", false);
     let mut menu = trs_client::menu_client::MenuClient::new(env("TRS_MENU_SEED").and_then(|v| v.parse().ok()).unwrap_or(1));
     // Plan 72, 10a.10: the menu starts from the harness's volumes (the config's, when TRS_CONFIG is set).
+    {
+        // Plan 72, 10a.12: the title menu's pages read the options client's settings and the config's volumes.
+        let s = options.settings();
+        menu.settings = s.clone();
+        menu.volumes = trs_audio::env::Volumes { sound: s.sound_volume, ambient: s.ambient_volume, music: s.music_volume };
+    }
     if let Some(a) = audio.as_ref() {
         menu.volumes = a.volumes();
     }
@@ -375,6 +396,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut last_aim = trs_client::host_link::Aim::default();
     let mut frame_mouse_interface = false;
     let mut prev_hud_left = false;
+    let mut autosave_frames: u32 = 0;
     let mut block_mouse = trs_client::input_send::BlockMouse::default();
     let mut hotbar_prev_key: Option<i32> = None;
     // The buff type under the mouse this frame (147 is the banner buff: `Main.bannerMouseOver`), -1 for none.
@@ -1001,9 +1023,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if menu.creation.is_some() || menu.world_creation.is_some() || menu.world_select.is_some() {
                 menu.clipboard = platform.clipboard_text();
             }
+            let settings_before = options.settings().clone();
+            menu.settings = settings_before.clone();
             let frame = menu.tick(loc, ui_bridge.assets(), fonts.as_deref(), [dw as i32, dh as i32], &menu_facts, mouse, lists_now);
+            if menu.settings != settings_before {
+                options.set_settings(menu.settings.clone());
+            }
             // Plan 72, 10a.10: the volume settings the menu wrote this frame go to the audio driver.
             if std::mem::take(&mut menu.volumes_changed) {
+                let mut s = options.settings().clone();
+                (s.sound_volume, s.ambient_volume, s.music_volume) = (menu.volumes.sound, menu.volumes.ambient, menu.volumes.music);
+                options.set_settings(s);
                 if let Some(a) = audio.as_mut() {
                     a.set_volumes(menu.volumes);
                 }
@@ -1033,6 +1063,24 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             renderer.render(&trs_render::Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &out, misc: &[], screen: &[] })?;
             if !menu.running() {
                 eprintln!("[menu] end: {:?} after {} frames; mode {}", menu.outcome, menu.frames, trs_client::menu_client::mode_label(&menu.state));
+            }
+            if std::mem::take(&mut menu.save_settings_requested) {
+                if let Some(f) = &mut settings_file {
+                    let window = (platform.mode() != trs_platform::WindowMode::Fullscreen).then(|| {
+                        let (ww, wh) = platform.drawable_size();
+                        trs_client::config_file::WindowFacts { width: ww, height: wh, fullscreen: false }
+                    });
+                    let ok = f.save(options.settings(), window);
+                    eprintln!("[client] settings saved from the title menu: {ok}");
+                }
+            }
+            // Plan 72, 10a.12: the menu's file actions go to the host (select, favourite, rename, delete).
+            if let Some(s) = &mut sim {
+                for a in menu.host_actions.drain(..) {
+                    s.queue_profile(a);
+                }
+            } else {
+                menu.host_actions.clear();
             }
             last_frame = Some(Instant::now());
             limiter.wait();
@@ -1288,6 +1336,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     }
                                     if w.outcome.toggle_fullscreen {
                                         options_fullscreen = true;
+                                    }
+                                    if w.outcome.save_settings {
+                                        options_save_settings = true;
                                     }
                                     // Plan 72, 10a.9f decision 10: "Save and Quit" returns to the title menu (applied below, after the draw).
                                     if w.outcome.save_and_quit {
@@ -2078,7 +2129,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             a.queue_fx(achievements_fx);
         }
         // Plan 72, 10a.9f: `Main.ToggleFullScreen()` from the window (windowed and fullscreen; the borderless mode is not used).
+        if std::mem::take(&mut options_save_settings) || options_save_quit {
+            if let Some(f) = &mut settings_file {
+                let window = (platform.mode() != trs_platform::WindowMode::Fullscreen).then(|| {
+                    let (ww, wh) = platform.drawable_size();
+                    trs_client::config_file::WindowFacts { width: ww, height: wh, fullscreen: false }
+                });
+                let ok = f.save(options.settings(), window);
+                eprintln!("[client] settings saved: {ok}");
+            }
+        }
         if std::mem::take(&mut options_save_quit) && menu_on {
+            if let Some(s) = &mut sim {
+                s.queue_profile(trs_client::profile_actions::ProfileAction::SaveCharacter);
+            }
             menu.return_to_title();
         }
         if std::mem::take(&mut options_fullscreen) {
@@ -2093,6 +2157,16 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 platform.start_text_input();
             } else {
                 platform.stop_text_input();
+            }
+        }
+        // Plan 72, 10a.12: vanilla's autosave (`autoSave`, every 10 minutes) saves the character; the host writes the `.plr`.
+        autosave_frames += 1;
+        if autosave_frames >= 36_000 {
+            autosave_frames = 0;
+            if options.settings().auto_save {
+                if let Some(s) = &mut sim {
+                    s.queue_profile(trs_client::profile_actions::ProfileAction::SaveCharacter);
+                }
             }
         }
         layer_frames += 1;
@@ -2152,6 +2226,27 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             );
             frames_at_report = s.frames;
             last_report = Instant::now();
+        }
+    }
+    // Plan 72, 10a.12: `Main.SaveSettings` at exit when a setting or the window size changed since the start.
+    if let Some(f) = &mut settings_file {
+        let window = (platform.mode() != trs_platform::WindowMode::Fullscreen).then(|| {
+            let (ww, wh) = platform.drawable_size();
+            trs_client::config_file::WindowFacts { width: ww, height: wh, fullscreen: false }
+        });
+        let resized = window.is_some_and(|c| (c.width, c.height) != initial_window);
+        if *options.settings() != initial_settings || resized {
+            let ok = f.save(options.settings(), window);
+            eprintln!("[client] settings saved at exit: {ok}");
+        }
+    }
+    // Plan 72, 10a.12: the character is saved on exit (the host runs the action at its next tick, so two ticks go out).
+    if let Some(s) = &mut sim {
+        s.queue_profile(trs_client::profile_actions::ProfileAction::SaveCharacter);
+        for _ in 0..2 {
+            if s.tick_with(None).is_err() {
+                break;
+            }
         }
     }
     eprintln!("[client] layers: {layer_frames} frames, {layer_visits} layer visits ({} layers, {} wired)", layers.table().layers().len(), layers.wired_count());
