@@ -22,6 +22,9 @@ use trs_ui::draw::Assets;
 use trs_ui::menu::{self, mode, MenuDraw, MenuEvent, MenuFrame, MenuHook, MenuInput, MenuRandom, MenuSettings, MenuState, MenuText, WorldListEntry};
 use trs_ui::character_creation::{CharCreationScreen, CreationCaller, CreationInput, CreationOut, CreationRandom, CreationTexts, PendingCharacter, StartingKit};
 use trs_ui::character_list_item::{DifficultyColors, ItemTexts};
+use trs_ui::world_creation::{CopiedSeed, RandomWorldNames, SecretSeedInfo, WorldCreationCaller, WorldCreationInput, WorldCreationOut, WorldCreationScreen, WorldSeedHost};
+use trs_ui::world_list_item::{WorldColors, WorldItemContext, WorldItemOut, WorldItemTexts};
+use trs_ui::world_select::{WorldSelectInput, WorldSelectOut, WorldSelectScreen, WorldSelectTexts};
 use trs_ui::character_select::{CharSelectInput, CharSelectOut, CharSelectScreen, CharSelectTexts};
 use trs_ui::draw::DrawInput;
 use trs_ui::menu_tail_a::{TailInput, TailMouse, TailTextures};
@@ -52,7 +55,67 @@ const SCREEN_KEYS: &[&str] = &[
     "UI.PlayerEmptyName",
     "UI.PlayerNameSlot",
     "UI.WorldCreationName",
+    "UI.SelectWorld",
+    "UI.Legendary",
+    "UI.Normal",
+    "UI.Expert",
+    "UI.Master",
+    "UI.CopySeed",
+    "UI.SeedCopied",
+    "UI.WorldNewlyGenerated",
+    "UI.WorldHasBeenPlayed",
+    "UI.WorldSizeFormat",
+    "UI.WorldCreatedFormat",
+    "UI.WorldCannotBeLoadedBecauseItHasAnInvalidGameMode",
+    "UI.PlayerIsCreativeAndWorldIsNotCreative",
+    "UI.PlayerIsNotCreativeAndWorldIsCreative",
+    "UI.WorldCreationNameEmpty",
+    "UI.WorldCreationRandomizeNameDescription",
+    "UI.WorldCreationSeed",
+    "UI.WorldCreationSeedEmpty",
+    "UI.WorldCreationSeedMenuDescription",
+    "UI.EnterSeed",
+    "UI.WorldDescriptionCreative",
+    "UI.WorldDescriptionDefault",
+    "UI.WorldDescriptionEvilCorrupt",
+    "UI.WorldDescriptionEvilCrimson",
+    "UI.WorldDescriptionEvilRandom",
+    "UI.WorldDescriptionExpert",
+    "UI.WorldDescriptionMaster",
+    "UI.WorldDescriptionName",
+    "UI.WorldDescriptionNormal",
+    "UI.WorldDescriptionSeed",
+    "UI.WorldDescriptionSizeLarge",
+    "UI.WorldDescriptionSizeMedium",
+    "UI.WorldDescriptionSizeSmall",
+    "SpecialWorldName.TheConstant",
 ];
+
+/// The world screens' records (client-kept): the world the player picked, and what world creation set. The world file write
+/// (`WorldGen.CreateNewWorld`, the `.wld` save) is owed to 10a.12 and 15; nothing is written here.
+#[derive(Debug, Default)]
+pub struct WorldRecord {
+    pub selected_world: Option<String>,
+    pub size: Option<i32>,
+    pub game_mode: Option<i32>,
+    pub evil: Option<i32>,
+    pub created: Option<trs_ui::world_creation::CreateWorldRecord>,
+}
+
+/// The seed host of the world creation until the host's seed tables are read (owed): no copied seed, no option, no secret.
+pub struct NoSeedHost;
+
+impl WorldSeedHost for NoSeedHost {
+    fn try_apply_copied_seed(&mut self, _text: &str) -> Option<CopiedSeed> {
+        None
+    }
+    fn has_option_for_seed_text(&mut self, _text: &str) -> bool {
+        false
+    }
+    fn check_secret_seed(&mut self, _text: &str) -> Option<SecretSeedInfo> {
+        None
+    }
+}
 
 /// The character creation's record (client-kept): the appearance the screen last reported, and the created character with its
 /// starting kit (the `.plr` write is owed to 10a.12; nothing is written here).
@@ -86,6 +149,20 @@ pub trait MenuScreen {
 impl MenuScreen for CharSelectScreen {
     fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError> {
         Ok(self.draw(input, batch)?.len())
+    }
+}
+
+impl MenuScreen for WorldSelectScreen {
+    fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError> {
+        self.draw(input, batch)?;
+        Ok(0)
+    }
+}
+
+impl MenuScreen for WorldCreationScreen {
+    fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError> {
+        self.draw(input, batch)?;
+        Ok(0)
     }
 }
 
@@ -187,6 +264,16 @@ pub struct MenuClient {
     pub want_screen: Option<&'static str>,
     /// The character creation screen while `Main.MenuUI` shows it (from the select screen's New button).
     pub creation: Option<CharCreationScreen>,
+    /// The world select screen (`UIWorldSelect`, mode 6).
+    pub world_select: Option<WorldSelectScreen>,
+    /// The world creation screen (`UIWorldCreation`, from the world select's New button).
+    pub world_creation: Option<WorldCreationScreen>,
+    /// The world screens' records (see [`WorldRecord`]).
+    pub world_record: WorldRecord,
+    /// `Main.newWorldName`: the name the new world starts with.
+    pending_world_name: String,
+    /// `Lang.gen[57]`: the prefix of a new world's default name ("World N").
+    new_world_prefix: String,
     /// The creation screens' presentation stream.
     pub creation_rng: CreationRng,
     /// The creation record (see [`CreationRecord`]).
@@ -211,6 +298,11 @@ impl MenuClient {
             last_mouse: TailMouse::default(),
             want_screen: None,
             creation: None,
+            world_select: None,
+            world_creation: None,
+            world_record: WorldRecord::default(),
+            pending_world_name: String::new(),
+            new_world_prefix: String::new(),
             creation_rng: CreationRng(UnifiedRandom::new(seed)),
             record: CreationRecord::default(),
         }
@@ -224,6 +316,11 @@ impl MenuClient {
     /// The `Lang.menu` table from the loaded English tables (`LegacyMenu.n`). A missing table leaves the text empty and the
     /// frame names every row it misses.
     fn load_menu_table(&mut self, loc: &Localization) {
+        if let Some(gen) = loc.lang.legacy.get("gen") {
+            if let Some(prefix) = gen.get(57) {
+                self.new_world_prefix = prefix.clone();
+            }
+        }
         if !self.text.menu.is_empty() {
             return;
         }
@@ -354,6 +451,22 @@ impl MenuClient {
         for o in creation_outs {
             self.apply_creation_out(o);
         }
+        let world_outs = match self.world_select.as_mut() {
+            Some(w) => w.update(&frame_input(mouse), &mut self.rng),
+            None => Vec::new(),
+        };
+        for o in world_outs {
+            self.apply_world_select_out(o);
+        }
+        let names = RandomWorldNames { compositions: Vec::new(), adjectives: Vec::new(), locations: Vec::new(), nouns: Vec::new(), the_constant: self.key("SpecialWorldName.TheConstant") };
+        let mut seeds = NoSeedHost;
+        let world_creation_outs = match self.world_creation.as_mut() {
+            Some(c) => c.update(&frame_input(mouse), &mut WorldCreationCaller { rng: &mut self.creation_rng, names: &names, seeds: &mut seeds }),
+            None => Vec::new(),
+        };
+        for o in world_creation_outs {
+            self.apply_world_creation_out(o);
+        }
         let input = self.input(screen, facts, mouse, assets, fonts);
         let frame = match fonts {
             Some(f) => {
@@ -372,6 +485,8 @@ impl MenuClient {
             match name {
                 "character_select" => self.open_char_select(assets, screen),
                 "character_creation" => self.open_creation(assets, screen),
+                "world_select" => self.open_world_select(assets, screen),
+                "world_creation" => self.open_world_creation(assets, screen),
                 _ => {}
             }
         }
@@ -415,7 +530,7 @@ impl MenuClient {
     /// The creation screen: vanilla's `UICharacterCreation` for a new player (`Main.PendingPlayer`). The texts are the
     /// resolved keys (the literal keys, and the legacy `LegacyMenu.n` table); the hair list is the unlocked styles 0 to 49 (owed:
     /// the host's `Hairstyles.UpdateUnlocks`), and the collectors' edition is off (owed: the host's flag).
-    fn open_creation(&mut self, assets: &Assets, screen: [i32; 2]) {
+    fn creation_texts(&self) -> std::collections::HashMap<String, String> {
         let mut texts = std::collections::HashMap::new();
         for (k, v) in &self.text.keys {
             texts.insert(k.clone(), v.clone());
@@ -423,6 +538,11 @@ impl MenuClient {
         for (n, v) in &self.text.menu {
             texts.insert(format!("LegacyMenu.{n}"), v.clone());
         }
+        texts
+    }
+
+    fn open_creation(&mut self, assets: &Assets, screen: [i32; 2]) {
+        let texts = self.creation_texts();
         let input = CreationInput {
             screen: [screen[0] as f32, screen[1] as f32],
             ui_scale: 1.0,
@@ -467,6 +587,167 @@ impl MenuClient {
                 self.note("CreateAndSave: the .plr write (owed to 10a.12; nothing is written)");
                 self.state.menu_mode = mode::CHARACTER_SELECT;
             }
+        }
+    }
+
+    /// The world select screen (`UIWorldSelect`, mode 6). The list is the host's saved worlds; the texts and the item colours
+    /// are vanilla's (`Main.mcColor`, `Main.hcColor`, `Main.creativeModeColor` = HotPink lerped 10% to white, rounded down;
+    /// the legendary colour is the port's fixture value, owed a check).
+    fn open_world_select(&mut self, assets: &Assets, screen: [i32; 2]) {
+        let player_creative = self.lists.players.get(self.state.selected_player).map(|p| p.difficulty == 3).unwrap_or(false);
+        let input = WorldSelectInput {
+            screen: [screen[0] as f32, screen[1] as f32],
+            ui_scale: 1.0,
+            texts: WorldSelectTexts {
+                select_world: self.key("UI.SelectWorld"),
+                back: self.key("UI.Back"),
+                new: self.key("UI.New"),
+                new_world_name: self.new_world_prefix.clone(),
+            },
+            item_ctx: WorldItemContext {
+                texts: WorldItemTexts {
+                    play: self.key("UI.Play"),
+                    favorite: self.key("UI.Favorite"),
+                    unfavorite: self.key("UI.Unfavorite"),
+                    rename: self.key("UI.Rename"),
+                    delete: self.key("UI.Delete"),
+                    cannot_delete_favorited: self.key("UI.CannotDeleteFavorited"),
+                    copy_seed: self.key("UI.CopySeed"),
+                    seed_copied: self.key("UI.SeedCopied"),
+                    newly_generated: self.key("UI.WorldNewlyGenerated"),
+                    has_been_played: self.key("UI.WorldHasBeenPlayed"),
+                    normal: self.key("UI.Normal"),
+                    expert: self.key("UI.Expert"),
+                    master: self.key("UI.Master"),
+                    legendary: self.key("UI.Legendary"),
+                    creative: self.key("UI.Creative"),
+                    size_format: self.key("UI.WorldSizeFormat"),
+                    created_format: self.key("UI.WorldCreatedFormat"),
+                    invalid_game_mode: self.key("UI.WorldCannotBeLoadedBecauseItHasAnInvalidGameMode"),
+                    player_creative_world_not: self.key("UI.PlayerIsCreativeAndWorldIsNotCreative"),
+                    player_not_creative_world_is: self.key("UI.PlayerIsNotCreativeAndWorldIsCreative"),
+                },
+                colors: WorldColors { expert: [255, 153, 0, 255], master: [255, 38, 25, 255], creative: [255, 120, 187, 255], legendary: [255, 0, 255, 255] },
+                english: true,
+                active_player_creative: player_creative,
+                menu_multiplayer: false,
+            },
+            worlds: self.lists.worlds.clone(),
+            newly_generated: None,
+            assets: assets.clone(),
+        };
+        let mut w = WorldSelectScreen::new(input);
+        let outs = w.open(&frame_input(self.last_mouse));
+        self.world_select = Some(w);
+        for o in outs {
+            self.apply_world_select_out(o);
+        }
+    }
+
+    /// The world creation screen (`UIWorldCreation`, from the world select's New button). The name starts as
+    /// `Lang.gen[57] + " " + (WorldList.Count + 1)`; the random name lists are owed (the screen keeps the default name).
+    fn open_world_creation(&mut self, assets: &Assets, screen: [i32; 2]) {
+        let player_creative = self.lists.players.get(self.state.selected_player).map(|p| p.difficulty == 3).unwrap_or(false);
+        let input = WorldCreationInput {
+            screen: [screen[0] as f32, screen[1] as f32],
+            ui_scale: 1.0,
+            texts: CreationTexts(self.creation_texts()),
+            colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: [255, 120, 187, 255] },
+            active_player_creative: player_creative,
+            game_mode: 0,
+            initial_name: self.pending_world_name.clone(),
+            assets: assets.clone(),
+        };
+        let mut c = WorldCreationScreen::new(input);
+        let outs = c.open(&frame_input(self.last_mouse));
+        self.world_select = None;
+        self.world_creation = Some(c);
+        for o in outs {
+            self.apply_world_creation_out(o);
+        }
+    }
+
+    /// The outs of the world select, as vanilla's handlers write them. Back sets the menu mode (12 multiplayer, else 1); New
+    /// names the world (`Lang.gen[57]` + count) and opens the creation; Play sets the picked world and the play (single player).
+    fn apply_world_select_out(&mut self, o: WorldSelectOut) {
+        match o {
+            WorldSelectOut::LoadWorlds => self.note("world list (the host reads it once at its start; reload owed to 10a.12)"),
+            WorldSelectOut::Back { menu_mode } => {
+                self.world_select = None;
+                self.state.menu_mode = menu_mode;
+            }
+            WorldSelectOut::NewWorld { name } => {
+                self.world_select = None;
+                self.pending_world_name = name;
+                self.want_screen = Some("world_creation");
+            }
+            WorldSelectOut::Item(item) => self.apply_world_item(item),
+        }
+    }
+
+    /// The item actions. Play picks the world and starts it (single player; the existing play path). The favourite, rename,
+    /// seed copy and delete are host writes or OS-level input, named and not done here.
+    fn apply_world_item(&mut self, item: WorldItemOut) {
+        match item {
+            WorldItemOut::Play { id, menu_mode, play_world } => {
+                self.world_record.selected_world = Some(id);
+                self.state.menu_mode = menu_mode;
+                if play_world {
+                    self.outcome = Some(MenuOutcome::Play);
+                } else {
+                    self.note("world play in multiplayer (owed: step 13)");
+                }
+            }
+            WorldItemOut::Reject { status_text } => {
+                let text = format!("world not joinable ({status_text}): the status line only, nothing is started");
+                self.note(&text);
+            }
+            WorldItemOut::ToggleFavorite { id, favorite } => {
+                let text = format!("world favourite {id} -> {favorite} (host .wld write, owed 10a.12; nothing is written)");
+                self.note(&text);
+            }
+            WorldItemOut::Rename { id, .. } => {
+                let text = format!("world rename {id} (the OS keyboard name box, decision 127; owed)");
+                self.note(&text);
+            }
+            WorldItemOut::CopySeed { .. } => self.note("world seed copy (the clipboard, owed)"),
+            WorldItemOut::Delete { id } => {
+                let text = format!("world delete {id} (host delete, owed 10a.12; nothing is deleted)");
+                self.note(&text);
+            }
+        }
+    }
+
+    /// The outs of the world creation. The size, mode and evil settings are kept in [`WorldRecord`]; the seed and option
+    /// writes are host effects (owed); Create is the creation record (`WorldGen.CreateNewWorld` is owed; nothing is written).
+    fn apply_world_creation_out(&mut self, o: WorldCreationOut) {
+        match o {
+            WorldCreationOut::SetWorldSize(n) => self.world_record.size = Some(n),
+            WorldCreationOut::SetGameMode(m) => self.world_record.game_mode = Some(m),
+            WorldCreationOut::SetEvil(v) => self.world_record.evil = Some(v),
+            WorldCreationOut::OpenWorldSelect => {
+                self.world_creation = None;
+                self.want_screen = Some("world_select");
+            }
+            WorldCreationOut::CreateWorld(record) => {
+                self.world_record.created = Some(record);
+                self.world_creation = None;
+                self.note("WorldGen.CreateNewWorld and the world load (host, owed 10a.12/15; nothing is written)");
+            }
+            WorldCreationOut::OpenNameInput { .. } => self.note("world name box (the OS keyboard, decision 127; owed): the name is kept"),
+            WorldCreationOut::OpenSeedInput => self.note("world seed box (the OS keyboard, decision 127; owed)"),
+            WorldCreationOut::OpenAdvancedSeedMenu | WorldCreationOut::GoBackHere { .. } => {
+                self.note("advanced world seed menu (not wired yet: owed)")
+            }
+            WorldCreationOut::ResetActiveWorldFileData
+            | WorldCreationOut::ClearSeed
+            | WorldCreationOut::ClearAllSecretSeeds
+            | WorldCreationOut::SelectSeedOption(_)
+            | WorldCreationOut::EnableSecretSeed { .. }
+            | WorldCreationOut::ToggleSeedOption(_)
+            | WorldCreationOut::SecretSeedUnlockedEffect { .. }
+            | WorldCreationOut::RefreshAdvancedSecretSeedButton { .. }
+            | WorldCreationOut::SeedSubmitted => self.note("world seed or option write (host, owed 10a.12/15; nothing is written)"),
         }
     }
 
@@ -518,6 +799,7 @@ impl MenuClient {
                 MenuEvent::QuitGame => self.outcome = Some(MenuOutcome::Quit),
                 MenuEvent::OpenMenuUiScreen(name) => match *name {
                     "character_select" => self.want_screen = Some("character_select"),
+                    "world_select" => self.want_screen = Some("world_select"),
                     other => {
                         let text = format!("MenuUI screen {other} (not wired yet)");
                         self.note(&text);
@@ -527,6 +809,8 @@ impl MenuClient {
                 MenuEvent::MenuUiSetStateNone => {
                     self.char_select = None;
                     self.creation = None;
+                    self.world_select = None;
+                    self.world_creation = None;
                     self.want_screen = None;
                 }
                 // The chain already wrote the mode into the state; the back lock and the session resets are client-kept.
@@ -562,10 +846,17 @@ impl MenuClient {
             using_gamepad: false,
             text: TextInput { pulse: 0, mouse: [m.x as f32, m.y as f32], glyph_time: 0.0 },
         };
-        let mut ui: Option<(&mut dyn MenuScreen, DrawInput)> = match (self.char_select.as_mut(), self.creation.as_mut()) {
-            (_, Some(c)) => Some((c as &mut dyn MenuScreen, din)),
-            (Some(s), None) => Some((s as &mut dyn MenuScreen, din)),
-            (None, None) => None,
+        // The topmost open screen draws: the world creation, the world select, the character creation, the character select.
+        let mut ui: Option<(&mut dyn MenuScreen, DrawInput)> = if let Some(c) = self.world_creation.as_mut() {
+            Some((c as &mut dyn MenuScreen, din))
+        } else if let Some(w) = self.world_select.as_mut() {
+            Some((w as &mut dyn MenuScreen, din))
+        } else if let Some(c) = self.creation.as_mut() {
+            Some((c as &mut dyn MenuScreen, din))
+        } else if let Some(s) = self.char_select.as_mut() {
+            Some((s as &mut dyn MenuScreen, din))
+        } else {
+            None
         };
         draw_frame(batch, assets, fonts, frame, report, &mut ui)
     }
@@ -841,6 +1132,34 @@ mod tests {
         assert_eq!(c.state.menu_mode, mode::CHARACTER_SELECT, "Create: the character list (menuMode 1)");
         assert_eq!(c.record.created, Some((player, kit)), "the creation record is kept; nothing is written");
         assert!(c.unapplied.iter().any(|t| t.contains("CreateAndSave")));
+    }
+
+    #[test]
+    fn the_world_select_outs_route_back_new_and_play() {
+        let mut c = MenuClient::new(1);
+        c.state.menu_mode = mode::MENU_UI_STATE;
+        c.apply_world_select_out(WorldSelectOut::NewWorld { name: "World 1".into() });
+        assert_eq!(c.want_screen, Some("world_creation"), "New: the creation waits for the fonts");
+        assert_eq!(c.pending_world_name, "World 1");
+        c.apply_world_select_out(WorldSelectOut::Back { menu_mode: 1 });
+        assert_eq!(c.state.menu_mode, 1, "Back: menuMode 1 (single player)");
+        assert!(c.world_select.is_none());
+        c.apply_world_select_out(WorldSelectOut::Item(WorldItemOut::Play { id: "a.wld".into(), menu_mode: 10, play_world: true }));
+        assert_eq!(c.world_record.selected_world.as_deref(), Some("a.wld"));
+        assert!(matches!(c.outcome, Some(MenuOutcome::Play)), "Play: the world starts");
+    }
+
+    #[test]
+    fn the_world_creation_outs_keep_the_settings_and_name_the_host_writes() {
+        let mut c = MenuClient::new(1);
+        c.apply_world_creation_out(WorldCreationOut::SetWorldSize(2));
+        c.apply_world_creation_out(WorldCreationOut::SetGameMode(1));
+        c.apply_world_creation_out(WorldCreationOut::SetEvil(-1));
+        assert_eq!((c.world_record.size, c.world_record.game_mode, c.world_record.evil), (Some(2), Some(1), Some(-1)));
+        c.apply_world_creation_out(WorldCreationOut::SeedSubmitted);
+        assert!(c.unapplied.iter().any(|t| t.contains("nothing is written")), "seed writes are named, not done");
+        c.apply_world_creation_out(WorldCreationOut::OpenWorldSelect);
+        assert_eq!(c.want_screen, Some("world_select"), "Back: the world select");
     }
 
     #[test]

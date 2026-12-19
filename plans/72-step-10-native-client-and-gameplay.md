@@ -3221,3 +3221,53 @@ seeded from `TRS_MENU_SEED`, default 1). The screens open only when the text fon
 
 **Vanilla-difference rows (for the table "Accepted differences until 10b" while linked):** the character list is the host's
 scratch copy; the stand-in character is the one `.plr` the profile holds until 10a.12 (real save and load).
+
+## 10a.8c status (world select and world creation, Haiku build agent, 2026-12-19)
+
+Scope: the world select (`UIWorldSelect`, `trs_ui::world_select`, mode 6 then 888, `OpenMenuUiScreen("world_select")`) and the
+world creation (`UIWorldCreation`, `trs_ui::world_creation`, from the select's New button) on the native client, from the host's
+0x8C worlds (see 10a.8b). No snapshot bump, no input bit, no command kind, no CALL op, no C# change in this sub-step.
+
+**Per screen:**
+- World select: wired. The list is the host's worlds (`lists.worlds`, the typed 0x8C block) at open. Texts: `UI.SelectWorld`,
+  `UI.Back`, `UI.New`, and the new-world prefix `Lang.gen[57]` (legacy table `gen`, read in `load_menu_table`). Item colours:
+  expert `Main.mcColor`, master `Main.hcColor`, creative `Main.creativeModeColor` (HotPink lerped 10% to white: [255,120,187];
+  the port's trs_ui fixture uses [255,200,220], which does not match the lerp, so the fixture is named for a check), legendary
+  the fixture value [255,0,255] (owed a check). Back sets `menuMode` 12 (multiplayer) or 1 (single player). New names the world
+  and opens the creation. Play sets the picked world and `menuMode`, and in single player starts the world through the existing
+  play path (`MenuOutcome::Play`); the world's `.wld` load is the host's (owed 10a.12/15). Favourite, rename, copy seed and
+  delete are named, not done (host `.wld` writes, the OS name box, the clipboard, owed).
+- World creation: wired. Texts: every resolved key plus the legacy `LegacyMenu.n` table (as the character creation). The name
+  starts from the new-world prefix and the count. The random name lists are empty (owed: `RandomWorldName_*` templates from the
+  localization, which vanilla selects with `Language.SelectRandom`); the seed host is `NoSeedHost` (owed: the host's
+  `WorldGenerationOptions`, `SecretSeed` and copied-seed tables; every seed query answers no). Settings kept in `WorldRecord`:
+  size (`SetWorldSize`), game mode (`SetGameMode`), evil (`SetEvil`). Back to the select (`OpenWorldSelect`) sets `menuMode`
+  through the select. Create (`CreateWorld`) is kept as `WorldRecord::created`; `WorldGen.CreateNewWorld` and the world load
+  are the host's and owed (10a.12/15); nothing is written. The name box and the seed box are the OS keyboard (decision 127), not
+  wired: the name and seed stay as they were. The advanced seed menu is not wired (named).
+
+**Client-kept values:** the world select (`WorldSelectScreen`, favourites cache, newly generated id), the world creation
+(`WorldCreationScreen` and its state), `WorldRecord` (the selected world, the size, mode and evil settings, the created record),
+the pending new name, and the new-world prefix. The screens open only once the text fonts exist (`want_screen`).
+
+**Checks.**
+- Builds: `cargo build --release --workspace --offline` exit 0 (after the 10a.8c edits); `cargo check -p trs_client` clean.
+- Tests (release, bounded): trs_client lib 378 passed (menu client 11, including `the_world_select_outs_route_back_new_and_play`
+  and `the_world_creation_outs_keep_the_settings_and_name_the_host_writes`). The 10a.8b runs (trs_ui lib 1304, terraria_rs lib
+  2015) were not repeated: no trs_ui or terraria_rs code changed in 10a.8c.
+- Identity: no C# change in 10a.8c, so the three census-on runs from 10a.8b (md5 8e8957b8) stand; not re-run.
+- Live navigation (title, single player, character select, world select, play, back, on a scratch profile): NOT run as a
+  click-through. The windowed client needs input the harness does not inject, and the scratch profile's `.plr`/`.wld` writes
+  are owed. The navigation is covered headless by the mode and event tests above, and the screens' draw is covered by the
+  trs_ui tree tests.
+
+**Owed (named):**
+- Recorder compares of the world select and creation screens (draw records per call): not run.
+- Random world names (the `RandomWorldName_*` templates), the seed tables (`NoSeedHost`), the name and seed boxes (decision
+  127), the advanced seed menu, the clipboard, the favourite, rename and delete writes, and the `.wld` create and save (10a.12/15).
+- The legendary colour and the creative colour check against vanilla (see above).
+- The world list refresh while a screen is open: the host reads the list once at its start (owed with the write path).
+- Multiplayer world play (step 13).
+
+**Vanilla-difference rows (accepted until 10b while linked):** the world list is the host's scratch copy; a play starts the
+world through the existing play path, not a loaded `.wld` (the host's load is step 15's).
