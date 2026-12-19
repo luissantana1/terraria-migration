@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using Terraria.GameContent.Bestiary;
+using Terraria.GameContent.ItemDropRules;
 using Terraria.Localization;
 
 namespace Terraria.PortDiag;
@@ -24,6 +25,12 @@ namespace Terraria.PortDiag;
 //      (the image is `GetImage()`'s framed texture: the asset name and the source rectangle; plan 72 10a.9 follow-up item 6)
 //   S  <step> <hidden 0|1> <name> <ranks: a dense rank per entry, equal ranks = Compare 0>
 //   P  <index> <rule>                                  (the provider's rule inputs, plan 72 10a.9 follow-up item 6; see `Rule`)
+//   R  <index> <element position> <payload>            (the data an info row reads, plan 72 10a.9 round 3 item 3; see `InfoPayload`)
+// InfoPayload (the letter, then the values): `S` NPC stats (npcId, lifeMax, defense, damage, knockbackResist, monetaryValue, hideStats
+// 0|1: NPCStatsReportInfoElement), `T` flavour text (the language key: FlavorTextBestiaryInfoElement), `D` a drop (itemId, stackMin,
+// stackMax, dropRate, the number of conditions: ItemDropBestiaryInfoElement's DropRateInfo), `N` a spawn condition (the name key and
+// the filter icon frame x, y: FilterProviderInfoElement), `A` a rare spawn (the rarity level: RareSpawnBestiaryInfoElement).
+// Floats are written with "R" (round-trip).
 // Rule (leaves, and `highest:` followed by the leaves joined by '|'): `common:<quick 0|1>:<needed>` (the kill rule),
 // `critter` (the nearby flag), `town` (the chat flag), `gold:<gold net id>:<normal net ids, comma>:<gold set net ids, comma>`,
 // `salamander:<needed>` (the kill rule; its in-world cavern check is not dumped, the cavern types are random per world),
@@ -138,8 +145,53 @@ internal static class BestiaryDump
 				.Append(Esc(Language.GetTextValue(step.GetDisplayNameKey()))).Append('\t').Append(string.Join(",", rs)).Append('\n');
 		}
 
+		// Info payloads (plan 72, round 3 item 3): the data the info rows read, per element that has one. Written after the sort steps
+		// (which ran each element's UpdateBeforeSorting, so the stats are the ones vanilla's sorting sees).
+		for (int i = 0; i < entries.Count; i++)
+			for (int k = 0; k < entries[i].Info.Count; k++)
+			{
+				string payload = InfoPayload(entries[i].Info[k]);
+				if (payload != null) sb.Append("R\t").Append(i).Append('\t').Append(k).Append('\t').Append(payload).Append('\n');
+			}
+
 		File.WriteAllText(path, sb.ToString());
 		Console.WriteLine("[BESTIARY-DUMP] wrote " + path + ": entries " + entries.Count + ", filters " + filters.Count + ", sort steps " + steps.Count);
+	}
+
+	// One info element's payload (the layout above), or null when the element carries no data the rows read.
+	private static string InfoPayload(IBestiaryInfoElement el)
+	{
+		var inv = CultureInfo.InvariantCulture;
+		if (el is NPCStatsReportInfoElement st)
+			return "S\t" + st.NpcId.ToString(inv) + "\t" + st.LifeMax.ToString(inv) + "\t" + st.Defense.ToString(inv) + "\t" + st.Damage.ToString(inv) + "\t"
+				+ st.KnockbackResist.ToString("R", inv) + "\t" + st.MonetaryValue.ToString("R", inv) + "\t" + (st.HideStats ? "1" : "0");
+		if (el is FlavorTextBestiaryInfoElement)
+			return "T\t" + Esc(FieldUp(el, "_key") as string ?? "");
+		if (el is ItemDropBestiaryInfoElement)
+		{
+			var d = (DropRateInfo)FieldUp(el, "_droprateInfo");
+			int conditions = d.conditions == null ? 0 : d.conditions.Count;
+			return "D\t" + d.itemId.ToString(inv) + "\t" + d.stackMin.ToString(inv) + "\t" + d.stackMax.ToString(inv) + "\t" + d.dropRate.ToString("R", inv) + "\t" + conditions.ToString(inv);
+		}
+		if (el is FilterProviderInfoElement)
+		{
+			var frame = (Microsoft.Xna.Framework.Point)FieldUp(el, "_filterIconFrame");
+			return "N\t" + Esc(FieldUp(el, "_key") as string ?? "") + "\t" + frame.X.ToString(inv) + "\t" + frame.Y.ToString(inv);
+		}
+		if (el is RareSpawnBestiaryInfoElement r)
+			return "A\t" + r.RarityLevel.ToString(inv);
+		return null;
+	}
+
+	// A field of the object or of its base classes (private fields of a base class are not found by the derived type's lookup).
+	private static object FieldUp(object o, string name)
+	{
+		for (Type t = o.GetType(); t != null; t = t.BaseType)
+		{
+			var f = t.GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly);
+			if (f != null) return f.GetValue(o);
+		}
+		return null;
 	}
 
 	// The filter's image (`IEntryFilter.GetImage`): the framed texture's asset name and source rectangle, or `-` (no image, or the

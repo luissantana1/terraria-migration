@@ -15,10 +15,14 @@ Validation (any failure exits 4, nothing written): the header counts; one E line
 where the ranks are dense (0, 1, ... with equal ranks for equal Compare); I and Q lines naming existing entries.
 """
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "rust", "crates", "trs_ui", "src", "bestiary_entries.tsv")
+
+
+NUMBER = re.compile(r"^-?[0-9]+(\.[0-9]+)?([Ee][-+]?[0-9]+)?$")
 
 
 class Bad(Exception):
@@ -35,7 +39,7 @@ def validate(text):
     if len(h) != 5:
         raise Bad("header has %d fields" % len(h))
     n, nf, ns = int(h[2]), int(h[3]), int(h[4])
-    counts = {"E": 0, "V": 0, "I": 0, "Q": 0, "F": 0, "S": 0, "P": 0}
+    counts = {"E": 0, "V": 0, "I": 0, "Q": 0, "F": 0, "S": 0, "P": 0, "R": 0}
     v_states = {}
     dense = {}
     for line in lines[1:]:
@@ -61,6 +65,17 @@ def validate(text):
         elif k == "I":
             if not (0 <= int(f[1]) < n):
                 raise Bad("I line names no entry")
+        elif k == "R":
+            # An info payload (plan 72, round 3 item 3): the letter and its value count, as the dump writes them.
+            if not (0 <= int(f[1]) < n) or not f[2].isdigit():
+                raise Bad("R line names no entry or no element")
+            want = {"S": 11, "T": 5, "D": 9, "N": 7, "A": 5}.get(f[3] if len(f) > 3 else "")
+            if want is None or len(f) != want:
+                raise Bad("R line of entry %s has an unknown payload or a wrong field count" % f[1])
+            numeric = {"S": (4, 5, 6, 7, 8, 9, 10), "D": (4, 5, 6, 7, 8), "A": (4,), "N": (5, 6), "T": ()}[f[3]]
+            for idx in numeric:
+                if not NUMBER.match(f[idx]):
+                    raise Bad("R line of entry %s: field %d is not a number" % (f[1], idx))
         elif k == "Q":
             if not (0 <= int(f[1]) < n) or not (0 <= int(f[2]) <= 4):
                 raise Bad("Q line names no entry or no unlock state")
@@ -92,7 +107,7 @@ def validate(text):
     for i in range(n):
         if v_states.get(i) != [0, 1, 2, 3, 4]:
             raise Bad("entry %d: unlock states are not 0 to 4 in order" % i)
-    return {"entries": n, "filters": nf, "steps": ns, "info": counts["I"], "search": counts["Q"]}
+    return {"entries": n, "filters": nf, "steps": ns, "info": counts["I"], "search": counts["Q"], "payloads": counts["R"]}
 
 
 def main(argv):
@@ -108,7 +123,7 @@ def main(argv):
     except (Bad, ValueError, IndexError) as e:
         print("gen-bestiary-entries: invalid dump: %s" % e, file=sys.stderr)
         return 4
-    summary_text = "entries %(entries)d, filters %(filters)d, sort steps %(steps)d, info elements %(info)d, search strings %(search)d" % summary
+    summary_text = "entries %(entries)d, filters %(filters)d, sort steps %(steps)d, info elements %(info)d, payloads %(payloads)d, search strings %(search)d" % summary
     if check:
         try:
             with open(OUT, encoding="utf-8") as fh:

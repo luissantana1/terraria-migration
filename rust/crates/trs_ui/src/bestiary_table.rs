@@ -96,8 +96,25 @@ pub struct TableEntry {
     /// The search strings of each unlock state, lower-cased (`IProvideSearchFilterString` answers that are not null).
     pub search: [Vec<String>; 5],
     pub info: Vec<TableInfo>,
+    /// The data the info rows read (plan 72, 10a.9 round 3 item 3): `(info element index, payload)`, one per element that has one.
+    pub payloads: Vec<(usize, InfoPayload)>,
     /// The provider's unlock rule (`P` records; [`Rule::Static`] when the record is absent).
     pub rule: Rule,
+}
+
+/// The data of one info element that its row draws (vanilla's `ProvideUIElement` inputs), from the dump's `R` records.
+#[derive(Clone, Debug, PartialEq)]
+pub enum InfoPayload {
+    /// `NPCStatsReportInfoElement`: the NPC id, life max, defense, damage, knockback resist, monetary value and the hidden flag.
+    Stats { npc_id: i32, life_max: i32, defense: i32, damage: i32, knockback: f32, monetary: f32, hide: bool },
+    /// `FlavorTextBestiaryInfoElement`: the language key of the flavour text.
+    Flavor(String),
+    /// `ItemDropBestiaryInfoElement`: the item, its stack range, the drop rate and the number of its conditions.
+    Drop { item: i32, stack_min: i32, stack_max: i32, rate: f32, conditions: i32 },
+    /// `FilterProviderInfoElement` (the spawn conditions): the name key and the filter icon frame.
+    Spawn { key: String, frame: [i32; 2] },
+    /// `RareSpawnBestiaryInfoElement`: the rarity level.
+    Rare(i32),
 }
 
 /// One filter: its forced display, its name and the fit of each entry in the entry order.
@@ -331,6 +348,7 @@ pub fn parse(text: &str) -> Result<BestiaryTable, String> {
             icons: Default::default(),
             search: Default::default(),
             info: Vec::new(),
+            payloads: Vec::new(),
             rule: Rule::Static,
         });
     }
@@ -395,6 +413,31 @@ pub fn parse(text: &str) -> Result<BestiaryTable, String> {
                 let category = int(&f, 4, no)?;
                 let priority: f32 = field(&f, 5, no)?.parse().map_err(|_| format!("bestiary table line {no}: bad priority"))?;
                 table.entries[i].info.push(TableInfo { type_name: field(&f, 3, no)?.to_string(), category: category as u8, priority });
+            }
+            "R" => {
+                let i = int(&f, 1, no)? as usize;
+                if i >= n {
+                    return Err(format!("bestiary table line {no}: entry out of range"));
+                }
+                let k = int(&f, 2, no)? as usize;
+                let num = |j: usize| -> Result<f32, String> { field(&f, j, no)?.parse::<f32>().map_err(|_| format!("bestiary table line {no}: field {j} is not a number")) };
+                let p = match field(&f, 3, no)? {
+                    "S" => InfoPayload::Stats {
+                        npc_id: int(&f, 4, no)?,
+                        life_max: int(&f, 5, no)?,
+                        defense: int(&f, 6, no)?,
+                        damage: int(&f, 7, no)?,
+                        knockback: num(8)?,
+                        monetary: num(9)?,
+                        hide: int(&f, 10, no)? != 0,
+                    },
+                    "T" => InfoPayload::Flavor(unescape(field(&f, 4, no)?)),
+                    "D" => InfoPayload::Drop { item: int(&f, 4, no)?, stack_min: int(&f, 5, no)?, stack_max: int(&f, 6, no)?, rate: num(7)?, conditions: int(&f, 8, no)? },
+                    "N" => InfoPayload::Spawn { key: unescape(field(&f, 4, no)?), frame: [int(&f, 5, no)?, int(&f, 6, no)?] },
+                    "A" => InfoPayload::Rare(int(&f, 4, no)?),
+                    other => return Err(format!("bestiary table line {no}: unknown info payload {other:?}")),
+                };
+                table.entries[i].payloads.push((k, p));
             }
             "Q" => {
                 let i = int(&f, 1, no)? as usize;
@@ -641,6 +684,24 @@ mod tests {
         // Each of the two rows draws from one of the three ranges: row 0 and row 1 never take the same range (num != num2).
         let range = |v: i32| if v < 496 { 0 } else if v < 498 { 1 } else { 2 };
         assert_ne!(range(a[0]), range(a[3]), "the two rows use different ranges (vanilla while num == num2)");
+    }
+
+    /// Plan 72, 10a.9 round 3 item 3: the `R` records (the info payloads) parse into their entries, one value per kind.
+    #[test]
+    fn the_info_payloads_parse_into_their_entries() {
+        let text = format!(
+            "{}\nR\t0\t0\tS\t5\t18\t0\t6\t0.25\t0.5\t1\nR\t0\t1\tT\tBestiary.Flavor\nR\t0\t2\tD\t74\t1\t2\t0.5\t0\nR\t0\t3\tN\tSpawn.Key\t3\t4\nR\t0\t4\tA\t2\n",
+            fixture()
+        );
+        let t = parse(&text).unwrap();
+        let p = &t.entries[0].payloads;
+        assert_eq!(p.len(), 5);
+        assert_eq!(p[0], (0, InfoPayload::Stats { npc_id: 5, life_max: 18, defense: 0, damage: 6, knockback: 0.25, monetary: 0.5, hide: true }));
+        assert_eq!(p[1], (1, InfoPayload::Flavor("Bestiary.Flavor".into())));
+        assert_eq!(p[2], (2, InfoPayload::Drop { item: 74, stack_min: 1, stack_max: 2, rate: 0.5, conditions: 0 }));
+        assert_eq!(p[3], (3, InfoPayload::Spawn { key: "Spawn.Key".into(), frame: [3, 4] }));
+        assert_eq!(p[4], (4, InfoPayload::Rare(2)));
+        assert!(parse(&format!("{}\nR\t0\t0\tZ\t1\n", fixture())).is_err(), "an unknown payload letter is an error");
     }
 
     #[test]
