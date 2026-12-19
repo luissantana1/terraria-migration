@@ -47,6 +47,8 @@ pub trait TickSource {
     fn step(&mut self, input: &PlayerLocalInput, tiles: Option<TileRect>) -> Result<(SnapshotFrame, Option<TileBlock>), String>;
     /// Plan 72, 10a.11: the pointer sent with the following ticks (the aim frame). A source with no pointer ignores it.
     fn set_aim(&mut self, _aim: crate::host_link::Aim) {}
+    /// Plan 72, 10a.11 follow-up 7d: chunk-aligned tile requests become delta requests. A source with no host ignores it.
+    fn set_tile_delta(&mut self, _on: bool) {}
 }
 
 impl TickSource for HostLink {
@@ -56,6 +58,10 @@ impl TickSource for HostLink {
 
     fn set_aim(&mut self, aim: crate::host_link::Aim) {
         HostLink::set_aim(self, aim)
+    }
+
+    fn set_tile_delta(&mut self, on: bool) {
+        HostLink::set_tile_delta(self, on)
     }
 }
 
@@ -99,6 +105,11 @@ impl<S: TickSource> SimLink<S> {
     pub fn set_input(&mut self, input: PlayerLocalInput, aim: crate::host_link::Aim) {
         self.input = input;
         self.source.set_aim(aim);
+    }
+
+    /// Plan 72, 10a.11 follow-up 7d: see [`TickSource::set_tile_delta`].
+    pub fn set_tile_delta(&mut self, on: bool) {
+        self.source.set_tile_delta(on);
     }
 
     /// The sim tick request of one frame. On success the new snapshot replaces the latest one; on error the latest one
@@ -272,7 +283,7 @@ mod tests {
             self.tick += 1;
             let block = tiles.map(|rect| {
                 self.rects.push(rect);
-                TileBlock { rect, world_w: 100, world_h: 50, records: vec![Default::default(); rect.tiles()] }
+                TileBlock { rect, world_w: 100, world_h: 50, records: vec![Default::default(); rect.tiles()], delta: None }
             });
             Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None }, block))
         }

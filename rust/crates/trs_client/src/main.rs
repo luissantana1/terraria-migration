@@ -184,6 +184,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         v.zoom_by(env("TRS_WORLD_ZOOM").and_then(|z| z.parse::<f32>().ok()).unwrap_or(1.0) - 1.0);
         world = Some(v);
         tile_feed = Some(feed);
+        // Plan 72, 10a.11 follow-up 7d: after the priming full request, the view's chunks come as delta requests (the host answers only
+        // the chunks that changed since it last sent them). `TRS_TILE_DELTA=0` keeps the full request every frame (the comparison switch).
+        if let Some(s) = sim.as_mut() {
+            s.set_tile_delta(env("TRS_TILE_DELTA").as_deref() != Some("0"));
+        }
     }
     let mut effects = match &world {
         Some(v) => Effects::from_env().map(|mut fx| {

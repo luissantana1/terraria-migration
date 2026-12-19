@@ -268,6 +268,88 @@ pub struct TileBlock {
     pub world_w: i32,
     pub world_h: i32,
     pub records: Vec<TileRecord>,
+    /// Plan 72, 10a.11 follow-up 7d: `Some` for a delta answer ([`TILE_DELTA_KIND`]): only the changed chunks, and `records` is empty.
+    pub delta: Option<Vec<DeltaChunk>>,
+}
+
+/// One chunk of a delta answer: chunk coordinates (`CHUNK` = 32 tiles), its size (clipped at the world edge) and its records, column-major.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DeltaChunk {
+    pub cx: i32,
+    pub cy: i32,
+    pub w: i32,
+    pub h: i32,
+    pub records: Vec<TileRecord>,
+}
+
+/// Plan 72, 10a.11 follow-up 7d (no bump, no command kind): the delta tile request (up, the 20 bytes of a tile request with this first
+/// byte; x and y multiples of [`TILE_CHUNK`]) and its answer (down, the same first byte): kind, the changed chunk count as u24, x, y, w, h,
+/// world width and height (i32), then per changed chunk cx i32, cy i32 and w*h records of 16 bytes (column-major, clipped at the world
+/// edge). The host keeps a hash per chunk of what it last sent and answers only the chunks of the rectangle that differ.
+pub const TILE_DELTA_KIND: u8 = 0x91;
+/// Tiles per chunk side of the delta protocol.
+pub const TILE_CHUNK: i32 = 32;
+
+/// The 20-byte delta request for `rect` (x and y must be multiples of [`TILE_CHUNK`]).
+pub fn encode_tile_delta_request(rect: TileRect) -> Result<Vec<u8>, String> {
+    if rect.x < 0 || rect.y < 0 || rect.x % TILE_CHUNK != 0 || rect.y % TILE_CHUNK != 0 {
+        return Err(format!("delta request {rect:?} is not chunk aligned"));
+    }
+    let mut b = encode_tile_request(rect)?;
+    b[0] = TILE_DELTA_KIND;
+    Ok(b)
+}
+
+/// The delta answer payload (the host's layout; the tests' stand-in host uses it).
+pub fn encode_tile_delta(rect: TileRect, world_w: i32, world_h: i32, chunks: &[DeltaChunk]) -> Vec<u8> {
+    let mut b = Vec::new();
+    b.push(TILE_DELTA_KIND);
+    b.extend_from_slice(&(chunks.len() as u32).to_le_bytes()[..3]);
+    for v in [rect.x, rect.y, rect.w, rect.h, world_w, world_h] {
+        b.extend_from_slice(&v.to_le_bytes());
+    }
+    for c in chunks {
+        b.extend_from_slice(&c.cx.to_le_bytes());
+        b.extend_from_slice(&c.cy.to_le_bytes());
+        for r in &c.records {
+            b.extend_from_slice(&encode_record(r));
+        }
+    }
+    b
+}
+
+/// Decodes a delta answer (a block with `delta` set and no `records`). The chunk sizes are the world's: 32 clipped at the edge.
+pub fn decode_tile_delta(b: &[u8]) -> Result<TileBlock, String> {
+    if b.len() < TILE_RESPONSE_HEADER_BYTES || b[0] != TILE_DELTA_KIND {
+        return Err(format!("tile delta of {} bytes, kind {}", b.len(), b.first().copied().unwrap_or(0)));
+    }
+    let i32_at = |o: usize| i32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
+    let count = b[1] as usize | (b[2] as usize) << 8 | (b[3] as usize) << 16;
+    let rect = TileRect { x: i32_at(4), y: i32_at(8), w: i32_at(12), h: i32_at(16) };
+    rect.validate()?;
+    let (world_w, world_h) = (i32_at(20), i32_at(24));
+    let mut at = TILE_RESPONSE_HEADER_BYTES;
+    let mut chunks = Vec::with_capacity(count);
+    for _ in 0..count {
+        if at + 8 > b.len() {
+            return Err("tile delta ends inside a chunk header".into());
+        }
+        let (cx, cy) = (i32_at(at), i32_at(at + 4));
+        at += 8;
+        let w = (world_w - cx * TILE_CHUNK).clamp(0, TILE_CHUNK);
+        let h = (world_h - cy * TILE_CHUNK).clamp(0, TILE_CHUNK);
+        let n = (w * h) as usize * TILE_RECORD_BYTES;
+        if cx < 0 || cy < 0 || w == 0 || h == 0 || at + n > b.len() {
+            return Err(format!("tile delta chunk ({cx}, {cy}) is outside the world or truncated"));
+        }
+        let records = b[at..at + n].chunks_exact(TILE_RECORD_BYTES).map(decode_record).collect();
+        at += n;
+        chunks.push(DeltaChunk { cx, cy, w, h, records });
+    }
+    if at != b.len() {
+        return Err(format!("tile delta has {} trailing bytes", b.len() - at));
+    }
+    Ok(TileBlock { rect, world_w, world_h, records: Vec::new(), delta: Some(chunks) })
 }
 
 /// The 16-byte wire form of a `TileRecord` (the fields in declaration order, then `present` and `reserved`).
@@ -365,7 +447,7 @@ pub fn decode_tile_response(b: &[u8]) -> Result<TileBlock, String> {
         return Err(format!("tile response is {} bytes, want {want} for {}x{}", b.len(), rect.w, rect.h));
     }
     let records = b[TILE_RESPONSE_HEADER_BYTES..].chunks_exact(TILE_RECORD_BYTES).map(decode_record).collect();
-    Ok(TileBlock { rect, world_w: i32_at(20), world_h: i32_at(24), records })
+    Ok(TileBlock { rect, world_w: i32_at(20), world_h: i32_at(24), records, delta: None })
 }
 
 /// Client-side tile request timing (send to the decoded response), per link.
@@ -373,6 +455,8 @@ pub fn decode_tile_response(b: &[u8]) -> Result<TileBlock, String> {
 pub struct TileStats {
     pub requests: u64,
     pub tiles: u64,
+    /// Plan 72, 10a.11 follow-up 7d: the response bytes received (frames, with their length prefix).
+    pub bytes: u64,
     pub sum_ms: f64,
     pub max_ms: f64,
 }
@@ -1554,10 +1638,19 @@ pub struct HostLink {
     nearby: Option<Vec<NearbyChest>>,
     /// Plan 72, 10a.11: the pointer sent before each input frame (none until the client sets one).
     aim: Option<Aim>,
+    /// Plan 72, 10a.11 follow-up 7d: chunk-aligned tile requests go out as delta requests.
+    tile_delta: bool,
 }
 
 impl HostLink {
     /// Sets the pointer sent with every following tick (the aim frame, [`AIM_KIND`]).
+    /// Plan 72, 10a.11 follow-up 7d: from now on a chunk-aligned request goes out as a delta request (the host answers only the chunks that
+    /// changed since it last sent them); the caller keeps every chunk it has ever been sent (the cache is world sized). The priming 1 x 1
+    /// request is not aligned to a chunk size, so it stays a full request.
+    pub fn set_tile_delta(&mut self, on: bool) {
+        self.tile_delta = on;
+    }
+
     pub fn set_aim(&mut self, a: Aim) {
         self.aim = Some(a);
     }
@@ -1581,7 +1674,7 @@ impl HostLink {
             .spawn()
             .map_err(|e| format!("starting {program}: {e}"))?;
         match connect(port, &mut child) {
-            Ok(stream) => Ok(Self { child, stream, port, frames: 0, tiles: TileStats::default(), nearby: None, aim: None }),
+            Ok(stream) => Ok(Self { child, stream, port, frames: 0, tiles: TileStats::default(), nearby: None, aim: None, tile_delta: false }),
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -1630,7 +1723,9 @@ impl HostLink {
     /// Plan 72, 10a.4: asks the host for `rect` (between the snapshot read and the input write, so the host answers before its
     /// next tick). Returns the decoded block; a response for another rectangle is an error.
     pub fn fetch_tiles(&mut self, rect: TileRect) -> Result<TileBlock, String> {
-        let frame = encode_frame(&encode_tile_request(rect)?).map_err(|e| e.to_string())?;
+        let delta = self.tile_delta && rect.x >= 0 && rect.y >= 0 && rect.x % TILE_CHUNK == 0 && rect.y % TILE_CHUNK == 0 && (rect.w > 1 || rect.h > 1);
+        let request = if delta { encode_tile_delta_request(rect)? } else { encode_tile_request(rect)? };
+        let frame = encode_frame(&request).map_err(|e| e.to_string())?;
         let t = Instant::now();
         if let Err(e) = self.stream.write_all(&frame).and_then(|_| self.stream.flush()) {
             return Err(self.host_error("writing a tile request", &e));
@@ -1639,12 +1734,16 @@ impl HostLink {
             Ok(p) => p,
             Err(e) => return Err(self.host_error("reading a tile response", &e)),
         };
-        let block = decode_tile_response(&payload)?;
+        let block = if delta { decode_tile_delta(&payload)? } else { decode_tile_response(&payload)? };
         if block.rect != rect {
             return Err(format!("tile response for {:?}, asked for {:?}", block.rect, rect));
         }
         self.tiles.requests += 1;
-        self.tiles.tiles += rect.tiles() as u64;
+        self.tiles.tiles += match &block.delta {
+            Some(chunks) => chunks.iter().map(|c| c.records.len() as u64).sum::<u64>(),
+            None => rect.tiles() as u64,
+        };
+        self.tiles.bytes += payload.len() as u64 + 4;
         let ms = t.elapsed().as_secs_f64() * 1000.0;
         self.tiles.sum_ms += ms;
         self.tiles.max_ms = self.tiles.max_ms.max(ms);
@@ -1948,7 +2047,7 @@ mod tests {
                 reserved: 0,
             })
             .collect();
-        TileBlock { rect, world_w: 4200, world_h: 1200, records }
+        TileBlock { rect, world_w: 4200, world_h: 1200, records, delta: None }
     }
 
     #[test]
@@ -2009,7 +2108,7 @@ mod tests {
         let mut payload = encode_tile_response(&sample_block(rect)).unwrap();
         payload[0] = 0x80;
         assert!(decode_tile_response(&payload).is_err());
-        let short = TileBlock { rect, world_w: 1, world_h: 1, records: vec![TileRecord::default()] };
+        let short = TileBlock { rect, world_w: 1, world_h: 1, records: vec![TileRecord::default()], delta: None };
         assert!(encode_tile_response(&short).is_err());
     }
 

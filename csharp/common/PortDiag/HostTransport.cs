@@ -91,6 +91,15 @@ internal static class HostTransport
 	internal static float AimWorldX => _aimWorldX;
 	internal static float AimWorldY => _aimWorldY;
 	internal const byte TileResponseKind = 0x81;
+	// Plan 72, 10a.11 follow-up 7d (no bump, no command kind): the delta tile request (client to host, the same 20 bytes as a tile
+	// request, kind 0x91, x and y chunk aligned (multiples of TileChunk), w and h as a request) and its answer (kind 0x91): the host keeps a
+	// 64-bit hash of every chunk (TileChunk x TileChunk tiles) as it last sent it to the client and answers only the chunks of the rectangle whose
+	// hash changed. Answer: kind u8 0x91, the changed chunk count u24, x, y, w, h (the request), world width and height (i32), then per chunk
+	// cx i32, cy i32 and cw*ch records of 16 bytes (cw = min(32, maxX - cx*32), ch likewise), column-major as a tile response.
+	internal const byte TileDeltaKind = 0x91;
+	internal const int TileChunk = 32;
+	private static readonly Dictionary<int, ulong> _chunkHash = new Dictionary<int, ulong>();
+	private static long _deltaChunksSent, _deltaChunksSeen;
 	internal const int TileResponseHeaderBytes = 28;
 	internal const int TileRecordBytes = 16;
 	internal const int MaxTileSide = 512;
@@ -699,6 +708,7 @@ internal static class HostTransport
 			Die(ExitLost, "accepting the client failed: " + e.Message);
 			return;
 		}
+		_chunkHash.Clear(); // a new client holds no tiles
 		Console.WriteLine("[HOST] client connected");
 		if (!_hooked)
 		{
@@ -725,6 +735,7 @@ internal static class HostTransport
 					_hasAim = true;
 					continue;
 				}
+				if (req[0] == TileDeltaKind) { ServeTilesDelta(req); continue; }
 				ServeTiles(req);
 				continue;
 			}
@@ -779,19 +790,7 @@ internal static class HostTransport
 			{
 				int tx = x + i, ty = y + j;
 				if (tx < 0 || ty < 0 || tx >= maxX || ty >= maxY) continue; // zero record: present 0
-				Tile tile = Main.tile[tx, ty];
-				if (tile == null) continue;
-				frame[at + 0] = (byte)tile.type; frame[at + 1] = (byte)(tile.type >> 8);
-				frame[at + 2] = (byte)tile.wall; frame[at + 3] = (byte)(tile.wall >> 8);
-				frame[at + 4] = tile.liquid;
-				frame[at + 5] = (byte)tile.sTileHeader; frame[at + 6] = (byte)(tile.sTileHeader >> 8);
-				frame[at + 7] = tile.bTileHeader;
-				frame[at + 8] = tile.bTileHeader2;
-				frame[at + 9] = tile.bTileHeader3;
-				frame[at + 10] = (byte)tile.frameX; frame[at + 11] = (byte)(tile.frameX >> 8);
-				frame[at + 12] = (byte)tile.frameY; frame[at + 13] = (byte)(tile.frameY >> 8);
-				frame[at + 14] = 1;
-				frame[at + 15] = 0;
+				PackTile(frame, at, Main.tile[tx, ty]);
 			}
 		}
 		try
@@ -807,6 +806,124 @@ internal static class HostTransport
 		double ms = Ms(t);
 		_tileReqs++;
 		_tileTiles += tiles;
+		_tileBytes += frame.Length;
+		_tileSum += ms;
+		if (ms > _tileMax) _tileMax = ms;
+		_tileMs.Add(ms);
+	}
+
+	// One tile record (16 bytes, layout in the header comment); a null slot stays the zero record (present 0).
+	private static void PackTile(byte[] frame, int at, Tile tile)
+	{
+		if (tile == null) return;
+		frame[at + 0] = (byte)tile.type; frame[at + 1] = (byte)(tile.type >> 8);
+		frame[at + 2] = (byte)tile.wall; frame[at + 3] = (byte)(tile.wall >> 8);
+		frame[at + 4] = tile.liquid;
+		frame[at + 5] = (byte)tile.sTileHeader; frame[at + 6] = (byte)(tile.sTileHeader >> 8);
+		frame[at + 7] = tile.bTileHeader;
+		frame[at + 8] = tile.bTileHeader2;
+		frame[at + 9] = tile.bTileHeader3;
+		frame[at + 10] = (byte)tile.frameX; frame[at + 11] = (byte)(tile.frameX >> 8);
+		frame[at + 12] = (byte)tile.frameY; frame[at + 13] = (byte)(tile.frameY >> 8);
+		frame[at + 14] = 1;
+		frame[at + 15] = 0;
+	}
+
+	// The hash of one chunk: FNV-1a over the nine tile fields of every tile, column-major, with a null slot as a marker (the chunk's
+	// content, not its position: the dictionary key is the position).
+	private static ulong HashChunk(int cx, int cy, int maxX, int maxY)
+	{
+		const ulong Prime = 1099511628211UL;
+		ulong h = 14695981039346656037UL;
+		int x0 = cx * TileChunk, y0 = cy * TileChunk;
+		int x1 = Math.Min(x0 + TileChunk, maxX), y1 = Math.Min(y0 + TileChunk, maxY);
+		for (int tx = x0; tx < x1; tx++)
+		{
+			for (int ty = y0; ty < y1; ty++)
+			{
+				Tile t = Main.tile[tx, ty];
+				if (t == null) { h = (h ^ 0xFFUL) * Prime; continue; }
+				ulong a = (ulong)t.type | ((ulong)t.wall << 16) | ((ulong)t.liquid << 32) | ((ulong)t.bTileHeader << 40) | ((ulong)t.bTileHeader2 << 48) | ((ulong)t.bTileHeader3 << 56);
+				ulong b = (ulong)t.sTileHeader | ((ulong)(ushort)t.frameX << 16) | ((ulong)(ushort)t.frameY << 32) | (1UL << 48);
+				h = (h ^ a) * Prime;
+				h = (h ^ b) * Prime;
+			}
+		}
+		return h;
+	}
+
+	// Plan 72, 10a.11 follow-up 7d: the delta answer (layout above). The chunk hashes are the host's record of what the client holds.
+	private static void ServeTilesDelta(byte[] req)
+	{
+		long t0 = Stopwatch.GetTimestamp();
+		int x = BitConverter.ToInt32(req, 4), y = BitConverter.ToInt32(req, 8), w = BitConverter.ToInt32(req, 12), h = BitConverter.ToInt32(req, 16);
+		if (w < 1 || h < 1 || w > MaxTileSide || h > MaxTileSide || (long)w * h > MaxTileRequestTiles || x < 0 || y < 0 || x % TileChunk != 0 || y % TileChunk != 0)
+		{
+			Die(ExitProtocol, "tile delta request " + x + "," + y + " " + w + "x" + h + " is outside the limits or not chunk aligned");
+			return;
+		}
+		int maxX = Main.maxTilesX, maxY = Main.maxTilesY;
+		int chunksY = (maxY + TileChunk - 1) / TileChunk;
+		int cx0 = x / TileChunk, cy0 = y / TileChunk;
+		int cx1 = Math.Min((x + w + TileChunk - 1) / TileChunk, (maxX + TileChunk - 1) / TileChunk);
+		int cy1 = Math.Min((y + h + TileChunk - 1) / TileChunk, chunksY);
+		var changed = new List<int[]>();
+		var hashes = new List<ulong>();
+		for (int cx = cx0; cx < cx1; cx++)
+		{
+			for (int cy = cy0; cy < cy1; cy++)
+			{
+				_deltaChunksSeen++;
+				ulong hash = HashChunk(cx, cy, maxX, maxY);
+				ulong old;
+				if (_chunkHash.TryGetValue(cx * chunksY + cy, out old) && old == hash) continue;
+				changed.Add(new[] { cx, cy });
+				hashes.Add(hash);
+			}
+		}
+		int body = 0;
+		foreach (int[] c in changed)
+		{
+			int cw = Math.Min(TileChunk, maxX - c[0] * TileChunk), ch = Math.Min(TileChunk, maxY - c[1] * TileChunk);
+			body += 8 + cw * ch * TileRecordBytes;
+		}
+		int total = TileResponseHeaderBytes + body;
+		byte[] frame = new byte[4 + total];
+		WriteU32(frame, 0, (uint)total);
+		frame[4] = TileDeltaKind;
+		frame[5] = (byte)changed.Count; frame[6] = (byte)(changed.Count >> 8); frame[7] = (byte)(changed.Count >> 16);
+		WriteI32(frame, 8, x); WriteI32(frame, 12, y); WriteI32(frame, 16, w); WriteI32(frame, 20, h);
+		WriteI32(frame, 24, maxX); WriteI32(frame, 28, maxY);
+		int at = 4 + TileResponseHeaderBytes;
+		foreach (int[] c in changed)
+		{
+			int cw = Math.Min(TileChunk, maxX - c[0] * TileChunk), ch = Math.Min(TileChunk, maxY - c[1] * TileChunk);
+			WriteI32(frame, at, c[0]); WriteI32(frame, at + 4, c[1]);
+			at += 8;
+			for (int i = 0; i < cw; i++)
+			{
+				for (int j = 0; j < ch; j++, at += TileRecordBytes)
+				{
+					PackTile(frame, at, Main.tile[c[0] * TileChunk + i, c[1] * TileChunk + j]);
+				}
+			}
+		}
+		try
+		{
+			_stream.Write(frame, 0, frame.Length);
+			_stream.Flush();
+		}
+		catch (Exception e)
+		{
+			Die(IsTimeout(e) ? ExitTimeout : ExitLost, "sending a tile delta failed: " + e.Message);
+			return;
+		}
+		// Remembered only once the answer is out, so a failed send leaves the old hashes (the host exits then anyway).
+		for (int k = 0; k < changed.Count; k++) _chunkHash[changed[k][0] * chunksY + changed[k][1]] = hashes[k];
+		_deltaChunksSent += changed.Count;
+		double ms = Ms(t0);
+		_tileReqs++;
+		_tileTiles += changed.Count * TileChunk * TileChunk;
 		_tileBytes += frame.Length;
 		_tileSum += ms;
 		if (ms > _tileMax) _tileMax = ms;
@@ -880,7 +997,7 @@ internal static class HostTransport
 			+ " ms; send mean " + (_sendSum / _sent).ToString("F3") + " ms max " + _sendMax.ToString("F3")
 			+ " ms; up-frame wait mean " + (_received > 0 ? _waitSum / _received : 0).ToString("F3")
 			+ " ms max " + _waitMax.ToString("F3") + " ms; gap (host, send to next tick) mean " + (_sent > 0 ? _gapSum / _sent : 0).ToString("F3") + " max " + _gapMax.ToString("F3")
-			+ " ms; tile requests " + _tileReqs + " (tiles " + _tileTiles + ", bytes " + _tileBytes + ") service mean "
+			+ " ms; tile requests " + _tileReqs + " (tiles " + _tileTiles + ", bytes " + _tileBytes + ", delta chunks sent " + _deltaChunksSent + " of " + _deltaChunksSeen + ") service mean "
 			+ (_tileReqs > 0 ? _tileSum / _tileReqs : 0).ToString("F3") + " ms max " + _tileMax.ToString("F3") + " ms p99 " + P99Of(_tileMs).ToString("F3") + " ms"
 			+ "; GC collections gen0 " + GC.CollectionCount(0)
 			+ " gen1 " + GC.CollectionCount(1) + " gen2 " + GC.CollectionCount(2));

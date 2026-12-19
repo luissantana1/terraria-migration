@@ -91,12 +91,31 @@ pub struct Row {
     pub local_ai3: f32,
 }
 
+/// `NPCID.FromNetId` for the negative net ids -1 to -65 (`NPCID.NetIdMap`, from the vanilla dump `netids.tsv`; index `-id - 1`). The snapshot's
+/// NPC `type_` is the net id (a Green Slime is -3, type 1); the draw, frame and texture follow `npc.type`.
+pub const NET_ID_TYPE: [i32; 65] = [
+    81, 81, 1, 1, 1, 1, 1, 1, 1, 1, 6, 6, 31,
+    31, 77, 42, 42, 176, 176, 176, 176, 173, 173, 183, 183, 3,
+    3, 132, 132, 186, 186, 187, 187, 188, 188, 189, 189, 190, 191,
+    192, 193, 194, 2, 200, 200, 21, 21, 201, 201, 202, 202, 203,
+    203, 223, 223, 231, 231, 232, 232, 233, 233, 234, 234, 235, 235,
+];
+
+/// `NPCID.FromNetId(id)`: the type of a net id (the id itself when it is not negative or past the table).
+pub fn type_of_net_id(id: i32) -> i32 {
+    if id < 0 {
+        NET_ID_TYPE.get((-id - 1) as usize).copied().unwrap_or(id)
+    } else {
+        id
+    }
+}
+
 impl Row {
     pub fn of(r: &EntitySnap) -> Self {
         Self {
             snap: *r,
             index: r.index.max(0) as usize,
-            type_: r.type_,
+            type_: type_of_net_id(r.type_),
             prev: [r.prev_x, r.prev_y],
             cur: [r.x, r.y],
             velocity: [r.velocity_x, r.velocity_y],
@@ -1122,6 +1141,24 @@ mod tests {
 
     fn row(index: i32, type_: i32) -> EntitySnap {
         EntitySnap { kind: SNAP_NPC, index, type_, width: 16, height: 16, scale: 1.0, ..EntitySnap::default() }
+    }
+
+    /// Plan 72, 10a.11 follow-up 7b: the snapshot's NPC `type_` is the net id; the user's windowed run drew 1,519 stand-in boxes for one
+    /// slime whose net id is -3 (type 1). A negative net id takes its base type's draw.
+    #[test]
+    fn a_net_id_row_takes_its_base_types_draw() {
+        assert_eq!(type_of_net_id(-3), 1);
+        assert_eq!(type_of_net_id(-1), 81);
+        assert_eq!(type_of_net_id(-65), 235);
+        assert_eq!(type_of_net_id(22), 22);
+        let r = Row::of(&row(0, -3));
+        assert_eq!(r.type_, 1);
+        assert!(ported(&r), "a green slime is drawn by the layer");
+        assert_eq!(Row::of(&row(0, -4)).type_, 1);
+        // every table entry is a type the layer draws or one of the documented unported ones
+        for id in 1..=65 {
+            assert!(type_of_net_id(-id) > 0);
+        }
     }
 
     #[test]

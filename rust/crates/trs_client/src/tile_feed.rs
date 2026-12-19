@@ -115,6 +115,9 @@ impl TileFeed {
     pub fn apply(&mut self, world: &mut World, block: &TileBlock) -> Result<usize, String> {
         let r = block.rect;
         r.validate()?;
+        if let Some(chunks) = &block.delta {
+            return self.apply_delta(world, block, chunks);
+        }
         if block.records.len() != r.tiles() {
             return Err(format!("{} records for {} tiles", block.records.len(), r.tiles()));
         }
@@ -137,6 +140,41 @@ impl TileFeed {
         }
         self.tiles_applied += r.tiles() as u64;
         Ok(r.tiles())
+    }
+
+    /// Plan 72, 10a.11 follow-up 7d: a delta answer. Only the chunks the host sent are written (they changed since the host last sent
+    /// them, and the cache keeps everything it was ever sent); every chunk of the request is then as fresh as a full refresh would make it.
+    fn apply_delta(&mut self, world: &mut World, block: &TileBlock, chunks: &[crate::host_link::DeltaChunk]) -> Result<usize, String> {
+        let r = block.rect;
+        if (block.world_w, block.world_h) != (self.width, self.height) || (world.width as i32, world.height as i32) != (self.width, self.height) {
+            return Err(format!("tile answer for a {}x{} world, the feed is {}x{}", block.world_w, block.world_h, self.width, self.height));
+        }
+        if r.x < 0 || r.y < 0 || r.x % CHUNK != 0 || r.y % CHUNK != 0 || r.x + r.w > self.width || r.y + r.h > self.height {
+            return Err(format!("tile delta rectangle {r:?} is not chunk aligned inside the {}x{} world", self.width, self.height));
+        }
+        let mut written = 0usize;
+        for c in chunks {
+            if c.cx < r.x / CHUNK || c.cx > (r.x + r.w - 1) / CHUNK || c.cy < r.y / CHUNK || c.cy > (r.y + r.h - 1) / CHUNK {
+                return Err(format!("delta chunk ({}, {}) is outside the request {r:?}", c.cx, c.cy));
+            }
+            if c.records.len() != (c.w * c.h) as usize {
+                return Err(format!("delta chunk ({}, {}): {} records for {}x{}", c.cx, c.cy, c.records.len(), c.w, c.h));
+            }
+            let (x0, y0) = (c.cx * CHUNK, c.cy * CHUNK);
+            for (k, rec) in c.records.iter().enumerate() {
+                let x = x0 + (k / c.h as usize) as i32;
+                let y = y0 + (k % c.h as usize) as i32;
+                *world.tile_mut(x, y) = if rec.present == 0 { Tile::default() } else { tile_from_record(rec) };
+            }
+            written += c.records.len();
+        }
+        for cx in r.x / CHUNK..=(r.x + r.w - 1) / CHUNK {
+            for cy in r.y / CHUNK..=(r.y + r.h - 1) / CHUNK {
+                self.refreshed[(cx * self.chunks_y + cy) as usize] = self.frame;
+            }
+        }
+        self.tiles_applied += written as u64;
+        Ok(written)
     }
 
     /// The age of chunk (cx, cy) in frames since its last refresh; `None` when never refreshed.
@@ -228,7 +266,127 @@ mod tests {
                 records.push(r);
             }
         }
-        TileBlock { rect, world_w: world.width as i32, world_h: world.height as i32, records }
+        TileBlock { rect, world_w: world.width as i32, world_h: world.height as i32, records, delta: None }
+    }
+
+    /// The stand-in host of the delta protocol, as `HostTransport.ServeTilesDelta` does it: a hash per chunk of what it last sent, only the
+    /// chunks that differ are answered. Goes through the wire codec both ways.
+    struct DeltaHost {
+        sent: std::collections::HashMap<(i32, i32), u64>,
+        chunks_sent: usize,
+        chunks_seen: usize,
+    }
+
+    impl DeltaHost {
+        fn chunk_of(world: &World, cx: i32, cy: i32) -> crate::host_link::DeltaChunk {
+            let w = (world.width as i32 - cx * CHUNK).min(CHUNK);
+            let h = (world.height as i32 - cy * CHUNK).min(CHUNK);
+            let mut records = Vec::new();
+            for i in 0..w {
+                for j in 0..h {
+                    records.push(record_from_tile(world.tile(cx * CHUNK + i, cy * CHUNK + j)));
+                }
+            }
+            crate::host_link::DeltaChunk { cx, cy, w, h, records }
+        }
+
+        fn answer(&mut self, world: &World, rect: TileRect) -> TileBlock {
+            use std::hash::{Hash, Hasher};
+            let req = crate::host_link::encode_tile_delta_request(rect).unwrap();
+            assert_eq!(req[0], crate::host_link::TILE_DELTA_KIND);
+            let cw = (world.width as i32 + CHUNK - 1) / CHUNK;
+            let ch = (world.height as i32 + CHUNK - 1) / CHUNK;
+            let mut out = Vec::new();
+            for cx in rect.x / CHUNK..((rect.x + rect.w + CHUNK - 1) / CHUNK).min(cw) {
+                for cy in rect.y / CHUNK..((rect.y + rect.h + CHUNK - 1) / CHUNK).min(ch) {
+                    self.chunks_seen += 1;
+                    let c = Self::chunk_of(world, cx, cy);
+                    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+                    for r in &c.records {
+                        crate::host_link::encode_record(r).hash(&mut hasher);
+                    }
+                    let h = hasher.finish();
+                    if self.sent.get(&(cx, cy)) != Some(&h) {
+                        self.sent.insert((cx, cy), h);
+                        out.push(c);
+                    }
+                }
+            }
+            self.chunks_sent += out.len();
+            let wire = crate::host_link::encode_tile_delta(rect, world.width as i32, world.height as i32, &out);
+            crate::host_link::decode_tile_delta(&wire).unwrap()
+        }
+    }
+
+    /// Plan 72, 10a.11 follow-up 7d: the delta feed gives the picture of the full refresh. A world that changes between frames and a
+    /// view that scrolls: after every frame the delta cache equals the host's world over the whole request (and so equals a full-refresh
+    /// cache), a repeated view asks for no chunks, and a tile change re-sends exactly its chunk.
+    #[test]
+    fn a_delta_fed_world_equals_the_full_refresh_every_frame() {
+        let mut truth = varied_world(300, 200);
+        let mut full = (TileFeed::new(300, 200), World::new(300, 200));
+        let mut delta = (TileFeed::new(300, 200), World::new(300, 200));
+        let mut host = DeltaHost { sent: Default::default(), chunks_sent: 0, chunks_seen: 0 };
+        let mut seed = 12345u64;
+        let mut next = || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (seed >> 33) as i32
+        };
+        let mut still_chunks = None;
+        for frame in 0..40 {
+            // The view scrolls for 25 frames, then stays put.
+            let (vx, vy) = if frame < 25 { (20 + frame * 5, 10 + frame * 3) } else { (20 + 24 * 5, 10 + 24 * 3) };
+            let view = Area { x0: vx, x1: vx + 70, y0: vy, y1: vy + 40 };
+            // Some tiles change this frame (never on the still frames 30-34, so they must ask for nothing).
+            if !(30..35).contains(&frame) {
+                for _ in 0..(next() % 6) {
+                    let (x, y) = (next() % 300, next() % 200);
+                    let t = truth.tile_mut(x, y);
+                    t.tile_type = (next() % 400) as u16;
+                    t.frame_x = (next() % 90) as i16;
+                }
+            }
+            full.0.begin_frame();
+            delta.0.begin_frame();
+            let rect = full.0.request_rect(view);
+            full.0.apply(&mut full.1, &answer(&truth, rect)).unwrap();
+            let before = host.chunks_sent;
+            delta.0.apply(&mut delta.1, &host.answer(&truth, rect)).unwrap();
+            if (31..35).contains(&frame) {
+                assert_eq!(host.chunks_sent, before, "an unchanged view asks for no chunks (frame {frame})");
+                still_chunks = Some(host.chunks_seen);
+            }
+            for x in rect.x..rect.x + rect.w {
+                for y in rect.y..rect.y + rect.h {
+                    assert_eq!(delta.1.tile(x, y), full.1.tile(x, y), "frame {frame} tile {x},{y}");
+                    assert_eq!(delta.1.tile(x, y), truth.tile(x, y));
+                }
+            }
+        }
+        assert!(still_chunks.is_some());
+        assert!(host.chunks_sent < host.chunks_seen / 3, "the delta sends a fraction of the chunks it sees ({} of {})", host.chunks_sent, host.chunks_seen);
+        // One change re-sends one chunk.
+        let rect = delta.0.request_rect(Area { x0: 100, x1: 170, y0: 60, y1: 100 });
+        delta.0.begin_frame();
+        delta.0.apply(&mut delta.1, &host.answer(&truth, rect)).unwrap();
+        let before = host.chunks_sent;
+        truth.tile_mut(130, 70).tile_type = 77;
+        delta.0.apply(&mut delta.1, &host.answer(&truth, rect)).unwrap();
+        assert_eq!(host.chunks_sent, before + 1);
+        assert_eq!(delta.1.tile(130, 70).tile_type, 77);
+    }
+
+    #[test]
+    fn a_delta_answer_outside_its_request_is_refused() {
+        let mut feed = TileFeed::new(300, 200);
+        let mut world = World::new(300, 200);
+        let rect = TileRect { x: 64, y: 64, w: 64, h: 64 };
+        let host = DeltaHost { sent: Default::default(), chunks_sent: 0, chunks_seen: 0 };
+        let c = DeltaHost::chunk_of(&world, 0, 0);
+        let wire = crate::host_link::encode_tile_delta(rect, 300, 200, &[c]);
+        let block = crate::host_link::decode_tile_delta(&wire).unwrap();
+        assert!(feed.apply(&mut world, &block).is_err());
+        let _ = host;
     }
 
     #[test]
