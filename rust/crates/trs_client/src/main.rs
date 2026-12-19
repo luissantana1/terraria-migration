@@ -242,6 +242,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut input = trs_client::input_harness::InputHarness::from_env();
     // Plan 72, 10a.2: the layer driver (`DrawInterface`): vanilla's 43 layers each frame; none is wired to a draw yet.
     let mut layers = trs_ui::layer_driver::LayerDriver::vanilla();
+    // Plan 72, 10a.9a: the client-kept minimap and full map state (built with the world, on the first frame that has one).
+    let mut map_client: Option<trs_client::map_client::MapClient> = None;
     let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
     // Plan 72, 10a.5 (asset bridge): the production UI assets, fonts and the sprite remap. Off unless `TRS_UI_BRIDGE=1`, which runs
     // the bridge each frame with nothing drawn into it (the report line at exit shows what loaded).
@@ -312,6 +314,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Hair Window");
     layers.mark_wired("Vanilla: Achievement Complete Popups");
     layers.mark_wired("Vanilla: Dresser Window");
+    layers.mark_wired("Vanilla: Map / Minimap");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -833,6 +836,37 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let bl = l.bar_labels();
                         if let Err(e) = trs_client::hud::draw_resource_bars(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, &bl, snap, &hud_screen) {
                             eprintln!("[client] resource bars: {e:?}");
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Map / Minimap" => {
+                    if let (true, Some(snap), Some(v)) = (ui_bridge.ready(), snap_now, world.as_ref()) {
+                        let mc = map_client.get_or_insert_with(|| trs_client::map_client::MapClient::new(v.world.width, v.world.height));
+                        let npcs = trs_client::map_client::npc_icons(&snap.ui, &|_| String::new());
+                        let revenge = trs_client::map_client::revenge_icons(&snap.ui);
+                        let (home, after_use) = trs_client::map_client::misc_positions(&snap.ui);
+                        let frame = trs_client::map_client::MinimapFrameIn {
+                            screen: [hud_screen.width, hud_screen.height],
+                            screen_position: hud_screen.camera,
+                            mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32],
+                            mouse_left: hud_screen.mouse_left,
+                            mouse_left_release: hud_screen.mouse_left_release,
+                            ui_scale: hud_screen.ui_scale,
+                            max_tiles: [v.world.width as i32, v.world.height as i32],
+                            npcs: &npcs,
+                            revenge: &revenge,
+                            home,
+                            after_use,
+                        };
+                        match trs_client::map_client::draw_minimap_layer(mc, &mut ui_batch, ui_bridge.assets(), &frame) {
+                            // The pylon click (kind 19) is an out event; the sender queues it like the other map-free outs.
+                            Ok(out) => {
+                                if let Some(rec) = trs_client::senders::pylon_from_out(&out.pylon) {
+                                    inv_route.queue.push(rec);
+                                }
+                            }
+                            Err(e) => eprintln!("[client] minimap: {e:?}"),
                         }
                     }
                     true
