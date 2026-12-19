@@ -1424,3 +1424,41 @@ mod tests {
         assert_eq!(armour_column_shift(900, 0), 0);
     }
 }
+
+#[cfg(test)]
+mod emote_button_tests {
+    use super::*;
+    use trs_render::ui::UiBatch;
+    use trs_ui::inventory_icons::{draw_emote_bubbles_button, MenuButtonInput, MenuButtonsState, MenuOpen};
+
+    fn input(mouse: [i32; 2], blocked: bool) -> MenuButtonInput {
+        MenuButtonInput {
+            chest_or_shop_ui_visible: false,
+            edit_chest: false,
+            mouse,
+            ignore_mouse_interface: false,
+            local_player_has_pending_inventory_actions: blocked,
+            mouse_left: true,
+            mouse_left_release: true,
+            mouse_text: false,
+        }
+    }
+
+    #[test]
+    fn the_emote_button_opens_the_emote_menu_on_a_click_and_only_when_not_blocked() {
+        // Plan 72, 10a.9 part 3 item 5: the button's rectangle is (534, 278) 30 by 30 (`draw_menu_button`); a press and release on it
+        // opens the emote menu (`MenuOpen::Emotes`), with sound 12. The inventory gate (the caller's `draw_inventory`) decides whether
+        // the button is drawn at all: a closed inventory draws nothing (the first line of `draw_inventory`).
+        let assets = crate::achievements_client::tests::assets();
+        let mut batch = UiBatch::new();
+        batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Point, None).unwrap();
+        let mut state = MenuButtonsState::default();
+        let out = draw_emote_bubbles_button(&mut batch, &assets, &mut state, &input([549, 293], false)).unwrap();
+        assert_eq!(out.open, Some(MenuOpen::Emotes));
+        assert!(out.click_sound, "sound 12 on the click");
+        let blocked = draw_emote_bubbles_button(&mut batch, &assets, &mut state, &input([549, 293], true)).unwrap();
+        assert_eq!(blocked.open, None, "a pending inventory action blocks the button");
+        let away = draw_emote_bubbles_button(&mut batch, &assets, &mut state, &input([100, 100], false)).unwrap();
+        assert_eq!(away.open, None, "a click outside the button does nothing");
+    }
+}

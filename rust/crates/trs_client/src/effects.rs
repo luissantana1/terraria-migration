@@ -354,8 +354,21 @@ impl Effects {
     /// becomes a bubble anchored to the player (the host's emote, life and start life), and the local clock runs it down; a bubble
     /// the host has dropped (or the local clock has ended) leaves the map. The NPC bubbles stay the NPC effects' own.
     pub fn sync_player_bubbles(&mut self, feed: &[crate::progress_feed::HostBubble]) {
-        let live: Vec<i32> = self.emotes.bubbles.iter().map(|b| b.id).collect();
-        self.host_bubbles.retain(|(_, local)| live.contains(local));
+        // A host bubble the feed no longer lists has been dropped by the host: it leaves the map now. One whose local clock has ended is
+        // forgotten (it is not on the map any more).
+        let mut kept = Vec::with_capacity(self.host_bubbles.len());
+        for (host_id, local) in std::mem::take(&mut self.host_bubbles) {
+            let on_map = self.emotes.bubbles.iter().any(|b| b.id == local);
+            if !on_map {
+                continue;
+            }
+            if feed.iter().any(|f| f.id == host_id) {
+                kept.push((host_id, local));
+            } else {
+                self.emotes.bubbles.retain(|b| b.id != local);
+            }
+        }
+        self.host_bubbles = kept;
         for hb in feed {
             if self.host_bubbles.iter().any(|(h, _)| *h == hb.id) {
                 continue;
@@ -577,6 +590,23 @@ mod tests {
     use super::*;
     use trs_render::Blend;
     use trs_world::light::Engine;
+
+    #[test]
+    fn the_host_bubbles_appear_once_and_leave_when_the_host_drops_them() {
+        // Plan 72, 10a.9 part 3 item 5: a player bubble of the progress feed (0x8D) is added once, follows the host's list, and leaves
+        // the map when the host stops listing it (the NPC bubbles are not touched).
+        let mut fx = Effects::new(None, None);
+        let b = |id: i32| crate::progress_feed::HostBubble { id, emote: 3, life: 120, life_start: 360, player: 1 };
+        fx.sync_player_bubbles(&[b(7)]);
+        assert_eq!(fx.emotes.bubbles.len(), 1);
+        fx.sync_player_bubbles(&[b(7)]);
+        assert_eq!(fx.emotes.bubbles.len(), 1, "the same host id is not added twice");
+        fx.sync_player_bubbles(&[b(7), b(8)]);
+        assert_eq!(fx.emotes.bubbles.len(), 2, "a new host id is added");
+        fx.sync_player_bubbles(&[]);
+        assert_eq!(fx.emotes.bubbles.len(), 0, "the host dropped them: they leave the map");
+        assert!(fx.host_bubbles.is_empty());
+    }
 
     #[test]
     fn emitter_values_parse_as_x_y_type() {
