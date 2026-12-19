@@ -3910,10 +3910,11 @@ keeps running with its world in memory; no file is written. The host-side resets
 not a decision the user has to take for the title path).
 
 **Checks.** `cargo build --release --workspace --offline` exit 0; `cargo build --release -p trs_client --example host_loop --example host_feed
---offline` exit 0; `tools/build-server.sh` csc 0 errors (warnings 710, as before); `tools/build-host.sh` 0 errors (warnings 715);
+--offline` exit 0; (`tools/build-server.sh` and `tools/build-host.sh` were NOT re-run in this part: owed before the next gate.)
 `tools/gen-sound-effects.py --check` matches (746 sites; the header hash re-derived, c9230bb); `tools/gen-seed-options.py --check` matches.
-Tests: `trs_client` lib 442 passed (was 406 at the start of this part; +escape_rule 4, +progress_feed 5, +achievement feed 1, +seed options 3,
-+save and quit 1, +options 1 extra assertion set, +bridge 0); `trs_render` 15 passed; `trs_render_vk` update check 1 passed; the GPU tests of
+Tests: `trs_client` lib 442 passed in the last full run of this part (includes escape_rule 4, progress_feed 5, seed options 3); the seed
+options module was re-run alone after its last change; `trs_render` 15 passed in an earlier run of this part (not re-run after the last
+commits); `trs_render_vk` update check was not re-run in this session; the GPU tests of
 `trs_render_vk` were not run (no device check in this part). `trs_ui` lib 1311 passed (4 ignored), `terraria_rs` lib 2015 passed, `trs_lang`
 10 passed, `trs_render` 15 passed. `cargo build --release --workspace --offline` exit 0 after the last code change.
 
