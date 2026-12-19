@@ -490,8 +490,8 @@ impl MenuClient {
 
     /// The box panel of the open text box: built (or rebuilt) when the box, its label, its hint or its limit differs from the
     /// panel's, and its contents are set each frame. The hint is the empty-text placeholder of the field the box belongs to
-    /// (`UI.PlayerEmptyName` for the character name, `UI.WorldCreationNameEmpty` for the world name; the seed box has none, a
-    /// stated gap). Dropped when no box is open.
+    /// (`UI.PlayerEmptyName` for the character name, `UI.WorldCreationNameEmpty` for the world name, `UI.WorldCreationSeedEmpty`
+    /// for the seed). Dropped when no box is open.
     fn sync_box(&mut self, assets: &Assets) {
         let Some(e) = self.entry.clone() else {
             self.box_panel = None;
@@ -1282,12 +1282,14 @@ impl MenuRandom for MenuRng {
     }
 }
 
-/// The empty-text placeholder key of a box's field (`sync_box`): the character name and the world name have one; the seed box
-/// and the rest have none (`""`).
+/// The empty-text placeholder key of a box's field (`sync_box`): the character name, the world name and the seed each have
+/// one, the empty text of their creation plates (`UICharacterNameButton` 264: `UI.WorldCreationSeedEmpty` for the seed,
+/// plan 72 10a.9 follow-up item 3). The rest have none (`""`).
 pub fn box_hint_key(target: &EntryTarget) -> &'static str {
     match target {
         EntryTarget::CharacterName { .. } => "UI.PlayerEmptyName",
         EntryTarget::WorldName { .. } => "UI.WorldCreationNameEmpty",
+        EntryTarget::WorldSeed => "UI.WorldCreationSeedEmpty",
         _ => "",
     }
 }
@@ -1611,7 +1613,7 @@ mod tests {
     /// Enter ends it (the screen is not open here, so the submit does nothing). Escape ends a box too. The copy writes the
     /// clipboard once.
     /// The name box of the creation and its hint key (`UICharacterNameButton`'s empty text is `UI.PlayerEmptyName`); the world
-    /// name's is `UI.WorldCreationNameEmpty`; the seed box has no placeholder (a stated gap: vanilla's seed box text is not read).
+    /// name's is `UI.WorldCreationNameEmpty`; the seed's is `UI.WorldCreationSeedEmpty` (the seed plate, UIWorldCreation.cs 264).
     #[test]
     fn the_name_box_opens_with_its_limit_and_its_hint_key() {
         let mut c = MenuClient::new(1);
@@ -1620,7 +1622,7 @@ mod tests {
         assert_eq!((e.target.clone(), e.max_units), (EntryTarget::CharacterName { and_create: false }, CHARACTER_NAME_MAX));
         assert_eq!(box_hint_key(&e.target), "UI.PlayerEmptyName");
         assert_eq!(box_hint_key(&EntryTarget::WorldName { creating: true }), "UI.WorldCreationNameEmpty");
-        assert_eq!(box_hint_key(&EntryTarget::WorldSeed), "");
+        assert_eq!(box_hint_key(&EntryTarget::WorldSeed), "UI.WorldCreationSeedEmpty");
         assert!(c.box_panel.is_none(), "the panel is built on the first draw, which needs the assets");
     }
 
