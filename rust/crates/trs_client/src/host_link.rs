@@ -379,6 +379,8 @@ pub struct SnapshotFrame {
     pub dresser: Option<HostDresserFeed>,
     /// Plan 72, 10a.7 follow-up item 3f: the visual state (kind 0x8B) of the tick, if sent.
     pub visual: Option<HostVisual>,
+    /// Plan 72, 10a.8b/c: the saved characters and worlds (kind 0x8C, `menu_lists.rs`), if sent.
+    pub menu_lists: Option<crate::menu_lists::HostMenuLists>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -607,6 +609,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut hair: Option<HostHairFeed> = None;
     let mut dresser: Option<HostDresserFeed> = None;
     let mut visual: Option<HostVisual> = None;
+    let mut menu_lists: Option<crate::menu_lists::HostMenuLists> = None;
     loop {
         let payload = read_frame(r)?;
         let kind = match payload.first() {
@@ -704,9 +707,19 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            crate::menu_lists::MENU_LISTS_KIND => {
+                if menu_lists.is_some() {
+                    return Ok(Err("two menu lists before one snapshot".into()));
+                }
+                match crate::menu_lists::decode_menu_lists(&payload) {
+                    Ok(h) => menu_lists = Some(h),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
             SNAP_KIND => {
                 return Ok(decode_down(&payload).map(|mut f| {
                     f.visual = visual;
+                    f.menu_lists = menu_lists;
                     f.npc_choices = npc_choices;
                     f.popups = popups;
                     f.hair = hair;
@@ -1441,7 +1454,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, menu_lists: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.

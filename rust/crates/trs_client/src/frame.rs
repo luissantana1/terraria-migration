@@ -166,6 +166,11 @@ impl<S: TickSource> SimLink<S> {
         self.latest.as_ref().and_then(|f| f.visual.as_ref())
     }
 
+    /// Plan 72, 10a.8b/c: the saved characters and worlds (kind 0x8C) of the latest tick, if the host sent them.
+    pub fn menu_lists(&self) -> Option<&crate::menu_lists::HostMenuLists> {
+        self.latest.as_ref().and_then(|f| f.menu_lists.as_ref())
+    }
+
     /// The host tick of the latest frame (the popup feed is replayed once per tick).
     pub fn popup_tick(&self) -> Option<u64> {
         self.latest.as_ref().map(|f| f.tick)
@@ -239,7 +244,7 @@ mod tests {
                 self.rects.push(rect);
                 TileBlock { rect, world_w: 100, world_h: 50, records: vec![Default::default(); rect.tiles()] }
             });
-            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None }, block))
+            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, menu_lists: None }, block))
         }
     }
 

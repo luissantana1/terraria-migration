@@ -276,6 +276,9 @@ internal static class HostTransport
 			// Plan 72, 10a.7 follow-up item 3f (no bump): the visual state (kind 0x8B), every tick: disco, gFade and the master colour.
 			byte[] visual = VisualFeed.Build();
 			_stream.Write(visual, 0, visual.Length);
+			// Plan 72, 10a.8b/c (menu lists, no bump): the saved characters and worlds, every tick (read once, see MenuListFeed).
+			byte[] menuLists = MenuListFeed.Build();
+			_stream.Write(menuLists, 0, menuLists.Length);
 			// Plan 72, 10a.6 A2: the nearby chests block, when its bytes changed (and on the first tick).
 			if (BuildNearby(SimHost.ItemOwnerSlot()))
 			{

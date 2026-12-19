@@ -20,19 +20,96 @@ use trs_render::{Blend, SpriteSampler};
 use trs_ui::layer_driver::ui_matrix;
 use trs_ui::draw::Assets;
 use trs_ui::menu::{self, mode, MenuDraw, MenuEvent, MenuFrame, MenuHook, MenuInput, MenuRandom, MenuSettings, MenuState, MenuText, WorldListEntry};
+use trs_ui::character_creation::{CharCreationScreen, CreationCaller, CreationInput, CreationOut, CreationRandom, CreationTexts, PendingCharacter, StartingKit};
+use trs_ui::character_list_item::{DifficultyColors, ItemTexts};
+use trs_ui::character_select::{CharSelectInput, CharSelectOut, CharSelectScreen, CharSelectTexts};
+use trs_ui::draw::DrawInput;
 use trs_ui::menu_tail_a::{TailInput, TailMouse, TailTextures};
-use trs_ui::textdraw::{self, FontId, TextFonts};
+use trs_ui::textdraw::{self, FontId, TextFonts, TextInput};
+use trs_ui::user_interface::FrameInput;
+
+use crate::menu_lists::HostMenuLists;
+
+/// The localized keys the select screens read (`Language.GetText`/`GetTextValue`, the vanilla keys of UICharacterSelect and
+/// UICharacterListItem). They are resolved once with the menu's own keys.
+const SCREEN_KEYS: &[&str] = &[
+    "UI.SelectPlayer",
+    "UI.Back",
+    "UI.New",
+    "UI.Play",
+    "UI.Favorite",
+    "UI.Unfavorite",
+    "UI.Rename",
+    "UI.Delete",
+    "UI.CannotDeleteFavorited",
+    "UI.Softcore",
+    "UI.Mediumcore",
+    "UI.Hardcore",
+    "UI.Creative",
+    "GameUI.PlayerLifeMax",
+    "GameUI.PlayerManaMax",
+    "UI.Create",
+    "UI.PlayerEmptyName",
+    "UI.PlayerNameSlot",
+    "UI.WorldCreationName",
+];
+
+/// The character creation's record (client-kept): the appearance the screen last reported, and the created character with its
+/// starting kit (the `.plr` write is owed to 10a.12; nothing is written here).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CreationRecord {
+    pub appearance: Option<PendingCharacter>,
+    pub created: Option<(PendingCharacter, StartingKit)>,
+}
+
+/// The presentation stream of the creation screens (`CreationRandom`): a local wrapper of the port's `UnifiedRandom`.
+pub struct CreationRng(pub UnifiedRandom);
+
+impl CreationRandom for CreationRng {
+    fn next_max(&mut self, max: i32) -> i32 {
+        self.0.next_max(max).unwrap_or(0)
+    }
+    fn next_range(&mut self, min: i32, max: i32) -> i32 {
+        self.0.next_range(min, max).unwrap_or(min)
+    }
+    fn next_float(&mut self) -> f32 {
+        self.0.next_double() as f32
+    }
+}
+
+/// A screen of `Main.MenuUI` the menu draws at its hand-off hook (the character select, the character creation).
+pub trait MenuScreen {
+    /// Draws the screen; returns the number of body draws it asked for (the previews are not drawn yet, owed to 8b-preview).
+    fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError>;
+}
+
+impl MenuScreen for CharSelectScreen {
+    fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError> {
+        Ok(self.draw(input, batch)?.len())
+    }
+}
+
+impl MenuScreen for CharCreationScreen {
+    fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError> {
+        self.draw(input, batch)?;
+        Ok(0)
+    }
+}
+
+/// The `FrameInput` of a select screen from the client's mouse (the timers are the client's; the screens read them only for
+/// their animations).
+fn frame_input(m: TailMouse) -> FrameInput {
+    FrameInput { mouse: [m.x as f32, m.y as f32], left: m.left, right: m.right, scroll: 0, total_ms: 0.0, elapsed_ms: 0.0, game_menu: false, ignore_mouse_interface: false }
+}
 
 /// The world-side facts the title menu reads. Until the world state is wired these are the fixture values the menu's own
 /// tests use (`menu::tests::input`): the title's background and sun or moon come from them, so they are a named owed item.
+/// The character and world lists come from the host each tick ([`MenuClient::tick`]), not from here.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MenuFacts {
     pub world_surface: f64,
     pub tile_color_r: u8,
     pub day_time: bool,
-    pub world_list: Vec<WorldListEntry>,
-    pub player_list_count: usize,
-    pub selected_player_name: String,
     pub settings_unlock_world_evil: bool,
     pub cave_parallax: f32,
     pub world_backup_exists: bool,
@@ -48,9 +125,6 @@ impl Default for MenuFacts {
             world_surface: 150.0,
             tile_color_r: 100,
             day_time: true,
-            world_list: Vec::new(),
-            player_list_count: 0,
-            selected_player_name: String::new(),
             settings_unlock_world_evil: false,
             cave_parallax: 0.0,
             world_backup_exists: false,
@@ -103,6 +177,20 @@ pub struct MenuClient {
     pub frames: u64,
     /// The last frame's draw report.
     pub report: MenuDrawReport,
+    /// The character select screen while `Main.MenuUI` shows it (mode 888, `OpenMenuUiScreen("character_select")`).
+    pub char_select: Option<CharSelectScreen>,
+    /// The host's saved characters and worlds, as the last frame had them (`menu_lists`).
+    pub lists: HostMenuLists,
+    /// The mouse of the last tick (the screens' draw reads it).
+    pub last_mouse: TailMouse,
+    /// A screen the chain asked for (`OpenMenuUiScreen`), opened once the text fonts are ready (the screens build their text).
+    pub want_screen: Option<&'static str>,
+    /// The character creation screen while `Main.MenuUI` shows it (from the select screen's New button).
+    pub creation: Option<CharCreationScreen>,
+    /// The creation screens' presentation stream.
+    pub creation_rng: CreationRng,
+    /// The creation record (see [`CreationRecord`]).
+    pub record: CreationRecord,
 }
 
 impl MenuClient {
@@ -118,7 +206,19 @@ impl MenuClient {
             outcome: None,
             frames: 0,
             report: MenuDrawReport::default(),
+            char_select: None,
+            lists: HostMenuLists::default(),
+            last_mouse: TailMouse::default(),
+            want_screen: None,
+            creation: None,
+            creation_rng: CreationRng(UnifiedRandom::new(seed)),
+            record: CreationRecord::default(),
         }
+    }
+
+    /// The text of a key the screens read (empty while the manager has not supplied it).
+    fn key(&self, k: &str) -> String {
+        self.text.keys.get(k).cloned().unwrap_or_default()
     }
 
     /// The `Lang.menu` table from the loaded English tables (`LegacyMenu.n`). A missing table leaves the text empty and the
@@ -153,6 +253,8 @@ impl MenuClient {
 
     /// Builds the frame's [`MenuInput`] from the screen, the facts, the mouse and the textures.
     fn input(&self, screen: [i32; 2], facts: &MenuFacts, mouse: TailMouse, assets: &Assets, fonts: Option<&TextFonts>) -> MenuInput {
+        let world_list: Vec<WorldListEntry> = self.lists.worlds.iter().map(|w| WorldListEntry { name: w.name.clone(), game_mode: w.game_mode }).collect();
+        let selected_player_name = self.lists.players.get(self.state.selected_player).map(|p| p.name.clone()).unwrap_or_default();
         let tex_size = |name: &str| assets.find(name).map(|t| [t.size[0] as i32, t.size[1] as i32]).unwrap_or([0, 0]);
         let logo = assets.find("Images/Logo").map(|t| t.size).unwrap_or([0, 0]);
         let version = "v1.4.5.8".to_string();
@@ -192,11 +294,11 @@ impl MenuClient {
             hide_password: false,
             world_backup_exists: facts.world_backup_exists,
             client_loop_running: false,
-            selected_player_name: facts.selected_player_name.clone(),
+            selected_player_name,
             logo_size: [logo[0], logo[1]],
             settings: MenuSettings::default(),
-            world_list: facts.world_list.clone(),
-            player_list_count: facts.player_list_count,
+            world_list,
+            player_list_count: self.lists.players.len(),
             settings_unlock_world_evil: facts.settings_unlock_world_evil,
             cave_parallax: facts.cave_parallax,
             g: Default::default(),
@@ -222,13 +324,35 @@ impl MenuClient {
     }
 
     /// One frame of the menu. `fonts` is the text fonts once the UI bridge has them (the item rows and the version line are
-    /// measured with them; before that the fixture measure is used). Runs the events and sets [`MenuClient::outcome`].
-    pub fn tick(&mut self, loc: Option<&Localization>, assets: &Assets, fonts: Option<&TextFonts>, screen: [i32; 2], facts: &MenuFacts, mouse: TailMouse) -> MenuFrame {
+    /// measured with them; before that the fixture measure is used). `lists` is the host's list of this tick (`None` when no
+    /// host is linked: the lists stay as they were). Runs the open screen's input, the frame, and the events.
+    pub fn tick(&mut self, loc: Option<&Localization>, assets: &Assets, fonts: Option<&TextFonts>, screen: [i32; 2], facts: &MenuFacts, mouse: TailMouse, lists: Option<&HostMenuLists>) -> MenuFrame {
         self.frames += 1;
+        self.last_mouse = mouse;
+        if let Some(l) = lists {
+            self.lists = l.clone();
+        }
         if let Some(loc) = loc {
             self.load_menu_table(loc);
-            let missing = std::mem::take(&mut self.pending_keys);
+            let mut missing = std::mem::take(&mut self.pending_keys);
+            missing.extend(SCREEN_KEYS.iter().map(|k| k.to_string()));
             self.resolve_keys(loc, &missing);
+        }
+        // The open screen reads this frame's mouse before the chain (vanilla's UIState update runs before the draw).
+        let mut outs = Vec::new();
+        if let Some(s) = self.char_select.as_mut() {
+            outs = s.update(&frame_input(mouse));
+        }
+        for o in outs {
+            self.apply_select_out(o);
+        }
+        let caller_clipboard = String::new();
+        let creation_outs = match self.creation.as_mut() {
+            Some(c) => c.update(&frame_input(mouse), &mut CreationCaller { clipboard: &caller_clipboard, rng: &mut self.creation_rng }),
+            None => Vec::new(),
+        };
+        for o in creation_outs {
+            self.apply_creation_out(o);
         }
         let input = self.input(screen, facts, mouse, assets, fonts);
         let frame = match fonts {
@@ -243,10 +367,148 @@ impl MenuClient {
         };
         self.pending_keys = frame.missing_text.iter().filter(|k| !k.starts_with("Lang.menu[")).cloned().collect();
         self.route(&frame);
+        if let (Some(name), Some(_)) = (self.want_screen, fonts) {
+            self.want_screen = None;
+            match name {
+                "character_select" => self.open_char_select(assets, screen),
+                "character_creation" => self.open_creation(assets, screen),
+                _ => {}
+            }
+        }
         frame
     }
 
-    /// Routes the frame's events: sounds and the end of the menu are performed; the host writes are listed by name.
+    /// The character select screen: vanilla's `UICharacterSelect` built with the host's list (`LoadPlayers` is answered by the
+    /// list the host sent, before the screen opens: `set_players` then `open`).
+    fn open_char_select(&mut self, assets: &Assets, screen: [i32; 2]) {
+        let input = CharSelectInput {
+            screen: [screen[0] as f32, screen[1] as f32],
+            ui_scale: 1.0,
+            texts: CharSelectTexts { select_player: self.key("UI.SelectPlayer"), back: self.key("UI.Back"), new: self.key("UI.New") },
+            item_texts: ItemTexts {
+                play: self.key("UI.Play"),
+                favorite: self.key("UI.Favorite"),
+                unfavorite: self.key("UI.Unfavorite"),
+                rename: self.key("UI.Rename"),
+                delete: self.key("UI.Delete"),
+                cannot_delete_favorited: self.key("UI.CannotDeleteFavorited"),
+                softcore: self.key("UI.Softcore"),
+                mediumcore: self.key("UI.Mediumcore"),
+                hardcore: self.key("UI.Hardcore"),
+                creative: self.key("UI.Creative"),
+                life_max_suffix: self.key("GameUI.PlayerLifeMax"),
+                mana_max_suffix: self.key("GameUI.PlayerManaMax"),
+            },
+            // `Main.mcColor` (1, 0.6, 0), `Main.hcColor` (1, 0.15, 0.1), white for creative (Main.cs 978-980).
+            colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: [255, 255, 255, 255] },
+            // The Russian culture's wider difficulty panel is not read yet (the culture is English here).
+            wide_difficulty: false,
+            players: Vec::new(),
+            assets: assets.clone(),
+        };
+        let mut s = CharSelectScreen::new(input);
+        s.set_players(self.lists.players.clone());
+        let _ = s.open(&frame_input(self.last_mouse));
+        self.char_select = Some(s);
+    }
+
+    /// The creation screen: vanilla's `UICharacterCreation` for a new player (`Main.PendingPlayer`). The texts are the
+    /// resolved keys (the literal keys, and the legacy `LegacyMenu.n` table); the hair list is the unlocked styles 0 to 49 (owed:
+    /// the host's `Hairstyles.UpdateUnlocks`), and the collectors' edition is off (owed: the host's flag).
+    fn open_creation(&mut self, assets: &Assets, screen: [i32; 2]) {
+        let mut texts = std::collections::HashMap::new();
+        for (k, v) in &self.text.keys {
+            texts.insert(k.clone(), v.clone());
+        }
+        for (n, v) in &self.text.menu {
+            texts.insert(format!("LegacyMenu.{n}"), v.clone());
+        }
+        let input = CreationInput {
+            screen: [screen[0] as f32, screen[1] as f32],
+            ui_scale: 1.0,
+            texts: CreationTexts(texts),
+            colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: [255, 255, 255, 255] },
+            hairstyles: (0..50).collect(),
+            collectors_edition: false,
+            assets: assets.clone(),
+        };
+        let mut c = CharCreationScreen::new(input, PendingCharacter::default());
+        c.open(&frame_input(self.last_mouse));
+        self.char_select = None;
+        self.creation = Some(c);
+    }
+
+    /// The outs of the creation screen. Back returns to the character select (vanilla `OpenCharacterSelectUI`); Create writes
+    /// the character (the `.plr` write is owed) and returns to the character list (`menuMode = 1`).
+    fn apply_creation_out(&mut self, o: CreationOut) {
+        match o {
+            CreationOut::Back => {
+                self.creation = None;
+                self.want_screen = Some("character_select");
+            }
+            // The discard warning (mode 40): the screen closes; the chain runs the warning.
+            CreationOut::BackConfirm => {
+                self.creation = None;
+                self.state.menu_mode = mode::CHARACTER_DISCARD;
+            }
+            // The name box is the OS keyboard (decision 127) and is not wired yet: the name stays as it was (owed).
+            CreationOut::EditName { .. } => {
+                if let Some(c) = self.creation.as_mut() {
+                    c.cancel_naming();
+                }
+                self.note("character name box (the OS keyboard, owed): the name is kept");
+            }
+            CreationOut::Appearance { player, .. } => self.record.appearance = Some(player),
+            CreationOut::CopyToClipboard(_) => self.note("character creation clipboard copy (owed)"),
+            CreationOut::VoicePreview { .. } => self.note("character voice preview sound (owed: 10a.10 audio)"),
+            CreationOut::Create { player, kit } => {
+                self.record.created = Some((player, kit));
+                self.creation = None;
+                self.note("CreateAndSave: the .plr write (owed to 10a.12; nothing is written)");
+                self.state.menu_mode = mode::CHARACTER_SELECT;
+            }
+        }
+    }
+
+    /// The outs of the select screen, as vanilla's handlers write them. A write to a file (favourite, rename) is the host's:
+    /// it is named and not done here.
+    fn apply_select_out(&mut self, o: CharSelectOut) {
+        match o {
+            // `GoBackClick`: `Main.menuMode = 0` (sound 11 is the screen's, pushed to its tree).
+            CharSelectOut::Back => self.state.menu_mode = mode::MAIN,
+            // `Main.SelectPlayer` (single player, no pending callback): the character is the active one, `menuMode = 6`.
+            CharSelectOut::Play { id } => {
+                if let Some(i) = self.lists.players.iter().position(|p| p.id == id) {
+                    self.state.selected_player = i;
+                }
+                self.state.menu_mode = mode::MULTIPLAYER;
+            }
+            // The delete button: `selectedPlayer` is the character and `menuMode = 5` (the confirmation).
+            CharSelectOut::Delete { id } => {
+                if let Some(i) = self.lists.players.iter().position(|p| p.id == id) {
+                    self.state.selected_player = i;
+                }
+                self.state.menu_mode = mode::DELETE_CHARACTER;
+            }
+            // `NewCharacterClick`: `Main.PendingPlayer = new Player()`, the creation screen (mode 888).
+            CharSelectOut::NewCharacter => {
+                self.char_select = None;
+                self.want_screen = Some("character_creation");
+            }
+            CharSelectOut::ToggleFavorite { .. } => self.note("character favourite (the host writes the .plr file: owed)"),
+            CharSelectOut::Rename { .. } => self.note("character rename (the host writes the name: owed)"),
+            CharSelectOut::LoadPlayers => {}
+        }
+    }
+
+    fn note(&mut self, text: &str) {
+        if !self.unapplied.iter().any(|t| t == text) {
+            self.unapplied.push(text.to_string());
+        }
+    }
+
+    /// Routes the frame's events: sounds and the end of the menu are performed, the menu's screens open and close, and the
+    /// host writes are listed by name.
     fn route(&mut self, frame: &MenuFrame) {
         self.sounds.clear();
         for e in &frame.events {
@@ -254,9 +516,21 @@ impl MenuClient {
                 MenuEvent::PlaySound(id) => self.sounds.push(*id),
                 MenuEvent::PlayWorld => self.outcome = Some(MenuOutcome::Play),
                 MenuEvent::QuitGame => self.outcome = Some(MenuOutcome::Quit),
-                // The chain already wrote the mode into the state; the UI state and the back lock are client-kept.
+                MenuEvent::OpenMenuUiScreen(name) => match *name {
+                    "character_select" => self.want_screen = Some("character_select"),
+                    other => {
+                        let text = format!("MenuUI screen {other} (not wired yet)");
+                        self.note(&text);
+                    }
+                },
+                // `MenuUI.SetState(null)` (mode not 888): the screen closes.
+                MenuEvent::MenuUiSetStateNone => {
+                    self.char_select = None;
+                    self.creation = None;
+                    self.want_screen = None;
+                }
+                // The chain already wrote the mode into the state; the back lock and the session resets are client-kept.
                 MenuEvent::SetMenuMode(_)
-                | MenuEvent::MenuUiSetStateNone
                 | MenuEvent::SetBackButtonLock(_)
                 | MenuEvent::ResetMainMenuSession
                 | MenuEvent::ClearPendingPlayerSelectCallbacks
@@ -271,12 +545,29 @@ impl MenuClient {
                 | MenuEvent::ClearBackupConfirmation => {}
                 other => {
                     let text = format!("{other:?}");
-                    if !self.unapplied.contains(&text) {
-                        self.unapplied.push(text);
-                    }
+                    self.note(&text);
                 }
             }
         }
+    }
+
+    /// Draws one frame: the records into the batch, and the open select screen at the menu's `MenuUI` hook.
+    pub fn draw(&mut self, batch: &mut UiBatch, assets: &Assets, fonts: Option<&TextFonts>, frame: &MenuFrame, report: &mut MenuDrawReport) -> Result<(), UiError> {
+        let m = self.last_mouse;
+        let din = DrawInput {
+            mouse: [m.x as f32, m.y as f32],
+            left: m.left,
+            trigger_left: false,
+            ignore_mouse_interface: false,
+            using_gamepad: false,
+            text: TextInput { pulse: 0, mouse: [m.x as f32, m.y as f32], glyph_time: 0.0 },
+        };
+        let mut ui: Option<(&mut dyn MenuScreen, DrawInput)> = match (self.char_select.as_mut(), self.creation.as_mut()) {
+            (_, Some(c)) => Some((c as &mut dyn MenuScreen, din)),
+            (Some(s), None) => Some((s as &mut dyn MenuScreen, din)),
+            (None, None) => None,
+        };
+        draw_frame(batch, assets, fonts, frame, report, &mut ui)
     }
 
     /// Whether the menu is still running (no outcome yet).
@@ -304,19 +595,19 @@ fn units(s: &str) -> Vec<u16> {
 /// Draws one frame's records into the batch, in call order. A texture the assets do not hold is skipped and named in the
 /// report; hooks and previews are named, not drawn (other layers draw them: the cursor, the mouse text, the popups; the
 /// character preview is 8g2).
-pub fn draw_frame(batch: &mut UiBatch, assets: &Assets, fonts: Option<&TextFonts>, frame: &MenuFrame, report: &mut MenuDrawReport) -> Result<(), UiError> {
+pub fn draw_frame(batch: &mut UiBatch, assets: &Assets, fonts: Option<&TextFonts>, frame: &MenuFrame, report: &mut MenuDrawReport, ui: &mut Option<(&mut dyn MenuScreen, DrawInput)>) -> Result<(), UiError> {
     report.missing_assets.clear();
     report.hooks_skipped.clear();
     report.previews_skipped = 0;
     report.text_skipped = 0;
     // The menu's draws are one batch at UI scale 1 (vanilla's `Main.spriteBatch.Begin()` of DrawMenu: alpha blend, linear sampler).
     batch.begin(Blend::Alpha, SpriteSampler::Linear, Some(ui_matrix(1.0)))?;
-    let drawn = draw_records(batch, assets, fonts, frame, report);
+    let drawn = draw_records(batch, assets, fonts, frame, report, ui);
     batch.end()?;
     drawn
 }
 
-fn draw_records(batch: &mut UiBatch, assets: &Assets, fonts: Option<&TextFonts>, frame: &MenuFrame, report: &mut MenuDrawReport) -> Result<(), UiError> {
+fn draw_records(batch: &mut UiBatch, assets: &Assets, fonts: Option<&TextFonts>, frame: &MenuFrame, report: &mut MenuDrawReport, ui: &mut Option<(&mut dyn MenuScreen, DrawInput)>) -> Result<(), UiError> {
     for d in &frame.draws {
         match d {
             MenuDraw::Logo(l) => match assets.find(l.asset) {
@@ -346,6 +637,14 @@ fn draw_records(batch: &mut UiBatch, assets: &Assets, fonts: Option<&TextFonts>,
             MenuDraw::BorderText(b) => match fonts {
                 Some(f) => textdraw::draw_border_string_four_way(batch, f, b.font, &units(&b.text), b.pos[0], b.pos[1], b.text_color, b.border_color, b.origin, b.scale)?,
                 None => report.text_skipped += 1,
+            },
+            // `MenuUI.Draw` (the hand-off of mode 888): the open select screen draws here, in the frame's order.
+            MenuDraw::Hook(MenuHook::MenuUiDraw) => match ui.as_mut() {
+                Some((screen, din)) => {
+                    let bodies = screen.draw_screen(din, batch)?;
+                    report.previews_skipped += bodies;
+                }
+                None => report.hooks_skipped.push(MenuHook::MenuUiDraw),
             },
             MenuDraw::Hook(h) => report.hooks_skipped.push(*h),
             MenuDraw::PendingPlayerPreview { .. } => report.previews_skipped += 1,
@@ -387,7 +686,7 @@ mod tests {
     fn the_first_frame_is_the_main_menu_with_the_logo() {
         let mut c = MenuClient::new(1);
         let assets = assets_with(&["Images/Logo"]);
-        let f = c.tick(None, &assets, None, [1280, 720], &MenuFacts::default(), TailMouse::default());
+        let f = c.tick(None, &assets, None, [1280, 720], &MenuFacts::default(), TailMouse::default(), None);
         assert_eq!(c.state.menu_mode, TITLE_MODE);
         assert!(f.draws.iter().any(|d| matches!(d, MenuDraw::Logo(l) if l.asset == "Images/Logo")));
         assert!(c.running());
@@ -406,10 +705,10 @@ mod tests {
     fn a_missing_texture_is_named_and_skipped() {
         let mut c = MenuClient::new(1);
         let assets = assets_with(&[]);
-        let f = c.tick(None, &assets, None, [1280, 720], &MenuFacts::default(), TailMouse::default());
+        let f = c.tick(None, &assets, None, [1280, 720], &MenuFacts::default(), TailMouse::default(), None);
         let mut batch = UiBatch::new();
         let mut report = MenuDrawReport::default();
-        draw_frame(&mut batch, &assets, None, &f, &mut report).expect("draw");
+        draw_frame(&mut batch, &assets, None, &f, &mut report, &mut None).expect("draw");
         assert!(report.missing_assets.iter().any(|n| n == "Images/Logo"));
         assert!(batch.sprites().is_empty());
     }
@@ -433,15 +732,15 @@ mod tests {
         main_menu_text(&mut c);
         let assets = assets_with(&["Images/Logo"]);
         let facts = MenuFacts::default();
-        let first = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse::default());
+        let first = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse::default(), None);
         assert_eq!(c.state.menu_mode, mode::MAIN);
         let [x, y] = row_point(&first, "Single Player").expect("the Single Player row is on the title");
         // The hover sets the focus, then the click sets the selection (the tests of trs_ui's tail do the same).
-        let _ = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse { x, y, ..Default::default() });
+        let _ = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse { x, y, ..Default::default() }, None);
         let click = TailMouse { x, y, left: true, left_release: true, ..Default::default() };
-        let _ = c.tick(None, &assets, None, [1280, 720], &facts, click);
+        let _ = c.tick(None, &assets, None, [1280, 720], &facts, click, None);
         // The click pass sets `selectedMenu` after the chain; the chain acts on it in the next frame (Main.cs 52192).
-        let _ = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse::default());
+        let _ = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse::default(), None);
         assert_eq!(c.state.menu_mode, mode::CHARACTER_SELECT, "Single Player goes to character select (vanilla menuMode 1)");
         assert!(c.running());
     }
@@ -452,14 +751,96 @@ mod tests {
         main_menu_text(&mut c);
         let assets = assets_with(&["Images/Logo"]);
         let facts = MenuFacts::default();
-        let first = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse::default());
+        let first = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse::default(), None);
         let [x, y] = row_point(&first, "Exit").expect("the Exit row is on the title");
-        let _ = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse { x, y, ..Default::default() });
+        let _ = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse { x, y, ..Default::default() }, None);
         let click = TailMouse { x, y, left: true, left_release: true, ..Default::default() };
-        let _ = c.tick(None, &assets, None, [1280, 720], &facts, click);
-        let _ = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse::default());
+        let _ = c.tick(None, &assets, None, [1280, 720], &facts, click, None);
+        let _ = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse::default(), None);
         assert_eq!(c.outcome, Some(MenuOutcome::Quit));
         assert!(!c.running());
+    }
+
+    /// One saved character, as the host's list sends it.
+    fn lists_with_one_player() -> HostMenuLists {
+        use trs_ui::character_list_item::{LoadStatus, PlayerIn};
+        use trs_ui::character_preview::BodyIn;
+        let p = PlayerIn {
+            id: "/saves/Players/a2.plr".into(),
+            name: "a2".into(),
+            file_name: "a2".into(),
+            is_favorite: false,
+            last_played: 0,
+            difficulty: 0,
+            play_time_secs: 60,
+            life_max: 100,
+            mana_max: 20,
+            load_status: LoadStatus::Ok,
+            body: BodyIn { width: 20, height: 42, has_pet: false },
+        };
+        HostMenuLists { players: vec![p], worlds: Vec::new() }
+    }
+
+    /// Hover, click and route a row of the title (two frames after the hover, as the chain needs).
+    fn press_row(c: &mut MenuClient, assets: &Assets, text: &str, lists: &HostMenuLists) {
+        let first = c.tick(None, assets, None, [1280, 720], &MenuFacts::default(), TailMouse::default(), Some(lists));
+        let [x, y] = row_point(&first, text).expect("the row is on the title");
+        let _ = c.tick(None, assets, None, [1280, 720], &MenuFacts::default(), TailMouse { x, y, ..Default::default() }, Some(lists));
+        let _ = c.tick(None, assets, None, [1280, 720], &MenuFacts::default(), TailMouse { x, y, left: true, left_release: true, ..Default::default() }, Some(lists));
+        let _ = c.tick(None, assets, None, [1280, 720], &MenuFacts::default(), TailMouse::default(), Some(lists));
+    }
+
+    #[test]
+    fn single_player_opens_the_character_select_with_the_host_list() {
+        let mut c = MenuClient::new(1);
+        main_menu_text(&mut c);
+        // The screen reads its panels by name (a missing one panics, as the production bridge would): the production table.
+        let assets = Assets::production();
+        let lists = lists_with_one_player();
+        press_row(&mut c, &assets, "Single Player", &lists);
+        // The chain sets mode 1 on the click; the next frame's branch sets mode 888 and asks for the screen.
+        let _ = c.tick(None, &assets, None, [1280, 720], &MenuFacts::default(), TailMouse::default(), Some(&lists));
+        assert_eq!(c.state.menu_mode, mode::MENU_UI_STATE);
+        // The screen needs the text fonts (the bridge's; none in this headless test), so it waits for them.
+        assert_eq!(c.want_screen, Some("character_select"));
+        assert!(c.char_select.is_none());
+        // The screen's own build and list are checked in trs_ui (character_select tests, with the fixture fonts).
+    }
+
+    #[test]
+    fn select_outs_route_back_play_and_delete_as_vanilla_does() {
+        let mut c = MenuClient::new(1);
+        let lists = lists_with_one_player();
+        c.lists = lists;
+        c.state.menu_mode = mode::MENU_UI_STATE;
+        c.apply_select_out(CharSelectOut::Play { id: "/saves/Players/a2.plr".into() });
+        assert_eq!(c.state.menu_mode, mode::MULTIPLAYER, "SelectPlayer's single-player branch: menuMode 6");
+        assert_eq!(c.state.selected_player, 0);
+        c.apply_select_out(CharSelectOut::Delete { id: "/saves/Players/a2.plr".into() });
+        assert_eq!(c.state.menu_mode, mode::DELETE_CHARACTER, "the delete button: menuMode 5");
+        c.apply_select_out(CharSelectOut::Back);
+        assert_eq!(c.state.menu_mode, mode::MAIN, "GoBackClick: menuMode 0");
+        c.apply_select_out(CharSelectOut::ToggleFavorite { id: "x".into(), favorite: true });
+        assert!(c.unapplied.iter().any(|t| t.contains("favourite")), "the favourite write is named, not done");
+    }
+
+    #[test]
+    fn the_creation_outs_route_back_discard_and_create_as_vanilla_does() {
+        let mut c = MenuClient::new(1);
+        c.state.menu_mode = mode::MENU_UI_STATE;
+        // New character: the select screen closes and the creation waits for the fonts (vanilla's `new UICharacterCreation`).
+        c.apply_select_out(CharSelectOut::NewCharacter);
+        assert_eq!(c.want_screen, Some("character_creation"));
+        c.apply_creation_out(CreationOut::Back);
+        assert_eq!(c.want_screen, Some("character_select"), "Back: OpenCharacterSelectUI");
+        c.apply_creation_out(CreationOut::BackConfirm);
+        assert_eq!(c.state.menu_mode, mode::CHARACTER_DISCARD, "a changed character asks first: menuMode 40");
+        let kit = StartingKit { life_and_mana: None, inventory: Vec::new(), armor3: None, misc3: None, buff: None };
+        let player = PendingCharacter { name: "Ann".into(), ..PendingCharacter::default() };
+        c.apply_creation_out(CreationOut::Create { player: player.clone(), kit: kit.clone() });
+        assert_eq!(c.state.menu_mode, mode::CHARACTER_SELECT, "Create: the character list (menuMode 1)");
+        assert_eq!(c.record.created, Some((player, kit)), "the creation record is kept; nothing is written");
+        assert!(c.unapplied.iter().any(|t| t.contains("CreateAndSave")));
     }
 
     #[test]

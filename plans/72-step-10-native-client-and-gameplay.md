@@ -3158,3 +3158,66 @@ layer draws it with the world). `PendingPlayerPreview` is 8g2 (the character pre
 **Tests:** `trs_client` lib 370 passed (364 before, 6 new: the first frame is the main menu with the logo, the random
 stream repeats for one seed, a missing texture is named and skipped, the mode label, Single Player opens character select,
 Exit quits). Release build of the client binary and `cargo check -p trs_client` clean.
+
+## 10a.8b status (character select and creation, Haiku build agent, 2026-12-19)
+
+Scope: the character select (`UICharacterSelect`, `trs_ui::character_select`, mode 1 then 888) and the character creation
+(`UICharacterCreation`, `trs_ui::character_creation`, from the select's New button) on the native client, with the host's
+character list. No snapshot bump, no input bit, no command kind, no CALL op. New typed down-frame **0x8C** (menu lists, no bump).
+
+**New host data, 0x8C (`csharp/common/PortDiag/MenuListFeed.cs`, sent every tick before the snapshot in `HostTransport.cs`;
+decoded in `rust/crates/trs_client/src/menu_lists.rs`, dispatched in `host_link.rs` as `SnapshotFrame::menu_lists`, accessor
+`menu_lists()` on the frame).** Layout: kind u8 0x8C; u16 player count; per player: string path, name, file name, u8 favourite,
+i64 LastPlayed ticks, u8 difficulty, i64 play time seconds, i32 life max, i32 mana max, u8 load status; u16 world count; per
+world: string path, name, display name (sent raw), file name, u8 favourite, i64 LastPlayed ticks, i32 game mode, u8 flags
+(hard mode, corruption, moonlord, valid seed, zenith, drunk, for the worthy, not the bees), u8 flags2 (anniversary, don't starve,
+remix, no traps, skyblock), string raw seed text (not used), string full seed text, string cropped full seed text, string size
+name, string created text ("d MMMM yyyy", invariant), i32 load status. A string is a u16 byte length and UTF-8. The host reads
+the files once with vanilla's `Main.LoadPlayers()` and `Main.LoadWorlds()` (reads only; nothing is written). Null texts are sent
+empty: `GetWorldName(true)` and the seed crop need the mouse font, which the managed host does not load (the client crops; owed),
+and `WorldSizeName` is null for the non-size-class worlds (empty). The first live run without these guards exited on a null
+reference in `MenuListFeed.Build` (fixed in the same commit).
+
+**Per screen:**
+- Character select (mode 1 then 888, `OpenMenuUiScreen("character_select")`): wired. The list is `set_players` from the host's
+  frame, then `open` (the screen's `LoadPlayers` is answered by that list). Buttons: Back (`menuMode = 0`), Play (`selected_player`,
+  `menuMode = 6`, the single-player world screen; `Main.SelectPlayer`), Delete (`selected_player`, `menuMode = 5`), New (creation).
+  Favourite and rename are named, not done (the host writes the `.plr`). Mouse: the screen reads the client's mouse with the
+  held-state `left` (owed: the release edges of the screen's own click pass are checked only through the tree tests).
+- Character creation (from New): wired. Texts: every key the client resolved plus the legacy `LegacyMenu.n` table (the
+  creation's dynamic keys are not all listed, so a missing one shows its key; owed). Hair list: styles 0 to 49 (owed: the host's
+  `Hairstyles.UpdateUnlocks`). Collector's edition off (owed). Back returns to the select; a changed character's back is
+  `menuMode 40` (the discard warning, chain); Create is the creation record (`MenuClient::record.created`: the character and
+  its starting kit) and `menuMode = 1`; the `.plr` write (`CreateAndSave`) is owed to 10a.12 (the writer, decision Q5).
+  The appearance changes are kept in `record.appearance`. The name box (OS keyboard, decision 127) is not wired: the name
+  stays as it was (named). The clipboard copy and the voice preview sound are named (owed: 10a.10 audio; no clipboard).
+- Character previews (the body draws): not drawn. `BodyIn` is zero in the list, and the creation's body draws are returned
+  by `draw_screen` as a count (owed: 8b-preview, feed the player body pipeline with the `.plr` appearance).
+
+**Client-kept values:** the select screen (`CharSelectScreen`, the favourites cache), the creation screen
+(`CharCreationScreen` and its state), `CreationRecord`, the creation's presentation stream (`CreationRng`, `UnifiedRandom`
+seeded from `TRS_MENU_SEED`, default 1). The screens open only when the text fonts exist (`want_screen`).
+
+**Checks.**
+- Builds: `tools/build-host.sh` and `tools/build-server.sh` 0 errors (host 715 warnings, server 710); `cargo build --release
+  --workspace --offline` exit 0; host examples build; `python3 tools/gen-sound-effects.py` and `--check` exit 0 (the source
+  hash changed with `PortDiag`; the 746 sites and their cites are unchanged).
+- Tests (release, bounded): trs_client lib 376 passed (menu client 9, menu lists 3 among them); trs_ui lib 1304 passed;
+  terraria_rs lib 2015 passed.
+- Linked live (slot 3, 140 ticks, `scratch-repro/live-linked-slot3-10a8.sh`, `scratch-repro/runs/10a8-live/live-b3.txt`):
+  lock-step 139 of 139, checks failed 0, the 0x8C block on 140 of 140 ticks, the last tick's lists: 1 player, 5 worlds (the
+  scratch copy's `a2.plr` and five `.wld` files). No TerrariaServer left. (A `gpath.c:115` assertion is printed by the host's
+  Mono runtime at exit; not from this code.)
+- Identity: three unlinked census-on runs (slot 3, 1500 ticks, `tools/run-oracle-server.sh` with `ORACLE_SLOT=3`,
+  `scratch-repro/runs/id10a8/s3-r{1,2,3}.txt`): md5 8e8957b8 each, equal to `scratch-repro/base-oracle-fixed.txt`.
+
+**Owed (named):**
+- Recorder compares of the select and creation screens (draw records per call, the layout of each row): not run.
+- The character previews (8b-preview), the favourite, rename and the `.plr` writes (10a.12), the name box, the clipboard,
+  the voice sound (10a.10), the hair unlock list and the collector's flag (host values, owed to 10a.12/15).
+- The Russian difficulty panel (`wide_difficulty`) is off (the culture is English).
+- The `LoadPlayers` request on open is not a request: the host reads the list once at its start (a list change while the
+  screen is open is not seen until the host's next read; owed with the write path, 10a.12).
+
+**Vanilla-difference rows (for the table "Accepted differences until 10b" while linked):** the character list is the host's
+scratch copy; the stand-in character is the one `.plr` the profile holds until 10a.12 (real save and load).
