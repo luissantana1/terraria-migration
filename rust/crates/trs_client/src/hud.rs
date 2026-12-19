@@ -96,6 +96,8 @@ pub struct HudState {
     prev_right: bool,
     /// The bars' draws that ran (for the exit line).
     pub bars_drawn: u64,
+    /// The buff slot under the mouse this frame (`DrawBuffIcon`'s `num`), set by the resource bars layer (plan 72 round 4 item 4).
+    pub buff_hover: Option<usize>,
 }
 
 impl Default for HudState {
@@ -106,7 +108,7 @@ impl Default for HudState {
 
 impl HudState {
     pub fn new() -> Self {
-        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), boss_bars: Default::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0 }
+        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), boss_bars: Default::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0, buff_hover: None }
     }
 
     /// One frame's tick: the cursor pulse steps once per new sim tick when linked (`sim_tick` is the latest tick), and once per
@@ -158,7 +160,8 @@ pub fn draw_resource_bars(
     // The buff text handlers (`BuffTextHandlers`) read owned projectile counts the snapshot does not carry (plan 70, 8c2a part 2):
     // no handler text yet.
     let no_handler = |_: i32| None;
-    resource_bars_layer(batch, assets, fonts, ResourceSet::Classic, &bp, &ui, labels, &mut state.buff_alpha, &no_handler)?;
+    let out = resource_bars_layer(batch, assets, fonts, ResourceSet::Classic, &bp, &ui, labels, &mut state.buff_alpha, &no_handler)?;
+    state.buff_hover = out.buffs.and_then(|b| usize::try_from(b.hover_slot).ok());
     state.bars_drawn += 1;
     Ok(true)
 }
@@ -650,5 +653,60 @@ mod bar_reads_tests {
         let r = ClientBarReads { light: Some(&e) };
         assert_eq!(r.brightness(0, 0), 0.0);
         assert_eq!(r.lighting([0, 0]), [0, 0, 0, 255]);
+    }
+}
+
+/// `Main.meleeBuff` (the buffs 71 and 73-79 of `Main.cs` 9107-9115): their hover has rarity -10.
+pub fn melee_buff(t: i32) -> bool {
+    t == 71 || (73..=79).contains(&t)
+}
+
+/// The hover of a buff icon (`DrawInterface_Resources_Buffs`, Main.cs 44098-44140): the name, the tooltip (`GetBuffTooltip`) and the
+/// rarity. `expert` is `Main.expertMode`. Gaps: the mana sickness (94) and mana burn (396) percent suffixes read `manaSickReduction`
+/// and `manaHeat`, which the snapshot does not carry: the text is the description without the number.
+pub fn buff_hover_text(loc: &trs_lang::data::Localization, buff_type: i32, expert: bool) -> Option<(String, String, i32)> {
+    if buff_type <= 0 {
+        return None;
+    }
+    let name = loc.lang.buff_name(&loc.manager, buff_type).ok()?;
+    let key = match (buff_type, expert) {
+        (26, true) => Some("BuffDescription.WellFed_Expert"),
+        (206, true) => Some("BuffDescription.WellFed2_Expert"),
+        (207, true) => Some("BuffDescription.WellFed3_Expert"),
+        _ => None,
+    };
+    let tip = match key {
+        Some(k) => loc.manager.get_text_value(k).unwrap_or_default(),
+        None => loc.lang.buff_description(&loc.manager, buff_type).ok()?,
+    };
+    Some((name, tip, if melee_buff(buff_type) { -10 } else { 0 }))
+}
+
+#[cfg(test)]
+mod buff_hover_tests {
+    use super::*;
+
+    #[test]
+    fn the_melee_buffs_are_the_vanilla_ids() {
+        for t in [71, 73, 74, 75, 76, 77, 78, 79] {
+            assert!(melee_buff(t), "{t}");
+        }
+        for t in [70, 72, 80, 26] {
+            assert!(!melee_buff(t), "{t}");
+        }
+    }
+
+    /// Real English (skipped without the install): buff 26 is Well Fed, whose expert tooltip is the `WellFed_Expert` text.
+    #[test]
+    fn well_fed_reads_the_expert_text_only_in_expert() {
+        let Some(dir) = trs_assets::root::data_dir().map(|d| d.join("lang").join("en-US")) else { return };
+        let Ok(loc) = trs_lang::data::load_english(&dir) else { return };
+        let (name, plain, rare) = buff_hover_text(&loc, 26, false).unwrap();
+        let (_, expert, _) = buff_hover_text(&loc, 26, true).unwrap();
+        assert_eq!(name, "Well Fed");
+        assert_eq!(rare, 0);
+        assert_ne!(plain, expert);
+        assert_eq!(expert, loc.manager.get_text_value("BuffDescription.WellFed_Expert").unwrap());
+        assert!(buff_hover_text(&loc, 0, false).is_none());
     }
 }

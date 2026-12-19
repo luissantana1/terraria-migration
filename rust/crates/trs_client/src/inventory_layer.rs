@@ -261,6 +261,26 @@ pub fn grid_hover_slot(mouse: [i32; 2], ignore: bool) -> Option<usize> {
     None
 }
 
+/// The hover text of an equipment slot (`ItemSlot.MouseHover`, ItemSlot.cs 3176-3268) with the empty-slot names (`Lang.inter`): the
+/// item's name (with ` (stack)`), or the slot's fixed name ("Helmet", "Accessory", "Dye", ...). `prior` is null (a fresh frame).
+pub fn equip_slot_hover(context: i32, slot: usize, it: &ItemRecord, base_name: &dyn Fn(i32) -> String, inter: &[String]) -> Option<(String, i32)> {
+    use trs_ui::slot::SlotHoverName as N;
+    fn text(n: &N, base: &dyn Fn(i32) -> String, inter: &[String]) -> String {
+        match n {
+            N::Inter(i) => inter.get(*i).cloned().unwrap_or_default(),
+            N::GameUi(_) => String::new(),
+            N::Item { item_type, stack } => {
+                let b = base(*item_type);
+                if *stack > 1 { format!("{b} ({stack})") } else { b }
+            }
+            N::Joined(f, rest) => format!("{} {}", inter.get(*f).cloned().unwrap_or_default(), rest.as_ref().map(|r| text(r, base, inter)).unwrap_or_default()),
+        }
+    }
+    let n = trs_ui::slot::slot_hover_name(context, slot as i32, it.type_, it.stack, None)?;
+    let rare = if it.type_ > 0 && it.stack > 0 { if it.expert != 0 { -12 } else { it.rare } } else { 0 };
+    Some((text(&n, base_name, inter), rare))
+}
+
 /// `ItemSlot.MouseHover(inv, context, slot)` for one item (ItemSlot.cs 3176-3268): the item's base name with ` (stack)` above 1 and the
 /// rarity (-12 for an expert item). Air writes no name (`None`), as `slot_hover_name` gives it. Used by the inventory grid (context 0),
 /// the chest and bank (3, 4, 32) and the shop (15), each with its slot index (plan 72, 10a.9 round 3 item 1).
@@ -417,6 +437,11 @@ pub struct InventoryOut {
     pub pips_events: Vec<PipsEvent>,
     /// The crafting window's output when it drew.
     pub crafting: Option<CraftingPanelOut>,
+    /// The pip list's hover (plan 72 round 4 item 4): the recipe (book index) under the mouse and, over its ingredient, the ingredient's
+    /// position (`PipsOut::hovered_recipe` and `hovered_material`).
+    pub pip_hover: Option<(usize, Option<usize>)>,
+    /// The equipment slot under the mouse on the equipment page: `(context, slot, the item in it)` (`ItemSlot.MouseHover`, plan 72 round 4).
+    pub equip_hover: Option<(i32, usize, ItemRecord)>,
     /// The bestiary button was clicked this frame (`MenuOpen::Bestiary`): the window opens the bestiary (`bestiary_client`).
     pub open_bestiary: bool,
     /// The emote button was clicked this frame (`MenuOpen::Emotes`): the window opens the emote menu (`emote_client`, 10a.9c).
@@ -610,6 +635,17 @@ pub fn draw_inventory(
 
     // The equipment page content of this frame's `EquipPage` (42059 for 2, 42257 for 0; 1 is owed).
     let lay = EquipLayout { screen_width: g.screen_width, map_push: g.mh + armour_column_shift(g.screen_height, extra), scale: 0.85 };
+    let slots = match state.equip_page {
+        2 => Some(trs_ui::equip::equip_page2_slots(lay)),
+        0 => Some(trs_ui::equip::equip_page0_slots(&ef, &et, lay)),
+        _ => None,
+    };
+    if let Some(slots) = slots {
+        out.equip_hover = slots
+            .iter()
+            .find(|p| slot_box_hit(g.mouse, p.position, [52, 52], lay.scale, g.ignore_mouse_interface))
+            .map(|p| (p.context, p.slot, trs_ui::equip::equip_slot_item(&et, p.context, p.slot).item));
+    }
     match state.equip_page {
         2 => {
             equip_page2(batch, assets, fonts, &ef, &et, lay, text)?;
@@ -1190,6 +1226,9 @@ fn apply_pips(po: &PipsOut, out: &mut InventoryOut, page_banners: &mut bool, rel
     if po.craft_hide {
         out.craft_hide = true;
     }
+    if let Some(r) = po.hovered_recipe {
+        out.pip_hover = Some((r, po.hovered_material));
+    }
     if po.left_release_used {
         *release = false;
     }
@@ -1222,6 +1261,17 @@ pub fn carried_record(t: &ItemTableInputs) -> Option<ItemRecord> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_empty_equip_slot_reads_its_fixed_name() {
+        let inter: Vec<String> = (0..100).map(|i| format!("i{i}")).collect();
+        let base = |t: i32| format!("item{t}");
+        let air = ItemRecord::default();
+        // Context 8 slot 0 is Lang.inter[12]; context 12 (dye) is 57; context 11 slot 13 is inter[11] + " " + inter[9].
+        assert_eq!(equip_slot_hover(8, 0, &air, &base, &inter), Some(("i12".into(), 0)));
+        assert_eq!(equip_slot_hover(12, 3, &air, &base, &inter), Some(("i57".into(), 0)));
+        assert_eq!(equip_slot_hover(11, 13, &air, &base, &inter), Some(("i11 i9".into(), 0)));
+    }
 
     #[test]
     fn sort_request_and_chest_button_reach_the_queue() {

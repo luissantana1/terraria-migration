@@ -569,6 +569,93 @@ fn draw_super_cart(batch: &mut UiBatch, assets: &Assets, enabled: bool, at: [f32
     Ok(())
 }
 
+/// One equipment slot as the pages place it: its context, its index and its top-left corner (`ItemSlot.Draw`'s position).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EquipSlotPos {
+    pub context: i32,
+    pub slot: usize,
+    pub position: [i32; 2],
+}
+
+/// The slots of EquipPage 0 in draw order (Main.cs 42257-42411, the same loops as [`equip_page0`]): the armour (contexts 8 and 10), the
+/// accessories and vanity (9 and 11) and the dyes (12), with their positions.
+pub fn equip_page0_slots(f: &EquipFrame, t: &EquipTables, lay: EquipLayout) -> Vec<EquipSlotPos> {
+    let s = lay.scale;
+    let num20 = 174 + lay.map_push;
+    let flag4 = demon_heart_shown(f, t);
+    let flag5 = master_mode_shown(f, t);
+    let num35 = 4;
+    let mut out = Vec::new();
+    let mut n: i32 = -1;
+    for num40 in 0..10usize {
+        if (num40 == 8 && !flag4) || (num40 == 9 && !flag5) {
+            continue;
+        }
+        n += 1;
+        let x = lay.screen_width - 64 - 28;
+        let mut y = (num20 as f32 + (n * 56) as f32 * s) as i32;
+        let mut context = 8;
+        if num40 > 2 {
+            y += num35;
+            context = 10;
+        }
+        out.push(EquipSlotPos { context, slot: num40, position: [x, y] });
+    }
+    n = -1;
+    for num46 in 10..20usize {
+        if (num46 != 18 || flag4) && (num46 != 19 || flag5) {
+            n += 1;
+            let x = lay.screen_width - 64 - 28 - 47;
+            let mut y = (num20 as f32 + (n * 56) as f32 * s) as i32;
+            if num46 > 12 {
+                y += num35;
+            }
+            out.push(EquipSlotPos { context: if num46 > 12 { 11 } else { 9 }, slot: num46, position: [x, y] });
+        }
+    }
+    n = -1;
+    for num49 in 0..10usize {
+        if (num49 != 8 || flag4) && (num49 != 9 || flag5) {
+            n += 1;
+            let x = lay.screen_width - 64 - 28 - 47 - 47;
+            let mut y = (num20 as f32 + (n * 56) as f32 * s) as i32;
+            if num49 > 2 {
+                y += num35;
+            }
+            out.push(EquipSlotPos { context: 12, slot: num49, position: [x, y] });
+        }
+    }
+    out
+}
+
+/// The slots of EquipPage 2 in draw order (Main.cs 42059-42177, the loops of [`equip_page2`]): the misc equips (contexts 19, 20, 18, 17,
+/// 16) and the misc dyes (33).
+pub fn equip_page2_slots(lay: EquipLayout) -> Vec<EquipSlotPos> {
+    let num20 = 174 + lay.map_push;
+    let num23 = lay.screen_width - 92;
+    let mut out = Vec::new();
+    for l in 0..2i32 {
+        let x = num23 + l * -47;
+        for m in 0..5usize {
+            let context = match (l, m) {
+                (0, 0) => 19,
+                (0, 1) => 20,
+                (0, 2) => 18,
+                (0, 3) => 17,
+                (0, 4) => 16,
+                _ => 33,
+            };
+            out.push(EquipSlotPos { context, slot: m, position: [x, num20 + m as i32 * 47] });
+        }
+    }
+    out
+}
+
+/// The item in an equipment slot (the table row `ItemSlot.Draw` reads), by its context and index.
+pub fn equip_slot_item(t: &EquipTables, context: i32, slot: usize) -> InvItem {
+    row_of(t, context, slot)
+}
+
 /// EquipPage 0 (Main.cs 42257-42411): the armour loop (slots 0-9, contexts 8 and 10, with the accessory hide icons of slots 3-9),
 /// the accessory and vanity loop (slots 10-19, contexts 9 and 11), the dye loop (slots 0-9, context 12). Each slot's background
 /// colour is `Main.inventoryBack` when its slot is unlocked, else (80, 80, 80, 80). The loadout buttons, the defense counter and
@@ -674,4 +761,19 @@ pub fn equip_page2(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, f: &
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod slot_list_tests {
+    use super::*;
+
+    /// Page 2 (Main.cs 42059-42177): the first column sits at `screen_width - 92`, rows 47 apart from `174`; context order 19, 20, 18, 17, 16.
+    #[test]
+    fn page2_slots_follow_the_vanilla_columns() {
+        let v = equip_page2_slots(EquipLayout::new(1920));
+        assert_eq!(v.len(), 10);
+        assert_eq!(v[0], EquipSlotPos { context: 19, slot: 0, position: [1828, 174] });
+        assert_eq!(v[4], EquipSlotPos { context: 16, slot: 4, position: [1828, 174 + 4 * 47] });
+        assert_eq!(v[5], EquipSlotPos { context: 33, slot: 0, position: [1781, 174] });
+    }
 }

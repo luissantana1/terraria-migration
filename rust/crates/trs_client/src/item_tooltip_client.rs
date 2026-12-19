@@ -148,6 +148,34 @@ pub fn shop_in(item: &ItemRecord, npc_shop: i32) -> ShopIn {
     }
 }
 
+/// The item under the mouse on a crafting surface (plan 72 round 4 item 4): the crafting window's hovered ingredient, result or grid
+/// cell (`HandleCraftSlot`'s `ItemSlot.MouseHover(recipe.createItem, 41)`, `HoverOverCraftingItemButton`, `DrawRecipeSlot`), else the pip
+/// list's recipe or ingredient. The grid index of `CraftingPanelOut::hovered_grid` is the book index (`state.seen[k]`), `shown` is the
+/// book index of the detail. The record is `SetDefaults(type)` with the recipe's stack (`createItem` is a clone of the result item).
+pub fn recipe_hover_record(
+    book: &terraria_rs::item::recipe::RecipeBook,
+    crafting: Option<&trs_ui::crafting::CraftingPanelOut>,
+    pips: Option<(usize, Option<usize>)>,
+) -> Option<ItemRecord> {
+    let pick = |r: usize, material: Option<usize>, result: bool| {
+        let e = book.entries.get(r)?;
+        match (material, result) {
+            (Some(j), _) => e.ingredients.get(j).copied(),
+            (None, true) => Some(e.result),
+            (None, false) => Some(e.result),
+        }
+    };
+    let (ty, stack) = match crafting {
+        Some(c) if c.hovered_material.is_some() => pick(c.shown?, c.hovered_material, false),
+        Some(c) if c.hovered_result => pick(c.shown?, None, true),
+        Some(c) if c.hovered_grid.is_some() => pick(c.hovered_grid?, None, false),
+        _ => pips.and_then(|(r, m)| pick(r, m, false)),
+    }?;
+    let mut rec = crate::item_defaults::defaults_for(ty)?;
+    rec.stack = stack;
+    Some(rec)
+}
+
 /// `Lang.inter[15..18]` and `Lang.tip[49..51]`.
 pub fn shop_text(loc: &Localization) -> ShopText {
     let t = LocText { loc };
@@ -230,6 +258,27 @@ mod tests {
         let st = shop_text(&loc);
         assert_eq!(st.units, ["platinum", "gold", "silver", "copper"].map(String::from));
         assert!(!st.tip_sell.is_empty() && !st.tip_buy.is_empty() && !st.tip_none.is_empty());
+    }
+
+    /// Hand case on the real recipe book: the first recipe of the book makes some item; the grid hover reads the book index, a hovered
+    /// ingredient reads the shown recipe's ingredient with its stack, and nothing hovered gives none.
+    #[test]
+    fn the_recipe_hover_picks_the_result_or_the_ingredient_of_the_shown_recipe() {
+        let Ok(book) = terraria_rs::item::recipe::RecipeBook::build() else { return };
+        let e = &book.entries[0];
+        let (rt, rs) = e.result;
+        let grid = trs_ui::crafting::CraftingPanelOut { hovered_grid: Some(0), ..Default::default() };
+        let r = recipe_hover_record(&book, Some(&grid), None).expect("the grid cell");
+        let (t, st) = (r.type_, r.stack);
+        assert_eq!((t, st), (rt, rs));
+        let mat = trs_ui::crafting::CraftingPanelOut { shown: Some(0), hovered_material: Some(0), ..Default::default() };
+        let r = recipe_hover_record(&book, Some(&mat), None).expect("the ingredient");
+        let (t, st) = (r.type_, r.stack);
+        assert_eq!((t, st), e.ingredients[0]);
+        assert!(recipe_hover_record(&book, Some(&trs_ui::crafting::CraftingPanelOut::default()), None).is_none());
+        let r = recipe_hover_record(&book, None, Some((0, None))).expect("the pip list");
+        let t = r.type_;
+        assert_eq!(t, rt);
     }
 
     #[test]

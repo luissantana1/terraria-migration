@@ -363,6 +363,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Mouse Over");
     // `Main.npcChatRelease`: false after an NPC click until the right button is released.
     let mut npc_chat_release = true;
+    // The buff type under the mouse this frame (147 is the banner buff: `Main.bannerMouseOver`), -1 for none.
+    let mut buff_hover_type: i32 = -1;
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -1070,6 +1072,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         mouse_hover = None;
         hover_item = None;
         hover_notes = None;
+        buff_hover_type = -1;
         if !hud_screen.mouse_right {
             npc_chat_release = true;
         }
@@ -1080,6 +1083,16 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let bl = l.bar_labels();
                         if let Err(e) = trs_client::hud::draw_resource_bars(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, &bl, snap, &hud_screen) {
                             eprintln!("[client] resource bars: {e:?}");
+                        }
+                        // The buff icon under the mouse (`DrawInterface_Resources_Buffs`): `MouseTextHackZoom(name, tooltip, noOverride: true)`.
+                        if let (Some(slot), Some((p, _)), Some(loc)) = (hud.buff_hover, trs_client::hud_inputs::local_player(&snap.players, &snap.entities), loader.as_ref().and_then(|l| l.localization.as_ref())) {
+                            let bt = p.buff_type.0;
+                            let ty = bt.get(slot).copied().unwrap_or(0) as i32;
+                            let expert = snap.world.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_EXPERT != 0;
+                            if let Some((name, tip, rare)) = trs_client::hud::buff_hover_text(loc, ty, expert) {
+                                mouse_text.state.cache.set(Some(&name), Some(&tip), rare, 0, trs_ui::mouse_text::Hacked::NONE, true);
+                                buff_hover_type = ty;
+                            }
                         }
                     }
                     true
@@ -1423,6 +1436,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                             mouse_hover = Some(hv);
                                             hover_item = trs_client::inventory_layer::grid_hover_slot(mouse, gate.ignore_mouse_interface).and_then(|slot| t.inventory.get(slot)).map(|s| s.item);
                                         }
+                                        // The equipment page's slots (contexts 8-12, 16-20, 33): the name of the item, or the empty slot's name.
+                                        if let (Some((ctx, slot, rec)), Some(inter)) = (out.equip_hover, craft_inter.as_ref()) {
+                                            if let Some(hv) = trs_client::inventory_layer::equip_slot_hover(ctx, slot, &rec, &base, inter) {
+                                                mouse_hover = Some(hv);
+                                                hover_item = (rec.type_ > 0 && rec.stack > 0).then_some(rec);
+                                            }
+                                        }
                                         // The open chest or bank (contexts 3, 4, 32) and the shop (15): the hovered slot's row (the container section).
                                         let container_slot = out.chest.as_ref().and_then(|c| c.hovered_slot).and_then(|slot| trs_ui::inworld::container_slot_context(gate.chest).map(|ctx| (ctx, slot)));
                                         let shop_slot = out.shop.as_ref().and_then(|s| s.hovered_slot).map(|slot| (15, slot));
@@ -1433,6 +1453,16 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                                     hover_item = Some(row.rec);
                                                 }
                                             }
+                                        }
+                                    }
+                                    // The crafting surfaces' hover item (`HandleCraftSlot`, `HoverOverCraftingItemButton`, the pips): the recipe's create item.
+                                    if let (Some(book), Some(loc)) = (craft_book.as_ref(), loader.as_ref().and_then(|l| l.localization.as_ref())) {
+                                        if let Some(rec) = trs_client::item_tooltip_client::recipe_hover_record(book, out.crafting.as_ref(), out.pip_hover) {
+                                            let (expert, rare) = (rec.expert, rec.rare);
+                                            let stack = rec.stack;
+                                            let name = trs_ui::item_lines::LineText::hover_name(&trs_client::item_tooltip_client::LocText { loc }, &rec, stack);
+                                            mouse_hover = Some((name, if expert != 0 { -12 } else { rare }));
+                                            hover_item = Some(rec);
                                         }
                                     }
                                     trs_client::inventory_layer::route_outputs(&out, &gate, &sec.rows, &mut inv_route, &trs_client::route_live::RouteFrame::default());
@@ -1932,12 +1962,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         }
                         _ => None,
                     };
+                    // The buff tooltip's banner part (`bannerMouseOver` with the 147 banner buff): the banner names are owed (the banner
+                    // block's NPC names are not read here), so the list is empty and only the ellipsis is known.
+                    let ellipsis = tip_loc.and_then(|loc| loc.manager.get_text_value("UI.Ellipsis").ok()).unwrap_or_default();
+                    let no_names: Vec<String> = Vec::new();
+                    let buff_in = trs_ui::buff_tooltip::BuffIn { banner_mouse_over: buff_hover_type == 147, names: &no_names, ellipsis: &ellipsis };
                     let extras = match (&tip_parts, &line_text, &hover_rec) {
                         (Some((env, shop, shop_text)), Some(text), Some(rec)) => trs_ui::mouse_text::BoxExtras {
                             hover_item: Some(trs_ui::mouse_text::HoverItemIn { item: rec, line_env: env, text, shop, shop_text, opaque_box: options.settings().opaque_box_behind_tooltips, crafting_visible: false }),
-                            buff: None,
+                            buff: Some(buff_in),
                         },
-                        _ => trs_ui::mouse_text::BoxExtras::default(),
+                        _ => trs_ui::mouse_text::BoxExtras { hover_item: None, buff: Some(buff_in) },
                     };
                     match mouse_text.draw_pending(&mut ui_batch, ui_bridge.assets(), &fonts, &facts, &cursor_env, &hud.cursor, &input, hud_screen.ui_scale, &extras) {
                         Ok(_) => {}
