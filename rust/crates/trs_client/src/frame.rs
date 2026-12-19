@@ -192,6 +192,11 @@ impl<S: TickSource> SimLink<S> {
         self.latest.as_ref().and_then(|f| f.progress.as_ref())
     }
 
+    /// Plan 72, 10a.11 follow-up items 5 and 6: the hover facts (kind 0x92) of the latest tick.
+    pub fn hover(&self) -> Option<&crate::hover_facts::HostHoverFacts> {
+        self.latest.as_ref().and_then(|f| f.hover.as_ref())
+    }
+
     /// Plan 72, 10a.10: the scene extras (kind 0x8F) of the latest tick.
     pub fn extras(&self) -> Option<&crate::scene_extras::HostExtras> {
         self.latest.as_ref().and_then(|f| f.extras.as_ref())
@@ -285,7 +290,7 @@ mod tests {
                 self.rects.push(rect);
                 TileBlock { rect, world_w: 100, world_h: 50, records: vec![Default::default(); rect.tiles()], delta: None }
             });
-            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None }, block))
+            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None, hover: None }, block))
         }
     }
 

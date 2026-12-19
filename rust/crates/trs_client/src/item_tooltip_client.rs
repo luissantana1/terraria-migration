@@ -4,13 +4,10 @@
 //! UI section (plan 70 8e1d, v55), and the shop inputs.
 //!
 //! Gaps (named, not guessed):
-//! - the shop price: `GetItemExpectedPrice`'s town-NPC happiness modifier is not in the snapshot; the base `value` is used for the
-//!   buy and the sell price (a shop with a discount or a markup shows the unmodified price);
+//! - the shop price takes the happiness modifier and the discount (`shop_in_priced`); a custom currency keeps the base value;
 //! - `shopSellbackHelper.GetAmount` (0: not in the snapshot);
-//! - the journey sacrifice lines (`Sacrifice::NotPorted`: the research counts come from the creative feed, the tooltip is skipped
-//!   with a named stop for a journey character);
-//! - the armour set bonus text (`armor_set_text`) and `tooltipPrefixComparisonItem` (`prefix_base`) are not fed: an item that
-//!   needs either one stops the tooltip with the port stop `trs_ui` names (the plain name box is not drawn instead).
+//! - the journey sacrifice lines and the armour set text are fed from the creative feed and the hover facts frame by the caller;
+//!   `tooltipPrefixComparisonItem` (`prefix_base`) is not fed: an item that needs it stops the tooltip with the port stop `trs_ui` names.
 
 use terraria_rs::item_record::ItemRecord;
 use terraria_rs::sim::snapshot::{Snapshot, UI_LOCAL_MAGIC_QUIVER, UI_LOCAL_SPACE_GUN, UI_WORLD_DOWNED_PLANT_BOSS, UI_WORLD_TENTH_ANNIVERSARY, SNAP_EVENT_DD2_DOWNED_ANY, SNAP_EVENT_EXPERT, SNAP_EVENT_GET_GOOD_WORLD, SNAP_EVENT_MECH_QUEEN_UP};
@@ -131,7 +128,48 @@ pub fn line_env(snap: &Snapshot, item: &ItemRecord, held_crit: i32, held_type: i
 
 /// The shop inputs of a hovered item (see the gaps: the price is the base value).
 pub fn shop_in(item: &ItemRecord, npc_shop: i32) -> ShopIn {
-    let value = item.value as i64;
+    shop_in_priced(item, npc_shop, 1.0, false)
+}
+
+/// `Player.GetItemExpectedPrice` (Player.cs 36750-36790) for an ordinary currency: `discountAvailable` takes a fifth off a buy-once-less
+/// item (and the sell price of a shop item follows), then `currentShoppingSettings.PriceAdjustment` (the town NPCs' happiness) divides
+/// or multiplies. A custom currency (`shopSpecialCurrency != -1`) keeps the base value (`CustomCurrencyManager.GetPrices` is not here).
+pub fn expected_price(item: &ItemRecord, adjust: f32, discount: bool) -> (i64, i64) {
+    let store = item.value as i64;
+    if item.shop_special_currency != -1 {
+        return (store, store);
+    }
+    let buy_once = item.buy_once != 0;
+    let (mut selling, mut buying) = (store, store);
+    if discount {
+        if !buy_once {
+            buying = ((buying as f32) * 0.8) as i64;
+        }
+        if item.is_a_shop_item != 0 {
+            selling = buying;
+        }
+    }
+    // Math.Round: banker's rounding of a float (ties to even), the same as `round_ties_even`.
+    let round = |v: f32| v.round_ties_even() as i64;
+    if buy_once {
+        buying = round(buying as f32 / adjust);
+        selling = round(selling as f32 / adjust);
+    } else {
+        buying = round(buying as f32 * adjust);
+        selling = round(selling as f32 / adjust);
+    }
+    if buy_once {
+        buying /= 5;
+        if store != 0 && buying < 1 {
+            buying = 1;
+        }
+    }
+    (selling, buying)
+}
+
+/// [`shop_in`] with the shopping settings: the happiness price adjustment and the discount of the hair feed's facts.
+pub fn shop_in_priced(item: &ItemRecord, npc_shop: i32, adjust: f32, discount: bool) -> ShopIn {
+    let (sell, buy) = expected_price(item, adjust, discount);
     ShopIn {
         npc_shop,
         value: item.value,
@@ -142,8 +180,8 @@ pub fn shop_in(item: &ItemRecord, npc_shop: i32) -> ShopIn {
         special_currency: item.shop_special_currency,
         stack: item.stack,
         estimate_stack: item.stack as i64,
-        sell_price: value,
-        buy_price: value,
+        sell_price: sell,
+        buy_price: buy,
         sellback_amount: 0,
     }
 }
@@ -279,6 +317,23 @@ mod tests {
         let r = recipe_hover_record(&book, None, Some((0, None))).expect("the pip list");
         let t = r.type_;
         assert_eq!(t, rt);
+    }
+
+    #[test]
+    fn the_expected_price_follows_the_happiness_adjustment_and_the_discount() {
+        let mut it = terraria_rs::item_record::ItemRecord::new_item();
+        it.value = 1000;
+        it.shop_special_currency = -1;
+        assert_eq!(expected_price(&it, 1.0, false), (1000, 1000));
+        // Happy town NPC (0.9): buy 900, sell 1000 / 0.9 = 1111.
+        assert_eq!(expected_price(&it, 0.9, false), (1111, 900));
+        // Discount: buy 800; a shop item sells at the discounted price.
+        assert_eq!(expected_price(&it, 1.0, true).1, 800);
+        it.is_a_shop_item = 1;
+        assert_eq!(expected_price(&it, 1.0, true), (800, 800));
+        it.buy_once = 1;
+        it.is_a_shop_item = 0;
+        assert_eq!(expected_price(&it, 1.0, false).1, 200);
     }
 
     #[test]

@@ -662,9 +662,9 @@ pub fn melee_buff(t: i32) -> bool {
 }
 
 /// The hover of a buff icon (`DrawInterface_Resources_Buffs`, Main.cs 44098-44140): the name, the tooltip (`GetBuffTooltip`) and the
-/// rarity. `expert` is `Main.expertMode`. Gaps: the mana sickness (94) and mana burn (396) percent suffixes read `manaSickReduction`
-/// and `manaHeat`, which the snapshot does not carry: the text is the description without the number.
-pub fn buff_hover_text(loc: &trs_lang::data::Localization, buff_type: i32, expert: bool) -> Option<(String, String, i32)> {
+/// rarity. `expert` is `Main.expertMode`. `mana` is (`manaSickReduction`, `manaHeat`) from the hover facts frame (0x92), for the
+/// percent suffixes of mana sickness (94) and mana burn (396).
+pub fn buff_hover_text(loc: &trs_lang::data::Localization, buff_type: i32, expert: bool, mana: (f32, f32)) -> Option<(String, String, i32)> {
     if buff_type <= 0 {
         return None;
     }
@@ -675,10 +675,16 @@ pub fn buff_hover_text(loc: &trs_lang::data::Localization, buff_type: i32, exper
         (207, true) => Some("BuffDescription.WellFed3_Expert"),
         _ => None,
     };
-    let tip = match key {
+    let mut tip = match key {
         Some(k) => loc.manager.get_text_value(k).unwrap_or_default(),
         None => loc.lang.buff_description(&loc.manager, buff_type).ok()?,
     };
+    // `Main.GetBuffTooltip` (Main.cs 44395-44411): the percent suffixes of mana sickness and mana burn.
+    match buff_type {
+        94 => tip = format!("{tip}{}%", (mana.0 * 100.0) as i32 + 1),
+        396 => tip = format!("{tip}{}%", ((mana.1 * 100.0).ceil() as i32) - 100),
+        _ => {}
+    }
     Some((name, tip, if melee_buff(buff_type) { -10 } else { 0 }))
 }
 
@@ -696,17 +702,28 @@ mod buff_hover_tests {
         }
     }
 
+    /// Real English (skipped without the install): the mana sickness and mana burn suffixes (Main.cs 44401 and 44407).
+    #[test]
+    fn the_mana_suffixes_come_from_the_hover_facts() {
+        let Some(dir) = trs_assets::root::data_dir().map(|d| d.join("lang").join("en-US")) else { return };
+        let Ok(loc) = trs_lang::data::load_english(&dir) else { return };
+        let (_, a, _) = buff_hover_text(&loc, 94, false, (0.24, 1.0)).unwrap();
+        assert!(a.ends_with("25%"), "{a}");
+        let (_, b, _) = buff_hover_text(&loc, 396, false, (0.0, 1.25)).unwrap();
+        assert!(b.ends_with("25%"), "{b}");
+    }
+
     /// Real English (skipped without the install): buff 26 is Well Fed, whose expert tooltip is the `WellFed_Expert` text.
     #[test]
     fn well_fed_reads_the_expert_text_only_in_expert() {
         let Some(dir) = trs_assets::root::data_dir().map(|d| d.join("lang").join("en-US")) else { return };
         let Ok(loc) = trs_lang::data::load_english(&dir) else { return };
-        let (name, plain, rare) = buff_hover_text(&loc, 26, false).unwrap();
-        let (_, expert, _) = buff_hover_text(&loc, 26, true).unwrap();
+        let (name, plain, rare) = buff_hover_text(&loc, 26, false, (0.0, 1.0)).unwrap();
+        let (_, expert, _) = buff_hover_text(&loc, 26, true, (0.0, 1.0)).unwrap();
         assert_eq!(name, "Well Fed");
         assert_eq!(rare, 0);
         assert_ne!(plain, expert);
         assert_eq!(expert, loc.manager.get_text_value("BuffDescription.WellFed_Expert").unwrap());
-        assert!(buff_hover_text(&loc, 0, false).is_none());
+        assert!(buff_hover_text(&loc, 0, false, (0.0, 1.0)).is_none());
     }
 }

@@ -264,6 +264,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.9e: the creative powers page (`Main.CreativeMenu`). The toggle is the edge of the creative bit the input harness
     // sends (`IN_CREATIVE_MENU`, set by `ToggleCreativeMenu`'s trigger); the edge is taken once per frame, in the frame loop below.
     let mut creative = trs_client::creative_client::CreativeClient::default();
+    let mut hover_state = trs_client::hover_facts::HoverState::default();
     let (mut creative_bit_prev, mut creative_toggle_pending) = (false, false);
     // Plan 72, 10a.9 follow-up item 1: the client-kept `Main.playerInventory` (the bestiary button and the inventory gate read it).
     let mut inventory = trs_client::inventory_toggle::InventoryToggle::default();
@@ -867,6 +868,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let hud_pin = hud_input.snapshot();
         let (hud_left, hud_right, hud_left_release, hud_right_release) = hud.buttons(hud_pin.mouse.buttons[0], hud_pin.mouse.buttons[1]);
         prev_hud_left = hud_left;
+        if let Some(h) = sim.as_ref().and_then(|s| s.hover()) {
+            hover_state.apply(h);
+        }
         let link_tick = if linked { sim.as_ref().and_then(|s| s.latest_tick()) } else { None };
         hud.tick(link_tick);
         mouse_text.tick();
@@ -1131,7 +1135,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let bt = p.buff_type.0;
                             let ty = bt.get(slot).copied().unwrap_or(0) as i32;
                             let expert = snap.world.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_EXPERT != 0;
-                            if let Some((name, tip, rare)) = trs_client::hud::buff_hover_text(loc, ty, expert) {
+                            if let Some((name, tip, rare)) = trs_client::hud::buff_hover_text(loc, ty, expert, (hover_state.mana_sick_reduction, hover_state.mana_heat.max(0.0))) {
                                 mouse_text.state.cache.set(Some(&name), Some(&tip), rare, 0, trs_ui::mouse_text::Hacked::NONE, true);
                                 buff_hover_type = ty;
                             }
@@ -1879,7 +1883,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             };
                             let drops = trs_client::hover_client::world_drops(snap, &size_of);
                             let others = trs_client::hover_client::other_players(snap);
-                            let rows = trs_client::hover_client::npc_rows(snap);
+                            let rows = trs_client::hover_client::npc_rows(snap, &hover_state);
                             let text = trs_client::item_tooltip_client::LocText { loc };
                             let pvp = loc.manager.get_text_value("Game.PvPFlag").unwrap_or_default();
                             let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
@@ -2004,7 +2008,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let diff = snap.ui.players.first().map_or(0, |s| s.difficulty);
                             let mut env = trs_client::item_tooltip_client::line_env(snap, &rec, held.map_or(0, |h| h.crit), held.map_or(0, |h| h.type_), p.stealth, npc_shop, trs_ui::item_lines::Loadout::Outside, diff);
                             env.bestiary_notes = hover_notes.clone();
-                            Some((env, trs_client::item_tooltip_client::shop_in(&rec, npc_shop), trs_client::item_tooltip_client::shop_text(loc)))
+                            // Item 6 (hover facts frame): the armour set text of a set piece, and the Journey sacrifice counts.
+                            env.armor_set_text = hover_state.sets.get(&{ rec.type_ }).map(|s| {
+                                if { rec.worn_armor } == 0 { trs_ui::item_lines_part3::SetBonusText { text: s.single.clone(), complete: false } } else { trs_ui::item_lines_part3::SetBonusText { text: s.worn.clone(), complete: s.complete } }
+                            });
+                            if diff == 3 {
+                                env.sacrifice = match creative.research().iter().find(|r| r.item as i32 == rec.type_) {
+                                    Some(r) => trs_ui::item_lines_part3::Sacrifice::Numbers(trs_ui::item_lines_part3::SacrificeIn { have: r.have, needed_total: r.needed, teammate_unlock: None }),
+                                    None => trs_ui::item_lines_part3::Sacrifice::NotASacrifice,
+                                };
+                            }
+                            let (price_adjust, discount) = sim.as_ref().and_then(|s| s.hair()).map_or((1.0, false), |h| (h.price_adjust, h.discount_available));
+                            Some((env, trs_client::item_tooltip_client::shop_in_priced(&rec, npc_shop, price_adjust, discount), trs_client::item_tooltip_client::shop_text(loc)))
                         }
                         _ => None,
                     };

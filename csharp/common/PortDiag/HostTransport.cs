@@ -306,6 +306,9 @@ internal static class HostTransport
 			// Plan 72, 10a.10 (scene extras, no bump): the held item, the torch and detector flags and the named chests, every tick.
 			byte[] extras = ExtrasFeed.Build();
 			_stream.Write(extras, 0, extras.Length);
+			// Plan 72, 10a.11 follow-up items 5 and 6 (no bump): the hover facts (kind 0x92), every tick.
+			byte[] hoverFacts = HoverFeed.Build();
+			_stream.Write(hoverFacts, 0, hoverFacts.Length);
 			// Plan 72, 10a.8b/c (menu lists, no bump): the saved characters and worlds, every tick (read once, see MenuListFeed).
 			byte[] menuLists = MenuListFeed.Build();
 			_stream.Write(menuLists, 0, menuLists.Length);

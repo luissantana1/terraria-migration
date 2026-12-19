@@ -38,6 +38,16 @@ internal static class LinkedLocal
 			Main.player[SyntheticPlayer.Slot].fallStart = (int)(Main.player[SyntheticPlayer.Slot].position.Y / 16f);
 			Console.WriteLine("[HOST] linked local player: slot " + SyntheticPlayer.Slot + " active " + Main.player[SyntheticPlayer.Slot].active + " (netMode " + Main.netMode + ")");
 			GiveStartingKit(Main.player[SyntheticPlayer.Slot]);
+			// The headless host never builds Main.GameViewMatrix (no graphics device); ItemCheck_PlayInstruments reads
+			// Main.Camera.SmallerScaledAxis every ItemCheck and threw a NullReferenceException each tick (the whole item use of the linked
+			// player fell back to managed and threw again). A matrix over a fixed 1920 x 1080 viewport gives it the camera size (the value
+			// only scales the instruments' musicDist). Linked scope only.
+			if (Main.GameViewMatrix == null)
+			{
+				Main.GameViewMatrix = new Terraria.Graphics.SpriteViewMatrix(null);
+				if (Main.screenWidth <= 0 || Main.screenHeight <= 0) { Main.screenWidth = 1920; Main.screenHeight = 1080; }
+				Main.GameViewMatrix.SetViewportOverride(new Microsoft.Xna.Framework.Graphics.Viewport(0, 0, 1920, 1080));
+			}
 			long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
 			EnableAchievements();
 			long t2 = System.Diagnostics.Stopwatch.GetTimestamp();

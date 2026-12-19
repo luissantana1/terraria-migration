@@ -25,6 +25,9 @@ fn main() {
     };
     println!("spawn + connect: {:.0} ms", t0.elapsed().as_secs_f64() * 1e3);
     let input = PlayerLocalInput::default();
+    // Plan 72, 10a.11 item 2: `TRS_PROBE_CMDS=1` sends the slot commands (kinds 2 and 5 to 12) at ticks 40, 42, ... one per tick, so
+    // the host's `[LINKED] slot command kind N -> ran|declined` lines (LINKED_APPLY_LOG=1) and the favourite flag show the call-throughs.
+    let cmds = std::env::var("TRS_PROBE_CMDS").is_ok_and(|v| v == "1");
     let mut stand_in: BTreeMap<i32, u32> = BTreeMap::new();
     // Plan 72, 10a.11 follow-up 7d: `TRS_PROBE_DELTA=0|1` asks every tick for the tiles of a 1080p view (about 120 x 68 tiles, chunk aligned
     // and grown by the margin) centred on the player: full requests (0) or delta requests (1, the default); the totals are printed.
@@ -42,6 +45,25 @@ fn main() {
             }
             None => TileRect { x: 0, y: 0, w: 1, h: 1 },
         };
+        let mut input = input;
+        if cmds && k >= 40 && k % 2 == 0 && k < 40 + 2 * 11 {
+            let kinds = [2u16, 2, 5, 6, 7, 8, 9, 10, 11, 12, 9];
+            let kind = kinds[((k - 40) / 2) as usize];
+            let ints = match kind {
+                2 => [0, 0, 1 | 2 | 8],
+                5 => [0, 1, 6 | ((1 | 2) << 8)],
+                6 => [0, 1, 1 | 2 | 32],
+                7 => [0, 0, 1 | 2 | 4 | 8],
+                8 => [4, 0, 0],
+                10 => [0, 0, 0],
+                11 => [0, 0, 0],
+                12 => [100, 0, 0b11],
+                _ => [0, 0, 0],
+            };
+            input.commands[0] = terraria_rs::player::PlayerLocalCommand { kind, reserved: 0, ints };
+            input.command_count = 1;
+            println!("tick {k}: sent kind {kind} {ints:?}");
+        }
         let (frame, block) = match link.step_with(&input, Some(rect)) {
             Ok(f) => f,
             Err(e) => {
@@ -68,7 +90,16 @@ fn main() {
             }
             _ => {}
         }
+        if cmds && k >= 39 && k <= 64 {
+            let fav: Vec<u8> = snap.items.iter().take(4).map(|r| r.rec.favorited).collect();
+            let ty: Vec<i32> = snap.items.iter().take(4).map(|r| i32::from(r.rec.type_)).collect();
+            println!("tick {k}: slots 0-3 types {ty:?} favorited {fav:?}");
+        }
         if k == 30 {
+            match frame.hover.as_ref() {
+                Some(h) => println!("hover facts: mana sick {} heat {} npcs {} sets {:?}", h.mana_sick_reduction, h.mana_heat, h.npcs.len(), h.sets.as_ref().map(|m| m.len())),
+                None => println!("hover facts: none"),
+            }
             let owner = snap.item_owner;
             let hot: Vec<i32> = snap.items.iter().take(10).map(|r| i32::from(r.rec.type_)).collect();
             println!("item owner {owner}, hotbar item types {hot:?}");

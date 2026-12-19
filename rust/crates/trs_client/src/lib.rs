@@ -5,6 +5,7 @@ pub mod alt_click;
 pub mod popup_flash;
 pub mod audio;
 pub mod audio_scene;
+pub mod hover_facts;
 pub mod scene_extras;
 pub mod audio_adapt;
 pub mod click_router;

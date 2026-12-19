@@ -45,6 +45,12 @@ pub fn world_region(position: [f32; 2], size: [i32; 2], range: [i32; 2]) -> [i32
 
 /// One NPC slot of the stage, from its snapshot row (`None`: an empty slot).
 pub fn npc_row(index: usize, e: Option<&EntitySnap>, damage_and_flags: bool) -> NpcRowIn {
+    npc_row_facts(index, e, damage_and_flags, None)
+}
+
+/// [`npc_row`] with the host's facts of the slot (hover facts frame 0x92): its `townNPC` and `catchItem` replace the type table, and
+/// `catchItem > 0` joins `AppearsFriendlyToHunterPotion`.
+pub fn npc_row_facts(index: usize, e: Option<&EntitySnap>, damage_and_flags: bool, fact: Option<crate::hover_facts::NpcFact>) -> NpcRowIn {
     let Some(e) = e else {
         return NpcRowIn { index: index as i32, real_life: -1, ..Default::default() };
     };
@@ -63,8 +69,8 @@ pub fn npc_row(index: usize, e: Option<&EntitySnap>, damage_and_flags: bool) -> 
         ai: e.ai,
         ai_style: e.ai_style,
         shimmer_transparency: e.shimmer_transparency,
-        hunter_friendly: friendly || (damage_and_flags && e.npc_damage == 0 && e.life_max == 5),
-        town_npc: town_npc(e.type_),
+        hunter_friendly: friendly || fact.is_some_and(|f| f.catch_item > 0) || (damage_and_flags && e.npc_damage == 0 && e.life_max == 5),
+        town_npc: fact.map_or_else(|| town_npc(e.type_), |f| f.town_npc),
         real_life: e.real_life,
         life: e.life,
         life_max: e.life_max,
@@ -74,14 +80,14 @@ pub fn npc_row(index: usize, e: Option<&EntitySnap>, damage_and_flags: bool) -> 
 }
 
 /// All 200 NPC slots in order (an empty slot is inactive), the `npcs` of `NpcHoverIn`.
-pub fn npc_rows(snap: &Snapshot) -> Vec<NpcRowIn> {
+pub fn npc_rows(snap: &Snapshot, facts: &crate::hover_facts::HoverState) -> Vec<NpcRowIn> {
     let mut by_slot: Vec<Option<&EntitySnap>> = vec![None; NPC_SLOTS];
     for e in snap.entities.iter().filter(|e| e.kind == SNAP_NPC) {
         if let Some(s) = by_slot.get_mut(e.index.max(0) as usize) {
             *s = Some(e);
         }
     }
-    by_slot.iter().enumerate().map(|(i, e)| npc_row(i, *e, true)).collect()
+    by_slot.iter().enumerate().map(|(i, e)| npc_row_facts(i, *e, true, facts.npcs.get(i).copied().flatten())).collect()
 }
 
 /// The dropped items under consideration, in slot order. `size_of(type)` is the item texture's size (0 for none loaded).
@@ -168,7 +174,7 @@ mod tests {
         e.width = 18;
         e.height = 40;
         snap.entities.push(e);
-        let rows = npc_rows(&snap);
+        let rows = npc_rows(&snap, &crate::hover_facts::HoverState::default());
         assert_eq!(rows.len(), NPC_SLOTS);
         assert!(rows[3].active && rows[3].town_npc && rows[3].type_ == 22);
         assert!(!rows[2].active);
