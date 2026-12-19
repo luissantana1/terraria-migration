@@ -35,6 +35,8 @@ pub mod bestiary_client;
 pub mod emote_client;
 pub mod escape_rule;
 pub mod progress_feed;
+pub mod seed_options;
+pub mod seed_options_gen;
 pub mod menu_lists;
 pub mod craft_inputs;
 pub mod crafting_frame;
