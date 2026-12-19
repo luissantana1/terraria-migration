@@ -263,8 +263,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // (`IngameFancyUI.OpenAchievements`), and the fullscreen toggle the window asks for (applied after the layer chain).
     let mut options = trs_client::options_client::OptionsClient::default();
     let mut achievements = trs_client::achievements_client::AchievementsClient::default();
-    // Plan 72, 10a.9 item 4: the Controls screen (memory-only profile; the config writer is 10a.12).
-    let mut controls = trs_client::controls_client::ControlsClient::new();
     // Plan 72, 10a.9 decision 2: the achievement list and completion bits, kept from the progress feed (kind 0x8D).
     let mut ach_feed = trs_client::achievements_client::AchievementFeed::default();
     let mut options_fullscreen = false;
@@ -377,10 +375,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 // Plan 72, 10a.9 item 4: a rebind waits for the next key, and that key goes to the capture before any other arm (Escape
                 // cancels inside `capture_key`, so the Escape arm below does not run for the press that ends a capture).
-                Event::Key { keycode, pressed: true, repeat: false, .. } if controls.listening.is_some() => {
-                    controls.capture_key(keycode);
-                }
-                Event::Key { keycode, pressed: true, repeat: false, .. } if menu_on && menu.controls.listening.is_some() => {
+                // Plan 72, 10a.9 follow-up item 2: one Controls screen for the title and the in-game options, as vanilla's one
+                // `Main.ManageControlsMenu` object (`menu.controls`, the menu's field).
+                Event::Key { keycode, pressed: true, repeat: false, .. } if menu.controls.listening.is_some() => {
                     menu.controls.capture_key(keycode);
                 }
                 // Escape (USB HID 41) is vanilla's Inventory key on the keyboard. Plan 72, 10a.9 decision 4: its press runs
@@ -1117,7 +1114,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     }
                                     if w.outcome.open_keybinds {
                                         let t = trs_client::controls_client::texts(&|i| options.menu_text(i), &lookup);
-                                        controls.open(ui_bridge.assets(), [hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, t);
+                                        menu.controls.open(ui_bridge.assets(), [hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, t);
                                     }
                                     if w.outcome.open_achievements {
                                         let texts = trs_client::achievements_client::texts(&lookup);
@@ -1136,10 +1133,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         }
                     }
                     // The Controls screen (10a.9 item 4) is drawn after the window and stops the chain like the window does.
-                    if controls.is_open() {
+                    if menu.controls.is_open() {
                         let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
-                        controls.update_at(mouse, hud_screen.mouse_left, false);
-                        if let Err(e) = controls.draw(mouse, hud_screen.mouse_left, &mut ui_batch) {
+                        menu.controls.update_at(mouse, hud_screen.mouse_left, false);
+                        if let Err(e) = menu.controls.draw(mouse, hud_screen.mouse_left, &mut ui_batch) {
                             eprintln!("[client] controls: {e:?}");
                         }
                         return false;

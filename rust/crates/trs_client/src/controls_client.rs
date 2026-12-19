@@ -251,6 +251,21 @@ mod tests {
         c.values().bindings.keys(mode, bind).to_vec()
     }
 
+    /// Plan 72, 10a.9 follow-up item 2: vanilla has one `Main.ManageControlsMenu` object for the title and the in-game options,
+    /// so a bind set on one opening is the profile of the next, whichever screen opens it. The client keeps one instance
+    /// (`MenuClient::controls`), and this test pins the state that is kept across close and reopen.
+    #[test]
+    fn one_instance_keeps_the_profile_and_the_capture_across_openings() {
+        // The screen itself needs the UI textures (`open` builds it); the profile is what carries between openings, so the
+        // test reads it through `values()` after a close, the way the next opening builds its screen.
+        let mut c = ControlsClient::new();
+        c.listening = Some(("Jump".to_string(), InputMode::Keyboard));
+        assert!(c.capture_key(113), "the q key (SDL 113) is taken by the capture");
+        assert!(c.listening.is_none(), "the capture ends with the key");
+        c.close();
+        assert_eq!(keys(&c, InputMode::Keyboard, "Jump"), vec!["Q".to_string()], "the next opening shows the kept bind");
+    }
+
     /// The default profile is vanilla's default preset: the hotbar's first slot is the `1` key on the keyboard.
     #[test]
     fn the_default_profile_is_the_vanilla_preset() {
