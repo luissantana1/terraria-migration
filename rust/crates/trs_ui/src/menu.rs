@@ -804,6 +804,19 @@ pub struct MenuSettings {
     pub auto_reuse_all_items: bool,
     /// `Main.SettingsEnabled_OpaqueBoxBehindTooltips` (in-game options, interface category).
     pub opaque_box_behind_tooltips: bool,
+    /// Plan 72, 10a.9 decision 6 (2026-12-19): the cursor colour and border (`Main.mouseColor`, `Main.MouseBorderColor`; pages 25
+    /// and 252). Vanilla starts are (255, 50, 95) and (64, 64, 64, 64); the client sets them (the zero default is not vanilla).
+    pub mouse_colour: Rgba,
+    pub mouse_border_colour: Rgba,
+    /// The smart cursor page (1125, decision 6): `Player.SmartCursorSettings.SmartBlocksEnabled` (row 4),
+    /// `SmartAxeAfterPickaxe` (row 3) and the row 2 toggle, whose vanilla field is `SmartCursorHoldCanReleaseMidUse` (the row's
+    /// sense against Main.cs 4245 is owed; the value is kept as the row writes it).
+    pub smart_cursor_toggle_mode: bool,
+    pub smart_axe_after_pickaxe: bool,
+    pub smart_blocks_enabled: bool,
+    /// The background scroll page (28, decision 6): `Main.bgScroll` (int) and `Main.caveParallax` (float, start 0.88).
+    pub bg_scroll: i32,
+    pub cave_parallax: f32,
 }
 
 /// One world of the host's world list (`WorldList[i]`: the name and `GameMode`, 0 normal, 1 expert, 2 master).

@@ -70,7 +70,6 @@ pub struct OptionsFrame<'a> {
 }
 
 /// The client-kept state of the options window and the settings button.
-#[derive(Default)]
 pub struct OptionsClient {
     /// `Main.ingameOptionsWindow`.
     window_open: bool,
@@ -89,6 +88,39 @@ pub struct OptionsClient {
     fx: Vec<FxSound>,
     /// The writes and hooks that are not done here, by name (deduplicated).
     unapplied: Vec<String>,
+}
+
+impl Default for OptionsClient {
+    /// The vanilla start values (Main.cs statics): the volumes 1 (`musicVolume`, `soundVolume`, `ambientVolume`, 1423-1436), the
+    /// zoom and UI scale 1 (`GameZoomTarget` 256), the cursor colours (`mouseColor` 68135, `MouseBorderColor` 276), `caveParallax`
+    /// 0.88 (1190) and `bgScroll` 0 (2513). Config values are 10a.12's (no file is read here).
+    fn default() -> Self {
+        let settings = MenuSettings {
+            music_volume: 1.0,
+            sound_volume: 1.0,
+            ambient_volume: 1.0,
+            game_zoom_target: 1.0,
+            game_view_zoom: 1.0,
+            ui_scale_wanted: 1.0,
+            ui_scale: 1.0,
+            map_scale: 1.0,
+            mouse_colour: [255, 50, 95, 255],
+            mouse_border_colour: [64, 64, 64, 64],
+            cave_parallax: 0.88,
+            ..MenuSettings::default()
+        };
+        Self {
+            window_open: false,
+            state: IngameOptionsState::default(),
+            settings,
+            button: SettingsState::default(),
+            pushed_to_side: false,
+            menu_table: Vec::new(),
+            inter_table: Vec::new(),
+            fx: Vec::new(),
+            unapplied: Vec::new(),
+        }
+    }
 }
 
 /// The call environment of the panel: the tables and the fonts (the vanilla `Lang`, `Language` and `FontAssets` calls).
@@ -178,14 +210,14 @@ pub fn apply_option(s: &mut MenuSettings, o: &MenuOption) -> bool {
         MenuOption::AutoReuseAllItems(v) => s.auto_reuse_all_items = v,
         MenuOption::BossLifeText(v) => s.boss_life_text = v,
         MenuOption::OpaqueBoxBehindTooltips(v) => s.opaque_box_behind_tooltips = v,
-        MenuOption::HidePassword(_)
-        | MenuOption::MouseColour(_)
-        | MenuOption::MouseBorderColour(_)
-        | MenuOption::SmartCursorToggleMode(_)
-        | MenuOption::SmartAxeAfterPickaxe(_)
-        | MenuOption::SmartBlocksEnabled(_)
-        | MenuOption::BgScroll(_)
-        | MenuOption::CaveParallax(_) => return false,
+        MenuOption::MouseColour(v) => s.mouse_colour = v,
+        MenuOption::MouseBorderColour(v) => s.mouse_border_colour = v,
+        MenuOption::SmartCursorToggleMode(v) => s.smart_cursor_toggle_mode = v,
+        MenuOption::SmartAxeAfterPickaxe(v) => s.smart_axe_after_pickaxe = v,
+        MenuOption::SmartBlocksEnabled(v) => s.smart_blocks_enabled = v,
+        MenuOption::BgScroll(v) => s.bg_scroll = v,
+        MenuOption::CaveParallax(v) => s.cave_parallax = v,
+        MenuOption::HidePassword(_) => return false,
     }
     true
 }
@@ -520,8 +552,13 @@ mod tests {
         assert_eq!(s.wave_quality, 2);
         assert!(apply_option(&mut s, &MenuOption::UiScale(1.25)));
         assert_eq!(s.ui_scale, 1.25);
-        // No field yet: named, not written.
-        assert!(!apply_option(&mut s, &MenuOption::BgScroll(3)));
+        // Plan 72, 10a.9 decision 6: the background scroll and the cursor fields are written.
+        assert!(apply_option(&mut s, &MenuOption::BgScroll(3)));
+        assert_eq!(s.bg_scroll, 3);
+        assert!(apply_option(&mut s, &MenuOption::CaveParallax(0.5)));
+        assert_eq!(s.cave_parallax, 0.5);
+        assert!(apply_option(&mut s, &MenuOption::SmartBlocksEnabled(true)));
+        assert!(s.smart_blocks_enabled);
     }
 
     #[test]
