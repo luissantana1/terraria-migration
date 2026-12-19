@@ -1120,6 +1120,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             match trs_client::map_client::draw_full_layer(mc, &mut ui_batch, ui_bridge.assets(), &full) {
                                 Ok(out) => {
                                     map_sounds.extend(out.sounds.iter().copied());
+                                    // Plan 72, 10a.10 (mouse text producer): the full map's tile name is `MouseText(text, 0, 0)` (Main.cs
+                                    // 57232-57234), rarity 0, drawn by layer 33 this frame.
+                                    if let Some(t) = out.text.clone() {
+                                        mouse_hover = Some((t, 0));
+                                    }
                                     if let Some(rec) = trs_client::senders::pylon_from_out(&out.pylon) {
                                         inv_route.queue.push(rec);
                                     }
@@ -1637,6 +1642,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             if let Err(e) = emote.draw(mouse, hud_screen.mouse_left, pulse, &fonts, ui_bridge.assets(), &lookup, &mut ui_batch) {
                                 eprintln!("[client] emote menu: {e:?}");
                             }
+                        }
+                        // Plan 72, 10a.10 (mouse text producer): the hovered emote's text (`EmoteButton`'s hover), rarity 0, for layer 33.
+                        if let Some(t) = emote.mouse_text.clone() {
+                            mouse_hover = Some((t, 0));
                         }
                     }
                     // Plan 72, 10a.9e: the creative powers page (`CreativeMenu.Update` and `Draw`, Main.cs 17696 and 42594). The toggle
