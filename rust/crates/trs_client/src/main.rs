@@ -254,6 +254,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let menu_facts = trs_client::menu_client::MenuFacts::default();
     let mut menu_report = trs_client::menu_client::MenuDrawReport::default();
     let mut menu_draws_seen = 0u64;
+    // Plan 72, 10a.8 follow-up item 3: the OS text input runs while a menu text box is open.
+    let mut menu_text_input_on = false;
     // Plan 72, 10a.7 item 2 (popups): the static PopupText slots, replayed once per host tick and drawn every frame.
     let mut item_popups = trs_ui::item_popup::ItemPopupManager::default();
     let mut popup_tick_applied: Option<u64> = None;
@@ -738,8 +740,35 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(h) = sim.as_ref().and_then(|s| s.hair()) {
                 menu.set_hair_unlocks(h.unlocks.clone());
             }
+            // Text boxes (decision 127): this frame's committed text and key presses (edges), read before the tick's outs open one.
+            let mut typed = String::new();
+            let mut keys: Vec<u32> = Vec::new();
+            for e in &events {
+                match e {
+                    Event::Text { utf8 } => typed.push_str(utf8),
+                    Event::Key { keycode, pressed: true, repeat: false, .. } => keys.push(*keycode),
+                    _ => {}
+                }
+            }
+            menu.feed_text(&typed, &keys);
+            if menu.creation.is_some() || menu.world_creation.is_some() || menu.world_select.is_some() {
+                menu.clipboard = platform.clipboard_text();
+            }
             let frame = menu.tick(loc, ui_bridge.assets(), fonts.as_deref(), [dw as i32, dh as i32], &menu_facts, mouse, lists_now);
             menu_draws_seen += 1;
+            if let Some(t) = menu.take_clipboard_write() {
+                if let Err(e) = platform.set_clipboard_text(&t) {
+                    eprintln!("[menu] clipboard: {e:?}");
+                }
+            }
+            if menu.text_input_wanted() != menu_text_input_on {
+                menu_text_input_on = menu.text_input_wanted();
+                if menu_text_input_on {
+                    platform.start_text_input();
+                } else {
+                    platform.stop_text_input();
+                }
+            }
             if let Err(e) = menu.draw(&mut ui_batch, ui_bridge.assets(), fonts.as_deref(), &frame, &mut menu_report) {
                 eprintln!("[menu] draw: {e:?}");
             }

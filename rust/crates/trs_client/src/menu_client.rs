@@ -33,6 +33,7 @@ use trs_ui::textdraw::{self, FontId, TextFonts, TextInput};
 use trs_ui::user_interface::FrameInput;
 
 use crate::menu_lists::HostMenuLists;
+use crate::text_entry::{feed, EntryKey, EntryTarget, TextEntry, CHARACTER_NAME_MAX, SEED_BOX_NO_LIMIT, WORLD_NAME_MAX};
 
 /// The localized keys the select screens read (`Language.GetText`/`GetTextValue`, the vanilla keys of UICharacterSelect and
 /// UICharacterListItem). They are resolved once with the menu's own keys.
@@ -272,6 +273,12 @@ pub struct MenuClient {
     pub record: CreationRecord,
     /// `Hairstyles.AvailableHairstyles` from the host's hair feed (0x89), when one has arrived (see [`MenuClient::set_hair_unlocks`]).
     hair_unlocks: Option<Vec<i32>>,
+    /// The open text box (decision 127; see `text_entry`), if any.
+    pub entry: Option<TextEntry>,
+    /// The clipboard text the frame reads (`Platform.Get<IClipboard>().Value`), set by the window before a tick.
+    pub clipboard: String,
+    /// A text the menu copied this frame (`IClipboard.Value = ...`), for the window to write.
+    clipboard_write: Option<String>,
     /// `AssignRandomWorldName`'s `Language.SelectRandom` sources, from the English table (see [`MenuClient::load_random_names`]).
     random_names: RandomWorldNames,
     random_names_loaded: bool,
@@ -309,7 +316,85 @@ impl MenuClient {
             random_names_loaded: false,
             secret_enabled: Vec::new(),
             hair_unlocks: None,
+            entry: None,
+            clipboard: String::new(),
+            clipboard_write: None,
         }
+    }
+
+    /// True while a text box is open (the window starts the OS text input then).
+    pub fn text_input_wanted(&self) -> bool {
+        self.entry.is_some()
+    }
+
+    /// The text to copy to the clipboard this frame, if the menu copied one (taken: once).
+    pub fn take_clipboard_write(&mut self) -> Option<String> {
+        self.clipboard_write.take()
+    }
+
+    /// Feeds one frame's committed text and key presses to the open box: Enter submits to the screen that opened it, Escape
+    /// cancels it (the screen's cancel), and the box closes. A frame without a box does nothing.
+    pub fn feed_text(&mut self, typed: &str, keys: &[u32]) {
+        let Some(mut e) = self.entry.take() else { return };
+        match feed(&mut e, typed, keys) {
+            None => self.entry = Some(e),
+            Some(EntryKey::Cancel) => self.cancel_entry(e.target),
+            Some(EntryKey::Submit) => self.submit_entry(e),
+        }
+    }
+
+    /// The Escape of a box: the creation's naming ends with the name kept (`OnCanceledNaming`); the world boxes keep their
+    /// texts (vanilla's `GoBackHere` returns to the screen).
+    fn cancel_entry(&mut self, target: EntryTarget) {
+        if let EntryTarget::CharacterName { .. } = target {
+            if let Some(c) = self.creation.as_mut() {
+                c.cancel_naming();
+            }
+        }
+    }
+
+    /// The Enter of a box: the screen's submit with the text (`OnFinishedNaming`, `OnFinishedSettingName`, `OnFinishedSettingSeed`).
+    fn submit_entry(&mut self, e: TextEntry) {
+        match e.target {
+            EntryTarget::CharacterName { .. } => {
+                let outs = match self.creation.as_mut() {
+                    Some(c) => c.finish_naming(&e.text),
+                    None => Vec::new(),
+                };
+                for o in outs {
+                    self.apply_creation_out(o);
+                }
+            }
+            EntryTarget::WorldName { creating } => {
+                let outs = match self.world_creation.as_mut() {
+                    Some(w) if creating => w.finish_naming_and_creating(&e.text),
+                    Some(w) => w.finish_setting_name(&e.text),
+                    None => Vec::new(),
+                };
+                for o in outs {
+                    self.apply_world_creation_out(o);
+                }
+            }
+            EntryTarget::WorldSeed => {
+                let mut host = TableSeedHost { enabled: &self.secret_enabled };
+                let outs = match self.world_creation.as_mut() {
+                    Some(w) => w.finish_setting_seed(&e.text, &mut host),
+                    None => Vec::new(),
+                };
+                for o in outs {
+                    self.apply_world_creation_out(o);
+                }
+            }
+            EntryTarget::Rename { world, id } => {
+                let kind = if world { "world" } else { "character" };
+                self.note(&format!("{kind} rename {id} -> {:?}: the file write needs a host request kind (none yet: stopped, 10a.12)", e.text));
+            }
+        }
+    }
+
+    /// Opens a box (`UIVirtualKeyboard` with an empty start text).
+    fn open_entry(&mut self, target: EntryTarget, title: String, max_units: usize) {
+        self.entry = Some(TextEntry::new(target, title, max_units));
     }
 
     /// The host's hair unlock list (`Hairstyles.AvailableHairstyles`, the hair feed's ids, in the host's order). The creation
@@ -347,6 +432,11 @@ impl MenuClient {
     /// The text of a key the screens read (empty while the manager has not supplied it).
     fn key(&self, k: &str) -> String {
         self.text.keys.get(k).cloned().unwrap_or_default()
+    }
+
+    /// `Lang.menu[n]` (the legacy `menu` table, `LegacyMenu.n`).
+    fn key_menu(&self, n: usize) -> String {
+        self.text.menu.get(&n).cloned().unwrap_or_default()
     }
 
     /// The `Lang.menu` table from the loaded English tables (`LegacyMenu.n`). A missing table leaves the text empty and the
@@ -480,7 +570,7 @@ impl MenuClient {
         for o in outs {
             self.apply_select_out(o);
         }
-        let caller_clipboard = String::new();
+        let caller_clipboard = self.clipboard.clone();
         let creation_outs = match self.creation.as_mut() {
             Some(c) => c.update(&frame_input(mouse), &mut CreationCaller { clipboard: &caller_clipboard, rng: &mut self.creation_rng }),
             None => Vec::new(),
@@ -611,15 +701,13 @@ impl MenuClient {
                 self.creation = None;
                 self.state.menu_mode = mode::CHARACTER_DISCARD;
             }
-            // The name box is the OS keyboard (decision 127) and is not wired yet: the name stays as it was (owed).
-            CreationOut::EditName { .. } => {
-                if let Some(c) = self.creation.as_mut() {
-                    c.cancel_naming();
-                }
-                self.note("character name box (the OS keyboard, owed): the name is kept");
+            // The name box (decision 127): `Lang.menu[45]` is its label, the limit is `MAX_NAME_LENGTH` (20).
+            CreationOut::EditName { and_create } => {
+                let title = self.key_menu(45);
+                self.open_entry(EntryTarget::CharacterName { and_create }, title, CHARACTER_NAME_MAX);
             }
             CreationOut::Appearance { player, .. } => self.record.appearance = Some(player),
-            CreationOut::CopyToClipboard(_) => self.note("character creation clipboard copy (owed)"),
+            CreationOut::CopyToClipboard(t) => self.clipboard_write = Some(t),
             CreationOut::VoicePreview { .. } => self.note("character voice preview sound (owed: 10a.10 audio)"),
             CreationOut::Create { player, kit } => {
                 self.record.created = Some((player, kit));
@@ -747,10 +835,10 @@ impl MenuClient {
                 self.note(&text);
             }
             WorldItemOut::Rename { id, .. } => {
-                let text = format!("world rename {id} (the OS keyboard name box, decision 127; owed)");
-                self.note(&text);
+                let title = self.key("UI.Rename");
+                self.open_entry(EntryTarget::Rename { world: true, id }, title, WORLD_NAME_MAX);
             }
-            WorldItemOut::CopySeed { .. } => self.note("world seed copy (the clipboard, owed)"),
+            WorldItemOut::CopySeed { text } => self.clipboard_write = Some(text),
             WorldItemOut::Delete { id } => {
                 let text = format!("world delete {id} (host delete, owed 10a.12; nothing is deleted)");
                 self.note(&text);
@@ -774,8 +862,14 @@ impl MenuClient {
                 self.world_creation = None;
                 self.note("WorldGen.CreateNewWorld and the world load (host, owed 10a.12/15; nothing is written)");
             }
-            WorldCreationOut::OpenNameInput { .. } => self.note("world name box (the OS keyboard, decision 127; owed): the name is kept"),
-            WorldCreationOut::OpenSeedInput => self.note("world seed box (the OS keyboard, decision 127; owed)"),
+            WorldCreationOut::OpenNameInput { creating } => {
+                let title = self.key_menu(48);
+                self.open_entry(EntryTarget::WorldName { creating }, title, WORLD_NAME_MAX);
+            }
+            WorldCreationOut::OpenSeedInput => {
+                let title = self.key("UI.EnterSeed");
+                self.open_entry(EntryTarget::WorldSeed, title, SEED_BOX_NO_LIMIT);
+            }
             WorldCreationOut::OpenAdvancedSeedMenu | WorldCreationOut::GoBackHere { .. } => {
                 self.note("advanced world seed menu (not wired yet: owed)")
             }
@@ -824,8 +918,13 @@ impl MenuClient {
                 self.char_select = None;
                 self.want_screen = Some("character_creation");
             }
-            CharSelectOut::ToggleFavorite { .. } => self.note("character favourite (the host writes the .plr file: owed)"),
-            CharSelectOut::Rename { .. } => self.note("character rename (the host writes the name: owed)"),
+            CharSelectOut::ToggleFavorite { id, favorite } => {
+                self.note(&format!("character favourite {id} -> {favorite}: the .plr write needs a host request kind (none yet: stopped, 10a.12)"));
+            }
+            CharSelectOut::Rename { id } => {
+                let title = self.key("UI.Rename");
+                self.open_entry(EntryTarget::Rename { world: false, id }, title, CHARACTER_NAME_MAX);
+            }
             CharSelectOut::LoadPlayers => {}
         }
     }
@@ -1221,6 +1320,34 @@ mod tests {
         assert_eq!([(1.0f32 * 255.0) as u8, (0.6f32 * 255.0) as u8, 0], [255, 153, 0]);
         assert_eq!([(1.0f32 * 255.0) as u8, (0.15f32 * 255.0) as u8, (0.1f32 * 255.0) as u8], [255, 38, 25]);
         assert_eq!(LEGENDARY_COLOUR, [50, 205, 50, 255]);
+    }
+
+    /// The text boxes (decision 127): the seed box opens from the world creation's out, takes committed text and Backspace, and
+    /// Enter ends it (the screen is not open here, so the submit does nothing). Escape ends a box too. The copy writes the
+    /// clipboard once.
+    #[test]
+    fn text_boxes_open_feed_and_close_and_copies_are_taken_once() {
+        let mut c = MenuClient::new(1);
+        c.apply_world_creation_out(WorldCreationOut::OpenSeedInput);
+        assert!(c.text_input_wanted());
+        let e = c.entry.clone().unwrap();
+        assert_eq!((e.target.clone(), e.max_units), (EntryTarget::WorldSeed, usize::MAX));
+        c.feed_text("12x", &[]);
+        c.feed_text("", &[trs_client_key_backspace()]);
+        assert_eq!(c.entry.as_ref().unwrap().text, "12");
+        c.feed_text("", &[crate::text_entry::KEY_RETURN]);
+        assert!(!c.text_input_wanted());
+        c.apply_world_creation_out(WorldCreationOut::OpenNameInput { creating: false });
+        assert_eq!(c.entry.as_ref().unwrap().max_units, WORLD_NAME_MAX);
+        c.feed_text("", &[crate::text_entry::KEY_ESCAPE]);
+        assert!(!c.text_input_wanted());
+        c.apply_creation_out(CreationOut::CopyToClipboard("seed 7".into()));
+        assert_eq!(c.take_clipboard_write().as_deref(), Some("seed 7"));
+        assert_eq!(c.take_clipboard_write(), None);
+    }
+
+    fn trs_client_key_backspace() -> u32 {
+        crate::text_entry::KEY_BACKSPACE
     }
 
     /// `AssignRandomWorldName` lists (`Lang.CreateDialogFilter`, UIWorldCreation.cs 1004-1026): the counts of the English table

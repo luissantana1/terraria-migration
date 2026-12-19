@@ -27,6 +27,7 @@ pub mod info_text;
 pub mod info_inputs;
 pub mod link_points;
 pub mod menu_client;
+pub mod text_entry;
 pub mod menu_lists;
 pub mod craft_inputs;
 pub mod crafting_frame;
