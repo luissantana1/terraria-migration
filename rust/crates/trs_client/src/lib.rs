@@ -9,6 +9,7 @@ pub mod banner_frame;
 pub mod chat_frame;
 pub mod item_popup_feed;
 pub mod hair_window_layer;
+pub mod dresser_window_layer;
 pub mod reforge_frame;
 pub mod container_frame;
 pub mod background;

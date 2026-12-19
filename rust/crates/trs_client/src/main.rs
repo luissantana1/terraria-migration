@@ -254,6 +254,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.7 item B (hair window): the window's client state and its labels (loaded with the localization).
     let mut hair_client = trs_client::hair_window_layer::HairClient::default();
     let mut hair_labels: Option<trs_client::hair_window_layer::HairLabels> = None;
+    // Plan 72, 10a.7 item C (dresser window): the window's client state (its labels are the hair window's).
+    let mut dresser_client = trs_client::dresser_window_layer::DresserClient::default();
     // Plan 72, 10a.5 (part 2): the HUD layers. The client-kept values (buff alpha, cursor pulse, button edges), the mouse of the
     // frame (a raw collector over the same events), and the strings (filled once the English tables are loaded).
     let mut hud = trs_client::hud::HudState::new();
@@ -294,6 +296,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Death Text");
     layers.mark_wired("Vanilla: Sign Tile Bubble");
     layers.mark_wired("Vanilla: Hair Window");
+    layers.mark_wired("Vanilla: Dresser Window");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -608,7 +611,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     let inter = loc.lang.legacy.get("inter").cloned().unwrap_or_default();
                     let w = |i: usize| inter.get(i).cloned().unwrap_or_default();
                     let key = |k: &str| loc.manager.get_text_value(k).unwrap_or_default();
-                    hair_labels = Some(trs_client::hair_window_layer::HairLabels { buy_with_value: key("GameUI.BuyWithValue"), buy: key("GameUI.Buy"), cancel: key("GameUI.Cancel"), inter: [w(15), w(16), w(17), w(18)] });
+                    hair_labels = Some(trs_client::hair_window_layer::HairLabels { change: key("GameUI.Change"), buy_with_value: key("GameUI.BuyWithValue"), buy: key("GameUI.Buy"), cancel: key("GameUI.Cancel"), inter: [w(15), w(16), w(17), w(18)] });
                 }
                 match trs_client::banner_frame::banner_strings(loc) {
                     Ok(s) => banner_strings = Some(s),
@@ -879,6 +882,39 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     }
                                 }
                                 Err(e) => eprintln!("[client] hair window: {e:?}"),
+                            }
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Dresser Window" => {
+                    // Plan 72, 10a.7 item C: layer 22 from the host's dresser feed (kind 0x8A), the snapshot's local player, and the
+                    // commit as the dresser record (kind 18).
+                    if let (true, Some(fonts), Some(snap), Some(labels)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now, hair_labels.as_ref()) {
+                        if let Some(me) = snap.players.iter().find(|p| p.index == 0) {
+                            let player = trs_client::dresser_window_layer::DresserPlayer {
+                                shirt: me.shirt_color,
+                                under_shirt: me.under_shirt_color,
+                                pants: me.pants_color,
+                                shoe: me.shoe_color,
+                                eye: me.eye_color,
+                                skin: me.skin_color,
+                                skin_variant: me.skin_variant,
+                                hair: me.hair,
+                                hair_color: me.hair_color,
+                            };
+                            let screen = trs_client::hair_window_layer::HairScreen {
+                                width: hud_screen.width,
+                                height: hud_screen.height,
+                                mouse: hud_screen.mouse,
+                                mouse_left: hud_screen.mouse_left,
+                                mouse_left_release: hud_screen.mouse_left_release,
+                                mouse_text_color: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour),
+                            };
+                            match trs_client::dresser_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut dresser_client, sim.as_ref().and_then(|s| s.dresser()), player, screen, labels) {
+                                Ok(Some(rec)) => inv_route.queue.push(rec),
+                                Ok(None) => {}
+                                Err(e) => eprintln!("[client] dresser window: {e:?}"),
                             }
                         }
                     }

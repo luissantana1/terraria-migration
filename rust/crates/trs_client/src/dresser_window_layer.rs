@@ -1,0 +1,108 @@
+//! Plan 72, 10a.7 item C (dresser window, layer 22, 2800-2813): drives `npc_chat_layers::draw_dresser_layer` from the host's dresser
+//! feed (kind 0x8A, `host_link::HostDresserFeed`) and the snapshot's local player, and turns the window's commit into the dresser
+//! record (kind 18, `senders::dresser_from_out`). The window opens on the host (the tile-209 use, Player.cs), so the client
+//! follows the host's `clothesWindow` flag.
+//!
+//! Not wired (owed): the voice colour (`voice_color`, a white default), the body preview (not drawn), and the gate's inputs come
+//! from the feed (the gate is the host's flags, so they are current).
+
+use trs_render::ui::UiBatch;
+use trs_ui::draw::Assets;
+use terraria_rs::player::dresser_cmd::DresserWord;
+use trs_ui::dresser_window::{DresserAppearance, DresserGate, DresserIn, DresserOut, DresserState};
+use trs_ui::hair_window::{HairError, HairMouse};
+use trs_ui::npc_chat_layers::draw_dresser_layer;
+use trs_ui::picker_state::PickerState;
+use trs_ui::textdraw::TextFonts;
+
+use crate::hair_window_layer::{HairLabels, HairScreen};
+use crate::host_link::HostDresserFeed;
+use terraria_rs::player::PlayerLocalCommand;
+
+/// The window's client state: the dresser state, the picker, and whether the window was open last frame.
+#[derive(Default)]
+pub struct DresserClient {
+    pub state: DresserState,
+    pub picker: PickerState,
+    pub was_open: bool,
+}
+
+/// The snapshot's local player facts the dresser reads (the colours and the skin variant; the snapshot carries them).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DresserPlayer {
+    pub shirt: [u8; 4],
+    pub under_shirt: [u8; 4],
+    pub pants: [u8; 4],
+    pub shoe: [u8; 4],
+    pub eye: [u8; 4],
+    pub skin: [u8; 4],
+    pub skin_variant: i32,
+    pub hair: i32,
+    pub hair_color: [u8; 4],
+}
+
+/// Draws the dresser for one frame and returns its commit record (kind 18) if the window committed this frame.
+pub fn draw_frame(
+    batch: &mut UiBatch,
+    assets: &Assets,
+    fonts: &TextFonts,
+    client: &mut DresserClient,
+    feed: Option<&HostDresserFeed>,
+    player: DresserPlayer,
+    screen: HairScreen,
+    labels: &HairLabels,
+) -> Result<Option<PlayerLocalCommand>, HairError> {
+    let Some(feed) = feed else {
+        client.was_open = false;
+        return Ok(None);
+    };
+    client.was_open = feed.window_open;
+    if !feed.window_open {
+        return Ok(None);
+    }
+    let mouse = HairMouse { x: screen.mouse[0], y: screen.mouse[1], left: screen.mouse_left, left_release: screen.mouse_left_release };
+    let input = DresserIn {
+        mouse,
+        gate: DresserGate {
+            npc_chat_text_set: feed.npc_chat_text_set,
+            player_inventory: feed.player_inventory,
+            chest_open: feed.chest_open,
+            npc_shop_open: feed.npc_shop_open,
+            talk_npc_set: feed.talk_npc_set,
+            in_guide_craft_menu: feed.in_guide_craft_menu,
+        },
+        in_range: feed.in_range,
+        dresser_active: feed.dresser_active,
+        window_open: true,
+        ignore_mouse_interface: false,
+        screen_w: screen.width,
+        screen_h: screen.height,
+        player: DresserAppearance {
+            shirt: player.shirt,
+            under_shirt: player.under_shirt,
+            pants: player.pants,
+            shoe: player.shoe,
+            eye: player.eye,
+            skin: player.skin,
+            skin_variant: player.skin_variant,
+            voice_variant: feed.voice_variant,
+            voice_pitch: feed.voice_pitch,
+            male: feed.male,
+            hair: player.hair,
+            hair_color: player.hair_color,
+        },
+        mouse_text_color: screen.mouse_text_color,
+        change: &labels.change,
+        cancel: &labels.cancel,
+        block_mouse: false,
+    };
+    let mut body = |_: &mut UiBatch, _: &Assets, _: &trs_ui::dresser_window::DresserDummy, _: [f32; 2]| Ok(());
+    let mut out = DresserOut::default();
+    draw_dresser_layer(batch, assets, fonts, &input, &mut client.state, &mut client.picker, [255, 255, 255, 255], &mut body, &mut out)?;
+    let word = DresserWord { window_open: true, gate_clear: true, ..DresserWord::default() };
+    Ok(trs_client_dresser_record(&out, feed.voice_variant, word))
+}
+
+fn trs_client_dresser_record(out: &DresserOut, voice_variant: i32, word: DresserWord) -> Option<PlayerLocalCommand> {
+    crate::senders::dresser_from_out(out, voice_variant, word)
+}

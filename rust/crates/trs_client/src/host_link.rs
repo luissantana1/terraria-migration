@@ -375,6 +375,8 @@ pub struct SnapshotFrame {
     pub popups: Option<HostPopupFeed>,
     /// Plan 72, 10a.7 item B: the hair feed (kind 0x89) of the tick, if sent.
     pub hair: Option<HostHairFeed>,
+    /// Plan 72, 10a.7 item C: the dresser feed (kind 0x8A) of the tick, if sent.
+    pub dresser: Option<HostDresserFeed>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -601,6 +603,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut npc_choices: Option<Vec<HostNpcChoice>> = None;
     let mut popups: Option<HostPopupFeed> = None;
     let mut hair: Option<HostHairFeed> = None;
+    let mut dresser: Option<HostDresserFeed> = None;
     loop {
         let payload = read_frame(r)?;
         let kind = match payload.first() {
@@ -680,11 +683,21 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            DRESSER_KIND => {
+                if dresser.is_some() {
+                    return Ok(Err("two dresser feeds before one snapshot".into()));
+                }
+                match decode_dresser_feed(&payload) {
+                    Ok(h) => dresser = Some(h),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
             SNAP_KIND => {
                 return Ok(decode_down(&payload).map(|mut f| {
                     f.npc_choices = npc_choices;
                     f.popups = popups;
                     f.hair = hair;
+                    f.dresser = dresser;
                     f.side = side;
                     f.banners = banners;
                     f.nearby = nearby;
@@ -1004,6 +1017,67 @@ pub fn decode_hair_feed(b: &[u8]) -> Result<HostHairFeed, String> {
     Ok(HostHairFeed { hair_window: b[1] & 1 != 0, discount_available: b[1] & 2 != 0, old_hair_style, old_hair_color, price_adjust, unlocks })
 }
 
+/// Plan 72, 10a.7 item C (dresser window, no bump): the dresser feed, a down-frame before the snapshot, kind u8 = 0x8A
+/// (`DRESSER_KIND`). A fixed 20-byte frame: kind; flags (bit 0 clothesWindow, 1 in range, 2 dresser active, 3 male, 4 npcChatText
+/// set, 5 playerInventory, 6 chest open, 7 npcShop open); flags2 (bit 0 talkNPC set, 1 InGuideCraftMenu); a zero byte; voiceVariant
+/// i32 at 4; voicePitchOffset f32 at 8; the dresser's X at 12 and Y at 16 (i32). See `csharp/common/PortDiag/DresserFeed.cs`.
+pub const DRESSER_KIND: u8 = 0x8A;
+/// The dresser feed's size (see [`DRESSER_KIND`]).
+pub const DRESSER_BYTES: usize = 20;
+
+/// The dresser feed of one tick (see [`DRESSER_KIND`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostDresserFeed {
+    pub window_open: bool,
+    pub in_range: bool,
+    pub dresser_active: bool,
+    pub male: bool,
+    pub npc_chat_text_set: bool,
+    pub player_inventory: bool,
+    pub chest_open: bool,
+    pub npc_shop_open: bool,
+    pub talk_npc_set: bool,
+    pub in_guide_craft_menu: bool,
+    pub voice_variant: i32,
+    pub voice_pitch: f32,
+    pub dresser_x: i32,
+    pub dresser_y: i32,
+}
+
+/// Decodes a dresser feed (see [`DRESSER_KIND`]). Rejects a wrong size, a wrong kind, and unknown flag bits in flags2.
+pub fn decode_dresser_feed(b: &[u8]) -> Result<HostDresserFeed, String> {
+    if b.len() != DRESSER_BYTES {
+        return Err(format!("dresser feed is {} bytes, want {DRESSER_BYTES}", b.len()));
+    }
+    if b[0] != DRESSER_KIND {
+        return Err(format!("dresser feed kind {:#x}, want {DRESSER_KIND:#x}", b[0]));
+    }
+    if b[2] & !3 != 0 {
+        return Err(format!("dresser feed flags2 {:#x} have unknown bits", b[2]));
+    }
+    if b[3] != 0 {
+        return Err("dresser feed reserved byte is not zero".into());
+    }
+    let i32_at = |at: usize| i32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]);
+    let f1 = b[1];
+    Ok(HostDresserFeed {
+        window_open: f1 & 1 != 0,
+        in_range: f1 & 2 != 0,
+        dresser_active: f1 & 4 != 0,
+        male: f1 & 8 != 0,
+        npc_chat_text_set: f1 & 16 != 0,
+        player_inventory: f1 & 32 != 0,
+        chest_open: f1 & 64 != 0,
+        npc_shop_open: f1 & 128 != 0,
+        talk_npc_set: b[2] & 1 != 0,
+        in_guide_craft_menu: b[2] & 2 != 0,
+        voice_variant: i32_at(4),
+        voice_pitch: f32::from_bits(i32_at(8) as u32),
+        dresser_x: i32_at(12),
+        dresser_y: i32_at(16),
+    })
+}
+
 /// Plan 72, 10a.7 item 3 (boss bars, no bump): the boss feed, a down-frame before the snapshot, kind u8 = 0x87. Header (8 bytes):
 /// kind, a flags byte (offset 1: bit 0 `NPC.IsDeerclopsHostile()`, bit 1 the local player's `ZoneTowerSolar`, bit 2
 /// `ZoneTowerVortex`, bit 3 `ZoneTowerNebula`, bit 4 `ZoneTowerStardust`; bits 5-7 zero), two zero bytes, the NPC slot count u16
@@ -1289,7 +1363,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -2414,6 +2488,38 @@ mod boss_feed_tests {
         wrong[0] = 0x88;
         assert!(decode_hair_feed(&wrong).unwrap_err().contains("kind"));
         assert!(decode_hair_feed(&[HAIR_KIND, 0]).unwrap_err().contains("header"));
+    }
+
+
+    // Plan 72, 10a.7 item C: the dresser feed (kind 0x8A), 20 bytes.
+    fn df_bytes(f1: u8, f2: u8, voice: i32, pitch: f32, x: i32, y: i32) -> Vec<u8> {
+        let mut b = vec![DRESSER_KIND, f1, f2, 0];
+        b.extend_from_slice(&voice.to_le_bytes());
+        b.extend_from_slice(&pitch.to_le_bytes());
+        b.extend_from_slice(&x.to_le_bytes());
+        b.extend_from_slice(&y.to_le_bytes());
+        b
+    }
+
+    #[test]
+    fn a_dresser_feed_round_trips_its_flags_and_position() {
+        let got = decode_dresser_feed(&df_bytes(0b1001_1111, 0b11, 2, 0.5, 40, 60)).unwrap();
+        assert!(got.window_open && got.in_range && got.dresser_active && got.male && got.npc_chat_text_set);
+        assert!(!got.player_inventory && !got.chest_open && got.npc_shop_open);
+        assert!(got.talk_npc_set && got.in_guide_craft_menu);
+        assert_eq!((got.voice_variant, got.voice_pitch, got.dresser_x, got.dresser_y), (2, 0.5, 40, 60));
+    }
+
+    #[test]
+    fn a_bad_dresser_feed_is_refused() {
+        assert!(decode_dresser_feed(&df_bytes(0, 4, 0, 0.0, 0, 0)).unwrap_err().contains("unknown bits"));
+        let mut reserved = df_bytes(0, 0, 0, 0.0, 0, 0);
+        reserved[3] = 1;
+        assert!(decode_dresser_feed(&reserved).unwrap_err().contains("reserved"));
+        let mut wrong = df_bytes(0, 0, 0, 0.0, 0, 0);
+        wrong[0] = 0x89;
+        assert!(decode_dresser_feed(&wrong).unwrap_err().contains("kind"));
+        assert!(decode_dresser_feed(&df_bytes(0, 0, 0, 0.0, 0, 0)[..19]).unwrap_err().contains("bytes"));
     }
 
 }

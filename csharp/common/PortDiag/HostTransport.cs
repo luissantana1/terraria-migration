@@ -270,6 +270,9 @@ internal static class HostTransport
 			// Plan 72, 10a.7 item B (hair window, no bump): the hair feed (kind 0x89), every tick.
 			byte[] hair = HairFeed.Build();
 			_stream.Write(hair, 0, hair.Length);
+			// Plan 72, 10a.7 item C (dresser window, no bump): the dresser feed (kind 0x8A), every tick.
+			byte[] dresser = DresserFeed.Build();
+			_stream.Write(dresser, 0, dresser.Length);
 			// Plan 72, 10a.6 A2: the nearby chests block, when its bytes changed (and on the first tick).
 			if (BuildNearby(SimHost.ItemOwnerSlot()))
 			{

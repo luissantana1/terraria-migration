@@ -35,6 +35,8 @@ pub struct HairClient {
 /// The labels of the window (`GameUI.BuyWithValue`, `GameUI.Buy`, `GameUI.Cancel`, and `Lang.inter[15..18]`, the coin words).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HairLabels {
+    /// `GameUI.Change` (the dresser's save button).
+    pub change: String,
     pub buy_with_value: String,
     pub buy: String,
     pub cancel: String,
