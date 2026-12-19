@@ -9,18 +9,27 @@ use trs_ui::textdraw::{draw_string, FontId, TextFonts};
 
 use crate::host_link::{HostPopupFeed, HostPopupRecord};
 
+/// The host's visual values the popups read (plan 72, 10a.7 follow-up item 3f): the disco colour and the master colour from the
+/// visual state (kind 0x8B), and the global time from the snapshot (`Main.GlobalTimeWrappedHourly`, the same value the sim holds).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VisualValues {
+    pub disco: [u8; 3],
+    pub master_color: f32,
+    pub global_time_hourly: f32,
+}
+
 /// The per-frame caller values of the popup manager. `target_scale` is `UIScale / RenderZoom` (`zoom` is the world's render
 /// zoom); `bottom_world` is `Main.bottomWorld` (the world's height in pixels), the draw origin the camera's top-left, and
-/// the rest are client-kept (the disco colour and the master colour are 0 until the client keeps them; the global time is 0).
-pub fn frame_values(zoom: f32, bottom_world: f64, screen_position: [f32; 2], screen_height: f32, grav_dir_negative: bool, mouse_text_alpha: u8) -> PopupFrame {
+/// the disco colour and the master colour come from the host's visual state, and the global time from the snapshot (`visual`).
+pub fn frame_values(zoom: f32, bottom_world: f64, screen_position: [f32; 2], screen_height: f32, grav_dir_negative: bool, mouse_text_alpha: u8, visual: &VisualValues) -> PopupFrame {
     PopupFrame {
         bottom_world,
         show_item_text: true,
         target_scale: 1.0 / zoom,
-        disco: [0, 0, 0],
+        disco: visual.disco,
         mouse_text_alpha,
-        master_color: 0.0,
-        global_time_hourly: 0.0,
+        master_color: visual.master_color,
+        global_time_hourly: visual.global_time_hourly,
         screen_position,
         screen_height,
         grav_dir_negative,
@@ -112,7 +121,7 @@ mod tests {
                 },
             ],
         };
-        let f = frame_values(1.0, 1e9, [0.0, 0.0], 1080.0, false, 255);
+        let f = frame_values(1.0, 1e9, [0.0, 0.0], 1080.0, false, 255, &VisualValues { disco: [0; 3], master_color: 0.0, global_time_hourly: 0.0 });
         let mut mgr = ItemPopupManager::default();
         // Four records: the NPC with id 0 is refused by its own gate, so three slots are used.
         assert_eq!(apply_feed(&mut mgr, &feed, &f, &measure), 4);
@@ -129,9 +138,20 @@ mod tests {
 
     #[test]
     fn the_target_scale_is_the_inverse_zoom_and_the_gate_is_the_callers() {
-        let f = frame_values(2.0, 1e9, [5.0, 6.0], 900.0, true, 200);
+        let v = VisualValues { disco: [0; 3], master_color: 0.0, global_time_hourly: 0.0 };
+        let f = frame_values(2.0, 1e9, [5.0, 6.0], 900.0, true, 200, &v);
         assert_eq!(f.target_scale, 0.5);
         assert!(f.grav_dir_negative);
         assert_eq!(f.mouse_text_alpha, 200);
+    }
+
+    /// The disco colour, the master colour and the global time come from the host's values (plan 72, 10a.7 follow-up item 3f).
+    #[test]
+    fn the_visual_values_reach_the_popup_frame() {
+        let v = VisualValues { disco: [255, 0, 128], master_color: 0.5, global_time_hourly: 12.5 };
+        let f = frame_values(1.0, 1e9, [0.0, 0.0], 1080.0, false, 255, &v);
+        assert_eq!((f.disco, f.master_color, f.global_time_hourly), ([255, 0, 128], 0.5, 12.5));
+        // The popup's master-colour text (`PopupText.cs` 676: `(byte)(masterColor * 200)`) at 0.5 is 100.
+        assert_eq!((f.master_color * 200.0) as u8, 100);
     }
 }

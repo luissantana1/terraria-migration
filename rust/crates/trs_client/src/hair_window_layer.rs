@@ -130,6 +130,9 @@ pub struct HairScreen {
     pub mouse_left: bool,
     pub mouse_left_release: bool,
     pub mouse_text_color: u8,
+    /// `Main.DiscoR/G/B` and `Main.gFade` (plan 72, 10a.7 follow-up item 3f: the host's visual state).
+    pub disco: [i32; 3],
+    pub g_fade: u8,
 }
 
 /// Draws the window for one frame and returns the hair records of its events (kinds 16 and 17), in event order.
@@ -191,8 +194,8 @@ pub fn draw_frame(
             cancel: &labels.cancel,
             words,
             purse: facts.purse,
-            g_fade: 255,
-            disco: [0; 3],
+            g_fade: screen.g_fade,
+            disco: screen.disco,
         },
         picker: PickerIn { mouse, hair_color: player.hair_color, block_mouse: false },
         grid: GridIn { mouse, hair: player.hair, available: &feed.unlocks, skin: player.skin, eye: player.eye, hair_offset: &no_offset },

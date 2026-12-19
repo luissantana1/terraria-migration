@@ -164,6 +164,9 @@ pub struct NpcChatFacts<'a> {
     pub mouse_left: bool,
     pub mouse_left_release: bool,
     pub time_hourly: f32,
+    /// `Main.gFade` and the disco colour (plan 72, 10a.7 follow-up item 3f: the host's visual state, 0x8B).
+    pub g_fade: u8,
+    pub disco: [i32; 3],
     /// Plan 72 10a.7 item 4: the choice buttons (the host's registry list, built by the caller; empty when none).
     pub choices: &'a [trs_ui::npc_chat_buttons::Choice],
 }
@@ -221,8 +224,8 @@ pub fn draw_npc_chat(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, st
         mouse_left_release: f.mouse_left_release,
         using_gamepad: false,
         time_hourly: f.time_hourly,
-        g_fade: 255,
-        disco: [0; 3],
+        g_fade: f.g_fade,
+        disco: f.disco,
     };
     draw_npc_chat_layer(batch, assets, fonts, input, state, &mut |_, _: &DummyDraw| Ok(()))
 }

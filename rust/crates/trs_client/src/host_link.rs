@@ -377,6 +377,8 @@ pub struct SnapshotFrame {
     pub hair: Option<HostHairFeed>,
     /// Plan 72, 10a.7 item C: the dresser feed (kind 0x8A) of the tick, if sent.
     pub dresser: Option<HostDresserFeed>,
+    /// Plan 72, 10a.7 follow-up item 3f: the visual state (kind 0x8B) of the tick, if sent.
+    pub visual: Option<HostVisual>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -604,6 +606,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut popups: Option<HostPopupFeed> = None;
     let mut hair: Option<HostHairFeed> = None;
     let mut dresser: Option<HostDresserFeed> = None;
+    let mut visual: Option<HostVisual> = None;
     loop {
         let payload = read_frame(r)?;
         let kind = match payload.first() {
@@ -692,8 +695,18 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            VISUAL_KIND => {
+                if visual.is_some() {
+                    return Ok(Err("two visual feeds before one snapshot".into()));
+                }
+                match decode_visual(&payload) {
+                    Ok(h) => visual = Some(h),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
             SNAP_KIND => {
                 return Ok(decode_down(&payload).map(|mut f| {
+                    f.visual = visual;
                     f.npc_choices = npc_choices;
                     f.popups = popups;
                     f.hair = hair;
@@ -1024,6 +1037,62 @@ pub fn decode_hair_feed(b: &[u8]) -> Result<HostHairFeed, String> {
 pub const DRESSER_KIND: u8 = 0x8A;
 /// The dresser feed's size (see [`DRESSER_KIND`]).
 pub const DRESSER_BYTES: usize = 20;
+
+/// Plan 72, 10a.7 follow-up item 3f (visual state, no bump): the host's tick-stepped animation statics, kind u8 = 0x8B
+/// (`VISUAL_KIND`), 12 bytes: DiscoR, DiscoG, DiscoB (1-3), DiscoStyle (4, 0-5), gFade (5), masterColorDir (6: 1 or 0xFF for -1),
+/// a zero byte (7), masterColor f32 little-endian (8-11, 0 to 1). See `csharp/common/PortDiag/VisualFeed.cs`.
+pub const VISUAL_KIND: u8 = 0x8B;
+/// The visual state's size (see [`VISUAL_KIND`]).
+pub const VISUAL_BYTES: usize = 12;
+
+/// The visual state of one tick (see [`VISUAL_KIND`]). Vanilla's values after the update: the disco colour and its style, the
+/// `gFade` byte, the master colour's direction (1 or -1) and value.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HostVisual {
+    /// `Main.DiscoR`, `DiscoG`, `DiscoB` (0 to 255).
+    pub disco: [u8; 3],
+    /// `Main.instance.DiscoStyle` (0 to 5).
+    pub disco_style: u8,
+    /// `Main.gFade` (the choice buttons' glow fade).
+    pub g_fade: u8,
+    /// `Main.masterColorDir`: 1 or -1.
+    pub master_dir: i8,
+    /// `Main.masterColor` (0 to 1).
+    pub master_color: f32,
+}
+
+impl HostVisual {
+    /// The vanilla start values (`DiscoR` 255, the rest 0, `masterColor` 1, `masterColorDir` 1, `gFade` 0): what the client uses
+    /// before the first visual frame of a link.
+    pub const START: HostVisual = HostVisual { disco: [255, 0, 0], disco_style: 0, g_fade: 0, master_dir: 1, master_color: 1.0 };
+}
+
+/// Decodes a visual state frame (see [`VISUAL_KIND`]). Rejects a wrong size or kind, a style above 5, a direction other than 1 or
+/// -1, a reserved byte that is not zero, and a master colour outside 0 to 1 (or not finite).
+pub fn decode_visual(b: &[u8]) -> Result<HostVisual, String> {
+    if b.len() != VISUAL_BYTES {
+        return Err(format!("visual feed is {} bytes, want {VISUAL_BYTES}", b.len()));
+    }
+    if b[0] != VISUAL_KIND {
+        return Err(format!("visual feed kind {:#x}, want {VISUAL_KIND:#x}", b[0]));
+    }
+    if b[4] > 5 {
+        return Err(format!("visual feed disco style {} is above 5", b[4]));
+    }
+    let master_dir = match b[6] {
+        1 => 1i8,
+        0xFF => -1i8,
+        other => return Err(format!("visual feed master colour direction {other:#x} is not 1 or -1")),
+    };
+    if b[7] != 0 {
+        return Err("visual feed reserved byte is not zero".into());
+    }
+    let master_color = f32::from_le_bytes(b[8..12].try_into().unwrap());
+    if !(0.0..=1.0).contains(&master_color) {
+        return Err(format!("visual feed master colour {master_color} is outside 0 to 1"));
+    }
+    Ok(HostVisual { disco: [b[1], b[2], b[3]], disco_style: b[4], g_fade: b[5], master_dir, master_color })
+}
 
 /// The dresser feed of one tick (see [`DRESSER_KIND`]).
 #[derive(Clone, Debug, PartialEq)]
@@ -1363,7 +1432,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -2508,6 +2577,35 @@ mod boss_feed_tests {
         assert!(!got.player_inventory && !got.chest_open && got.npc_shop_open);
         assert!(got.talk_npc_set && got.in_guide_craft_menu);
         assert_eq!((got.voice_variant, got.voice_pitch, got.dresser_x, got.dresser_y), (2, 0.5, 40, 60));
+    }
+
+    /// A visual state frame as `VisualFeed.Build` writes it (payload only).
+    fn vis_bytes(disco: [u8; 3], style: u8, g_fade: u8, dir: u8, reserved: u8, master: f32) -> Vec<u8> {
+        let mut b = vec![VISUAL_KIND, disco[0], disco[1], disco[2], style, g_fade, dir, reserved];
+        b.extend_from_slice(&master.to_le_bytes());
+        b
+    }
+
+    #[test]
+    fn a_visual_frame_round_trips_the_disco_gfade_and_master_colour() {
+        let got = decode_visual(&vis_bytes([10, 20, 30], 2, 150, 0xFF, 0, 0.25)).unwrap();
+        assert_eq!(got, HostVisual { disco: [10, 20, 30], disco_style: 2, g_fade: 150, master_dir: -1, master_color: 0.25 });
+        // The start values of a link (vanilla's field initialisers) decode as the constant.
+        let start = decode_visual(&vis_bytes([255, 0, 0], 0, 0, 1, 0, 1.0)).unwrap();
+        assert_eq!(start, HostVisual::START);
+    }
+
+    #[test]
+    fn a_bad_visual_frame_is_refused() {
+        assert!(decode_visual(&vis_bytes([0; 3], 6, 0, 1, 0, 0.5)).unwrap_err().contains("above 5"));
+        assert!(decode_visual(&vis_bytes([0; 3], 0, 0, 2, 0, 0.5)).unwrap_err().contains("not 1 or -1"));
+        assert!(decode_visual(&vis_bytes([0; 3], 0, 0, 1, 1, 0.5)).unwrap_err().contains("reserved"));
+        assert!(decode_visual(&vis_bytes([0; 3], 0, 0, 1, 0, 1.5)).unwrap_err().contains("outside 0 to 1"));
+        assert!(decode_visual(&vis_bytes([0; 3], 0, 0, 1, 0, f32::NAN)).unwrap_err().contains("outside 0 to 1"));
+        let mut kind = vis_bytes([0; 3], 0, 0, 1, 0, 0.5);
+        kind[0] = 0x8A;
+        assert!(decode_visual(&kind).unwrap_err().contains("kind"));
+        assert!(decode_visual(&vis_bytes([0; 3], 0, 0, 1, 0, 0.5)[..11]).unwrap_err().contains("12"));
     }
 
     #[test]

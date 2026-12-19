@@ -677,6 +677,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 None => String::new(),
             }
         };
+        // Plan 72, 10a.7 follow-up item 3f: the host's visual state (kind 0x8B; vanilla's start values before the first one) and the
+        // global time (the snapshot's `Main.GlobalTimeWrappedHourly`). The disco and the global time feed the world's draw
+        // environment (`env.anim`, read by the tile light and the sky, and the hair body), the popups and the windows.
+        let visual_host = sim.as_ref().and_then(|s| s.visual()).copied().unwrap_or(trs_client::host_link::HostVisual::START);
+        let global_time = snap_now.map_or(0.0, |s| s.world.global_time_wrapped_hourly);
+        if let Some(v) = world.as_mut() {
+            v.env.anim.disco = visual_host.disco.map(i32::from);
+            v.env.anim.global_time_wrapped_hourly = global_time;
+            // `Main.mouseTextColor` (the client's own pulse, stepped per sim tick by `HudState::tick`).
+            v.env.anim.mouse_text_color = hud.mouse_text.color;
+        }
+        let visual_values = trs_client::item_popup_feed::VisualValues { disco: visual_host.disco, master_color: visual_host.master_color, global_time_hourly: global_time };
         // Plan 72, 10a.7 item 2 (popups): the host's PopupText.NewText calls of the tick are replayed once per host tick (then
         // UpdateItemText), and DrawItemTextPopups runs every frame. Vanilla calls it in DoDraw (pristine Main.cs 63776), after the
         // world and the combat text and right before `DrawInterface` (63806), where the layers and the cursor are drawn. This is the
@@ -685,7 +697,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if let (true, Some(fonts)) = (ui_bridge.ready(), ui_bridge.fonts()) {
             let origin = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * hud_screen.zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * hud_screen.zoom)];
             let bottom_world = world.as_ref().map(|v| f64::from(v.world.height as i32) * 16.0).unwrap_or(0.0);
-            let pf = trs_client::item_popup_feed::frame_values(hud_screen.zoom, bottom_world, origin, hud_screen.height as f32, local_grav_dir == -1.0, hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour));
+            let pf = trs_client::item_popup_feed::frame_values(hud_screen.zoom, bottom_world, origin, hud_screen.height as f32, local_grav_dir == -1.0, hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), &visual_values);
             let measure = |s: &str| trs_ui::popup_text::measure_mouse_text(&fonts, s);
             let tick_now = sim.as_ref().and_then(|s| s.popup_tick());
             if tick_now.is_some() && tick_now != popup_tick_applied {
@@ -876,6 +888,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 mouse_left: hud_screen.mouse_left,
                                 mouse_left_release: hud_screen.mouse_left_release,
                                 mouse_text_color: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour),
+                                disco: visual_host.disco.map(i32::from),
+                                g_fade: visual_host.g_fade,
                             };
                             // Plan 72, 10a.7 follow-up item 3a/3b: the gate, the tailor check and the purse from the snapshot and the side block.
                             let bank_coins = sim.as_ref().and_then(|s| s.side()).map_or([0i64; 4], |d| d.bank_coins);
@@ -916,6 +930,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 mouse_left: hud_screen.mouse_left,
                                 mouse_left_release: hud_screen.mouse_left_release,
                                 mouse_text_color: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour),
+                                disco: visual_host.disco.map(i32::from),
+                                g_fade: visual_host.g_fade,
                             };
                             match trs_client::dresser_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut dresser_client, sim.as_ref().and_then(|s| s.dresser()), player, screen, labels) {
                                 Ok(Some(rec)) => inv_route.queue.push(rec),
@@ -1011,6 +1027,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 mouse_left: hud_screen.mouse_left,
                                 mouse_left_release: hud_screen.mouse_left_release,
                                 time_hourly: snap.world.global_time_wrapped_hourly as f32,
+                                g_fade: visual_host.g_fade,
+                                disco: visual_host.disco.map(i32::from),
                                 choices: &choices,
                             };
                             match trs_client::chat_frame::draw_npc_chat(&mut ui_batch, ui_bridge.assets(), &fonts, &mut chat.npc, &facts) {

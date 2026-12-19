@@ -25,8 +25,9 @@ fn run(ticks: u32, port: u16) -> Result<u32, String> {
     let (mut max_entities, mut max_side_players) = (0usize, 0usize);
     let (mut sum_npc, mut sum_proj) = (0u64, 0u64);
     // Plan 72, 10a.7 (item 2 popups): every non-snapshot down-frame block must come every tick (the nearby block only on change).
-    const BLOCK_NAMES: [&str; 8] = ["side 0x82", "banners 0x83", "ui 0x85", "boss 0x87", "choices 0x88", "popups 0x86", "hair 0x89", "dresser 0x8a"];
-    let mut block_ticks = [0u32; 8];
+    // Plan 72, 10a.7 follow-up item 3f: the visual state (0x8B) comes every tick too.
+    const BLOCK_NAMES: [&str; 9] = ["side 0x82", "banners 0x83", "ui 0x85", "boss 0x87", "choices 0x88", "popups 0x86", "hair 0x89", "dresser 0x8a", "visual 0x8b"];
+    let mut block_ticks = [0u32; 9];
     for k in 0..ticks {
         let frame = link.step(&input)?;
         let snap = &frame.snapshot;
@@ -41,7 +42,7 @@ fn run(ticks: u32, port: u16) -> Result<u32, String> {
         let want_npc = snap.entities.iter().filter(|r| r.kind == SNAP_NPC).count();
         let want_proj = snap.entities.iter().filter(|r| r.kind == SNAP_PROJECTILE).count();
         let want_players = snap.entities.iter().filter(|r| r.kind == SNAP_PLAYER).count();
-        let present = [frame.side.is_some(), frame.banners.is_some(), frame.ui_feed.is_some(), frame.boss.is_some(), frame.npc_choices.is_some(), frame.popups.is_some(), frame.hair.is_some(), frame.dresser.is_some()];
+        let present = [frame.side.is_some(), frame.banners.is_some(), frame.ui_feed.is_some(), frame.boss.is_some(), frame.npc_choices.is_some(), frame.popups.is_some(), frame.hair.is_some(), frame.dresser.is_some(), frame.visual.is_some()];
         for (i, here) in present.iter().enumerate() {
             if *here {
                 block_ticks[i] += 1;

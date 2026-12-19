@@ -273,6 +273,9 @@ internal static class HostTransport
 			// Plan 72, 10a.7 item C (dresser window, no bump): the dresser feed (kind 0x8A), every tick.
 			byte[] dresser = DresserFeed.Build();
 			_stream.Write(dresser, 0, dresser.Length);
+			// Plan 72, 10a.7 follow-up item 3f (no bump): the visual state (kind 0x8B), every tick: disco, gFade and the master colour.
+			byte[] visual = VisualFeed.Build();
+			_stream.Write(visual, 0, visual.Length);
 			// Plan 72, 10a.6 A2: the nearby chests block, when its bytes changed (and on the first tick).
 			if (BuildNearby(SimHost.ItemOwnerSlot()))
 			{
