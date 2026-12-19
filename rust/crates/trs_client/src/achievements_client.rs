@@ -103,6 +103,13 @@ impl AchievementsClient {
         self.game_menu = game_menu;
     }
 
+    /// Plan 72, 10a.9 decision 4: the Escape press's close (`ToggleInv` on the fancy UI; in game the same close as the back button).
+    pub fn escape_close(&mut self) {
+        if self.is_open() {
+            self.close();
+        }
+    }
+
     /// `GoBackClick` and the close: the title menu plays sound 11 and drops the page (the caller sets `Main.menuMode = 0`); in game
     /// `IngameFancyUI.Close()` clears the fancy flag, plays sound 11 and sets `playerInventory` (the host's state).
     fn close(&mut self) {

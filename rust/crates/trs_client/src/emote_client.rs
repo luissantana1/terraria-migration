@@ -138,6 +138,13 @@ impl EmoteClient {
         self.drain_sounds();
     }
 
+    /// Plan 72, 10a.9 decision 4: the Escape press's close (`ToggleInv` on the fancy UI, the same close as the back button).
+    pub fn escape_close(&mut self) {
+        if self.is_open() {
+            self.close();
+        }
+    }
+
     /// `IngameFancyUI.Close()` for the emote menu: the fancy flag clear, sound 11, the menu dropped. The close never sets
     /// `Main.playerInventory` (`Close` skips it for the emote menu, `IngameFancyUI.cs` 169-181).
     fn close(&mut self) {

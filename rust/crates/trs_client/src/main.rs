@@ -365,11 +365,46 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         a.set_focus(matches!(*e, Event::FocusGained));
                     }
                 }
-                // Escape (USB HID 41) is vanilla's Inventory key on the keyboard: its release opens or closes the in-game options
-                // window (`TryOpeningInGameOptionsBasedOnInput`, Player.cs 17389). Not while the title menu runs. The chat, sign and
-                // chest gates of vanilla are owed (10a.9f). The window's close button is `Event::Quit`.
-                Event::Key { scancode: 41, pressed: false, .. } if !(menu_on && menu.running()) => {
-                    let _ = options.toggle_from_key();
+                // Escape (USB HID 41) is vanilla's Inventory key on the keyboard. Plan 72, 10a.9 decision 4: its press runs
+                // `Player.ToggleInv`'s order (`escape_rule`): the map, the options window, then the fancy UI; a press that no
+                // client window takes goes to the host (the Inventory bit, which the input layer sends at 10a.11). Not while the
+                // title menu runs. The window's close button is `Event::Quit`.
+                Event::Key { scancode: 41, pressed, repeat, .. } if trs_client::escape_rule::is_press(pressed, repeat) && !(menu_on && menu.running()) => {
+                    let facts = trs_client::escape_rule::EscapeFacts {
+                        chat_open: false,
+                        map_fullscreen: map_client.as_ref().is_some_and(|m| m.fullscreen),
+                        options_open: options.window_open(),
+                        fancy_open: bestiary.is_open() || emote.is_open() || achievements.is_open() || creative.is_open(),
+                    };
+                    match trs_client::escape_rule::target(facts) {
+                        trs_client::escape_rule::EscapeTarget::Map => {
+                            if let Some(m) = map_client.as_mut() {
+                                m.fullscreen = false;
+                            }
+                            // `ToggleInv`: the map closes with sound 11 (Player.cs 4968).
+                            if let Some(a) = &mut audio {
+                                a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(11))]);
+                            }
+                        }
+                        trs_client::escape_rule::EscapeTarget::Options => {
+                            let _ = options.toggle_from_key();
+                        }
+                        trs_client::escape_rule::EscapeTarget::Fancy => {
+                            if bestiary.is_open() {
+                                bestiary.close();
+                            } else if emote.is_open() {
+                                emote.escape_close();
+                            } else if achievements.is_open() {
+                                achievements.escape_close();
+                            } else {
+                                creative.close();
+                                if let Some(a) = &mut audio {
+                                    a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(11))]);
+                                }
+                            }
+                        }
+                        trs_client::escape_rule::EscapeTarget::Chat | trs_client::escape_rule::EscapeTarget::PassToHost => {}
+                    }
                 }
                 // Arrow keys (USB HID 79-82: right, left, down, up) pan the world view.
                 Event::Key { scancode: sc @ 79..=82, pressed, .. } => held[(sc - 79) as usize] = pressed,
