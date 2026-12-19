@@ -278,6 +278,9 @@ pub struct MenuClient {
     pub creation_rng: CreationRng,
     /// The creation record (see [`CreationRecord`]).
     pub record: CreationRecord,
+    /// `AssignRandomWorldName`'s `Language.SelectRandom` sources, from the English table (see [`MenuClient::load_random_names`]).
+    random_names: RandomWorldNames,
+    random_names_loaded: bool,
 }
 
 impl MenuClient {
@@ -305,7 +308,35 @@ impl MenuClient {
             new_world_prefix: String::new(),
             creation_rng: CreationRng(UnifiedRandom::new(seed)),
             record: CreationRecord::default(),
+            random_names: RandomWorldNames::default(),
+            random_names_loaded: false,
         }
+    }
+
+    /// The `RandomWorldName_*` lists of `UIWorldCreation.AssignRandomWorldName`, in table order (`Language.SelectRandom` draws
+    /// `Next(count)` over the filtered entries, the same as indexing this list). The composition ignores the conditions
+    /// (`checkConditions: false`); the others and the constant need them met (`Lang.CreateDialogFilter`, `ConditionsMet`).
+    fn load_random_names(&mut self, loc: &Localization) {
+        if self.random_names_loaded {
+            return;
+        }
+        self.random_names_loaded = true;
+        let no_globals = |_: &str| None::<trs_lang::Arg>;
+        let collect = |prefix: &str, check: bool| -> Vec<String> {
+            loc.manager
+                .entries()
+                .iter()
+                .filter(|t| t.key().starts_with(prefix) && (!check || t.conditions_met_with(&no_globals)))
+                .map(|t| t.unformatted().to_string())
+                .collect()
+        };
+        self.random_names = RandomWorldNames {
+            compositions: collect("RandomWorldName_Composition.", false),
+            adjectives: collect("RandomWorldName_Adjective.", true),
+            locations: collect("RandomWorldName_Location.", true),
+            nouns: collect("RandomWorldName_Noun.", true),
+            the_constant: loc.manager.get_text_value("SpecialWorldName.TheConstant").unwrap_or_default(),
+        };
     }
 
     /// The text of a key the screens read (empty while the manager has not supplied it).
@@ -431,6 +462,7 @@ impl MenuClient {
         }
         if let Some(loc) = loc {
             self.load_menu_table(loc);
+            self.load_random_names(loc);
             let mut missing = std::mem::take(&mut self.pending_keys);
             missing.extend(SCREEN_KEYS.iter().map(|k| k.to_string()));
             self.resolve_keys(loc, &missing);
@@ -458,7 +490,7 @@ impl MenuClient {
         for o in world_outs {
             self.apply_world_select_out(o);
         }
-        let names = RandomWorldNames { compositions: Vec::new(), adjectives: Vec::new(), locations: Vec::new(), nouns: Vec::new(), the_constant: self.key("SpecialWorldName.TheConstant") };
+        let names = self.random_names.clone();
         let mut seeds = NoSeedHost;
         let world_creation_outs = match self.world_creation.as_mut() {
             Some(c) => c.update(&frame_input(mouse), &mut WorldCreationCaller { rng: &mut self.creation_rng, names: &names, seeds: &mut seeds }),
@@ -1160,6 +1192,28 @@ mod tests {
         assert!(c.unapplied.iter().any(|t| t.contains("nothing is written")), "seed writes are named, not done");
         c.apply_world_creation_out(WorldCreationOut::OpenWorldSelect);
         assert_eq!(c.want_screen, Some("world_select"), "Back: the world select");
+    }
+
+    /// `AssignRandomWorldName` lists (`Lang.CreateDialogFilter`, UIWorldCreation.cs 1004-1026): the counts of the English table
+    /// (the JSON's entries per section: composition 8, adjective 724, location 492, noun 883) and the constant. Skipped when the
+    /// English tables are not installed on this machine.
+    #[test]
+    fn the_random_world_name_lists_are_the_english_table() {
+        let Some(home) = std::env::var_os("HOME") else { return };
+        let dir = std::path::Path::new(&home).join(".local/share/terraria-rs/lang/en-US");
+        let Ok(loc) = trs_lang::data::load_english(&dir) else { return };
+        let mut c = MenuClient::new(1);
+        c.load_random_names(&loc);
+        let n = &c.random_names;
+        assert_eq!(n.compositions.len(), 8);
+        assert_eq!(n.adjectives.len(), 724);
+        assert_eq!(n.locations.len(), 492);
+        assert_eq!(n.nouns.len(), 883);
+        assert_eq!(n.the_constant, "The Constant");
+        assert_eq!(n.compositions[0], "The {Adjective} {Location} of {Noun}");
+        assert_eq!(n.adjectives[0], "Abandoned");
+        assert_eq!(n.locations[1], "Abyss");
+        assert_eq!(n.nouns[0], "Ability");
     }
 
     #[test]
