@@ -266,6 +266,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut mouse_hover: Option<(String, i32)> = None;
     // Plan 72, 10a.9 round 4 item 4: `Main.HoverItem`, the item record behind the hover name (the producers set both); its type takes the box.
     let mut hover_item: Option<terraria_rs::item_record::ItemRecord> = None;
+    // `item.BestiaryNotes` of the hovered record (the bestiary's item lines), one tooltip line each.
+    let mut hover_notes: Option<String> = None;
     let mut blocked_named = false;
     let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
     // Plan 72, 10a.9f: the in-game options window and the settings button (`IngameOptions`), the achievements page it opens
@@ -357,6 +359,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Ingame Options");
     layers.mark_wired("Vanilla: Settings Button");
     layers.mark_wired("Vanilla: Mouse Text");
+    // Plan 72, 10a.9 round 4 item 4: layer 39, the world hovers (dropped items, other players, NPC names).
+    layers.mark_wired("Vanilla: Mouse Over");
+    // `Main.npcChatRelease`: false after an NPC click until the right button is released.
+    let mut npc_chat_release = true;
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -1063,6 +1069,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         mouse_text.frame_start();
         mouse_hover = None;
         hover_item = None;
+        hover_notes = None;
+        if !hud_screen.mouse_right {
+            npc_chat_release = true;
+        }
         let ui_frame = layers.draw_interface(
             &mut |layer: &trs_ui::layers::Layer| match layer.name.as_str() {
                 "Vanilla: Resource Bars" => {
@@ -1729,6 +1739,23 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         if bestiary.take_inventory_open() {
                             inventory.fancy_closed();
                         }
+                        // Plan 72, 10a.9 round 4 item 4: the bestiary's hovers feed layer 33: the progress and stat texts (`MouseText(text, 0, 0)`)
+                        // and an item line's item (`Main.HoverItem`; its name only: the item tooltip needs `Item.SetDefaults`, whose registry
+                        // inputs the client does not hold, so the rarity colour and the tooltip lines are owed).
+                        if let Some(t) = bestiary.mouse_text.clone() {
+                            mouse_hover = Some((t, 0));
+                            hover_item = None;
+                        } else if let (Some((id, notes)), Some(loc)) = (bestiary.hover_item.clone(), loader.as_ref().and_then(|l| l.localization.as_ref())) {
+                            // `Main.HoverItem = _infoDisplayItem.Clone()` (SetDefaults(id)) and `MouseText("", 0, 0)`: the tooltip draws; the text
+                            // stays valid for the cache.
+                            if let Some(rec) = trs_client::item_defaults::defaults_for(id) {
+                                let (expert, rare) = (rec.expert, rec.rare);
+                                let name = trs_ui::item_lines::LineText::hover_name(&trs_client::item_tooltip_client::LocText { loc }, &rec, 1);
+                                mouse_hover = Some((name, if expert != 0 { -12 } else { rare }));
+                                hover_item = Some(rec);
+                                hover_notes = (!notes.is_empty()).then_some(notes);
+                            }
+                        }
                         let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
                         if let Err(e) = bestiary.draw(mouse, hud_screen.mouse_left, pulse, &mut ui_batch) {
                             eprintln!("[client] bestiary: {e:?}");
@@ -1759,6 +1786,99 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let resolve = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
                         if let Err(e) = mouse_text.draw_layer(&mut ui_batch, &fonts, &input, &layer, &resolve, hud_screen.ui_scale) {
                             eprintln!("[client] mouse text: {e:?}");
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Mouse Over" => {
+                    // `DrawMouseOver` (Main.cs 43773-43892): the dropped item and player hovers and `HoverOverNPCs`, writing the cache.
+                    if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
+                        if let (Some((p, row)), Some(loc)) = (trs_client::hud_inputs::local_player(&snap.players, &snap.entities), loader.as_ref().and_then(|l| l.localization.as_ref())) {
+                            let zoom = hud_screen.zoom.max(0.01);
+                            let tl = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * zoom)];
+                            let mouse_world = [tl[0] + hud_screen.mouse[0] as f32 / zoom, tl[1] + hud_screen.mouse[1] as f32 / zoom];
+                            let assets = ui_bridge.assets();
+                            let size_of = |ty: i32| {
+                                let t = assets.get(&format!("Images/Item_{ty}"));
+                                [t.size[0] as i32, t.size[1] as i32]
+                            };
+                            let drops = trs_client::hover_client::world_drops(snap, &size_of);
+                            let others = trs_client::hover_client::other_players(snap);
+                            let rows = trs_client::hover_client::npc_rows(snap);
+                            let text = trs_client::item_tooltip_client::LocText { loc };
+                            let pvp = loc.manager.get_text_value("Game.PvPFlag").unwrap_or_default();
+                            let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
+                            let in_ui = trs_client::inventory_layer::grid_box_hit([hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32], false) && host_inventory_open;
+                            let region = trs_client::hover_client::world_region([row.x, row.y], [row.width, row.height], trs_client::hover_client::TILE_RANGE);
+                            let type_name = |ty: i32| loc.lang.npc_name(&loc.manager, ty).value(&loc.manager.globals).unwrap_or_default();
+                            let mouse_i = [mouse_world[0] as i32, mouse_world[1] as i32];
+                            let stage_in = trs_ui::npc_hover::NpcHoverIn {
+                                npcs: &rows,
+                                mouse: mouse_i,
+                                world_region: region,
+                                smart_showing_genuine: false,
+                                smart_npc: -1,
+                                player_dead: p.dead != 0,
+                                stinky: snap.ui.local_flags & terraria_rs::sim::snapshot::UI_LOCAL_STINKY != 0,
+                                mouse_interface: in_ui,
+                                owns_651: snap.ui.owned_651 > 0,
+                                detect_creature: snap.ui.local_flags & terraria_rs::sim::snapshot::UI_LOCAL_DETECT_CREATURE != 0,
+                                mouse_right: hud_screen.mouse_right,
+                                npc_chat_release,
+                                using_gamepad: false,
+                                talk_npc: snap.ui.talk_npc,
+                                tile_interaction_happened: false,
+                                type_name: &type_name,
+                            };
+                            let stage = |mt: bool| trs_ui::npc_hover::hover_over_npcs(&stage_in, mt);
+                            let input_in = trs_ui::mouse_over::MouseOverIn {
+                                mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32],
+                                mouse_world,
+                                screen: [hud_screen.width, hud_screen.height],
+                                my_index: p.index,
+                                mouse_text: mouse_text.state.cache.is_valid,
+                                mouse_interface: in_ui,
+                                opaque_box: options.settings().opaque_box_behind_tooltips,
+                                mouse_text_color: pulse,
+                                world_items: &drops,
+                                players: &others,
+                                sign_hover: -1,
+                                sign_text: None,
+                                text: &text,
+                                pvp_flag: &pvp,
+                            };
+                            let out = trs_ui::mouse_over::plan_mouse_over(&fonts, &input_in, &stage);
+                            if let Some(h) = &out.hover_text {
+                                mouse_text.state.cache.set(Some(h.text.as_str()), None, h.rare, h.diff, trs_ui::mouse_text::Hacked::NONE, false);
+                            }
+                            if out.npc.npc_chat_release_clear {
+                                npc_chat_release = false;
+                            }
+                            if let Some(click) = out.npc.pending_click {
+                                // `SetTalkNPC` and the elder slime's free (kinds 14 and 15): the facts words of the click frame.
+                                let slot = match click {
+                                    trs_ui::mouse_over::NpcClick::Talk(i) | trs_ui::mouse_over::NpcClick::ElderSlimeFree(i) => i,
+                                };
+                                let r = rows.get(slot.max(0) as usize);
+                                let in_reach = r.is_some_and(|r| {
+                                    let (w, h) = (r.size[0], r.size[1]);
+                                    region[0] < r.position[0] as i32 + w && (r.position[0] as i32) < region[0] + region[2] && region[1] < r.position[1] as i32 + h && (r.position[1] as i32) < region[1] + region[3]
+                                });
+                                let shimmer = r.is_some_and(|r| r.shimmer_transparency > 0.0);
+                                let rec = match click {
+                                    trs_ui::mouse_over::NpcClick::Talk(_) => trs_client::senders::npc_talk_from_click(
+                                        click,
+                                        terraria_rs::player::npc_talk_cmd::TalkWord { hovered: true, click: true, in_reach, smart_this: false, owned_651: snap.ui.owned_651 > 0, talking_this: snap.ui.talk_npc == slot, shimmer_transparent: shimmer },
+                                    ),
+                                    trs_ui::mouse_over::NpcClick::ElderSlimeFree(_) => trs_client::senders::elder_slime_free_from_click(
+                                        click,
+                                        terraria_rs::player::elder_slime_free_cmd::FreeWord { hovered: true, click: true, talking_this: snap.ui.talk_npc == slot, has_slime: false, shimmer_transparent: shimmer },
+                                    ),
+                                };
+                                if let Some(rec) = rec {
+                                    inv_route.queue.push(rec);
+                                }
+                            }
                         }
                     }
                     true
@@ -1806,7 +1926,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let held = inv.inventory.get(p.selected_item.max(0) as usize).map(|s| s.item);
                             let npc_shop = snap.container.npc_shop;
                             let diff = snap.ui.players.first().map_or(0, |s| s.difficulty);
-                            let env = trs_client::item_tooltip_client::line_env(snap, &rec, held.map_or(0, |h| h.crit), held.map_or(0, |h| h.type_), p.stealth, npc_shop, trs_ui::item_lines::Loadout::Outside, diff);
+                            let mut env = trs_client::item_tooltip_client::line_env(snap, &rec, held.map_or(0, |h| h.crit), held.map_or(0, |h| h.type_), p.stealth, npc_shop, trs_ui::item_lines::Loadout::Outside, diff);
+                            env.bestiary_notes = hover_notes.clone();
                             Some((env, trs_client::item_tooltip_client::shop_in(&rec, npc_shop), trs_client::item_tooltip_client::shop_text(loc)))
                         }
                         _ => None,
