@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Terraria.Achievements;
 using Terraria.GameContent.Creative;
 using Terraria.ID;
 
@@ -32,6 +33,8 @@ internal static class CreativeFeed
 	internal const int PowerRecordBytes = 8;
 	internal const int SacrificeRecordBytes = 12;
 		internal const int SlotBytes = 8;
+		internal const int TrackerRecordBytes = 12;
+		internal const int TrackerCap = 1024;
 	internal const int SacrificeCap = 8192;
 
 	private static byte[] _lastSacrifice;
@@ -45,10 +48,11 @@ internal static class CreativeFeed
 			PowerRecord(id, me, powers, id * PowerRecordBytes);
 		}
 
+		byte[] trackers = BuildTrackers();
 		byte[] sacrifice = BuildSacrifice(out bool changed);
 		int n = changed ? sacrifice.Length / SacrificeRecordBytes : 0;
 
-		int size = HeaderBytes + powers.Length + SlotBytes + (changed ? sacrifice.Length : 0);
+		int size = HeaderBytes + powers.Length + SlotBytes + 2 + trackers.Length + (changed ? sacrifice.Length : 0);
 		byte[] b = new byte[4 + size];
 		uint len = (uint)size;
 		b[0] = (byte)len; b[1] = (byte)(len >> 8); b[2] = (byte)(len >> 16); b[3] = (byte)(len >> 24);
@@ -70,6 +74,10 @@ internal static class CreativeFeed
 			int slotStack = slotType == 0 ? 0 : Math.Max(0, slot.stack);
 			PutI32(b, ref at, slotType);
 			PutI32(b, ref at, slotStack);
+			// The achievement trackers (every tick): a count, then the records of the tracked achievements (see BuildTrackers).
+			PutU16(b, ref at, trackers.Length / TrackerRecordBytes);
+			Buffer.BlockCopy(trackers, 0, b, at, trackers.Length);
+			at += trackers.Length;
 		if (changed)
 		{
 			Buffer.BlockCopy(sacrifice, 0, b, at, sacrifice.Length);
@@ -149,6 +157,49 @@ internal static class CreativeFeed
 		permission = p == null ? PowerPermissionLevel.LockedForEveryone : p.CurrentPermissionLevel;
 	}
 
+	// Plan 72, 10a.9 part 3 item 4 (achievement tracker bars): the tracker values of the tracked achievements, every tick. The index is
+	// the position in `CreateAchievementsList` (the list the progress feed sends). Kind 0 is an int tracker (`AchievementTracker<int>`),
+	// kind 1 a float tracker (the value and the max are the f32 bits).
+	private static byte[] BuildTrackers()
+	{
+		var rows = new List<byte>();
+		List<Achievement> list = Main.Achievements.CreateAchievementsList();
+		int count = 0;
+		for (int i = 0; i < list.Count && count < TrackerCap && i <= 0xFFFF; i++)
+		{
+			Achievement a = list[i];
+			if (!a.HasTracker)
+			{
+				continue;
+			}
+			IAchievementTracker t = a.GetTracker();
+			if (t == null)
+			{
+				continue;
+			}
+			rows.Add((byte)i);
+			rows.Add((byte)(i >> 8));
+			if (t.GetTrackerType() == TrackerType.Int)
+			{
+				var it = (AchievementTracker<int>)t;
+				rows.Add(0);
+				rows.Add(0);
+				PutI32List(rows, it.Value);
+				PutI32List(rows, it.MaxValue);
+			}
+			else
+			{
+				var ft = (AchievementTracker<float>)t;
+				rows.Add(1);
+				rows.Add(0);
+				PutI32List(rows, FloatBits(ft.Value));
+				PutI32List(rows, FloatBits(ft.MaxValue));
+			}
+			count++;
+		}
+		return rows.ToArray();
+	}
+
 	// The research counts of every item with a catalog cap (the sacrifice tracker, `TryGetSacrificeNumbers`), in item id order.
 	private static byte[] BuildSacrifice(out bool changed)
 	{
@@ -189,6 +240,11 @@ internal static class CreativeFeed
 			if (x[i] != y[i]) return false;
 		}
 		return true;
+	}
+
+	private static int FloatBits(float f)
+	{
+		return BitConverter.ToInt32(BitConverter.GetBytes(f), 0);
 	}
 
 	private static void PutI32List(List<byte> l, int v)

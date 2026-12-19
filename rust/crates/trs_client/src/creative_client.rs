@@ -766,7 +766,7 @@ mod host_feed_tests {
         powers[POWER_WIND_STRENGTH as usize] = power(false, true, 2, 0.7);
         powers[POWER_TIME_RATE as usize] = power(false, true, 2, 0.4);
         powers[POWER_SPAWN_RATE as usize] = power(false, true, 2, 0.25);
-        HostCreativeFeed { journey: true, local_player: 0, powers, slot_item: 0, slot_stack: 0, research }
+        HostCreativeFeed { journey: true, local_player: 0, powers, slot_item: 0, slot_stack: 0, research, trackers: Vec::new() }
     }
 
     #[test]
@@ -825,7 +825,7 @@ mod sacrifice_page_tests {
 
     fn feed(slot_item: i32, slot_stack: i32, research: Option<Vec<HostResearch>>) -> HostCreativeFeed {
         let powers = vec![HostPower { on: false, unlocked: true, permission: 2, value: 0.0 }; POWER_COUNT];
-        HostCreativeFeed { journey: false, local_player: 0, powers, slot_item, slot_stack, research }
+        HostCreativeFeed { journey: false, local_player: 0, powers, slot_item, slot_stack, research, trackers: Vec::new() }
     }
 
     fn centre(r: trs_ui::style::Rect) -> [f32; 2] {

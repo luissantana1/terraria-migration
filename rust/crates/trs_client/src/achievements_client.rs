@@ -26,6 +26,7 @@ use trs_ui::user_interface::FrameInput;
 
 use crate::audio_adapt::ui_sound;
 use crate::progress_feed::{AchievementRec, HostProgressFeed};
+use trs_ui::achievement_data::Tracker;
 use crate::bestiary_client::IngameState;
 use crate::sound_effects::FxSound;
 
@@ -71,6 +72,17 @@ fn frame(mouse: [f32; 2], left: bool, total_ms: f64, elapsed_ms: f64, game_menu:
 }
 
 impl AchievementsClient {
+    /// Plan 72, 10a.9 part 3 item 4: the tracker values of the tick, set on the open page's items in place (each item's `tracker`, by
+    /// its list index `id`), so the bars move while the page is open without a rebuild (the scroll and the selection stay).
+    pub fn refresh_trackers(&mut self, trackers: &[(u16, Tracker)]) {
+        if let Some(menu) = self.menu.as_mut() {
+            for a in menu.achievements.iter_mut() {
+                let index = a.id as usize;
+                a.tracker = trackers.iter().find(|(i, _)| usize::from(*i) == index).map(|(_, t)| t.clone());
+            }
+        }
+    }
+
     /// Whether the page is open.
     pub fn is_open(&self) -> bool {
         self.menu.is_some()
@@ -176,10 +188,12 @@ impl AchievementsClient {
 
 /// Plan 72, 10a.9 decision 2 (2026-12-19): the page's list, kept from the progress feed (kind 0x8D). The feed sends the list
 /// once (and again when its count changes) and the completion bits every tick, so the last list is kept here.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct AchievementFeed {
     recs: Vec<AchievementRec>,
     done: Vec<bool>,
+    /// The tracker values by list index (plan 72, 10a.9 part 3 item 4: from the creative feed 0x8E, every tick).
+    trackers: Vec<(u16, Tracker)>,
 }
 
 impl AchievementFeed {
@@ -191,8 +205,14 @@ impl AchievementFeed {
         self.done = p.achievement_done.clone();
     }
 
+    /// Takes the tracker values of the tick (the creative feed's trackers, in list order).
+    pub fn update_trackers(&mut self, trackers: &[(u16, Tracker)]) {
+        self.trackers.clear();
+        self.trackers.extend_from_slice(trackers);
+    }
+
     /// The page's list: the names and descriptions are the language keys `Achievements.<name>_Name` and `_Description` (vanilla's
-    /// `Achievement` constructor). The tracker values are not in the feed (owed), so no item has a tracker value here.
+    /// `Achievement` constructor). The tracker of an item is its value and max from the feed (`None` when it has no tracker).
     pub fn list(&self, lookup: &dyn Fn(&str) -> String) -> Vec<AchievementIn> {
         self.recs
             .iter()
@@ -206,7 +226,7 @@ impl AchievementFeed {
                 category: category_of(r.category),
                 completed: self.done.get(i).copied().unwrap_or(false),
                 icon_index: i32::from(r.icon),
-                tracker: None,
+                tracker: self.trackers.iter().find(|(index, _)| usize::from(*index) == i).map(|(_, t)| t.clone()),
             })
             .collect()
     }
@@ -385,5 +405,53 @@ pub(crate) mod tests {
         let l = f.list(&|k| k.to_string());
         assert!(l[0].completed && l[1].completed);
         assert_eq!(l[0].name, "TIMBER");
+    }
+}
+
+#[cfg(test)]
+mod tracker_tests {
+    use super::*;
+    use crate::progress_feed::HostProgressFeed;
+
+    fn feed_with_two() -> AchievementFeed {
+        let mut f = AchievementFeed::default();
+        let p = HostProgressFeed {
+            bubbles: Vec::new(),
+            bubbles_cut: false,
+            achievement_done: vec![false, true],
+            achievement_list: Some(vec![
+                AchievementRec { name: "TRACKED".into(), category: 0, icon: 1, has_tracker: true },
+                AchievementRec { name: "PLAIN".into(), category: 1, icon: 2, has_tracker: false },
+            ]),
+            bestiary: None,
+        };
+        f.update(&p);
+        f
+    }
+
+    #[test]
+    fn the_tracker_values_reach_the_list_by_index_and_only_the_tracked_item_has_one() {
+        let mut f = feed_with_two();
+        f.update_trackers(&[(0, Tracker::Int { value: 3, max: 10 })]);
+        let list = f.list(&|_| String::new());
+        assert_eq!(list[0].tracker, Some(Tracker::Int { value: 3, max: 10 }));
+        assert_eq!(list[1].tracker, None, "no tracker in the feed for the plain one");
+        assert!(list[1].completed && !list[0].completed);
+    }
+
+    #[test]
+    fn an_open_page_takes_the_new_values_in_place_and_keeps_its_items() {
+        let assets = crate::achievements_client::tests::assets();
+        let f = feed_with_two();
+        let list = f.list(&|_| String::new());
+        let mut c = AchievementsClient::default();
+        let texts = texts(&|_| String::new());
+        c.open_title([1280, 720], 1.0, &assets, texts, list);
+        c.refresh_trackers(&[(0, Tracker::Float { value: 0.25, max: 1.0 })]);
+        let menu = c.menu.as_ref().expect("the page is open");
+        assert_eq!(menu.achievements.len(), 2, "the items are the same");
+        assert_eq!(menu.achievements[0].tracker, Some(Tracker::Float { value: 0.25, max: 1.0 }));
+        c.refresh_trackers(&[]);
+        assert_eq!(c.menu.as_ref().unwrap().achievements[0].tracker, None, "a tick without the tracker clears it");
     }
 }

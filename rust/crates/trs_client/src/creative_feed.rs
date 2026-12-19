@@ -20,6 +20,10 @@ pub const POWER_ON: u8 = 1;
 pub const POWER_UNLOCKED: u8 = 2;
 /// The slot stack bound (a stack is at most 9999 in vanilla).
 pub const STACK_MAX: i32 = 9999;
+/// The tracker cap (the writer's `TrackerCap`: the achievement list's cap).
+pub const TRACKER_CAP: usize = 1024;
+
+pub use trs_ui::achievement_data::Tracker;
 
 /// One power's state (`CreativePowers` in registration order: the index is the power id).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -56,6 +60,9 @@ pub struct HostCreativeFeed {
     pub slot_stack: i32,
     /// The research rows, when they changed this tick (`None`: keep the client's copy).
     pub research: Option<Vec<HostResearch>>,
+    /// The achievement trackers of the tick: (the index in the achievement list, the tracker's value and max), tracked ones only,
+    /// in list order (plan 72, 10a.9 part 3 item 4).
+    pub trackers: Vec<(u16, Tracker)>,
 }
 
 struct Cur<'a> {
@@ -150,6 +157,35 @@ pub fn decode_creative_feed(b: &[u8]) -> Result<HostCreativeFeed, String> {
     if slot_item == 0 && slot_stack != 0 {
         return Err("creative feed slot has a stack and no item".into());
     }
+    let tracker_count = c.u16()? as usize;
+    if tracker_count > TRACKER_CAP {
+        return Err(format!("creative feed has {tracker_count} trackers, the cap is {TRACKER_CAP}"));
+    }
+    let mut trackers: Vec<(u16, Tracker)> = Vec::with_capacity(tracker_count);
+    for _ in 0..tracker_count {
+        let index = c.u16()?;
+        if trackers.last().is_some_and(|(p, _)| index <= *p) {
+            return Err("creative feed trackers are not in list order".into());
+        }
+        let kind = c.u8()?;
+        if c.u8()? != 0 {
+            return Err("creative feed tracker padding is not zero".into());
+        }
+        let value = c.i32()?;
+        let max = c.i32()?;
+        let tracker = match kind {
+            0 => Tracker::Int { value, max },
+            1 => {
+                let (v, m) = (f32::from_bits(value as u32), f32::from_bits(max as u32));
+                if !v.is_finite() || !m.is_finite() {
+                    return Err("creative feed float tracker is not finite".into());
+                }
+                Tracker::Float { value: v, max: m }
+            }
+            other => return Err(format!("creative feed tracker kind {other}")),
+        };
+        trackers.push((index, tracker));
+    }
     let research = if has_research {
         let mut rows = Vec::with_capacity(research_count);
         let mut last: Option<u16> = None;
@@ -176,7 +212,7 @@ pub fn decode_creative_feed(b: &[u8]) -> Result<HostCreativeFeed, String> {
     if c.at != b.len() {
         return Err(format!("creative feed has {} trailing bytes", b.len() - c.at));
     }
-    Ok(HostCreativeFeed { journey: flags & FLAG_JOURNEY != 0, local_player, powers, slot_item, slot_stack, research })
+    Ok(HostCreativeFeed { journey: flags & FLAG_JOURNEY != 0, local_player, powers, slot_item, slot_stack, research, trackers })
 }
 
 #[cfg(test)]
@@ -219,8 +255,44 @@ mod tests {
         let mut b = header(flags, POWER_COUNT as u16, row_count);
         b.extend_from_slice(powers);
         b.extend_from_slice(slot_bytes);
+        b.extend_from_slice(&[0, 0]); // no trackers
         b.extend_from_slice(rows);
         b
+    }
+
+    fn tracker_row(index: u16, kind: u8, value: i32, max: i32) -> Vec<u8> {
+        let mut r = index.to_le_bytes().to_vec();
+        r.push(kind);
+        r.push(0);
+        r.extend_from_slice(&value.to_le_bytes());
+        r.extend_from_slice(&max.to_le_bytes());
+        r
+    }
+
+    #[test]
+    fn the_trackers_decode_in_list_order_int_and_float() {
+        let mut b = header(0, POWER_COUNT as u16, 0);
+        b.extend_from_slice(&all_powers());
+        b.extend_from_slice(&slot(0, 0));
+        b.extend_from_slice(&2u16.to_le_bytes());
+        b.extend_from_slice(&tracker_row(3, 0, 40, 100));
+        b.extend_from_slice(&tracker_row(9, 1, 0.5f32.to_bits() as i32, 2.0f32.to_bits() as i32));
+        let f = decode_creative_feed(&b).unwrap();
+        assert_eq!(f.trackers, vec![(3, Tracker::Int { value: 40, max: 100 }), (9, Tracker::Float { value: 0.5, max: 2.0 })]);
+        // Out of list order and a non-finite float are refused.
+        let mut unsorted = header(0, POWER_COUNT as u16, 0);
+        unsorted.extend_from_slice(&all_powers());
+        unsorted.extend_from_slice(&slot(0, 0));
+        unsorted.extend_from_slice(&2u16.to_le_bytes());
+        unsorted.extend_from_slice(&tracker_row(9, 0, 1, 2));
+        unsorted.extend_from_slice(&tracker_row(3, 0, 1, 2));
+        assert!(decode_creative_feed(&unsorted).is_err(), "list order");
+        let mut nan = header(0, POWER_COUNT as u16, 0);
+        nan.extend_from_slice(&all_powers());
+        nan.extend_from_slice(&slot(0, 0));
+        nan.extend_from_slice(&1u16.to_le_bytes());
+        nan.extend_from_slice(&tracker_row(1, 1, f32::NAN.to_bits() as i32, 1.0f32.to_bits() as i32));
+        assert!(decode_creative_feed(&nan).is_err(), "NaN tracker");
     }
 
     #[test]

@@ -488,6 +488,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // the bestiary rows (kept for the entries, owed). The emote bubbles are read where the emote draws (below).
         if let Some(p) = sim.as_ref().and_then(|s| s.progress()) {
             ach_feed.update(p);
+            // Plan 72, 10a.9 part 3 item 4: the tracker values of the tick (the creative feed, 0x8E) for the page's bars.
+            if let Some(c) = sim.as_ref().and_then(|s| s.creative()) {
+                ach_feed.update_trackers(&c.trackers);
+                achievements.refresh_trackers(&c.trackers);
+            }
             if let Some(fx) = effects.as_mut() {
                 fx.sync_player_bubbles(&p.bubbles);
             }
