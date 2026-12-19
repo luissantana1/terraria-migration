@@ -20,6 +20,7 @@ namespace Terraria.PortDiag;
 //   8  15 power records of 8 bytes: flags u8 (bit 0 on: a toggle's Enabled, or the local player's IsEnabledForPlayer; bit 1 unlocked),
 //      permission u8 (CurrentPermissionLevel, 0 to 2), two zero bytes, value f32 (a slider's _sliderCurrentValueCache, or the local
 //      player's cache for the per-player slider; 0 for buttons and toggles).
+//   then the sacrifice slot, 8 bytes: item type i32 and stack i32 of Main.CreativeMenu.GetItemByIndex(0) (both 0 for air).
 //   then, if flag bit 1: N sacrifice records of 12 bytes: item id u16 (net id), zero u16, amount have i32, amount needed i32 (the
 //      catalog's cap, `TryGetSacrificeNumbers`). Only items with a catalog cap are listed, in item id order.
 internal static class CreativeFeed
@@ -30,6 +31,7 @@ internal static class CreativeFeed
 	internal const int PowerCount = 15;
 	internal const int PowerRecordBytes = 8;
 	internal const int SacrificeRecordBytes = 12;
+		internal const int SlotBytes = 8;
 	internal const int SacrificeCap = 8192;
 
 	private static byte[] _lastSacrifice;
@@ -46,7 +48,7 @@ internal static class CreativeFeed
 		byte[] sacrifice = BuildSacrifice(out bool changed);
 		int n = changed ? sacrifice.Length / SacrificeRecordBytes : 0;
 
-		int size = HeaderBytes + powers.Length + (changed ? sacrifice.Length : 0);
+		int size = HeaderBytes + powers.Length + SlotBytes + (changed ? sacrifice.Length : 0);
 		byte[] b = new byte[4 + size];
 		uint len = (uint)size;
 		b[0] = (byte)len; b[1] = (byte)(len >> 8); b[2] = (byte)(len >> 16); b[3] = (byte)(len >> 24);
@@ -62,6 +64,12 @@ internal static class CreativeFeed
 		PutU16(b, ref at, n);
 		Buffer.BlockCopy(powers, 0, b, at, powers.Length);
 		at += powers.Length;
+			// The sacrifice slot (`CreativeUI._itemSlotsForUI[0]`, read through GetItemByIndex): air is type 0 and stack 0.
+			Item slot = Main.CreativeMenu.GetItemByIndex(0);
+			int slotType = slot == null || slot.IsAir ? 0 : slot.type;
+			int slotStack = slotType == 0 ? 0 : Math.Max(0, slot.stack);
+			PutI32(b, ref at, slotType);
+			PutI32(b, ref at, slotStack);
 		if (changed)
 		{
 			Buffer.BlockCopy(sacrifice, 0, b, at, sacrifice.Length);
@@ -186,6 +194,11 @@ internal static class CreativeFeed
 	private static void PutI32List(List<byte> l, int v)
 	{
 		for (int k = 0; k < 4; k++) l.Add((byte)(v >> (8 * k)));
+	}
+
+	private static void PutI32(byte[] b, ref int at, int v)
+	{
+		for (int k = 0; k < 4; k++) b[at++] = (byte)(v >> (8 * k));
 	}
 
 	private static void PutU16(byte[] b, ref int at, int v)

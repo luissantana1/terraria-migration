@@ -1,8 +1,9 @@
 //! Plan 72, 10a.9 part 3 items 1 and 2 (2026-12-19, no snapshot bump): the creative feed, a typed down-frame before the snapshot,
 //! kind u8 0x8E (`CREATIVE_KIND`). The writer is `csharp/common/PortDiag/CreativeFeed.cs`; the layout is in that file's header
 //! and in plan 72 ("10a.9 part 3, creative feed 0x8E"). It carries the Journey power state (the 15 powers in registration order:
-//! on, unlocked, permission, slider value) for the local player, and the sacrifice research counts of every item with a catalog
-//! cap (sent only when they changed; a client keeps its copy otherwise). Bounded: 15 power records, at most 8192 research rows.
+//! on, unlocked, permission, slider value) for the local player, the sacrifice slot's item and stack (every tick), and the
+//! sacrifice research counts of every item with a catalog cap (sent only when they changed; a client keeps its copy otherwise).
+//! Bounded: 15 power records, at most 8192 research rows.
 
 /// The frame's type byte (`CreativeKind` in the writer).
 pub const CREATIVE_KIND: u8 = 0x8E;
@@ -17,6 +18,8 @@ pub const SACRIFICE_CAP: usize = 8192;
 /// Power record flag bits.
 pub const POWER_ON: u8 = 1;
 pub const POWER_UNLOCKED: u8 = 2;
+/// The slot stack bound (a stack is at most 9999 in vanilla).
+pub const STACK_MAX: i32 = 9999;
 
 /// One power's state (`CreativePowers` in registration order: the index is the power id).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,6 +51,9 @@ pub struct HostCreativeFeed {
     pub local_player: u8,
     /// The 15 powers, the index is the power id.
     pub powers: Vec<HostPower>,
+    /// The sacrifice slot's item type (0 for air) and stack (0 for air): `Main.CreativeMenu.GetItemByIndex(0)`.
+    pub slot_item: i32,
+    pub slot_stack: i32,
     /// The research rows, when they changed this tick (`None`: keep the client's copy).
     pub research: Option<Vec<HostResearch>>,
 }
@@ -84,8 +90,9 @@ impl Cur<'_> {
 }
 
 /// Decodes a creative frame (see the module doc). Rejects a wrong kind or version, unknown flag bits, nonzero reserved bytes,
-/// a power count other than 15, a permission above 2, a non-finite slider value, a research row with a negative amount or a
-/// zero total, a row count above the cap, and any length that does not match the bytes.
+/// a power count other than 15, a permission above 2, a non-finite slider value, a slot with a stack and no item (or a stack out
+/// of range), a research row with a negative amount or a zero total, rows out of item order, a row count above the cap, and any
+/// length that does not match the bytes.
 pub fn decode_creative_feed(b: &[u8]) -> Result<HostCreativeFeed, String> {
     let mut c = Cur { b, at: 0 };
     let kind = c.u8()?;
@@ -135,6 +142,14 @@ pub fn decode_creative_feed(b: &[u8]) -> Result<HostCreativeFeed, String> {
         }
         powers.push(HostPower { on: f & POWER_ON != 0, unlocked: f & POWER_UNLOCKED != 0, permission, value });
     }
+    let slot_item = c.i32()?;
+    let slot_stack = c.i32()?;
+    if slot_item < 0 || !(0..=STACK_MAX).contains(&slot_stack) {
+        return Err(format!("creative feed slot {slot_item} x {slot_stack} is out of range"));
+    }
+    if slot_item == 0 && slot_stack != 0 {
+        return Err("creative feed slot has a stack and no item".into());
+    }
     let research = if has_research {
         let mut rows = Vec::with_capacity(research_count);
         let mut last: Option<u16> = None;
@@ -161,7 +176,7 @@ pub fn decode_creative_feed(b: &[u8]) -> Result<HostCreativeFeed, String> {
     if c.at != b.len() {
         return Err(format!("creative feed has {} trailing bytes", b.len() - c.at));
     }
-    Ok(HostCreativeFeed { journey: flags & FLAG_JOURNEY != 0, local_player, powers, research })
+    Ok(HostCreativeFeed { journey: flags & FLAG_JOURNEY != 0, local_player, powers, slot_item, slot_stack, research })
 }
 
 #[cfg(test)]
@@ -185,32 +200,48 @@ mod tests {
         (0..POWER_COUNT).flat_map(|i| power(if i == 0 { POWER_ON | POWER_UNLOCKED } else { POWER_UNLOCKED }, 2, i as f32 / 10.0)).collect()
     }
 
+    fn slot(item: i32, stack: i32) -> Vec<u8> {
+        let mut s = item.to_le_bytes().to_vec();
+        s.extend_from_slice(&stack.to_le_bytes());
+        s
+    }
+
+    fn row(item: u16, have: i32, needed: i32) -> Vec<u8> {
+        let mut r = item.to_le_bytes().to_vec();
+        r.extend_from_slice(&[0, 0]);
+        r.extend_from_slice(&have.to_le_bytes());
+        r.extend_from_slice(&needed.to_le_bytes());
+        r
+    }
+
+    /// A frame of the given flags, with the power bytes, the slot and the research rows (`rows` are already encoded).
+    fn frame(flags: u8, powers: &[u8], slot_bytes: &[u8], rows: &[u8], row_count: u16) -> Vec<u8> {
+        let mut b = header(flags, POWER_COUNT as u16, row_count);
+        b.extend_from_slice(powers);
+        b.extend_from_slice(slot_bytes);
+        b.extend_from_slice(rows);
+        b
+    }
+
     #[test]
-    fn the_power_state_decodes_in_registration_order() {
-        let mut b = header(FLAG_JOURNEY, POWER_COUNT as u16, 0);
-        b.extend_from_slice(&all_powers());
+    fn the_power_state_and_the_slot_decode_in_registration_order() {
+        let b = frame(FLAG_JOURNEY, &all_powers(), &slot(1001, 37), &[], 0);
         let f = decode_creative_feed(&b).unwrap();
         assert!(f.journey);
         assert_eq!(f.local_player, 3);
         assert_eq!(f.powers.len(), POWER_COUNT);
         assert_eq!(f.powers[0], HostPower { on: true, unlocked: true, permission: 2, value: 0.0 });
-        assert_eq!(f.powers[1].on, false);
-        assert!(f.powers[1].unlocked);
+        assert!(!f.powers[1].on && f.powers[1].unlocked);
         assert!((f.powers[8].value - 0.8).abs() < 1e-6);
+        assert_eq!((f.slot_item, f.slot_stack), (1001, 37));
         assert!(f.research.is_none());
     }
 
     #[test]
-    fn the_research_rows_decode_in_item_order() {
-        let mut b = header(FLAG_SACRIFICE, POWER_COUNT as u16, 2);
-        b.extend_from_slice(&all_powers());
-        for (item, have, needed) in [(5u16, 3i32, 50i32), (700u16, 0, 1)] {
-            b.extend_from_slice(&item.to_le_bytes());
-            b.extend_from_slice(&[0, 0]);
-            b.extend_from_slice(&have.to_le_bytes());
-            b.extend_from_slice(&needed.to_le_bytes());
-        }
-        let f = decode_creative_feed(&b).unwrap();
+    fn an_empty_slot_is_air_and_the_research_rows_decode_in_item_order() {
+        let rows = [row(5, 3, 50), row(700, 0, 1)].concat();
+        let f = decode_creative_feed(&frame(FLAG_SACRIFICE, &all_powers(), &slot(0, 0), &rows, 2)).unwrap();
+        assert_eq!((f.slot_item, f.slot_stack), (0, 0));
         assert_eq!(
             f.research.unwrap(),
             vec![HostResearch { item: 5, have: 3, needed: 50 }, HostResearch { item: 700, have: 0, needed: 1 }]
@@ -220,8 +251,7 @@ mod tests {
 
     #[test]
     fn the_bounds_and_the_checks_hold() {
-        let mut ok = header(0, POWER_COUNT as u16, 0);
-        ok.extend_from_slice(&all_powers());
+        let ok = frame(0, &all_powers(), &slot(0, 0), &[], 0);
         assert!(decode_creative_feed(&ok).is_ok());
         assert!(decode_creative_feed(&header(0, 14, 0)).is_err(), "power count");
         assert!(decode_creative_feed(&header(0, POWER_COUNT as u16, 9000)).is_err(), "research cap");
@@ -233,29 +263,21 @@ mod tests {
         let mut trailing = ok.clone();
         trailing.push(0);
         assert!(decode_creative_feed(&trailing).is_err(), "trailing bytes");
-        let mut bad_perm = header(0, POWER_COUNT as u16, 0);
-        bad_perm.extend_from_slice(&power(0, 3, 0.0));
-        bad_perm.extend_from_slice(&all_powers()[8..]);
+        let bad_perm = frame(0, &[power(0, 3, 0.0), all_powers()[8..].to_vec()].concat(), &slot(0, 0), &[], 0);
         assert!(decode_creative_feed(&bad_perm).is_err(), "permission above 2");
-        let mut nan = header(0, POWER_COUNT as u16, 0);
-        nan.extend_from_slice(&power(0, 2, f32::NAN));
-        nan.extend_from_slice(&all_powers()[8..]);
+        let nan = frame(0, &[power(0, 2, f32::NAN), all_powers()[8..].to_vec()].concat(), &slot(0, 0), &[], 0);
         assert!(decode_creative_feed(&nan).is_err(), "NaN slider");
     }
 
     #[test]
-    fn a_research_row_must_be_plausible_and_sorted() {
-        let mut base = header(FLAG_SACRIFICE, POWER_COUNT as u16, 1);
-        base.extend_from_slice(&all_powers());
-        let mut zero_total = base.clone();
-        zero_total.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    fn the_slot_and_the_research_rows_must_be_plausible_and_sorted() {
+        let stack_no_item = frame(0, &all_powers(), &slot(0, 4), &[], 0);
+        assert!(decode_creative_feed(&stack_no_item).is_err(), "a stack with no item");
+        let too_big = frame(0, &all_powers(), &slot(7, 10000), &[], 0);
+        assert!(decode_creative_feed(&too_big).is_err(), "a stack above 9999");
+        let zero_total = frame(FLAG_SACRIFICE, &all_powers(), &slot(0, 0), &row(1, 0, 0), 1);
         assert!(decode_creative_feed(&zero_total).is_err(), "a zero total");
-        let mut two = header(FLAG_SACRIFICE, POWER_COUNT as u16, 2);
-        two.extend_from_slice(&all_powers());
-        for item in [9u16, 4u16] {
-            two.extend_from_slice(&item.to_le_bytes());
-            two.extend_from_slice(&[0, 0, 1, 0, 0, 0, 5, 0, 0, 0]);
-        }
-        assert!(decode_creative_feed(&two).is_err(), "rows out of item order");
+        let unsorted = frame(FLAG_SACRIFICE, &all_powers(), &slot(0, 0), &[row(9, 1, 5), row(4, 1, 5)].concat(), 2);
+        assert!(decode_creative_feed(&unsorted).is_err(), "rows out of item order");
     }
 }

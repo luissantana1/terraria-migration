@@ -42,7 +42,10 @@ use trs_ui::user_interface::{FrameInput, UserInterface};
 
 use crate::audio_adapt::ui_sound;
 use crate::creative_feed::{HostCreativeFeed, HostPower, HostResearch, POWER_COUNT};
-use crate::senders::set_power_from_out;
+use crate::senders::{sacrifice_from_out, set_power_from_out};
+use terraria_rs::player::sacrifice_cmd::SacrificeWord;
+use trs_ui::creative_infinite::{self, InfiniteNodes, InfiniteOut, InfiniteState, InfiniteTexts, InfiniteInput};
+use trs_ui::creative_sacrifice::{SacrificeOut, SacrificeRequest, SacrificeResult, SacrificeView};
 use crate::sound_effects::FxSound;
 use terraria_rs::player::PlayerLocalCommand;
 
@@ -135,6 +138,39 @@ pub fn menu_input() -> MenuInput {
     MenuInput { powers: unfed_powers(), elaborated: false, teammate_unlocks: false }
 }
 
+/// The sacrifice page's view of the slot (`GetSacrificeNumbers`, `Main.mouseItem.IsAir`): the slot's item and stack from the feed, and
+/// the research row of that item (have and the catalog's total). An item without a row has no catalog cap (`numbers_ok` false).
+/// The host's mouse item is not on the client: `mouse_item_air` is true (named in the module doc).
+pub fn sacrifice_view(research: &[HostResearch], slot_item: i32, slot_stack: i32) -> SacrificeView {
+    if slot_item == 0 {
+        return SacrificeView { item_id_checked: 0, amount_have: 0, amount_needed: 0, slot_stack: 0, numbers_ok: false, mouse_item_air: true };
+    }
+    let row = research.iter().find(|r| r.item as i32 == slot_item);
+    SacrificeView {
+        item_id_checked: slot_item,
+        amount_have: row.map_or(0, |r| r.have),
+        amount_needed: row.map_or(0, |r| r.needed),
+        slot_stack,
+        numbers_ok: row.is_some(),
+        mouse_item_air: true,
+    }
+}
+
+/// The infinite window's texts: the confirm label's key (the caller localizes the draw; the labels are not drawn yet, named).
+fn infinite_texts() -> InfiniteTexts {
+    InfiniteTexts { search_placeholder: String::new(), confirm_label: "CreativePowers.ConfirmInfiniteItemSacrifice".to_string() }
+}
+
+/// The sparks' offsets: two uniform values in -1 to 1 from a small generator (vanilla's `NextVector2Circular(4, 3)` is not reproduced;
+/// the burst is cosmetic and the sparks differ from vanilla's random draw).
+fn spark_offset(seed: &mut u64) -> [f32; 2] {
+    let mut next = || {
+        *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((*seed >> 40) as f32 / (1u64 << 24) as f32) * 2.0 - 1.0
+    };
+    [next(), next()]
+}
+
 /// Plan 72, 10a.9 part 3 item 1: the host's power state over the page's inputs (the creative feed, 0x8E). Each power's unlock is
 /// `GetIsUnlocked()` and its permission (`IsAvailableForPlayer` for the host, the local player, is permission 1 or 2); a toggle's
 /// selection is the host's `Enabled` (or the local player's per-player value); a slider's value is the host's cache. The power id
@@ -175,6 +211,17 @@ struct Page {
     nodes: CreativeMenuNodes,
     state: MenuState,
     input: MenuInput,
+    /// The infinite items window (plan 72, 10a.9 part 3 item 2): its state and nodes, built on the window element at open. Only the
+    /// research page (the sacrifice panel) is fed and drawn; the items grid is not (named in the module doc).
+    infinite: Option<(InfiniteState, InfiniteNodes)>,
+}
+
+/// A sacrifice request sent (kind 22) and not yet seen in the feed: the slot's stack before it, and the ticks waited.
+#[derive(Clone, Copy, Debug)]
+struct PendingSacrifice {
+    req: SacrificeRequest,
+    slot_before: i32,
+    ticks: u32,
 }
 
 /// What one update produced for the caller: the kind 21 records to queue, the mouse-interface flag of the hovered strips, and
@@ -209,6 +256,15 @@ pub struct CreativeClient {
     /// The screen and UI scale of the last open (the page is rebuilt on the same screen when the host state changes).
     screen: [f32; 2],
     ui_scale: f32,
+    /// The sacrifice slot's item type and stack, from the feed (every tick; 0 for air).
+    slot_item: i32,
+    slot_stack: i32,
+    /// Counts the research sends: the infinite window's `LastEditId` (a change refreshes its contents).
+    research_edit: i32,
+    /// The sacrifice request sent and not yet answered by the feed.
+    pending: Option<PendingSacrifice>,
+    /// The sparks' random state (the burst's offsets, `Main.rand.NextVector2Circular`, as a small generator).
+    rng: u64,
 }
 
 fn frame(mouse: [f32; 2], left: bool, total_ms: f64, elapsed_ms: f64) -> FrameInput {
@@ -273,18 +329,65 @@ impl CreativeClient {
             self.journey = f.journey;
             if let Some(r) = &f.research {
                 self.research = r.clone();
+                self.research_edit = self.research_edit.wrapping_add(1);
             }
+            self.slot_item = f.slot_item;
+            self.slot_stack = f.slot_stack;
             for id in TOGGLE_IDS {
                 if let Some(h) = self.powers.get(id as usize) {
                     self.toggles.insert(id, h.on);
                 }
             }
+            self.resolve_pending();
         }
         let want = self.current_input();
         let differs = self.page.as_ref().map_or(false, |p| p.input.powers != want.powers);
         if differs {
             let (screen, scale) = (self.screen, self.ui_scale);
             self.open_page(screen, scale, assets);
+        }
+    }
+
+    /// The sacrifice answer: the host consumed the slot's stack (the feed's slot falls by the amount taken), so the reply is read from
+    /// the stack change of the feed after the request. Waits up to 3 ticks for the change (the host may run the command a tick later);
+    /// no change in that time is `CannotSacrifice`. The research total is the request's have plus the amount taken.
+    fn resolve_pending(&mut self) {
+        let Some(mut pen) = self.pending else { return };
+        pen.ticks += 1;
+        let taken = (pen.slot_before - self.slot_stack).max(0);
+        if taken == 0 && pen.ticks < 3 {
+            self.pending = Some(pen);
+            return;
+        }
+        self.pending = None;
+        let have = pen.req.amount_have + taken;
+        let result = if taken == 0 {
+            SacrificeResult::CannotSacrifice
+        } else if have >= pen.req.amount_needed {
+            SacrificeResult::SacrificedAndDone
+        } else {
+            SacrificeResult::SacrificedButNotDone
+        };
+        if let Some((st, _)) = self.page.as_mut().and_then(|p| p.infinite.as_mut()) {
+            creative_infinite::apply_sacrifice_result(st, pen.req, result, taken);
+        }
+    }
+
+    /// Routes one out of the infinite window: the sacrifice request becomes the kind 22 record (and the pending answer), its sounds and
+    /// tooltips go to the page's outs, and the mouse interface flag is kept. The grid and search outs are not built (named).
+    fn route_infinite(&mut self, o: InfiniteOut, out: &mut CreativeOuts) {
+        match o {
+            InfiniteOut::MouseInterface => out.mouse_interface = true,
+            InfiniteOut::Sacrifice(SacrificeOut::Request(req)) => {
+                let w = SacrificeWord { window_open: self.enabled, click: true, journey: self.journey, research_page: true, numbers_ok: true, count_fits: true };
+                if let Some(rec) = sacrifice_from_out(&SacrificeOut::Request(req), w) {
+                    out.records.push(rec);
+                    self.pending = Some(PendingSacrifice { req, slot_before: self.slot_stack, ticks: 0 });
+                }
+            }
+            InfiniteOut::Sacrifice(SacrificeOut::Sound(id)) => self.fx.push(FxSound::Legacy(ui_sound(id as i32))),
+            InfiniteOut::Sacrifice(SacrificeOut::MouseText { key }) => out.mouse_text.push(key),
+            _ => {}
         }
     }
 
@@ -323,6 +426,12 @@ impl CreativeClient {
             e.height = trs_ui::style::StyleDimension::from_pixels(screen[1]);
         }
         let (nodes, _outs) = cpm::open(&mut tree, assets, root, &input, &self.menu_state);
+        // The infinite window's content (the sacrifice panel is its research page; the items grid waits for the item records).
+        let view = sacrifice_view(&self.research, self.slot_item, self.slot_stack);
+        let window_input = InfiniteInput { tracker_id: 1, last_edit_id: self.research_edit, progress: &[], sacrifice: view };
+        let infinite = creative_infinite::build(&mut tree, assets, nodes.window, &window_input, &infinite_texts());
+        // The confirm button takes the click (the window's own listens are not set by the build).
+        tree.get_mut(infinite.1.sacrifice_nodes.confirm).listens |= MouseKind::LeftClick.bit();
         tree.recalculate(root);
         // The elements that take the mouse: the buttons (click and hover) and the strips (hover, `_hovered`). Vanilla's `event != null`
         // checks are these listens bits.
@@ -335,7 +444,7 @@ impl CreativeClient {
         }
         let mut ui = UserInterface::new(tree);
         ui.set_state(Some(root), &frame([0.0, 0.0], false, self.clock_ms, 0.0));
-        self.page = Some(Page { ui, root, nodes, state: self.menu_state, input });
+        self.page = Some(Page { ui, root, nodes, state: self.menu_state, input, infinite: Some(infinite) });
     }
 
     /// The page's update for this frame: the clock, the hovers and clicks of the tree, and the out events. Each power click becomes
@@ -350,6 +459,9 @@ impl CreativeClient {
         p.ui.update(&frame(mouse, left, self.clock_ms, TICK_MS));
         let events = std::mem::take(&mut p.ui.events);
         let mut reorder = false;
+        // The infinite window's outs (routed after the page's borrow ends) and the pages the strips chose (`InfinitePage`).
+        let mut infinite_outs: Vec<InfiniteOut> = Vec::new();
+        let mut pages: Vec<cpm::InfinitePage> = Vec::new();
         for ev in &events {
             // The mouse lands on the deepest element (a button's icon child is the hit), so the events are mapped to the
             // button or strip above it.
@@ -358,6 +470,17 @@ impl CreativeClient {
             let over_strip = strips.iter().any(|s| within(&p.ui.tree, node, *s));
             match ev.kind {
                 MouseKind::LeftClick => {
+                    // The infinite window (the sacrifice panel's confirm and the window's own elements) takes the click first.
+                    if let Some((st, nd)) = p.infinite.as_mut() {
+                        if within(&p.ui.tree, node, nd.window) {
+                            let view = sacrifice_view(&self.research, self.slot_item, self.slot_stack);
+                            let input = InfiniteInput { tracker_id: 1, last_edit_id: self.research_edit, progress: &[], sacrifice: view };
+                            // The hit may be the button's child (its label or icon): the button above it is the target.
+                            let target = if within(&p.ui.tree, node, nd.sacrifice_nodes.confirm) { nd.sacrifice_nodes.confirm } else { node };
+                            infinite_outs.extend(creative_infinite::click(&mut p.ui.tree, nd, st, &input, target));
+                            continue;
+                        }
+                    }
                     let Some(index) = p.nodes.buttons.iter().position(|b| within(&p.ui.tree, node, b.node)) else { continue };
                     if let Click::Power { power_id, .. } = p.nodes.buttons[index].click.clone() {
                         // A toggle sends the negation of its selection; a simple button always sends 1 (`UsePower()`).
@@ -376,6 +499,10 @@ impl CreativeClient {
                     } else {
                         let r = cpm::click_button(&mut p.nodes, &mut p.state, index);
                         reorder |= r.refresh;
+                        pages.extend(r.outs.iter().filter_map(|o| match o {
+                            CreativeMenuOut::InfinitePage(pg) => Some(*pg),
+                            _ => None,
+                        }));
                     }
                 }
                 MouseKind::MouseOver if over_strip => cpm::strip_mouse_over(&mut p.state),
@@ -384,7 +511,26 @@ impl CreativeClient {
             }
         }
         if reorder {
-            cpm::refresh_order(&mut p.ui.tree, &p.nodes, &p.state);
+            for o in cpm::refresh_order(&mut p.ui.tree, &p.nodes, &p.state) {
+                if let CreativeMenuOut::InfinitePage(pg) = o {
+                    pages.push(pg);
+                }
+            }
+        }
+        // The chosen infinite page: the research page shows the sacrifice panel (`SetPageTypeToShow`).
+        for pg in pages {
+            if let Some((st, _)) = p.infinite.as_mut() {
+                creative_infinite::set_page(st, pg);
+            }
+        }
+        // The window's own update (the sacrifice animation, the hovers), once per frame.
+        if let Some((st, nd)) = p.infinite.as_mut() {
+            let view = sacrifice_view(&self.research, self.slot_item, self.slot_stack);
+            let input = InfiniteInput { tracker_id: 1, last_edit_id: self.research_edit, progress: &[], sacrifice: view };
+            let mut seed = self.rng;
+            let mut rng = || spark_offset(&mut seed);
+            infinite_outs.extend(creative_infinite::update(&mut p.ui.tree, nd, st, &input, &mut rng));
+            self.rng = seed;
         }
         // The per-frame update: unlock colours, the tooltips of the hovered categories, the strips' mouse interface.
         for o in cpm::update(&p.ui.tree, &mut p.nodes, &p.state, p.input.elaborated) {
@@ -397,6 +543,9 @@ impl CreativeClient {
             }
         }
         self.menu_state = p.state;
+        for o in infinite_outs {
+            self.route_infinite(o, &mut out);
+        }
         out
     }
 
@@ -408,6 +557,33 @@ impl CreativeClient {
         for s in &d.strips {
             fill(batch, px, s.rect, s.background)?;
             outline(batch, px, [s.rect.x, s.rect.y, s.rect.width, s.rect.height], s.border)?;
+        }
+        // The infinite window's research page: the sacrifice panel (background, cogs, pistons, confirm button, sparks). The count text
+        // and the slot's item are not drawn yet (the text and slot ports are named gaps in the module doc).
+        if let Some((st, nd)) = p.infinite.as_ref() {
+            let (idraw, _) = creative_infinite::draw(&p.ui.tree, assets, nd, st, &[], &infinite_texts(), [0, 0], false);
+            if let Some(s) = idraw.sacrifice {
+                fill(batch, px, s.panel, s.background)?;
+                outline(batch, px, rect4(s.panel), s.border)?;
+                for c in &s.cogs {
+                    let tex = assets.get(c.texture);
+                    if tex.size != [0, 0] {
+                        let origin = [c.rect.width as f32 * 0.5, c.rect.height as f32 * 0.5];
+                        batch.draw_at(tex.id, tex.size, None, c.centre, [255, 255, 255, 255], c.rotation, origin, [1.0, 1.0], 0, 0.0)?;
+                    }
+                }
+                let pistons = assets.get(trs_ui::creative_sacrifice::PISTONS);
+                if pistons.size != [0, 0] {
+                    batch.draw_at(pistons.id, pistons.size, Some(s.piston_source), [s.pistons.x as f32, s.pistons.y as f32], [255, 255, 255, 255], 0.0, [0.0; 2], [1.0, 1.0], 0, 0.0)?;
+                }
+                fill(batch, px, s.confirm, s.confirm_background)?;
+                outline(batch, px, rect4(s.confirm), s.confirm_border)?;
+                for sp in &s.sparks {
+                    let size = (4.0 * sp.scale).round().max(1.0) as i32;
+                    let r = Rect { x: sp.centre[0].round() as i32 - size / 2, y: sp.centre[1].round() as i32 - size / 2, width: size, height: size };
+                    fill(batch, px, r, sp.colour)?;
+                }
+            }
         }
         let sheet = assets.get(ICON_SHEET);
         for b in &d.buttons {
@@ -590,7 +766,7 @@ mod host_feed_tests {
         powers[POWER_WIND_STRENGTH as usize] = power(false, true, 2, 0.7);
         powers[POWER_TIME_RATE as usize] = power(false, true, 2, 0.4);
         powers[POWER_SPAWN_RATE as usize] = power(false, true, 2, 0.25);
-        HostCreativeFeed { journey: true, local_player: 0, powers, research }
+        HostCreativeFeed { journey: true, local_player: 0, powers, slot_item: 0, slot_stack: 0, research }
     }
 
     #[test]
@@ -636,5 +812,111 @@ mod host_feed_tests {
         let before = c.page.as_ref().unwrap().input.clone();
         c.feed(Some(&host_feed(None)), &assets);
         assert_eq!(c.page.as_ref().unwrap().input, before);
+    }
+}
+
+#[cfg(test)]
+mod sacrifice_page_tests {
+    use super::*;
+    use crate::creative_feed::{HostCreativeFeed, HostPower, HostResearch};
+    use terraria_rs::player::PLAYER_LOCAL_CMD_SACRIFICE;
+    use trs_ui::creative_powers_menu::InfinitePage;
+    use trs_ui::creative_sacrifice::SACRIFICE_TIME;
+
+    fn feed(slot_item: i32, slot_stack: i32, research: Option<Vec<HostResearch>>) -> HostCreativeFeed {
+        let powers = vec![HostPower { on: false, unlocked: true, permission: 2, value: 0.0 }; POWER_COUNT];
+        HostCreativeFeed { journey: false, local_player: 0, powers, slot_item, slot_stack, research }
+    }
+
+    fn centre(r: trs_ui::style::Rect) -> [f32; 2] {
+        [r.x as f32 + r.width as f32 / 2.0, r.y as f32 + r.height as f32 / 2.0]
+    }
+
+    /// The research category chosen (as a click on the category would): the strips are re-ordered, the window is attached and laid out,
+    /// and the page the order names (`InfinitePage::Research`) is shown.
+    fn open_research(c: &mut CreativeClient) {
+        let p = c.page.as_mut().expect("the page is open");
+        p.state.main = cpm::OPT_RESEARCH;
+        let outs = cpm::refresh_order(&mut p.ui.tree, &p.nodes, &p.state);
+        p.ui.tree.recalculate(p.root);
+        let pages: Vec<InfinitePage> = outs
+            .iter()
+            .filter_map(|o| match o {
+                CreativeMenuOut::InfinitePage(pg) => Some(*pg),
+                _ => None,
+            })
+            .collect();
+        let (st, _) = p.infinite.as_mut().expect("the window is built at open");
+        for pg in pages {
+            creative_infinite::set_page(st, pg);
+        }
+    }
+
+    fn confirm_at(c: &CreativeClient) -> [f32; 2] {
+        let p = c.page.as_ref().unwrap();
+        let confirm = p.infinite.as_ref().unwrap().1.sacrifice_nodes.confirm;
+        centre(p.ui.tree.dimensions(confirm).to_rectangle())
+    }
+
+    #[test]
+    fn the_view_reads_the_slot_and_its_research_row() {
+        let rows = [HostResearch { item: 1001, have: 2, needed: 7 }];
+        let v = sacrifice_view(&rows, 1001, 4);
+        assert_eq!((v.item_id_checked, v.amount_have, v.amount_needed, v.slot_stack), (1001, 2, 7, 4));
+        assert!(v.numbers_ok && v.mouse_item_air);
+        assert!(!sacrifice_view(&rows, 9, 3).numbers_ok, "an item with no catalog cap");
+        let air = sacrifice_view(&rows, 0, 0);
+        assert!(!air.numbers_ok && air.slot_stack == 0 && air.item_id_checked == 0);
+    }
+
+    #[test]
+    fn the_confirm_click_sends_kind_22_and_the_next_stack_change_answers_it() {
+        let assets = crate::achievements_client::tests::assets();
+        let mut c = CreativeClient::default();
+        c.toggle([1280.0, 720.0], 1.0, &assets, true, false, false);
+        c.feed(Some(&feed(1001, 4, Some(vec![HostResearch { item: 1001, have: 2, needed: 7 }]))), &assets);
+        open_research(&mut c);
+        for _ in 0..13 {
+            c.update([0.0, 0.0], false, true);
+        }
+        let at = confirm_at(&c);
+        let outs = c.update(at, true, true);
+        let outs2 = c.update(at, false, true);
+        let recs: Vec<_> = outs.records.into_iter().chain(outs2.records).collect();
+        assert_eq!(recs.len(), 1, "one confirm, one kind 22 record");
+        let (kind, ints) = (recs[0].kind, recs[0].ints);
+        assert_eq!(kind, PLAYER_LOCAL_CMD_SACRIFICE);
+        assert_eq!(ints[0], 1001, "the slot item");
+        assert_eq!(ints[1], 4, "min(the stack 4, the 5 still needed)");
+        assert!(c.pending.is_some(), "the request waits for the feed");
+        // The host took the 4 items: the slot's stack falls and the research total rises by 4 (2 to 6 of 7).
+        c.feed(Some(&feed(1001, 0, Some(vec![HostResearch { item: 1001, have: 6, needed: 7 }]))), &assets);
+        assert!(c.pending.is_none());
+        let p = c.page.as_ref().unwrap();
+        let st = &p.infinite.as_ref().unwrap().0;
+        assert_eq!(st.sacrifice.last_have, 6, "the total after the sacrifice");
+        assert_eq!(st.sacrifice.time_left, SACRIFICE_TIME, "the burst starts");
+        assert!(!st.sacrifice.research_complete, "6 of 7 is not done");
+    }
+
+    #[test]
+    fn no_stack_change_in_three_ticks_is_a_cannot_sacrifice_and_sends_nothing_more() {
+        let assets = crate::achievements_client::tests::assets();
+        let mut c = CreativeClient::default();
+        c.toggle([1280.0, 720.0], 1.0, &assets, true, false, false);
+        c.feed(Some(&feed(1001, 4, Some(vec![HostResearch { item: 1001, have: 2, needed: 7 }]))), &assets);
+        open_research(&mut c);
+        for _ in 0..13 {
+            c.update([0.0, 0.0], false, true);
+        }
+        let at = confirm_at(&c);
+        c.update(at, true, true);
+        c.update(at, false, true);
+        for _ in 0..3 {
+            c.feed(Some(&feed(1001, 4, None)), &assets);
+        }
+        assert!(c.pending.is_none(), "the request is answered as CannotSacrifice");
+        let p = c.page.as_ref().unwrap();
+        assert_eq!(p.infinite.as_ref().unwrap().0.sacrifice.time_left, 0, "no burst for a refused sacrifice");
     }
 }
