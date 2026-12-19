@@ -656,7 +656,7 @@ Built compile-only, 2026-12-18 (Haiku build agent). Layer driver in `trs_ui`, th
 
 | Status | Layers (module or owner) |
 |---|---|
-| Ported (trs_ui draw exists, not called) | Town NPC House Banners (`house_banners`, state stand-in, Q11), Ingame Options (`ingame_options`), Invasion Progress Bars (`invasion_bar`), Map / Minimap (`minimap`), Hair Window (`hair_window`), Dresser Window (`dresser_window`), NPC / Sign Dialog (`npc_chat_sign`), Interface Logic 3 and 4 (`interface_logic`), Hotbar (`inworld::hotbar_layer`), Radial Hotbars (`radial_hotbars`), Mouse Text (`mouse_text`), Player Chat (`chat_layer`), Cursor (`cursor`), Mouse Over (`mouse_over`), Interact Item Icon (`interact_icon`) |
+| Ported (trs_ui draw exists, not called) | Town NPC House Banners (`house_banners`, state stand-in, Q11), Ingame Options (`ingame_options`), Invasion Progress Bars (`invasion_bar`), Map / Minimap (`minimap`; WIRED 10a.9a, draws nothing until the texture exists; the full map is not wired), Hair Window (`hair_window`), Dresser Window (`dresser_window`), NPC / Sign Dialog (`npc_chat_sign`), Interface Logic 3 and 4 (`interface_logic`), Hotbar (`inworld::hotbar_layer`), Radial Hotbars (`radial_hotbars`), Mouse Text (`mouse_text`), Player Chat (`chat_layer`), Cursor (`cursor`), Mouse Over (`mouse_over`), Interact Item Icon (`interact_icon`) |
 | Stub, 10a.4 | Entity Markers, Tile Grid Option, Wire Selection |
 | Stub, 10a.5 | Smart Cursor Targets, Laser Ruler, Ruler, Fancy UI, Entity Health Bars, Resource Bars, Info Accessories Bar, Builder Accessories Bar |
 | Stub, 10a.6 | Inventory, Mouse Item / NPC Head |
@@ -3296,3 +3296,83 @@ the brief applies to C#/rewriter changes; none made). Host data stays in the 0x8
 **Checks.** `python3 tools/gen-secret-seeds.py --check` exit 0. `cargo test --release -p trs_ui --lib` 1311 passed (secret seed 7 new, 23 with the list). `cargo test --release -p trs_client --lib` 385 passed (`difficulty_colours_are_vanilla`, `the_random_world_name_lists_are_the_english_table`, `text_boxes_open_feed_and_close_and_copies_are_taken_once`, `the_voice_preview_plays_the_hurt_sound_of_the_voice`, text_entry 4). `cargo check -p trs_client` clean. Not run this part: the live linked run and the identity runs (no C# or rewriter change, no snapshot change).
 
 **Vanilla-difference rows (accepted until 10b while linked):** the random name draws come from the presentation stream (`TRS_MENU_SEED`), not `Main.rand`; the collector's edition is off; the favourite, rename and delete writes do not reach the host; the option flags of a copied seed are not applied yet.
+
+## 10a.9a status (minimap and full map, Haiku build agent, 2026-12-19)
+
+Commit: 7dcaee0 (`rust/crates/trs_client/src/map_client.rs` new, `lib.rs`, `main.rs`). No snapshot bump (v60), no input bit, no
+new command kind (the pylon click uses kind 19 through `senders::pylon_from_out`), no C# or rewriter change. `cargo check
+--release -p trs_client --offline` clean; `map_client` tests 7 passed (`cargo test --release -p trs_client --lib --offline map_client`).
+
+**Layer status (layer 16 "Vanilla: Map / Minimap", `DrawInterface_16_MapOrMinimap`, Main.cs 46767-46795)**
+
+| Screen piece | State | Where |
+|---|---|---|
+| Layer routing and batch (`draw_map_layer` called from the layer closure, `mark_wired`) | WIRED | `main.rs` arm "Vanilla: Map / Minimap"; `map_client::draw_minimap_layer` |
+| Minimap frame, buttons (zoom in, zoom out, reset), clamp of scale and alpha, stored after the draw | WIRED (code); no pixels yet | `trs_ui` `minimap.rs`, `minimap_frame.rs`; the stored values are `MapClient::minimap_scale/alpha` |
+| Minimap tiles (the discovered map texture) | NOT WIRED: no texture upload, `map_ready` false, so the layer returns before the tiles | owed: a `trs_render` in-place texture update (the `Renderer` trait has only `add_texture`; see stop 1) |
+| Discovered-map copy, render cache, update queue | BUILT as client state (`MapStore`: `WorldMap`, `MapRenderer`, `MapTables::vanilla()`); the reveal feed is NOT wired | `map_client.rs` |
+| Player icons (`DrawPlayerMapIcon`) | NOT WIRED: `players` is empty | stop 3 |
+| NPC icons (town and boss heads, centres, flip) | BUILT from the v58 map rows (`npc_icons`); no head textures (`NoHeads`), so nothing draws | `map_client.rs` |
+| Revenge markers (`DrawMapIcon`, coins) | BUILT from the v58 list (`revenge_icons`); drawn only with the texture | `map_client.rs` |
+| Potion-of-return home and after-use icons | BUILT from the v58 scalars (`misc_positions`); text is empty, drawn only with the texture | `map_client.rs` |
+| Golf ball icon | NOT WIRED: `golf: None` (needs the projectile name lookup) | owed |
+| Pylon layer (`MapIconOverlay`, pylon click kind 19) | the out is read and sent through `pylon_from_out`; the overlay is not built, so no click can happen yet | owed |
+| Spawn, team spawn, boss bag, digtoise, ping layers | NOT WIRED (overlay not built) | owed |
+| Full map (fullscreen, 3 zooms, two styles, `draw_full_map`, `main_draw_fullscreen`) | NOT WIRED: `fullscreen` is always false; no open or close path | stop 4 |
+| Open and close (`Main.mapFullscreen`, the map key, the minimap button) | NOT WIRED | stop 4 |
+| Sounds of the layer (pylon `PlaySound(11)`, button `SOUND_BUTTON`) | NOT PLAYED: the outs are dropped | owed (the effect queue) |
+| Hover text (`MouseText`), mouse interface (`mouseInterface`), ping creation | NOT APPLIED: outs dropped | owed (10a.11 input feedback) |
+| `mH` (equipment push, `MH_MINIMAP` 256) | the layer returns it; the info and builder layers still read `mh` 0 | owed (see vanilla difference 3) |
+
+**Layouts.** The minimap frame and buttons use `trs_ui` `minimap_frame.rs`; the frame name is passed as `"Default"` (owed: the
+client's setting). Screen: `HudScreen` width and height, `camera` as `Main.screenPosition`, `ui_scale` for the matrix. `push_up` 600
+(no accessories; the 610 + 30 case is owed).
+
+**Client-kept values (this part).** `MapClient`: `minimap_scale` 1.05 (`mapMinimapDefaultScale`, Main.cs 906), `minimap_alpha` 1.0
+(Main.cs 910), `map_style` 1 (Main.cs 892), `map_enabled` true (Main.cs 890), `fullscreen` false, `MinimapButtonState`, `PingState`,
+`MapViewState`, `FullMapState`, the `MapStore` (copy sized to the world, empty). `map_scale` 1.0 (`InitialMapScale`, Main.cs 68233).
+Not yet kept: the saved `config.json` values of these (config is 10a.9f/10a.11), the discovered copy's contents (empty).
+
+**Tests (vanilla values, cites).** `underworld_layer_is_max_tiles_y_minus_200` (Main.cs 2886); `client_env_layers_come_from_the_world`
+(layers from the world, zones empty); `map_store_copy_and_cache_have_the_world_size`; `minimap_defaults_are_vanilla_starts` (906, 910,
+892, 890); `npc_icons_follow_the_rows_and_the_flip_bit` (rows by slot, town and boss heads, flip = SpriteEffects bit 1);
+`revenge_markers_keep_list_order`; `misc_positions_are_the_potion_of_return_values`. Pure checks only; no draw was run.
+
+**Owed recorder compares (listed, not run).** (1) the 8a recorder scene for the map (3 zooms, 2 styles; plan 70 8f close-out, the
+recorder has no map scene yet); (2) `ui-record` of layer 16 against vanilla once the texture exists; (3) the plan 68 native-light
+byte check (the reveal reads the light, decision 125); (4) the `.map` write compare with a vanilla `.map` (8f3b); (5) the fixture
+colour check of 200 tiles (plan 70 8f close-out 3, item 4); (6) the biome and corruption colour check (needs stop 2).
+
+**Vanilla-difference rows (for VALIDATION_RULES.md, not added here).**
+1. The minimap draws nothing until the texture upload exists: a visible difference from vanilla (the tiles are missing), a
+   known gap, not an engine difference yet.
+2. The discovered map has no reveal feed: the copy stays empty, so once the texture exists the map would show nothing; vanilla
+   reveals it from the light (decision 125).
+3. `mH` (the equipment push) is set by the layer but the info and builder layers still use 0; once the minimap draws, the
+   accessory rows would sit where vanilla's do only after this is fed (owed).
+4. The snow scan and the biome colours answer zero (no zones, no snow, no biome counts); once the copy is fed, corruption,
+   crimson, hallow and snow tiles would be coloured as plain tiles. Not decided, must be fixed before the map is compared.
+5. Decision 124 (already recorded): the copy reads outside the world answer empty, where vanilla throws.
+
+**STOPS (what is needed, each stopped item only).**
+1. Texture: `trs_render::Renderer` has `add_texture` only (placed in the atlas, no update, no removal). The map texture changes
+   every frame; it needs an in-place update API (or a dedicated map texture with an update call). Shared code: the user's OK
+   needed before `trs_render` changes.
+2. Scene inputs: `SceneMetrics` (zones, `TileCenter`, snow count, closest NPCs) is not kept per frame on the client. The
+   `ClientMapEnv` answers zero. Needs the per-frame scene scan kept (as the audio path does in `audio.rs`), then the zones, snow
+   and biome counts feed the env. This is not a new command kind; it is client work.
+3. Player icons: the v58 player rows carry only `active`, `lastDeathPostion`, `showLastDeath` and `ShouldNotDraw`. The icon
+   needs `hostile`, `team`, dead, ghost and the name. Those are not in the v60 snapshot. Either a side-frame field (no bump, like
+   the 10a.7 popups) or a snapshot bump (ask the user).
+4. Full map: `Main.mapFullscreen` open and close needs the map key and the minimap button's click routed to the input layer
+   (step 9's `trs_input`), and the fullscreen draw (`draw_full_map`, `main_draw_fullscreen`) wired into the draw order. No command
+   kind is needed for open and close (client-kept, as vanilla). Not started in this run.
+5. Reveal feed: the lighting pass's `Map.Update` per tile (decision 125) needs the native light per tile and the section list;
+   the rule and its budget are in `trs_world` `map_render.rs` and `map_world.rs`. Not wired.
+
+**Decisions needed from the user.**
+1. Approve the in-place texture update in `trs_render` (stop 1), or name another approach.
+2. Player icon fields (stop 3): a side-frame field (no bump) or a snapshot bump.
+3. Whether the minimap's tiles may come in before the full map (the order of the work), and the default minimap frame name.
+4. Whether the reveal may use the client's native light (decision 125 already says yes) with the one-frame lag.
+
