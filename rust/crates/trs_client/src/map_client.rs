@@ -23,7 +23,6 @@ use trs_ui::map_pylons::{PylonIcon, PylonOut, PylonsIn};
 use trs_ui::map_view::{draw_map_view, MapViewIn, MapViewOut};
 use trs_ui::minimap::MAP_PIECE_SLOTS;
 use trs_ui::minimap::MapPieces;
-use trs_ui::minimap::{TEXTURE_MAX_HEIGHT, TEXTURE_MAX_WIDTH};
 use trs_ui::map_icons::{BossIcon, NpcIcon, TownHead};
 use trs_ui::map_layers::PingState;
 use trs_ui::map_revenge::RevengeIcon;

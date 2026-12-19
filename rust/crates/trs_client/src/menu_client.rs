@@ -24,6 +24,9 @@ use trs_ui::character_creation::{CharCreationScreen, CreationCaller, CreationInp
 use trs_ui::character_list_item::{DifficultyColors, ItemTexts};
 use trs_ui::secret_seed::TableSeedHost;
 use trs_ui::world_creation::{RandomWorldNames, WorldCreationCaller, WorldCreationInput, WorldCreationOut, WorldCreationScreen};
+use trs_ui::world_creation_advanced::{AdvancedCaller, AdvancedInput, AdvancedOut, AdvancedScreen, AdvancedSeedHost};
+use trs_ui::popup_text::measure_mouse_text;
+use crate::seed_options;
 use trs_ui::world_list_item::{WorldColors, WorldItemContext, WorldItemOut, WorldItemTexts};
 use trs_ui::world_select::{WorldSelectInput, WorldSelectOut, WorldSelectScreen, WorldSelectTexts};
 use trs_ui::achievements_menu::AchievementsOut;
@@ -150,6 +153,35 @@ impl MenuScreen for CharSelectScreen {
 impl MenuScreen for WorldSelectScreen {
     fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError> {
         self.draw(input, batch)?;
+        Ok(0)
+    }
+}
+
+/// The advanced screen's host values over the client's memory: the enabled options and the secret seed count
+/// (`SecretSeedsTracker.SeedsForInterface.Count`).
+pub struct AdvancedHostView<'a> {
+    pub options_on: &'a [String],
+    pub secret_count: usize,
+}
+
+impl AdvancedSeedHost for AdvancedHostView<'_> {
+    fn option_enabled(&mut self, id: &str) -> bool {
+        self.options_on.iter().any(|x| x == id)
+    }
+    fn secret_seed_interface_count(&mut self) -> usize {
+        self.secret_count
+    }
+}
+
+/// The advanced seed screen and the creation screen it works on, drawn as one menu screen (its draw takes the creation screen).
+pub struct AdvancedOver<'a> {
+    pub adv: &'a mut AdvancedScreen,
+    pub creation: &'a mut WorldCreationScreen,
+}
+
+impl MenuScreen for AdvancedOver<'_> {
+    fn draw_screen(&mut self, input: &DrawInput, batch: &mut UiBatch) -> Result<usize, UiError> {
+        self.adv.draw(self.creation, input, batch)?;
         Ok(0)
     }
 }
@@ -287,6 +319,12 @@ pub struct MenuClient {
     pub frame_time: FrameTime,
     /// The world creation screen (`UIWorldCreation`, from the world select's New button).
     pub world_creation: Option<WorldCreationScreen>,
+    /// The advanced seed screen (`UIWorldCreationAdvanced`) over the creation screen (plan 72, 10a.9 item 5).
+    pub advanced: Option<AdvancedScreen>,
+    /// The seed options the player turned on (the host's `ToggleSeedOption`; memory only until the world writes, 10a.12/15).
+    pub seed_options_on: Vec<String>,
+    /// The creation screen asked for the advanced menu; the tick opens it (it needs the assets and the screen size).
+    want_advanced: bool,
     /// The world screens' records (see [`WorldRecord`]).
     pub world_record: WorldRecord,
     /// `Main.newWorldName`: the name the new world starts with.
@@ -340,6 +378,9 @@ impl MenuClient {
             achievements_list: Vec::new(),
             frame_time: FrameTime::default(),
             world_creation: None,
+            advanced: None,
+            seed_options_on: Vec::new(),
+            want_advanced: false,
             world_record: WorldRecord::default(),
             pending_world_name: String::new(),
             new_world_prefix: String::new(),
@@ -630,12 +671,27 @@ impl MenuClient {
         }
         let names = self.random_names.clone();
         let mut seeds = TableSeedHost { enabled: &self.secret_enabled };
+        // While the advanced seed screen is the menu's state, the creation screen does not update (vanilla `Main.MenuUI`).
         let world_creation_outs = match self.world_creation.as_mut() {
-            Some(c) => c.update(&frame_input(mouse, self.frame_time), &mut WorldCreationCaller { rng: &mut self.creation_rng, names: &names, seeds: &mut seeds }),
-            None => Vec::new(),
+            Some(c) if self.advanced.is_none() => c.update(&frame_input(mouse, self.frame_time), &mut WorldCreationCaller { rng: &mut self.creation_rng, names: &names, seeds: &mut seeds }),
+            _ => Vec::new(),
         };
         for o in world_creation_outs {
             self.apply_world_creation_out(o);
+        }
+        if std::mem::take(&mut self.want_advanced) && self.world_creation.is_some() && self.advanced.is_none() {
+            self.open_advanced(assets, screen);
+        }
+        if self.advanced.is_some() {
+            for o in self.update_advanced(mouse, fonts) {
+                match o {
+                    AdvancedOut::Creation(w) => self.apply_world_creation_out(w),
+                    // The secret seeds list is not routed yet (owed: `UIWorldCreationAdvancedSecretSeedsList`).
+                    AdvancedOut::OpenSecretSeedsList => self.note("secret seeds list (not routed yet: owed)"),
+                    // `Main.MenuUI.SetState(_creationState)`: the creation screen is the state again.
+                    AdvancedOut::GoBack => self.advanced = None,
+                }
+            }
         }
         // The achievements page (10a.9d): its `Back` is `Main.menuMode = 0` (its `IngameFancyUI.Close()` plays sound 11 itself).
         for o in self.achievements.update([mouse.x as f32, mouse.y as f32], mouse.left) {
@@ -839,6 +895,41 @@ impl MenuClient {
         self.achievements.open_title(screen, 1.0, assets, texts, self.achievements_list.clone());
     }
 
+    /// `OpenAdvancedSeedMenu`: builds the advanced screen over the creation screen (the option list from the generated vanilla
+    /// table, the enabled options and the secret seed count from the client). The creation screen is taken out for the
+    /// constructor (it takes it as an argument) and put back.
+    fn open_advanced(&mut self, assets: &Assets, screen: [i32; 2]) {
+        let Some(mut creation) = self.world_creation.take() else { return };
+        let texts = self.creation_texts();
+        let options = {
+            let lookup = |k: &str| self.key(k);
+            seed_options::option_list(&lookup)
+        };
+        let input = AdvancedInput {
+            screen: [screen[0] as f32, screen[1] as f32],
+            ui_scale: 1.0,
+            texts: CreationTexts(texts),
+            options,
+            allow_scrolling: false,
+            assets: assets.clone(),
+        };
+        let mut host = AdvancedHostView { options_on: &self.seed_options_on, secret_count: self.secret_enabled.len() };
+        let mut adv = AdvancedScreen::new(input, &mut creation, &mut host);
+        adv.open(&frame_input(self.last_mouse, self.frame_time));
+        self.world_creation = Some(creation);
+        self.advanced = Some(adv);
+    }
+
+    /// One update of the advanced screen (its clicks, its hover and its contents). `measure` is the mouse text font's width; the
+    /// line spacing is 0 until the joined secret seed string is measured (owed, see the status).
+    fn update_advanced(&mut self, mouse: TailMouse, fonts: Option<&TextFonts>) -> Vec<AdvancedOut> {
+        let (Some(adv), Some(creation)) = (self.advanced.as_mut(), self.world_creation.as_mut()) else { return Vec::new() };
+        let mut host = AdvancedHostView { options_on: &self.seed_options_on, secret_count: self.secret_enabled.len() };
+        let measure = |t: &str| fonts.map_or(0.0, |f| measure_mouse_text(f, t)[0]);
+        let mut caller = AdvancedCaller { creation, rng: &mut self.creation_rng, host: &mut host, measure: &measure, line_spacing: 0.0 };
+        adv.update(&frame_input(mouse, self.frame_time), &mut caller)
+    }
+
     fn open_world_creation(&mut self, assets: &Assets, screen: [i32; 2]) {
         let player_creative = self.lists.players.get(self.state.selected_player).map(|p| p.difficulty == 3).unwrap_or(false);
         let input = WorldCreationInput {
@@ -935,8 +1026,15 @@ impl MenuClient {
                 let title = self.key("UI.EnterSeed");
                 self.open_entry(EntryTarget::WorldSeed, title, SEED_BOX_NO_LIMIT);
             }
-            WorldCreationOut::OpenAdvancedSeedMenu | WorldCreationOut::GoBackHere { .. } => {
-                self.note("advanced world seed menu (not wired yet: owed)")
+            WorldCreationOut::OpenAdvancedSeedMenu => self.want_advanced = true,
+            WorldCreationOut::GoBackHere { .. } => self.note("go-back target of the creation (owed: the menu's back stack)"),
+            WorldCreationOut::ToggleSeedOption(id) => {
+                // The host's write of `WorldGenerationOptions` (memory here; the world write is owed to 10a.12/15).
+                if let Some(p) = self.seed_options_on.iter().position(|x| *x == id) {
+                    self.seed_options_on.remove(p);
+                } else {
+                    self.seed_options_on.push(id);
+                }
             }
             WorldCreationOut::ClearAllSecretSeeds => self.secret_enabled.clear(),
             WorldCreationOut::EnableSecretSeed { text, .. } => {
@@ -951,7 +1049,6 @@ impl MenuClient {
             WorldCreationOut::ResetActiveWorldFileData
             | WorldCreationOut::ClearSeed
             | WorldCreationOut::SelectSeedOption(_)
-            | WorldCreationOut::ToggleSeedOption(_)
             | WorldCreationOut::SecretSeedUnlockedEffect { .. }
             | WorldCreationOut::RefreshAdvancedSecretSeedButton { .. }
             | WorldCreationOut::SeedSubmitted => self.note("world seed or option write (host, owed 10a.12/15; nothing is written)"),
@@ -1060,7 +1157,13 @@ impl MenuClient {
             text: TextInput { pulse: 0, mouse: [m.x as f32, m.y as f32], glyph_time: 0.0 },
         };
         // The topmost open screen draws: the world creation, the world select, the character creation, the character select.
-        let mut ui: Option<(&mut dyn MenuScreen, DrawInput)> = if let Some(c) = self.world_creation.as_mut() {
+        let mut over_storage: Option<AdvancedOver> = None;
+        if let (Some(adv), Some(creation)) = (self.advanced.as_mut(), self.world_creation.as_mut()) {
+            over_storage = Some(AdvancedOver { adv, creation });
+        }
+        let mut ui: Option<(&mut dyn MenuScreen, DrawInput)> = if let Some(o) = over_storage.as_mut() {
+            Some((o as &mut dyn MenuScreen, din))
+        } else if let Some(c) = self.world_creation.as_mut() {
             Some((c as &mut dyn MenuScreen, din))
         } else if let Some(w) = self.world_select.as_mut() {
             Some((w as &mut dyn MenuScreen, din))
@@ -1508,5 +1611,30 @@ mod tests {
         assert!(m.running(), "the title runs again");
         assert_eq!(m.state.menu_mode, mode::START, "the title's start mode (vanilla menuMode 0)");
         assert!(m.want_screen.is_none() && m.world_select.is_none());
+    }
+
+    /// Plan 72, 10a.9 item 5: `OpenAdvancedSeedMenu` is a request the tick serves (the assets and the screen are its inputs), and
+    /// the seed option toggles are the client's memory. The screen's own build needs the fonts (`Assets::set_fonts`), so the
+    /// construction is covered by the `trs_ui` advanced screen tests and by the live run, not here.
+    #[test]
+    fn the_advanced_seed_request_and_the_option_toggles_are_the_clients_memory() {
+        let mut c = MenuClient::new(1);
+        c.apply_world_creation_out(WorldCreationOut::OpenAdvancedSeedMenu);
+        assert!(c.want_advanced, "the tick opens it");
+        assert!(c.advanced.is_none(), "nothing is built before the tick has the assets");
+        c.apply_world_creation_out(WorldCreationOut::ToggleSeedOption("celebration".into()));
+        assert_eq!(c.seed_options_on, vec!["celebration".to_string()]);
+        c.apply_world_creation_out(WorldCreationOut::ToggleSeedOption("celebration".into()));
+        assert!(c.seed_options_on.is_empty(), "a second toggle turns it off");
+    }
+
+    /// The host values the advanced screen reads: `option.Enabled` (the toggled ids) and the secret seed count.
+    #[test]
+    fn the_advanced_host_reads_the_enabled_options_and_the_secret_count() {
+        let on = vec!["celebration".to_string()];
+        let mut h = AdvancedHostView { options_on: &on, secret_count: 2 };
+        assert!(h.option_enabled("celebration"));
+        assert!(!h.option_enabled("drunk"));
+        assert_eq!(h.secret_seed_interface_count(), 2);
     }
 }
