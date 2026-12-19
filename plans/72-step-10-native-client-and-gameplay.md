@@ -4005,3 +4005,33 @@ Date 2026-12-19. Commits by agent B: f7945d9 and 57367cf (items 1-2), 795aa7f (i
 - Item 3, bestiary entry table: not generated. Vanilla's entries are built at runtime (`AddEmptyEntries_CrittersAndEnemies_Automated` over `ContentSamples.NpcsByNetId`, sorted by town priority, `isLikeATownNPC`, critter, boss, biome group, aiStyle, power level, stars), so the order is not fixed by the pristine text. A static parse of `BestiaryDatabaseNPCsPopulator.cs` would be partial. Decision: (a) a runtime dump from the oracle (exact, needs a run and a committed generated file), or (b) a static partial table with the gap listed. Recommended: (a).
 - Workspace build: agent A's `controls_client.rs` and `main.rs` must compile before the workspace build is clean.
 - Visual, listening and play checks for emotes, achievement bars, the sacrifice page and the journey page remain the user's (visual check waits for the playable client).
+
+## 10a.9 final close-out
+
+Date 2026-12-19. Commits of the 10a.9 cleanup agent: 313c4d3 (bestiary dump, item 2), 65e643a and b7b1241 (name, world-name and seed box panels, title Controls route, capture before Escape; items 3-4), 240f791 (full-map heads, pylon names, worldSurface from the snapshot; item 5). No snapshot bump, no new input bit, no new command kind in this cleanup.
+
+**Checks.** `cargo build --release --workspace --offline` exit 0. `cargo build --release -p trs_client --example host_loop --example host_feed --offline` exit 0. Tests on the final tree: trs_ui lib 1322 passed (4 ignored); trs_client lib 478 passed; terraria_rs lib 2015 passed; trs_lang 10 passed; trs_render lib 15 passed. Server and host C# builds were run after the last C# change (tools/build-server.sh and build-host.sh, 0 errors).
+
+**Linked live check (slot 3, `scratch-repro/live-linked-slot3-10a9.sh`, `host_feed`, 140 ticks, log `scratch-repro/runs/10a9-live/live-final.txt`).** Lock-step 139 of 139; checks failed 0; progress frame carried 137 achievement bits (list sent once); powers on 1; host stopped by PID (SIGKILL on the scratch host). No TerrariaServer process left (pgrep empty).
+
+**Identity.** The server was not changed by this cleanup (client-side commits only), so the earlier unlinked identity result stands: md5 8e8957b833adac70280776bf50a70201 over three runs (1500 ticks, census on, slot 3), equal to `scratch-repro/base-oracle-fixed.txt`.
+
+**Typed frames 0x80-0x8E.** 0x80 snapshot (per tick, last); 0x81 tile response; 0x82 side (180 B); 0x83 banners (1799 B); 0x84 nearby chests; 0x85 UI feed (20 B header, variable); 0x86 popup; 0x87 boss feed (8 B header, 20 B slots, 56 B keys); 0x88 NPC choice (8 B header, 18 B records); 0x89 hair (16 B header); 0x8A dresser (20 B); 0x8B visual (12 B); 0x8C menu lists; 0x8D progress feed (emote bubbles, achievement list and bits, bestiary tracker rows); 0x8E creative feed (new in 10a.9: 8 B header, 15 power records of 8 B, slot 8 B, 12 B tracker records, sacrifice rows of 12 B only when changed). Decoders: `rust/crates/trs_client/src/host_link.rs`, `progress_feed.rs`, `creative_feed.rs`; writers: `csharp/common/PortDiag/*.cs`.
+
+**Per-screen state.**
+- Map (minimap and full map): built and unit-tested; headless only. Heads: NPC and boss heads now from `Images/NPC_Head_n` and `NPC_Head_Boss_n` (item 5). Still owed: player heads (`MapHeadRenderer` target), outlined head variants, tile and chest names, background wall, ping network send.
+- Bestiary: entries generated from a runtime dump of vanilla `BestiaryDatabase` (546 entries, 60 filters, 9 sort steps, 5918 info elements, 9346 search strings; dump deterministic across runs; table in `rust/crates/trs_ui/src/bestiary_entries.tsv`, gitignored). Not reachable live: the inventory gate blocks the screen (decision needed). Unlock rules for non-enemy providers, info rows and filter images are owed.
+- Emotes: bubble sync follows the host; the wheel and bubbles not seen on screen (unit-only).
+- Achievements: tracker bars fed from 0x8E or 0x8D; unit-only.
+- Creative powers and sacrifice: powers wired with real state and seen in the linked run; sacrifice page unit-only (the in-game confirm is not run against the host).
+- Ingame options and controls: title Settings row 5 opens the Controls page (1127); capture arms run before the Escape arm; Escape cancels a capture. Owed: profile switch, toggle and slider outs, Mouse mode.
+- Name, world-name and seed boxes: panels drawn over the menu (`text_box_panel.rs`); the seed box has no hint.
+- Hover text: owed. The client never calls the `Vanilla: Mouse Text` layer (`draw_mouse_text_layer` has no caller, and the menu's `PendingMouseText` hook is skipped). Named, not built.
+
+**Contamination findings.** No edits to CLAUDE.md or VALIDATION_RULES.md. The sound-effects generated file was regenerated (746 sites, `--check` passes). No changes under `server/` or `host/` by hand; the bestiary dump hook was added through `tools/rewriter` (mode `bestiary-dump`).
+
+**Decisions needed.**
+1. Inventory gate: the bestiary screen cannot be opened live until the inventory gate is closed (blocker 1).
+2. Two Controls instances (the title's and the in-game one) to be merged or kept separate.
+3. Seed box hint key (none in vanilla as found; confirm).
+4. Hover text: whether to wire `draw_mouse_text_layer` into the client draw order now or in step 10b.
