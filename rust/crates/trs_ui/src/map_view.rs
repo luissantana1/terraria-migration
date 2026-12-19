@@ -28,6 +28,7 @@ use trs_render::ui::{UiBatch, UiError};
 use crate::draw::{Assets, Tex};
 use crate::map_background::{draw_map_fullscreen_background, BgIn};
 use crate::map_overlay::{cs_int, WHITE};
+use crate::minimap::{TEXTURE_MAX_HEIGHT, TEXTURE_MAX_WIDTH};
 
 /// `PlaySound(10)`: the fullscreen open.
 pub const SOUND_OPEN: u16 = 10;
@@ -111,8 +112,8 @@ pub struct MapViewIn {
     /// `Main.maxTilesX` and `maxTilesY`.
     pub max_tiles_x: i32,
     pub max_tiles_y: i32,
-    /// `TextureAssets.Map` (the caller's world map texture); `None` draws no map (the view still updates its state).
-    pub map: Option<Tex>,
+    /// `TextureAssets.Map` (the caller's world map, in pieces); `None` draws no map (the view still updates its state).
+    pub map: Option<crate::minimap::MapPieces>,
     /// `Main.mouseX` and `Main.mouseY` (raw screen pixels).
     pub mouse: [i32; 2],
     /// `Main.MouseScreen` (the ping's position).
@@ -396,11 +397,23 @@ fn draw_fullscreen(batch: &mut UiBatch, assets: &Assets, input: &MapViewIn, st: 
     }
     st.fullscreen_pos = pos;
     let origin = map_origin(pos, scale, input.screen_width, input.screen_height);
-    let map_size = input.map.map(|t| t.size).unwrap_or([0, 0]);
+    // `TextureAssets.Map.Width()` and `Height()` are the world's tile counts (the map target is one texel per tile).
+    let map_size = [input.max_tiles_x as u32, input.max_tiles_y as u32];
     draw_map_fullscreen_background(batch, assets, &input.background, input.screen_position, input.screen_width, input.screen_height)?;
-    if let Some(tex) = input.map {
+    if let Some(pieces) = input.map {
+        // vanilla: one `spriteBatch.Draw(TextureAssets.Map, destinationRectangle)`. The rectangle is split over the pieces at
+        // the same scale: piece (i, j) starts at its texel offset times the rectangle's scale per tile.
         let dst = map_dst(origin, scale, input.max_tiles_x, map_size);
-        batch.draw_rect(tex.id, tex.size, None, dst, WHITE)?;
+        let sx = dst[2] as f32 / input.max_tiles_x as f32;
+        let sy = dst[3] as f32 / input.max_tiles_y as f32;
+        for j in 0..pieces.rows {
+            for i in 0..pieces.cols {
+                if let Some(tex) = pieces.get(i, j) {
+                    let pos = [dst[0] as f32 + (i * TEXTURE_MAX_WIDTH) as f32 * sx, dst[1] as f32 + (j * TEXTURE_MAX_HEIGHT) as f32 * sy];
+                    batch.draw_at(tex.id, tex.size, None, pos, WHITE, 0.0, [0.0, 0.0], [sx, sy], 0, 0.0)?;
+                }
+            }
+        }
     }
     if input.mouse_left && input.mouse_left_release {
         out.ping = ping_press(st, input, origin, scale);
@@ -532,7 +545,7 @@ mod tests {
             screen_height: sh,
             max_tiles_x: 8400,
             max_tiles_y: 2400,
-            map: Some(a.get("Map")),
+            map: Some(crate::minimap::MapPieces::single(a.get("Map"))),
             mouse: [0, 0],
             mouse_screen: [0.0, 0.0],
             mouse_left: false,

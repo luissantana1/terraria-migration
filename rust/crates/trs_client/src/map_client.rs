@@ -12,11 +12,17 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use terraria_rs::sim::snapshot::UiSection;
+use terraria_rs::sim::snapshot::{UiPylon, UiSection};
 use trs_render::{Renderer, RenderError, TextureData, TextureId};
 use trs_world::light::LightView;
 use trs_world::map_colour::MapRect;
-use trs_ui::draw::Tex;
+use trs_ui::draw::{Assets, Tex};
+use trs_ui::map_full::{draw_full_map, FullData, FullMapIn};
+use trs_ui::map_layers::{MapIconOverlay, MapLayer};
+use trs_ui::map_pylons::{PylonIcon, PylonOut, PylonsIn};
+use trs_ui::map_view::{draw_map_view, MapViewIn, MapViewOut};
+use trs_ui::minimap::MAP_PIECE_SLOTS;
+use trs_ui::minimap::MapPieces;
 use trs_ui::minimap::{TEXTURE_MAX_HEIGHT, TEXTURE_MAX_WIDTH};
 use trs_ui::map_icons::{BossIcon, NpcIcon, TownHead};
 use trs_ui::map_layers::PingState;
@@ -26,7 +32,6 @@ use trs_ui::map_full::FullMapState;
 use trs_ui::minimap_frame::MinimapButtonState;
 use trs_render::ui::{UiBatch, UiError};
 use trs_render::{Blend, SpriteSampler};
-use trs_ui::draw::Assets;
 use trs_ui::layer_driver::ui_matrix;
 use trs_ui::map_icons::{HeadContext, MapHeadTex, MapHeads, MiscIcons, PlayerIcon};
 use trs_ui::minimap::{draw_map_layer, MinimapLayerIn, MinimapLayerOut};
@@ -41,6 +46,10 @@ pub const MAP_MINIMAP_DEFAULT_SCALE: f32 = 1.05;
 pub const MAP_MINIMAP_DEFAULT_ALPHA: f32 = 1.0;
 /// `Main.mapStyle` at its start (Main.cs 892): 1, the minimap.
 pub const MAP_STYLE_START: i32 = 1;
+/// `Main.mapOverlayScale` at its start (Main.cs 912).
+pub const MAP_OVERLAY_SCALE_START: f32 = 2.5;
+/// `Main.mapOverlayAlpha` at its start (Main.cs 914).
+pub const MAP_OVERLAY_ALPHA_START: f32 = 0.35;
 /// `SpriteEffects.FlipHorizontally` (XNA: 1, the bit of the raw value that `GetBossHeadSpriteEffects` returns).
 pub const SPRITE_EFFECT_FLIP_HORIZONTALLY: u8 = 1;
 
@@ -210,8 +219,12 @@ pub struct MapClient {
     /// `Main.mapStyle` and `Main.mapEnabled`.
     pub map_style: i32,
     pub map_enabled: bool,
-    /// `Main.mapFullscreen`: the full map is open. Opening it is owed (the map key and the map button's click are not wired).
-    pub fullscreen: bool,
+    /// `Main.mapOverlayScale` and `mapOverlayAlpha` (style 2; the starts are Main.cs 912 and 914; the clamp is stored after a draw).
+    pub overlay_scale: f32,
+    pub overlay_alpha: f32,
+    /// The hover text of the last map draw (`MapFullOut::text`, `MinimapLayerOut::text`). Drawn by the caller's mouse text, which
+    /// the native client does not run yet (owed, plan 72, 10a.9 item 1).
+    pub hover_text: Option<String>,
 }
 
 impl MapClient {
@@ -226,7 +239,9 @@ impl MapClient {
             minimap_alpha: MAP_MINIMAP_DEFAULT_ALPHA,
             map_style: MAP_STYLE_START,
             map_enabled: true,
-            fullscreen: false,
+            overlay_scale: MAP_OVERLAY_SCALE_START,
+            overlay_alpha: MAP_OVERLAY_ALPHA_START,
+            hover_text: None,
         }
     }
 }
@@ -314,7 +329,7 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
         map_enabled: mc.map_enabled,
         map_ready: mc.store.texture_ready,
         map_style: mc.map_style,
-        fullscreen: mc.fullscreen,
+        fullscreen: mc.view.fullscreen,
         // `Main.MapScale` at its start (`InitialMapScale`, Main.cs 68233).
         map_scale: 1.0,
         screen: f.screen,
@@ -348,9 +363,174 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
     Ok(out)
 }
 
+/// The caller's values of one frame of the full-map layers (plan 72, 10a.9 item 2): the screen, the mouse, the view's zoom and the
+/// rows the icons read (the NPC icons, the revenge markers, the misc positions and the v58 pylon list).
+pub struct FullFrameIn<'a> {
+    pub screen: [i32; 2],
+    /// `Main.screenPosition`.
+    pub screen_position: [f32; 2],
+    /// `Main.mouseX`, `mouseY` (raw) and `Main.MouseScreen`.
+    pub mouse: [f32; 2],
+    pub mouse_left: bool,
+    pub mouse_left_release: bool,
+    pub ui_scale: f32,
+    /// `GameViewMatrix.RenderZoom.X`.
+    pub render_zoom_x: f32,
+    pub now: f64,
+    pub npcs: &'a [NpcIcon],
+    pub revenge: &'a [RevengeIcon],
+    pub home: Option<[f32; 2]>,
+    pub after_use: Option<[f32; 2]>,
+    pub pylons: &'a [UiPylon],
+}
+
+/// What the full-map layers produced for the caller: the sounds in order (the caller queues them), the pylon click (kind 19 through
+/// `senders::pylon_from_out`) and the hover text.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FullLayerOut {
+    pub sounds: Vec<u16>,
+    pub pylon: PylonOut,
+    pub text: Option<String>,
+}
+
+/// The pieces of the map as the layers take them (`MapPieces`): the copy's grid, each piece's texture from the UI set.
+pub fn map_pieces(mc: &MapClient, assets: &Assets) -> MapPieces {
+    let (cols, rows) = mc.store.renderer.texture.piece_count();
+    let mut out = MapPieces { cols: cols as i32, rows: rows as i32, tex: [None; MAP_PIECE_SLOTS] };
+    for j in 0..rows {
+        for i in 0..cols {
+            if j * cols + i < MAP_PIECE_SLOTS {
+                out.tex[j * cols + i] = assets.find(&MapStore::piece_name(mc.store.generation, i, j));
+            }
+        }
+    }
+    out
+}
+
+/// The full map's layers on the native client: the fullscreen block (`MapViewState`, `draw_map_view`, when the map is open) then
+/// `draw_full_map` (the overlay for style 2, the fullscreen icons). Layer 16 runs this when the map is open or the style is 2, and
+/// the minimap otherwise (vanilla `DrawMap`, Main.cs 56433-57260). The pylon overlay is built from the v58 list and the copy's
+/// revealed tiles; the NPC heads, the player heads, the tile names, the chest names and the death and teleport texts are owed.
+pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets, f: &FullFrameIn) -> Result<FullLayerOut, UiError> {
+    let pieces = map_pieces(mc, assets);
+    let max = [mc.store.copy.width() as i32, mc.store.copy.height() as i32];
+    let world_surface = 0.0; // owed: the background's surface line (`Main.worldSurface`, not kept on the client yet)
+    let bg = trs_ui::map_background::BgIn {
+        player_wall: None,
+        zones: trs_ui::map_background::BgZones::default(),
+        max_tiles_x: max[0],
+        max_tiles_y: max[1],
+        world_surface,
+        blood_moon: false,
+        sky_colour: [0, 0, 0, 255],
+    };
+    let mouse_i = [f.mouse[0] as i32, f.mouse[1] as i32];
+    let view_in = MapViewIn {
+        enabled: mc.map_enabled,
+        ready: mc.store.texture_ready,
+        map_style: mc.map_style,
+        map_overlay_scale: mc.overlay_scale,
+        map_minimap_scale: mc.minimap_scale,
+        screen_position: f.screen_position,
+        screen_width: f.screen[0],
+        screen_height: f.screen[1],
+        max_tiles_x: max[0],
+        max_tiles_y: max[1],
+        map: Some(pieces),
+        mouse: mouse_i,
+        mouse_screen: f.mouse,
+        mouse_left: f.mouse_left,
+        mouse_left_release: f.mouse_left_release,
+        ignore_mouse_interface: false,
+        capture_using_map: false,
+        time: f.now,
+        background: bg,
+    };
+    let mut sounds = Vec::new();
+    let mut view_out = MapViewOut::default();
+    draw_map_view(batch, assets, &view_in, &mut mc.view, &mut view_out)?;
+    sounds.extend(view_out.sounds.iter().copied());
+    if let Some(pos) = view_out.ping {
+        // The ping's place (vanilla `TriggerPing`); the network send is owed (the single-player scope has no peer).
+        trs_ui::map_layers::trigger_ping(&mut mc.ping, pos, f.now, 0);
+    }
+
+    // The pylon list: the copy's revealed tiles decide which pylons show (`IsRevealed`), the names are owed.
+    let icons: Vec<PylonIcon> = f
+        .pylons
+        .iter()
+        .map(|p| PylonIcon { tile: [p.x as i32, p.y as i32], kind: p.kind, revealed: mc.store.copy.is_revealed(p.x as i32, p.y as i32), name: "" })
+        .collect();
+    let pylon_tile = (mc.view.pylon_tile != [-1, -1]).then(|| [mc.view.pylon_tile[0] as i32, mc.view.pylon_tile[1] as i32]);
+    let pylon_in = PylonsIn { pylons: &icons, near: false, map_fullscreen: mc.view.fullscreen, map_pylon_tile: pylon_tile, mouse_left: f.mouse_left, mouse_left_release: f.mouse_left_release };
+    let mut overlay = MapIconOverlay::new().add_layer(MapLayer::Pylons(pylon_in));
+
+    // The tile light of the copy (`Map[x, y].Light`, the caller's closure; outside the world it is 0).
+    let copy = &mc.store.copy;
+    let light = |x: i32, y: i32| -> u8 {
+        if copy.in_bounds(x, y) {
+            copy.tile(x, y).light
+        } else {
+            0
+        }
+    };
+    let no_text = |_x: i32, _y: i32| -> Option<String> { None };
+    let no_death = |_slot: usize| -> String { String::new() };
+    let no_teleport = |_name: &str| -> String { String::new() };
+    let data = FullData {
+        heads: &NoHeads,
+        ctx: HeadContext { local: 0, net_mode: 2, team_colors: &TEAM_COLOURS_UNFED },
+        players: &[],
+        raw_y: &[],
+        npcs: f.npcs,
+        light: &light,
+        tile_text: &no_text,
+        death_text: &no_death,
+        teleport_text: &no_teleport,
+        misc: MiscIcons { home: f.home, after_use: f.after_use, golf: None, local_height: 42, home_text: "", exit_text: "" },
+        revenge: f.revenge,
+    };
+    let full_in = FullMapIn {
+        enabled: mc.map_enabled,
+        ready: mc.store.texture_ready,
+        map_style: mc.map_style,
+        overlay_scale: mc.overlay_scale,
+        overlay_alpha: mc.overlay_alpha,
+        render_zoom_x: f.render_zoom_x,
+        screen_position: f.screen_position,
+        screen: f.screen,
+        max_tiles: max,
+        map: Some(pieces),
+        mouse: mouse_i,
+        mouse_screen: f.mouse,
+        mouse_left: f.mouse_left,
+        mouse_left_release: f.mouse_left_release,
+        ui_scale: f.ui_scale,
+        now: f.now,
+        unity_potion: false,
+        cancel_worm_hole: false,
+        show_frame_rate: false,
+        world_gen_debug: false,
+        game_menu: false,
+        in_game_ui_visible: false,
+    };
+    let out = draw_full_map(batch, assets, &full_in, &data, &mut mc.view, &mut mc.full, Some(&mut overlay))?;
+    if let Some(v) = out.overlay_scale {
+        mc.overlay_scale = v;
+    }
+    if let Some(v) = out.overlay_alpha {
+        mc.overlay_alpha = v;
+    }
+    sounds.extend(out.sounds.iter().copied());
+    mc.hover_text = out.text.clone();
+    let pylon = if out.pylon.click.is_some() { out.pylon.clone() } else { overlay.pylons.clone() };
+    Ok(FullLayerOut { sounds, pylon, text: out.text })
+}
+
 #[cfg(test)]
 mod piece_tests {
     use super::*;
+    use trs_ui::draw::Assets;
     use trs_render::{DyeImageId, FrameStats, FrameStatus, MiscImageId, Scene};
     use trs_world::light::{LightView, Rect};
 
@@ -486,7 +666,7 @@ mod tests {
         assert_eq!(c.minimap_scale, 1.05); // Main.cs 906
         assert_eq!(c.minimap_alpha, 1.0); // Main.cs 910
         assert_eq!(c.map_style, 1); // Main.cs 892
-        assert!(c.map_enabled && !c.fullscreen);
+        assert!(c.map_enabled && !c.view.fullscreen);
     }
 
     #[test]
@@ -537,5 +717,21 @@ mod tests {
         ui.map.potion_home = Some([5.0, 6.0]);
         ui.map.potion_use = Some([7.0, 8.0]);
         assert_eq!(misc_positions(&ui), (Some([5.0, 6.0]), Some([7.0, 8.0])));
+    }
+
+    /// Plan 72, 10a.9 item 2: the layers' piece grid is the store's, each piece its set texture by name (a generation's names).
+    #[test]
+    fn the_layers_see_each_piece_by_its_name() {
+        let mc = MapClient::new(4200, 1200);
+        let mut assets = Assets::new();
+        let g = mc.store.generation;
+        assets.add(&MapStore::piece_name(g, 1, 0), 2000, 1200);
+        let pieces = map_pieces(&mc, &assets);
+        assert_eq!((pieces.cols, pieces.rows), (3, 1));
+        assert_eq!(pieces.get(1, 0).map(|t| t.size), Some([2000, 1200]));
+        assert_eq!(pieces.get(0, 0), None, "piece 0 is not in the set yet");
+        // A store of another generation has other names: its pieces are not these.
+        let other = MapClient::new(4200, 1200);
+        assert_eq!(map_pieces(&other, &assets).get(1, 0), None);
     }
 }

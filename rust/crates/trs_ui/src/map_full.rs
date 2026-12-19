@@ -30,7 +30,7 @@ use crate::map_overlay::cs_int;
 use crate::map_pylons::PylonOut;
 use crate::map_revenge::{draw_revenge_markers, revenge_hover_out, MoneyHover, RevengeIcon};
 use crate::map_view::{close_fullscreen, icon_asset, map_origin, MapViewState};
-use crate::minimap::{alpha_byte, map_pieces};
+use crate::minimap::{alpha_byte, map_pieces, TEXTURE_MAX_HEIGHT, TEXTURE_MAX_WIDTH};
 
 /// `Main.mapStyle == 2`: the overlay style (the style 1 minimap is 8f1d).
 pub const MAP_STYLE_OVERLAY: i32 = 2;
@@ -83,8 +83,8 @@ pub struct FullMapIn {
     pub screen: [i32; 2],
     /// `Main.maxTilesX` and `maxTilesY`.
     pub max_tiles: [i32; 2],
-    /// `TextureAssets.Map` (the caller's world map texture); `None` draws no tiles.
-    pub map: Option<Tex>,
+    /// `TextureAssets.Map` (the caller's world map, in pieces); `None` draws no tiles.
+    pub map: Option<crate::minimap::MapPieces>,
     /// `Main.mouseX` and `mouseY` (raw), and `Main.MouseScreen`.
     pub mouse: [i32; 2],
     pub mouse_screen: [f32; 2],
@@ -252,9 +252,14 @@ fn draw_overlay(batch: &mut UiBatch, assets: &Assets, input: &FullMapIn, data: &
     let [num, num2] = s.origin;
     let max = input.max_tiles;
     let far = far_edges(max);
-    if let Some(tex) = input.map {
+    if let Some(pieces) = input.map {
         for p in map_pieces(num, num2, 10.0, far[0], 10.0, far[1], 0.0, 0.0, num5, max) {
-            batch.draw_at(tex.id, tex.size, Some(p.src), p.pos, [b, b, b, b], 0.0, [0.0, 0.0], [num5, num5], 0, 0.0)?;
+            // `src` is in world texels: the piece of column `i` and row `j` is cut from its own texture (plan 72, 10a.9 item 2).
+            let (i, j) = (p.src[0] / TEXTURE_MAX_WIDTH, p.src[1] / TEXTURE_MAX_HEIGHT);
+            if let Some(tex) = pieces.get(i, j) {
+                let local = [p.src[0] - i * TEXTURE_MAX_WIDTH, p.src[1] - j * TEXTURE_MAX_HEIGHT, p.src[2], p.src[3]];
+                batch.draw_at(tex.id, tex.size, Some(local), p.pos, [b, b, b, b], 0.0, [0.0, 0.0], [num5, num5], 0, 0.0)?;
+            }
         }
     }
 

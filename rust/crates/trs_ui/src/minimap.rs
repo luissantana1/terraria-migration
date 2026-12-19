@@ -81,6 +81,36 @@ pub fn alpha_byte(alpha: f32) -> u8 {
     cs_int(255.0 * alpha) as u8
 }
 
+/// The most pieces of the map (plan 72, 10a.9 item 2): 8400 by 2400 tiles is 5 columns by 2 rows.
+pub const MAP_PIECE_SLOTS: usize = 16;
+
+/// The map's pieces for the full-map and view layers (vanilla draws one `TextureAssets.Map`; the client holds the pieces of
+/// `TEXTURE_MAX_WIDTH` by `TEXTURE_MAX_HEIGHT` texels). `tex[j * cols + i]` is the texture of column `i`, row `j`, `None` when the
+/// client has not put it on the renderer. `Copy`, so the layers' inputs keep their derives.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct MapPieces {
+    pub cols: i32,
+    pub rows: i32,
+    pub tex: [Option<Tex>; MAP_PIECE_SLOTS],
+}
+
+impl MapPieces {
+    /// One whole texture as the only piece (the tests' map).
+    pub fn single(tex: Tex) -> Self {
+        let mut tex_slots = [None; MAP_PIECE_SLOTS];
+        tex_slots[0] = Some(tex);
+        MapPieces { cols: 1, rows: 1, tex: tex_slots }
+    }
+
+    /// The texture of column `i`, row `j` (`None` outside the grid or when it is not on the client).
+    pub fn get(&self, i: i32, j: i32) -> Option<Tex> {
+        if i < 0 || j < 0 || i >= self.cols || j >= self.rows {
+            return None;
+        }
+        self.tex[(j * self.cols + i) as usize]
+    }
+}
+
 /// One tile piece of `MapRenderer.DrawMap`: the source rectangle in the map texture and the screen position.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MapPiece {
@@ -568,9 +598,25 @@ mod tests {
     #[test]
     fn the_map_texture_adds_its_pieces_when_given() {
         let mut inp = input();
-        inp.map = Some(Tex { id: TextureId(5), size: [4200, 1200] });
+        // The piece of column 0, row 0 is texture 5 (the world is 4200 by 1200: three columns, one row, Main.cs 56433 block).
+        let piece = |i: i32, j: i32| if (i, j) == (0, 0) { Some(Tex { id: TextureId(5), size: [2000, 1200] }) } else { None };
+        inp.map = Some(&piece);
         let (b, _) = run(&inp, &COLOURS);
         let tiles = b.calls().iter().filter(|c| matches!(c, UiCall::Texture { texture: TextureId(5), .. })).count();
         assert!(tiles >= 1, "the map is drawn when its texture is given");
+    }
+
+    #[test]
+    fn map_pieces_is_the_grid_of_its_columns_and_rows() {
+        // Plan 72, 10a.9 item 2: 8400 by 2400 tiles is 5 by 2 pieces; a piece outside the grid, or not on the client, is None.
+        let t = |id: u32| Tex { id: TextureId(id), size: [2000, 1800] };
+        let mut p = MapPieces { cols: 5, rows: 2, tex: [None; MAP_PIECE_SLOTS] };
+        p.tex[1 * 5 + 3] = Some(t(9));
+        assert_eq!(p.get(3, 1), Some(t(9)));
+        assert_eq!(p.get(2, 1), None, "not on the client");
+        assert_eq!(p.get(5, 0), None, "outside the columns");
+        assert_eq!(p.get(0, 2), None, "outside the rows");
+        assert_eq!(p.get(-1, 0), None);
+        assert_eq!(MapPieces::single(t(4)).get(0, 0), Some(t(4)));
     }
 }

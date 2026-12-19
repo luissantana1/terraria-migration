@@ -244,6 +244,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut layers = trs_ui::layer_driver::LayerDriver::vanilla();
     // Plan 72, 10a.9a: the client-kept minimap and full map state (built with the world, on the first frame that has one).
     let mut map_client: Option<trs_client::map_client::MapClient> = None;
+    // The map's sound ids of this frame (`PlaySound` of the fullscreen block and the overlay), queued to the audio after the draw.
+    let mut map_sounds: Vec<u16> = Vec::new();
     // Plan 72, 10a.9b: the bestiary screen (the inventory button opens it, the Fancy UI layer draws it) and whether its search box
     // holds the OS text input.
     let mut bestiary = trs_client::bestiary_client::BestiaryClient::default();
@@ -376,14 +378,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 Event::Key { scancode: 41, pressed, repeat, .. } if trs_client::escape_rule::is_press(pressed, repeat) && !(menu_on && menu.running()) => {
                     let facts = trs_client::escape_rule::EscapeFacts {
                         chat_open: chat.drawing_player_chat,
-                        map_fullscreen: map_client.as_ref().is_some_and(|m| m.fullscreen),
+                        map_fullscreen: map_client.as_ref().is_some_and(|m| m.view.fullscreen),
                         options_open: options.window_open(),
                         fancy_open: bestiary.is_open() || emote.is_open() || achievements.is_open() || creative.is_open(),
                     };
                     match trs_client::escape_rule::target(facts) {
                         trs_client::escape_rule::EscapeTarget::Map => {
                             if let Some(m) = map_client.as_mut() {
-                                m.fullscreen = false;
+                                m.view.fullscreen = false;
                             }
                             // `ToggleInv`: the map closes with sound 11 (Player.cs 4968).
                             if let Some(a) = &mut audio {
@@ -984,6 +986,35 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let npcs = trs_client::map_client::npc_icons(&snap.ui, &|_| String::new());
                         let revenge = trs_client::map_client::revenge_icons(&snap.ui);
                         let (home, after_use) = trs_client::map_client::misc_positions(&snap.ui);
+                        // Plan 72, 10a.9 item 2: `DrawMap` runs the fullscreen block when the map is open, the style 2 overlay when the
+                        // style is 2, else the minimap (Main.cs 56433-57260). The full-map layers take the same inputs as the minimap.
+                        if mc.view.fullscreen || mc.map_style == 2 {
+                            let full = trs_client::map_client::FullFrameIn {
+                                screen: [hud_screen.width, hud_screen.height],
+                                screen_position: hud_screen.camera,
+                                mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32],
+                                mouse_left: hud_screen.mouse_left,
+                                mouse_left_release: hud_screen.mouse_left_release,
+                                ui_scale: hud_screen.ui_scale,
+                                render_zoom_x: hud_screen.zoom,
+                                now: snap.world.global_time_wrapped_hourly as f64,
+                                npcs: &npcs,
+                                revenge: &revenge,
+                                home,
+                                after_use,
+                                pylons: &snap.ui.pylons,
+                            };
+                            match trs_client::map_client::draw_full_layer(mc, &mut ui_batch, ui_bridge.assets(), &full) {
+                                Ok(out) => {
+                                    map_sounds.extend(out.sounds.iter().copied());
+                                    if let Some(rec) = trs_client::senders::pylon_from_out(&out.pylon) {
+                                        inv_route.queue.push(rec);
+                                    }
+                                }
+                                Err(e) => eprintln!("[client] full map: {e:?}"),
+                            }
+                            return true;
+                        }
                         let frame = trs_client::map_client::MinimapFrameIn {
                             screen: [hud_screen.width, hud_screen.height],
                             screen_position: hud_screen.camera,
@@ -1551,6 +1582,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             &mut |_m| {},
             1.0,
         );
+        // The map's sounds of this frame (`PlaySound` ids of the fullscreen block and the overlay), queued after the draw.
+        if let Some(a) = &mut audio {
+            if !map_sounds.is_empty() {
+                a.queue_fx(map_sounds.drain(..).map(|id| trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(id as i32))).collect::<Vec<_>>());
+            }
+        }
         // Plan 72, 10a.9b: the bestiary's sounds go to the audio driver (taken every frame), and the search box starts or stops
         // the OS text input when it opens or closes (its update can open it during the layer draw).
         let bestiary_fx = bestiary.take_fx();
