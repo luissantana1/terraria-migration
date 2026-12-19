@@ -2929,3 +2929,62 @@ No snapshot bump (v60 stays), no input bit. New typed down-frames only; the side
   `chat_frame` (the sign position only with the flag). Counts in the close-out.
 - Owed: the user's recorder compare of layers 34 and 19 with a chat line and a sign open (no scene in `trs_ui/tests/data`); a live
   run with a chat line (the sandbox world has no chat traffic: the feed is a count of 0 until the host adds lines).
+
+## Oracle nondeterminism: cause and fix (10a.6, Haiku build agent, 2026-12-18)
+
+**Cause.** The census-on oracle (`PLAYER_CENSUS=1`, Kingdom_of_Hoodlums, 1500 ticks) was not reproducible because
+of the ambience spawn timer, not the Main.rand draws of the main loop. `AmbienceServer` is built when the world loads
+(`server/Terraria/Main.cs`, the `OnWorldLoad` hook), and its constructor's `ResetSpawnTime` draws the first spawn timer
+from `Main.rand` (`server/Terraria/GameContent/Ambience/AmbienceServer.cs`). `Oracle.PinRandom` reseeds `Main.rand` only
+after the world settles, so the timer took its value from a stream position that depended on the loading phase, which
+varies between runs (the number of draws before the first oracle tick ranged 5003196 to 5024955). The timer then decides
+the first ambience spawn, which draws from `Main.rand` on the main thread at a run-specific tick.
+
+**The first extra draw.** Divergent run `s3-r2` (batch b2): `A tick=1211 ... find num=1`, `A tick=1211 ... spawn Eyeball for 0`,
+the draw count then runs ahead of the clean run `s3-r1` from tick 1212. The callers of the extra draws in the cumulative
+main-thread caller tables are `AmbienceServer.Update`, `FindPlayerThatCanSeeBackgroundAmbience`, `SpawnForPlayer` /
+`NetAmbienceModule.SerializeSkyEntitySpawn` and `ResetSpawnTime`; the matching draws move out of `Main.UpdateWeather` and
+`NPC.NPCLoot_DropMoney` (the counts shift between callers, the total is what differs).
+
+**Evidence (instrumented scratch build, 28 runs).** The initial timer (the `upd rem` value at the first update, 119 updates
+before tick 0) predicts the divergence tick:
+
+| run | initial timer | timer reaches 0 near | first divergent tick |
+|---|---|---|---|
+| b2 s3-r1 (clean) | 4231 | after 1500 | none |
+| b2 s3-r2 | 1330 | 1211 | 1212 |
+| b2 s3-r3 (clean) | 3776 | after 1500 | none |
+| b2 s3-r4 (clean) | 5130 | after 1500 | none |
+| b2 s3-r5 (clean) | 1766 | after 1500 | none |
+| b2 s3-r6 (clean) | 1904 | after 1500 | none |
+| b2 s4-r6 | 1165 | 1046 | 1047 |
+| b2 s4-r1..r5 (clean) | 3991 to 6392 | after 1500 | none |
+
+Divergence rate: 4 of 28 (b1: 2 of 16, at ticks 614 and 631; b2: 2 of 12, at ticks 1047 and 1212). Every divergent run
+had an early timer; no clean run did. Ruled out: off-thread draws (0 `Main.rand` draws off the main thread in all 28 runs,
+so the server threads do not draw); the reseeds (1544 per run, the same in all runs; the `DateTime.Now` null-guarded ones
+run once); `Main.dayRate` (creative powers and sleeping players only, not the clock); the wall-clock pacing of `Main.cs`
+(it only changes when an update runs, and ticks are one-to-one with updates after tick 0). The load-phase count of
+updates is the pacing-driven input that varies; the variation in the draw count (above) is measured, the mechanism that
+sets it (updates during the load, paced by the clock) is inferred.
+
+**Fix.** `csharp/server/PortDiag/Oracle.cs`, `PinRandom`: after the wind counters are pinned, rebuild the ambience server
+(`Main.AmbienceServer = new Terraria.GameContent.Ambience.AmbienceServer();`), so its timer is drawn from the pinned
+stream. Hand-written oracle code, so applied in the main tree; no generated `server/` file changed. Commit 4896eeb (with
+the regenerated source hash in `rust/crates/trs_client/src/sound_effects_gen.rs`; `gen-sound-effects.py --check` matches
+746 sites; `cargo test -p trs_client --lib`: 333 passed). Oracle-only: the vanilla path is unchanged.
+
+**Effect.** The tick-0 state hash is unchanged; the rng cursor at tick 0 is one draw further on (`rng=1`, was `rng=0`),
+from the extra draw the rebuilt timer makes at the pin. The whole run changes from that point, so the baseline is
+renewed. **New baseline:** `terraria-migration/scratch-repro/base-oracle-fixed.txt` (md5 8e8957b8...). It is kept in the
+project scratch folder, not in the scratchpad, because of the disk rule; the old baseline `base-oracle.txt` (census on,
+build c07848e1) is no longer the reference. The 10a.6 byte-identical results (A1, A2, items 1-3) were single runs against
+that old baseline and do not prove the change neutral against a repeatable run; they should be read with this section.
+
+**Evidence after the fix.** 16 of 16 census-on runs on the fixed main build (slots 3 and 4, 8 each,
+`PLAYER_CENSUS=1 ORACLE_SLOT=3|4 tools/run-oracle-server.sh Kingdom_of_Hoodlums <out> 1500`, `ORACLE_WAIT_CAP=900`):
+all 16 have the same md5 (8e8957b8...), 1500 ticks each, 194 census and battery lines in each server log. The scratch
+instrumentation was never committed (the commit is the timer pin alone).
+
+**Scratch.** `.gitignore` gained `/scratch-repro/` (commit 04a7675). The instrumented copy, its run logs and the old scratch
+trees were removed after the run; the small result files are kept in `terraria-migration/scratch-repro/`.
