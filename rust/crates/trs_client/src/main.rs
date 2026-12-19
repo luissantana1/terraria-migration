@@ -200,7 +200,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut fx_last = Instant::now();
     let mut held = [false; 4];
     let mut zoom_keys = [false; 2];
-    let light_gpu = env_flag("TRS_LIGHT_GPU", true);
+    // Plan 72, 10a.11 follow-up 7c: the CPU blur is bit equal to the GPU one (trs_render_vk tests/light.rs) and the GPU call waits for its result:
+    // 190 us against 970 us a frame at 1080p, 480 against 1,680 at 4K (`world_bench`), so the CPU blur is the default; `TRS_LIGHT_GPU=1` keeps the GPU one.
+    let light_gpu = env_flag("TRS_LIGHT_GPU", false);
     let auto_pan: f32 = env("TRS_WORLD_PAN").and_then(|s| s.parse().ok()).unwrap_or(0.0);
     let mut world_cpu = Duration::ZERO;
     let mut world_cpu_max = Duration::ZERO;

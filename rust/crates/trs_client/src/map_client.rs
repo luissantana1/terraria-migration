@@ -179,18 +179,25 @@ impl MapStore {
         for j in 0..rows {
             for i in 0..cols {
                 let idx = j * cols + i;
-                let [_, _, w, h] = self.renderer.texture.piece_rect(i, j);
-                let data = TextureData { width: w as u32, height: h as u32, pad: 0, rgba: self.renderer.texture.copy_piece(i, j) };
                 match self.piece_ids[idx] {
                     None => {
+                        let [_, _, w, h] = self.renderer.texture.piece_rect(i, j);
+                        let data = TextureData { width: w as u32, height: h as u32, pad: 0, rgba: self.renderer.texture.copy_piece(i, j) };
                         let id = renderer.add_texture(data)?;
                         self.piece_ids[idx] = Some(id);
                         self.renderer.texture.take_piece_dirty(i, j);
                         added.push((Self::piece_name(self.generation, i, j), [w as u32, h as u32], id));
                     }
                     Some(id) => {
-                        if self.renderer.texture.take_piece_dirty(i, j) {
-                            renderer.update_texture(id, data)?;
+                        // Plan 72, 10a.11 follow-up 7e: a piece that did not change costs nothing (it was copied whole every frame
+                        // before), and a changed one uploads only the bounding box of its changed texels.
+                        let Some(region) = self.renderer.texture.take_piece_dirty_rect(i, j) else { continue };
+                        let [rx, ry, rw, rh] = region;
+                        let data = TextureData { width: rw as u32, height: rh as u32, pad: 0, rgba: self.renderer.texture.copy_region(i, j, region) };
+                        if renderer.update_texture_region(id, rx as u32, ry as u32, data).is_err() {
+                            let [_, _, w, h] = self.renderer.texture.piece_rect(i, j);
+                            let whole = TextureData { width: w as u32, height: h as u32, pad: 0, rgba: self.renderer.texture.copy_piece(i, j) };
+                            renderer.update_texture(id, whole)?;
                         }
                     }
                 }
@@ -656,6 +663,8 @@ mod piece_tests {
     struct Rec {
         added: Vec<(u32, u32, u32)>,
         updated: Vec<(u32, u32, u32)>,
+        regions: Vec<(u32, u32, u32, u32, u32)>,
+        update_bytes: u64,
         next: u32,
     }
 
@@ -677,6 +686,12 @@ mod piece_tests {
         }
         fn update_texture(&mut self, id: TextureId, data: TextureData) -> Result<(), RenderError> {
             self.updated.push((id.0, data.width, data.height));
+            self.update_bytes += data.rgba.len() as u64;
+            Ok(())
+        }
+        fn update_texture_region(&mut self, id: TextureId, x: u32, y: u32, data: TextureData) -> Result<(), RenderError> {
+            self.regions.push((id.0, x, y, data.width, data.height));
+            self.update_bytes += data.rgba.len() as u64;
             Ok(())
         }
         fn add_dye_image(&mut self, _data: TextureData) -> Result<DyeImageId, RenderError> {
@@ -701,19 +716,58 @@ mod piece_tests {
         assert!(s.piece_id(2, 0).is_some() && s.piece_id(3, 0).is_none());
     }
 
+    /// Plan 72, 10a.11 follow-up 7e (the counter test): the user's windowed run uploaded 1,566 MB because a changed map piece went up whole
+    /// (up to 14 MB) and every piece was copied each frame. Now an unchanged frame uploads 0 bytes and a change uploads its bounding box.
     #[test]
-    fn only_a_changed_piece_is_uploaded_again() {
+    fn only_the_changed_region_of_a_changed_piece_is_uploaded() {
         let mut s = MapStore::new(4200, 2400);
         let mut r = Rec::default();
         s.upload(&mut r).unwrap();
-        assert!(r.updated.is_empty(), "the first upload adds, it does not update");
-        // A texel in piece (1, 1): column 2000..4000, row 1800..2400.
+        assert!(r.updated.is_empty() && r.regions.is_empty(), "the first upload adds, it does not update");
+        for _ in 0..5 {
+            s.upload(&mut r).unwrap();
+        }
+        assert_eq!(r.update_bytes, 0, "unchanged frames upload nothing");
+        // A texel in piece (1, 1): column 2000..4000, row 1800..2400, piece-local (100, 100).
         s.renderer.texture.blend(2100, 1900, [255, 0, 0, 255]);
         s.upload(&mut r).unwrap();
-        assert_eq!(r.updated.len(), 1, "one piece changed, one update");
-        assert_eq!(r.updated[0].0, s.piece_id(1, 1).unwrap().0);
+        assert_eq!(r.regions, vec![(s.piece_id(1, 1).unwrap().0, 100, 100, 1, 1)], "one texel, one 1 by 1 region");
+        assert!(r.updated.is_empty());
+        assert_eq!(r.update_bytes, 4);
+        // Two texels far apart: their bounding box.
+        s.renderer.texture.blend(2110, 1910, [0, 255, 0, 255]);
+        s.renderer.texture.blend(2113, 1915, [0, 0, 255, 255]);
         s.upload(&mut r).unwrap();
-        assert_eq!(r.updated.len(), 1, "a piece is uploaded once per change");
+        assert_eq!(r.regions[1], (s.piece_id(1, 1).unwrap().0, 110, 110, 4, 6));
+        assert_eq!(r.update_bytes, 4 + 4 * 6 * 4);
+        s.upload(&mut r).unwrap();
+        assert_eq!(r.regions.len(), 2, "a change is uploaded once");
+        // The region holds the texels.
+        let px = s.renderer.texture.copy_region(1, 1, [110, 110, 4, 6]);
+        assert_eq!(&px[0..4], &[0, 255, 0, 255]);
+        assert_eq!(&px[(5 * 4 + 3) * 4..(5 * 4 + 3) * 4 + 4], &[0, 0, 255, 255]);
+    }
+
+    /// A renderer without region updates gets the whole piece (the fallback).
+    #[test]
+    fn a_renderer_without_region_updates_gets_the_whole_piece() {
+        struct Whole(Rec);
+        impl Renderer for Whole {
+            fn resize(&mut self, w: u32, h: u32) { self.0.resize(w, h) }
+            fn render(&mut self, s: &Scene<'_>) -> Result<FrameStatus, RenderError> { self.0.render(s) }
+            fn stats(&self) -> FrameStats { unimplemented!() }
+            fn add_texture(&mut self, d: TextureData) -> Result<TextureId, RenderError> { self.0.add_texture(d) }
+            fn texture_ready(&self, id: TextureId) -> bool { self.0.texture_ready(id) }
+            fn update_texture(&mut self, id: TextureId, d: TextureData) -> Result<(), RenderError> { self.0.update_texture(id, d) }
+            fn add_dye_image(&mut self, _d: TextureData) -> Result<DyeImageId, RenderError> { unimplemented!() }
+            fn add_misc_image(&mut self, _d: TextureData) -> Result<MiscImageId, RenderError> { unimplemented!() }
+        }
+        let mut s = MapStore::new(4200, 2400);
+        let mut r = Whole(Rec::default());
+        s.upload(&mut r).unwrap();
+        s.renderer.texture.blend(2100, 1900, [255, 0, 0, 255]);
+        s.upload(&mut r).unwrap();
+        assert_eq!(r.0.updated, vec![(s.piece_id(1, 1).unwrap().0, 2000, 600)]);
     }
 
     #[test]

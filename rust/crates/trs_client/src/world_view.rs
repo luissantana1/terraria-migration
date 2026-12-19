@@ -47,6 +47,25 @@ pub struct WorldView {
     paint_passes: bool,
     /// The tree tops, branches and palm tops of this frame (plan 72, 10a.4), drawn after the solid tiles.
     trees: Vec<TreeDraw>,
+    /// Plan 72, 10a.11 follow-up 7c: the time spent in each part of [`Self::draw`], summed over the frames drawn (the benchmark reads it).
+    pub timings: DrawTimings,
+    /// Benchmarks and tests: every draw uses this texture and never asks the content.
+    pub fixed_texture: Option<TextureId>,
+}
+
+/// Plan 72, 10a.11 follow-up 7c: where the world draw's time goes (microseconds summed over `frames`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct DrawTimings {
+    pub frames: u64,
+    pub liquid_back: u64,
+    pub walls: u64,
+    pub tiles_non_solid: u64,
+    pub tiles_solid: u64,
+    pub trees: u64,
+    pub liquid_front: u64,
+    pub sprites: u64,
+    pub light: u64,
+    pub sprite_count: u64,
 }
 
 /// vanilla's `TileDrawing.Update` step of `_treeWindCounter` for one tick (TileDrawing.cs 377):
@@ -120,6 +139,8 @@ impl WorldView {
             behind: Vec::new(),
             paint_passes: crate::switches::layer_on("TRS_PAINT", &["1"]),
             trees: Vec::new(),
+            timings: DrawTimings::default(),
+            fixed_texture: None,
         }
     }
 
@@ -255,9 +276,11 @@ impl WorldView {
             return;
         }
         self.frame_visible(area);
+        let t_light = std::time::Instant::now();
         if !self.lit_this_frame {
             self.light(area, None);
         }
+        self.timings.light += t_light.elapsed().as_micros() as u64;
         self.lit_this_frame = false;
         self.cmds.clear();
         if self.lighting.is_some() {
@@ -282,16 +305,28 @@ impl WorldView {
         let liquid_area = area.grown(12, mx, my);
         let style = self.water_style;
         // Main's order: background liquid, walls, non-solid tiles, solid tiles (with liquid behind them), liquid.
-        draw::draw_liquid(&self.world, &self.env, liquid_area, style, true, &mut self.cmds);
+        let mut clock = std::time::Instant::now();
+        let mut lap = |slot: &mut u64| {
+            *slot += clock.elapsed().as_micros() as u64;
+            clock = std::time::Instant::now();
+        };
+        let liquid_prep = draw::prepare_liquid(&self.world, liquid_area);
+        draw::draw_liquid_prepared(&self.world, &self.env, &liquid_prep, style, true, &mut self.cmds);
+        lap(&mut self.timings.liquid_back);
         draw::draw_walls(&self.world, &self.env, area, &mut self.cmds);
+        lap(&mut self.timings.walls);
         let after_walls = self.cmds.len();
         draw::draw_tiles(&self.world, &self.env, area, false, style, &mut self.cmds);
+        lap(&mut self.timings.tiles_non_solid);
         draw::draw_tiles(&self.world, &self.env, area, true, style, &mut self.cmds);
+        lap(&mut self.timings.tiles_solid);
         // The special-tile queue after the tiles (vanilla's `DrawTrees`, plan 72 10a.4): tree tops, branches, palm tops.
         let after_solid = self.cmds.len();
         self.trees.clear();
         draw::draw_trees(&self.world, &self.env, area, &mut self.trees);
-        draw::draw_liquid(&self.world, &self.env, liquid_area, style, false, &mut self.cmds);
+        lap(&mut self.timings.trees);
+        draw::draw_liquid_prepared(&self.world, &self.env, &liquid_prep, style, false, &mut self.cmds);
+        lap(&mut self.timings.liquid_front);
         self.waiting = 0;
         // Vanilla draws the world at 1× at integer screen positions (`(int)screenPosition`), then scales the result by
         // the zoom about the screen centre; scaling each quad's destination gives the same pixels with nearest sampling.
@@ -325,10 +360,16 @@ impl WorldView {
         }
         out.extend(behind.take().unwrap_or_default());
         self.trees = trees;
+        lap(&mut self.timings.sprites);
+        self.timings.frames += 1;
+        self.timings.sprite_count += out.len() as u64;
     }
 
     /// The texture of a draw, once loaded; a draw whose texture is not ready counts in `waiting` and is skipped.
     fn texture_for(&mut self, tex: Tex, content: &mut Content, renderer: &dyn Renderer) -> Option<TextureId> {
+        if let Some(t) = self.fixed_texture {
+            return Some(t);
+        }
         let loaded = *self.textures.entry(tex).or_insert(None);
         match loaded {
             Some(t) => Some(t),

@@ -23,7 +23,7 @@ mod tiles;
 pub mod trees;
 mod walls;
 
-pub use liquid::{draw_liquid, draw_liquid_behind_tile};
+pub use liquid::{draw_liquid, draw_liquid_behind_tile, draw_liquid_prepared, prepare_liquid, LiquidPrep};
 pub use paint::PaintPass;
 pub use tiles::draw_tiles;
 pub use trees::{draw_trees, TreeDraw};

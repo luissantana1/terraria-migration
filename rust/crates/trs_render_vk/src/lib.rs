@@ -1441,6 +1441,10 @@ impl Renderer for VulkanRenderer {
         self.atlas.update(id, data)
     }
 
+    fn update_texture_region(&mut self, id: TextureId, x: u32, y: u32, data: TextureData) -> std::result::Result<(), RenderError> {
+        self.atlas.update_region(id, x, y, data)
+    }
+
     fn add_dye_image(&mut self, data: TextureData) -> std::result::Result<trs_render::DyeImageId, RenderError> {
         if data.pad != 0 {
             return Err(fail("a dye image has no padding"));

@@ -307,6 +307,23 @@ impl Atlas {
         Ok(())
     }
 
+    /// Plan 72, 10a.11 follow-up 7e: re-uploads a region of a placed texture with no padding (the rows of `data` only, through the same queue).
+    pub fn update_region(&mut self, id: TextureId, x: u32, y: u32, data: TextureData) -> Result<()> {
+        let e = *self.entries.get(id.0 as usize).ok_or_else(|| fail(format!("no texture {}", id.0)))?;
+        if e.pad != 0 || data.pad != 0 {
+            return Err(fail("a region update needs an unpadded texture".to_string()));
+        }
+        if data.width == 0 || data.height == 0 || x as u64 + data.width as u64 > e.w as u64 || y as u64 + data.height as u64 > e.h as u64 {
+            return Err(fail(format!("region {x},{y} {}x{} is outside texture {} ({}x{})", data.width, data.height, id.0, e.w, e.h)));
+        }
+        if data.rgba.len() != data.width as usize * data.height as usize * 4 {
+            return Err(fail("region pixel count does not match its size".to_string()));
+        }
+        self.queue.push_back(Upload { id: id.0, data, page: e.page, x: e.x + x, y: e.y + y, next_row: 0, in_place: true });
+        self.in_place += 1;
+        Ok(())
+    }
+
     /// Whether an in-place update is queued (the frame then waits for every frame in flight before its copies).
     pub fn has_in_place(&self) -> bool {
         self.in_place > 0

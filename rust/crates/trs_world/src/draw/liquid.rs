@@ -987,7 +987,32 @@ pub fn draw_liquid(
     background: bool,
     out: &mut Vec<DrawCmd>,
 ) {
-    let prep = prepare(world, area);
+    let prep = prepare_liquid(world, area);
+    draw_liquid_prepared(world, env, &prep, water_style, background, out);
+}
+
+/// `InternalPrepareDraw` of `area`, kept for both passes of a frame (plan 72, 10a.11 follow-up 7c: the world does not change between the
+/// background and the foreground liquid passes, so one prepare serves both).
+pub struct LiquidPrep {
+    prep: Prepared,
+    area: Area,
+}
+
+/// The prepare half of [`draw_liquid`].
+pub fn prepare_liquid(world: &World, area: Area) -> LiquidPrep {
+    LiquidPrep { prep: prepare(world, area), area }
+}
+
+/// The draw half of [`draw_liquid`], over a [`LiquidPrep`] made for the same world state.
+pub fn draw_liquid_prepared(
+    world: &World,
+    env: &DrawEnv,
+    p: &LiquidPrep,
+    water_style: i32,
+    background: bool,
+    out: &mut Vec<DrawCmd>,
+) {
+    let (prep, area) = (&p.prep, p.area);
     if background {
         for y in area.y0..area.y1 + 4 {
             for x in area.x0 - 2..area.x1 + 2 {
@@ -998,8 +1023,8 @@ pub fn draw_liquid(
         }
     }
     let mut late = Vec::new();
-    draw_normal_liquids(world, env, &prep, water_style, background, out, &mut late);
-    draw_shimmer(world, env, &prep, background, out, &mut late);
+    draw_normal_liquids(world, env, prep, water_style, background, out, &mut late);
+    draw_shimmer(world, env, prep, background, out, &mut late);
     out.append(&mut late);
 }
 
@@ -1040,6 +1065,24 @@ mod tests {
         let t = w.tile_mut(x, y);
         t.set_active(true);
         t.tile_type = 1;
+    }
+
+    /// Plan 72, 10a.11 follow-up 7c: one prepare for both passes gives the commands of two separate `draw_liquid` calls.
+    #[test]
+    fn one_prepare_serves_both_passes() {
+        let mut w = world();
+        fill(&mut w, 10..30, 20..40, 200, 0);
+        fill(&mut w, 12..16, 42..48, 255, 1);
+        for x in 14..20 {
+            solid(&mut w, x, 30);
+        }
+        let prep = prepare_liquid(&w, AREA);
+        for background in [true, false] {
+            let mut shared = Vec::new();
+            draw_liquid_prepared(&w, &DrawEnv::default(), &prep, 2, background, &mut shared);
+            assert!(!shared.is_empty());
+            assert_eq!(shared, cmds(&w, background));
+        }
     }
 
     fn cmds(w: &World, background: bool) -> Vec<DrawCmd> {

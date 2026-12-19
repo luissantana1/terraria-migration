@@ -31,13 +31,18 @@ internal static class LinkedLocal
 		if (!_created)
 		{
 			_created = true;
+			long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
 			SyntheticPlayer.Activate();
 			// A spawned character starts its fall at the spawn row (vanilla spawn). Without it, the first landing counts a fall from row 0
 			// and kills the player (fall damage is local-only, so the oracle's remote synthetic player never saw it).
 			Main.player[SyntheticPlayer.Slot].fallStart = (int)(Main.player[SyntheticPlayer.Slot].position.Y / 16f);
 			Console.WriteLine("[HOST] linked local player: slot " + SyntheticPlayer.Slot + " active " + Main.player[SyntheticPlayer.Slot].active + " (netMode " + Main.netMode + ")");
 			GiveStartingKit(Main.player[SyntheticPlayer.Slot]);
+			long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
 			EnableAchievements();
+			long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
+			// Plan 72, 10a.11 follow-up 7f: where the first linked tick's setup goes (the first-tick stall).
+			Console.WriteLine("[HOST] first linked tick setup: player " + ((t1 - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("F1") + " ms, achievements " + ((t2 - t1) * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("F1") + " ms");
 		}
 		_savedMyPlayer = Main.myPlayer;
 		Main.myPlayer = SyntheticPlayer.Slot;

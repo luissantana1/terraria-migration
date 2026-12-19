@@ -331,6 +331,12 @@ pub trait Renderer {
     /// Re-uploads an existing texture in place (plan 72, 10a.9a decision 1, 2026-12-19): the same size and padding as placed;
     /// the new pixels reach the atlas in the frames after this call (the upload budget applies). Sprites keep their texture.
     fn update_texture(&mut self, id: TextureId, data: TextureData) -> Result<(), RenderError>;
+    /// Plan 72, 10a.11 follow-up 7e: re-uploads a region of an unpadded texture (`data` is the region's pixels, `data.width` by `data.height`,
+    /// placed at `(x, y)` of the texture; `data.pad` is 0). Only those rows are staged, so a one-texel change costs one texel. A renderer
+    /// that does not do region updates answers an error and the caller sends the whole texture.
+    fn update_texture_region(&mut self, _id: TextureId, _x: u32, _y: u32, _data: TextureData) -> Result<(), RenderError> {
+        Err(RenderError("update_texture_region: not supported".into()))
+    }
     /// Holds an image for the dye passes' sampler 1 (plan 69, 7g3 e). Uploaded at once (the image is not in the atlas).
     fn add_dye_image(&mut self, data: TextureData) -> Result<DyeImageId, RenderError>;
     /// Holds an image for the misc passes' samplers 0-2 (plan 69, 7g4 s2). Uploaded at once, never in the atlas.
