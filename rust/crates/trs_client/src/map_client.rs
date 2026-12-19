@@ -10,7 +10,14 @@
 //! in the v60 player rows), the golf ball icon's name, the pylon overlay and the head textures. Until the texture exists the
 //! layer draws nothing (`map_ready` is false), as vanilla draws nothing before `mapReady`.
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
 use terraria_rs::sim::snapshot::UiSection;
+use trs_render::{Renderer, RenderError, TextureData, TextureId};
+use trs_world::light::LightView;
+use trs_world::map_colour::MapRect;
+use trs_ui::draw::Tex;
+use trs_ui::minimap::{TEXTURE_MAX_HEIGHT, TEXTURE_MAX_WIDTH};
 use trs_ui::map_icons::{BossIcon, NpcIcon, TownHead};
 use trs_ui::map_layers::PingState;
 use trs_ui::map_revenge::RevengeIcon;
@@ -24,7 +31,7 @@ use trs_ui::layer_driver::ui_matrix;
 use trs_ui::map_icons::{HeadContext, MapHeadTex, MapHeads, MiscIcons, PlayerIcon};
 use trs_ui::minimap::{draw_map_layer, MinimapLayerIn, MinimapLayerOut};
 use trs_world::map_colour::{capture_scene_state, BiomeInfluence, Cactus, MapEnv, MapTables, SceneCapture, SceneZones, WorldLayers};
-use trs_world::map_render::MapRenderer;
+use trs_world::map_render::{MapRenderer, MAX_MAP_UPDATES};
 use trs_world::map_world::WorldMap;
 use trs_world::World;
 
@@ -98,24 +105,90 @@ impl MapEnv for ClientMapEnv<'_> {
     }
 }
 
+/// The generation of each store (a process counter): the asset names of a store's pieces carry it, so a new world's pieces are
+/// new names in the UI set (the set keeps the first texture of a name).
+static MAP_GENERATION: AtomicU32 = AtomicU32::new(0);
+
 /// The client's discovered map: the copy, its render cache and the colour tables (`Main.Map`, `Main.mapTexture`).
 pub struct MapStore {
     pub copy: WorldMap,
     pub renderer: MapRenderer,
     pub tables: MapTables,
-    /// Set once the render cache holds a texture the layer can draw (the texture upload is owed, so this stays false).
+    /// Set once every piece is on the renderer (plan 72, 10a.9 item 1): the minimap draws its tiles from then on.
     pub texture_ready: bool,
+    /// The store's generation (part of the piece names).
+    pub generation: u32,
+    /// The renderer's texture of each piece, row-major by row then column (`j * columns + i`); `None` until the first upload.
+    pub piece_ids: Vec<Option<TextureId>>,
 }
 
 impl MapStore {
     /// `new WorldMap(maxTilesX, maxTilesY)` and the render cache of the same size; every tile empty.
     pub fn new(max_tiles_x: usize, max_tiles_y: usize) -> Self {
+        let renderer = MapRenderer::new(max_tiles_x, max_tiles_y);
+        let (cols, rows) = renderer.texture.piece_count();
         Self {
             copy: WorldMap::new(max_tiles_x, max_tiles_y),
-            renderer: MapRenderer::new(max_tiles_x, max_tiles_y),
+            renderer,
             tables: MapTables::vanilla(),
             texture_ready: false,
+            generation: MAP_GENERATION.fetch_add(1, Ordering::Relaxed),
+            piece_ids: vec![None; cols * rows],
         }
+    }
+
+    /// The UI set's name of piece `(i, j)` of a store of `generation`.
+    pub fn piece_name(generation: u32, i: usize, j: usize) -> String {
+        format!("Map/Piece{generation}_{i}_{j}")
+    }
+
+    /// The reveal feed (plan 70 8f, `Map.Update` by the lighting, `LightingEngine` 255-270): the light of the view's lit area
+    /// goes to the copy (`light_pass`, the scene is the whole world here), then the changed tiles of the area are drawn into the
+    /// render cache (`MapRenderer.DrawToMap`). `tile_center` is `SceneMetrics.TileCenter` (the player's tile). Returns the tiles
+    /// that changed in the copy.
+    pub fn reveal(&mut self, world: &World, view: &LightView, tile_center: (i32, i32), enabled: bool) -> usize {
+        let scene = MapRect { x: 0, y: 0, w: self.copy.width() as i32, h: self.copy.height() as i32 };
+        let area = MapRect { x: view.area.x, y: view.area.y, w: view.area.w, h: view.area.h };
+        let env = ClientMapEnv { tables: &self.tables, world, tile_center, snow_tile_count: 0 };
+        let changed = self.copy.light_pass(&env, world, &|i, j| view.light(i, j), area, scene);
+        self.renderer.draw_to_map(&mut self.copy, &self.tables, area, enabled, MAX_MAP_UPDATES);
+        changed
+    }
+
+    /// The piece's texture on the renderer, once uploaded.
+    pub fn piece_id(&self, i: usize, j: usize) -> Option<TextureId> {
+        let (cols, _) = self.renderer.texture.piece_count();
+        self.piece_ids.get(j * cols + i).copied().flatten()
+    }
+
+    /// Uploads the pieces to the renderer: every piece the first time (added, its size as the texture is cut), then the dirty
+    /// pieces in place (`update_texture`). Returns the pieces added this call as `(name, size, id)` for the caller to register in
+    /// the UI set. `texture_ready` is set when every piece is on the renderer.
+    pub fn upload(&mut self, renderer: &mut dyn Renderer) -> Result<Vec<(String, [u32; 2], TextureId)>, RenderError> {
+        let (cols, rows) = self.renderer.texture.piece_count();
+        let mut added = Vec::new();
+        for j in 0..rows {
+            for i in 0..cols {
+                let idx = j * cols + i;
+                let [_, _, w, h] = self.renderer.texture.piece_rect(i, j);
+                let data = TextureData { width: w as u32, height: h as u32, pad: 0, rgba: self.renderer.texture.copy_piece(i, j) };
+                match self.piece_ids[idx] {
+                    None => {
+                        let id = renderer.add_texture(data)?;
+                        self.piece_ids[idx] = Some(id);
+                        self.renderer.texture.take_piece_dirty(i, j);
+                        added.push((Self::piece_name(self.generation, i, j), [w as u32, h as u32], id));
+                    }
+                    Some(id) => {
+                        if self.renderer.texture.take_piece_dirty(i, j) {
+                            renderer.update_texture(id, data)?;
+                        }
+                    }
+                }
+            }
+        }
+        self.texture_ready = self.piece_ids.iter().all(|p| p.is_some());
+        Ok(added)
     }
 
     /// The env the copy's rules read, for one world and one tile centre.
@@ -229,6 +302,14 @@ pub struct MinimapFrameIn<'a> {
 /// the caller's to send (kind 19). Draws nothing while the texture is not ready (`map_ready` false).
 pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets, f: &MinimapFrameIn) -> Result<MinimapLayerOut, UiError> {
     let players: [PlayerIcon; 0] = [];
+    // The piece of column `i` and row `j` is the set's texture of its name (registered after the upload).
+    let generation = mc.store.generation;
+    let piece = move |i: i32, j: i32| -> Option<Tex> {
+        if i < 0 || j < 0 {
+            return None;
+        }
+        assets.find(&MapStore::piece_name(generation, i as usize, j as usize))
+    };
     let input = MinimapLayerIn {
         map_enabled: mc.map_enabled,
         map_ready: mc.store.texture_ready,
@@ -246,7 +327,7 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
         map_minimap_alpha: mc.minimap_alpha,
         // `RecommendedEquipmentAreaPushUp` without accessories (600; owed: the 610 + 30 case).
         push_up: 600,
-        map: None,
+        map: Some(&piece),
         // The frame name is the client's setting (owed: the default is not read yet).
         frame: "Default",
         control_torch: false,
@@ -265,6 +346,101 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
     mc.minimap_scale = out.map_minimap_scale;
     mc.minimap_alpha = out.map_minimap_alpha;
     Ok(out)
+}
+
+#[cfg(test)]
+mod piece_tests {
+    use super::*;
+    use trs_render::{DyeImageId, FrameStats, FrameStatus, MiscImageId, Scene};
+    use trs_world::light::{LightView, Rect};
+
+    /// A renderer that records the texture calls (the map upload's only interface; the rest is not used here).
+    #[derive(Default)]
+    struct Rec {
+        added: Vec<(u32, u32, u32)>,
+        updated: Vec<(u32, u32, u32)>,
+        next: u32,
+    }
+
+    impl Renderer for Rec {
+        fn resize(&mut self, _w: u32, _h: u32) {}
+        fn render(&mut self, _scene: &Scene<'_>) -> Result<FrameStatus, RenderError> {
+            Ok(FrameStatus::Skipped)
+        }
+        fn stats(&self) -> FrameStats {
+            unimplemented!("not used by the map upload")
+        }
+        fn add_texture(&mut self, data: TextureData) -> Result<TextureId, RenderError> {
+            self.next += 1;
+            self.added.push((data.width, data.height, data.pad));
+            Ok(TextureId(self.next))
+        }
+        fn texture_ready(&self, _id: TextureId) -> bool {
+            true
+        }
+        fn update_texture(&mut self, id: TextureId, data: TextureData) -> Result<(), RenderError> {
+            self.updated.push((id.0, data.width, data.height));
+            Ok(())
+        }
+        fn add_dye_image(&mut self, _data: TextureData) -> Result<DyeImageId, RenderError> {
+            unimplemented!("not used by the map upload")
+        }
+        fn add_misc_image(&mut self, _data: TextureData) -> Result<MiscImageId, RenderError> {
+            unimplemented!("not used by the map upload")
+        }
+    }
+
+    #[test]
+    fn the_pieces_are_vanilla_sized_and_cut_at_the_edge() {
+        // Vanilla MapRenderer.textureMaxWidth 2000 and textureMaxHeight 1800 (MapRenderer.cs 62-63); a 4200 by 1200 world is
+        // three columns (2000, 2000, 200) and one row (1200).
+        let mut s = MapStore::new(4200, 1200);
+        let mut r = Rec::default();
+        let added = s.upload(&mut r).unwrap();
+        assert_eq!(added.len(), 3);
+        assert_eq!(r.added, vec![(2000, 1200, 0), (2000, 1200, 0), (200, 1200, 0)]);
+        assert!(s.texture_ready);
+        assert_eq!(added[2].0, MapStore::piece_name(s.generation, 2, 0));
+        assert!(s.piece_id(2, 0).is_some() && s.piece_id(3, 0).is_none());
+    }
+
+    #[test]
+    fn only_a_changed_piece_is_uploaded_again() {
+        let mut s = MapStore::new(4200, 2400);
+        let mut r = Rec::default();
+        s.upload(&mut r).unwrap();
+        assert!(r.updated.is_empty(), "the first upload adds, it does not update");
+        // A texel in piece (1, 1): column 2000..4000, row 1800..2400.
+        s.renderer.texture.blend(2100, 1900, [255, 0, 0, 255]);
+        s.upload(&mut r).unwrap();
+        assert_eq!(r.updated.len(), 1, "one piece changed, one update");
+        assert_eq!(r.updated[0].0, s.piece_id(1, 1).unwrap().0);
+        s.upload(&mut r).unwrap();
+        assert_eq!(r.updated.len(), 1, "a piece is uploaded once per change");
+    }
+
+    #[test]
+    fn the_piece_copy_holds_the_world_texels() {
+        let mut s = MapStore::new(4200, 1200);
+        s.renderer.texture.blend(2001, 3, [10, 20, 30, 255]);
+        let p = s.renderer.texture.copy_piece(1, 0);
+        // Row 3, column 1 of piece 1 (world column 2001): bytes (1 + 3 * 2000) * 4.
+        let k = (3 * 2000 + 1) * 4;
+        assert_eq!(&p[k..k + 4], &[10, 20, 30, 255]);
+    }
+
+    #[test]
+    fn a_lit_view_reveals_its_tiles() {
+        // The reveal feed: light above 0 in the lit area goes to the copy (vanilla `Map.Update` by the lighting), and the
+        // tiles outside the area stay unknown.
+        let w = World::new(300, 300);
+        let mut s = MapStore::new(300, 300);
+        let view = LightView { area: Rect { x: 100, y: 100, w: 20, h: 20 }, colors: vec![[1.0, 1.0, 1.0]; 400] };
+        let changed = s.reveal(&w, &view, (110, 110), true);
+        assert!(changed > 0, "lit tiles changed the copy");
+        assert!(s.copy.is_revealed(110, 110), "a lit tile is revealed");
+        assert!(!s.copy.is_revealed(10, 10), "an unlit tile outside the area is not");
+    }
 }
 
 #[cfg(test)]

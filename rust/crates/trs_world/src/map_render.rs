@@ -34,11 +34,57 @@ pub struct MapTexture {
     width: usize,
     height: usize,
     pixels: Vec<u8>,
+    /// The piece grid (`PIECE_W` by `PIECE_H` texels, vanilla's `textureMaxWidth` and `textureMaxHeight`): the columns and rows.
+    cols: usize,
+    rows: usize,
+    /// One flag per piece: a texel of the piece was written since its last `take_piece_dirty` (the client uploads the piece).
+    dirty: Vec<bool>,
 }
 
 impl MapTexture {
+    /// A cleared texture. No piece is dirty (a new texture is uploaded when the client registers it, plan 72, 10a.9 item 1).
     pub fn new(width: usize, height: usize) -> Self {
-        Self { width, height, pixels: vec![0; width * height * 4] }
+        let cols = width.div_ceil(PIECE_W as usize).max(1);
+        let rows = height.div_ceil(PIECE_H as usize).max(1);
+        Self { width, height, pixels: vec![0; width * height * 4], cols, rows, dirty: vec![false; cols * rows] }
+    }
+
+    /// The piece grid: (columns, rows).
+    pub fn piece_count(&self) -> (usize, usize) {
+        (self.cols, self.rows)
+    }
+
+    /// The texels of piece `(i, j)` as `[x, y, w, h]` in the world texture (the last column and row are cut to the edge).
+    pub fn piece_rect(&self, i: usize, j: usize) -> [usize; 4] {
+        let x = i * PIECE_W as usize;
+        let y = j * PIECE_H as usize;
+        [x, y, (self.width - x).min(PIECE_W as usize), (self.height - y).min(PIECE_H as usize)]
+    }
+
+    /// The RGBA bytes of piece `(i, j)`, row-major, `w` by `h` of its rectangle.
+    pub fn copy_piece(&self, i: usize, j: usize) -> Vec<u8> {
+        let [x, y, w, h] = self.piece_rect(i, j);
+        let mut out = Vec::with_capacity(w * h * 4);
+        for row in y..y + h {
+            let start = (row * self.width + x) * 4;
+            out.extend_from_slice(&self.pixels[start..start + w * 4]);
+        }
+        out
+    }
+
+    /// Whether piece `(i, j)` changed since its last `take_piece_dirty`.
+    pub fn piece_dirty(&self, i: usize, j: usize) -> bool {
+        self.dirty[j * self.cols + i]
+    }
+
+    /// Clears the piece's flag and returns whether it was set.
+    pub fn take_piece_dirty(&mut self, i: usize, j: usize) -> bool {
+        std::mem::replace(&mut self.dirty[j * self.cols + i], false)
+    }
+
+    fn mark(&mut self, x: usize, y: usize) {
+        let idx = (y / PIECE_H as usize) * self.cols + x / PIECE_W as usize;
+        self.dirty[idx] = true;
     }
 
     pub fn width(&self) -> usize {
@@ -62,10 +108,12 @@ impl MapTexture {
     /// `GraphicsDevice.Clear(Color.Transparent)`.
     pub fn clear(&mut self) {
         self.pixels.iter_mut().for_each(|b| *b = 0);
+        self.dirty.iter_mut().for_each(|d| *d = true);
     }
 
     /// One texel with `AlphaBlend` (see the module note).
     pub fn blend(&mut self, x: usize, y: usize, src: [u8; 4]) {
+        self.mark(x, y);
         let i = (y * self.width + x) * 4;
         let a = src[3] as f32 / 255.0;
         for c in 0..4 {

@@ -127,6 +127,21 @@ impl UiBridge {
         &self.assets
     }
 
+    /// Adds a texture the client made itself (plan 72, 10a.9 item 1: the map's pieces) under `name`, already on the renderer as
+    /// `id`. The set's id maps to `id` at once (the bridge's `resolve` keeps a mapping it has). A name already in the set keeps
+    /// its texture (the caller makes names unique).
+    pub fn register_external(&mut self, name: &str, size: [u32; 2], id: TextureId) -> Tex {
+        let tex = self.assets.add(name, size[0], size[1]);
+        let idx = tex.id.0 as usize;
+        if self.resolved.len() <= idx {
+            self.resolved.resize(idx + 1, None);
+        }
+        if self.resolved[idx].is_none() {
+            self.resolved[idx] = Some(id);
+        }
+        tex
+    }
+
     /// The fonts (`None` until the bridge is ready).
     pub fn fonts(&self) -> Option<Rc<TextFonts>> {
         self.fonts.clone()

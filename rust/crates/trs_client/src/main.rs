@@ -593,6 +593,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                 };
                 v.update_light((dw, dh), Some(&mut gpu));
+                // Plan 72, 10a.9 item 1: the reveal feed. The lit area's light goes to the client's discovered map (vanilla's
+                // `Map.Update` by the lighting). The tile centre is the player's `MountedCenter` (SceneMetrics.TileCenter).
+                if let Some(view) = v.env.light.as_ref() {
+                    let mc = map_client.get_or_insert_with(|| trs_client::map_client::MapClient::new(v.world.width, v.world.height));
+                    let centre = snap_now.and_then(|s| s.players.iter().find(|p| p.index == 0)).map_or((0, 0), |p| ((p.mounted_center[0] / 16.0) as i32, (p.mounted_center[1] / 16.0) as i32));
+                    mc.store.reveal(&v.world, view, centre, mc.map_enabled);
+                }
             }
             if let Some(fx) = &mut effects {
                 fx.behind(v, (dw, dh));
@@ -948,6 +955,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         let window_full = platform.mode() == trs_platform::WindowMode::Fullscreen;
         let dead_now = snap_now.and_then(|s| s.players.iter().find(|p| p.index == 0)).map_or(false, |p| p.dead != 0);
+        // Plan 72, 10a.9 item 1: the map's pieces go to the renderer (added once, then the dirty ones in place) and register in the UI
+        // set, so the minimap's sprites find them (`UiBridge::register_external`).
+        if let Some(mc) = map_client.as_mut() {
+            match mc.store.upload(&mut renderer) {
+                Ok(added) => {
+                    for (name, size, id) in added {
+                        ui_bridge.register_external(&name, size, id);
+                    }
+                }
+                Err(e) => eprintln!("[client] map pieces: {e:?}"),
+            }
+        }
         let ui_frame = layers.draw_interface(
             &mut |layer: &trs_ui::layers::Layer| match layer.name.as_str() {
                 "Vanilla: Resource Bars" => {

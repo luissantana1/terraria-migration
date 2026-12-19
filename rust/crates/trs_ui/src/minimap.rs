@@ -153,7 +153,7 @@ pub fn map_pieces(x: f32, y: f32, min_size_x: f32, max_size_x: f32, min_size_y: 
 }
 
 /// The per-frame inputs of layer 16 (the client settings, the screen, the mouse and the map texture).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub struct MinimapLayerIn<'a> {
     /// `Main.mapEnabled`, `Main.mapReady`.
     pub map_enabled: bool,
@@ -179,8 +179,9 @@ pub struct MinimapLayerIn<'a> {
     pub map_minimap_alpha: f32,
     /// `RecommendedEquipmentAreaPushUp` (600, or 610 plus 30 per the setting when an accessory can be shown).
     pub push_up: i32,
-    /// The map texture (`None` draws no tiles).
-    pub map: Option<Tex>,
+    /// The map's pieces (`None` draws no tiles): the texture of piece `(column, row)` of vanilla's `TextureMaxWidth` by
+    /// `TextureMaxHeight` grid, `None` when that piece is not on the client (plan 72, 10a.9 item 1).
+    pub map: Option<&'a dyn Fn(i32, i32) -> Option<Tex>>,
     /// `MinimapFrame` (the frame name; an unknown name falls back to the first frame).
     pub frame: &'a str,
     /// `LocalPlayer.controlTorch`, `Main.mouseLeft`, `Main.mouseLeftRelease`, `PlayerInput.IgnoreMouseInterface`.
@@ -357,9 +358,15 @@ fn draw_minimap(
         num9 = num15b;
     }
 
-    if let Some(tex) = input.map {
+    if let Some(piece_tex) = input.map {
         for p in map_pieces(x, y, num6, num8, num7, num9, num10, num11, num5, input.max_tiles) {
-            batch.draw_at(tex.id, tex.size, Some(p.src), p.pos, [b, b, b, b], 0.0, [0.0, 0.0], [num5, num5], 0, 0.0)?;
+            // `src` is in world texels; the piece of column `i` and row `j` starts at `i * TEXTURE_MAX_WIDTH`, `j * TEXTURE_MAX_HEIGHT`
+            // (the piece's own x is below its width: `map_pieces` takes `sx` under one piece's width).
+            let (i, j) = (p.src[0] / TEXTURE_MAX_WIDTH, p.src[1] / TEXTURE_MAX_HEIGHT);
+            if let Some(tex) = piece_tex(i, j) {
+                let local = [p.src[0] - i * TEXTURE_MAX_WIDTH, p.src[1] - j * TEXTURE_MAX_HEIGHT, p.src[2], p.src[3]];
+                batch.draw_at(tex.id, tex.size, Some(local), p.pos, [b, b, b, b], 0.0, [0.0, 0.0], [num5, num5], 0, 0.0)?;
+            }
         }
     }
 
