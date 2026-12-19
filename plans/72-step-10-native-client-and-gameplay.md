@@ -659,10 +659,11 @@ Built compile-only, 2026-12-18 (Haiku build agent). Layer driver in `trs_ui`, th
 | Ported (trs_ui draw exists, not called) | Town NPC House Banners (`house_banners`, state stand-in, Q11), Ingame Options (`ingame_options`), Invasion Progress Bars (`invasion_bar`), Map / Minimap (`minimap`; WIRED 10a.9a, draws nothing until the texture exists; the full map is not wired), Hair Window (`hair_window`), Dresser Window (`dresser_window`), NPC / Sign Dialog (`npc_chat_sign`), Interface Logic 3 and 4 (`interface_logic`), Hotbar (`inworld::hotbar_layer`), Radial Hotbars (`radial_hotbars`), Mouse Text (`mouse_text`), Player Chat (`chat_layer`), Cursor (`cursor`), Mouse Over (`mouse_over`), Interact Item Icon (`interact_icon`) |
 | Stub, 10a.4 | Entity Markers, Tile Grid Option, Wire Selection |
 | Stub, 10a.5 | Smart Cursor Targets, Laser Ruler, Ruler, Entity Health Bars, Resource Bars, Info Accessories Bar, Builder Accessories Bar |
-| Wired, partial, 10a.9b | Fancy UI (layer 12; the bestiary state only: `bestiary_client`; the bars, mouse over and cursor of `IngameFancyUI.Draw` are not run) |
+| Wired, partial, 10a.9b and 10a.9c | Fancy UI (layer 12; the bestiary state (`bestiary_client`) and the emote menu state (`emote_client`, 10a.9c); the bars, mouse over and cursor of `IngameFancyUI.Draw` are not run) |
 | Stub, 10a.6 | Inventory, Mouse Item / NPC Head |
 | Stub, 10a.7 (superseded by `## 10a.7 status`: Player Chat, NPC / Sign Dialog and Death Text wired; Sign Tile Bubble, Hair Window, Dresser Window, Achievement Complete Popups and the boss bars still stub or unfed) | Sign Tile Bubble, Hair Window, Dresser Window |
-| Stub, 10a.9 | Emote Bubbles, Achievement Complete Popups, Settings Button |
+| Stub, 10a.9 | Achievement Complete Popups, Settings Button |
+| Stub, 10a.9c (decided: NOT routed here; see `## 10a.9c status`) | Emote Bubbles (the NPC bubbles are drawn by the world pass, `fx.bubbles` in `main.rs`; routing the layer too would draw them twice; the player bubbles have no feed) |
 | Stub, 10a.2 | Interface Logic 2 (logic only, no draw port) |
 | Stub, 10a.11 | Interface Logic 1, Gamepad Lock On, Hide UI Toggle, Capture Manager Check, Control Hints, Diagnose Net, Debug Stuff |
 | Stub, 13 | MP Player Names |
@@ -3479,3 +3480,88 @@ against the audio-trace (`--mode audio-trace`).
    until step 13.
 5. Whether the close's `Main.playerInventory = true` and the open's `SetTalkNPC(-1)` may become one host command (a new kind),
    or stay with the inventory's own step.
+
+## 10a.9c status (emotes, Haiku build agent, 2026-12-19)
+
+Commit: the commit that adds this section (hash in the final report; `rust/crates/trs_client/src/emote_client.rs` new; `main.rs`, `inventory_layer.rs` (`open_emotes`),
+`lib.rs`). No snapshot bump (v60 stays), no input bit, no command kind (kind 20 `EMOTE_PICK` is the existing sender, `senders::emote_pick_from_out`,
+entry 914, CALL 631), no new frame kind, no C# or rewriter change, no `trs_render` change, no `trs_ui` change, no `server/` or `host/` edit.
+`cargo check --release -p trs_client --offline` clean. Tests: `cargo test --release -p trs_client --lib --offline emote` 11 passed (6 new in
+`emote_client`); `trs_client` lib full 406 passed (was 400). `trs_ui` not touched, not re-run. Not run: the live driver, any recorder, any oracle.
+
+**Verdict: the menu is routed and works in tests (open, hover, pick, back, close, scroll wiring), but a player cannot reach it in the
+live client yet.** Two named blockers stop the button (see "Blockers"); the bubbles' player half has no feed.
+
+**Piece table**
+
+| Piece (vanilla) | State | Where |
+|---|---|---|
+| Button open (`DrawEmoteBubblesButton`, `Main.cs` 43299-43306: `SetTalkNPC(-1)`, `npcChatCornerItem = 0`, `npcChatText = ""`, sound 12, `IngameFancyUI.OpenUIState(new UIEmotesMenu())`) | WIRED in code; UNREACHABLE live (blocker 1) | `inventory_layer.rs` `out.open_emotes` (from `MenuOpen::Emotes`), `main.rs` inventory arm, `EmoteClient::open_from_button` |
+| Menu build (`UIEmotesMenu.OnActivate`, `InitializePage`, the group lists, `Recalculate`) | WIRED: `trs_ui::emote_menu::build` on each open, the lists from the snapshot's event flags (`unlocks_from_flags`); the scrollbar attached by `sync_scrollbar` | `emote_client.rs`, `trs_ui/src/emote_menu.rs` (8g7d) |
+| Fancy state (`OpenUIState` / `Close`, `IngameFancyUI.cs` 118-130 and 162-185) | WIRED over the bestiary's `IngameState` host; the close does NOT set `playerInventory` (vanilla's `Close` skips it for the emote menu, `IngameFancyUI.cs` 169-181) | `emote_client.rs` `close`, `bestiary_client.rs` `IngameState` (shared host) |
+| Hover and click (`EmoteButton.MouseOver` sound 12, `MouseOut`, `LeftClick` 95-100: `MakeLocalPlayerEmote(id)` then `Close()`) | WIRED: hit test on the button rectangle, inside the list's rectangle; the pick is `EmoteMenuOut::PickEmote`, sent as kind 20 with `window_open` true; then the close (sound 11) | `EmoteClient::update`, `senders::emote_pick_from_out` (the existing sender) |
+| Back button (`GoBackClick`: `Main.menuMode = 0`, `IngameFancyUI.Close()`; `FadedMouseOver` sound 12) | WIRED for the hover, sound and close; `Main.menuMode = 0` NOT applied (no menu mode in game) | `EmoteClient::update` |
+| Scrolling (the list's `UIScrollbar`, `Recalculate`'s scrollbar rule) | WIRED through `widgets::update_tree` and `list::update_scrollbar`; NOT tested live | `EmoteClient::update` |
+| Draw (`UIEmotesMenu.Draw` 324-329, `EmoteButton.DrawSelf`: background and frame cells of `Images/Extra_48`, border `EmoteBubbleBorder`) | PARTIAL: panel fill, group titles, sprites (background and frame), hover border (approximated), back button fill and label; the sheet is NOT in the UI assets (blocker 2), so no sprite is drawn live until it is | `EmoteClient::draw` |
+| Hover text (`EmoteButton.DrawSelf`, `Main.instance.MouseText("/" + EmojiName.<name>)`) | RETURNED as `mouse_text`, NOT drawn (the mouse text layer is not in the fancy path; same as the bestiary) | `EmoteClient::mouse_text` |
+| Gamepad block (`SetupGamepadPoints2`, 330-658) | NOT PORTED (step 9, decision 127) | owed |
+| Emote Bubbles layer (1.1, `DrawInterface_1_1_DrawEmoteBubblesInWorld`, `Main.cs` 47462-47472) | NOT ROUTED as a layer; its NPC content is already drawn by the world pass (`main.rs` `fx.bubbles`, from `effects.rs` 350-372), so the layer stays a stub on purpose | `trs_ui/src/layers.rs` row unchanged |
+| Player bubbles (`EmoteBubble.NewBubble` for the local player: `MakeLocalPlayerEmote` in netMode 0, CALL 631 in the managed host) | NOT WIRED: no feed (blocker 3) | owed |
+
+**Layouts.** The menu is `trs_ui::emote_menu` (8g7d): outer 590 wide at x centred, top 120 in game (220 in the title menu); the panel
+100 percent wide, 110 short of the outer height; the list 25 narrower when the scrollbar is attached, 50 from the top; 14 buttons per row
+(the constructor's override), each group 30 + 36 x rows tall, the buttons at `col * 36 + 16` and `30 + row * 36 + 6`; the back button 50
+high, 45 above the bottom, half of the outer width less 10. The screen is `[hud_screen.width, hud_screen.height]` and `hud_screen.ui_scale`.
+Button size is the frame size of the sheet (`sheet width / 8` by `sheet height / 39`), so the sheet's size sets the grid. Checked by a layout dump (not a test) on
+a fixture sheet of 288 by 1404 (36 by 36 cells), screen 1280 by 720: the first group at y 170 and 138 tall, its first button centre at (423.5, 231),
+the second group at y 322 (the list's own gap), buttons 36 apart, no two buttons overlapping.
+
+**Client-kept values.** `EmoteClient`: the menu (while open: the tree, the nodes, the hover state and the sheet size), the shared
+`IngameState` host (`fancy_ui`, `talk_npc` -1 after the open, `player_inventory` untouched by the close), the sound queue, `mouse_text`.
+`EmoteUnlocks` (27 flags) from `WorldSnap::event_flags`: bits 3 (hard mode), 10 (DD2 downed), 11 to 34 (the 24 `NPC.downedX` bits in the
+snapshot's own order, `snapshot.rs` 2175-2179). `downedSlimeKing` and `downedFishron` have no bit: false (named gap, decision 3).
+
+**Tests (vanilla cites).** `the_button_opens_the_menu_with_sound_12_and_clears_the_talk_npc` (`Main.cs` 43299-43306);
+`the_first_group_is_general_with_its_28_ids_in_vanilla_order` (29 ids in `UIEmotesMenu.GetEmotesGeneral` order: the test checks 29 and id 0 first);
+`a_click_on_an_emote_picks_it_and_closes_with_sound_11_and_the_pick_is_kind_20` (`EmoteButton.LeftClick` 95-100; the pick record is kind 20
+with `window_open` and `click` set; no `playerInventory`); `the_back_button_closes_with_sound_11_and_sends_nothing` (`FadedMouseOver` 12,
+then `Close()` 11, no command); `a_hover_shows_the_emote_hover_text_and_a_closed_menu_takes_no_input` (`/` + `EmojiName.<name>`);
+`the_unlock_flags_map_to_the_emote_lists_by_snapshot_bit` (bits per the snapshot list). Behaviour only: no vanilla draw was compared.
+
+**Blockers (named, each stopped item only).**
+1. **The inventory gate is closed in the live client** (the same as 10a.9b blocker 1): `main.rs` sets `player_inventory: false`, so
+   `draw_layer` draws nothing and the emote button is never clicked. Decision 1 of 10a.9b decides it for both buttons.
+2. **`Images/Extra_48` is not in the UI assets.** `Assets::production()` has no size for it (`ui_sheets.rs` is the static list of the
+   trs_ui literal names; `Images/Extra_{n}` is loaded through `Content` for the world effects, `effects.rs` 50 and `projectiles.rs` 471).
+   Without the size the buttons have no size, so the open is refused (`main.rs`: `sheet.size[0] > 0`). Needed: the sheet in the UI bridge
+   (a trs_ui literal and the `ui_sheets` check, or an on-demand load in `ui_bridge`); the user's OK for the bridge change (no snapshot).
+3. **Player emote bubbles have no feed.** The local player's bubble is made by the managed host (`BuffCallEmoteLocalPlayer`, CALL 631, netMode 0
+   branch: `NewBubble` on `LocalPlayer` and `CheckForNPCsToReactToEmoteBubble`) and lives in managed state. No typed frame or snapshot
+   field carries player bubbles (`PlayerSnap` has no emote fields; the named gap in plan 72 "Snapshot" is `emoteTime`). Needs a feed:
+   a new frame kind or a snapshot block (decision 4).
+4. **Two downed flags are missing:** `downedSlimeKing` and `downedFishron` are not in the snapshot's event bits (11 to 34 are the 24 others).
+   The critters and bosses lists that read them are short by their entries until a bit is added (a snapshot bump, the user's OK) or the
+   lists stay as they are (decision 3).
+
+**Owed recorder compares (listed, not run).** (1) An emote-menu scene in the `ui-record` recorder at 1280 by 720 (plan 70 8a: the recorder
+has no emote scene yet); (2) the layout dump of the menu against vanilla's `UIEmotesMenu` element tree (group order, row counts, button
+rectangles, scrollbar rule); (3) the sheet frames of six ids (`Texture2D.Frame(8, 39, ...)`) against the real `Images/Extra_48` size (blocker 2);
+(4) the kind 20 pick against the managed executor (CALL 631) on a fixture; (5) the sounds 11 and 12 against the audio trace (`--mode audio-trace`).
+
+**Vanilla-difference rows (for VALIDATION_RULES.md, not added here).**
+1. The emote button and menu are not reachable live (blocker 1 and 2): a visible difference, a known gap.
+2. The group titles use this module's font and size (`FontId::MouseText`, the title's centre); vanilla's text layout is owed.
+3. The panel, the back button and the hover border are 1 to 2 pixel rectangles, not vanilla's `UIPanel` and `EmoteBubbleBorder` art.
+4. The hover text is not drawn (the mouse text layer), so no `/EmojiName` tooltip shows while hovering an emote.
+5. The lists miss `downedSlimeKing` and `downedFishron` entries (always false: blocker 4).
+6. The back button's `Main.menuMode = 0` and the close's `LocalPlayer.releaseInventory = false` are not applied.
+7. Player emote bubbles never show (blocker 3); NPC bubbles show through the world pass as before (unchanged by this part).
+8. Gamepad navigation of the menu is absent (decision 127, step 9).
+
+**Decisions needed from the user.**
+1. Blocker 1: the inventory gate (shared with the bestiary, 10a.9b decision 1).
+2. Blocker 2: add `Images/Extra_48` to the UI bridge (a trs_ui literal or an on-demand load). Recommended: yes, no snapshot change.
+3. Blocker 4: add the two downed bits (`downedSlimeKing`, `downedFishron`) to the snapshot (a version bump, the user's OK), or leave the two lists short.
+4. Blocker 3: the player bubbles' feed: a new typed frame kind (one-off, like the hair and dresser feeds) or a snapshot block (a bump). Not added here: the brief forbids both without the user's OK.
+5. Layer 1.1: confirm that the NPC bubbles stay in the world pass (recommended) and the layer stays a stub; or move them into the layer when the sprite order is decided.
+

@@ -248,6 +248,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // holds the OS text input.
     let mut bestiary = trs_client::bestiary_client::BestiaryClient::default();
     let mut bestiary_text_on = false;
+    // Plan 72, 10a.9c: the emote menu (the inventory's emote button opens it, the Fancy UI layer draws it, a pick is kind 20).
+    let mut emote = trs_client::emote_client::EmoteClient::default();
     let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
     // Plan 72, 10a.5 (asset bridge): the production UI assets, fonts and the sprite remap. Off unless `TRS_UI_BRIDGE=1`, which runs
     // the bridge each frame with nothing drawn into it (the report line at exit shows what loaded).
@@ -1039,6 +1041,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
                                         bestiary.open_from_button(mouse, [hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, ui_bridge.assets(), &texts);
                                     }
+                                    // Plan 72, 10a.9c: the emote button (`DrawEmoteBubblesButton`): the menu opens with the lists of the snapshot's flags.
+                                    // The sheet's size is needed to size the buttons; `Images/Extra_48` is not in the UI assets yet (plan 72, 10a.9c), so the menu does not open.
+                                    let sheet = ui_bridge.assets().get(trs_client::emote_client::EMOTE_SHEET);
+                                    if out.open_emotes && ui_bridge.ready() && sheet.size[0] > 0 {
+                                        let unlocks = snap_now.map_or(trs_ui::emote_menu::EmoteUnlocks::default(), |s| trs_client::emote_client::unlocks_from_flags(s.world.event_flags));
+                                        emote.open_from_button([hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, ui_bridge.assets(), &unlocks, [sheet.size[0] as i32, sheet.size[1] as i32]);
+                                    }
                                 }
                                 Err(e) => eprintln!("[client] inventory: {e:?}"),
                             }
@@ -1266,6 +1275,25 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     true
                 }
                 "Vanilla: Fancy UI" => {
+                    // Plan 72, 10a.9c: the emote menu state (the same layer): its update (scrollbar, hovers, clicks) and the picks
+                    // as kind 20 (`window_open` true: the menu is open when `MakeLocalPlayerEmote` runs).
+                    if let (true, true) = (ui_bridge.ready(), emote.is_open()) {
+                        let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
+                        let unlocks = snap_now.map_or(trs_ui::emote_menu::EmoteUnlocks::default(), |s| trs_client::emote_client::unlocks_from_flags(s.world.event_flags));
+                        let lookup = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
+                        let outs = emote.update(mouse, hud_screen.mouse_left, hud_screen.mouse_left_release, &lookup);
+                        for o in &outs {
+                            if let Some(rec) = trs_client::senders::emote_pick_from_out(o, true, &unlocks) {
+                                inv_route.queue.push(rec);
+                            }
+                        }
+                        let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
+                        if let Some(fonts) = ui_bridge.fonts() {
+                            if let Err(e) = emote.draw(mouse, hud_screen.mouse_left, pulse, &fonts, ui_bridge.assets(), &lookup, &mut ui_batch) {
+                                eprintln!("[client] emote menu: {e:?}");
+                            }
+                        }
+                    }
                     // Plan 72, 10a.9b: `DrawInterface_12_IngameFancyUI` for the bestiary state: the screen's update (the mouse, the
                     // clicks, the out events) and then its draw. The bars, the mouse over and the cursor of `IngameFancyUI.Draw` are not run.
                     if let (true, true) = (ui_bridge.ready(), bestiary.is_open()) {
@@ -1301,6 +1329,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let bestiary_fx = bestiary.take_fx();
         if let Some(a) = audio.as_mut() {
             a.queue_fx(bestiary_fx);
+        }
+        // Plan 72, 10a.9c: the emote menu's sounds (its hovers, the pick and the close).
+        let emote_fx = emote.take_fx();
+        if let Some(a) = audio.as_mut() {
+            a.queue_fx(emote_fx);
         }
         if bestiary.text_input_wanted() != bestiary_text_on {
             bestiary_text_on = !bestiary_text_on;
