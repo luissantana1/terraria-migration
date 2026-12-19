@@ -3871,7 +3871,7 @@ input bit, no command kind (kind 28 was NOT needed: see decision 10 below), no C
 | 5 Controls and rebinding screen (second pass, trs_input profile in the client) | NOT DONE (owed) | `controls_screen*.rs`, `trs_input` |
 | 6 MenuSettings cursor, smart cursor, background scroll, cave parallax | DONE: `mouse_colour`, `mouse_border_colour` (the cursor style is the border colour: vanilla has no separate style; `ThickMouse` is the border's alpha), `smart_cursor_toggle_mode` (vanilla field `SmartCursorHoldCanReleaseMidUse`, the row's sense against Main.cs 4245 owed), `smart_axe_after_pickaxe`, `smart_blocks_enabled`, `bg_scroll`, `cave_parallax` | `trs_ui/src/menu.rs`, `options_client.rs` (`apply_option`, `Default`) |
 | 7 `Images/Extra_48` in the UI bridge (no snapshot change) | DONE: `ui_sheets::BRIDGE_EXTRA_SHEETS`, settled with the static sheets (the generated `UI_SHEETS` list and its source check unchanged) | `ui_sheets.rs`, `ui_bridge.rs` |
-| 8 Config writer | not started (10a.12, settings stay in memory) | none |
+| 8 Config writer | wired (10a.12: `config_file.rs`, `config.json` read at start, written on settings close, title-menu Back and exit) | none |
 | 9 Select-screen file actions | not done (10a.12, as decided) | none |
 | 9 Advanced seed menu options (KeyNames, icons) | DONE for the data: `tools/gen-seed-options.py` (`--check`), 10 options in Register order, `seed_options.rs` builds the screen's `SeedOptionIn` list and the typed-seed lookup; the screen's routing is NOT done (`OpenAdvancedSeedMenu` is still a note in `menu_client`; the creation-state caller and the host's `ToggleSeedOption` are owed) | `seed_options_gen.rs`, `seed_options.rs` |
 | 9 Box panel draw (name, world name and seed boxes) | NOT DONE (owed) | `trs_ui` box panel |
@@ -4150,3 +4150,31 @@ Built compile and run; vanilla compares against the recorder are the user's. No 
 **Owed (the user's):** the vanilla compares of the host's response to input against the recorder; the live `TRS_INPUT=1` window run (PLAYTEST_9); the `TRS_INPUT` default switch (Q3).
 
 **Decisions needed:** (1) switch `TRS_INPUT` on by default now? (2) approve the host dispatch of kinds 2 and 5-12 as the next small step; (3) a client value for `Main.blockMouse` and `keyState` shift or control on the host (the requests bits exist; the host side for shift and control needs a `Main.keyState` override).
+
+## 10a.11 follow-up status (Sonnet build agent, 2026-12-19)
+
+Commits: d0e98fa, 583ce39, 0a69695 (windowed-run fixes 7a-f), cbfc5a4, eea6353, plus the 10a.12 commits below.
+
+- Host applies command kinds 2 and 5-12 (`LinkedLocal.ApplySlotEntry`; entries 898-906 run only with `PLAYER_LIVE=1`). Live: kinds 2, 5, 8, 9 ran; 6, 7, 10, 11, 12 declined (no fixture in the world). Unit-tested only for the rest.
+- keyState shift/control override and the real `blockMouse` bit 18 (`BlockMouse` in input_send.rs): wired, live-run clean, not compared with vanilla.
+- Hover facts frame, down 0x92 v1: kind, version, flags (bit 0 set table follows), f32 manaSickReduction, f32 manaHeat, u8 NPC count, per NPC slot u8, flags u8 (bit 0 townNPC), i16 catchItem; with the flag: u16 pieces, per piece u16 type, text, worn text, u8 complete. Feeds the buff 94/396 suffixes, town NPC and catch item rows, armour set text. Tooltip shop price is a client port of `GetItemExpectedPrice` (price_adjust and discount from 0x89); Journey sacrifice lines from the creative feed.
+- Camera matrix fix: `Main.GameViewMatrix` was null on the linked host, so every tick threw in `ItemCheck_PlayInstruments` and item use fell back to managed. Fixed in `LinkedLocal.Begin` (1920x1080 override).
+- Debug sheets overlay off by default (`TRS_DEBUG_SHEETS`).
+- Performance (before to after): tile feed 618 MB to 1.05 MB; request mean 3.69 to 1.79 ms; world draw 1328-1510 us to 1061 us; liquid_front 288 to 9 us; map piece copies about 1.2-1.3 ms to 0; light CPU about 190 us vs GPU about 970 us at 1080p. First host tick is Mono JIT (explained, not fixed).
+- No new command kind, input bit or snapshot bump. Next entry slot 922, next CALL op 28. TRS_INPUT stays off by default.
+- Typed frames: down 0x92 hover facts, up 0x91 delta tiles, up 0x92 profile actions (a different direction from the down 0x92).
+
+## 10a.12 status (Sonnet build agent, 2026-12-19)
+
+Wired:
+- `trs_world::aes` (hand-written AES-128-CBC decrypt, FIPS-197 and SP800-38A vectors) and `trs_world::plr` (reads version 326: name, difficulty, play time, hair, colours, stats, armour, dyes, inventory, misc, four banks, buffs; the unread tail is counted). `examples/plr_compare` field-compares two files. Other versions are refused.
+- Config: `trs_client::config_file::SettingsFile` through `trs_input::preferences::Preferences` (vanilla keys and Newtonsoft format, key order and unowned keys kept, a one-time `config.json.trs-bak`). Path: `TRS_CONFIG`, else `TRS_SAVE_DIR/config.json`, else the vanilla path; `TRS_CONFIG_WRITE=0` is read-only. Read at start into `OptionsClient` settings, the title-menu pages and the audio volumes; written when the in-game options close or Save and Quit, on the title menu's SaveSettings, and at exit when something changed. Window size comes from `DisplayWidth/Height` when `TRS_WINDOW` is unset; `Fullscreen` only with `TRS_WINDOW_MODE=config`. Accepted-differences row 8 (config) closed.
+- Profile actions, up frame 0x92 (1024 bytes: kind, action u8, path u16+UTF-8, text): select character (host `LinkedLocal.AdoptCharacter`, replaces the stand-in), favourite character and world, rename character, delete character and world (host reflection on `Main.ErasePlayer` and `Main.EraseWorld`), save active character (`Player.SavePlayer`). Paths must be in the host's own lists; deleting the active character or the served world is refused. Lists reload afterwards. The host stays the `.plr`/`.wld` writer (Q5).
+- The client saves the character on Save and Quit, every 36,000 frames with auto save on, and at exit.
+
+Live (scratch slot-3 copy): select a2, favourite character and world, rename b2 to "Renamed Guy", delete a world, active-character delete refused, save. Native reader compare: saved a2.plr versus the original equal in every field except `stat_life` (0 in the original, 100 after play ticks); renamed b2 differs only in the name.
+
+Not done: character creation write (needs the appearance transfer to the host), world rename (the host serves a world, `RenameWorld` reloads it; step 15), language and display-mode switching persistence beyond the size, the controls profile file (`input profiles.json` save from the client), reading `.wld` natively (only the host lists worlds). The `save_settings_hook()` in input_send.rs stays a no-op; the options events replaced it.
+Owed compares: a vanilla-written config.json round trip against vanilla's own save of the same settings; a native read of a `.plr` of another version.
+New kinds, bits, snapshot fields: none. Decisions needed: whether the creation write goes through a new typed frame (up 0x92 action 9) or waits for 15b.
+
