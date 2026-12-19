@@ -7,6 +7,7 @@ pub mod audio_adapt;
 pub mod click_router;
 pub mod banner_frame;
 pub mod chat_frame;
+pub mod item_popup_feed;
 pub mod reforge_frame;
 pub mod container_frame;
 pub mod background;

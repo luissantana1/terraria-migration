@@ -110,7 +110,7 @@ pub type Measure<'a> = &'a dyn Fn(&str) -> [f32; 2];
 
 /// `Rectangle` (XNA): `x`, `y`, `width`, `height` in ints.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Rect {
+pub(crate) struct Rect {
     x: i32,
     y: i32,
     width: i32,
@@ -118,12 +118,12 @@ struct Rect {
 }
 
 /// `Rectangle.Intersects` (XNA): strict on every side, so touching rectangles do not intersect.
-fn intersects(a: Rect, b: Rect) -> bool {
+pub(crate) fn intersects(a: Rect, b: Rect) -> bool {
     b.x < a.x + a.width && a.x < b.x + b.width && b.y < a.y + a.height && a.y < b.y + b.height
 }
 
 /// `new Rectangle((int)(p.X - h.X / 2f), (int)(p.Y - h.Y / 2f), (int)h.X, (int)h.Y)`: the C# float-to-int casts truncate.
-fn hit_rect(p: Vec2, h: Vec2) -> Rect {
+pub(crate) fn hit_rect(p: Vec2, h: Vec2) -> Rect {
     Rect { x: (p.x - h.x / 2.0) as i32, y: (p.y - h.y / 2.0) as i32, width: h.x as i32, height: h.y as i32 }
 }
 
@@ -381,7 +381,7 @@ impl PopupTextManager {
 }
 
 /// `Color.Lerp(a, b, amount)` (XNA): `amount` clamped to 0..1, each channel `(int)(a + (b - a) * amount)`.
-fn lerp_u8(a: [u8; 4], b: [u8; 4], amount: f32) -> [u8; 4] {
+pub(crate) fn lerp_u8(a: [u8; 4], b: [u8; 4], amount: f32) -> [u8; 4] {
     let t = amount.clamp(0.0, 1.0);
     let ch = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t) as i32;
     [ch(a[0], b[0]) as u8, ch(a[1], b[1]) as u8, ch(a[2], b[2]) as u8, ch(a[3], b[3]) as u8]

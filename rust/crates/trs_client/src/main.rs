@@ -248,6 +248,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let ui_bridge_on = env_flag("TRS_UI_BRIDGE", false);
     let mut ui_bridge = trs_client::ui_bridge::UiBridge::new();
     let mut ui_batch = trs_render::ui::UiBatch::new();
+    // Plan 72, 10a.7 item 2 (popups): the static PopupText slots, replayed once per host tick and drawn every frame.
+    let mut item_popups = trs_ui::item_popup::ItemPopupManager::default();
+    let mut popup_tick_applied: Option<u64> = None;
     // Plan 72, 10a.5 (part 2): the HUD layers. The client-kept values (buff alpha, cursor pulse, button edges), the mouse of the
     // frame (a raw collector over the same events), and the strings (filled once the English tables are loaded).
     let mut hud = trs_client::hud::HudState::new();
@@ -660,6 +663,27 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 None => String::new(),
             }
         };
+        // Plan 72, 10a.7 item 2 (popups): the host's PopupText.NewText calls of the tick are replayed once per host tick (then
+        // UpdateItemText), and DrawItemTextPopups runs every frame. Vanilla draws it in DoDraw, not as a layer: it goes before
+        // the interface layers here (an order approximation, owed with the popup compare).
+        if let (true, Some(fonts)) = (ui_bridge.ready(), ui_bridge.fonts()) {
+            let origin = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * hud_screen.zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * hud_screen.zoom)];
+            let bottom_world = world.as_ref().map(|v| f64::from(v.world.height as i32) * 16.0).unwrap_or(0.0);
+            let pf = trs_client::item_popup_feed::frame_values(hud_screen.zoom, bottom_world, origin, hud_screen.height as f32, local_grav_dir == -1.0, hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour));
+            let measure = |s: &str| trs_ui::popup_text::measure_mouse_text(&fonts, s);
+            let tick_now = sim.as_ref().and_then(|s| s.popup_tick());
+            if tick_now.is_some() && tick_now != popup_tick_applied {
+                popup_tick_applied = tick_now;
+                if let Some(feed) = sim.as_ref().and_then(|s| s.popups()) {
+                    trs_client::item_popup_feed::apply_feed(&mut item_popups, feed, &pf, &measure);
+                }
+                item_popups.update_item_text(&pf, &measure);
+            }
+            let draws = item_popups.draw(&pf, &measure);
+            if let Err(e) = trs_client::item_popup_feed::draw_popups(&mut ui_batch, &fonts, &draws) {
+                eprintln!("[client] popup text: {e:?}");
+            }
+        }
         // Layer draws: a wired layer waits (draws nothing) until the UI bridge is ready; the bridge runs while any layer is wired.
         let bridge_on = ui_bridge_on || layers.wired_count() > 0;
         if bridge_on {

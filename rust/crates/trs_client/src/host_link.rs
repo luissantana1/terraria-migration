@@ -371,6 +371,8 @@ pub struct SnapshotFrame {
     pub boss: Option<HostBossFeed>,
     /// Plan 72, 10a.7 item 4: the NPC chat choices the host sent this tick (`None` when none came).
     pub npc_choices: Option<Vec<HostNpcChoice>>,
+    /// Plan 72, 10a.7 item 2: the popup feed (kind 0x86) of the tick, if sent.
+    pub popups: Option<HostPopupFeed>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -595,6 +597,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut ui_feed: Option<HostUiFeed> = None;
     let mut boss: Option<HostBossFeed> = None;
     let mut npc_choices: Option<Vec<HostNpcChoice>> = None;
+    let mut popups: Option<HostPopupFeed> = None;
     loop {
         let payload = read_frame(r)?;
         let kind = match payload.first() {
@@ -656,9 +659,19 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            POPUP_KIND => {
+                if popups.is_some() {
+                    return Ok(Err("two popup feeds before one snapshot".into()));
+                }
+                match decode_popup_feed(&payload) {
+                    Ok(h) => popups = Some(h),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
             SNAP_KIND => {
                 return Ok(decode_down(&payload).map(|mut f| {
                     f.npc_choices = npc_choices;
+                    f.popups = popups;
                     f.side = side;
                     f.banners = banners;
                     f.nearby = nearby;
@@ -758,6 +771,176 @@ pub fn decode_npc_choices(b: &[u8]) -> Result<Vec<HostNpcChoice>, String> {
         return Err(format!("npc choice list has {} trailing bytes", b.len() - at));
     }
     Ok(out)
+}
+
+/// Plan 72, 10a.7 item 2 (popups, no bump): the popup feed, a down-frame before the snapshot, kind u8 = 0x86 (`POPUP_KIND`). Header
+/// (5 bytes after the length): kind; the record count u16 at 1; the dropped count u16 at 3 (records over the host's per-tick
+/// chunk, not sent). Then the records: one type byte (1 Advanced, 2 Npc, 3 Item) and the fields; the layouts are in
+/// `csharp/common/PortDiag/PopupFeed.cs`.
+pub const POPUP_KIND: u8 = 0x86;
+/// Most records one feed carries (`PopupFeed.ChunkMax`).
+pub const POPUP_MAX_RECORDS: usize = 64;
+/// Most UTF-16 units of one text (`PopupFeed.TextUnits`).
+pub const POPUP_TEXT_UNITS: usize = 256;
+
+/// One record of the popup feed: the arguments of one `PopupText.NewText` call (see [`POPUP_KIND`]).
+#[derive(Clone, Debug, PartialEq)]
+pub enum HostPopupRecord {
+    /// `NewText(AdvancedPopupRequest, position)`.
+    Advanced { position: [f32; 2], text: String, velocity: [f32; 2], color: [u8; 4], duration: i32 },
+    /// `NewText(context, npcNetID, position, stay5TimesLonger)`; `name` is `NPC.TypeName`.
+    Npc { position: [f32; 2], context: i32, npc_net_id: i32, stay5: bool, name: String },
+    /// `NewText(context, Item, position, stack, noStack, longText)`; the item's fields as the host read them.
+    Item {
+        position: [f32; 2],
+        context: i32,
+        stack: i32,
+        no_stack: bool,
+        long_text: bool,
+        item_type: i32,
+        rare: i32,
+        expert: bool,
+        width: i32,
+        height: i32,
+        name: Option<String>,
+        affix_name: String,
+        color: [u8; 4],
+        effect_style: u8,
+        effect_intensity: i32,
+    },
+}
+
+/// The popup feed of one tick: the records in call order, and how many were dropped at the host's chunk limit.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostPopupFeed {
+    pub dropped: u16,
+    pub records: Vec<HostPopupRecord>,
+}
+
+/// A little reader over a payload: every read is bounded, so a short frame is an error, not a panic.
+struct PopupReader<'a> {
+    b: &'a [u8],
+    at: usize,
+}
+
+impl<'a> PopupReader<'a> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
+        if self.b.len() < self.at + n {
+            return Err(format!("popup feed cut short at byte {} (need {n} more)", self.at));
+        }
+        let out = &self.b[self.at..self.at + n];
+        self.at += n;
+        Ok(out)
+    }
+    fn u8(&mut self) -> Result<u8, String> {
+        Ok(self.take(1)?[0])
+    }
+    fn flag(&mut self, what: &str) -> Result<bool, String> {
+        match self.u8()? {
+            0 => Ok(false),
+            1 => Ok(true),
+            v => Err(format!("popup {what} flag {v} is not 0 or 1")),
+        }
+    }
+    fn i32(&mut self) -> Result<i32, String> {
+        let s = self.take(4)?;
+        Ok(i32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+    }
+    fn f32(&mut self) -> Result<f32, String> {
+        Ok(f32::from_bits(self.i32()? as u32))
+    }
+    fn rgba(&mut self) -> Result<[u8; 4], String> {
+        let s = self.take(4)?;
+        Ok([s[0], s[1], s[2], s[3]])
+    }
+    fn text(&mut self) -> Result<String, String> {
+        let s = self.take(2)?;
+        let units = usize::from(u16::from_le_bytes([s[0], s[1]]));
+        if units > POPUP_TEXT_UNITS {
+            return Err(format!("popup text of {units} units is above {POPUP_TEXT_UNITS}"));
+        }
+        let raw = self.take(units * 2)?;
+        let v: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        String::from_utf16(&v).map_err(|_| "popup text is not UTF-16".to_string())
+    }
+}
+
+/// Decodes a popup feed (see [`POPUP_KIND`]). Rejects a wrong kind, a count above [`POPUP_MAX_RECORDS`], an unknown record type,
+/// a flag other than 0 or 1, an unknown effect style, a text over [`POPUP_TEXT_UNITS`] and trailing bytes.
+pub fn decode_popup_feed(b: &[u8]) -> Result<HostPopupFeed, String> {
+    let mut r = PopupReader { b, at: 0 };
+    if r.u8()? != POPUP_KIND {
+        return Err(format!("popup feed kind is not {POPUP_KIND:#x}"));
+    }
+    let count = { let s = r.take(2)?; usize::from(u16::from_le_bytes([s[0], s[1]])) };
+    let dropped = { let s = r.take(2)?; u16::from_le_bytes([s[0], s[1]]) };
+    if count > POPUP_MAX_RECORDS {
+        return Err(format!("popup feed count {count} above {POPUP_MAX_RECORDS}"));
+    }
+    let mut records = Vec::with_capacity(count);
+    for _ in 0..count {
+        let kind = r.u8()?;
+        let position = [r.f32()?, r.f32()?];
+        let rec = match kind {
+            1 => {
+                let text = r.text()?;
+                let velocity = [r.f32()?, r.f32()?];
+                let color = r.rgba()?;
+                let duration = r.i32()?;
+                HostPopupRecord::Advanced { position, text, velocity, color, duration }
+            }
+            2 => {
+                let context = r.i32()?;
+                let npc_net_id = r.i32()?;
+                let stay5 = r.flag("stay5")?;
+                let name = r.text()?;
+                HostPopupRecord::Npc { position, context, npc_net_id, stay5, name }
+            }
+            3 => {
+                let context = r.i32()?;
+                let stack = r.i32()?;
+                let no_stack = r.flag("noStack")?;
+                let long_text = r.flag("longText")?;
+                let item_type = r.i32()?;
+                let rare = r.i32()?;
+                let expert = r.flag("expert")?;
+                let width = r.i32()?;
+                let height = r.i32()?;
+                let has_name = r.flag("hasName")?;
+                let name_text = r.text()?;
+                let affix_name = r.text()?;
+                let color = r.rgba()?;
+                let effect_style = r.u8()?;
+                if trs_ui::item_popup::EffectStyle::from_u8(effect_style).is_none() {
+                    return Err(format!("popup effect style {effect_style} is unknown"));
+                }
+                let effect_intensity = r.i32()?;
+                HostPopupRecord::Item {
+                    position,
+                    context,
+                    stack,
+                    no_stack,
+                    long_text,
+                    item_type,
+                    rare,
+                    expert,
+                    width,
+                    height,
+                    name: if has_name { Some(name_text) } else { None },
+                    affix_name,
+                    color,
+                    effect_style,
+                    effect_intensity,
+                }
+            }
+            other => return Err(format!("popup record type {other} is not known")),
+        };
+        records.push(rec);
+    }
+    if r.at != b.len() {
+        return Err(format!("popup feed has {} trailing bytes", b.len() - r.at));
+    }
+    Ok(HostPopupFeed { dropped, records })
 }
 
 /// Plan 72, 10a.7 item 3 (boss bars, no bump): the boss feed, a down-frame before the snapshot, kind u8 = 0x87. Header (8 bytes):
@@ -1045,7 +1228,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -2019,4 +2202,120 @@ mod boss_feed_tests {
         let d = decode_boss_feed(&b).unwrap();
         assert!(d.zone_solar && d.zone_nebula && !d.zone_vortex && !d.zone_stardust && !d.deerclops_hostile);
     }
+
+    // Plan 72, 10a.7 item 2: the popup feed (kind 0x86). The builder writes the bytes as `PopupFeed.cs` does.
+    fn pf_text(out: &mut Vec<u8>, t: &str) {
+        let u: Vec<u16> = t.encode_utf16().collect();
+        out.extend_from_slice(&(u.len() as u16).to_le_bytes());
+        for c in u { out.extend_from_slice(&c.to_le_bytes()); }
+    }
+    fn pf_f(out: &mut Vec<u8>, v: f32) { out.extend_from_slice(&v.to_le_bytes()); }
+    fn pf_feed(count: u16, dropped: u16, recs: &[u8]) -> Vec<u8> {
+        let mut b = vec![POPUP_KIND];
+        b.extend_from_slice(&count.to_le_bytes());
+        b.extend_from_slice(&dropped.to_le_bytes());
+        b.extend_from_slice(recs);
+        b
+    }
+    fn pf_advanced() -> Vec<u8> {
+        let mut r = vec![1u8];
+        pf_f(&mut r, 100.0); pf_f(&mut r, 200.0);
+        pf_text(&mut r, "Hi");
+        pf_f(&mut r, 1.0); pf_f(&mut r, -2.0);
+        r.extend_from_slice(&[9, 8, 7, 255]);
+        r.extend_from_slice(&90i32.to_le_bytes());
+        r
+    }
+    fn pf_npc(stay5: u8) -> Vec<u8> {
+        let mut r = vec![2u8];
+        pf_f(&mut r, 50.0); pf_f(&mut r, 50.0);
+        r.extend_from_slice(&0i32.to_le_bytes());
+        r.extend_from_slice(&13i32.to_le_bytes());
+        r.push(stay5);
+        pf_text(&mut r, "Eye");
+        r
+    }
+    fn pf_item(effect: u8, has_name: u8) -> Vec<u8> {
+        let mut r = vec![3u8];
+        pf_f(&mut r, 0.0); pf_f(&mut r, 0.0);
+        r.extend_from_slice(&4i32.to_le_bytes());   // context: ItemCraft
+        r.extend_from_slice(&1i32.to_le_bytes());   // stack
+        r.push(0); r.push(0);                       // noStack, longText
+        r.extend_from_slice(&4i32.to_le_bytes());   // type
+        r.extend_from_slice(&0i32.to_le_bytes());   // rare
+        r.push(0);                                  // expert
+        r.extend_from_slice(&10i32.to_le_bytes());  // width
+        r.extend_from_slice(&10i32.to_le_bytes());  // height
+        r.push(has_name);
+        pf_text(&mut r, "Sword");
+        pf_text(&mut r, "Sword");
+        r.extend_from_slice(&[255, 255, 255, 255]);
+        r.push(effect);
+        r.extend_from_slice(&2i32.to_le_bytes());
+        r
+    }
+
+    #[test]
+    fn a_popup_feed_round_trips_all_three_record_types() {
+        let mut recs = pf_advanced();
+        recs.extend(pf_npc(1));
+        recs.extend(pf_item(1, 1));
+        let got = decode_popup_feed(&pf_feed(3, 2, &recs)).unwrap();
+        assert_eq!(got.dropped, 2);
+        assert_eq!(got.records.len(), 3);
+        match &got.records[0] {
+            HostPopupRecord::Advanced { position, text, velocity, color, duration } => {
+                assert_eq!(*position, [100.0, 200.0]);
+                assert_eq!(text, "Hi");
+                assert_eq!(*velocity, [1.0, -2.0]);
+                assert_eq!(*color, [9, 8, 7, 255]);
+                assert_eq!(*duration, 90);
+            }
+            other => panic!("advanced expected, got {other:?}"),
+        }
+        match &got.records[1] {
+            HostPopupRecord::Npc { npc_net_id, stay5, name, .. } => {
+                assert_eq!((*npc_net_id, *stay5, name.as_str()), (13, true, "Eye"));
+            }
+            other => panic!("npc expected, got {other:?}"),
+        }
+        match &got.records[2] {
+            HostPopupRecord::Item { context, effect_style, effect_intensity, name, width, .. } => {
+                assert_eq!((*context, *effect_style, *effect_intensity, *width), (4, 1, 2, 10));
+                assert_eq!(name.as_deref(), Some("Sword"));
+            }
+            other => panic!("item expected, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_empty_popup_feed_is_a_count_of_zero() {
+        let got = decode_popup_feed(&pf_feed(0, 0, &[])).unwrap();
+        assert!(got.records.is_empty());
+        assert_eq!(got.dropped, 0);
+    }
+
+    #[test]
+    fn a_bad_popup_feed_is_refused() {
+        // Wrong kind, count above the chunk, cut records, trailing bytes, unknown record type, bad flag, bad effect, long text.
+        let mut wrong = pf_feed(0, 0, &[]);
+        wrong[0] = 0x85;
+        assert!(decode_popup_feed(&wrong).unwrap_err().contains("kind"));
+        assert!(decode_popup_feed(&pf_feed(65, 0, &[])).unwrap_err().contains("above"));
+        let mut cut = pf_npc(0);
+        cut.truncate(cut.len() - 1);
+        assert!(decode_popup_feed(&pf_feed(1, 0, &cut)).unwrap_err().contains("cut short"));
+        let mut tail = pf_npc(0);
+        tail.push(0);
+        assert!(decode_popup_feed(&pf_feed(1, 0, &tail)).unwrap_err().contains("trailing"));
+        assert!(decode_popup_feed(&pf_feed(1, 0, &[9, 0, 0, 0, 0, 0, 0, 0, 0])).unwrap_err().contains("not known"));
+        assert!(decode_popup_feed(&pf_feed(1, 0, &pf_npc(7))).unwrap_err().contains("stay5"));
+        assert!(decode_popup_feed(&pf_feed(1, 0, &pf_item(9, 1))).unwrap_err().contains("effect style"));
+        let mut long = vec![1u8];
+        pf_f(&mut long, 0.0); pf_f(&mut long, 0.0);
+        long.extend_from_slice(&(257u16).to_le_bytes());
+        long.extend(std::iter::repeat(0u8).take(514));
+        assert!(decode_popup_feed(&pf_feed(1, 0, &long)).unwrap_err().contains("above 256"));
+    }
+
 }
