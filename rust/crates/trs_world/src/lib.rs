@@ -20,6 +20,8 @@ pub mod scene_metrics_scan;
 pub mod tables;
 pub mod tile;
 pub mod wld;
+pub mod aes;
+pub mod plr;
 
 #[cfg(test)]
 mod scene_metrics_tests;
