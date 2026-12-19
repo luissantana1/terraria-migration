@@ -678,8 +678,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
         };
         // Plan 72, 10a.7 item 2 (popups): the host's PopupText.NewText calls of the tick are replayed once per host tick (then
-        // UpdateItemText), and DrawItemTextPopups runs every frame. Vanilla draws it in DoDraw, not as a layer: it goes before
-        // the interface layers here (an order approximation, owed with the popup compare).
+        // UpdateItemText), and DrawItemTextPopups runs every frame. Vanilla calls it in DoDraw (pristine Main.cs 63776), after the
+        // world and the combat text and right before `DrawInterface` (63806), where the layers and the cursor are drawn. This is the
+        // first item of `ui_batch`, so every interface layer draws after it, as in vanilla. The black fade (BlackFadeIn, 63790)
+        // is not ported yet, so it cannot cover the popups as it does in vanilla.
         if let (true, Some(fonts)) = (ui_bridge.ready(), ui_bridge.fonts()) {
             let origin = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * hud_screen.zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * hud_screen.zoom)];
             let bottom_world = world.as_ref().map(|v| f64::from(v.world.height as i32) * 16.0).unwrap_or(0.0);
@@ -875,7 +877,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 mouse_left_release: hud_screen.mouse_left_release,
                                 mouse_text_color: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour),
                             };
-                            match trs_client::hair_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut hair_client, sim.as_ref().and_then(|s| s.hair()), player, screen, labels) {
+                            // Plan 72, 10a.7 follow-up item 3a/3b: the gate, the tailor check and the purse from the snapshot and the side block.
+                            let bank_coins = sim.as_ref().and_then(|s| s.side()).map_or([0i64; 4], |d| d.bank_coins);
+                            let guide_craft = sim.as_ref().and_then(|s| s.dresser()).is_some_and(|d| d.in_guide_craft_menu);
+                            let facts = trs_client::hair_window_layer::hair_facts(snap, bank_coins, guide_craft);
+                            match trs_client::hair_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut hair_client, sim.as_ref().and_then(|s| s.hair()), player, screen, labels, &facts) {
                                 Ok(recs) => {
                                     for r in recs {
                                         inv_route.queue.push(r);

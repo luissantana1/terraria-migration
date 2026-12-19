@@ -2,7 +2,8 @@
 //! coin split, the savings draw, the hover of the price and of the cancel, the five-pass outline, the click rule).
 //!
 //! The price is computed from the hair and colour changes, the discount and the price adjustment (`LocalPlayer`
-//! values, caller inputs). `BuyItem(price)` is a caller input for its coin check (`buy_affordable`): a successful buy is the
+//! values, caller inputs). `BuyItem(price)`'s coin check is `purse >= price` (`Player.BuyItem`: `CoinsCombineStacks(...) < price`
+//! returns false), with the purse a caller input (the inventory's coins and the four banks'). A successful buy is the
 //! `Purchase(price)` event, and the caller takes the coins. `CancelHairWindow` is `hair_window::cancel_hair_window`.
 //! The labels (`GameUI.BuyWithValue`, `GameUI.Buy`, `GameUI.Cancel`) and the coin words (`Lang.inter[15..18]`) are caller inputs.
 //!
@@ -124,8 +125,9 @@ pub struct BuyIn<'a> {
     pub cancel: &'a str,
     /// `Lang.inter[15..18]`: the coin words.
     pub words: NurseWords<'a>,
-    /// `BuyItem(price)`'s coin check (a caller input: the purse covers the price).
-    pub buy_affordable: bool,
+    /// The purse: `Player.BuyItem`'s `CoinsCombineStacks` of the inventory's coins (slots 0..=53) and the four banks, capped at
+    /// 9999999999. The buy is affordable when the purse is at least the price.
+    pub purse: i64,
     /// The coin glow of the savings draw (`DrawSavings`): the fade and the disco colour, as in the choice buttons.
     pub g_fade: u8,
     pub disco: [i32; 3],
@@ -245,7 +247,7 @@ pub fn draw_buy_and_cancel(
     // The click rule (`mouseLeft && mouseLeftRelease`): the buy when focused and affordable, else the cancel when focused.
     if input.mouse.left && input.mouse.left_release {
         if picker.npc_chat_focus1 {
-            if input.buy_affordable {
+            if input.purse >= i64::from(price) {
                 out.events.push(HairEvent::Purchase(price));
                 buy_hair_window(out);
                 return Ok(true);
@@ -295,7 +297,7 @@ mod tests {
             buy: "Buy",
             cancel: "Cancel",
             words: WORDS,
-            buy_affordable: affordable,
+            purse: if affordable { 1_000_000_000 } else { 0 },
             g_fade: 255,
             disco: [0, 0, 0],
         }
@@ -381,6 +383,27 @@ mod tests {
                 HairEvent::FixItemColours,
             ]
         );
+    }
+
+    /// `BuyItem`'s coin check is `CoinsCombineStacks(...) < price` (false): a purse equal to the price buys, one below it does not.
+    #[test]
+    fn the_purse_must_cover_the_price_exactly() {
+        let a = assets();
+        let f = fonts(&mut a.clone());
+        let layout = hair_layout(1024, 768, 534, 198);
+        let (num19, num20) = (layout.back[0] + 18, layout.back[1] + 156);
+        let hover = HairMouse { x: num19 + 1, y: num20 + 1, left: false, left_release: false };
+        let click = HairMouse { left: true, left_release: true, ..hover };
+        for (purse, bought) in [(99_999i64, false), (100_000, true)] {
+            let mut pk = PickerState::default();
+            let mut st = HairState { old_hair: 5, ..HairState::default() };
+            draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &mut pk, &input(hover, 6, [0, 0, 0, 255], true), &mut HairOut::default()).unwrap();
+            let mut bi = input(click, 6, [0, 0, 0, 255], true);
+            bi.purse = purse;
+            let mut out = HairOut::default();
+            draw_buy_and_cancel(&mut begun(), &a, &f, &layout, &mut st, &mut pk, &bi, &mut out).unwrap();
+            assert_eq!(out.events.iter().any(|e| matches!(e, HairEvent::Purchase(100_000))), bought, "purse {purse}");
+        }
     }
 
     #[test]

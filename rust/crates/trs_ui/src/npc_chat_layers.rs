@@ -422,7 +422,7 @@ mod tests {
                 buy: "Buy",
                 cancel: "Cancel",
                 words: crate::npc_chat_portrait::NurseWords { inter15: "Platinum", inter16: "Gold", inter17: "Silver", inter18: "Copper" },
-                buy_affordable: false,
+                purse: 0,
                 g_fade: 255,
                 disco: [0, 0, 0],
             },
