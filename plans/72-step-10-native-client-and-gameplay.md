@@ -3009,3 +3009,12 @@ build and settings, with `[ORACLE] rng pinned ... ambience timer pinned`.
 
 **Baseline.** Unchanged: `scratch-repro/base-oracle-fixed.txt` (md5 8e8957b8) is still the census-on vanilla reference, and the
 gameplay compare's vanilla trace is the same bytes (1afa94f8) across the ten runs. The Rust/C# comparison baseline does not change.
+
+## 10a.7 close-out (Haiku build agent, 2026-12-18)
+
+- **Part 0** (vanilla arm of GAMEPLAY_TRACE carries the ambience pin): checked in dc5eaa6, no code change on the trace path.
+- **Item 3, boss bars**: boss feed down-frame 0x87 (8ccba16). Keys and reference life maxima are computed host-side in a scratch NPC inside `Main.SwapRandom`; the client runs the ported `BigProgressBarSystem`. Vanilla difference: the NPC bars update per frame, not per tick; `HealthBarDrawSettings` is a caller value (1). Live linked run not done.
+- **Item 4, NPC choices**: down-frame 0x88 (`csharp/common/PortDiag/NpcChoiceFeed.cs`, `rust/crates/trs_client/src/host_link.rs` `decode_npc_choices`); click kind 27 `NPC_INTERACT`, entry 921 (`PLAYER_ENTRY_NPC_INTERACT`), CALL op 27 (`SLOT_FX_NPC_INTERACT`), `terraria_rs/src/player/npc_interact_cmd.rs`, C# executor `SlotCall.NpcInteract` in `PlayerSlotCalls.cs`. The sign choice is declined by the executor (its keyboard is client-side). Hair and shop choices run the host `Interact` (host statics only); the client hair window is not opened yet (decision needed). Commit 84b352b.
+- **Item 2, popups**: PARTIAL. The host's `PopupText.NewText` returns early under `netMode == 2`, so no host popup state exists. Making it exist changes host state and needs a client port of `PopupText.Update` with font measuring: a design decision. Achievement popups (layer 16) remain blocked: `Main.Achievements` is null on the host.
+- **Checks**: `tools/build-server.sh` and `tools/build-host.sh` 0 errors; `cargo check` terraria_rs and trs_client 0 errors; `cargo test -p trs_client npc_choice` 2 passed; `cargo test -p trs_ui ui_commands` 4 passed. Identity: 3 unlinked census-on runs (slot 3, 1500 ticks) md5 8e8957b8, equal to `scratch-repro/base-oracle-fixed.txt`; sim unchanged, no new baseline. Snapshot stays v60.
+- **Owed**: the linked live check (slot 3, 130+ ticks), the bounded `cargo test` runs for the full crates, the item 2 decision, and the hair-window open path for the NPC choices.
