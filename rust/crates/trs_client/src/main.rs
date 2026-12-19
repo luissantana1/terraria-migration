@@ -260,6 +260,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut options = trs_client::options_client::OptionsClient::default();
     let mut achievements = trs_client::achievements_client::AchievementsClient::default();
     let mut options_fullscreen = false;
+    // Plan 72, 10a.9f decision 10: the window's "Save and Quit" (`MenuClient::return_to_title`, after the draw).
+    let mut options_save_quit = false;
     // Plan 72, 10a.5 (asset bridge): the production UI assets, fonts and the sprite remap. Off unless `TRS_UI_BRIDGE=1`, which runs
     // the bridge each frame with nothing drawn into it (the report line at exit shows what loaded).
     let ui_bridge_on = env_flag("TRS_UI_BRIDGE", false);
@@ -995,6 +997,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     if w.outcome.toggle_fullscreen {
                                         options_fullscreen = true;
                                     }
+                                    // Plan 72, 10a.9f decision 10: "Save and Quit" returns to the title menu (applied below, after the draw).
+                                    if w.outcome.save_and_quit {
+                                        options_save_quit = true;
+                                    }
                                 }
                                 Err(e) => eprintln!("[client] ingame options: {e:?}"),
                             }
@@ -1518,6 +1524,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             a.queue_fx(achievements_fx);
         }
         // Plan 72, 10a.9f: `Main.ToggleFullScreen()` from the window (windowed and fullscreen; the borderless mode is not used).
+        if std::mem::take(&mut options_save_quit) && menu_on {
+            menu.return_to_title();
+        }
         if std::mem::take(&mut options_fullscreen) {
             let next = if platform.mode() == trs_platform::WindowMode::Fullscreen { trs_platform::WindowMode::Windowed } else { trs_platform::WindowMode::Fullscreen };
             if let Err(e) = platform.set_mode(next) {

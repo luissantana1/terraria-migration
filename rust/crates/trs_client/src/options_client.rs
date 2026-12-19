@@ -38,6 +38,8 @@ pub struct OptionsOutcome {
     pub open_achievements: bool,
     /// `Main.ToggleFullScreen()` (`SetFullScreen(!graphics.IsFullScreen)`).
     pub toggle_fullscreen: bool,
+    /// The window's "Save and Quit" (IngameOptions.cs 312-316): the frame loop returns to the title menu (decision 10).
+    pub save_and_quit: bool,
 }
 
 /// What the window's draw reports back to the frame loop.
@@ -332,7 +334,13 @@ impl OptionsClient {
                     out.open_achievements = true;
                 }
                 E::OpenInviteInterface => self.note("social invite: not in 1.0 (decision 130)"),
-                E::SaveAndQuit => self.note("save and quit (Main.menuMode 10, WorldGen.SaveAndQuit): host-owned, no host request exists"),
+                E::SaveAndQuit => {
+                    // Decision 10 (2026-12-19): the linked scope skips the world save (no file is written; the host keeps the
+                    // world). The title menu returns (`MenuClient::return_to_title`); the host's invasion and notification
+                    // resets (Main.invasionProgress, InGameNotificationsTracker) are host state and are not sent.
+                    out.save_and_quit = true;
+                    self.note("Save and Quit: the world save is skipped in the linked scope; the host's invasion and notification resets are not sent");
+                }
                 E::CycleMinimapFrame | E::CycleResourceSet | E::CycleNpcPortraitMode | E::CycleDoorOpening | E::CycleHoverControl => {
                     self.note(format!("{e:?}: cycle of a client setting (owed; its list is not built)"))
                 }

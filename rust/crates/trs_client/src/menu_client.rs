@@ -1080,6 +1080,24 @@ impl MenuClient {
     pub fn running(&self) -> bool {
         self.outcome.is_none()
     }
+
+    /// Plan 72, 10a.9f decision 10 (2026-12-19): the in-game "Save and Quit" returns to the title menu. Vanilla
+    /// `IngameOptions` (IngameOptions.cs 312-316) sets `menuMode` 10 and `gameMenu`, then `WorldGen.SaveAndQuit`; in the linked
+    /// scope the world save is skipped (no file is written) and the host keeps running. The screens, the text box and the
+    /// outcome go back to their start values; the host's lists and hair unlocks stay.
+    pub fn return_to_title(&mut self) {
+        self.state = MenuState::default();
+        self.outcome = None;
+        self.char_select = None;
+        self.creation = None;
+        self.world_select = None;
+        self.world_creation = None;
+        self.want_screen = None;
+        self.achievements = AchievementsClient::default();
+        self.pending_keys.clear();
+        self.sounds.clear();
+        self.text = MenuText::default();
+    }
 }
 
 /// The presentation stream of the menu: a local wrapper of the port's `UnifiedRandom` (the orphan rule).
@@ -1474,5 +1492,18 @@ mod tests {
         let mut s = MenuState::default();
         s.menu_mode = mode::CHARACTER_SELECT;
         assert!(mode_label(&s).starts_with("1 ("));
+    }
+
+    #[test]
+    fn save_and_quit_returns_the_menu_to_the_title() {
+        // Decision 10 (2026-12-19): after the Play outcome the menu is not running; `return_to_title` runs it again at the title.
+        let mut m = MenuClient::new(1);
+        m.outcome = Some(MenuOutcome::Play);
+        assert!(!m.running());
+        m.want_screen = Some("achievements");
+        m.return_to_title();
+        assert!(m.running(), "the title runs again");
+        assert_eq!(m.state.menu_mode, mode::START, "the title's start mode (vanilla menuMode 0)");
+        assert!(m.want_screen.is_none() && m.world_select.is_none());
     }
 }
