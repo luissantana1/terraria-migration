@@ -438,9 +438,9 @@ impl BestiaryTable {
             .collect()
     }
 
-    /// The filters as the screen takes them (`has_image` when the dump gave the filter's image).
+    /// The filters as the screen takes them (with the dump's image, when it gave one).
     pub fn filter_inputs(&self) -> Vec<FilterIn> {
-        self.filters.iter().map(|f| FilterIn { name: f.name.clone(), forced_display: f.forced, has_image: f.image.is_some() }).collect()
+        self.filters.iter().map(|f| FilterIn { name: f.name.clone(), forced_display: f.forced, image: f.image.clone() }).collect()
     }
 
     /// `fits[filter][entry]`.

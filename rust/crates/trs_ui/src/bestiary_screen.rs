@@ -657,7 +657,7 @@ pub(crate) mod tests {
             screen,
             ui_scale: scale,
             entries: Vec::new(),
-            filters: vec![FilterIn { name: "Day".into(), forced_display: None, has_image: false }],
+            filters: vec![FilterIn { name: "Day".into(), forced_display: None, image: None }],
             fits: vec![Vec::new()],
             sort_steps: vec![SortStepIn { name: "Alphabetical".into(), hidden: false }, SortStepIn { name: "Hidden".into(), hidden: true }],
             texts: BestiaryTexts {

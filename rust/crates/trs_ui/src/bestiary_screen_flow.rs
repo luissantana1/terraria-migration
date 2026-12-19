@@ -106,7 +106,7 @@ impl BestiaryScreen {
     pub(crate) fn update_contents(&mut self) {
         let unlock: Vec<UnlockState> = self.entries.iter().map(|e| e.unlock).collect();
         let available = FilterState::availability(&self.filters, &self.fits, &unlock);
-        self.filter_buttons = opt::rebuild_filter_grid(&mut self.ui.tree, &self.filter_grid, &self.filters, &available, &mut self.state.filter);
+        self.filter_buttons = opt::rebuild_filter_grid(&mut self.ui.tree, &self.assets, &self.filter_grid, &self.filters, &available, &mut self.state.filter);
         for i in 0..self.filter_buttons.len() {
             let node = self.filter_buttons[i].node;
             listen(&mut self.ui.tree, node, MouseKind::LeftClick);
@@ -484,7 +484,7 @@ mod tests {
             screen: [1280.0, 720.0],
             ui_scale: 1.0,
             entries,
-            filters: vec![FilterIn { name: "Day".into(), forced_display: None, has_image: false }],
+            filters: vec![FilterIn { name: "Day".into(), forced_display: None, image: None }],
             fits,
             sort_steps: vec![SortStepIn { name: "Descending".into(), hidden: false }, SortStepIn { name: "Hidden".into(), hidden: true }],
             texts: BestiaryTexts {

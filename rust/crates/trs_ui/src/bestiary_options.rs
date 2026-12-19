@@ -20,6 +20,7 @@
 //! texture).
 
 use crate::bestiary_grid::{IconDraw, UnlockState};
+use crate::draw::Assets;
 use crate::list::dotnet_sort;
 use crate::style::{Rect, StyleDimension as SD};
 use crate::tree::{ElementTree, NodeId, KIND_ELEMENT};
@@ -91,8 +92,8 @@ pub struct FilterIn {
     pub name: String,
     /// `ForcedDisplay` (`bool?`): when set, it decides the availability.
     pub forced_display: Option<bool>,
-    /// `GetImage() != null`: the filter's image is drawn on its button.
-    pub has_image: bool,
+    /// `GetImage()`: the filter's image (texture asset name and source rectangle), drawn centred on its button; `None` for no image.
+    pub image: Option<(String, [i32; 4])>,
 }
 
 /// The client-kept filter state: `ActiveFilters` and `AlwaysActiveFilters` as indices into the available filters.
@@ -203,6 +204,7 @@ pub fn new_filter_grid(tree: &mut ElementTree, parent: NodeId) -> FilterGrid {
 /// button per filter (at its index's cell, in the order of the list, the unavailable ones at -2 with the shadow).
 pub fn rebuild_filter_grid(
     tree: &mut ElementTree,
+    assets: &Assets,
     grid: &FilterGrid,
     filters: &[FilterIn],
     available: &[bool],
@@ -240,6 +242,16 @@ pub fn rebuild_filter_grid(
         tree.set_padding(node, 0.0);
         tree.set_snap_point(node, "Filters", i as i32, None, None);
         tree.append(grid.container, node);
+        // `GetImage()` on the button: a framed image centred on it (`UIImageFramed`, HAlign and VAlign 0.5).
+        if let Some((texture, frame)) = &filters[i].image {
+            let img = crate::widgets::new_image_framed(tree, assets, texture, *frame);
+            {
+                let e = tree.get_mut(img);
+                e.h_align = 0.5;
+                e.v_align = 0.5;
+            }
+            tree.append(node, img);
+        }
         out.push(FilterButton { node, option: if is_available { i as i32 } else { -2 }, available: is_available });
     }
     out
@@ -288,7 +300,7 @@ pub fn filter_button_draws(tree: &ElementTree, buttons: &[FilterButton], filters
                 color,
                 opacity,
                 fade: if b.available { 1.0 } else { UNAVAILABLE_FADE },
-                image: filter.map(|f| f.has_image).unwrap_or(false),
+                image: filter.map(|f| f.image.is_some()).unwrap_or(false),
                 shadow: if b.available {
                     None
                 } else {
@@ -585,7 +597,7 @@ mod tests {
 
     fn filters() -> Vec<FilterIn> {
         (0..5)
-            .map(|i| FilterIn { name: format!("f{i}"), forced_display: None, has_image: i % 2 == 0 })
+            .map(|i| FilterIn { name: format!("f{i}"), forced_display: None, image: (i % 2 == 0).then(|| ("Images/UI/Bestiary/Icon_Rank_Light".to_string(), [0, 0, 20, 20])) })
             .collect()
     }
 
@@ -658,6 +670,27 @@ mod tests {
         assert_eq!(avail.iter().filter(|&&a| a).count(), 2);
     }
 
+    /// Vanilla's `GetImage()` on a filter button: a framed image centred on the button, only for the filters that have one. The
+    /// fixture's filters 0, 2 and 4 have an image (`filters()` in this module).
+    #[test]
+    fn a_filter_with_an_image_gets_one_framed_child_centred_on_its_button() {
+        let mut tree = ElementTree::new([1000.0, 1000.0], 1.0);
+        let root = tree.new_state("Root");
+        let grid = new_filter_grid(&mut tree, root);
+        let mut f = filters();
+        f[0].image = Some(("Images/UI/Bestiary/Icon_Rank_Light".to_string(), [0, 0, 20, 20]));
+        f[1].image = None;
+        let (fits, unlock) = fixture();
+        let avail = FilterState::availability(&f, &fits, &unlock);
+        let mut s = FilterState::new(f.len());
+        let buttons = rebuild_filter_grid(&mut tree, &Assets::production(), &grid, &f, &avail, &mut s);
+        let kids = |i: usize| tree.get(buttons[i].node).children().len();
+        assert_eq!(kids(0), 1, "the filter with an image has its image child");
+        assert_eq!(kids(1), 0, "the filter without one has none");
+        let img = tree.get(buttons[0].node).children()[0];
+        assert_eq!((tree.get(img).h_align, tree.get(img).v_align), (0.5, 0.5));
+    }
+
     #[test]
     fn filter_grid_layout_and_selection_records() {
         let mut tree = ElementTree::new([1000.0, 1000.0], 1.0);
@@ -669,7 +702,7 @@ mod tests {
         let avail = FilterState::availability(&f, &fits, &unlock);
         let mut s = FilterState::new(f.len());
         s.toggle(0);
-        let buttons = rebuild_filter_grid(&mut tree, &grid, &f, &avail, &mut s);
+        let buttons = rebuild_filter_grid(&mut tree, &Assets::production(), &grid, &f, &avail, &mut s);
         tree.recalculate(root);
         assert_eq!(buttons.iter().map(|b| b.option).collect::<Vec<_>>(), vec![0, 1, -2, -2, 4]);
         let draws = filter_button_draws(&tree, &buttons, &f, &s, Some(0));

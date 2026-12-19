@@ -15,7 +15,7 @@ pub fn static_sheet_keys() -> impl Iterator<Item = &'static str> {
 }
 
 /// The static UI sheets (380 names).
-pub const UI_SHEETS: [&str; 380] = [
+pub const UI_SHEETS: [&str; 381] = [
     "Images/Black_Tile",
     "Images/Bubble",
     "Images/Chat",
@@ -223,6 +223,7 @@ pub const UI_SHEETS: [&str; 380] = [
     "Images/UI/Bestiary/Button_Wide_Border",
     "Images/UI/Bestiary/Icon_Locked",
     "Images/UI/Bestiary/Icon_Rank_Light",
+    "Images/UI/Bestiary/Icon_Tags_Shadow",
     "Images/UI/BlockReplace_0",
     "Images/UI/BuilderIcons",
     "Images/UI/ButtonDelete",
