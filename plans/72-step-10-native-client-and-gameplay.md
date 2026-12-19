@@ -658,7 +658,8 @@ Built compile-only, 2026-12-18 (Haiku build agent). Layer driver in `trs_ui`, th
 |---|---|
 | Ported (trs_ui draw exists, not called) | Town NPC House Banners (`house_banners`, state stand-in, Q11), Ingame Options (`ingame_options`), Invasion Progress Bars (`invasion_bar`), Map / Minimap (`minimap`; WIRED 10a.9a, draws nothing until the texture exists; the full map is not wired), Hair Window (`hair_window`), Dresser Window (`dresser_window`), NPC / Sign Dialog (`npc_chat_sign`), Interface Logic 3 and 4 (`interface_logic`), Hotbar (`inworld::hotbar_layer`), Radial Hotbars (`radial_hotbars`), Mouse Text (`mouse_text`), Player Chat (`chat_layer`), Cursor (`cursor`), Mouse Over (`mouse_over`), Interact Item Icon (`interact_icon`) |
 | Stub, 10a.4 | Entity Markers, Tile Grid Option, Wire Selection |
-| Stub, 10a.5 | Smart Cursor Targets, Laser Ruler, Ruler, Fancy UI, Entity Health Bars, Resource Bars, Info Accessories Bar, Builder Accessories Bar |
+| Stub, 10a.5 | Smart Cursor Targets, Laser Ruler, Ruler, Entity Health Bars, Resource Bars, Info Accessories Bar, Builder Accessories Bar |
+| Wired, partial, 10a.9b | Fancy UI (layer 12; the bestiary state only: `bestiary_client`; the bars, mouse over and cursor of `IngameFancyUI.Draw` are not run) |
 | Stub, 10a.6 | Inventory, Mouse Item / NPC Head |
 | Stub, 10a.7 (superseded by `## 10a.7 status`: Player Chat, NPC / Sign Dialog and Death Text wired; Sign Tile Bubble, Hair Window, Dresser Window, Achievement Complete Popups and the boss bars still stub or unfed) | Sign Tile Bubble, Hair Window, Dresser Window |
 | Stub, 10a.9 | Emote Bubbles, Achievement Complete Popups, Settings Button |
@@ -3376,3 +3377,105 @@ colour check of 200 tiles (plan 70 8f close-out 3, item 4); (6) the biome and co
 3. Whether the minimap's tiles may come in before the full map (the order of the work), and the default minimap frame name.
 4. Whether the reveal may use the client's native light (decision 125 already says yes) with the one-frame lag.
 
+## 10a.9b status (bestiary, Haiku build agent, 2026-12-19)
+
+Commit: f4f7d77 (`rust/crates/trs_client/src/bestiary_client.rs` new; `main.rs`, `inventory_layer.rs`, `menu_client.rs`,
+`text_entry.rs`, `lib.rs`; `trs_ui` `bestiary_screen.rs` (`draw`, `take_sounds`) and `bestiary_screen_flow.rs` (`is_writing`,
+`end_writing`)). No snapshot bump (v60), no input bit, no new command kind, no new frame kind, no C# or rewriter change, no
+`trs_render` change. `cargo check --release -p trs_client --offline` clean (warnings only in `terraria_rs`). Tests:
+`cargo test --release -p trs_client --lib --offline bestiary` 7 passed (`bestiary_client`); `trs_client` lib 400 passed;
+`trs_ui` lib 1311 passed (55 bestiary). Not run: the live driver, any recorder run, any oracle.
+
+**Verdict: the screen is routed and drawn, but a player cannot reach it yet, and it has no entries.** Two blockers are named
+below (the inventory gate and the data feed); the open, close, sounds, search box and draw are wired and tested.
+
+**Piece table**
+
+| Piece (vanilla) | State | Where |
+|---|---|---|
+| Button open (`DrawBestiaryIcon` click, `Main.cs` 43349-43362: `SetTalkNPC(-1)`, sound 12, `OpenUIState(BestiaryUI)`, `OnOpenPage`) | WIRED in code; UNREACHABLE live (see blocker 1) | `inventory_layer.rs` `out.open_bestiary` (from `MenuOpen::Bestiary`), `main.rs` inventory arm, `BestiaryClient::open_from_button` |
+| Screen build (`Main.cs` 6726 `BestiaryUI = new UIBestiaryTest(BestiaryDB)`) | WIRED: built once, on the first open, kept (one object as in vanilla) | `bestiary_client.rs` |
+| Fancy state (`IngameFancyUI.OpenUIState` / `Close`, `IngameFancyUI.cs` 69-79 and 162-185; `IngameUIWindows.CloseAll`) | WIRED as the trs_ui port over a client `IngameHost`; fields not owned by the client sit at vanilla's start values and are recorded | `ingame.rs` (ported), `bestiary_client.rs` `IngameState` |
+| Exit (`Click_GoBack`, `UIBestiaryTest.cs` 385-391: sound 11, `IngameFancyUI.Close(quiet: true)`) | WIRED (test: sound 11 once, fancy off, inventory flag set, screen dropped) | `BestiaryClient::close` |
+| Draw (`UIBestiaryTest.Draw` 519-524; layer 12 `DrawInterface_12_IngameFancyUI`, `Main.cs` 47150) | WIRED for the bestiary state (`Vanilla: Fancy UI` marked wired, partial) | `main.rs` arm "Vanilla: Fancy UI", `BestiaryScreen::draw` |
+| Update (mouse, clicks, paging, grids, filters, sort, entry selection) | WIRED (8g5-8g6b, existing trs_ui code) | `BestiaryScreen::update`, `BestiaryClient::update` |
+| Info page (8g6c) | WIRED with empty rows (no entries) | `BestiaryScreen` |
+| Search box (`UISearchBar`, decision 127: OS keyboard into `text_entry`-style box) | WIRED: the screen's `SearchToggled` opens `EntryTarget::BestiarySearch`, typed text and Enter/Escape go to the screen; the platform text input starts and stops with the box | `bestiary_client.rs` `search_toggled`, `feed_text`; `main.rs` text feed and `start_text_input` |
+| Filter and sort names and options (`BestiaryDatabase` filters and sort steps) | NOT WIRED: empty lists (blocker 2) | owed |
+| Entry list, portraits, names, unlock state, info rows | NOT WIRED: empty list (blocker 2) | owed |
+| Kill, sighting and chat counts (`Main.BestiaryTracker`, `Main.cs` 1883; snapshot list `Main.cs` 6484) | NOT WIRED: no snapshot field, no feed (blocker 2) | owed |
+| Mouse text (completion text, `MouseText`) and item tooltip (`HoverItem`) | RETURNED as `mouse_text` and `hover_item`, NOT drawn (the mouse text layer is not in the fancy path) | `bestiary_client.rs` |
+| Sounds (11, 12, the grid and button sounds of the widgets) | WIRED: the screen's `tree.sounds` drain into `FxSound::Legacy` (`ui_sound`), queued each frame on the audio driver | `take_fx`, `main.rs` |
+| Gamepad link points and snap points (`SetupGamepadPoints` 525-860, `TryMovingPages` 856) | NOT PORTED (decision 127; step 9; 8g6d gated) | owed |
+| Virtual keyboard path (`CustomOpenVirtualKeyboard`, `GoBackFromVirtualKeyboard`) | DROPPED (decision 127: the OS keyboard) | none |
+| Emote button (`DrawEmoteBubblesButton`, the `MenuOpen::Emotes` out) | NOT WIRED (10a.9c) | `inventory_layer.rs` still ignores `open` for emotes |
+
+**Layouts.** The screen is the trs_ui layout of 8g6a (outer 900 by 500 at x 190, y 180 at 1280 by 720; page panel 900 by 410;
+top bar 876 by 24; progress bar 20 and 15 pixels; exit 25 above the bottom; info column 230 wide, 17 gap). The client passes the
+screen as `[hud_screen.width, hud_screen.height]` and `hud_screen.ui_scale`. Texture sizes come from the client's table
+(`Assets::production()`, soft: an unloaded name is size 0); the trs_ui layout tests use FIXTURE sizes, so no texture size is
+checked against vanilla yet (owed: the probe table, which is not in this checkout).
+
+**Client-kept values (this part).** `IngameState` (`bestiary_client.rs`): `fancy_ui` false; `player_inventory` false (set true by
+the close, as `Close` does); `talk_npc` -1; `chest` -1; `map_fullscreen` false; the sound queue. `BestiaryClient`: the screen
+(once built), the search box (`TextEntry`) and `search_before` (Escape reverts to it), `mouse_text`, `hover_item` (per frame),
+the time base (`Instant` from start, for double click). `BestiaryState` (the screen's own: filter, sort, grid, search, selected,
+progress, `writing`) is the trs_ui state, unchanged.
+
+**Tests (vanilla cites).** `the_button_plays_12_and_opens_the_fancy_ui` (sound 12 before the open, `Main.cs` 43360-43361);
+`the_exit_plays_11_closes_quietly_and_sets_the_inventory_flag` (`Click_GoBack` 385-391; `Close` sets `playerInventory`, `IngameFancyUI.cs`
+183); `a_quiet_fancy_close_plays_no_sound` (`Close(quiet)`, `IngameFancyUI.cs` 162); `the_search_box_types_into_the_screen_and_escape_returns_to_the_start_text`
+and `enter_keeps_the_search_text` (decision 127 box rules, `text_entry.rs`); `a_closed_screen_takes_no_input_and_draws_nothing`
+(layer 12 draws only when `inFancyUI`, `Main.cs` 47155); `the_texts_are_the_vanilla_keys` (`UI.Back`, `BestiaryInfo.Filters`,
+`BestiaryInfo.PercentCollected`, `UI.PlayerNameSlot`). Behaviour only: no vanilla draw was compared.
+
+**Blockers (named, each stopped item only).**
+1. **The inventory gate is closed in the live client.** `main.rs` inventory arm sets `player_inventory: false` (C# `Main.playerInventory`
+   is never true there), and `draw_layer` returns nothing when it is false, so the bestiary button is never drawn or clicked. The
+   host's value exists: the dresser feed (kind 0x8A, flags byte bit 32, `host_link.rs` `HostDresserFeed::player_inventory`). Feeding
+   the gate from it would turn the whole inventory (10a.6) on in the live client: a decision for the user (and for 10a.11, the
+   inventory key). Not changed here.
+2. **The data is not in the client.** (a) The entry list (`BestiaryDatabase`, the NPC order of `ContentSamples.GetSortedBestiaryEntriesList`,
+   host C# `ContentSamples.cs` 749-757), the filters and the sort steps (`GameContent/Bestiary/`), and the info rows are managed
+   content: no Rust table, no feed. (b) The kill, sighting and chat counts (`Main.BestiaryTracker`, `BestiaryUnlocksTracker`) are
+   not in the v60 snapshot (`Main.cs` 6484 is the managed snapshot list only) and no typed frame carries them. Decision 129 (G5)
+   says host-supplied as a menu input with no snapshot field: that is a NEW FRAME KIND (not added here, stop) or a snapshot field
+   (a bump, the user's OK). Needed: (i) a generated table of the NPC entries in database order with filters, sort steps and
+   info rows (a tools/ generator from `pristine/`, to be built), and (ii) the tracker feed (kill counts per NPC type, the sight and
+   chat flags) as one frame kind or a snapshot block, the user's choice.
+3. **Close and open side effects are recorded, not applied.** `Main.playerInventory = true` (on close) and `SetTalkNPC(-1)` (on
+   open) need a host command: no kind is added (the user's call). The inventory's own `clear_talk_npc` flag is still not applied
+   (it was not applied before this part either).
+4. **`IngameFancyUI.Draw` is partial.** The bars (`GUIBarsDraw`), the mouse over (`DrawMouseOver`) and the cursor (`DrawCursor`)
+   that vanilla runs in the same call (`IngameFancyUI.cs` 'Draw', 'MouseOver') are not drawn while the bestiary is open: owed
+   to the Fancy UI item (the bars and cursor layers are wired elsewhere).
+
+**Owed recorder compares (listed, not run).** (1) A bestiary scene in the 8a recorder (`ui-record` with the screen open at 1280 by
+720; the recorder has no menu, bestiary or map scene yet, plan 70 8a); (2) the layout dump of the screen against vanilla's
+`UIBestiaryTest` element tree (51, 13 and 95 elements in the 8b layout probe, plan 70 8b2); (3) the progress text
+(`PrettifyPercentDisplay`, `P2`) for a fixture tracker; (4) the texture sizes against the probe table; (5) the sounds 11 and 12
+against the audio-trace (`--mode audio-trace`).
+
+**Vanilla-difference rows (for VALIDATION_RULES.md, not added here).**
+1. The bestiary is not reachable live (blocker 1): a visible difference (no button, no screen), a known gap.
+2. The screen has no entries, no filters and no sort options: the grid is empty, and the progress is 100% with no entries (`completion`
+   returns 1 for zero entries, so the text reads `100%` where vanilla shows the real fraction). Known gap until blocker 2.
+3. The kill, sighting and chat counts are absent: no entry can be unlocked, so no portrait, name or info row would show even
+   with the entries.
+4. The mouse text and the item tooltip are returned, not drawn: the completion text and the item hover are silent.
+5. The search box's Enter keeps the text and Escape returns to the text the box opened with. Vanilla's exact keys for the
+   OS-keyboard path are not decided (see decision 2).
+6. Layer 12 draws only the bestiary state: the bars, mouse over and cursor of the fancy path are not run while it is open.
+7. Gamepad navigation of the screen is absent (decision 127, step 9).
+
+**Decisions needed from the user.**
+1. Blocker 1: feed the inventory gate from the host's dresser-feed `playerInventory` flag (turns the inventory on live, 10a.6), or
+   wait for the inventory key (10a.11).
+2. Search keys: Enter keeps the text and Escape reverts (as built), or another rule (vanilla's virtual keyboard rule has no OS-keyboard
+   equivalent to copy).
+3. Blocker 2 (ii): the tracker as a new frame kind (a one-off for the bestiary: "kind 0x8D", as the hair and dresser feeds) or as a
+   snapshot block (a v61 bump, the user's OK).
+4. Blocker 2 (i): generate the NPC entry table from `pristine/` now (a tools/ generator and a `--check`), or keep the bestiary empty
+   until step 13.
+5. Whether the close's `Main.playerInventory = true` and the open's `SetTalkNPC(-1)` may become one host command (a new kind),
+   or stay with the inventory's own step.
