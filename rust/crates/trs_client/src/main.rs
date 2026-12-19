@@ -1384,6 +1384,25 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             };
                             match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), bn.as_ref(), cr.as_ref(), hud_screen.ui_scale) {
                                 Ok(out) => {
+                                    // Plan 72, 10a.9 round 3 item 1: the grid's hover (`ItemSlot.Handle` -> `MouseHover` on the slot under the
+                                    // mouse, Main.cs 41918-41932). The hotbar (layer 30, drawn after) replaces it when both are hovered.
+                                    if let (true, Some(loc)) = (gate.player_inventory, loader.as_ref().and_then(|l| l.localization.as_ref())) {
+                                        let base = |ty: i32| loc.lang.item_name(&loc.manager, ty).value(&loc.manager.globals).unwrap_or_default();
+                                        let mouse = [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32];
+                                        if let Some(hv) = trs_client::inventory_layer::grid_hover(&t.inventory, mouse, gate.ignore_mouse_interface, &base) {
+                                            mouse_hover = Some(hv);
+                                        }
+                                        // The open chest or bank (contexts 3, 4, 32) and the shop (15): the hovered slot's row (the container section).
+                                        let container_slot = out.chest.as_ref().and_then(|c| c.hovered_slot).and_then(|slot| trs_ui::inworld::container_slot_context(gate.chest).map(|ctx| (ctx, slot)));
+                                        let shop_slot = out.shop.as_ref().and_then(|s| s.hovered_slot).map(|slot| (15, slot));
+                                        if let Some((ctx, slot)) = container_slot.or(shop_slot) {
+                                            if let Some(row) = sec.rows.get(slot) {
+                                                if let Some(hv) = trs_client::inventory_layer::item_hover(ctx, slot, &row.rec, &base) {
+                                                    mouse_hover = Some(hv);
+                                                }
+                                            }
+                                        }
+                                    }
                                     trs_client::inventory_layer::route_outputs(&out, &gate, &sec.rows, &mut inv_route, &trs_client::route_live::RouteFrame::default());
                                     // Plan 72, 10a.9b: the bestiary button (`DrawBestiaryIcon`): sound 12, then the open (`bestiary_client`).
                                     if out.open_bestiary && ui_bridge.ready() {

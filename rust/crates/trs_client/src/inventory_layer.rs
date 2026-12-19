@@ -237,6 +237,40 @@ pub fn grid_box_hit(mouse: [i32; 2], ignore: bool) -> bool {
     mouse[0] > 20 && mouse[0] < (20.0 + 560.0 * s) as i32 && mouse[1] > 20 && mouse[1] < (20.0 + 280.0 * s) as i32 && !ignore
 }
 
+/// Plan 72, 10a.9 round 3 item 1: the inventory grid's hover. Vanilla's grid loop (Main.cs 41918-41932) calls `ItemSlot.Handle`
+/// (-> `MouseHover(inv, 0, slot)`, ItemSlot.cs 3176-3268) for the slot whose box holds the mouse. `Main.hoverItemName` is `Item.Name`
+/// (the base name, `Lang.GetItemNameValue`, not `AffixName`) with ` (stack)` above 1, and the rarity is -12 for an expert item, as the
+/// hotbar's hover. Air writes no name. Returns the (name, rare) of the slot under the mouse, or `None`. Layer 30 (the hotbar) draws
+/// after this layer, so its hover replaces this one, as vanilla's later write does.
+pub fn grid_hover(inventory: &[SlotInput], mouse: [i32; 2], ignore: bool, base_name: &dyn Fn(i32) -> String) -> Option<(String, i32)> {
+    for j in 0..5usize {
+        for i in 0..10usize {
+            let slot = i + j * 10;
+            let pos = [(20.0f32 + (i * 56) as f32 * 0.85) as i32, (20.0f32 + (j * 56) as f32 * 0.85) as i32];
+            if !slot_box_hit(mouse, pos, [52, 52], 0.85, ignore) {
+                continue;
+            }
+            return item_hover(0, slot, &inventory.get(slot)?.item, base_name);
+        }
+    }
+    None
+}
+
+/// `ItemSlot.MouseHover(inv, context, slot)` for one item (ItemSlot.cs 3176-3268): the item's base name with ` (stack)` above 1 and the
+/// rarity (-12 for an expert item). Air writes no name (`None`), as `slot_hover_name` gives it. Used by the inventory grid (context 0),
+/// the chest and bank (3, 4, 32) and the shop (15), each with its slot index (plan 72, 10a.9 round 3 item 1).
+pub fn item_hover(context: i32, slot: usize, it: &ItemRecord, base_name: &dyn Fn(i32) -> String) -> Option<(String, i32)> {
+    let Some(trs_ui::slot::SlotHoverName::Item { item_type, stack }) = trs_ui::slot::slot_hover_name(context, slot as i32, it.type_, it.stack, None) else {
+        return None;
+    };
+    let mut name = base_name(item_type);
+    if stack > 1 {
+        name = format!("{name} ({stack})");
+    }
+    let rare = if it.expert != 0 { -12 } else { it.rare };
+    Some((name, rare))
+}
+
 /// The hit test of one inventory slot's box (Main.cs `mouseX >= x && mouseX <= x + Width * scale`, the same in y), with the
 /// InventoryBack size from the caller.
 pub fn slot_box_hit(mouse: [i32; 2], pos: [i32; 2], back: [i32; 2], scale: f32, ignore: bool) -> bool {
@@ -1489,5 +1523,51 @@ mod emote_button_tests {
         assert!(!t.open());
         t.escape_toggle();
         assert!(t.open());
+    }
+}
+
+#[cfg(test)]
+mod grid_hover_tests {
+    use super::*;
+
+    fn slot(type_: i32, stack: i32, expert: u8, rare: i32) -> SlotInput {
+        let item = ItemRecord { type_, stack, expert, rare, ..Default::default() };
+        SlotInput { list: 0, slot: 0, item, color: [0; 4] }
+    }
+
+    fn inv(first: SlotInput) -> Vec<SlotInput> {
+        let mut v = vec![slot(0, 0, 0, 0); 50];
+        v[0] = first;
+        v
+    }
+
+    /// `Main.cs` 41918-41932: slot 0 is at (20, 20) and its box is the back (52 by 52) at 0.85. The mouse at (30, 30) is inside.
+    #[test]
+    fn the_hovered_grid_slot_gives_its_base_name_with_the_stack_and_its_rarity() {
+        let names = |t: i32| if t == 75 { "Base Name".to_string() } else { String::new() };
+        let h = grid_hover(&inv(slot(75, 5, 0, 3)), [30, 30], false, &names);
+        assert_eq!(h, Some(("Base Name (5)".to_string(), 3)), "MouseHover: Item.Name + ' (stack)' above 1, the item's rare");
+        let single = grid_hover(&inv(slot(75, 1, 0, 3)), [30, 30], false, &names);
+        assert_eq!(single, Some(("Base Name".to_string(), 3)), "a single item has no stack suffix");
+        let expert = grid_hover(&inv(slot(75, 1, 1, 3)), [30, 30], false, &names);
+        assert_eq!(expert, Some(("Base Name".to_string(), -12)), "an expert item is rarity -12 (the hotbar's rule)");
+    }
+
+    /// `ItemSlot.MouseHover` for the chest (3), bank (4) and shop (15) contexts: the same name rule for every item context.
+    #[test]
+    fn a_chest_or_shop_item_gives_its_name_and_air_gives_none() {
+        let names = |t: i32| format!("Item {t}");
+        let it = ItemRecord { type_: 9, stack: 2, rare: 1, ..Default::default() };
+        assert_eq!(item_hover(3, 4, &it, &names), Some(("Item 9 (2)".to_string(), 1)));
+        assert_eq!(item_hover(15, 0, &it, &names), Some(("Item 9 (2)".to_string(), 1)));
+        assert_eq!(item_hover(32, 0, &ItemRecord::default(), &names), None, "air writes no name");
+    }
+
+    #[test]
+    fn air_outside_the_box_and_the_ignored_mouse_give_no_hover() {
+        let names = |_: i32| "N".to_string();
+        assert_eq!(grid_hover(&inv(slot(0, 0, 0, 0)), [30, 30], false, &names), None, "air writes no name");
+        assert_eq!(grid_hover(&inv(slot(75, 5, 0, 3)), [5, 5], false, &names), None, "outside the grid");
+        assert_eq!(grid_hover(&inv(slot(75, 5, 0, 3)), [30, 30], true, &names), None, "the interface is ignored");
     }
 }
