@@ -4105,3 +4105,26 @@ Items in order, one commit each. No snapshot bump, no input bit, no new command 
 **Per item (round 3).** 1 hover producers: partial (inventory, chest, bank, shop done; the rest owed, named above). 2 filter images: done (a61a3ff, before this round). 3 info rows: data done, drawing owed. 4 salamander cavern: done (ce1f6a5). 5 heads and minimap wall: owed (player heads need a render-target path; the minimap wall has no vanilla counterpart: decision). 6 seed hint: kept as vanilla (91eeb0f).
 
 **Decisions needed.** (1) Minimap wall: vanilla draws no wall in the minimap, only on the fullscreen map; confirm "as vanilla" (no minimap wall). (2) Player heads and outlined heads: a render-target path in `trs_render` is a step-level task; approve the work (it is not a user decision on behaviour). (3) Info rows: confirm the drawing of the rows is in scope for 10a (vanilla `UIBestiaryEntryInfoPage` port) and that the untested visual layout waits for the user's check. (4) The hover producers for equipment, crafting, buffs, bestiary, NPC names, pickups and the item tooltip need the same decision on scope (each is a port of its vanilla draw path, not a data gap).
+
+## 10a.9 leftovers round 4 status (Sonnet build agent, 2026-12-19; the user's approvals of 2026-12-19)
+
+Commits: e07e2e2 (render-target path for the map player heads with outline: `trs_render/src/target.rs`, `trs_client/src/map_heads.rs`), adfb8d3 (bestiary info rows), dd352f6 (the item tooltip, `HoverItem`), d3e66cf (NPC names, item pickup hover, other players, "Mouse Over" layer), 2776f09 (buff, crafting recipe and equipment slot hovers).
+
+1. Minimap wall: none, as vanilla (the user's decision; nothing built).
+2. Map heads: done (CPU render target, outline pass).
+3. Bestiary info rows: done (stats, flavour, spawn, name plate, kill counter, drops with the unlock rules; `bestiary_rows.rs`, `bestiary_table.rs::info_for`). Table from the runtime dump (`BestiaryDump.cs` records S, T, D, N, A, C, K, L). Gaps: the portrait is a 112 px spacer; drop `show` and notes are the classic-world dump; `UnlockProgressDisplayBestiaryInfoElement` is never built in vanilla; boss and rare-spawn elements have no UI.
+4. Hover producers for layer 33 (Mouse Text), all wired:
+
+| Producer | Source | State |
+|---|---|---|
+| Inventory grid, hotbar, chest/bank/shop rows | `item_hover`, `grid_hover_slot` | wired (round 3) |
+| Item tooltip (`HoverItem`) | `item_tooltip_client.rs`, `BoxExtras.hover_item` | wired; gaps below |
+| Equipment and accessory slots (contexts 8-12, 16-20, 33) | `equip_page0_slots`/`equip_page2_slots`, `equip_slot_hover`, `InventoryOut.equip_hover` | wired, empty-slot names from `Lang.inter` |
+| Crafting window and pip list recipes | `recipe_hover_record`, `CraftingPanelOut`, `InventoryOut.pip_hover` | wired (result, ingredient, grid cell, pips) |
+| Buff icons | `HudState.buff_hover`, `hud::buff_hover_text`, `no_override` cache write, `BuffIn` extras | wired; well-fed expert texts; melee buffs rarity -10 |
+| Bestiary entry hover | `bestiary.mouse_text` | wired |
+| NPC names, pickup items, other players | `hover_client.rs`, "Mouse Over" layer | wired |
+
+Gaps (named, none needs a new kind or bit): shop price ignores the happiness modifier and sellback is 0; journey sacrifice lines are `NotPorted`; `armor_set_text` and `prefix_base` are not fed; `townNPC` and `catchItem` are not in the snapshot (a table of 32 town types is used; a snapshot field would be a bump, ask); animated item hitboxes use the texture size; smart cursor NPC not fed; mana sickness (94) and mana burn (396) percent suffixes need `manaSickReduction` and `manaHeat` (not in the snapshot, ask before a bump); the banner buff (147) names list is empty (banner NPC names not read); crafting window hover reuses `book index = grid index`.
+
+Owed: vanilla draw compares of the hover boxes (user's run).
