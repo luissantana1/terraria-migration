@@ -4053,3 +4053,21 @@ Commits, in order: 48593fc (item 1, inventory gate), d727b11 (item 2, one Contro
 **Tests.** trs_ui bestiary: 65 passed (incl. 4 new rule tests); trs_client controls: 10 passed (5 new); the real-font test passes. The full bounded set runs in the final checks.
 
 **Decisions needed.** (1) Host `playerInventory` and `IN_INV` in 10a.11 (the client gate is a mirror until then). (2) Bestiary filter image hook (a draw hook in the screen's tree draw, or the filter buttons' image children). (3) Salamander cavern check: whether the dump should write the world's cavern types (needs a world-data record) or the rule stays kill-only.
+
+## 10a.10 status (Haiku build agent, 2026-12-19; the user's 10a.10 batch)
+
+Commits: 12e92a7 (the menu's volume settings reach the driver, memory only), 4c227a2 (the in-game scene metrics and waterfall ambience reach the driver). The switch is unchanged: `TRS_AUDIO=1` with `--features audio` (`cargo build --release -p trs_client --features audio --offline` finishes; without the feature the harness says so and stays off). No snapshot bump, no input bit, no command kind, no server or host change.
+
+**Per item.**
+- SceneMetrics scan driver: built. `audio_scene::SceneDriver` runs `SceneMetricsHost::main_update_scene_metrics` over the world tiles each frame in the world (`main.rs`, beside the snapshot binding), with the host's scene scalars (`HostSide::scene_world`), the snapshot's rain, sandstorm and tick, and the local player's centre (the row plus the 20 by 42 player box). The result feeds the music scene and env (`apply_scene_metrics`). Owed inputs (defaults, named in the module): the held item and music box (no item, box -1), the torch time and the creature detector (off), NPC positions (no NPC scan), the area to light (the visible tiles inflated by 28 pixels, not vanilla's `GetAreaToLight`), the tracked camera (none).
+- Music selection inputs: the frame's music env and scene play from the driver (`AudioHarness::set_frame`); the title's game-menu defaults remain when no world is loaded (`clear_frame`). Owed with the inputs above: the music choice on held items and music boxes, and the surface atmospherics flag (default off in the driver).
+- Ambience: the waterfall strengths come from `AmbientScan` (find and draw passes) into `AmbienceEnv`. Owed: the lava pass (`lava_pass`, needs the light brightness), so the lava strengths stay zero.
+- Focus: wired since 8h (`main.rs` `set_focus` on the focus events; `FocusHelper` in `ClientAudio::tick`). No change.
+- Effect queue: wired (`queue_fx` from the screens' sounds, 10a.9). No change.
+- Settings volumes: the menu's three writes go to `MenuClient::volumes` and to the driver (`AudioHarness::set_volumes`); the menu starts from the harness's volumes (the config's, when `TRS_CONFIG` is set). Memory only until 10a.12.
+- Offline mixer render: the existing `audio.rs` tests render through `Mixer::render_block` with no device (21 audio tests pass).
+- Hand-computed values: `visible_area` (2 cases: zoom 1 gives x -2, y -2, width 54, height 42; zoom 2 gives 18, 8, 29, 23), an empty world is silent (waterfall and lava strengths 0, screen size passes through). The volume route test (`route_events`).
+
+**Owed compares (the user's, not run here).** The vanilla audio compare (the effect-to-sound table against vanilla for each sound site), the music cue compare (cue choice per scene against vanilla over the same frames), the ambience compare (waterfall and lava strengths against vanilla's `Main.Ambience`), the lava pass (above), the held-item and music-box inputs (above), the NPC positions for the scan, the listening check (`tools/PLAYTEST_8.md`), and the soak (10 minutes).
+
+**Decisions needed.** (1) Whether the in-game driver should read the held item and music box from the snapshot (a new snapshot field would need the user's OK for a bump) or keep the defaults until a later step. (2) Q4: `ClientAudio` stays a switch until the listening check passes (unchanged).
