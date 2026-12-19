@@ -821,6 +821,12 @@ impl AudioHarness {
     }
 
     /// The window's focus events (`FocusHelper.IsSelectedApplication`).
+    /// Queues effect sounds for the next audio tick (plan 72, 10a.7 follow-up item 1: the achievement complete sound is
+    /// `FxSound::Tracked` of `achievement_complete`, vanilla's `PlayTrackedSound(SoundID.AchievementComplete)`).
+    pub fn queue_fx(&mut self, sounds: impl IntoIterator<Item = crate::sound_effects::FxSound>) {
+        self.live.audio.queue_fx(sounds);
+    }
+
     pub fn set_focus(&mut self, focused: bool) {
         self.focused = focused;
     }

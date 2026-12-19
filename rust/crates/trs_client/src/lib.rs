@@ -2,6 +2,7 @@
 //! examples.
 
 pub mod alt_click;
+pub mod popup_flash;
 pub mod audio;
 pub mod audio_adapt;
 pub mod click_router;

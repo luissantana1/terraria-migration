@@ -134,6 +134,25 @@ pub fn draw_string(batch: &mut UiBatch, fonts: &TextFonts, id: FontId, text: &[u
     batch.text_run(id.name(), &String::from_utf16_lossy(text), &glyphs, &entry.pages, position, color, origin, scale, 0, 0.0)
 }
 
+/// `DynamicSpriteFont.DrawString` with per-character offsets and colours (plan 72, 10a.7 follow-up item 3e: the popup's effect
+/// arrays, `PopupText.charOffsets` and `charColors`). Each glyph is drawn at its placed position plus its offset, in its own colour
+/// (`colors[k]`, or `color` when there are none). The offsets are in the glyphs' own units (the placement's pixels); the ReLogic
+/// order of the offset and the scale is not checked against vanilla (owed: the recorder compare).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_string_per_char(batch: &mut UiBatch, fonts: &TextFonts, id: FontId, text: &[u16], position: [f32; 2], color: Rgba, colors: &[Rgba], offsets: &[[f32; 2]], origin: [f32; 2], scale: [f32; 2]) -> Result<(), UiError> {
+    let entry = fonts.entry(id);
+    let mut placed = Vec::new();
+    entry.font.draw_positions_units(text, position, origin, scale, &mut placed);
+    for (k, p) in placed.iter().enumerate() {
+        let off = offsets.get(k).copied().unwrap_or([0.0, 0.0]);
+        let glyph = Glyph { page: p.page, src: p.src, x: p.x + off[0], y: p.y + off[1] };
+        let c = colors.get(k).copied().unwrap_or(color);
+        let ch = String::from_utf16_lossy(&text[k.min(text.len().saturating_sub(1))..(k + 1).min(text.len())]);
+        batch.text_run(id.name(), &ch, &[glyph], &entry.pages, position, c, origin, scale, 0, 0.0)?;
+    }
+    Ok(())
+}
+
 /// `font.MeasureString(text)` (the draw functions use it for anchors and the `sss` string path).
 pub fn measure(fonts: &TextFonts, id: FontId, text: &[u16]) -> [f32; 2] {
     let (w, h) = fonts.font(id).measure_units(text);

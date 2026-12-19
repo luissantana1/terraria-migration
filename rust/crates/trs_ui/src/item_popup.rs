@@ -304,11 +304,26 @@ pub fn value_to_name(coin_value: i64, words: [&str; 4]) -> String {
 pub struct ItemPopupManager {
     pub slots: Vec<ItemPopup>,
     pub num_active: i32,
+    /// The `EmitFancyFlashDust` requests of the tick (plan 72, 10a.7 follow-up item 3e): a popup with an effect at its frame 8.
+    /// The caller takes them (`take_flash`) and emits the dust on the client's dust pool (`trs_client::popup_flash`).
+    pub flash: Vec<FlashDust>,
+}
+
+/// One `EmitFancyFlashDust(somePopup)` request: the popup's position and its text hitbox (`GetTextHitbox`, in world pixels
+/// at the popup's scale), its scale, the effect intensity, whether it is a potion (no dust count), and its colour.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FlashDust {
+    pub position: [f32; 2],
+    pub text_hitbox: [f32; 2],
+    pub scale: f32,
+    pub effect_intensity: i32,
+    pub potion: bool,
+    pub color: [u8; 4],
 }
 
 impl Default for ItemPopupManager {
     fn default() -> Self {
-        ItemPopupManager { slots: (0..MAX_ITEM_TEXT).map(|_| ItemPopup::default()).collect(), num_active: 0 }
+        ItemPopupManager { slots: (0..MAX_ITEM_TEXT).map(|_| ItemPopup::default()).collect(), num_active: 0, flash: Vec::new() }
     }
 }
 
@@ -554,7 +569,7 @@ impl ItemPopupManager {
 
     /// `PopupText.Update(whoAmI)`: the fade (alpha between 0.7 and 1), the colour of the expert and master popups, the overlap
     /// push (the lower popup pushes the higher one, both lives grow), the gravity and drag of the velocity, the life and the
-    /// scale out. The fire-dust of the effect at frame 8 is client-only and not emitted.
+    /// scale out. The fire dust of the effect at frame 8 is queued (`take_flash`).
     fn update(&mut self, who: usize, f: &PopupFrame, measure: &dyn Fn(&str) -> [f32; 2]) {
         if !self.slots[who].active {
             return;
@@ -576,6 +591,21 @@ impl ItemPopupManager {
                 p.color = [f.disco[0], f.disco[1], f.disco[2], f.mouse_text_alpha];
             } else if p.master {
                 p.color = [255, (f.master_color * 200.0) as u8, 0, f.mouse_text_alpha];
+            }
+        }
+        // `if (AnyEffect && framesSinceSpawn == 8) EmitFancyFlashDust(this)`: before the overlap loop and the motion, as vanilla.
+        {
+            let th = self.text_hitbox(who, measure);
+            let p = &self.slots[who];
+            if p.effect_style != EffectStyle::None && p.frames_since_spawn == 8 {
+                self.flash.push(FlashDust {
+                    position: [p.position.x, p.position.y],
+                    text_hitbox: [th.x, th.y],
+                    scale: p.scale,
+                    effect_intensity: p.effect_intensity,
+                    potion: p.effect_style == EffectStyle::Potion,
+                    color: p.color,
+                });
             }
         }
         let mut flag = false;
@@ -632,6 +662,11 @@ impl ItemPopupManager {
         let p = &self.slots[i];
         let m = measure(&p.display_text);
         Vec2::new(m[0] * p.scale, m[1] * p.scale * 0.8)
+    }
+
+    /// The flash requests of the ticks since the last take, in the order they were made.
+    pub fn take_flash(&mut self) -> Vec<FlashDust> {
+        std::mem::take(&mut self.flash)
     }
 
     /// `DrawItemTextPopups(scaleTarget)` for the active slots, in slot order: the glow sprites of the metal and weapon effects,

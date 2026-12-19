@@ -14,7 +14,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use terraria_rs::sim::snapshot::{self, EntitySnap, PlayerSnap, Snapshot};
+use terraria_rs::sim::snapshot::{self, EntitySnap, PlayerSnap, Snapshot, WorldSnap};
 use terraria_rs::unified_random::UnifiedRandom;
 use trs_present::player_body::BodyEnv;
 use trs_present::player_shampoo::BodyDust;
@@ -30,6 +30,21 @@ use crate::content::Content;
 /// The body's random stream seed: the client's own `UnifiedRandom`, fixed (stand-in: the draw-time jitter of the armour
 /// glows is presentation, not the simulation's stream; the seed is not a clock).
 const BODY_RNG_SEED: i32 = 20261209;
+
+/// One quad of a window's figure preview: the sprite's fields with the texture size known (the window's UI batch draws it).
+/// `dst` is in the figure's own coordinates (the dummy's origin at 0, 0); the window adds its box position.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PreviewQuad {
+    pub texture: TextureId,
+    pub tex_size: [u32; 2],
+    pub src: [f32; 4],
+    pub dst: [f32; 4],
+    pub color: [f32; 4],
+    pub rot: f32,
+    pub origin: [f32; 2],
+    pub flip_x: bool,
+    pub flip_y: bool,
+}
 
 pub struct PlayerLayer {
     registry: PlayerLayerRegistry,
@@ -136,11 +151,25 @@ impl PlayerLayer {
     /// the layers subtract), the draw position is each player's world position. Quads whose sheet is not loaded yet are
     /// skipped (they are asked for, and drawn once loaded).
     /// `dust` is the shampoo layer's dust sink (the effects' pool, `None` when the effects are off).
-    pub fn draw_body(&mut self, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld) {
+    pub fn draw_body(&mut self, snap: &Snapshot, cam: [f32; 2], out: &mut Vec<Sprite>, dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld) {
         self.body_partial = 0;
         self.body_none = 0;
         self.dye_drawn = 0;
         self.dye_unwired = 0;
+        let mut rows = Vec::new();
+        for e in snap.entities.iter().copied().filter(|e| e.kind == snapshot::SNAP_PLAYER) {
+            match snapshot::player_of(&snap.players, e.index).copied() {
+                Some(p) => rows.push((e, p)),
+                None => self.body_none += 1,
+            }
+        }
+        self.draw_rows(&snap.world, &rows, cam, out, dust, light, hair);
+    }
+
+    /// The body of each row (a player's entity row and side-table row), in order. `draw_body` gives the snapshot's players;
+    /// `draw_preview` gives one dummy row (the hair and dresser windows' figures).
+    #[allow(clippy::too_many_arguments)]
+    fn draw_rows(&mut self, world: &WorldSnap, rows: &[(EntitySnap, PlayerSnap)], cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld) {
         let dyes = self.dyes;
         let images = &self.dye_images;
         let sheets = &self.body_sheets;
@@ -157,19 +186,15 @@ impl PlayerLayer {
         // The light sample of 38_EyebrellaCloud and the mount-54 eyelid / babyBird: the presented light map (plan 68), by tile.
         let light_fn = light.map(|l| move |x: i32, y: i32| l.light(x, y));
         let light_ref: Option<&dyn Fn(i32, i32) -> [f32; 3]> = light_fn.as_ref().map(|f| f as &dyn Fn(i32, i32) -> [f32; 3]);
-        for e in snap.entities.iter().copied().filter(|e| e.kind == snapshot::SNAP_PLAYER) {
-            let Some(p) = snapshot::player_of(&snap.players, e.index).copied() else {
-                self.body_none += 1;
-                continue;
-            };
+        for &(e, p) in rows {
             // The world clock is the server's (WorldSnap), not kept on the client.
             // Stand-in (plan 69, 7e6-c3): Main.liquidAlpha settled to the water style 0 (the fishron's liquid colour only).
             let mut liquid_alpha = [0f32; 15];
             liquid_alpha[0] = 1f32;
-            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: snap.world.global_time_wrapped_hourly, wind: snap.world.wind_speed, liquid_alpha, time_for_visual_effects: snap.world.time_for_visual_effects, mouse_text_color: i32::from(snap.world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)), light: light_ref };
+            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: world.global_time_wrapped_hourly, wind: world.wind_speed, liquid_alpha, time_for_visual_effects: world.time_for_visual_effects, mouse_text_color: i32::from(world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)), light: light_ref };
             // Plan 69, 7g3 h (`TRS_DYES=1`): the legacy hair dyes the client wires replace the snapshot's `hair_color` (the
             // input of `body_quads`' hair colour). Other hair dyes and the flag off keep the snapshot's value.
-            let p = match (dyes, hair_dye_colour(&e, &p, snap, hair, light_ref)) {
+            let p = match (dyes, hair_dye_colour(&e, &p, world, hair, light_ref)) {
                 (true, Some(c)) => PlayerSnap { hair_color: [c.r, c.g, c.b, c.a], ..p },
                 _ => p,
             };
@@ -179,7 +204,7 @@ impl PlayerLayer {
                         self.body_partial += 1;
                     }
                     // Plan 69, 7g3 f: the dye context of this player (vanilla's head rule reads player.head and cHead).
-                    let dye_ctx = DyeCtx { head: p.head, c_head: p.c_head, direction: f32::from(e.direction), time: snap.world.global_time_wrapped_hourly, camera: cam, images };
+                    let dye_ctx = DyeCtx { head: p.head, c_head: p.c_head, direction: f32::from(e.direction), time: world.global_time_wrapped_hourly, camera: cam, images };
                     for d in &quads {
                         let Some(mut s) = sprite_of(d, sheets) else { continue };
                         if dyes {
@@ -199,6 +224,47 @@ impl PlayerLayer {
                 Err(_) => self.body_none += 1,
             }
         }
+    }
+
+    /// The body of one dummy row, drawn with the dummy's origin at the screen origin (the caller adds the box position). The
+    /// quads are the body's own (no dyes, no shader passes); the window's UI batch replays them (`PreviewQuad`). Empty while the
+    /// body's sheets are not loaded (the first frame of a window).
+    pub fn draw_preview(&mut self, world: &WorldSnap, row: (EntitySnap, PlayerSnap), light: Option<&trs_world::light::LightView>, hair: &HairWorld, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) -> Vec<PreviewQuad> {
+        let mut out = Vec::new();
+        // The dummy's own position is the camera: its quads land at the origin.
+        let cam = [row.0.x, row.0.y];
+        self.draw_rows(world, &[row], cam, &mut out, None, light, hair);
+        out.iter()
+            .filter_map(|s| {
+                let tex_size = size_of(s.texture)?;
+                Some(PreviewQuad {
+                    texture: s.texture,
+                    tex_size: [tex_size.0, tex_size.1],
+                    src: s.src,
+                    dst: [s.dst[0] - cam[0], s.dst[1] - cam[1], s.dst[2], s.dst[3]],
+                    color: s.color,
+                    rot: s.rot,
+                    origin: s.origin,
+                    flip_x: s.flip_x,
+                    flip_y: s.flip_y,
+                })
+            })
+            .collect()
+    }
+
+    /// Asks for the body sheets of `names` (loaded by `prepare_body` on the next frame), for a window's own head draws.
+    pub fn request_sheets<'a>(&self, names: impl IntoIterator<Item = &'a str>) {
+        let mut asked = self.body_asked.borrow_mut();
+        for n in names {
+            if !self.body_sheets.contains_key(n) {
+                asked.insert(n.to_string());
+            }
+        }
+    }
+
+    /// The loaded body sheet `name`: its texture and size (`None` until `prepare_body` has loaded it).
+    pub fn sheet(&self, name: &str) -> Option<(TextureId, (i32, i32))> {
+        self.body_sheets.get(name).copied()
     }
 
     /// The registry, for a mod to insert its layers (`insert_before` / `insert_after`).
@@ -238,7 +304,7 @@ pub struct HairWorld {
 
 /// The ported hair colour of a player whose hair dye is a wired legacy dye (`trs_present::hair_dye::wired_colour`), `None`
 /// for no dye or any other dye. The team and the coins are the stand-ins of the module (single-player `netMode` 0, zero coins).
-fn hair_dye_colour(e: &EntitySnap, p: &PlayerSnap, snap: &Snapshot, hair: &HairWorld, light: Option<&dyn Fn(i32, i32) -> [f32; 3]>) -> Option<trs_present::player_colour::Rgba> {
+fn hair_dye_colour(e: &EntitySnap, p: &PlayerSnap, world: &WorldSnap, hair: &HairWorld, light: Option<&dyn Fn(i32, i32) -> [f32; 3]>) -> Option<trs_present::player_colour::Rgba> {
     use trs_present::hair_dye::{lit_colour, HairInputs};
     let item = trs_present::dye_table::hair_dye(u16::try_from(p.hair_dye).ok()?)?.item;
     let inp = HairInputs {
@@ -251,11 +317,11 @@ fn hair_dye_colour(e: &EntitySnap, p: &PlayerSnap, snap: &Snapshot, hair: &HairW
         world_surface: hair.world_surface,
         rock_layer: hair.rock_layer,
         max_tiles_y: hair.max_tiles_y,
-        time: snap.world.time,
-        day_time: snap.world.day_time != 0,
+        time: world.time,
+        day_time: world.day_time != 0,
         net_mode: 0,
         team: 0,
-        mouse_text_color: i32::from(snap.world.mouse_text_color),
+        mouse_text_color: i32::from(world.mouse_text_color),
         disco: hair.disco,
         coins: 0,
         velocity: [e.velocity_x, e.velocity_y],
@@ -367,4 +433,53 @@ fn sprite_of(d: &DrawData, sheets: &BTreeMap<String, (TextureId, (i32, i32))>) -
         params: [0.0; 8],
         dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point,
     })
+}
+
+/// The snapshot's local player row (slot 0, as the windows read `snap.players`), `None` when there is none.
+pub fn local_row(snap: &Snapshot) -> Option<(EntitySnap, PlayerSnap)> {
+    let e = snap.entities.iter().copied().find(|e| e.kind == snapshot::SNAP_PLAYER && e.index == 0)?;
+    let p = snapshot::player_of(&snap.players, 0).copied()?;
+    Some((e, p))
+}
+
+/// Replays a figure's quads in a window's UI batch at `pos` (the box position): each quad's source rectangle, a scale from its
+/// drawn size over its source size, the flips as the UI batch's bits, and the tint (straight RGBA, 0..255). Quads with an empty
+/// source are skipped (the sprite's own rule).
+pub fn draw_quads(batch: &mut trs_render::ui::UiBatch, quads: &[PreviewQuad], pos: [f32; 2]) -> Result<(), trs_render::ui::UiError> {
+    use trs_render::ui::{FLIP_HORIZONTALLY, FLIP_VERTICALLY};
+    for q in quads {
+        let (sw, sh) = (q.src[2], q.src[3]);
+        if sw <= 0.0 || sh <= 0.0 {
+            continue;
+        }
+        let src = [q.src[0] as i32, q.src[1] as i32, sw as i32, sh as i32];
+        let fx = if q.flip_x { FLIP_HORIZONTALLY } else { 0 } | if q.flip_y { FLIP_VERTICALLY } else { 0 };
+        let tint = q.color.map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
+        batch.draw_at(q.texture, q.tex_size, Some(src), [q.dst[0] + pos[0], q.dst[1] + pos[1]], tint, q.rot, q.origin, [q.dst[2] / sw, q.dst[3] / sh], fx, 0.0)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod local_row_tests {
+    use super::*;
+
+    /// The local row is slot 0's entity with its side-table row (the windows' own rule, `snap.players` by `index == 0`).
+    #[test]
+    fn the_local_row_is_slot_zero_with_its_side_row() {
+        let mut snap = Snapshot::default();
+        snap.entities.push(EntitySnap { kind: snapshot::SNAP_PLAYER, index: 0, ..EntitySnap::default() });
+        snap.players.push(PlayerSnap { index: 0, hair: 7, ..PlayerSnap::default() });
+        let (e, p) = local_row(&snap).expect("slot 0 has a row");
+        assert_eq!((e.index, p.hair), (0, 7));
+    }
+
+    /// No row without a player entity, and no row without its side-table row (the body is then not drawn: `body_none`).
+    #[test]
+    fn no_row_without_the_entity_or_the_side_row() {
+        let mut snap = Snapshot::default();
+        assert!(local_row(&snap).is_none(), "no entity");
+        snap.entities.push(EntitySnap { kind: snapshot::SNAP_PLAYER, index: 0, ..EntitySnap::default() });
+        assert!(local_row(&snap).is_none(), "entity without a side row");
+    }
 }

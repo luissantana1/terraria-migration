@@ -52,6 +52,7 @@ pub fn draw_frame(
     player: DresserPlayer,
     screen: HairScreen,
     labels: &HairLabels,
+    preview: &mut dyn FnMut(&trs_ui::dresser_window::DresserDummy) -> Vec<crate::players::PreviewQuad>,
 ) -> Result<Option<PlayerLocalCommand>, HairError> {
     let Some(feed) = feed else {
         client.was_open = false;
@@ -97,7 +98,12 @@ pub fn draw_frame(
         cancel: &labels.cancel,
         block_mouse: false,
     };
-    let mut body = |_: &mut UiBatch, _: &Assets, _: &trs_ui::dresser_window::DresserDummy, _: [f32; 2]| Ok(());
+    // The dummy's body (vanilla `PlayerRenderer.DrawPlayer(dresserInterfaceDummy)` at the box): the player body's quads, replayed here.
+    let mut body = |b: &mut UiBatch, _: &Assets, d: &trs_ui::dresser_window::DresserDummy, pos: [f32; 2]| -> Result<(), HairError> {
+        let quads = preview(d);
+        crate::players::draw_quads(b, &quads, pos)?;
+        Ok(())
+    };
     let mut out = DresserOut::default();
     let voice = trs_ui::creation_voice::voice_color(feed.voice_variant);
     draw_dresser_layer(batch, assets, fonts, &input, &mut client.state, &mut client.picker, voice, &mut body, &mut out)?;

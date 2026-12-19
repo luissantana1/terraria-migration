@@ -255,6 +255,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // host tick their time was last stepped at.
     let mut achievement_popups = trs_ui::in_game_popups::InGameNotifications::new();
     let mut achievement_tick_applied: Option<u64> = None;
+    // Plan 72, 10a.7 follow-up item 3e: the client's own random stream for the fire dust (vanilla's Main.rand on the client).
+    let mut flash_rng = terraria_rs::unified_random::UnifiedRandom::new(20261219);
     // Plan 72, 10a.7 item B (hair window): the window's client state and its labels (loaded with the localization).
     let mut hair_client = trs_client::hair_window_layer::HairClient::default();
     let mut hair_labels: Option<trs_client::hair_window_layer::HairLabels> = None;
@@ -704,6 +706,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 for rec in &feed.records {
                     if let trs_client::host_link::HostPopupRecord::Achievement { name, title, icon_index } = rec {
                         achievement_popups.add_achievement(name, title, *icon_index);
+                        // `PlayTrackedSound(SoundID.AchievementComplete)` (vanilla plays it unless one is already playing).
+                        if let Some(a) = audio.as_mut() {
+                            a.queue_fx([trs_client::sound_effects::FxSound::Tracked { name: "achievement_complete", pos: None }]);
+                        }
                     }
                 }
             }
@@ -717,6 +723,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             let origin = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * hud_screen.zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * hud_screen.zoom)];
             let bottom_world = world.as_ref().map(|v| f64::from(v.world.height as i32) * 16.0).unwrap_or(0.0);
             let pf = trs_client::item_popup_feed::frame_values(hud_screen.zoom, bottom_world, origin, hud_screen.height as f32, local_grav_dir == -1.0, hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), &visual_values);
+            // `TextureAssets.Extra[98]`: the glow's texture, its size is the origin and the stretch (plan 72, 10a.7 follow-up item 3e).
+            let glow = content.texture("Images/Extra_98", &renderer).and_then(|id| renderer.texture_size(id).map(|s| (id, [s.0, s.1])));
+            let pf = trs_ui::item_popup::PopupFrame { glow_size: glow.map_or([1.0, 1.0], |(_, s)| [s[0] as f32, s[1] as f32]), ..pf };
             let measure = |s: &str| trs_ui::popup_text::measure_mouse_text(&fonts, s);
             let tick_now = sim.as_ref().and_then(|s| s.popup_tick());
             if tick_now.is_some() && tick_now != popup_tick_applied {
@@ -725,9 +734,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     trs_client::item_popup_feed::apply_feed(&mut item_popups, feed, &pf, &measure);
                 }
                 item_popups.update_item_text(&pf, &measure);
+            // `EmitFancyFlashDust` (the tick's requests): the fire dust on the effects' dust pool, when the view has its light.
+            for f in item_popups.take_flash() {
+                if let (Some(v), Some(fx)) = (world.as_ref(), effects.as_mut()) {
+                    if let Some(mut sink) = fx.body_dust(v, (dw, dh)) {
+                        trs_client::popup_flash::emit(&mut sink, &mut flash_rng, &f);
+                    }
+                }
+            }
             }
             let draws = item_popups.draw(&pf, &measure);
-            if let Err(e) = trs_client::item_popup_feed::draw_popups(&mut ui_batch, &fonts, &draws) {
+            if let Err(e) = trs_client::item_popup_feed::draw_popups(&mut ui_batch, &fonts, &draws, glow) {
                 eprintln!("[client] popup text: {e:?}");
             }
         }
@@ -897,6 +914,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 "Vanilla: Hair Window" => {
                     // Plan 72, 10a.7 item B: layer 21 from the host's hair feed (kind 0x89), the snapshot's local player, and the
                     // window's events as the hair records (kinds 16 and 17).
+                    // The head sheets of skin 0 for the cells' figures (vanilla Main.cs 45046-45050); requested each frame, loaded by the body.
+                    let heads: trs_client::hair_window_layer::HeadSheets = match players.as_ref() {
+                        Some(pl) => {
+                            pl.request_sheets((0..3).filter_map(|k| trs_present::player_body::player_sheet_name(0, k)));
+                            [0, 1, 2].map(|k| trs_present::player_body::player_sheet_name(0, k).and_then(|n| pl.sheet(n)))
+                        }
+                        None => [None, None, None],
+                    };
                     if let (true, Some(fonts), Some(snap), Some(labels)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now, hair_labels.as_ref()) {
                         if let Some(me) = snap.players.iter().find(|p| p.index == 0) {
                             let player = trs_client::hair_window_layer::HairPlayer { hair: me.hair, hair_color: me.hair_color, skin: me.skin_color, eye: me.eye_color };
@@ -914,7 +939,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let bank_coins = sim.as_ref().and_then(|s| s.side()).map_or([0i64; 4], |d| d.bank_coins);
                             let guide_craft = sim.as_ref().and_then(|s| s.dresser()).is_some_and(|d| d.in_guide_craft_menu);
                             let facts = trs_client::hair_window_layer::hair_facts(snap, bank_coins, guide_craft);
-                            match trs_client::hair_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut hair_client, sim.as_ref().and_then(|s| s.hair()), player, screen, labels, &facts) {
+                            match trs_client::hair_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut hair_client, sim.as_ref().and_then(|s| s.hair()), player, screen, labels, &facts, &heads) {
                                 Ok(recs) => {
                                     for r in recs {
                                         inv_route.queue.push(r);
@@ -952,7 +977,27 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 disco: visual_host.disco.map(i32::from),
                                 g_fade: visual_host.g_fade,
                             };
-                            match trs_client::dresser_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut dresser_client, sim.as_ref().and_then(|s| s.dresser()), player, screen, labels) {
+                            // The dummy's body quads (plan 72, 10a.7 follow-up item 3c): the local row with the dresser's appearance.
+                            let mut dresser_preview = |d: &trs_ui::dresser_window::DresserDummy| -> Vec<trs_client::players::PreviewQuad> {
+                                let (Some(pl), Some(v), Some(row)) = (players.as_mut(), world.as_ref(), trs_client::players::local_row(snap)) else {
+                                    return Vec::new();
+                                };
+                                let (e, mut p) = row;
+                                p.skin_variant = d.skin_variant;
+                                // The body reads `male` from the draw flags; the voice and its pitch are sound only (not drawn).
+                                p.draw_flags = (p.draw_flags & !terraria_rs::sim::snapshot::PLAYER_SNAP_DRAW_MALE) | if d.male { terraria_rs::sim::snapshot::PLAYER_SNAP_DRAW_MALE } else { 0 };
+                                p.hair = d.hair;
+                                p.hair_color = d.hair_color;
+                                p.eye_color = d.eye_color;
+                                p.skin_color = d.skin_color;
+                                p.shirt_color = d.shirt_color;
+                                p.under_shirt_color = d.under_shirt_color;
+                                p.pants_color = d.pants_color;
+                                p.shoe_color = d.shoe_color;
+                                let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
+                                pl.draw_preview(&snap.world, (e, p), v.env.light.as_ref(), &hair, &|id| renderer.texture_size(id))
+                            };
+                            match trs_client::dresser_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut dresser_client, sim.as_ref().and_then(|s| s.dresser()), player, screen, labels, &mut dresser_preview) {
                                 Ok(Some(rec)) => inv_route.queue.push(rec),
                                 Ok(None) => {}
                                 Err(e) => eprintln!("[client] dresser window: {e:?}"),

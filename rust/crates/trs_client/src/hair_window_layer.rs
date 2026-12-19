@@ -14,6 +14,7 @@ use trs_render::ui::{UiBatch, UiError};
 use trs_ui::draw::Assets;
 use trs_ui::hair_window::{open_hair_window, HairEvent, HairGate, HairMouse, HairOut, HairState, ScrollIn, WindowCloseIn};
 use trs_ui::hair_window_buy::BuyIn;
+use trs_ui::hair_window::HairError;
 use trs_ui::hair_window_grid::GridIn;
 use trs_ui::hair_window_picker::PickerIn;
 use trs_ui::npc_chat_layers::{draw_hair_layer, HairLayerIn};
@@ -137,6 +138,21 @@ pub struct HairScreen {
 
 /// Draws the window for one frame and returns the hair records of its events (kinds 16 and 17), in event order.
 /// Nothing is drawn while the host's window is closed (`feed` None or its flag clear).
+/// The three head sheets of skin variant 0 (`Players[0, 0..2]`, `player_sheet_name`): the figure of each hair cell (vanilla
+/// Main.cs 45046-45050). `None` for a sheet not loaded yet (the cell's head is then skipped).
+pub type HeadSheets = [Option<(trs_render::TextureId, (i32, i32))>; 3];
+
+/// One hair cell's head: `Players[0, 0]` tinted with the skin, `Players[0, 1]` white, `Players[0, 2]` tinted with the eyes; each
+/// the hair's width by 56 pixels at the cell's position (`spriteBatch.Draw` with the default origin, scale 1).
+fn draw_cell_head(batch: &mut UiBatch, cell: &trs_ui::hair_window_grid::CellBody, heads: &HeadSheets) -> Result<(), HairError> {
+    let tints = [cell.skin, [255, 255, 255, 255], cell.eye];
+    for (k, head) in heads.iter().enumerate() {
+        let Some((tex, (w, h))) = *head else { continue };
+        batch.draw_at(tex, [w as u32, h as u32], Some([0, 0, cell.hair_width, 56]), cell.pos, tints[k], 0.0, [0.0, 0.0], [1.0, 1.0], 0, 0.0)?;
+    }
+    Ok(())
+}
+
 pub fn draw_frame(
     batch: &mut UiBatch,
     assets: &Assets,
@@ -147,6 +163,7 @@ pub fn draw_frame(
     screen: HairScreen,
     labels: &HairLabels,
     facts: &HairFacts,
+    heads: &HeadSheets,
 ) -> Result<Vec<PlayerLocalCommand>, UiError> {
     let open = feed.is_some_and(|f| f.hair_window);
     let Some(feed) = feed else {
@@ -200,7 +217,7 @@ pub fn draw_frame(
         picker: PickerIn { mouse, hair_color: player.hair_color, block_mouse: false },
         grid: GridIn { mouse, hair: player.hair, available: &feed.unlocks, skin: player.skin, eye: player.eye, hair_offset: &no_offset },
     };
-    let mut body = |_: &mut UiBatch, _: &Assets, _: &trs_ui::hair_window_grid::CellBody| Ok(());
+    let mut body = |b: &mut UiBatch, _: &Assets, cell: &trs_ui::hair_window_grid::CellBody| draw_cell_head(b, cell, heads);
     let mut sender = client.sender.take().unwrap_or_else(|| HairSender::new(player.hair, player.hair_color));
     let drawn = draw_hair_layer(batch, assets, fonts, &input, &mut client.state, &mut client.picker, &mut body, &mut out);
     let _ = drawn;

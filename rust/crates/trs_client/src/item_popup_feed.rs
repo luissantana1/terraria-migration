@@ -5,7 +5,7 @@
 
 use trs_render::ui::{UiBatch, UiError};
 use trs_ui::item_popup::{Context, EffectStyle, ItemArgs, ItemPopupDraw, ItemPopupManager, PopupFrame};
-use trs_ui::textdraw::{draw_string, FontId, TextFonts};
+use trs_ui::textdraw::{draw_string, draw_string_per_char, FontId, TextFonts};
 
 use crate::host_link::{HostPopupFeed, HostPopupRecord};
 
@@ -77,11 +77,23 @@ pub fn apply_feed(mgr: &mut ItemPopupManager, feed: &HostPopupFeed, f: &PopupFra
 
 /// Puts the `DrawString` calls of the popups on the batch, in call order (the five passes of each popup). The per-character
 /// offsets and colours of the effect styles are not drawn yet (the whole string is); the glow sprites are not drawn (owed).
-pub fn draw_popups(batch: &mut UiBatch, fonts: &TextFonts, draws: &[ItemPopupDraw]) -> Result<(), UiError> {
+///
+/// The glow sprites (`TextureAssets.Extra[98]`, `glow`: the texture and its size, `None` until it is loaded) are drawn before each
+/// popup's text, as vanilla's `DrawItemTextPopups` makes them. A text with per-character arrays is drawn character by character.
+pub fn draw_popups(batch: &mut UiBatch, fonts: &TextFonts, draws: &[ItemPopupDraw], glow: Option<(trs_render::TextureId, [u32; 2])>) -> Result<(), UiError> {
     for d in draws {
+        if let Some((tex, size)) = glow {
+            for g in &d.sprites {
+                batch.draw_at(tex, size, None, g.position, g.color, g.rotation, g.origin, g.scale, 0, 0.0)?;
+            }
+        }
         for t in &d.texts {
             let units: Vec<u16> = t.text.encode_utf16().collect();
-            draw_string(batch, fonts, FontId::MouseText, &units, t.position, t.color, t.origin, [t.scale, t.scale])?;
+            if t.char_offsets.is_empty() && t.char_colors.is_empty() {
+                draw_string(batch, fonts, FontId::MouseText, &units, t.position, t.color, t.origin, [t.scale, t.scale])?;
+            } else {
+                draw_string_per_char(batch, fonts, FontId::MouseText, &units, t.position, t.color, &t.char_colors, &t.char_offsets, t.origin, [t.scale, t.scale])?;
+            }
         }
     }
     Ok(())
