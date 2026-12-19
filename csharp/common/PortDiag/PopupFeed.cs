@@ -17,6 +17,9 @@ namespace Terraria.PortDiag;
 //   Advanced: text (u16 units, at most TextUnits, then the UTF-16 units), velocity x, y f32, colour r, g, b, a u8 x4,
 //             duration i32.
 //   Npc:      context i32 (PopupTextContext), npcNetID i32, stay5 u8, name (u16 units + UTF-16 units; Lang.GetNPCNameValue).
+//   Achievement (type 4, plan 72, 10a.7 follow-up item 1): position 0, 0 (unused); the achievement's name (text, Achievement.Name,
+//             the key), its title (text, Achievement.FriendlyName.Value), then its icon index i32 (Main.Achievements.GetIconIndex). Recorded by the achievement
+//             event on the linked scope only (LinkedLocal.AchievementsOn); the client shows the card (vanilla AchievementUnlockedPopup).
 //   Item:     context i32, stack i32, noStack u8, longText u8, item type i32, rare i32, expert u8, width i32, height i32,
 //             hasName u8, name (u16 + units; Item.Name), affix name (u16 + units; AffixName() with the stack not included),
 //             colour r, g, b, a u8 x4 (Item.GetPopupRarityColor of the effect's rarity), effect style u8 (PopupEffectStyle),
@@ -28,7 +31,7 @@ internal static class PopupFeed
 	internal const byte PopupKind = 0x86;
 	internal const int ChunkMax = 64;
 	internal const int TextUnits = 256;
-	internal const byte TypeAdvanced = 1, TypeNpc = 2, TypeItem = 3;
+	internal const byte TypeAdvanced = 1, TypeNpc = 2, TypeItem = 3, TypeAchievement = 4;
 
 	private static readonly object Gate = new object();
 	private static readonly List<byte[]> Records = new List<byte[]>();
@@ -80,6 +83,18 @@ internal static class PopupFeed
 		w.Byte(colour.R); w.Byte(colour.G); w.Byte(colour.B); w.Byte(colour.A);
 		w.Byte((byte)effect.Style);
 		w.Int(effect.Intensity);
+		Add(w.Bytes());
+	}
+
+	// Achievement completed (the handler of `AchievementManager.OnAchievementCompleted` on the linked host). Vanilla's
+	// `AchievementUnlockedPopup` reads the same two facts: the title (`FriendlyName.Value`) and the icon index (`GetIconIndex`).
+	public static void NewAchievement(Terraria.Achievements.Achievement achievement)
+	{
+		var w = new Writer(TypeAchievement);
+		w.Float(0f); w.Float(0f);
+		w.Text(achievement.Name);
+		w.Text(achievement.FriendlyName.Value);
+		w.Int(Main.Achievements.GetIconIndex(achievement.Name));
 		Add(w.Bytes());
 	}
 

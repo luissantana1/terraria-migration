@@ -142,6 +142,18 @@ impl InGameNotifications {
         }
     }
 
+    /// The client's side of `AddCompleted` for a host event (plan 72, 10a.7 follow-up item 1): the name, the title and the icon index
+    /// the host sent. The client is never a dedicated server, so the entry is always added (vanilla's `netMode != 2` gate).
+    pub fn add_achievement(&mut self, name: &str, friendly_name: &str, icon_index: i32) {
+        self.list.push(Notification::Achievement(AchievementPopup {
+            name: name.to_string(),
+            friendly_name: friendly_name.to_string(),
+            icon_index,
+            time_left: ACHIEVEMENT_TIME,
+            should_be_removed: false,
+        }));
+    }
+
     /// `Clear()` (WorldGen's new world).
     pub fn clear(&mut self) {
         self.list.clear();

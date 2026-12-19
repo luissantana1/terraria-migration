@@ -251,6 +251,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.7 item 2 (popups): the static PopupText slots, replayed once per host tick and drawn every frame.
     let mut item_popups = trs_ui::item_popup::ItemPopupManager::default();
     let mut popup_tick_applied: Option<u64> = None;
+    // Plan 72, 10a.7 follow-up item 1 (decision 1): the achievement complete cards (vanilla's notification tracker) and the
+    // host tick their time was last stepped at.
+    let mut achievement_popups = trs_ui::in_game_popups::InGameNotifications::new();
+    let mut achievement_tick_applied: Option<u64> = None;
     // Plan 72, 10a.7 item B (hair window): the window's client state and its labels (loaded with the localization).
     let mut hair_client = trs_client::hair_window_layer::HairClient::default();
     let mut hair_labels: Option<trs_client::hair_window_layer::HairLabels> = None;
@@ -296,6 +300,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Death Text");
     layers.mark_wired("Vanilla: Sign Tile Bubble");
     layers.mark_wired("Vanilla: Hair Window");
+    layers.mark_wired("Vanilla: Achievement Complete Popups");
     layers.mark_wired("Vanilla: Dresser Window");
     'main: loop {
         events.clear();
@@ -689,6 +694,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             v.env.anim.mouse_text_color = hud.mouse_text.color;
         }
         let visual_values = trs_client::item_popup_feed::VisualValues { disco: visual_host.disco, master_color: visual_host.master_color, global_time_hourly: global_time };
+        // Plan 72, 10a.7 follow-up item 1: the host's achievement completions (popup records of type 4) join the cards once per host
+        // tick, and the cards' time steps on the same tick (vanilla's tracker Update runs once per update).
+        let ach_tick = sim.as_ref().and_then(|s| s.popup_tick());
+        if ach_tick.is_some() && ach_tick != achievement_tick_applied {
+            achievement_tick_applied = ach_tick;
+            achievement_popups.update();
+            if let Some(feed) = sim.as_ref().and_then(|s| s.popups()) {
+                for rec in &feed.records {
+                    if let trs_client::host_link::HostPopupRecord::Achievement { name, title, icon_index } = rec {
+                        achievement_popups.add_achievement(name, title, *icon_index);
+                    }
+                }
+            }
+        }
         // Plan 72, 10a.7 item 2 (popups): the host's PopupText.NewText calls of the tick are replayed once per host tick (then
         // UpdateItemText), and DrawItemTextPopups runs every frame. Vanilla calls it in DoDraw (pristine Main.cs 63776), after the
         // world and the combat text and right before `DrawInterface` (63806), where the layers and the cursor are drawn. This is the
@@ -938,6 +957,28 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 Ok(None) => {}
                                 Err(e) => eprintln!("[client] dresser window: {e:?}"),
                             }
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Achievement Complete Popups" => {
+                    // Plan 72, 10a.7 follow-up item 1: layer 16 (vanilla `DrawInterface_13_AchievementCompletePopups`). The outs of the
+                    // click (the open of the achievements page, the mouse interface and the consumed release) are not applied yet (owed).
+                    if let (true, Some(fonts)) = (ui_bridge.ready(), ui_bridge.fonts()) {
+                        let input = trs_ui::in_game_popups::PopupIn {
+                            mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32],
+                            mouse_left: hud_screen.mouse_left,
+                            mouse_left_release: hud_screen.mouse_left_release,
+                            ignore_mouse_interface: false,
+                            game_menu: false,
+                            menu_mode_zero: false,
+                            pulse: hud.mouse_text.color,
+                            glyph_time: global_time,
+                            screen: [hud_screen.width, hud_screen.height],
+                            using_gamepad: false,
+                        };
+                        if let Err(e) = achievement_popups.draw_in_game(&mut ui_batch, ui_bridge.assets(), &fonts, &input) {
+                            eprintln!("[client] achievement popups: {e:?}");
                         }
                     }
                     true

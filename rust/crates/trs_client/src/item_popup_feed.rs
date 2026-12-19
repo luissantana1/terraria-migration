@@ -44,6 +44,8 @@ pub fn apply_feed(mgr: &mut ItemPopupManager, feed: &HostPopupFeed, f: &PopupFra
     let mut applied = 0;
     for rec in &feed.records {
         match rec {
+            // Achievements are not item texts: the client's achievement card takes them (main.rs).
+            HostPopupRecord::Achievement { .. } => {}
             HostPopupRecord::Advanced { position, text, velocity, color, duration } => {
                 mgr.new_text_advanced(text, *velocity, *color, *duration, *position, f, measure);
             }

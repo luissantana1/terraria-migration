@@ -48,7 +48,7 @@ pub fn vanilla_wiring() -> Vec<(&'static str, Wiring)> {
         ("Vanilla: Capture Manager Check", Stub("10a.11 (input)")),
         ("Vanilla: Ingame Options", Ported("ingame_options")),
         ("Vanilla: Fancy UI", Stub("10a.5 (HUD)")),
-        ("Vanilla: Achievement Complete Popups", Stub("10a.9 (achievements)")),
+        ("Vanilla: Achievement Complete Popups", Ported("in_game_popups")),
         ("Vanilla: Entity Health Bars", Stub("10a.5 (health bars)")),
         ("Vanilla: Invasion Progress Bars", Ported("invasion_bar")),
         ("Vanilla: Map / Minimap", Ported("minimap")),

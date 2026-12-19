@@ -829,6 +829,9 @@ pub enum HostPopupRecord {
     Advanced { position: [f32; 2], text: String, velocity: [f32; 2], color: [u8; 4], duration: i32 },
     /// `NewText(context, npcNetID, position, stay5TimesLonger)`; `name` is `NPC.TypeName`.
     Npc { position: [f32; 2], context: i32, npc_net_id: i32, stay5: bool, name: String },
+    /// Plan 72, 10a.7 follow-up item 1: an achievement completed on the linked scope (`Achievement.Name`, the key; `FriendlyName.Value`,
+    /// the title; `GetIconIndex`). The client's popup card (`InGameNotifications`) takes these.
+    Achievement { name: String, title: String, icon_index: i32 },
     /// `NewText(context, Item, position, stack, noStack, longText)`; the item's fields as the host read them.
     Item {
         position: [f32; 2],
@@ -971,6 +974,12 @@ pub fn decode_popup_feed(b: &[u8]) -> Result<HostPopupFeed, String> {
                     effect_style,
                     effect_intensity,
                 }
+            }
+            4 => {
+                let name = r.text()?;
+                let title = r.text()?;
+                let icon_index = r.i32()?;
+                HostPopupRecord::Achievement { name, title, icon_index }
             }
             other => return Err(format!("popup record type {other} is not known")),
         };
@@ -2490,6 +2499,22 @@ mod boss_feed_tests {
             }
             other => panic!("item expected, got {other:?}"),
         }
+    }
+
+    /// An achievement record (type 4) as `PopupFeed.NewAchievement` writes it: position 0, 0, the name, the title, the icon index.
+    #[test]
+    fn an_achievement_record_carries_the_name_title_and_icon() {
+        let mut rec = vec![4u8];
+        pf_f(&mut rec, 0.0);
+        pf_f(&mut rec, 0.0);
+        for s in ["TIMBER", "Timber!"] {
+            let u: Vec<u16> = s.encode_utf16().collect();
+            rec.extend_from_slice(&(u.len() as u16).to_le_bytes());
+            for c in u { rec.extend_from_slice(&c.to_le_bytes()); }
+        }
+        rec.extend_from_slice(&9i32.to_le_bytes());
+        let got = decode_popup_feed(&pf_feed(1, 0, &rec)).unwrap();
+        assert_eq!(got.records, vec![HostPopupRecord::Achievement { name: "TIMBER".into(), title: "Timber!".into(), icon_index: 9 }]);
     }
 
     #[test]
