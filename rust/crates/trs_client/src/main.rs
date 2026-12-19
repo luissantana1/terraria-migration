@@ -255,6 +255,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut creative = trs_client::creative_client::CreativeClient::default();
     let (mut creative_bit_prev, mut creative_toggle_pending) = (false, false);
     let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
+    // Plan 72, 10a.9f: the in-game options window and the settings button (`IngameOptions`), the achievements page it opens
+    // (`IngameFancyUI.OpenAchievements`), and the fullscreen toggle the window asks for (applied after the layer chain).
+    let mut options = trs_client::options_client::OptionsClient::default();
+    let mut achievements = trs_client::achievements_client::AchievementsClient::default();
+    let mut options_fullscreen = false;
     // Plan 72, 10a.5 (asset bridge): the production UI assets, fonts and the sprite remap. Off unless `TRS_UI_BRIDGE=1`, which runs
     // the bridge each frame with nothing drawn into it (the report line at exit shows what loaded).
     let ui_bridge_on = env_flag("TRS_UI_BRIDGE", false);
@@ -327,6 +332,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Map / Minimap");
     // Plan 72, 10a.9b: the Fancy UI layer runs the bestiary state only (the bars, mouse over and cursor of `IngameFancyUI.Draw` are owed).
     layers.mark_wired("Vanilla: Fancy UI");
+    // Plan 72, 10a.9f: the options window (layer 11, it stops the chain while open) and the settings button (layer 28).
+    layers.mark_wired("Vanilla: Ingame Options");
+    layers.mark_wired("Vanilla: Settings Button");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -357,8 +365,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         a.set_focus(matches!(*e, Event::FocusGained));
                     }
                 }
-                // Escape (USB HID usage 0x29) quits until step 9 brings vanilla's bindings.
-                Event::Key { scancode: 41, pressed: true, .. } => break 'main,
+                // Escape (USB HID 41) is vanilla's Inventory key on the keyboard: its release opens or closes the in-game options
+                // window (`TryOpeningInGameOptionsBasedOnInput`, Player.cs 17389). Not while the title menu runs. The chat, sign and
+                // chest gates of vanilla are owed (10a.9f). The window's close button is `Event::Quit`.
+                Event::Key { scancode: 41, pressed: false, .. } if !(menu_on && menu.running()) => {
+                    let _ = options.toggle_from_key();
+                }
                 // Arrow keys (USB HID 79-82: right, left, down, up) pan the world view.
                 Event::Key { scancode: sc @ 79..=82, pressed, .. } => held[(sc - 79) as usize] = pressed,
                 // `=` (46) and `-` (45) zoom while held, 0.02 per frame (`Main.UpdateViewZoomKeys`).
@@ -859,6 +871,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             bestiary.feed_text(&b_typed, &b_keys);
         }
+        // Plan 72, 10a.9f: the English `Lang.menu` and `Lang.inter` tables of the options window, read once the loader has them.
+        if !options.has_tables() {
+            if let Some(loc) = loader.as_ref().and_then(|l| l.localization.as_ref()) {
+                options.set_tables(loc.lang.legacy.get("menu").cloned().unwrap_or_default(), loc.lang.legacy.get("inter").cloned().unwrap_or_default());
+            }
+        }
+        let window_full = platform.mode() == trs_platform::WindowMode::Fullscreen;
+        let dead_now = snap_now.and_then(|s| s.players.iter().find(|p| p.index == 0)).map_or(false, |p| p.dead != 0);
         let ui_frame = layers.draw_interface(
             &mut |layer: &trs_ui::layers::Layer| match layer.name.as_str() {
                 "Vanilla: Resource Bars" => {
@@ -897,6 +917,72 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 }
                             }
                             Err(e) => eprintln!("[client] minimap: {e:?}"),
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Ingame Options" => {
+                    // Plan 72, 10a.9f: `DrawInterface_11_IngameOptionsMenu`. While the window is open it draws, and the layer returns
+                    // false (the chain stops, as vanilla). Its hooks: the settings button (at the tail of `Draw`), the cursor after the
+                    // window (the Cursor layer is later and does not run), the achievements page and the fullscreen toggle (outcomes).
+                    let open = options.window_open();
+                    if open {
+                        if let (true, Some(fonts)) = (ui_bridge.ready(), ui_bridge.fonts()) {
+                            let lookup = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
+                            let frame = trs_client::options_client::OptionsFrame {
+                                screen: [hud_screen.width, hud_screen.height],
+                                mouse: hud_screen.mouse,
+                                mouse_left: hud_screen.mouse_left,
+                                mouse_left_release: hud_screen.mouse_left_release,
+                                dead: dead_now,
+                                window: [hud_screen.width, hud_screen.height],
+                                full_screen: window_full,
+                                lookup: &lookup,
+                                fonts: &fonts,
+                                assets: ui_bridge.assets(),
+                            };
+                            match options.draw_window(&mut ui_batch, &frame) {
+                                Ok(w) => {
+                                    if w.cursor {
+                                        if let Some(snap) = snap_now {
+                                            if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
+                                                eprintln!("[client] cursor: {e:?}");
+                                            }
+                                        }
+                                    }
+                                    if w.outcome.open_achievements {
+                                        let texts = trs_client::achievements_client::texts(&lookup);
+                                        achievements.open_in_game([hud_screen.width, hud_screen.height], hud_screen.ui_scale, ui_bridge.assets(), texts, Vec::new());
+                                    }
+                                    if w.outcome.toggle_fullscreen {
+                                        options_fullscreen = true;
+                                    }
+                                }
+                                Err(e) => eprintln!("[client] ingame options: {e:?}"),
+                            }
+                        }
+                    }
+                    !open
+                }
+                "Vanilla: Settings Button" => {
+                    // Plan 72, 10a.9f: `DrawInterface_29_SettingsButton` with the window closed (the button shows for a dead player;
+                    // the inventory gate is a known blocker). A click opens the window.
+                    if let (true, Some(fonts)) = (ui_bridge.ready(), ui_bridge.fonts()) {
+                        let lookup = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
+                        let frame = trs_client::options_client::OptionsFrame {
+                            screen: [hud_screen.width, hud_screen.height],
+                            mouse: hud_screen.mouse,
+                            mouse_left: hud_screen.mouse_left,
+                            mouse_left_release: hud_screen.mouse_left_release,
+                            dead: dead_now,
+                            window: [hud_screen.width, hud_screen.height],
+                            full_screen: window_full,
+                            lookup: &lookup,
+                            fonts: &fonts,
+                            assets: ui_bridge.assets(),
+                        };
+                        if let Err(e) = options.draw_settings_button(&mut ui_batch, &frame) {
+                            eprintln!("[client] settings button: {e:?}");
                         }
                     }
                     true
@@ -1337,6 +1423,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             eprintln!("[client] bestiary: {e:?}");
                         }
                     }
+                    // Plan 72, 10a.9f: the achievements page opened from the options window (`IngameFancyUI.OpenAchievements`): its
+                    // update (the back button closes it) and its draw. The achievement list is not fed yet (the page is empty).
+                    if let (true, true) = (ui_bridge.ready(), achievements.is_open()) {
+                        if let Some(fonts) = ui_bridge.fonts() {
+                            let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
+                            let _ = achievements.update(mouse, hud_screen.mouse_left);
+                            let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
+                            if let Err(e) = achievements.draw(&mut ui_batch, &fonts, mouse, hud_screen.mouse_left, pulse) {
+                                eprintln!("[client] achievements: {e:?}");
+                            }
+                        }
+                    }
                     true
                 }
                 "Vanilla: Hotbar" => {
@@ -1372,6 +1470,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let creative_fx = creative.take_fx();
         if let Some(a) = audio.as_mut() {
             a.queue_fx(creative_fx);
+        }
+        // Plan 72, 10a.9f: the options window's sounds (open 10, close 11, the button's 12) and the achievements page's.
+        let options_fx = options.take_fx();
+        let achievements_fx = achievements.take_fx();
+        if let Some(a) = audio.as_mut() {
+            a.queue_fx(options_fx);
+            a.queue_fx(achievements_fx);
+        }
+        // Plan 72, 10a.9f: `Main.ToggleFullScreen()` from the window (windowed and fullscreen; the borderless mode is not used).
+        if std::mem::take(&mut options_fullscreen) {
+            let next = if platform.mode() == trs_platform::WindowMode::Fullscreen { trs_platform::WindowMode::Windowed } else { trs_platform::WindowMode::Fullscreen };
+            if let Err(e) = platform.set_mode(next) {
+                eprintln!("[client] fullscreen: {e:?}");
+            }
         }
         if bestiary.text_input_wanted() != bestiary_text_on {
             bestiary_text_on = !bestiary_text_on;

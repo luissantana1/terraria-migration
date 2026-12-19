@@ -45,6 +45,7 @@ pub mod loading;
 pub mod native_world;
 pub mod npc_ported_draw;
 pub mod npcs;
+pub mod options_client;
 pub mod png;
 pub mod slot_host;
 pub mod sound_effects;

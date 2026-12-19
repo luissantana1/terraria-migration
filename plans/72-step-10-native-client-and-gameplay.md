@@ -662,7 +662,7 @@ Built compile-only, 2026-12-18 (Haiku build agent). Layer driver in `trs_ui`, th
 | Wired, partial, 10a.9b, 10a.9c and 10a.9d | Fancy UI (layer 12; the bestiary state (`bestiary_client`), the emote menu state (`emote_client`, 10a.9c) and the achievements page (`achievements_client`, 10a.9d: no in-game caller yet); the bars, mouse over and cursor of `IngameFancyUI.Draw` are not run) |
 | Stub, 10a.6 | Inventory, Mouse Item / NPC Head |
 | Stub, 10a.7 (superseded by `## 10a.7 status`: Player Chat, NPC / Sign Dialog and Death Text wired; Sign Tile Bubble, Hair Window, Dresser Window, Achievement Complete Popups and the boss bars still stub or unfed) | Sign Tile Bubble, Hair Window, Dresser Window |
-| Stub, 10a.9 | Settings Button (10a.9f). Achievement Complete Popups (layer 16) is WIRED since the 10a.7 follow-up (`mark_wired`); its card click (`OpenAchievementsAndGoto`) is owed to 10a.9d's in-game caller |
+| WIRED, 10a.9f (`## 10a.9f status`): Settings Button (layer 28, `options_client::draw_settings_button`, partial: the button shows only for a dead player while the inventory gate is blocked) and Ingame Options (layer 11, `options_client::draw_window`, partial: the controls screen, the cycles and some hooks are not run). Achievement Complete Popups (layer 16) is WIRED since the 10a.7 follow-up (`mark_wired`); its card click (`OpenAchievementsAndGoto`) is owed (the window's achievements button opens the page, 10a.9f) |
 | Stub, 10a.9c (decided: NOT routed here; see `## 10a.9c status`) | Emote Bubbles (the NPC bubbles are drawn by the world pass, `fx.bubbles` in `main.rs`; routing the layer too would draw them twice; the player bubbles have no feed) |
 | Stub, 10a.2 | Interface Logic 2 (logic only, no draw port) |
 | Stub, 10a.11 | Interface Logic 1, Gamepad Lock On, Hide UI Toggle, Capture Manager Check, Control Hints, Diagnose Net, Debug Stuff |
@@ -3750,3 +3750,100 @@ sheet (the per-class `GetIconImage` cells); (6) the option-click strip reorder (
 4. Whether the creative page's toggle should work without `TRS_INPUT=1` (a plain keyboard edge in the default client). The default
    client has no trigger path today; the harness path is the only one.
 5. Confirm the click-guard fix (the finding above) as the fix to keep for every select screen; no further action proposed.
+
+## 10a.9f status (ingame options and controls, Haiku build agent, 2026-12-19)
+
+Code: `rust/crates/trs_client/src/options_client.rs` (new: the window, the settings button, the events, `apply_option`, 12 tests),
+`main.rs` (the Escape release, the two layer arms, the achievements page in the Fancy UI arm, the fullscreen toggle, the sounds),
+`lib.rs`. No `trs_ui`, `trs_input` or `trs_render` change (the draws, the button and the layout were already in `trs_ui`:
+`ingame_options*.rs`, `inworld::settings_button`). No snapshot bump (v60 stays), no input bit, no command kind, no CALL op, no frame
+kind, no C# or rewriter change, no `server/` or `host/` edit, no config or save file written.
+
+Commit: see the local log (`10a.9:` prefix). `cargo check --release -p trs_client --offline` clean (warnings in `terraria_rs` and
+older files only). Tests: `options_client` 12 passed; `trs_client` lib full 431 passed (was 419: +13 new, -1 dropped). `trs_ui`
+and `trs_input` not run (no change there). Not run: the live client, any recorder, any oracle, any server.
+
+**Verdict: PARTIAL. The settings button and the options window open, close, draw their records and route their events (sounds,
+the settings values in client memory, the achievements page, the fullscreen toggle). The controls screen and rebinding are NOT
+routed (stopped: see Missing 1). The window draws and its clicks run through the same draw; the cursor is drawn under it; the minimap and the bars under it are not drawn.**
+
+**Piece table**
+
+| Piece (vanilla) | State | Where |
+|---|---|---|
+| Settings button, `DrawInterface_29_SettingsButton` (Main.cs 46519), `DrawSettingButton` (46536), `RefreshSettingsButtonStatus` (46486) | WIRED in layer 28 ("Vanilla: Settings Button", Main.cs 45784). Position and the push rule are `trs_ui` (`settings_button_position`). Click opens the window (`IngameOptions.Open`), or closes it when the window is open. Sound 12 on the hover's entry. The draw shows only when `playerInventory`, `ingameOptionsWindow` or `dead` (inventory: blocked, see Missing 2) | `options_client.rs` `draw_settings_button`, `run_settings_button`; `main.rs` arm "Vanilla: Settings Button" |
+| Options window, `DrawInterface_11_IngameOptionsMenu` (Main.cs 47162) and `IngameOptions.Draw` (IngameOptions.cs 113-1467) | WIRED in layer 11 ("Vanilla: Ingame Options"): while open, the layer draws the records and returns false (the chain stops, as vanilla) | `options_client.rs` `draw_window`; `main.rs` arm "Vanilla: Ingame Options" |
+| Open and close, `IngameOptions.Open` (66-92) and `Close` (99-111; nothing while `setKey != -1`) | WIRED. Sounds 10 (open), 11 (close unless quiet); `SaveSettings` named (Missing 4) | `options_client.rs` `open`, `close`, `toggle_from_key` |
+| The Escape route, `Player.TryOpeningInGameOptionsBasedOnInput` (Player.cs 17389-17411): the Inventory key's release opens the window, or closes it when open | WIRED on Escape (USB HID 41): its release toggles the window. Escape no longer quits the client (see Decision 1). The chat, sign, chest and `blockInput` gates of vanilla (Player.cs 17185 and 6732, the calls) are NOT checked (owed: no chat-open read in the frame loop) | `main.rs` event loop (release edge, not while the title menu runs) |
+| Hooks of the panel: `MapOrMinimap` (16), `SetZoomUi`, `RestartBatchUiMatrix`, `InteractItemIcon` (40), `SettingsButton` (1458), `ClearMouseText`, `GuiBarsDraw`, `DrawMouseOver` (1461-1462), `RestartBatchForCursor`, `DrawCursor` | `SettingsButton` RUN (the button, inside the window's draw); `DrawCursor` RUN (the client draws the cursor after the window: `hud::draw_cursor_layer`); the zoom and batch hooks are no-ops (one batch here); `MapOrMinimap`, `InteractItemIcon`, `GuiBarsDraw`, `DrawMouseOver` NOT RUN (named in `unapplied`); `ClearMouseText` is a no-op (the mouse text is not drawn in this client) | `options_client.rs` `draw_window` |
+| Settings writes, `SetOption(MenuOption)` (`IngameOptions.cs` rows and the menu's shared settings) | WIRED for the fields `MenuSettings` has: `apply_option` (tested for the volumes, the quick trash pair, the wave quality, the UI scale). NOT applied (named, no field yet): hide password, the cursor colours, the smart cursor flags, the background scroll and the cave parallax | `options_client.rs` `apply_option` |
+| `IngameFancyUI.OpenAchievements` from the window (IngameOptions.cs 294) | WIRED: the window closes quietly (`CloseAll(quiet: true)`, no sound 11), `AchievementsClient::open_in_game` with an EMPTY list (the feed is not built, 10a.9d), and the page is now drawn and updated in the Fancy UI arm (its open path had no caller before). The page's back closes it | `options_client.rs` `apply`; `main.rs` (Fancy UI arm) |
+| `Main.ToggleFullScreen()` (IngameOptions.cs 907; Main.cs 67757) | WIRED to the platform's `Windowed` and `Fullscreen` (`set_mode`, applied after the layer chain). The borderless mode is not used. Display modes and `SetResolution` are NOT wired (Missing 5) | `main.rs` (after the chain) |
+| Controls screen, `IngameFancyUI.OpenKeybinds` (IngameOptions.cs 271) and rebinding through trs_input | NOT WIRED (stopped, Missing 1). The screen's state and items exist (`trs_ui` `controls_screen*`, `controls_items`) | named in `unapplied` |
+| Cycles: minimap frame, resource set (819), NPC portrait, door opening, hover control (685), frame skip (977), light mode (986), lock-on (IngameOptions.cs category rows) | NOT WIRED: the cycle lists are not built as client settings (owed) | named in `unapplied` |
+| Save and quit (`Main.menuMode = 10; WorldGen.SaveAndQuit()`), invite (not in 1.0, decision 130) | NOT WIRED: host-owned (Missing 3) and out of 1.0 | named in `unapplied` |
+| Cursor colour page (sliders, legacy bars, `SetMenuMode` 25 and 252) | NOT WIRED: the slider values are the window's `ColorSliders::default()` each frame (not kept), so a slider drag does nothing | named in `unapplied` |
+| Mouse over and mouse text of the window (`IngameOptions.MouseOver` 1468, called from the Mouse Over layer, Main.cs 43784) | NOT WIRED (the mouse over layer does not run while the window stops the chain) | owed |
+| Gamepad link points and glyphs (`UILinkPointNavigator`, decision 127) | NOT PORTED | owed |
+
+**Layouts (`trs_ui`, not checked against vanilla pixels).** The window is 670 by 480 (`ingame_options::WIDTH`, `HEIGHT`). The settings
+button: x = screen width - 110, y = screen height - 20 when alive (`settings_button_position`); dead, x + 40; with the window open the
+push rule does not apply. Test `the_button_position_is_vanilla_for_a_1280_by_720_screen`: 1280 by 720 gives (1170, 700); dead (1210, 700).
+The text is `Lang.inter[62]` ("Settings", `options_client::SETTINGS_INTER_INDEX`), the size matcher is the literal "Settings".
+
+**Client-kept values (not host state).** `OptionsClient`: `window_open` (`Main.ingameOptionsWindow`), `state` (the statics of
+`IngameOptions`: the scales, hovers, the lock, the category), `settings` (`MenuSettings`, default at start; the title's own settings
+are not shared, and nothing is loaded from `config.json`), `button` (`mouseExit`, `exitScale`), `pushed_to_side`, the English
+`Lang.menu` and `Lang.inter` tables (read once), the sound queue. Constants of the recordings: our favourite colour (255, 231, 69,
+Main.cs 886), the colour bar 178 by 16 and the colour slider 11 by 25 (from the `ingame_options` recordings). Culture is English.
+
+**Owed recorder compares (listed, not run).** (1) The window at 1920 by 1080 against vanilla's `IngameOptions.Draw` records (the
+`ui-record` recorder has no options scene); (2) the settings button position at 1280 by 720 and 1920 by 1080, alive and dead, against
+`RefreshSettingsButtonStatus`; (3) the sounds 10, 11 and 12 on open, close and hover against the audio trace; (4) the achievements
+page opened from the window (list empty, so only the frame compares); (5) the cursor under the window against the Cursor layer's draw.
+
+**Vanilla-difference rows (for VALIDATION_RULES.md, not added here).**
+1. Escape opens and closes the options window (vanilla). It no longer quits the client; the window's close button and the OS close quit.
+2. The settings button shows only for a dead player, or while the window is open (the inventory gate is a known blocker; vanilla
+   shows it with the inventory open).
+3. While the window is open the minimap, the interact item icon, the GUI bars and the mouse over are not drawn (the hooks not run).
+4. The settings start at the defaults: `config.json` is not read and nothing is written (10a.12). The title's settings and the in-game
+   settings are two copies.
+5. The achievements page opened from the window is empty (the list feed is not built).
+6. The Keybinds button does nothing (the controls screen is not routed).
+7. The save-and-quit, invite, resolution, cycle and cursor-colour buttons do nothing (named).
+8. The window's cursor is drawn by the client after the window (vanilla's `DrawCursor` at the tail of `Draw`), so its layer order differs.
+9. Culture is English for the window's rules (vanilla follows the active language).
+10. Gamepad link points and glyphs are not ported (decision 127).
+
+**Decisions needed (the user).**
+1. Escape: vanilla's Escape opens the options window, and this change makes Escape do that (it used to quit the client). Approve, or name another quit key
+   (recommended: keep Escape as vanilla and keep quit on the window close).
+2. The controls screen (Missing 1): the default client builds no trs_input profile (only `TRS_INPUT=1` does). Approve a part 2 that
+   builds the profile in the client, routes `OpenKeybinds` to the controls page with `controls_glue::apply_controls_outs`, and feeds the key
+   capture the way the harness does. That is a sub-step of its own, not a wire change.
+3. Save and quit (Missing 3): the button asks the host to save and quit. No host request exists, and a new command kind needs the user's go.
+   Options: (a) a new request bit (not added), (b) the menu's quit path (10a.12), (c) leave it named.
+4. Config persistence (`SaveSettings`, 10a.12): the settings values live in memory only until 10a.12. Confirm 10a.12 is the writer.
+5. The cursor colour and smart cursor fields and the background scroll and cave parallax: add them to `MenuSettings` (client-side, a `trs_ui`
+   change, no wire change). Approve to add the fields so `apply_option` can write them.
+6. Display modes and `SetResolution` (platform side): approve the platform calls (`trs_platform`), or leave them named.
+
+**Missing (named exactly; none added here).**
+1. The controls screen and rebinding: no trs_input profile in the default client; the harness owns it under `TRS_INPUT=1` only.
+   Its input (`controls_glue`, `rebinding`) needs the profile, the state and the key feed together. STOPPED for the user's decision 2.
+2. The inventory gate (`player_inventory` hard-coded false in `main.rs`): the settings button and the inventory's own settings button
+   show only for a dead player. Applies here (known blocker, not fixed).
+3. Save and quit and invite (above, Decision 3).
+4. `SaveSettings` writes: 10a.12.
+5. Display modes and resolution: platform API (Decision 6).
+6. The chat, sign, chest and `blockInput` gates of the Escape route (Player.cs 17185, 6732): the frame loop does not read them; the window can open over an open chat.
+7. The extra accessory slots and `Main.mH` of the button's layout (`SettingsInput` takes 0): the snapshot does not carry the dye and armour slots (known: the inventory layer's blocker).
+8. The `Images/Extra_48` UI asset: absent from the UI bridge (known blocker). The window and the button draw from the UI assets the bridge loads; the emote sheet blocker is the same.
+
+**Checks for the known blockers.** Inventory gate: applies (the button's `player_inventory` is false; the settings button is visible only when dead or the window is open).
+`Images/Extra_48`: applies to the emote menu (already noted by 10a.9c); the options window does not use it (the draws are `Images/Inventory_Back13`
+and the `trs_ui` sprites already loaded).
+
+**Stops.** No snapshot bump, no input bit, no command kind, no frame kind: none needed for the wired parts. Missing 1 and 3 need the user's go
+(Decisions 2 and 3). Not done: any config or save write, any `server/` or `host/` edit, any `trs_render` change.
