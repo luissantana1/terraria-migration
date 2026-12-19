@@ -102,6 +102,11 @@ impl UserInterface {
         }
     }
 
+    /// Whether the clicks are off now (the 200 ms guard after a state change, counted down by `elapsed_ms` in [`update`](Self::update)).
+    pub fn clicks_disabled(&self) -> bool {
+        self.click_disabled_ms > 0.0
+    }
+
     /// `GetMousePosition` (the mouse part; the gamepad part is not ported).
     fn get_mouse_position(&mut self, input: &FrameInput) {
         self.mouse_position = input.mouse;

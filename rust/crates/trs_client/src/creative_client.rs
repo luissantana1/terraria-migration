@@ -1,0 +1,481 @@
+//! Plan 72, 10a.9e: the creative powers page on the native client (`GameContent/Creative/CreativeUI.cs` 45-60, 95-110, 183-200 for
+//! `Enabled`, `CloseMenu` and `ToggleMenu`; `UICreativePowersMenu.cs` for the page; `Player.cs` 5083-5095 for `ToggleCreativeMenu`;
+//! `CreativePowerManager.cs` 90-104 for the power registration order).
+//!
+//! What this module does: the page's open state (`Main.CreativeMenu.Enabled`, client-kept here: the host does not send it), the
+//! toggle (`ToggleMenu`: the flip, sound 12, and the close of the page), the gate that clears `Enabled` for a non-creative player
+//! (`CreativeUI.Update`), the page itself (`trs_ui::creative_powers_menu`, owned by a `UserInterface` so the mouse goes through the
+//! same dispatch as the other pages), the clicks of the power and category buttons, and the page's draw of its strips, buttons and
+//! icons. A power click becomes the kind 21 `SET_POWER` record through `senders::set_power_from_out` (the host runs the power's
+//! own checks, `CALL 630`-style, and declines in multiplayer until step 13).
+//!
+//! What it does NOT do (named; see plan 72 "10a.9e status"):
+//! * The power state (which toggles are on, the slider values, the unlocks and the permissions) is host state: the managed
+//!   `CreativePowerManager` keeps it, and no snapshot block or typed frame carries it. The page is built from [`unfed_powers`], the
+//!   start values of a new world, and the toggle buttons keep the client-kept selection (`toggles`) after a click. A host with a
+//!   different state shows the wrong selection until the feed exists.
+//! * The sliders are not drawn and not dragged (the slider port is not in trs_ui; the kind 21 slider commit has no producer).
+//! * The infinite items window (`creative_infinite`) and the sacrifice page are not built: the research progress and the item
+//!   records are not on the client, and the sacrifice slot's stack is not in `SacrificeRequest` (see plan 70 8g decision (a)).
+//! * The category tooltips are returned as keys (`MouseText`), not drawn; the power buttons' own tooltips are not in
+//!   `CreativePowers.cs` ported here.
+//! * The gamepad link points (step 9) and `GamepadMoveToSearchButtonHack`.
+//! * The strips' and buttons' 9-slice panels are drawn as flat fills with the record's colour (the panel textures are owed).
+//! * The `Enabled` flag is the client's own; the host's `CreativeMenu.Enabled` (sent as the `window_open` bit of kind 21) is not read.
+//!
+//! The page's clock: the `UserInterface` click guard (200 ms after a state change) counts down with `elapsed_ms`, so this module
+//! advances one game tick (1000 / 60 ms) per update, as `achievements_client` does.
+
+use std::collections::HashMap;
+
+use terraria_rs::player::power_cmd::PowerWord;
+use trs_render::ui::{UiBatch, UiError};
+use trs_ui::creative_powers_helper::{PowerButtonKind, PowerValue, UnlockState, ICON_SHEET};
+use trs_ui::creative_powers_menu::{
+    self as cpm, Click, CreativeMenuNodes, CreativeMenuOut, MenuInput, MenuState, PowerButtonInput, PowersInput, SubcategoryInput, Tree,
+};
+use trs_ui::draw::Assets;
+use trs_ui::input::MouseKind;
+use trs_ui::style::Rect;
+use trs_ui::tree::{ElementTree, NodeId};
+use trs_ui::user_interface::{FrameInput, UserInterface};
+
+use crate::audio_adapt::ui_sound;
+use crate::senders::set_power_from_out;
+use crate::sound_effects::FxSound;
+use terraria_rs::player::PlayerLocalCommand;
+
+/// `SoundEngine.PlaySound(12)`: `ToggleMenu`'s sound (Player and CreativeUI).
+pub const SOUND_TOGGLE: i32 = 12;
+/// The toggle powers (`ASharedTogglePower` and `APerPlayerTogglePower`): 0, 5, 9, 10, 11, 13 (plan 70 8g table).
+const TOGGLE_IDS: [u16; 6] = [POWER_FREEZE_TIME, POWER_GODMODE, POWER_FREEZE_RAIN, POWER_FREEZE_WIND, POWER_FAR_PLACEMENT, POWER_STOP_BIOME_SPREAD];
+/// One game tick in milliseconds.
+const TICK_MS: f64 = 1000.0 / 60.0;
+
+/// The power ids (the registration order of `CreativePowerManager.Initialize`, `CreativePowerManager.cs` 90-104; plan 70 8g table).
+pub const POWER_FREEZE_TIME: u16 = 0;
+pub const POWER_START_DAY: u16 = 1;
+pub const POWER_START_NOON: u16 = 2;
+pub const POWER_START_NIGHT: u16 = 3;
+pub const POWER_START_MIDNIGHT: u16 = 4;
+pub const POWER_GODMODE: u16 = 5;
+pub const POWER_WIND_STRENGTH: u16 = 6;
+pub const POWER_RAIN_STRENGTH: u16 = 7;
+pub const POWER_TIME_RATE: u16 = 8;
+pub const POWER_FREEZE_RAIN: u16 = 9;
+pub const POWER_FREEZE_WIND: u16 = 10;
+pub const POWER_FAR_PLACEMENT: u16 = 11;
+pub const POWER_DIFFICULTY: u16 = 12;
+pub const POWER_STOP_BIOME_SPREAD: u16 = 13;
+pub const POWER_SPAWN_RATE: u16 = 14;
+
+/// The icon cells of `CreativePowersHelper.CreativePowerIconLocations` (`CreativePowersHelper.cs` 16-60, by name).
+const ICON_DIFFICULTY: [i32; 2] = [4, 0];
+const ICON_GODMODE: [i32; 2] = [6, 0];
+const ICON_BLOCK_RANGE: [i32; 2] = [7, 0];
+const ICON_STOP_BIOME: [i32; 2] = [8, 0];
+const ICON_SPAWN_RATE: [i32; 2] = [9, 0];
+const ICON_FREEZE_TIME: [i32; 2] = [10, 0];
+const ICON_DAWN: [i32; 2] = [11, 0];
+const ICON_NOON: [i32; 2] = [12, 0];
+const ICON_DUSK: [i32; 2] = [13, 0];
+const ICON_MIDNIGHT: [i32; 2] = [14, 0];
+const ICON_WIND: [i32; 2] = [15, 0];
+const ICON_WIND_FREEZE: [i32; 2] = [16, 0];
+const ICON_RAIN: [i32; 2] = [17, 0];
+const ICON_RAIN_FREEZE: [i32; 2] = [18, 0];
+const ICON_TIME_RATE: [i32; 2] = [19, 0];
+
+/// The start values of a new world's powers, as the page is built without host state (see the module doc). The toggles are off,
+/// the shared sliders start at 0 (`ASharedSliderPower` has no default of its own here), and the per-player spawn-rate slider starts
+/// at `_sliderDefaultValue` 0.5 (`CreativePowers.cs` 1603). Every power is unlocked and permitted: in single player the host alone
+/// decides (`CreativePowersHelper.IsAvailableForPlayer`, netMode 0), and `GetIsUnlocked()` is true for all of them.
+pub fn unfed_powers() -> PowersInput {
+    let unlock = UnlockState { unlocked: true, permission_ok: true };
+    let toggle = |id: u16, icon: [i32; 2]| PowerButtonInput {
+        power_id: id,
+        kind: PowerButtonKind::Toggle,
+        icon: Some(icon),
+        selected: false,
+        on_click: PowerValue::Flag(true),
+        unlock,
+    };
+    let simple = |id: u16, icon: [i32; 2]| PowerButtonInput {
+        power_id: id,
+        kind: PowerButtonKind::Simple,
+        icon: Some(icon),
+        selected: false,
+        on_click: PowerValue::Flag(true),
+        unlock,
+    };
+    let slider = |id: u16, icon: [i32; 2], value: f32| SubcategoryInput { power_id: id, icon: Some(icon), slider_value: value, unlock };
+    PowersInput {
+        stop_biome_spread: vec![toggle(POWER_STOP_BIOME_SPREAD, ICON_STOP_BIOME)],
+        difficulty: slider(POWER_DIFFICULTY, ICON_DIFFICULTY, 0.0),
+        freeze_time: vec![toggle(POWER_FREEZE_TIME, ICON_FREEZE_TIME)],
+        start_day: vec![simple(POWER_START_DAY, ICON_DAWN)],
+        start_noon: vec![simple(POWER_START_NOON, ICON_NOON)],
+        start_night: vec![simple(POWER_START_NIGHT, ICON_DUSK)],
+        start_midnight: vec![simple(POWER_START_MIDNIGHT, ICON_MIDNIGHT)],
+        modify_time_rate: slider(POWER_TIME_RATE, ICON_TIME_RATE, 0.0),
+        modify_wind: slider(POWER_WIND_STRENGTH, ICON_WIND, 0.0),
+        freeze_wind: vec![toggle(POWER_FREEZE_WIND, ICON_WIND_FREEZE)],
+        modify_rain: slider(POWER_RAIN_STRENGTH, ICON_RAIN, 0.0),
+        freeze_rain: vec![toggle(POWER_FREEZE_RAIN, ICON_RAIN_FREEZE)],
+        godmode: vec![toggle(POWER_GODMODE, ICON_GODMODE)],
+        far_placement: vec![toggle(POWER_FAR_PLACEMENT, ICON_BLOCK_RANGE)],
+        spawn_rate_per_player: slider(POWER_SPAWN_RATE, ICON_SPAWN_RATE, 0.5),
+    }
+}
+
+/// The page's input: [`unfed_powers`], the tooltips elaborated (`ShouldPowersBeElaborated` is a client setting, false by default in
+/// vanilla's `CreativePowerSettings`), and no teammate unlocks (the items feed is owed).
+pub fn menu_input() -> MenuInput {
+    MenuInput { powers: unfed_powers(), elaborated: false, teammate_unlocks: false }
+}
+
+/// The page while it is open: the element tree with its `UserInterface`, the element ids, the menu's client-kept state.
+struct Page {
+    ui: UserInterface,
+    root: NodeId,
+    nodes: CreativeMenuNodes,
+    state: MenuState,
+    input: MenuInput,
+}
+
+/// What one update produced for the caller: the kind 21 records to queue, the mouse-interface flag of the hovered strips, and
+/// the category tooltip keys (not drawn here).
+#[derive(Default)]
+pub struct CreativeOuts {
+    pub records: Vec<PlayerLocalCommand>,
+    pub mouse_interface: bool,
+    pub mouse_text: Vec<String>,
+}
+
+/// The client's creative powers page and its open state.
+#[derive(Default)]
+pub struct CreativeClient {
+    /// `Main.CreativeMenu.Enabled`, kept by the client (the host does not send it; see the module doc).
+    enabled: bool,
+    page: Option<Page>,
+    /// The client-kept selection of the toggle buttons, by power id (the value a click sends is its negation).
+    toggles: HashMap<u16, bool>,
+    /// The tree's current options survive a close, as vanilla's `MenuTree.CurrentOption` does.
+    menu_state: MenuState,
+    fx: Vec<FxSound>,
+    clock_ms: f64,
+}
+
+fn frame(mouse: [f32; 2], left: bool, total_ms: f64, elapsed_ms: f64) -> FrameInput {
+    FrameInput { mouse, left, right: false, scroll: 0, total_ms, elapsed_ms, game_menu: false, ignore_mouse_interface: false }
+}
+
+impl CreativeClient {
+    /// Whether the page is open (`Enabled`).
+    pub fn is_open(&self) -> bool {
+        self.enabled
+    }
+
+    /// The effect sounds queued since the last call, taken.
+    pub fn take_fx(&mut self) -> Vec<FxSound> {
+        std::mem::take(&mut self.fx)
+    }
+
+    /// `ToggleCreativeMenu` (`Player.cs` 5083-5095) for the local player, when the player is creative and alive and the menu is
+    /// not blocked (`CreativeUI.Blocked`: the caller's). The inventory branch of vanilla (open the inventory first when it is shut)
+    /// is the caller's: `Main.playerInventory` is not in the client's state yet (plan 72 10a.9b blocker 1). Returns false when the
+    /// toggle does nothing.
+    pub fn toggle(&mut self, screen: [f32; 2], ui_scale: f32, assets: &Assets, creative_player: bool, dead: bool, blocked: bool) -> bool {
+        if dead || !creative_player || blocked {
+            return false;
+        }
+        self.enabled = !self.enabled;
+        self.fx.push(FxSound::Legacy(ui_sound(SOUND_TOGGLE)));
+        if self.enabled {
+            self.open_page(screen, ui_scale, assets);
+        } else {
+            self.page = None;
+        }
+        true
+    }
+
+    /// `CreativeUI.Update`: `Enabled` is cleared for a player who is not creative (the page closes; no sound, as vanilla).
+    pub fn gate(&mut self, creative_player: bool) {
+        if !creative_player && self.enabled {
+            self.enabled = false;
+            self.page = None;
+        }
+    }
+
+    /// `CloseMenu` (the caller's: a dialog, a death, a chat): the page closes with no sound.
+    pub fn close(&mut self) {
+        if self.enabled {
+            self.enabled = false;
+            self.page = None;
+        }
+    }
+
+    fn open_page(&mut self, screen: [f32; 2], ui_scale: f32, assets: &Assets) {
+        let mut input = menu_input();
+        for list in [&mut input.powers.freeze_time, &mut input.powers.stop_biome_spread, &mut input.powers.freeze_wind, &mut input.powers.freeze_rain, &mut input.powers.godmode, &mut input.powers.far_placement] {
+            for p in list.iter_mut() {
+                p.selected = self.toggles.get(&p.power_id).copied().unwrap_or(false);
+            }
+        }
+        let mut tree = ElementTree::new(screen, ui_scale);
+        let root = tree.new_state("CreativePowersState");
+        {
+            let e = tree.get_mut(root);
+            e.width = trs_ui::style::StyleDimension::from_pixels(screen[0]);
+            e.height = trs_ui::style::StyleDimension::from_pixels(screen[1]);
+        }
+        let (nodes, _outs) = cpm::open(&mut tree, assets, root, &input, &self.menu_state);
+        tree.recalculate(root);
+        // The elements that take the mouse: the buttons (click and hover) and the strips (hover, `_hovered`). Vanilla's `event != null`
+        // checks are these listens bits.
+        let hover = MouseKind::MouseOver.bit() | MouseKind::MouseOut.bit();
+        for b in &nodes.buttons {
+            tree.get_mut(b.node).listens |= MouseKind::LeftClick.bit() | hover;
+        }
+        for s in [nodes.main_strip, nodes.time_strip, nodes.weather_strip, nodes.personal_strip] {
+            tree.get_mut(s.strip).listens |= hover;
+        }
+        let mut ui = UserInterface::new(tree);
+        ui.set_state(Some(root), &frame([0.0, 0.0], false, self.clock_ms, 0.0));
+        self.page = Some(Page { ui, root, nodes, state: self.menu_state, input });
+    }
+
+    /// The page's update for this frame: the clock, the hovers and clicks of the tree, and the out events. Each power click becomes
+    /// a kind 21 record (`set_power_from_out`); the option clicks re-order the strips (`refresh_order`). `word` gives the facts of
+    /// the record (the window is open, the permission, the journey mode).
+    pub fn update(&mut self, mouse: [f32; 2], left: bool, journey: bool) -> CreativeOuts {
+        self.clock_ms += TICK_MS;
+        let mut out = CreativeOuts::default();
+        let Some(p) = self.page.as_mut() else { return out };
+        let word = PowerWord { window_open: self.enabled, click: false, permitted: true, journey };
+        p.ui.events.clear();
+        p.ui.update(&frame(mouse, left, self.clock_ms, TICK_MS));
+        let events = std::mem::take(&mut p.ui.events);
+        let mut reorder = false;
+        for ev in &events {
+            // The mouse lands on the deepest element (a button's icon child is the hit), so the events are mapped to the
+            // button or strip above it.
+            let node = ev.listening;
+            let strips = [p.nodes.main_strip.strip, p.nodes.time_strip.strip, p.nodes.weather_strip.strip, p.nodes.personal_strip.strip];
+            let over_strip = strips.iter().any(|s| within(&p.ui.tree, node, *s));
+            match ev.kind {
+                MouseKind::LeftClick => {
+                    let Some(index) = p.nodes.buttons.iter().position(|b| within(&p.ui.tree, node, b.node)) else { continue };
+                    if let Click::Power { power_id, .. } = p.nodes.buttons[index].click.clone() {
+                        // A toggle sends the negation of its selection; a simple button always sends 1 (`UsePower()`).
+                        let value = if TOGGLE_IDS.contains(&power_id) {
+                            let on = !self.toggles.get(&power_id).copied().unwrap_or(false);
+                            self.toggles.insert(power_id, on);
+                            p.nodes.buttons[index].button.set_current(on as i32);
+                            PowerValue::Flag(on)
+                        } else {
+                            PowerValue::Flag(true)
+                        };
+                        let out_ev = CreativeMenuOut::SetPower { power_id, value };
+                        if let Some(rec) = set_power_from_out(&out_ev, word) {
+                            out.records.push(rec);
+                        }
+                    } else {
+                        let r = cpm::click_button(&mut p.nodes, &mut p.state, index);
+                        reorder |= r.refresh;
+                    }
+                }
+                MouseKind::MouseOver if over_strip => cpm::strip_mouse_over(&mut p.state),
+                MouseKind::MouseOut if over_strip => cpm::strip_mouse_out(&mut p.state),
+                _ => {}
+            }
+        }
+        if reorder {
+            cpm::refresh_order(&mut p.ui.tree, &p.nodes, &p.state);
+        }
+        // The per-frame update: unlock colours, the tooltips of the hovered categories, the strips' mouse interface.
+        for o in cpm::update(&p.ui.tree, &mut p.nodes, &p.state, p.input.elaborated) {
+            match o {
+                CreativeMenuOut::MouseInterface => out.mouse_interface = true,
+                CreativeMenuOut::MouseText { keys } => out.mouse_text.extend(keys),
+                CreativeMenuOut::Sound(id) => self.fx.push(FxSound::Legacy(ui_sound(id as i32))),
+                // The items and research windows are not built (named in the module doc): the outs are dropped here.
+                _ => {}
+            }
+        }
+        self.menu_state = p.state;
+        out
+    }
+
+    /// The page's draw: the strips, the buttons' panels (flat fills) and icons, from the draw records of `creative_powers_menu::draw`.
+    pub fn draw(&mut self, batch: &mut UiBatch, assets: &Assets) -> Result<(), UiError> {
+        let Some(p) = self.page.as_mut() else { return Ok(()) };
+        let (d, _outs) = cpm::draw(&p.ui.tree, &mut p.nodes, &p.input);
+        let px = assets.get("Images/UI/OnePixel");
+        for s in &d.strips {
+            fill(batch, px, s.rect, s.background)?;
+            outline(batch, px, [s.rect.x, s.rect.y, s.rect.width, s.rect.height], s.border)?;
+        }
+        let sheet = assets.get(ICON_SHEET);
+        for b in &d.buttons {
+            let r = p.ui.tree.dimensions(b.node).to_rectangle();
+            fill(batch, px, r, b.draw.panel.color)?;
+            if let Some(h) = &b.draw.highlight {
+                outline(batch, px, [h.rect.x, h.rect.y, h.rect.width, h.rect.height], h.color)?;
+            }
+            if let Some(h) = &b.draw.hover_border {
+                outline(batch, px, [h.rect.x, h.rect.y, h.rect.width, h.rect.height], h.color)?;
+            }
+            if let (Some(icon), true) = (&b.draw.icon, sheet.size != [0, 0]) {
+                let frame = icon.frame.map(|f| [f.x, f.y, f.width, f.height]);
+                batch.draw_at(sheet.id, sheet.size, frame, icon.pos, icon.color, 0.0, [0.0; 2], [icon.scale, icon.scale], 0, 0.0)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The strips' rectangles and the button count of the open page (tests and the draw's counts).
+    pub fn button_count(&self) -> usize {
+        self.page.as_ref().map_or(0, |p| p.nodes.buttons.len())
+    }
+
+    /// The click target of a power's button (its centre), `None` when the page is closed or the power has no button.
+    pub fn power_centre(&self, power_id: u16) -> Option<[f32; 2]> {
+        let p = self.page.as_ref()?;
+        let b = p.nodes.buttons.iter().find(|b| matches!(b.click, Click::Power { power_id: id, .. } if id == power_id))?;
+        let r = p.ui.tree.dimensions(b.node).to_rectangle();
+        Some([(r.x + r.width / 2) as f32, (r.y + r.height / 2) as f32])
+    }
+
+    /// The client-kept selection of a toggle (`false` when unset).
+    pub fn toggle_selected(&self, power_id: u16) -> bool {
+        self.toggles.get(&power_id).copied().unwrap_or(false)
+    }
+
+    /// The strips' current tree (`Tree::Main` etc.), for the tests of the option clicks.
+    pub fn current_option(&self, tree: Tree) -> i32 {
+        self.menu_state.current(tree)
+    }
+
+    /// The page's root element (tests).
+    pub fn root(&self) -> Option<NodeId> {
+        self.page.as_ref().map(|p| p.root)
+    }
+}
+
+/// Whether `node` is `target` or one of its descendants (the hit of a click is the deepest element under the mouse).
+fn within(tree: &ElementTree, node: NodeId, target: NodeId) -> bool {
+    let mut cur = Some(node);
+    while let Some(c) = cur {
+        if c == target {
+            return true;
+        }
+        cur = tree.get(c).parent;
+    }
+    false
+}
+
+fn rect4(r: Rect) -> [i32; 4] {
+    [r.x, r.y, r.width, r.height]
+}
+
+/// A solid rectangle from the one-pixel texture.
+fn fill(batch: &mut UiBatch, px: trs_ui::draw::Tex, r: Rect, color: [u8; 4]) -> Result<(), UiError> {
+    batch.draw_rect(px.id, px.size, None, rect4(r), color)
+}
+
+/// A 2-pixel outline of `dst` (`[x, y, w, h]`).
+fn outline(batch: &mut UiBatch, px: trs_ui::draw::Tex, dst: [i32; 4], color: [u8; 4]) -> Result<(), UiError> {
+    let [x, y, w, h] = dst;
+    batch.draw_rect(px.id, px.size, None, [x, y, w, 2], color)?;
+    batch.draw_rect(px.id, px.size, None, [x, y + h - 2, w, 2], color)?;
+    batch.draw_rect(px.id, px.size, None, [x, y, 2, h], color)?;
+    batch.draw_rect(px.id, px.size, None, [x + w - 2, y, 2, h], color)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_unfed_powers_have_the_fourteen_ids_in_vanilla_order() {
+        let p = unfed_powers();
+        let mut ids: Vec<u16> = Vec::new();
+        ids.extend(p.stop_biome_spread.iter().map(|b| b.power_id));
+        ids.push(p.difficulty.power_id);
+        ids.extend(p.freeze_time.iter().map(|b| b.power_id));
+        ids.extend(p.start_day.iter().chain(&p.start_noon).chain(&p.start_night).chain(&p.start_midnight).map(|b| b.power_id));
+        ids.push(p.modify_time_rate.power_id);
+        ids.push(p.modify_wind.power_id);
+        ids.extend(p.freeze_wind.iter().map(|b| b.power_id));
+        ids.push(p.modify_rain.power_id);
+        ids.extend(p.freeze_rain.iter().map(|b| b.power_id));
+        ids.extend(p.godmode.iter().map(|b| b.power_id));
+        ids.extend(p.far_placement.iter().map(|b| b.power_id));
+        ids.push(p.spawn_rate_per_player.power_id);
+        ids.sort();
+        assert_eq!(ids, (0..15).collect::<Vec<u16>>(), "every power 0..14 is on the page once");
+    }
+
+    #[test]
+    fn the_spawn_rate_starts_at_one_half_and_the_others_at_zero() {
+        let p = unfed_powers();
+        assert_eq!(p.spawn_rate_per_player.slider_value, 0.5, "CreativePowers.cs 1603");
+        assert_eq!(p.modify_wind.slider_value, 0.0);
+    }
+
+    #[test]
+    fn the_toggle_opens_and_closes_with_sound_12_for_a_creative_living_player() {
+        let assets = crate::achievements_client::tests::assets();
+        let mut c = CreativeClient::default();
+        assert!(!c.toggle([1280.0, 720.0], 1.0, &assets, false, false, false), "a non-creative player does nothing");
+        assert!(!c.is_open());
+        assert!(!c.toggle([1280.0, 720.0], 1.0, &assets, true, true, false), "a dead player does nothing");
+        assert!(c.toggle([1280.0, 720.0], 1.0, &assets, true, false, false));
+        assert!(c.is_open());
+        assert!(c.button_count() > 0, "the page has its buttons");
+        assert!(c.power_centre(POWER_FREEZE_TIME).is_some());
+        assert!(c.toggle([1280.0, 720.0], 1.0, &assets, true, false, false));
+        assert!(!c.is_open());
+        assert_eq!(c.button_count(), 0, "the page is gone");
+        assert_eq!(c.take_fx().len(), 2, "sound 12 on each toggle");
+    }
+
+    #[test]
+    fn a_blocked_menu_does_not_toggle_and_a_non_creative_player_closes_it_quietly() {
+        let assets = crate::achievements_client::tests::assets();
+        let mut c = CreativeClient::default();
+        assert!(!c.toggle([1280.0, 720.0], 1.0, &assets, true, false, true), "CreativeUI.Blocked");
+        c.toggle([1280.0, 720.0], 1.0, &assets, true, false, false);
+        let _ = c.take_fx();
+        c.gate(false);
+        assert!(!c.is_open(), "CreativeUI.Update clears Enabled for a non-creative player");
+        assert!(c.take_fx().is_empty(), "no sound from the gate");
+    }
+
+    #[test]
+    fn a_power_click_sends_kind_21_with_the_negated_toggle_and_the_facts() {
+        use terraria_rs::player::PLAYER_LOCAL_CMD_SET_POWER;
+        let assets = crate::achievements_client::tests::assets();
+        let mut c = CreativeClient::default();
+        c.toggle([1280.0, 720.0], 1.0, &assets, true, false, false);
+        // The stop-biome-spread toggle sits on the main strip, which is attached while the main category is shut.
+        let at = c.power_centre(POWER_STOP_BIOME_SPREAD).unwrap();
+        // The page's click guard is 200 ms after the open (`UserInterface::set_state`): twelve ticks of 16.7 ms pass first.
+        for _ in 0..13 {
+            c.update([0.0, 0.0], false, true);
+        }
+        // A press and a release on the button: the tree's click, then the page's update.
+        let outs = c.update(at, true, true);
+        let outs2 = c.update(at, false, true);
+        let recs: Vec<_> = outs.records.into_iter().chain(outs2.records).collect();
+        assert_eq!(recs.len(), 1, "one click, one record");
+        let (kind, ints) = (recs[0].kind, recs[0].ints);
+        assert_eq!(kind, PLAYER_LOCAL_CMD_SET_POWER, "kind 21");
+        assert_eq!(ints[0], POWER_STOP_BIOME_SPREAD as i32);
+        assert_eq!(ints[1], 1, "the toggle was off, so the click sends 1");
+        assert!(c.toggle_selected(POWER_STOP_BIOME_SPREAD));
+        let w = PowerWord::decode(ints[2]).unwrap();
+        assert!(w.window_open && w.click && w.permitted && w.journey, "the facts of an open page in a journey");
+    }
+}

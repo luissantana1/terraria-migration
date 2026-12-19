@@ -250,6 +250,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut bestiary_text_on = false;
     // Plan 72, 10a.9c: the emote menu (the inventory's emote button opens it, the Fancy UI layer draws it, a pick is kind 20).
     let mut emote = trs_client::emote_client::EmoteClient::default();
+    // Plan 72, 10a.9e: the creative powers page (`Main.CreativeMenu`). The toggle is the edge of the creative bit the input harness
+    // sends (`IN_CREATIVE_MENU`, set by `ToggleCreativeMenu`'s trigger); the edge is taken once per frame, in the frame loop below.
+    let mut creative = trs_client::creative_client::CreativeClient::default();
+    let (mut creative_bit_prev, mut creative_toggle_pending) = (false, false);
     let (mut layer_frames, mut layer_visits) = (0u64, 0u64);
     // Plan 72, 10a.5 (asset bridge): the production UI assets, fonts and the sprite remap. Off unless `TRS_UI_BRIDGE=1`, which runs
     // the bridge each frame with nothing drawn into it (the report line at exit shows what loaded).
@@ -334,6 +338,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 h.event(e);
             }
             h.frame(&platform);
+        }
+        if let Some(h) = &input {
+            let bit = h.last_words().0 & terraria_rs::sim::input::IN_CREATIVE_MENU != 0;
+            creative_toggle_pending |= bit && !creative_bit_prev;
+            creative_bit_prev = bit;
         }
         if let Some(a) = &mut audio {
             let now = Instant::now();
@@ -1294,6 +1303,30 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             }
                         }
                     }
+                    // Plan 72, 10a.9e: the creative powers page (`CreativeMenu.Update` and `Draw`, Main.cs 17696 and 42594). The toggle
+                    // runs first (`ToggleCreativeMenu`, the sound 12); the gates are the snapshot's: the player's difficulty 3 (creative),
+                    // not dead, and `CreativeUI.Blocked`'s talk-to-NPC part. The journey mode is not in the snapshot yet (named in the
+                    // 10a.9e status): the power facts send `journey` false.
+                    if ui_bridge.ready() {
+                        let creative_player = snap_now.and_then(|s| s.ui.players.first()).map_or(false, |p| p.difficulty == 3);
+                        let dead = snap_now.and_then(|s| s.players.iter().find(|p| p.index == 0)).map_or(true, |p| p.dead != 0);
+                        let blocked = snap_now.map_or(false, |s| s.ui.talk_npc != -1);
+                        if std::mem::take(&mut creative_toggle_pending) {
+                            let screen = [hud_screen.width as f32, hud_screen.height as f32];
+                            creative.toggle(screen, hud_screen.ui_scale, ui_bridge.assets(), creative_player, dead, blocked);
+                        }
+                        creative.gate(creative_player);
+                        if creative.is_open() {
+                            let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
+                            let o = creative.update(mouse, hud_screen.mouse_left, false);
+                            for rec in o.records {
+                                inv_route.queue.push(rec);
+                            }
+                            if let Err(e) = creative.draw(&mut ui_batch, ui_bridge.assets()) {
+                                eprintln!("[client] creative powers: {e:?}");
+                            }
+                        }
+                    }
                     // Plan 72, 10a.9b: `DrawInterface_12_IngameFancyUI` for the bestiary state: the screen's update (the mouse, the
                     // clicks, the out events) and then its draw. The bars, the mouse over and the cursor of `IngameFancyUI.Draw` are not run.
                     if let (true, true) = (ui_bridge.ready(), bestiary.is_open()) {
@@ -1334,6 +1367,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let emote_fx = emote.take_fx();
         if let Some(a) = audio.as_mut() {
             a.queue_fx(emote_fx);
+        }
+        // Plan 72, 10a.9e: the creative page's sounds (the toggle's sound 12 and its hovers).
+        let creative_fx = creative.take_fx();
+        if let Some(a) = audio.as_mut() {
+            a.queue_fx(creative_fx);
         }
         if bestiary.text_input_wanted() != bestiary_text_on {
             bestiary_text_on = !bestiary_text_on;

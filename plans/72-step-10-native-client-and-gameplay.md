@@ -3647,3 +3647,106 @@ or a headless click test on the character or world select decides it. The fix is
    or be held back until the feed.
 2. The in-game entry: confirm 10a.9f (the settings window's achievements button) is the caller; the card clicks wait for the feed.
 3. The select-screen click guard (the finding above): confirm it is a bug to fix in the next title sub-step.
+
+## 10a.9e status (creative powers, Haiku build agent, 2026-12-19)
+
+Code: `rust/crates/trs_client/src/creative_client.rs` (new), `main.rs` (the creative page in the "Vanilla: Fancy UI" arm, the toggle
+edge, the sounds), `lib.rs`; the click-guard fix in `menu_client.rs` (`FrameTime`, `MENU_TICK_MS`) and the read accessor
+`UserInterface::clicks_disabled` (`trs_ui/src/user_interface.rs`, no behaviour change). No snapshot bump (v60 stays), no input bit,
+no command kind, no CALL op, no frame kind, no C# or rewriter change, no `trs_render` change, no `server/` or `host/` edit. Kind 21 is
+sent through the existing sender (`senders::set_power_from_out`); kinds 20-22 still decline in multiplayer on the host.
+`cargo check --release -p trs_client --offline` clean (lib and bins; warnings in `terraria_rs` and older files only).
+Tests: `creative_client` 5 passed (the filter `creative` matches these and the older creative colour and sender tests); `trs_client`
+lib full 419 passed (was 413 before 10a.9e: +5 creative_client, +1 select guard); `trs_ui` lib full 1311 passed (no trs_ui logic change).
+Not run: the live client, any recorder, any oracle, any server.
+
+**Verdict: the page opens, closes, draws its strips and buttons, and a power click sends kind 21 with vanilla's values in tests. It is
+PARTIAL: the page shows the unfed power state (no host state), the sliders are not drawn or dragged, and the infinite items and
+sacrifice pages are not built (stopped, named below).**
+
+**Piece table**
+
+| Piece (vanilla) | State | Where |
+|---|---|---|
+| Toggle 311 / `ToggleCreativeMenu` (`Player.cs` 5083-5095): `!dead && difficulty == 3`, the flip, sound 12, the page's close | PARTIAL: `CreativeClient::toggle` has the gates and the flip and sound 12 (tested). The trigger is the edge of `IN_CREATIVE_MENU` from the input harness, so it works only with `TRS_INPUT=1` (the default build has no key path: named) | `creative_client.rs` `toggle`; `main.rs` (edge in the frame loop) |
+| `CreativeUI.Update` (`Enabled = false` for a non-creative player, `CreativeUI.cs` 95-101) | WIRED (tested: quiet close) | `creative_client.rs` `gate` |
+| `CloseMenu` (`CreativeUI.cs` 183-189, the dialogs and death) | WIRED as `close()`, no caller yet (the caller is the dialog and death paths, owed) | `creative_client.rs` `close` |
+| `ToggleMenu` side effects: `NewCraftingUI.Close(quiet, returnToInventory)`, `chest = -1`, the sacrifice slot's item returned on close (`CreativeUI.cs` 198-215) | NOT DONE: no crafting-close and no sacrifice slot on the client (the slot is the sacrifice page's, not built) | owed (10a.9e sacrifice part; the crafting close is the 10a.6 path) |
+| `Blocked` (`CreativeUI.cs` 47-70) | PARTIAL: only `talk_npc != -1` is read from the snapshot; the chest, crafting and tile-entity parts are not in the client's gate | `main.rs` (the `blocked` gate) |
+| The page's element tree (`InitializePage`, four strips, category buttons, sub-category sliders, power buttons) | WIRED: `creative_powers_menu::open` on a `UserInterface` (the mouse goes through the same dispatch as the other pages), listens set on buttons (click, hover) and strips (hover) | `creative_client.rs` `open_page` |
+| Category clicks (`ToggleCategory`, strips reorder through `RefreshElementsOrder`) | WIRED (tested through `click_button` and `refresh_order`; the option click test is owed) | `creative_client.rs` `update` |
+| Power clicks, kind 21 `SET_POWER` (`CreativeMenuOut::SetPower`, `senders::set_power_from_out`) | WIRED: a toggle sends the negation of its client-kept selection; a simple button sends 1; facts `window_open` (client `Enabled`), `click`, `permitted` (true, single player), `journey` (FALSE: see the gap) | `creative_client.rs` `update`; `senders.rs` (existing) |
+| Sliders (`SliderSender`, the drag commit, `ModifyWindDirectionAndStrength` and the others) | NOT WIRED: the sliders are in the draw record but not drawn, and no drag is read (the slider port is not in trs_ui; the kind 21 slider sender has no producer) | owed (10a.9e part 2, needs the slider port) |
+| Infinite items window (`creative_infinite::build`, the pickup and research pages) | NOT BUILT: needs the research progress (`ForEachItemWithResearchProgress`), the item records and the tracker (`Main.LocalPlayerCreativeTracker`), none on the client | STOPPED: see "Missing" |
+| Sacrifice page and kind 22 `SACRIFICE` | NOT WIRED: the request needs the sacrifice slot's stack (`SacrificeRequest` lacks it, plan 70 8g open item 2), and the page needs the research feed | STOPPED: see "Missing" |
+| Category tooltips (`MouseText`) | RETURNED as keys in `CreativeOuts::mouse_text`; not drawn (the tooltip draw is the caller's text path, owed) | `creative_client.rs` |
+| Gamepad link points (decision 127) | NOT PORTED (step 9) | owed |
+| Draw of the strips, buttons, icons (`creative_powers_menu::draw` records) | PARTIAL: strips and button panels are flat fills with the record's colours, highlights and hover borders as outlines, icons from `Images/UI/Creative/Infinite_Powers` (`batch.draw_at`); the 9-slice panel textures are owed | `creative_client.rs` `draw` |
+
+**Layouts (from `trs_ui` `creative_powers_menu`, not yet checked against vanilla pixels).** Container top 270 and bottom inset 20
+(`UICreativePowersMenu`, `CONTAINER_TOP`); strips at left 20 + 60 per depth; buttons 40 by 40 with a 4-pixel gap and a 44-pixel step
+(`creative_powers_helper` `BUTTON_SIZE`, `STRIP_GAP`, `STRIP_STEP`); the infinite window left 80, width 480, bottom inset 88 (not built).
+The page is built on the screen size the caller gives (1280 by 720 in the tests).
+
+**Unfed power state (client-kept values, NOT host state).** `creative_client::unfed_powers()`: every toggle off (0, 5, 9, 10, 11, 13),
+the shared sliders at 0 (6, 7, 8, 12), the spawn-rate slider at 0.5 (14; `CreativePowers.cs` 1603), the four start buttons (1-4) as
+simple buttons, all powers unlocked and permitted (single player: `IsAvailableForPlayer` netMode 0, `GetIsUnlocked()` true). The
+icon cells are the `CreativePowerIconLocations` names (`CreativePowersHelper.cs` 16-60); the per-class `GetIconImage` call sites were
+not all re-read (owed check). The client also keeps `toggles` (the selection after a click) and `menu_state` (the four tree options,
+kept across openings, as vanilla's `MenuTree.CurrentOption`), and `enabled` (`Main.CreativeMenu.Enabled`).
+
+**Missing (named exactly; none added here).**
+1. The power state. Vanilla keeps it in the managed `CreativePowerManager` (`CreativePowers.cs`): per shared toggle (`FreezeTime`, `FreezeRainPower`,
+   `FreezeWindDirectionAndStrength`, `StopBiomeSpreadPower`) its on/off (`SetPowerInfo`); per shared slider (`ModifyWindDirectionAndStrength`,
+   `ModifyRainPower`, `ModifyTimeRate`, `DifficultySliderPower`) its target and cache (`_currentTargetValue`, `_sliderCurrentValueCache`); per
+   player (`GodmodePower`, `FarPlacementRangePower`, `SpawnRateSliderPerPlayerPower`) its value (`IPersistentPerPlayerContent`); and the
+   permission and unlock of each. The snapshot has none of these (only `PLAYER_HELPER_GOD_MODE`, a helper bit with no feed) and no typed
+   frame carries them. What the frame would carry: a per-tick block of 15 power values (the toggles and button flags, the 5 shared sliders and
+   the spawn rate as f32 bits, the unlock and permission bits), i.e. a snapshot block (a version bump, the user's OK) or a typed down-frame
+   (a new frame kind, the user's OK). Named, not added.
+2. The journey mode (`Main.IsJourneyMode`, the `PowerWord.journey` bit). The snapshot has no game mode (`PLAYER_WORLD_JOURNEY`, `player.rs`
+   1828, is a host flag with no client feed). Until it is fed, the kind 21 records send `journey` false, and the host declines every click
+   as `NotJourney` in a journey world. A one-bit world fact (a snapshot bump, or a typed frame): named.
+3. The `Main.CreativeMenu.Enabled` the host holds (the `window_open` fact of kind 21) is the client's own copy: the sim's `ToggleCreativeMenu`
+   runs from the same bit, so the two should agree, but nothing checks it. Named.
+4. The research progress and the item records for the infinite window (`ItemSacrifices`, `Main.LocalPlayerCreativeTracker`, the item
+   `Item` rows of `ForEachItemWithResearchProgress`): not on the client (the item rows of the local player are, the research tracker is not).
+5. The sacrifice slot's stack (`CreativeUI._itemSlotsForUI[0].stack`) for the kind 22 count: `SacrificeRequest` does not carry it
+   (plan 70 8g open item 2). The sender cannot be finished until it does.
+6. The slider values' drag producer (kind 21, `SliderSender` in `senders.rs`, needs the slider's hit test and drawing).
+
+**Click-guard finding (the sibling agent's report): REAL, FIXED.** `MenuClient::frame_input` passed `total_ms` 0 and `elapsed_ms` 0, so
+`UserInterface::set_state`'s 200 ms guard (`reset_state`, `user_interface.rs` 117-123) never counted down (`update` subtracts `elapsed_ms`,
+`user_interface.rs` 182). Every title select screen (character, creation, world, world creation) therefore stayed click-dead after it opened (the
+achievements page keeps its own clock, `achievements_client.rs`, and was not affected). Verified by a headless test: `menu_client::tests::the_select_screen_clicks_come_back_after_the_open_guard`
+opens the character select on the fixture fonts, sets the `MenuUI` mode, and checks `clicks_disabled()` true after the open and false after
+13 ticks. Fix: `MenuClient` keeps a `FrameTime` (advanced 1000/60 ms per `tick`, `MENU_TICK_MS`), passed to every screen's `FrameInput`
+(`frame_input(m, t)`). The click itself after the guard is not driven end to end (the test checks the guard, not a button press). A
+run before the fix was not made (reasoned from the code; the guard cannot decrease with `elapsed_ms` 0).
+
+**Client-kept values.** `CreativeClient`: `enabled`, `toggles` (by power id), `menu_state` (four tree options and the strip hover), the
+page (`UserInterface`, the nodes, the input), the clock (`clock_ms`, one tick per update), the queued sounds. `MenuClient.frame_time`.
+
+**Owed recorder compares (listed, not run).** (1) The creative page at 1280 by 720 against vanilla's `UICreativePowersMenu` element tree
+(the `ui-record` recorder has no creative scene); (2) the strip, button and icon positions on the title's and in-game screen; (3) the
+category tooltip text and position on hover; (4) the sounds 12 (toggle, hovers) against the audio trace; (5) the page's icons against the
+sheet (the per-class `GetIconImage` cells); (6) the option-click strip reorder (not covered by a test).
+
+**Vanilla-difference rows (for VALIDATION_RULES.md, not added here).**
+1. The power buttons show the unfed state (all off, sliders 0), not the host's: a visible difference until the power feed exists.
+2. The sliders are not drawn and cannot be dragged; the infinite items and sacrifice pages are absent.
+3. The page's toggle needs the input harness (`TRS_INPUT=1`); the default build has no key path to it.
+4. `journey` is false in every kind 21 record: in a journey world the host declines each power click (`NotJourney`).
+5. The page's clock assumes 60 ticks a second (1000/60 ms per update), as the achievements page does.
+6. The select screens' click guard now counts down (a fix, not a vanilla difference; it changes what a player can click after a
+   screen opens, from never to after 200 ms).
+
+**Decisions needed (the user).**
+1. The power state feed (Missing 1): a snapshot block (a version bump, recommended: one block of the 15 powers, sent each tick, like the
+   other world facts) or a typed down-frame (a new frame kind). Until then the page shows the unfed state and says so in its row 1.
+2. The journey bit (Missing 2): a snapshot bump (one bit in the world flags) or a typed frame. Without it every power click declines in a
+   journey world.
+3. The sacrifice slot's stack in `SacrificeRequest` (Missing 5): a trs_ui change only (no wire change), approve to do it in the next part.
+4. Whether the creative page's toggle should work without `TRS_INPUT=1` (a plain keyboard edge in the default client). The default
+   client has no trigger path today; the harness path is the only one.
+5. Confirm the click-guard fix (the finding above) as the fix to keep for every select screen; no further action proposed.

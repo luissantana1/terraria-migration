@@ -30,6 +30,7 @@ pub mod menu_client;
 pub mod text_entry;
 pub mod map_client;
 pub mod achievements_client;
+pub mod creative_client;
 pub mod bestiary_client;
 pub mod emote_client;
 pub mod menu_lists;

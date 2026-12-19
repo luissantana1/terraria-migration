@@ -170,8 +170,20 @@ impl MenuScreen for CharCreationScreen {
 
 /// The `FrameInput` of a select screen from the client's mouse (the timers are the client's; the screens read them only for
 /// their animations).
-fn frame_input(m: TailMouse) -> FrameInput {
-    FrameInput { mouse: [m.x as f32, m.y as f32], left: m.left, right: m.right, scroll: 0, total_ms: 0.0, elapsed_ms: 0.0, game_menu: false, ignore_mouse_interface: false }
+fn frame_input(m: TailMouse, t: FrameTime) -> FrameInput {
+    FrameInput { mouse: [m.x as f32, m.y as f32], left: m.left, right: m.right, scroll: 0, total_ms: t.total_ms, elapsed_ms: t.elapsed_ms, game_menu: false, ignore_mouse_interface: false }
+}
+
+/// One game tick in milliseconds (the game runs at 60 ticks a second).
+pub const MENU_TICK_MS: f64 = 1000.0 / 60.0;
+
+/// The menu's clock for the screens' `FrameInput`s: the total and the elapsed time of this tick. The `UserInterface` click guard
+/// (200 ms after a state change) counts down with the elapsed time, so a zero elapsed time keeps the clicks off for good
+/// (plan 72, 10a.9d follow-up finding; fixed in 10a.9e).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FrameTime {
+    pub total_ms: f64,
+    pub elapsed_ms: f64,
 }
 
 /// The world-side facts the title menu reads. Until the world state is wired these are the fixture values the menu's own
@@ -269,6 +281,8 @@ pub struct MenuClient {
     pub world_select: Option<WorldSelectScreen>,
     /// The achievements page (`Main.MenuUI` state, `OpenMenuUiScreen("achievements")`; plan 72, 10a.9d).
     pub achievements: AchievementsClient,
+    /// The menu's clock (advanced one tick per [`MenuClient::tick`]; read by every screen's `FrameInput`).
+    pub frame_time: FrameTime,
     /// The world creation screen (`UIWorldCreation`, from the world select's New button).
     pub world_creation: Option<WorldCreationScreen>,
     /// The world screens' records (see [`WorldRecord`]).
@@ -321,6 +335,7 @@ impl MenuClient {
             creation: None,
             world_select: None,
             achievements: AchievementsClient::default(),
+            frame_time: FrameTime::default(),
             world_creation: None,
             world_record: WorldRecord::default(),
             pending_world_name: String::new(),
@@ -576,6 +591,7 @@ impl MenuClient {
     pub fn tick(&mut self, loc: Option<&Localization>, assets: &Assets, fonts: Option<&TextFonts>, screen: [i32; 2], facts: &MenuFacts, mouse: TailMouse, lists: Option<&HostMenuLists>) -> MenuFrame {
         self.frames += 1;
         self.last_mouse = mouse;
+        self.frame_time = FrameTime { total_ms: self.frame_time.total_ms + MENU_TICK_MS, elapsed_ms: MENU_TICK_MS };
         if let Some(l) = lists {
             self.lists = l.clone();
         }
@@ -589,21 +605,21 @@ impl MenuClient {
         // The open screen reads this frame's mouse before the chain (vanilla's UIState update runs before the draw).
         let mut outs = Vec::new();
         if let Some(s) = self.char_select.as_mut() {
-            outs = s.update(&frame_input(mouse));
+            outs = s.update(&frame_input(mouse, self.frame_time));
         }
         for o in outs {
             self.apply_select_out(o);
         }
         let caller_clipboard = self.clipboard.clone();
         let creation_outs = match self.creation.as_mut() {
-            Some(c) => c.update(&frame_input(mouse), &mut CreationCaller { clipboard: &caller_clipboard, rng: &mut self.creation_rng }),
+            Some(c) => c.update(&frame_input(mouse, self.frame_time), &mut CreationCaller { clipboard: &caller_clipboard, rng: &mut self.creation_rng }),
             None => Vec::new(),
         };
         for o in creation_outs {
             self.apply_creation_out(o);
         }
         let world_outs = match self.world_select.as_mut() {
-            Some(w) => w.update(&frame_input(mouse), &mut self.rng),
+            Some(w) => w.update(&frame_input(mouse, self.frame_time), &mut self.rng),
             None => Vec::new(),
         };
         for o in world_outs {
@@ -612,7 +628,7 @@ impl MenuClient {
         let names = self.random_names.clone();
         let mut seeds = TableSeedHost { enabled: &self.secret_enabled };
         let world_creation_outs = match self.world_creation.as_mut() {
-            Some(c) => c.update(&frame_input(mouse), &mut WorldCreationCaller { rng: &mut self.creation_rng, names: &names, seeds: &mut seeds }),
+            Some(c) => c.update(&frame_input(mouse, self.frame_time), &mut WorldCreationCaller { rng: &mut self.creation_rng, names: &names, seeds: &mut seeds }),
             None => Vec::new(),
         };
         for o in world_creation_outs {
@@ -682,7 +698,7 @@ impl MenuClient {
         };
         let mut s = CharSelectScreen::new(input);
         s.set_players(self.lists.players.clone());
-        let _ = s.open(&frame_input(self.last_mouse));
+        let _ = s.open(&frame_input(self.last_mouse, self.frame_time));
         self.char_select = Some(s);
     }
 
@@ -715,7 +731,7 @@ impl MenuClient {
             assets: assets.clone(),
         };
         let mut c = CharCreationScreen::new(input, PendingCharacter::default());
-        c.open(&frame_input(self.last_mouse));
+        c.open(&frame_input(self.last_mouse, self.frame_time));
         self.char_select = None;
         self.creation = Some(c);
     }
@@ -803,7 +819,7 @@ impl MenuClient {
             assets: assets.clone(),
         };
         let mut w = WorldSelectScreen::new(input);
-        let outs = w.open(&frame_input(self.last_mouse));
+        let outs = w.open(&frame_input(self.last_mouse, self.frame_time));
         self.world_select = Some(w);
         for o in outs {
             self.apply_world_select_out(o);
@@ -833,7 +849,7 @@ impl MenuClient {
             assets: assets.clone(),
         };
         let mut c = WorldCreationScreen::new(input);
-        let outs = c.open(&frame_input(self.last_mouse));
+        let outs = c.open(&frame_input(self.last_mouse, self.frame_time));
         self.world_select = None;
         self.world_creation = Some(c);
         for o in outs {
@@ -1233,6 +1249,25 @@ mod tests {
         let _ = c.tick(None, &assets, None, [1280, 720], &facts, TailMouse::default(), None);
         assert_eq!(c.state.menu_mode, mode::CHARACTER_SELECT, "Single Player goes to character select (vanilla menuMode 1)");
         assert!(c.running());
+    }
+
+    #[test]
+    fn the_select_screen_clicks_come_back_after_the_open_guard() {
+        // Plan 72, 10a.9d finding: the screens' `FrameInput` had `elapsed_ms` 0, so the 200 ms click guard that a state change sets
+        // never counted down. With the menu's clock, the guard clears within thirteen ticks (200 / 16.7 ms).
+        let mut c = MenuClient::new(1);
+        // The production names with the fixture fonts (the text widgets need them; the achievements tests' set-up).
+        let assets = crate::achievements_client::tests::assets();
+        c.open_char_select(&assets, [1280, 720]);
+        // The screen stays open while the menu mode is the `MenuUI` state (`MenuUiSetStateNone` closes it otherwise).
+        c.state.menu_mode = mode::MENU_UI_STATE;
+        assert!(c.char_select.as_ref().unwrap().ui.clicks_disabled(), "the open sets the 200 ms guard");
+        // Thirteen ticks: 13 x 16.7 ms passes the 200 ms (12 ticks land on 200 ms exactly, and float rounding keeps it on).
+        for _ in 0..13 {
+            let _ = c.tick(None, &assets, None, [1280, 720], &MenuFacts::default(), TailMouse::default(), None);
+        }
+        assert!(!c.char_select.as_ref().unwrap().ui.clicks_disabled(), "the guard counts down with the menu's clock");
+        assert!((c.frame_time.total_ms - 13.0 * MENU_TICK_MS).abs() < 1e-6);
     }
 
     #[test]
