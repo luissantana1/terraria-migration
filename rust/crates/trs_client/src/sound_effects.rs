@@ -560,6 +560,26 @@ impl dyn FxWorld + '_ {
     }
 }
 
+/// The character creation's voice preview (`UICharacterCreation.PlayVoicePreview`, C# 1518-1528): `Player.PlayHurtSound` of the
+/// preview player, whose position is (-1,-1) as the local player's. Only the voice facts are read (no armour, mount or world
+/// flags: the preview player has none, so a Don't Starve world flag is not in this path; owed with the host's world facts).
+pub fn voice_preview_sounds(voice_variant: i32, voice_pitch_offset: f32, male: bool, out: &mut Vec<FxSound>) {
+    struct NoWorld;
+    impl FxWorld for NoWorld {
+        fn entity(&self, _src: u8, _slot: i32) -> Option<FxEntity> {
+            None
+        }
+        fn rand_next(&mut self, _n: i32) -> i32 {
+            0
+        }
+        fn rand_float(&mut self) -> f32 {
+            0.0
+        }
+    }
+    let v = PlayerVoice { position: (0.0, 0.0), is_local: true, male, voice_variant, voice_pitch_offset, ..Default::default() };
+    hurt_sound(&v, &mut NoWorld, out);
+}
+
 /// `Player.PlayHurtSound` (pristine Player.cs 38955-39100).
 fn hurt_sound(v: &PlayerVoice, w: &mut dyn FxWorld, out: &mut Vec<FxSound>) {
     let _ = w;
@@ -649,6 +669,21 @@ fn death_sound(v: &PlayerVoice, out: &mut Vec<FxSound>) {
 
 #[cfg(test)]
 mod tests {
+    /// `PlayVoicePreview` -> `PlayHurtSound` of the preview player (position -1,-1): voice 1 is the legacy sound 1, voice 3 is
+    /// the named `DefaultPlayerHurt` (no pitch: the pitch is `Remap(offset, -1, 1, -0.7, 0.7)`), voice 0 plays nothing.
+    #[test]
+    fn the_voice_preview_plays_the_hurt_sound_of_the_voice() {
+        let mut out = Vec::new();
+        voice_preview_sounds(1, 0.0, true, &mut out);
+        assert_eq!(out, vec![FxSound::Legacy(SoundRequest { style_id: 1, x: -1, y: -1, style: 1, volume_scale: 1.0, pitch_offset: 0.0 })]);
+        out.clear();
+        voice_preview_sounds(3, 1.0, false, &mut out);
+        assert_eq!(out, vec![FxSound::Style { name: "DefaultPlayerHurt", x: -1, y: -1, pitch_offset: 0.7, volume_scale: 1.0 }]);
+        out.clear();
+        voice_preview_sounds(0, 0.0, true, &mut out);
+        assert!(out.is_empty());
+    }
+
     use super::*;
     use terraria_rs::sim::effect::FX_PROJECTILE_KILL as KILL;
 

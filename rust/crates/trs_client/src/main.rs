@@ -756,6 +756,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             let frame = menu.tick(loc, ui_bridge.assets(), fonts.as_deref(), [dw as i32, dh as i32], &menu_facts, mouse, lists_now);
             menu_draws_seen += 1;
+            if let Some(a) = &mut audio {
+                a.queue_fx(menu.take_fx());
+            }
             if let Some(t) = menu.take_clipboard_write() {
                 if let Err(e) = platform.set_clipboard_text(&t) {
                     eprintln!("[menu] clipboard: {e:?}");

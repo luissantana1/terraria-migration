@@ -279,6 +279,10 @@ pub struct MenuClient {
     pub clipboard: String,
     /// A text the menu copied this frame (`IClipboard.Value = ...`), for the window to write.
     clipboard_write: Option<String>,
+    /// The sounds the menu plays through the effect queue this frame (the voice preview); taken by the window after a tick.
+    fx: Vec<crate::sound_effects::FxSound>,
+    /// The frame of the last voice preview (`_playedVoicePreviewThisFrame`).
+    voice_preview_frame: Option<u64>,
     /// `AssignRandomWorldName`'s `Language.SelectRandom` sources, from the English table (see [`MenuClient::load_random_names`]).
     random_names: RandomWorldNames,
     random_names_loaded: bool,
@@ -319,7 +323,14 @@ impl MenuClient {
             entry: None,
             clipboard: String::new(),
             clipboard_write: None,
+            fx: Vec::new(),
+            voice_preview_frame: None,
         }
+    }
+
+    /// The effect sounds the menu asked for this frame, taken (the window queues them on the audio driver).
+    pub fn take_fx(&mut self) -> Vec<crate::sound_effects::FxSound> {
+        std::mem::take(&mut self.fx)
     }
 
     /// True while a text box is open (the window starts the OS text input then).
@@ -708,7 +719,13 @@ impl MenuClient {
             }
             CreationOut::Appearance { player, .. } => self.record.appearance = Some(player),
             CreationOut::CopyToClipboard(t) => self.clipboard_write = Some(t),
-            CreationOut::VoicePreview { .. } => self.note("character voice preview sound (owed: 10a.10 audio)"),
+            // `PlayVoicePreview` plays once per frame (`_playedVoicePreviewThisFrame`): the hurt sound of the voice facts.
+            CreationOut::VoicePreview { voice_variant, voice_pitch_offset, male } => {
+                if self.voice_preview_frame != Some(self.frames) {
+                    self.voice_preview_frame = Some(self.frames);
+                    crate::sound_effects::voice_preview_sounds(voice_variant, voice_pitch_offset, male, &mut self.fx);
+                }
+            }
             CreationOut::Create { player, kit } => {
                 self.record.created = Some((player, kit));
                 self.creation = None;
