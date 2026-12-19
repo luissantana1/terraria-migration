@@ -549,6 +549,20 @@ mod tests {
         assert!(!out.open_achievements);
     }
 
+    /// Plan 72, 10a.9 item 3: the start volumes are vanilla's statics (Main.cs 1432-1436: `musicVolume`, `ambientVolume`,
+    /// `soundVolume` all `1f`), in the settings, in the audio volumes and in the config reader's fallback (absent keys,
+    /// Main.cs 4447-4449 keep the static).
+    #[test]
+    fn the_volumes_start_at_the_vanilla_statics() {
+        let c = OptionsClient::default();
+        let s = c.settings();
+        assert_eq!((s.music_volume, s.sound_volume, s.ambient_volume), (1.0, 1.0, 1.0));
+        let v = crate::audio::volumes_from_config("{}");
+        assert_eq!((v.sound, v.ambient, v.music), (1.0, 1.0, 1.0));
+        let partial = crate::audio::volumes_from_config("{\"VolumeSound\": 0.25}");
+        assert_eq!((partial.sound, partial.ambient, partial.music), (0.25, 1.0, 1.0));
+    }
+
     #[test]
     fn settings_options_write_the_vanilla_fields() {
         let mut s = MenuSettings::default();
