@@ -256,6 +256,20 @@ pub fn load_plr(path: &std::path::Path) -> Result<Plr, PlrError> {
     read_plr(&b)
 }
 
+impl Plr {
+    /// Plan 72, 10a.12 close-out 2b: what vanilla's `Player.Spawn(SpawningIntoWorld)` does to the life of a character that enters a world
+    /// (`WorldGen.playWorld`, WorldGen.cs 6799; Player.cs 37955-37962): a saved life of 0 or less becomes `max(100, max(statLifeMax,
+    /// statLifeMax2) / 2)` (`statLifeMax2` is at least `statLifeMax`; the max is the saved `statLifeMax` here, so a character whose
+    /// equipment raises the max is the one case this cannot see). Every other field is untouched. The saved file of a character that
+    /// entered a world equals the original in every field except this one, in vanilla and in the port alike.
+    pub fn after_entering_world(mut self) -> Plr {
+        if self.stat_life <= 0 {
+            self.stat_life = (self.stat_life_max / 2).max(100);
+        }
+        self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,4 +296,17 @@ mod tests {
         assert!(!p.name.is_empty());
         println!("{} difficulty {} life {}/{} mana {}/{} tail {} bytes", p.name, p.difficulty, p.stat_life, p.stat_life_max, p.stat_mana, p.stat_mana_max, p.tail_unread);
     }
+
+    #[test]
+    fn a_dead_save_gets_vanillas_spawn_life_and_a_live_one_is_unchanged() {
+        let mut p = Plr::default();
+        p.stat_life = 0;
+        p.stat_life_max = 100;
+        assert_eq!(p.clone().after_entering_world().stat_life, 100);
+        p.stat_life_max = 400;
+        assert_eq!(p.clone().after_entering_world().stat_life, 200);
+        p.stat_life = 37;
+        assert_eq!(p.clone().after_entering_world().stat_life, 37);
+    }
 }
+

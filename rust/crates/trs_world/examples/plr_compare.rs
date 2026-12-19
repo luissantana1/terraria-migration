@@ -9,7 +9,7 @@ fn main() {
     let (a, b) = match (paths.first(), paths.get(1)) {
         (Some(a), Some(b)) => (load_plr(std::path::Path::new(a)), load_plr(std::path::Path::new(b))),
         _ => {
-            eprintln!("usage: plr_compare <a.plr> <b.plr> [--ignore-meta]");
+            eprintln!("usage: plr_compare <a.plr> <b.plr> [--ignore-meta] [--entering-world]");
             std::process::exit(2);
         }
     };
@@ -26,6 +26,10 @@ fn main() {
             p.revision = 0;
             p.favorite = false;
         }
+    }
+    // `--entering-world`: `a` is the original, `b` the file saved after the character entered a world: vanilla's spawn rule is applied to `a`.
+    if args.iter().any(|a| a == "--entering-world") {
+        a = a.after_entering_world();
     }
     let (sa, sb) = (format!("{a:#?}"), format!("{b:#?}"));
     let mut diffs = 0;

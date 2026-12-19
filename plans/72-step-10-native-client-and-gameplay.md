@@ -4209,3 +4209,16 @@ home, symbolic links resolved) or `~/.cache/ref-sandbox-1`, unless `TRS_ALLOW_RE
   `TRS_ALLOW_REAL_SAVES=1` the same start proceeds. Identity: 3 runs md5 8e8957b833adac70280776bf50a70201.
 - Note: `tools/run-oracle-server.sh` without `ORACLE_SLOT` (the serial run on `ref-sandbox-1`) now exits 97; use a slot.
 
+### 2b: the `stat_life` mismatch (commit "10a.12: stat_life")
+
+Cause, found: no field is parsed wrong and nothing resets life in the port. The sandbox's `a2.plr` was saved dead (`statLife` 0). Entering a
+world runs `Player.Spawn(SpawningIntoWorld)` (`WorldGen.playWorld`, pristine WorldGen.cs 6799), whose `if (statLife <= 0)` branch
+(Player.cs 37955-37962) sets `statLife = max(100, max(statLifeMax, statLifeMax2) / 2)`. The linked host's `AdoptCharacter` calls the same
+`Spawn`, so the port does what vanilla does; a vanilla save of that state also holds 100. A character saved alive is not changed.
+Measured on scratch copies of the sandbox (host adopts a2, saves): original vs saved differs only in `stat_life` (0 vs 100); the saved file
+re-adopted with 0 ticks and saved again is EQUAL in every field (`plr_compare --ignore-meta`); after 300 ticks of play it is EQUAL too
+(the idle character's life, mana and items do not move). `plr_compare --entering-world` applies vanilla's spawn rule to the original
+(`Plr::after_entering_world`, tested) and then original vs saved is EQUAL for the zero-tick and the 300-tick saves. So "saved after adoption
+equals the original" holds for every character except one saved at 0 life, where equality with vanilla (not with the file) is the rule
+(VALIDATION_RULES). New example `profile_adopt` (select by file name, N ticks, save). No host or wire change.
+
