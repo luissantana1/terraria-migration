@@ -375,7 +375,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // title menu runs. The window's close button is `Event::Quit`.
                 Event::Key { scancode: 41, pressed, repeat, .. } if trs_client::escape_rule::is_press(pressed, repeat) && !(menu_on && menu.running()) => {
                     let facts = trs_client::escape_rule::EscapeFacts {
-                        chat_open: false,
+                        chat_open: chat.drawing_player_chat,
                         map_fullscreen: map_client.as_ref().is_some_and(|m| m.fullscreen),
                         options_open: options.window_open(),
                         fancy_open: bestiary.is_open() || emote.is_open() || achievements.is_open() || creative.is_open(),
@@ -407,7 +407,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 }
                             }
                         }
-                        trs_client::escape_rule::EscapeTarget::Chat | trs_client::escape_rule::EscapeTarget::PassToHost => {}
+                        // Plan 72, 10a.9 item 6: the chat closes with no sound and the press ends there (vanilla reads no Inventory trigger
+                        // while `WritingText` is set, PlayerInput.cs 1504, so `ToggleInv` does not run on that press).
+                        trs_client::escape_rule::EscapeTarget::Chat => chat.close_player_chat(),
+                        trs_client::escape_rule::EscapeTarget::PassToHost => {}
                     }
                 }
                 // Arrow keys (USB HID 79-82: right, left, down, up) pan the world view.

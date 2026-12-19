@@ -37,11 +37,24 @@ pub struct ChatFrame {
     pub monitor: ChatMonitor,
     pub death: YouDiedState,
     pub npc: NpcChatState,
+    /// `Main.drawingPlayerChat`: the chat box is open and takes text (client-kept). Plan 72, 10a.9 item 6. Nothing opens it
+    /// yet (the Enter path is chat send, 8e2m); Escape closes it first (`escape_rule`, Main.cs 18503-18505).
+    pub drawing_player_chat: bool,
 }
 
 impl ChatFrame {
     pub fn new() -> Self {
         Self { monitor: ChatMonitor::new(), ..Self::default() }
+    }
+
+    /// `Main.OpenPlayerChat` (Main.cs 18481-18488): opens the box when no text taker overrides it.
+    pub fn open_player_chat(&mut self) {
+        self.drawing_player_chat = true;
+    }
+
+    /// `Main.ClosePlayerChat` (Main.cs 18497-18503): the flag only; the caller clears `PlayerInput.WritingText` (not in the client).
+    pub fn close_player_chat(&mut self) {
+        self.drawing_player_chat = false;
     }
 }
 
@@ -134,11 +147,11 @@ pub fn draw_death(batch: &mut UiBatch, fonts: &TextFonts, state: &mut YouDiedSta
     draw_you_died(batch, fonts, state, &i, input)
 }
 
-/// The player chat (layer 34, `DrawInterface_34_PlayerChat`). The box is closed (`drawingPlayerChat` is false: the chat's open
-/// path is the input layer's, 10a.11) and the monitor has no lines (the snapshot carries no chat lines). Draws nothing today.
+/// The player chat (layer 34, `DrawInterface_34_PlayerChat`). The box draws while `drawing_player_chat` is set (the open path
+/// is chat send, 8e2m; Escape closes it), and the monitor has no lines (the snapshot carries no chat lines). Draws nothing today.
 pub fn draw_player_chat(batch: &mut UiBatch, fonts: &TextFonts, assets: &Assets, frame: &mut ChatFrame, screen: [i32; 2], text: TextInput, mouse_left: bool, mouse_left_release: bool) -> Result<PlayerChatLayerOut, trs_ui::chat_box::ChatBoxError> {
     let input = PlayerChatLayerIn {
-        drawing_player_chat: false,
+        drawing_player_chat: frame.drawing_player_chat,
         screen_width: screen[0],
         screen_height: screen[1],
         chat_text: &[],
@@ -260,6 +273,22 @@ pub fn talk_npc_type(snap: &Snapshot, talk_npc: i32) -> i32 {
 /// The NPC chat text as UTF-16 (`Main.npcChatText`, the snapshot's UTF-8 bytes).
 pub fn npc_chat_u16(bytes: &[u8]) -> Vec<u16> {
     String::from_utf8_lossy(bytes).encode_utf16().collect()
+}
+
+#[cfg(test)]
+mod chat_flag_tests {
+    use super::*;
+
+    /// Plan 72, 10a.9 item 6: `OpenPlayerChat` and `ClosePlayerChat` (Main.cs 18481-18503) set the flag; a new frame starts closed.
+    #[test]
+    fn the_chat_flag_opens_and_closes_as_vanilla() {
+        let mut f = ChatFrame::new();
+        assert!(!f.drawing_player_chat, "the box starts closed (drawingPlayerChat false)");
+        f.open_player_chat();
+        assert!(f.drawing_player_chat);
+        f.close_player_chat();
+        assert!(!f.drawing_player_chat);
+    }
 }
 
 #[cfg(test)]

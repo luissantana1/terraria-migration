@@ -11,12 +11,13 @@
 //! This module decides the first group, which the client owns (map, options, fancy UI). A press that no client window takes
 //! is passed to the host (the Inventory bit, `IN_INV`), where the host's own `ToggleInv` runs steps 6-10 on its state. Chat
 //! (`drawingPlayerChat`, Main.cs 18467, and the chat's Escape, Main.cs 20012) comes before all of these in vanilla; the client has
-//! no chat-open flag until chat send is ported (plan 70 8e2m), so `chat_open` is always false for now (owed).
+//! client-kept flag `ChatFrame::drawing_player_chat` (item 6 of plan 72's 10a.9 batch): the chat closes first and the press ends
+//! there. Nothing opens the chat yet (the Enter path is chat send, 8e2m), so until then the flag stays false.
 
 /// The client's open UI facts at the press (the host's facts are not here: they are passed on, see the module doc).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct EscapeFacts {
-    /// The chat box is taking text (`drawingPlayerChat`). Owed: no client flag yet (plan 70 8e2m).
+    /// The chat box is taking text (`drawingPlayerChat`, client-kept in `ChatFrame::drawing_player_chat`).
     pub chat_open: bool,
     /// `Main.mapFullscreen` (client-kept in `MapClient::fullscreen`).
     pub map_fullscreen: bool,
@@ -79,6 +80,15 @@ mod tests {
     fn the_chat_is_first_when_it_takes_text() {
         let f = EscapeFacts { chat_open: true, map_fullscreen: true, options_open: true, fancy_open: true };
         assert_eq!(target(f), EscapeTarget::Chat, "vanilla skips ToggleInv while drawingPlayerChat (Main.cs 17531)");
+    }
+
+    #[test]
+    fn the_chat_closing_press_does_not_reach_the_other_windows() {
+        // Vanilla: `DoUpdate_HandleChat` closes the box on the Escape (inputTextEscape), and the Inventory trigger of that press was
+        // not read (WritingText). So `target` names the chat alone, and nothing else on that press is run.
+        let f = EscapeFacts { chat_open: true, map_fullscreen: false, options_open: false, fancy_open: false };
+        assert_eq!(target(f), EscapeTarget::Chat);
+        assert_eq!(target(EscapeFacts { chat_open: false, ..f }), EscapeTarget::PassToHost, "with the chat closed the next press goes on");
     }
 
     #[test]
