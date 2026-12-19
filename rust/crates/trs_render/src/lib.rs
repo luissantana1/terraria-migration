@@ -327,6 +327,9 @@ pub trait Renderer {
     /// Places a texture in the atlas and queues its upload. Sprites using it are skipped until it is ready.
     fn add_texture(&mut self, data: TextureData) -> Result<TextureId, RenderError>;
     fn texture_ready(&self, id: TextureId) -> bool;
+    /// Re-uploads an existing texture in place (plan 72, 10a.9a decision 1, 2026-12-19): the same size and padding as placed;
+    /// the new pixels reach the atlas in the frames after this call (the upload budget applies). Sprites keep their texture.
+    fn update_texture(&mut self, id: TextureId, data: TextureData) -> Result<(), RenderError>;
     /// Holds an image for the dye passes' sampler 1 (plan 69, 7g3 e). Uploaded at once (the image is not in the atlas).
     fn add_dye_image(&mut self, data: TextureData) -> Result<DyeImageId, RenderError>;
     /// Holds an image for the misc passes' samplers 0-2 (plan 69, 7g4 s2). Uploaded at once, never in the atlas.

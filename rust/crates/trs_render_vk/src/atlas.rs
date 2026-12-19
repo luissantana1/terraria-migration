@@ -36,6 +36,8 @@ pub(crate) struct Entry {
     pub w: u32,
     pub h: u32,
     pub ready: bool,
+    /// The padding of the placed image (the unpadded corner is `x`, `y`; the placed corner is `x - pad`, `y - pad`).
+    pub pad: u32,
 }
 
 struct Upload {
@@ -45,6 +47,8 @@ struct Upload {
     x: u32,
     y: u32,
     next_row: u32,
+    /// An in-place update of a placed texture (`update`): counted in `in_place` until its last row is copied.
+    in_place: bool,
 }
 
 /// One copy recorded into a frame: rows of a texture from the staging buffer.
@@ -66,6 +70,41 @@ struct Page {
     fresh: bool,
 }
 
+/// The checks of an in-place update (pure: the same padding and size as the placed image, and the byte count).
+pub(crate) fn check_update(e: &Entry, data: &TextureData) -> Result<()> {
+    if data.pad != e.pad || data.width != e.w + 2 * e.pad || data.height != e.h + 2 * e.pad {
+        return Err(fail(format!("update: {}x{} pad {} does not match the placed {}x{} pad {}", data.width, data.height, data.pad, e.w, e.h, e.pad)));
+    }
+    if data.rgba.len() != data.width as usize * data.height as usize * 4 {
+        return Err(fail(format!("update: {} bytes for {}x{}", data.rgba.len(), data.width, data.height)));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::*;
+
+    fn placed(w: u32, h: u32, pad: u32) -> Entry {
+        Entry { page: 0, x: 4 + pad, y: 4 + pad, w, h, ready: true, pad }
+    }
+
+    fn image(w: u32, h: u32, pad: u32) -> TextureData {
+        TextureData { width: w, height: h, pad, rgba: vec![0; (w * h * 4) as usize] }
+    }
+
+    #[test]
+    fn an_update_needs_the_placed_size_and_padding() {
+        let e = placed(8, 6, 1);
+        assert!(check_update(&e, &image(10, 8, 1)).is_ok());
+        assert!(check_update(&e, &image(8, 6, 0)).is_err(), "the padding must match");
+        assert!(check_update(&e, &image(9, 8, 1)).is_err(), "the width must match");
+        let mut bad = image(10, 8, 1);
+        bad.rgba.pop();
+        assert!(check_update(&e, &bad).is_err(), "the byte count must match");
+    }
+}
+
 pub(crate) struct Atlas {
     pages: Vec<Page>,
     pub sampler: vk::Sampler,
@@ -80,6 +119,9 @@ pub(crate) struct Atlas {
     queue: VecDeque<Upload>,
     pub uploaded_bytes: u64,
     pub max_frame_upload: u64,
+    /// Queued in-place updates (`update`). While any is queued the frame waits for every frame in flight before its copies, so
+    /// a copy never writes a region an earlier frame may still sample.
+    in_place: u32,
 }
 
 impl Atlas {
@@ -207,6 +249,7 @@ impl Atlas {
             queue: VecDeque::new(),
             uploaded_bytes: 0,
             max_frame_upload: 0,
+            in_place: 0,
         };
         // Texture 0: the white texel for solid rectangles.
         let white = TextureData { width: 1 + 2 * 2, height: 1 + 2 * 2, pad: 2, rgba: vec![255; 5 * 5 * 4] };
@@ -248,9 +291,25 @@ impl Atlas {
             w: data.width - 2 * data.pad,
             h: data.height - 2 * data.pad,
             ready: false,
+            pad: data.pad,
         });
-        self.queue.push_back(Upload { id, data, page: place.page, x: place.x, y: place.y, next_row: 0 });
+        self.queue.push_back(Upload { id, data, page: place.page, x: place.x, y: place.y, next_row: 0, in_place: false });
         Ok(TextureId(id))
+    }
+
+    /// Plan 72, 10a.9a decision 1 (2026-12-19): re-uploads the pixels of a placed texture in place. The new image has the same
+    /// size and padding as the placed one; its rows are copied through the normal upload queue (FIFO with the other uploads).
+    pub fn update(&mut self, id: TextureId, data: TextureData) -> Result<()> {
+        let e = *self.entries.get(id.0 as usize).ok_or_else(|| fail(format!("no texture {}", id.0)))?;
+        check_update(&e, &data)?;
+        self.queue.push_back(Upload { id: id.0, data, page: e.page, x: e.x - e.pad, y: e.y - e.pad, next_row: 0, in_place: true });
+        self.in_place += 1;
+        Ok(())
+    }
+
+    /// Whether an in-place update is queued (the frame then waits for every frame in flight before its copies).
+    pub fn has_in_place(&self) -> bool {
+        self.in_place > 0
     }
 
     pub fn pending(&self) -> usize {
@@ -277,6 +336,9 @@ impl Atlas {
             u.next_row += rows as u32;
             if u.next_row == u.data.height {
                 let id = u.id;
+                if u.in_place {
+                    self.in_place -= 1;
+                }
                 self.queue.pop_front();
                 self.entries[id as usize].ready = true;
             }

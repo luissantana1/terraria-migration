@@ -1213,6 +1213,12 @@ impl VulkanRenderer {
         };
 
         // Uploads first: a texture whose last rows go up this frame is drawable this frame.
+        // Plan 72, 10a.9a decision 1: an in-place update's copy must not overwrite a region an earlier frame still samples, so the
+        // frame waits for every frame in flight first (only while such an update is queued).
+        if self.atlas.has_in_place() {
+            let fences: Vec<vk::Fence> = self.frames.iter().map(|f| f.fence).collect();
+            unsafe { self.ctx.device.wait_for_fences(&fences, true, u64::MAX) }.map_err(|e| fail(format!("wait in-place update: {e}")))?;
+        }
         let copies = self.atlas.take_uploads(self.frames[fi].staging.mapped());
         let (sprites, dropped) = clip_sprites(scene.sprites, MAX_SPRITES);
         self.stats.sprites_dropped += dropped as u64;
@@ -1429,6 +1435,10 @@ impl Renderer for VulkanRenderer {
 
     fn texture_ready(&self, id: TextureId) -> bool {
         self.atlas.entries.get(id.0 as usize).is_some_and(|e| e.ready)
+    }
+
+    fn update_texture(&mut self, id: TextureId, data: TextureData) -> std::result::Result<(), RenderError> {
+        self.atlas.update(id, data)
     }
 
     fn add_dye_image(&mut self, data: TextureData) -> std::result::Result<trs_render::DyeImageId, RenderError> {
