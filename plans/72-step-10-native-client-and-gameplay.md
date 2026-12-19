@@ -3031,3 +3031,43 @@ gameplay compare's vanilla trace is the same bytes (1afa94f8) across the ten run
 - **Item 2, popups (part d)**: NOT done. The host-side event queue needs a new rewriter mode (the `NewText` entries are generated under `server/` and `host/`), a typed frame, and a client port of `PopupText.Update` (font measuring) and the item-path text logic. That is a multi-part build; I did not start it in this pass. Achievements: blocked (`Main.Achievements` null on the host).
 - **Per-layer**: 21 (hair) still a stub draw; 22 (dresser) stub; 16 (achievement popups) stub; popup text (DrawItemTextPopups) not wired; boss bars wired, live fixture not run; NPC chat 23 now draws the choices from the 0x88 list, clicks queue kind 27.
 - **Kind 27 numbers**: kind 27 `NPC_INTERACT`, entry 921 (`PLAYER_ENTRY_NPC_INTERACT`), CALL 866 op 27 (`SLOT_FX_NPC_INTERACT`). Commit 84b352b.
+
+## 10a.7 FINAL (close-out, Haiku build agent, 2026-12-18)
+
+Commits: f8b9020 (item A, popups), 708faad (item B, hair), c8efdb5 (item C, dresser). No snapshot bump (v60), no input bit, no new command kind or CALL op (kinds 16, 17 and 18 are the existing hair and dresser records; kind 27 is item 4's). No push, no stash.
+
+**New down-frame kinds (the type byte is the first payload byte; read by `read_tick_down`, the second block of a kind is a protocol error):**
+
+| Kind | Frame | Size | Layout | Writer |
+|---|---|---|---|---|
+| 0x86 | popup feed (item A) | 5 + records | kind; count u16 at 1 (at most 64); dropped u16 at 3; records: type u8 (1 Advanced, 2 Npc, 3 Item), position f32 x2, then the type's fields (text u16 + UTF-16, at most 256 units) | `csharp/common/PortDiag/PopupFeed.cs` |
+| 0x89 | hair feed (item B) | 16 + 2n (n at most 256) | kind; flags (bit 0 hairWindow, bit 1 discountAvailable); oldHairStyle i32 at 2; oldHairColor rgba at 6; PriceAdjustment f32 at 10; count u16 at 14; ids u16 | `csharp/common/PortDiag/HairFeed.cs` |
+| 0x8A | dresser feed (item C) | 20 | kind; flags (bit 0 clothesWindow, 1 in range, 2 tile active, 3 male, 4 npcChatText set, 5 playerInventory, 6 chest, 7 npcShop); flags2 (bit 0 talkNPC set, 1 InGuideCraftMenu); zero; voiceVariant i32 at 4; voicePitchOffset f32 at 8; dresser X at 12; Y at 16 | `csharp/common/PortDiag/DresserFeed.cs` |
+
+The order in a tick: side 0x82, banners 0x83, UI 0x85, boss 0x87, choices 0x88, popups 0x86, hair 0x89, dresser 0x8A, nearby 0x84 (on change), snapshot 0x80. The decoders: `host_link::{decode_popup_feed, decode_hair_feed, decode_dresser_feed}`.
+
+**Per-layer state (10a.7 final).**
+
+| Layer | State | Owed (exact input or check) |
+|---|---|---|
+| 16 Achievement Complete Popups | NOT WIRED (stub). The blocker is a decision, not a hook: vanilla's dedicated server never completes achievements (`AchievementsHelper.HandleOnEquip` and the rewriter's `achievements-server-guard`, decision 39), and the host has no `AchievementManager`, so no `OnAchievementCompleted` event is raised on the host. Hooking `AchievementManager.cs:205` would catch nothing. Enabling achievements on the linked host (which acts as single-player, where vanilla does complete them) is a sim semantics change: the user's decision. | the decision; then the event feed (a field in 0x86 or a new kind) and the card draw |
+| Popup text (`PopupText.DrawItemTextPopups`, in DoDraw, not a layer) | PARTIAL: the replay of the three NewText overloads, UpdateItemText, Update and the five text passes are built and tested; drawn before the interface layers | the glow sprites (`Extra[98]`, formed, not drawn), the per-character offsets and colours (formed, drawn as a whole string), the fire dust (client-only), the sonar flag (not fed), the disco and master colours (client 0), the global time (client 0), `bottomWorld` (world height times 16, a caller approximation); the recorder compare with a live popup |
+| 21 Hair Window (2600-2605) | PARTIAL: opens from the host's flag, draws `draw_hair_layer`, sends kinds 16 and 17 for the window's events | the gate's inventory, chest, shop and talk flags are fixed open; the tailor check is false; `buy_affordable` is false, so no purchase is sent until the purse total is wired; the hair offset of the grid cells is zero; the body preview is not drawn; the recorder scene for 2600-2605 is owed |
+| 22 Dresser Window (2800-2813) | PARTIAL: opens from the host's flag, draws `draw_dresser_layer`, sends kind 18 for a commit | the voice colour is white; the body preview is not drawn; the recorder scene is owed |
+| 23 NPC / Sign Dialog, 19 Sign Bubble, 34 Player Chat, 37 Death, boss bars | unchanged from the earlier 10a.7 sections | as those sections list |
+
+**Tile-209 route.** Not needed in the client. The dresser opens on the host from the local player's use (`Player.cs` 35948 calls `Main.OpenClothesWindow`), so the client follows the host's `clothesWindow` flag in 0x8A; the click reaches the host as the input frame. The missing input for the client to draw it sooner is none.
+
+**Client-kept values (10a.7 final):** the popup manager (`ItemPopupManager`, the 20 slots and the count), the hair window's `HairState` and `PickerState` and `HairSender`, the dresser's `DresserState` and `PickerState`; the caller values above (disco 0, master colour 0, global time 0, voice colour white).
+
+**Checks (final).**
+- Builds: `tools/build-server.sh` and `tools/build-host.sh` 0 errors (server warnings 710, host 715) after the final C#; `cargo build --release --workspace --offline` exit 0; `cargo build --release -p trs_client --example host_loop --example host_feed --offline` exit 0.
+- Tests (release, bounded): trs_ui 1303 lib plus the integration suites (hotbar_real_size and the rest) pass; trs_client 351 lib plus 2 integration pass; terraria_rs 2015 lib and the integration targets pass. The new ones: `item_popup` 13, popup decode and replay 5 (with the feed tests), hair feed 2, dresser feed 2.
+- Linked live (slot 3, 150 ticks, `scratch-repro/live-linked-slot3-10a7.sh`, the last run i2-live-c): lock-step 149 of 149, checks failed 0; all eight non-snapshot blocks (0x82, 0x83, 0x85, 0x87, 0x88, 0x86, 0x89, 0x8A) on 150 of 150 ticks. The fixture fired no `NewText` call and never talked to the tailor or opened the dresser, so the popup, hair and dresser records were empty in this run: the replay and the windows are covered by unit tests only. Host stopped by SIGKILL from the link; no `TerrariaServer` left.
+- Identity: three unlinked census-on runs (slot 3, 1500 ticks, after the final C#): md5 8e8957b8 each, equal to `scratch-repro/base-oracle-fixed.txt`.
+
+**Owed recorder compares (the user's run; no scene exists in `trs_ui/tests/data`):** popup text with a live item and NPC event; the hair window 2600-2605; the dresser window 2800-2813; the boss bars; the death screen; the NPC chat; the chat; the sign bubble. Achievement popups have no scene and no event source yet (above).
+
+**Vanilla-difference rows (for the accepted differences table).** (1) Popup text is drawn before the interface layers, not in DoDraw's order. (2) The popup glow sprites and the per-character effect offsets and colours are not drawn (the whole string is). (3) The fire dust of the crafted-item popups is not emitted. (4) The hair purchase is never sent (`buy_affordable` false) until the purse total is wired. (5) The hair gate treats the inventory, chest, shop and talk flags as clear. (6) The dresser voice colour is white. (7) The hair and dresser body previews are not drawn. (8) Disco, master colour and global time are 0 on the client; `bottomWorld` is the world height times 16. (9) Achievement popups do not appear (the decision above).
+
+**Decisions needed (the user).** (a) Achievements on the linked host: enable the manager on the host (single-player behaviour) or keep the dedicated-server behaviour (no completions, so no achievement popups). (b) Whether the popup draw order should follow vanilla's DoDraw exactly (it is an approximation now).
