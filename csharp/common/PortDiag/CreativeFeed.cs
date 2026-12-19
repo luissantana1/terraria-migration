@@ -1,0 +1,196 @@
+using System;
+using System.Collections.Generic;
+using Terraria.GameContent.Creative;
+using Terraria.ID;
+
+namespace Terraria.PortDiag;
+
+// Plan 72, 10a.9 part 3 item 1 and 2 (2026-12-19, no snapshot bump): the creative feed, a down-frame before the snapshot, kind u8 = 0x8E
+// (CreativeKind). It carries the Journey power state the creative powers page needs (every power's on state, unlock, permission and
+// slider value, for the local player's per-player powers) and the sacrifice research counts (the item research list, sent only when
+// its bytes changed, so a client keeps its own copy otherwise). The power state is read from the host's CreativePowerManager.
+//
+// Layout (payload after the u32 length; all integers little-endian):
+//   0  kind u8 0x8E
+//   1  version u8 1
+//   2  flags u8: bit 0 the journey world (Main.IsJourneyMode); bit 1 the sacrifice block follows. Other bits are zero.
+//   3  local player index u8 (Main.myPlayer, at most 254): the per-player powers are read for this player
+//   4  power count u16 (always 15: powers 0..14 in registration order, the power id is the index)
+//   6  sacrifice entry count u16 (zero unless flag bit 1)
+//   8  15 power records of 8 bytes: flags u8 (bit 0 on: a toggle's Enabled, or the local player's IsEnabledForPlayer; bit 1 unlocked),
+//      permission u8 (CurrentPermissionLevel, 0 to 2), two zero bytes, value f32 (a slider's _sliderCurrentValueCache, or the local
+//      player's cache for the per-player slider; 0 for buttons and toggles).
+//   then, if flag bit 1: N sacrifice records of 12 bytes: item id u16 (net id), zero u16, amount have i32, amount needed i32 (the
+//      catalog's cap, `TryGetSacrificeNumbers`). Only items with a catalog cap are listed, in item id order.
+internal static class CreativeFeed
+{
+	internal const byte CreativeKind = 0x8E;
+	internal const byte Version = 1;
+	internal const int HeaderBytes = 8;
+	internal const int PowerCount = 15;
+	internal const int PowerRecordBytes = 8;
+	internal const int SacrificeRecordBytes = 12;
+	internal const int SacrificeCap = 8192;
+
+	private static byte[] _lastSacrifice;
+
+	internal static byte[] Build()
+	{
+		int me = Math.Min(Math.Max(Main.myPlayer, 0), 254);
+		byte[] powers = new byte[PowerCount * PowerRecordBytes];
+		for (int id = 0; id < PowerCount; id++)
+		{
+			PowerRecord(id, me, powers, id * PowerRecordBytes);
+		}
+
+		byte[] sacrifice = BuildSacrifice(out bool changed);
+		int n = changed ? sacrifice.Length / SacrificeRecordBytes : 0;
+
+		int size = HeaderBytes + powers.Length + (changed ? sacrifice.Length : 0);
+		byte[] b = new byte[4 + size];
+		uint len = (uint)size;
+		b[0] = (byte)len; b[1] = (byte)(len >> 8); b[2] = (byte)(len >> 16); b[3] = (byte)(len >> 24);
+		int at = 4;
+		b[at++] = CreativeKind;
+		b[at++] = Version;
+		byte flags = 0;
+		if (Main.IsJourneyMode) flags |= 1;
+		if (changed) flags |= 2;
+		b[at++] = flags;
+		b[at++] = (byte)me;
+		PutU16(b, ref at, PowerCount);
+		PutU16(b, ref at, n);
+		Buffer.BlockCopy(powers, 0, b, at, powers.Length);
+		at += powers.Length;
+		if (changed)
+		{
+			Buffer.BlockCopy(sacrifice, 0, b, at, sacrifice.Length);
+		}
+		return b;
+	}
+
+	// One power record (the order is the registration order of CreativePowerManager.Initialize).
+	private static void PowerRecord(int id, int me, byte[] b, int at)
+	{
+		bool on = false;
+		bool unlocked = false;
+		float value = 0f;
+		PowerPermissionLevel permission = PowerPermissionLevel.LockedForEveryone;
+		switch (id)
+		{
+			case 0: { var p = Get<CreativePowers.FreezeTime>(); Shared(p, out on, out unlocked, out permission); break; }
+			case 1: { var p = Get<CreativePowers.StartDayImmediately>(); Button(p, out unlocked, out permission); break; }
+			case 2: { var p = Get<CreativePowers.StartNoonImmediately>(); Button(p, out unlocked, out permission); break; }
+			case 3: { var p = Get<CreativePowers.StartNightImmediately>(); Button(p, out unlocked, out permission); break; }
+			case 4: { var p = Get<CreativePowers.StartMidnightImmediately>(); Button(p, out unlocked, out permission); break; }
+			case 5: { var p = Get<CreativePowers.GodmodePower>(); PerPlayer(p, me, out on, out unlocked, out permission); break; }
+			case 6: { var p = Get<CreativePowers.ModifyWindDirectionAndStrength>(); Slider(p, out value, out unlocked, out permission); break; }
+			case 7: { var p = Get<CreativePowers.ModifyRainPower>(); Slider(p, out value, out unlocked, out permission); break; }
+			case 8: { var p = Get<CreativePowers.ModifyTimeRate>(); Slider(p, out value, out unlocked, out permission); break; }
+			case 9: { var p = Get<CreativePowers.FreezeRainPower>(); Shared(p, out on, out unlocked, out permission); break; }
+			case 10: { var p = Get<CreativePowers.FreezeWindDirectionAndStrength>(); Shared(p, out on, out unlocked, out permission); break; }
+			case 11: { var p = Get<CreativePowers.FarPlacementRangePower>(); PerPlayer(p, me, out on, out unlocked, out permission); break; }
+			case 12: { var p = Get<CreativePowers.DifficultySliderPower>(); Slider(p, out value, out unlocked, out permission); break; }
+			case 13: { var p = Get<CreativePowers.StopBiomeSpreadPower>(); Shared(p, out on, out unlocked, out permission); break; }
+			case 14: { var p = Get<CreativePowers.SpawnRateSliderPerPlayerPower>(); PerPlayerSlider(p, me, out value, out unlocked, out permission); break; }
+		}
+		b[at] = (byte)((on ? 1 : 0) | (unlocked ? 2 : 0));
+		b[at + 1] = (byte)permission;
+		b[at + 2] = 0;
+		b[at + 3] = 0;
+		byte[] vb = BitConverter.GetBytes(value);
+		Buffer.BlockCopy(vb, 0, b, at + 4, 4);
+	}
+
+	private static T Get<T>() where T : class, ICreativePower
+	{
+		return CreativePowerManager.Instance.GetPower<T>();
+	}
+
+	private static void Shared(CreativePowers.ASharedTogglePower p, out bool on, out bool unlocked, out PowerPermissionLevel permission)
+	{
+		on = p != null && p.Enabled;
+		unlocked = p != null && p.GetIsUnlocked();
+		permission = p == null ? PowerPermissionLevel.LockedForEveryone : p.CurrentPermissionLevel;
+	}
+
+	private static void Button(CreativePowers.ASharedButtonPower p, out bool unlocked, out PowerPermissionLevel permission)
+	{
+		unlocked = p != null && p.GetIsUnlocked();
+		permission = p == null ? PowerPermissionLevel.LockedForEveryone : p.CurrentPermissionLevel;
+	}
+
+	private static void PerPlayer(CreativePowers.APerPlayerTogglePower p, int me, out bool on, out bool unlocked, out PowerPermissionLevel permission)
+	{
+		on = p != null && p.IsEnabledForPlayer(me);
+		unlocked = p != null && p.GetIsUnlocked();
+		permission = p == null ? PowerPermissionLevel.LockedForEveryone : p.CurrentPermissionLevel;
+	}
+
+	private static void Slider(CreativePowers.ASharedSliderPower p, out float value, out bool unlocked, out PowerPermissionLevel permission)
+	{
+		value = p == null ? 0f : p._sliderCurrentValueCache;
+		unlocked = p != null && p.GetIsUnlocked();
+		permission = p == null ? PowerPermissionLevel.LockedForEveryone : p.CurrentPermissionLevel;
+	}
+
+	private static void PerPlayerSlider(CreativePowers.APerPlayerSliderPower p, int me, out float value, out bool unlocked, out PowerPermissionLevel permission)
+	{
+		value = p == null || me >= p._cachePerPlayer.Length ? 0f : p._cachePerPlayer[me];
+		unlocked = p != null && p.GetIsUnlocked();
+		permission = p == null ? PowerPermissionLevel.LockedForEveryone : p.CurrentPermissionLevel;
+	}
+
+	// The research counts of every item with a catalog cap (the sacrifice tracker, `TryGetSacrificeNumbers`), in item id order.
+	private static byte[] BuildSacrifice(out bool changed)
+	{
+		var rows = new List<byte>();
+		var tracker = Main.LocalPlayerCreativeTracker;
+		int count = 0;
+		if (tracker != null)
+		{
+			for (int item = 0; item < ItemID.Count && count < SacrificeCap; item++)
+			{
+				if (!tracker.ItemSacrifices.TryGetSacrificeNumbers(item, out int have, out int needed) || needed <= 0)
+				{
+					continue;
+				}
+				rows.Add((byte)item);
+				rows.Add((byte)(item >> 8));
+				rows.Add(0);
+				rows.Add(0);
+				PutI32List(rows, Math.Max(0, have));
+				PutI32List(rows, needed);
+				count++;
+			}
+		}
+		byte[] bytes = rows.ToArray();
+		changed = _lastSacrifice == null || !SameBytes(_lastSacrifice, bytes);
+		if (changed)
+		{
+			_lastSacrifice = bytes;
+		}
+		return changed ? bytes : Array.Empty<byte>();
+	}
+
+	private static bool SameBytes(byte[] x, byte[] y)
+	{
+		if (x.Length != y.Length) return false;
+		for (int i = 0; i < x.Length; i++)
+		{
+			if (x[i] != y[i]) return false;
+		}
+		return true;
+	}
+
+	private static void PutI32List(List<byte> l, int v)
+	{
+		for (int k = 0; k < 4; k++) l.Add((byte)(v >> (8 * k)));
+	}
+
+	private static void PutU16(byte[] b, ref int at, int v)
+	{
+		b[at++] = (byte)v;
+		b[at++] = (byte)(v >> 8);
+	}
+}

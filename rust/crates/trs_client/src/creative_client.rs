@@ -41,6 +41,7 @@ use trs_ui::tree::{ElementTree, NodeId};
 use trs_ui::user_interface::{FrameInput, UserInterface};
 
 use crate::audio_adapt::ui_sound;
+use crate::creative_feed::{HostCreativeFeed, HostPower, HostResearch, POWER_COUNT};
 use crate::senders::set_power_from_out;
 use crate::sound_effects::FxSound;
 use terraria_rs::player::PlayerLocalCommand;
@@ -134,6 +135,39 @@ pub fn menu_input() -> MenuInput {
     MenuInput { powers: unfed_powers(), elaborated: false, teammate_unlocks: false }
 }
 
+/// Plan 72, 10a.9 part 3 item 1: the host's power state over the page's inputs (the creative feed, 0x8E). Each power's unlock is
+/// `GetIsUnlocked()` and its permission (`IsAvailableForPlayer` for the host, the local player, is permission 1 or 2); a toggle's
+/// selection is the host's `Enabled` (or the local player's per-player value); a slider's value is the host's cache. The power id
+/// is the index of `host` (the registration order of `CreativePowerManager`).
+pub fn apply_host(input: &mut PowersInput, host: &[HostPower]) {
+    let unlock = |h: HostPower| UnlockState { unlocked: h.unlocked, permission_ok: h.permission >= 1 };
+    for list in [
+        &mut input.stop_biome_spread,
+        &mut input.freeze_time,
+        &mut input.start_day,
+        &mut input.start_noon,
+        &mut input.start_night,
+        &mut input.start_midnight,
+        &mut input.freeze_wind,
+        &mut input.freeze_rain,
+        &mut input.godmode,
+        &mut input.far_placement,
+    ] {
+        for p in list.iter_mut() {
+            let h = host[p.power_id as usize];
+            p.unlock = unlock(h);
+            if p.kind == PowerButtonKind::Toggle {
+                p.selected = h.on;
+            }
+        }
+    }
+    for s in [&mut input.difficulty, &mut input.modify_time_rate, &mut input.modify_wind, &mut input.modify_rain, &mut input.spawn_rate_per_player] {
+        let h = host[s.power_id as usize];
+        s.unlock = unlock(h);
+        s.slider_value = h.value;
+    }
+}
+
 /// The page while it is open: the element tree with its `UserInterface`, the element ids, the menu's client-kept state.
 struct Page {
     ui: UserInterface,
@@ -158,12 +192,23 @@ pub struct CreativeClient {
     /// `Main.CreativeMenu.Enabled`, kept by the client (the host does not send it; see the module doc).
     enabled: bool,
     page: Option<Page>,
-    /// The client-kept selection of the toggle buttons, by power id (the value a click sends is its negation).
+    /// The client-kept selection of the toggle buttons, by power id (the value a click sends is its negation). Plan 72, 10a.9 part
+    /// 3: the host's state (the creative feed, `feed`) overwrites it every tick.
     toggles: HashMap<u16, bool>,
     /// The tree's current options survive a close, as vanilla's `MenuTree.CurrentOption` does.
     menu_state: MenuState,
     fx: Vec<FxSound>,
     clock_ms: f64,
+    /// The host's power state (`CreativePowerManager`, the 15 powers in id order) from the creative feed (0x8E); empty until the
+    /// first feed (the page then shows the unfed start values).
+    powers: Vec<HostPower>,
+    /// The world is a Journey world (`Main.IsJourneyMode`), from the feed: the facts of a kind 21 record.
+    journey: bool,
+    /// The sacrifice research rows of the host (the feed sends them when they change; kept between sends), for the sacrifice page.
+    research: Vec<HostResearch>,
+    /// The screen and UI scale of the last open (the page is rebuilt on the same screen when the host state changes).
+    screen: [f32; 2],
+    ui_scale: f32,
 }
 
 fn frame(mouse: [f32; 2], left: bool, total_ms: f64, elapsed_ms: f64) -> FrameInput {
@@ -191,6 +236,8 @@ impl CreativeClient {
         }
         self.enabled = !self.enabled;
         self.fx.push(FxSound::Legacy(ui_sound(SOUND_TOGGLE)));
+        self.screen = screen;
+        self.ui_scale = ui_scale;
         if self.enabled {
             self.open_page(screen, ui_scale, assets);
         } else {
@@ -215,13 +262,59 @@ impl CreativeClient {
         }
     }
 
-    fn open_page(&mut self, screen: [f32; 2], ui_scale: f32, assets: &Assets) {
+    /// Plan 72, 10a.9 part 3 item 1: the host's creative feed of the tick (0x8E). The power state (on, unlock, permission and slider
+    /// value of each power), the Journey flag and the research rows (kept when the tick sent none) are stored; the toggles follow the
+    /// host; an open page is rebuilt when the state it shows differs. `None` (no feed this tick) changes nothing.
+    pub fn feed(&mut self, f: Option<&HostCreativeFeed>, assets: &Assets) {
+        if let Some(f) = f {
+            if f.powers.len() == POWER_COUNT {
+                self.powers = f.powers.clone();
+            }
+            self.journey = f.journey;
+            if let Some(r) = &f.research {
+                self.research = r.clone();
+            }
+            for id in TOGGLE_IDS {
+                if let Some(h) = self.powers.get(id as usize) {
+                    self.toggles.insert(id, h.on);
+                }
+            }
+        }
+        let want = self.current_input();
+        let differs = self.page.as_ref().map_or(false, |p| p.input.powers != want.powers);
+        if differs {
+            let (screen, scale) = (self.screen, self.ui_scale);
+            self.open_page(screen, scale, assets);
+        }
+    }
+
+    /// The journey flag of the last feed (`Main.IsJourneyMode`): the page's kind 21 facts.
+    pub fn journey(&self) -> bool {
+        self.journey
+    }
+
+    /// The sacrifice research rows of the host (the last feed that sent them).
+    pub fn research(&self) -> &[HostResearch] {
+        &self.research
+    }
+
+    /// The page's input: the unfed start values, the host's state over them once a feed came, and the toggles' selection (the
+    /// client-kept value, which the feed overwrites with the host's on each tick that sends one).
+    fn current_input(&self) -> MenuInput {
         let mut input = menu_input();
+        if self.powers.len() == POWER_COUNT {
+            apply_host(&mut input.powers, &self.powers);
+        }
         for list in [&mut input.powers.freeze_time, &mut input.powers.stop_biome_spread, &mut input.powers.freeze_wind, &mut input.powers.freeze_rain, &mut input.powers.godmode, &mut input.powers.far_placement] {
             for p in list.iter_mut() {
                 p.selected = self.toggles.get(&p.power_id).copied().unwrap_or(false);
             }
         }
+        input
+    }
+
+    fn open_page(&mut self, screen: [f32; 2], ui_scale: f32, assets: &Assets) {
+        let input = self.current_input();
         let mut tree = ElementTree::new(screen, ui_scale);
         let root = tree.new_state("CreativePowersState");
         {
@@ -477,5 +570,71 @@ mod tests {
         assert!(c.toggle_selected(POWER_STOP_BIOME_SPREAD));
         let w = PowerWord::decode(ints[2]).unwrap();
         assert!(w.window_open && w.click && w.permitted && w.journey, "the facts of an open page in a journey");
+    }
+}
+
+#[cfg(test)]
+mod host_feed_tests {
+    use super::*;
+    use crate::creative_feed::{HostCreativeFeed, HostPower, HostResearch};
+
+    fn power(on: bool, unlocked: bool, permission: u8, value: f32) -> HostPower {
+        HostPower { on, unlocked, permission, value }
+    }
+
+    /// The host's state of the 15 powers: freeze time on, godmode locked for everyone, the wind and time-rate sliders, the spawn rate.
+    fn host_feed(research: Option<Vec<HostResearch>>) -> HostCreativeFeed {
+        let mut powers = vec![power(false, true, 2, 0.0); POWER_COUNT];
+        powers[POWER_FREEZE_TIME as usize] = power(true, true, 2, 0.0);
+        powers[POWER_GODMODE as usize] = power(false, true, 0, 0.0);
+        powers[POWER_WIND_STRENGTH as usize] = power(false, true, 2, 0.7);
+        powers[POWER_TIME_RATE as usize] = power(false, true, 2, 0.4);
+        powers[POWER_SPAWN_RATE as usize] = power(false, true, 2, 0.25);
+        HostCreativeFeed { journey: true, local_player: 0, powers, research }
+    }
+
+    #[test]
+    fn the_host_state_sets_the_selections_sliders_and_permissions_of_the_page() {
+        let assets = crate::achievements_client::tests::assets();
+        let mut c = CreativeClient::default();
+        assert!(c.current_input().powers.spawn_rate_per_player.slider_value == 0.5, "unfed: the vanilla start value");
+        c.feed(Some(&host_feed(None)), &assets);
+        let input = c.current_input();
+        assert!(input.powers.freeze_time[0].selected, "the host's freeze time is on");
+        assert!(!input.powers.godmode[0].unlock.permission_ok, "a permission of 0 is not available");
+        assert!(input.powers.godmode[0].unlock.unlocked);
+        assert_eq!(input.powers.modify_wind.slider_value, 0.7);
+        assert_eq!(input.powers.modify_time_rate.slider_value, 0.4);
+        assert_eq!(input.powers.spawn_rate_per_player.slider_value, 0.25);
+        assert!(c.journey(), "the journey flag comes with the feed");
+    }
+
+    #[test]
+    fn no_feed_keeps_the_last_state_and_the_research_rows_are_kept_between_sends() {
+        let assets = crate::achievements_client::tests::assets();
+        let mut c = CreativeClient::default();
+        let rows = vec![HostResearch { item: 5, have: 3, needed: 50 }];
+        c.feed(Some(&host_feed(Some(rows.clone()))), &assets);
+        assert_eq!(c.research(), rows.as_slice());
+        c.feed(Some(&host_feed(None)), &assets);
+        assert_eq!(c.research(), rows.as_slice(), "a tick without rows keeps the copy");
+        c.feed(None, &assets);
+        assert!(c.current_input().powers.freeze_time[0].selected, "no feed keeps the state");
+        assert!(c.journey());
+    }
+
+    #[test]
+    fn an_open_page_is_rebuilt_when_the_host_state_changes() {
+        let assets = crate::achievements_client::tests::assets();
+        let mut c = CreativeClient::default();
+        c.toggle([1280.0, 720.0], 1.0, &assets, true, false, false);
+        assert!(!c.page.as_ref().unwrap().input.powers.freeze_time[0].selected, "the page opens with the unfed value");
+        c.feed(Some(&host_feed(None)), &assets);
+        assert!(c.page.as_ref().unwrap().input.powers.freeze_time[0].selected, "the page shows the host's freeze time");
+        assert_eq!(c.page.as_ref().unwrap().input.powers.spawn_rate_per_player.slider_value, 0.25);
+        // The same state again: the page is not rebuilt (its input stays equal).
+        let before = c.page.as_ref().unwrap().input.clone();
+        c.feed(Some(&host_feed(None)), &assets);
+        assert_eq!(c.page.as_ref().unwrap().input, before);
     }
 }

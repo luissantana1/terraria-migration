@@ -1475,10 +1475,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let screen = [hud_screen.width as f32, hud_screen.height as f32];
                             creative.toggle(screen, hud_screen.ui_scale, ui_bridge.assets(), creative_player, dead, blocked);
                         }
+                        // Plan 72, 10a.9 part 3 item 1: the host's power state and research rows (kind 0x8E) of the tick.
+                        creative.feed(sim.as_ref().and_then(|s| s.creative()), ui_bridge.assets());
                         creative.gate(creative_player);
                         if creative.is_open() {
                             let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
-                            let o = creative.update(mouse, hud_screen.mouse_left, false);
+                            let journey = creative.journey();
+                            let o = creative.update(mouse, hud_screen.mouse_left, journey);
                             for rec in o.records {
                                 inv_route.queue.push(rec);
                             }

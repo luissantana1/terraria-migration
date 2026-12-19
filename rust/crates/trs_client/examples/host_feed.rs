@@ -27,8 +27,10 @@ fn run(ticks: u32, port: u16) -> Result<u32, String> {
     // Plan 72, 10a.7 (item 2 popups): every non-snapshot down-frame block must come every tick (the nearby block only on change).
     // Plan 72, 10a.7 follow-up item 3f: the visual state (0x8B) comes every tick too.
     // Plan 72, 10a.8b/c: the menu lists (0x8C) come every tick too; the counts of the last tick are printed.
-    const BLOCK_NAMES: [&str; 11] = ["side 0x82", "banners 0x83", "ui 0x85", "boss 0x87", "choices 0x88", "popups 0x86", "hair 0x89", "dresser 0x8a", "visual 0x8b", "menu lists 0x8c", "progress 0x8d"];
-    let mut block_ticks = [0u32; 11];
+    const BLOCK_NAMES: [&str; 12] = ["side 0x82", "banners 0x83", "ui 0x85", "boss 0x87", "choices 0x88", "popups 0x86", "hair 0x89", "dresser 0x8a", "visual 0x8b", "menu lists 0x8c", "progress 0x8d", "creative 0x8e"];
+    let mut block_ticks = [0u32; 12];
+    // Plan 72, 10a.9 part 3 items 1-2: the last creative frame: powers on, the research rows sent (None when not sent).
+    let mut last_creative = (0usize, None::<usize>);
     let mut last_lists = (0usize, 0usize);
     // Plan 72, 10a.9 decision 2: the last progress frame: bubbles, achievements (bits), the list sent, the bestiary rows.
     let mut last_progress = (0usize, 0usize, false, 0usize);
@@ -46,7 +48,10 @@ fn run(ticks: u32, port: u16) -> Result<u32, String> {
         let want_npc = snap.entities.iter().filter(|r| r.kind == SNAP_NPC).count();
         let want_proj = snap.entities.iter().filter(|r| r.kind == SNAP_PROJECTILE).count();
         let want_players = snap.entities.iter().filter(|r| r.kind == SNAP_PLAYER).count();
-        let present = [frame.side.is_some(), frame.banners.is_some(), frame.ui_feed.is_some(), frame.boss.is_some(), frame.npc_choices.is_some(), frame.popups.is_some(), frame.hair.is_some(), frame.dresser.is_some(), frame.visual.is_some(), frame.menu_lists.is_some(), frame.progress.is_some()];
+        let present = [frame.side.is_some(), frame.banners.is_some(), frame.ui_feed.is_some(), frame.boss.is_some(), frame.npc_choices.is_some(), frame.popups.is_some(), frame.hair.is_some(), frame.dresser.is_some(), frame.visual.is_some(), frame.menu_lists.is_some(), frame.progress.is_some(), frame.creative.is_some()];
+        if let Some(c) = &frame.creative {
+            last_creative = (c.powers.iter().filter(|p| p.on).count(), c.research.as_ref().map(|r| r.len()));
+        }
         if let Some(p) = &frame.progress {
             last_progress = (p.bubbles.len(), p.achievement_done.len(), p.achievement_list.is_some(), p.bestiary.as_ref().map_or(0, |b| b.len()));
         }
@@ -100,6 +105,7 @@ fn run(ticks: u32, port: u16) -> Result<u32, String> {
     println!("down-frame blocks per tick (of {ticks}): {}", BLOCK_NAMES.iter().zip(block_ticks.iter()).map(|(n, c)| format!("{n} {c}")).collect::<Vec<_>>().join(", "));
     println!("menu lists (last tick): players {} worlds {}", last_lists.0, last_lists.1);
     println!("progress (last tick): bubbles {} achievements {} list sent {} bestiary rows {}", last_progress.0, last_progress.1, last_progress.2, last_progress.3);
+    println!("creative (last tick): powers on {} research rows {:?}", last_creative.0, last_creative.1);
     println!("checks failed: {}", failures.len());
     for f in failures.iter().take(20) {
         println!("  {f}");
