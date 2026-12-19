@@ -715,6 +715,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         if let Err(e) = trs_client::hud::draw_invasion_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, s, snap, &hud_screen, 0) {
                             eprintln!("[client] invasion bar: {e}");
                         }
+                        // Plan 72, 10a.7 item 3: `BigBossProgressBar.Draw` after the invasion bar, when `HealthBarDrawSettings != 0`
+                        // (the setting is a caller value, 1 until 10a.12 reads the saved one, as layer 14).
+                        let boss_feed = sim.as_ref().and_then(|s| s.boss_feed());
+                        if let Err(e) = trs_client::hud::draw_boss_bars_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, snap, boss_feed, &hud_screen, 1) {
+                            eprintln!("[client] boss bars: {e}");
+                        }
                     }
                     true
                 }

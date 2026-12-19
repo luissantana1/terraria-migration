@@ -16,6 +16,7 @@ use trs_ui::cursor::{cursor_layer, CursorColor, CursorEnv, CursorOut, GamepadCur
 use trs_ui::draw::Assets;
 use trs_ui::house_banners::{house_banners, BannerInput, TileProbe};
 use trs_ui::invasion_bar::{invasion_progress, InvasionBarState, InvasionInput, InvasionStrings};
+use crate::host_link::{HostBossFeed, HostSpawnKey};
 use trs_ui::layer_draws::draw_layer_records;
 use trs_ui::slot::SlotFrame;
 use trs_ui::textdraw::FontId;
@@ -86,6 +87,8 @@ pub struct HudState {
     pub info_kept: InfoKept,
     /// `invasionProgressDisplayLeft`, `alpha` and the report counter seen (the invasion bar's own state, as `trs_ui` defines it).
     pub invasion: InvasionBarState,
+    /// `BigProgressBarSystem` (plan 72, 10a.7 item 3): the tracked boss bar, its info and the static `ShowText`.
+    pub boss_bars: trs_ui::big_progress_bar::BigProgressBarSystem,
     /// `Main.destroyerHB` (plan 70 decision 17): the Destroyer's bar smoothing, moved 1/50 a frame towards its head.
     pub destroyer_hb: [f32; 2],
     last_tick: Option<u64>,
@@ -103,7 +106,7 @@ impl Default for HudState {
 
 impl HudState {
     pub fn new() -> Self {
-        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0 }
+        HudState { buff_alpha: [0.0; 44], cursor: CursorColor::default(), mouse_text: MouseTextPulse::default(), hotbar: HotbarState::default(), info_kept: Default::default(), invasion: InvasionBarState::default(), boss_bars: Default::default(), destroyer_hb: [0.0; 2], last_tick: None, prev_left: false, prev_right: false, bars_drawn: 0 }
     }
 
     /// One frame's tick: the cursor pulse steps once per new sim tick when linked (`sim_tick` is the latest tick), and once per
@@ -340,6 +343,108 @@ pub fn draw_invasion_layer(state: &mut HudState, batch: &mut UiBatch, assets: &A
     let drawn = draw_layer_records(batch, assets, fonts, &no_slot_frame(), &TextInput::default(), &records);
     batch.end().map_err(|e| format!("{e:?}"))?;
     drawn.map_err(|e| format!("{e:?}"))
+}
+
+/// Plan 72, 10a.7 item 3 (`BigBossProgressBar.Draw`, layer 15 after the invasion bar, when `HealthBarDrawSettings != 0`). The
+/// NPC rows are the snapshot's by slot; the spawn keys, the reference maxima and the boss-world facts come from the boss feed
+/// (`None` when the host sent no feed: no bar). The system is the port in `trs_ui`; its selection is a function of this tick's
+/// inputs, so it runs each frame here (vanilla runs `Update` once per tick).
+pub fn draw_boss_bars_layer(state: &mut HudState, batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, snap: &Snapshot, feed: Option<&HostBossFeed>, screen: &HudScreen, settings: u8) -> Result<(), String> {
+    use trs_ui::big_progress_bar::{draw_bar_records, BarDrawInput, BarTextures, BossNpcInput, BossWorld, ScreenView, SpawnKey, BOSS_BAR_SHEET, BOSS_HEAD_SHEETS};
+    let Some(feed) = feed else { return Ok(()) };
+    if settings == 0 {
+        return Ok(());
+    }
+    let blank = BossNpcInput {
+        active: false,
+        net_id: 0,
+        npc_type: 0,
+        life: 0,
+        life_max: 0,
+        ai: [0.0; 4],
+        local_ai: [0.0; 4],
+        alpha: 0,
+        hitbox: [0; 4],
+        center: [0.0; 2],
+        spawn: SpawnKey { scale: 1.0, players: 1, difficulty: 1.0 },
+    };
+    let mut npcs = vec![blank; feed.slots.len()];
+    for e in snap.entities.iter().filter(|e| e.kind == SNAP_NPC) {
+        let Some(slot) = usize::try_from(e.index).ok().and_then(|i| feed.slots.get(i).map(|s| (i, *s))) else { continue };
+        let (i, slot) = slot;
+        if !slot.active {
+            continue;
+        }
+        let (w, h) = (e.width, e.height);
+        npcs[i] = BossNpcInput {
+            active: true,
+            net_id: slot.net_id,
+            npc_type: e.type_,
+            life: e.life,
+            life_max: e.life_max,
+            ai: e.ai,
+            local_ai: e.local_ai,
+            alpha: e.alpha,
+            hitbox: [e.x as i32, e.y as i32, w, h],
+            center: [e.x + (w / 2) as f32, e.y + (h / 2) as f32],
+            spawn: SpawnKey { scale: slot.spawn.scale, players: slot.spawn.players, difficulty: slot.spawn.difficulty },
+        };
+    }
+    let zoom = screen.zoom;
+    let tl = [screen.camera[0] - screen.width as f32 / (2.0 * zoom), screen.camera[1] - screen.height as f32 / (2.0 * zoom)];
+    let view = ScreenView {
+        screen_position: tl,
+        screen_width: screen.width,
+        screen_height: screen.height,
+        player_center: match local_player(&snap.players, &snap.entities) {
+            Some((_, r)) => [r.x + (r.width / 2) as f32, r.y + (r.height / 2) as f32],
+            None => [0.0, 0.0],
+        },
+    };
+    let (expert, _master) = crate::info_inputs::difficulty_flags(&snap.world);
+    let good_world = snap.world.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_GET_GOOD_WORLD != 0;
+    let moonlord = snap.world.event_flags & terraria_rs::sim::snapshot::SNAP_EVENT_DOWNED_MOONLORD != 0;
+    let shield = |v: u16| i32::from(v);
+    let reference = |t: i32, spawn: SpawnKey| feed.reference_life_max(t, host_spawn_key(spawn)).unwrap_or(0);
+    let world = BossWorld {
+        expert_mode: expert,
+        brain_creepers: if good_world { 40 } else { 20 },
+        eow_segments: if expert { 70 } else { 65 },
+        deerclops_hostile: feed.deerclops_hostile,
+        shield_solar: shield(snap.world.shield_strength_tower_solar),
+        shield_nebula: shield(snap.world.shield_strength_tower_nebula),
+        shield_vortex: shield(snap.world.shield_strength_tower_vortex),
+        shield_stardust: shield(snap.world.shield_strength_tower_stardust),
+        shield_tower_max: trs_present::npc_draw_boss::PillarShields::max_for(moonlord),
+        zone_solar: feed.zone_solar,
+        zone_nebula: feed.zone_nebula,
+        zone_vortex: feed.zone_vortex,
+        zone_stardust: feed.zone_stardust,
+        reference_life_max: &reference,
+    };
+    state.boss_bars.update(&view, &npcs, &world);
+    let heads: Vec<trs_ui::draw::Tex> = BOSS_HEAD_SHEETS.iter().map(|n| assets.get(n)).collect();
+    let boss_bar = assets.get(BOSS_BAR_SHEET);
+    let input = BarDrawInput { screen_width: screen.width, screen_height: screen.height, show_text: true, head_index: 0, boss_bar_size: boss_bar.size, icon_size: [0, 0] };
+    let head_size = |i: i32| usize::try_from(i).ok().and_then(|i| heads.get(i)).map_or([0, 0], |t| t.size);
+    let measure = |s: &str| {
+        let units: Vec<u16> = s.encode_utf16().collect();
+        trs_ui::textdraw::measure(fonts, FontId::ItemStack, &units)
+    };
+    let records = state.boss_bars.draw_records(&input, &head_size, &measure);
+    if records.is_empty() {
+        return Ok(());
+    }
+    let textures = BarTextures { boss_bar, magic_pixel: assets.get("Images/MagicPixel") };
+    batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(screen.ui_scale))).map_err(|e| format!("{e:?}"))?;
+    let drawn = draw_bar_records(batch, fonts, &textures, &heads, &records);
+    batch.end().map_err(|e| format!("{e:?}"))?;
+    drawn.map_err(|e| format!("{e:?}"))
+}
+
+/// The host's spawn key as the bar system's (the same three values, bit for bit).
+fn host_spawn_key(k: trs_ui::big_progress_bar::SpawnKey) -> HostSpawnKey {
+    HostSpawnKey { scale: k.scale, players: k.players, difficulty: k.difficulty }
 }
 
 /// Layer 7 "Town NPC House Banners" (`DrawInterface_7_TownNPCHouseBanners` = `DrawNPCHousesInWorld`) from an EMPTY stand-in: no NPC

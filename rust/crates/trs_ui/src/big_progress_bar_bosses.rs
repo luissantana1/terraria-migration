@@ -516,7 +516,7 @@ mod tests {
     }
 
     fn spawn() -> SpawnKey {
-        SpawnKey { scale: 1.0, players: 1, difficulty: 0 }
+        SpawnKey { scale: 1.0, players: 1, difficulty: 1.0 }
     }
 
     fn npc(npc_type: i32, life: i32, life_max: i32, active: bool) -> BossNpcInput {
@@ -677,7 +677,7 @@ mod tests_8g10b2 {
             alpha: 0,
             hitbox: [0, 0, 1, 1],
             center: [0.0, 0.0],
-            spawn: SpawnKey { scale: 1.0, players: 1, difficulty: 0 },
+            spawn: SpawnKey { scale: 1.0, players: 1, difficulty: 1.0 },
         }
     }
 

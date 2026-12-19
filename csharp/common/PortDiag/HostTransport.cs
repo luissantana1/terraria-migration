@@ -102,6 +102,18 @@ internal static class HostTransport
 	internal const int UiFeedHeaderBytes = 20;
 	internal const int UiChatMaxLines = 500;
 	internal const int UiChatMaxUnits = 2048;
+	// Plan 72, 10a.7 item 3 (boss bars, no bump): the boss feed, kind 0x87, every tick before the nearby block. An 8-byte header
+	// (kind, a flags byte at 1 (bit 0 Deerclops hostile, bits 1-4 the local player's tower zones), two zero bytes, the NPC slot
+	// count u16 at 4, the reference key count u16 at 6), then one 20-byte row per NPC slot
+	// (active u8, three zero bytes, netID i32 at 4, scale f32 bits at 8, statsAreScaledForThisManyPlayers i32 at 12, difficulty
+	// f32 bits at 16), then one 56-byte key per distinct spawn key of an active NPC: scale f32 bits, players i32, difficulty f32
+	// bits, then the reference lifeMax of each BossReferenceTypes entry (i32 x 11): `NPC.SetDefaults(type, spawnParams).lifeMax`.
+	internal const byte BossKind = 0x87;
+	internal const int BossHeaderBytes = 8;
+	internal const int BossSlotBytes = 20;
+	internal const int BossKeyBytes = 56;
+	internal static readonly int[] BossReferenceTypes = { 267, 14, 245, 246, 398, 396, 397, 395, 394, 393, 492 };
+	private static NPC _bossReference;
 	private const int CommandCountOffset = 13;
 	private const int MaxFrameBytes = 64 << 20;
 	private const int DefaultTimeoutMs = 10000;
@@ -246,6 +258,9 @@ internal static class HostTransport
 			// Plan 72, 10a.7 item 1: the UI feed (sign bubble and chat monitor lines), every tick.
 			byte[] feed = BuildUiFeed();
 			_stream.Write(feed, 0, feed.Length);
+			// Plan 72, 10a.7 item 3: the boss feed (kind 0x87), every tick: the spawn keys of the NPC slots and the reference maxima.
+			byte[] boss = BuildBossFeed();
+			_stream.Write(boss, 0, boss.Length);
 			// Plan 72, 10a.6 A2: the nearby chests block, when its bytes changed (and on the first tick).
 			if (BuildNearby(SimHost.ItemOwnerSlot()))
 			{
@@ -379,6 +394,91 @@ internal static class HostTransport
 		lines.CopyTo(0, b, o2 + UiFeedHeaderBytes, lines.Count);
 		return b;
 	}
+
+	private sealed class BossKeyRow
+	{
+		public float Scale;
+		public int Players;
+		public float Difficulty;
+		public int[] LifeMax = new int[BossReferenceTypes.Length];
+	}
+
+	// Plan 72, 10a.7 item 3: the boss feed as one length-prefixed frame (4 + payload bytes; layout at BossKind). The reference
+	// lifeMax values are `NPC.SetDefaults(type, spawnParams)` on one scratch NPC, inside `Main.SwapRandom` so that any draw it
+	// makes lands on its own stream and never on the sim's `Main.rand` (the sim order is unchanged). The scratch NPC is not in
+	// `Main.npc`; a key is computed once per tick, only for the spawn keys the active NPCs hold.
+	private static byte[] BuildBossFeed()
+	{
+		int slots = Main.maxNPCs;
+		var rows = new byte[slots * BossSlotBytes];
+		var keys = new List<BossKeyRow>();
+		for (int i = 0; i < slots; i++)
+		{
+			NPC n = Main.npc[i];
+			if (!n.active) continue;
+			int o = i * BossSlotBytes;
+			rows[o] = 1;
+			WriteI32(rows, o + 4, n.netID);
+			WriteI32(rows, o + 8, BitConverter.SingleToInt32Bits(n.scale));
+			WriteI32(rows, o + 12, n.statsAreScaledForThisManyPlayers);
+			WriteI32(rows, o + 16, BitConverter.SingleToInt32Bits(n.difficulty));
+			BossKeyRow key = null;
+			foreach (BossKeyRow k in keys)
+			{
+				if (k.Scale == n.scale && k.Players == n.statsAreScaledForThisManyPlayers && k.Difficulty == n.difficulty)
+				{
+					key = k;
+					break;
+				}
+			}
+			if (key == null)
+			{
+				key = new BossKeyRow { Scale = n.scale, Players = n.statsAreScaledForThisManyPlayers, Difficulty = n.difficulty };
+				var spawn = new NPCSpawnParams { sizeScaleOverride = n.scale, playerCountForMultiplayerDifficultyOverride = n.statsAreScaledForThisManyPlayers, difficultyOverride = n.difficulty };
+				using (Main.SwapRandom("BossBarReference"))
+				{
+					_bossReference ??= new NPC();
+					for (int t = 0; t < BossReferenceTypes.Length; t++)
+					{
+						_bossReference.SetDefaults(BossReferenceTypes[t], spawn);
+						key.LifeMax[t] = _bossReference.lifeMax;
+					}
+				}
+				keys.Add(key);
+			}
+		}
+		int payload = BossHeaderBytes + rows.Length + keys.Count * BossKeyBytes;
+		byte[] b = new byte[4 + payload];
+		WriteU32(b, 0, (uint)payload);
+		b[4] = BossKind;
+		WriteU16(b, 8, slots);
+		WriteU16(b, 10, keys.Count);
+		// Byte 1 (flags): bit 0 `NPC.IsDeerclopsHostile()`; bits 1-4 the local player's `ZoneTowerSolar`, `ZoneTowerVortex`,
+		// `ZoneTowerNebula`, `ZoneTowerStardust` (the pillar bars read them from `Main.LocalPlayer`).
+		Player lp = Main.myPlayer >= 0 && Main.myPlayer < Main.player.Length ? Main.player[Main.myPlayer] : null;
+		int flags = NPC.IsDeerclopsHostile() ? 1 : 0;
+		if (lp != null)
+		{
+			if (lp.ZoneTowerSolar) flags |= 2;
+			if (lp.ZoneTowerVortex) flags |= 4;
+			if (lp.ZoneTowerNebula) flags |= 8;
+			if (lp.ZoneTowerStardust) flags |= 16;
+		}
+		b[5] = (byte)flags;
+		Array.Copy(rows, 0, b, 4 + BossHeaderBytes, rows.Length);
+		int ko = 4 + BossHeaderBytes + rows.Length;
+		foreach (BossKeyRow k in keys)
+		{
+			WriteI32(b, ko, BitConverter.SingleToInt32Bits(k.Scale));
+			WriteI32(b, ko + 4, k.Players);
+			WriteI32(b, ko + 8, BitConverter.SingleToInt32Bits(k.Difficulty));
+			for (int t = 0; t < BossReferenceTypes.Length; t++) WriteI32(b, ko + 12 + 4 * t, k.LifeMax[t]);
+			ko += BossKeyBytes;
+		}
+		return b;
+	}
+
+	private static void WriteU16(byte[] b, int o, int v) { b[o] = (byte)v; b[o + 1] = (byte)(v >> 8); }
 
 	private static void AppendI32(List<byte> l, int v)
 	{

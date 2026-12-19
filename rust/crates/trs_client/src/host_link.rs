@@ -367,6 +367,8 @@ pub struct SnapshotFrame {
     pub nearby: Option<Vec<NearbyChest>>,
     /// Plan 72, 10a.7 item 1: the UI feed (sign bubble and chat monitor lines) the host sent this tick (`None` when none came).
     pub ui_feed: Option<HostUiFeed>,
+    /// Plan 72, 10a.7 item 3: the boss feed (spawn keys and reference maxima) the host sent this tick (`None` when none came).
+    pub boss: Option<HostBossFeed>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -589,6 +591,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut banners: Option<HostBanners> = None;
     let mut nearby: Option<Vec<NearbyChest>> = None;
     let mut ui_feed: Option<HostUiFeed> = None;
+    let mut boss: Option<HostBossFeed> = None;
     loop {
         let payload = read_frame(r)?;
         let kind = match payload.first() {
@@ -632,12 +635,22 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            BOSS_KIND => {
+                if boss.is_some() {
+                    return Ok(Err("two boss feeds before one snapshot".into()));
+                }
+                match decode_boss_feed(&payload) {
+                    Ok(h) => boss = Some(h),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
             SNAP_KIND => {
                 return Ok(decode_down(&payload).map(|mut f| {
                     f.side = side;
                     f.banners = banners;
                     f.nearby = nearby;
                     f.ui_feed = ui_feed;
+                    f.boss = boss;
                     f
                 }));
             }
@@ -645,6 +658,193 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
             other => return Ok(Err(format!("down-frame type {other:#x} is not known"))),
         }
     }
+}
+
+/// Plan 72, 10a.7 item 3 (boss bars, no bump): the boss feed, a down-frame before the snapshot, kind u8 = 0x87. Header (8 bytes):
+/// kind, a flags byte (offset 1: bit 0 `NPC.IsDeerclopsHostile()`, bit 1 the local player's `ZoneTowerSolar`, bit 2
+/// `ZoneTowerVortex`, bit 3 `ZoneTowerNebula`, bit 4 `ZoneTowerStardust`; bits 5-7 zero), two zero bytes, the NPC slot count u16
+/// (offset 4), the reference key count u16 (offset 6). Then one 20-byte row per
+/// NPC slot: active u8 (0 or 1), three zero bytes, `netID` i32 (offset 4), `scale` f32 bits (offset 8),
+/// `statsAreScaledForThisManyPlayers` i32 (offset 12), `difficulty` f32 bits (offset 16). Then one 56-byte key per distinct spawn
+/// key of an active NPC: `scale` f32 bits, players i32, difficulty f32 bits, then the reference `lifeMax` of each of
+/// [`BOSS_REFERENCE_TYPES`] (i32 x 11): `NPC.SetDefaults(type, spawnParams).lifeMax`. Sent every tick.
+pub const BOSS_KIND: u8 = 0x87;
+pub const BOSS_HEADER_BYTES: usize = 8;
+pub const BOSS_SLOT_BYTES: usize = 20;
+pub const BOSS_KEY_BYTES: usize = 56;
+/// The NPC types whose reference lifeMax the bars read (`BigProgressBarSystem` and its bars, plan 72 item 3): Brain of Cthulhu's
+/// creeper (267), Eater of Worlds' segment (14), the Golem's head and fist (245, 246), Moon Lord's pieces (398, 396, 397), the
+/// Martian saucer's (395, 394, 393) and the Pirate ship's cannon (492).
+pub const BOSS_REFERENCE_TYPES: [i32; 11] = [267, 14, 245, 246, 398, 396, 397, 395, 394, 393, 492];
+/// The bound of the slot count and of the key count the decoder accepts (`Main.maxNPCs` is 200).
+pub const BOSS_MAX_SLOTS: usize = 512;
+pub const BOSS_MAX_KEYS: usize = 512;
+
+/// `NPC.GetMatchingSpawnParams()`: the scale, the player count and the difficulty the reference dummies are set with.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HostSpawnKey {
+    pub scale: f32,
+    pub players: i32,
+    pub difficulty: f32,
+}
+
+/// One NPC slot of the boss feed (index = `Main.npc` index): active, the `netID`, and the spawn key the NPC holds.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HostBossSlot {
+    pub active: bool,
+    pub net_id: i32,
+    pub spawn: HostSpawnKey,
+}
+
+/// The reference lifeMax values of one spawn key, in [`BOSS_REFERENCE_TYPES`] order.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HostBossKey {
+    pub spawn: HostSpawnKey,
+    pub life_max: [i32; BOSS_REFERENCE_TYPES.len()],
+}
+
+/// The boss feed of one tick.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HostBossFeed {
+    pub slots: Vec<HostBossSlot>,
+    pub keys: Vec<HostBossKey>,
+    /// `NPC.IsDeerclopsHostile()` (header flags bit 0).
+    pub deerclops_hostile: bool,
+    /// The local player's `ZoneTowerSolar`, `ZoneTowerVortex`, `ZoneTowerNebula`, `ZoneTowerStardust` (header flags bits 1-4).
+    pub zone_solar: bool,
+    pub zone_vortex: bool,
+    pub zone_nebula: bool,
+    pub zone_stardust: bool,
+}
+
+/// The header flags byte of the boss feed (see [`BOSS_KIND`]'s layout).
+pub const BOSS_FLAG_DEERCLOPS: u8 = 1 << 0;
+pub const BOSS_FLAG_ZONE_SOLAR: u8 = 1 << 1;
+pub const BOSS_FLAG_ZONE_VORTEX: u8 = 1 << 2;
+pub const BOSS_FLAG_ZONE_NEBULA: u8 = 1 << 3;
+pub const BOSS_FLAG_ZONE_STARDUST: u8 = 1 << 4;
+const BOSS_FLAGS_MASK: u8 = 0x1f;
+
+impl HostBossFeed {
+    /// `NPC.SetDefaults(ty, spawn).lifeMax` as the host computed it: the value for `ty` under the key equal to `spawn` (bit
+    /// for bit on the floats). `None` when the type is not one of [`BOSS_REFERENCE_TYPES`] or the key is not in the feed.
+    pub fn reference_life_max(&self, ty: i32, spawn: HostSpawnKey) -> Option<i32> {
+        let t = BOSS_REFERENCE_TYPES.iter().position(|&r| r == ty)?;
+        self.keys.iter().find(|k| same_key(k.spawn, spawn)).map(|k| k.life_max[t])
+    }
+}
+
+/// Bit-exact equality of two spawn keys (the host and the client compare the same float bits).
+pub fn same_key(a: HostSpawnKey, b: HostSpawnKey) -> bool {
+    a.scale.to_bits() == b.scale.to_bits() && a.players == b.players && a.difficulty.to_bits() == b.difficulty.to_bits()
+}
+
+/// Encodes a boss feed payload (the frame adds the length with [`encode_frame`]). Rejects more slots or keys than the bounds, a
+/// row that is not 0 or 1 active, and a negative lifeMax.
+pub fn encode_boss_feed(f: &HostBossFeed) -> Result<Vec<u8>, String> {
+    if f.slots.len() > BOSS_MAX_SLOTS || f.keys.len() > BOSS_MAX_KEYS {
+        return Err(format!("boss feed: {} slots and {} keys, the most is {BOSS_MAX_SLOTS} and {BOSS_MAX_KEYS}", f.slots.len(), f.keys.len()));
+    }
+    let mut b = vec![0u8; BOSS_HEADER_BYTES];
+    b[0] = BOSS_KIND;
+    b[1] = (if f.deerclops_hostile { BOSS_FLAG_DEERCLOPS } else { 0 })
+        | (if f.zone_solar { BOSS_FLAG_ZONE_SOLAR } else { 0 })
+        | (if f.zone_vortex { BOSS_FLAG_ZONE_VORTEX } else { 0 })
+        | (if f.zone_nebula { BOSS_FLAG_ZONE_NEBULA } else { 0 })
+        | (if f.zone_stardust { BOSS_FLAG_ZONE_STARDUST } else { 0 });
+    b[4..6].copy_from_slice(&(f.slots.len() as u16).to_le_bytes());
+    b[6..8].copy_from_slice(&(f.keys.len() as u16).to_le_bytes());
+    for s in &f.slots {
+        let mut row = [0u8; BOSS_SLOT_BYTES];
+        row[0] = s.active as u8;
+        row[4..8].copy_from_slice(&s.net_id.to_le_bytes());
+        row[8..12].copy_from_slice(&s.spawn.scale.to_bits().to_le_bytes());
+        row[12..16].copy_from_slice(&s.spawn.players.to_le_bytes());
+        row[16..20].copy_from_slice(&s.spawn.difficulty.to_bits().to_le_bytes());
+        b.extend_from_slice(&row);
+    }
+    for k in &f.keys {
+        if k.life_max.iter().any(|&m| m < 0) {
+            return Err("boss feed: a negative reference lifeMax".into());
+        }
+        b.extend_from_slice(&k.spawn.scale.to_bits().to_le_bytes());
+        b.extend_from_slice(&k.spawn.players.to_le_bytes());
+        b.extend_from_slice(&k.spawn.difficulty.to_bits().to_le_bytes());
+        for m in &k.life_max {
+            b.extend_from_slice(&m.to_le_bytes());
+        }
+    }
+    Ok(b)
+}
+
+/// Whether a payload is a boss feed (dispatch on the type byte).
+pub fn is_boss_payload(p: &[u8]) -> bool {
+    p.first() == Some(&BOSS_KIND)
+}
+
+/// Decodes a boss feed payload. Checks the type byte, the zero bytes, the counts against the bounds, the exact length, the
+/// active flags (0 or 1) and the lifeMax values (never negative).
+pub fn decode_boss_feed(b: &[u8]) -> Result<HostBossFeed, String> {
+    if b.len() < BOSS_HEADER_BYTES {
+        return Err(format!("boss feed of {} bytes, the header is {BOSS_HEADER_BYTES}", b.len()));
+    }
+    if b[0] != BOSS_KIND {
+        return Err(format!("boss feed kind {:#x}, want {BOSS_KIND:#x}", b[0]));
+    }
+    if b[1] & !BOSS_FLAGS_MASK != 0 {
+        return Err(format!("boss feed: flags {:#x} have bits past the five defined", b[1]));
+    }
+    if b[2..4] != [0, 0] {
+        return Err("boss feed: the reserved bytes 2-3 are not zero".into());
+    }
+    let slots = u16::from_le_bytes([b[4], b[5]]) as usize;
+    let keys = u16::from_le_bytes([b[6], b[7]]) as usize;
+    if slots > BOSS_MAX_SLOTS || keys > BOSS_MAX_KEYS {
+        return Err(format!("boss feed: {slots} slots and {keys} keys, the most is {BOSS_MAX_SLOTS} and {BOSS_MAX_KEYS}"));
+    }
+    let want = BOSS_HEADER_BYTES + slots * BOSS_SLOT_BYTES + keys * BOSS_KEY_BYTES;
+    if b.len() != want {
+        return Err(format!("boss feed of {} bytes, {slots} slots and {keys} keys need {want}", b.len()));
+    }
+    let i32_at = |o: usize| i32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
+    let f32_at = |o: usize| f32::from_bits(i32_at(o) as u32);
+    let mut out = HostBossFeed {
+        deerclops_hostile: b[1] & BOSS_FLAG_DEERCLOPS != 0,
+        zone_solar: b[1] & BOSS_FLAG_ZONE_SOLAR != 0,
+        zone_vortex: b[1] & BOSS_FLAG_ZONE_VORTEX != 0,
+        zone_nebula: b[1] & BOSS_FLAG_ZONE_NEBULA != 0,
+        zone_stardust: b[1] & BOSS_FLAG_ZONE_STARDUST != 0,
+        ..HostBossFeed::default()
+    };
+    for i in 0..slots {
+        let o = BOSS_HEADER_BYTES + i * BOSS_SLOT_BYTES;
+        let active = match b[o] {
+            0 => false,
+            1 => true,
+            other => return Err(format!("boss feed slot {i}: active flag {other}, want 0 or 1")),
+        };
+        if b[o + 1..o + 4] != [0, 0, 0] {
+            return Err(format!("boss feed slot {i}: the reserved bytes are not zero"));
+        }
+        out.slots.push(HostBossSlot {
+            active,
+            net_id: i32_at(o + 4),
+            spawn: HostSpawnKey { scale: f32_at(o + 8), players: i32_at(o + 12), difficulty: f32_at(o + 16) },
+        });
+    }
+    let base = BOSS_HEADER_BYTES + slots * BOSS_SLOT_BYTES;
+    for k in 0..keys {
+        let o = base + k * BOSS_KEY_BYTES;
+        let mut life_max = [0i32; BOSS_REFERENCE_TYPES.len()];
+        for (t, m) in life_max.iter_mut().enumerate() {
+            *m = i32_at(o + 12 + 4 * t);
+            if *m < 0 {
+                return Err(format!("boss feed key {k}: a negative reference lifeMax {m}"));
+            }
+        }
+        out.keys.push(HostBossKey { spawn: HostSpawnKey { scale: f32_at(o), players: i32_at(o + 4), difficulty: f32_at(o + 8) }, life_max });
+    }
+    Ok(out)
 }
 
 /// Wraps a payload in a frame: u32 little-endian length, then the payload.
@@ -745,7 +945,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -1535,5 +1735,134 @@ mod tests {
         assert!(guard_scratch("/home/u/.cache/ref-sandbox-1/TerrariaServer.exe").is_err());
         assert!(guard_scratch("/home/u/.local/share/Terraria/host").is_err());
         assert!(guard_scratch("/tmp/scratch/copy-1/TerrariaServer.exe").is_ok());
+    }
+}
+
+#[cfg(test)]
+mod boss_feed_tests {
+    use super::*;
+
+    fn key(scale: f32, players: i32, difficulty: f32) -> HostSpawnKey {
+        HostSpawnKey { scale, players, difficulty }
+    }
+
+    fn sample() -> HostBossFeed {
+        let normal = key(1.0, 1, 1.0);
+        let expert = key(1.0, 2, 2.0);
+        let mut slots = vec![HostBossSlot::default(); 3];
+        slots[1] = HostBossSlot { active: true, net_id: 13, spawn: normal };
+        slots[2] = HostBossSlot { active: true, net_id: 125, spawn: expert };
+        HostBossFeed {
+            slots,
+            keys: vec![
+                HostBossKey { spawn: normal, life_max: [30, 10, 40, 40, 1000, 1000, 1000, 500, 500, 500, 300] },
+                HostBossKey { spawn: expert, life_max: [60, 20, 80, 80, 2000, 2000, 2000, 900, 900, 900, 600] },
+            ],
+            deerclops_hostile: true,
+            zone_solar: false,
+            zone_vortex: true,
+            zone_nebula: false,
+            zone_stardust: true,
+        }
+    }
+
+    #[test]
+    fn boss_layout_is_an_8_byte_header_then_20_byte_rows_then_56_byte_keys() {
+        let b = encode_boss_feed(&sample()).unwrap();
+        assert_eq!(b.len(), BOSS_HEADER_BYTES + 3 * BOSS_SLOT_BYTES + 2 * BOSS_KEY_BYTES);
+        assert_eq!(b[0], BOSS_KIND);
+        // Flags: bit 0 Deerclops, bit 2 vortex zone, bit 4 stardust zone.
+        assert_eq!(b[1], BOSS_FLAG_DEERCLOPS | BOSS_FLAG_ZONE_VORTEX | BOSS_FLAG_ZONE_STARDUST);
+        assert_eq!(&b[2..4], &[0, 0]);
+        assert_eq!(u16::from_le_bytes([b[4], b[5]]), 3, "slot count at offset 4");
+        assert_eq!(u16::from_le_bytes([b[6], b[7]]), 2, "key count at offset 6");
+        // Slot 1 is the first active row: active at +0, netID at +4, scale bits at +8, players at +12, difficulty bits at +16.
+        let r = BOSS_HEADER_BYTES + BOSS_SLOT_BYTES;
+        assert_eq!(b[r], 1);
+        assert_eq!(i32::from_le_bytes(b[r + 4..r + 8].try_into().unwrap()), 13);
+        assert_eq!(u32::from_le_bytes(b[r + 8..r + 12].try_into().unwrap()), 1.0f32.to_bits());
+        assert_eq!(i32::from_le_bytes(b[r + 12..r + 16].try_into().unwrap()), 1);
+        assert_eq!(u32::from_le_bytes(b[r + 16..r + 20].try_into().unwrap()), 1.0f32.to_bits());
+        // The first key: its lifeMax of type 14 (the second reference type) is at +12 + 4.
+        let k = BOSS_HEADER_BYTES + 3 * BOSS_SLOT_BYTES;
+        assert_eq!(i32::from_le_bytes(b[k + 12 + 4..k + 12 + 8].try_into().unwrap()), 10);
+        assert_eq!(i32::from_le_bytes(b[k + 12 + 40..k + 12 + 44].try_into().unwrap()), 300, "the last reference type (492)");
+    }
+
+    #[test]
+    fn boss_feed_round_trips_every_field() {
+        let f = sample();
+        assert_eq!(decode_boss_feed(&encode_boss_feed(&f).unwrap()).unwrap(), f);
+    }
+
+    #[test]
+    fn reference_lookup_is_by_type_and_exact_key() {
+        let f = sample();
+        assert_eq!(f.reference_life_max(14, key(1.0, 1, 1.0)), Some(10));
+        assert_eq!(f.reference_life_max(492, key(1.0, 2, 2.0)), Some(600));
+        assert_eq!(f.reference_life_max(14, key(1.0, 2, 1.0)), None, "a key not in the feed");
+        assert_eq!(f.reference_life_max(13, key(1.0, 1, 1.0)), None, "a type that is not a reference type");
+        // Bit for bit: a scale that differs by one ulp is another key.
+        assert_eq!(f.reference_life_max(14, key(f32::from_bits(1.0f32.to_bits() + 1), 1, 1.0)), None);
+    }
+
+    #[test]
+    fn a_feed_with_no_active_npc_has_no_keys() {
+        let f = HostBossFeed { slots: vec![HostBossSlot::default(); 200], ..HostBossFeed::default() };
+        let b = encode_boss_feed(&f).unwrap();
+        assert_eq!(b.len(), BOSS_HEADER_BYTES + 200 * BOSS_SLOT_BYTES);
+        assert_eq!(decode_boss_feed(&b).unwrap(), f);
+    }
+
+    #[test]
+    fn decoder_rejects_each_malformed_feed() {
+        let good = encode_boss_feed(&sample()).unwrap();
+        let mut b = good.clone();
+        b[0] = 0x86;
+        assert!(decode_boss_feed(&b).unwrap_err().contains("kind"));
+        let mut b = good.clone();
+        b[1] = 0x20;
+        assert!(decode_boss_feed(&b).unwrap_err().contains("flags"), "bit 5 is not defined");
+        let mut b = good.clone();
+        b[2] = 1;
+        assert!(decode_boss_feed(&b).unwrap_err().contains("reserved"));
+        let mut b = good.clone();
+        b[BOSS_HEADER_BYTES + BOSS_SLOT_BYTES] = 2;
+        assert!(decode_boss_feed(&b).unwrap_err().contains("active flag"));
+        let mut b = good.clone();
+        b[BOSS_HEADER_BYTES + BOSS_SLOT_BYTES + 1] = 1;
+        assert!(decode_boss_feed(&b).unwrap_err().contains("reserved bytes"));
+        let k = BOSS_HEADER_BYTES + 3 * BOSS_SLOT_BYTES;
+        let mut b = good.clone();
+        b[k + 12..k + 16].copy_from_slice(&(-5i32).to_le_bytes());
+        assert!(decode_boss_feed(&b).unwrap_err().contains("negative"));
+        assert!(decode_boss_feed(&good[..good.len() - 1]).unwrap_err().contains("need"), "a cut key");
+        let mut b = good.clone();
+        b.push(0);
+        assert!(decode_boss_feed(&b).unwrap_err().contains("need"), "a trailing byte");
+        let mut b = good.clone();
+        b[4..6].copy_from_slice(&600u16.to_le_bytes());
+        assert!(decode_boss_feed(&b).unwrap_err().contains("most"), "more slots than the bound");
+        assert!(decode_boss_feed(&good[..4]).is_err());
+    }
+
+    #[test]
+    fn encoder_rejects_too_many_slots_or_a_negative_maximum() {
+        let f = HostBossFeed { slots: vec![HostBossSlot::default(); BOSS_MAX_SLOTS + 1], ..HostBossFeed::default() };
+        assert!(encode_boss_feed(&f).is_err());
+        let mut f = sample();
+        f.keys[0].life_max[3] = -1;
+        assert!(encode_boss_feed(&f).is_err());
+    }
+
+    #[test]
+    fn the_flags_are_read_back_bit_for_bit() {
+        let mut f = HostBossFeed::default();
+        f.zone_solar = true;
+        f.zone_nebula = true;
+        let b = encode_boss_feed(&f).unwrap();
+        assert_eq!(b[1], BOSS_FLAG_ZONE_SOLAR | BOSS_FLAG_ZONE_NEBULA);
+        let d = decode_boss_feed(&b).unwrap();
+        assert!(d.zone_solar && d.zone_nebula && !d.zone_vortex && !d.zone_stardust && !d.deerclops_hostile);
     }
 }

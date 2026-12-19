@@ -136,6 +136,11 @@ impl<S: TickSource> SimLink<S> {
         self.latest.as_ref().and_then(|f| f.ui_feed.as_ref())
     }
 
+    /// Plan 72, 10a.7 item 3: the boss feed (spawn keys and reference maxima) of the latest tick, `None` when the host sent none.
+    pub fn boss_feed(&self) -> Option<&crate::host_link::HostBossFeed> {
+        self.latest.as_ref().and_then(|f| f.boss.as_ref())
+    }
+
     /// The host's tick of the latest snapshot.
     pub fn latest_tick(&self) -> Option<u64> {
         self.latest.as_ref().map(|f| f.tick)
@@ -204,7 +209,7 @@ mod tests {
                 self.rects.push(rect);
                 TileBlock { rect, world_w: 100, world_h: 50, records: vec![Default::default(); rect.tiles()] }
             });
-            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None }, block))
+            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None }, block))
         }
     }
 

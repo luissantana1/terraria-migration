@@ -45,6 +45,17 @@ pub const BLACK: [u8; 4] = [0, 0, 0, 255];
 /// `Color.LimeGreen`.
 pub const LIME_GREEN: [u8; 4] = [50, 205, 50, 255];
 
+/// `Images/UI/UI_BossBar` (the boss bar sheet, 516 x 348).
+pub const BOSS_BAR_SHEET: &str = "Images/UI/UI_BossBar";
+/// `TextureAssets.NpcHeadBoss[0..40]` (`Asset[40]` in vanilla): the boss head icons, by `head_index`.
+pub const BOSS_HEAD_SHEETS: [&str; 40] = [
+    "Images/NPC_Head_Boss_0", "Images/NPC_Head_Boss_1", "Images/NPC_Head_Boss_2", "Images/NPC_Head_Boss_3", "Images/NPC_Head_Boss_4", "Images/NPC_Head_Boss_5", "Images/NPC_Head_Boss_6", "Images/NPC_Head_Boss_7",
+    "Images/NPC_Head_Boss_8", "Images/NPC_Head_Boss_9", "Images/NPC_Head_Boss_10", "Images/NPC_Head_Boss_11", "Images/NPC_Head_Boss_12", "Images/NPC_Head_Boss_13", "Images/NPC_Head_Boss_14", "Images/NPC_Head_Boss_15",
+    "Images/NPC_Head_Boss_16", "Images/NPC_Head_Boss_17", "Images/NPC_Head_Boss_18", "Images/NPC_Head_Boss_19", "Images/NPC_Head_Boss_20", "Images/NPC_Head_Boss_21", "Images/NPC_Head_Boss_22", "Images/NPC_Head_Boss_23",
+    "Images/NPC_Head_Boss_24", "Images/NPC_Head_Boss_25", "Images/NPC_Head_Boss_26", "Images/NPC_Head_Boss_27", "Images/NPC_Head_Boss_28", "Images/NPC_Head_Boss_29", "Images/NPC_Head_Boss_30", "Images/NPC_Head_Boss_31",
+    "Images/NPC_Head_Boss_32", "Images/NPC_Head_Boss_33", "Images/NPC_Head_Boss_34", "Images/NPC_Head_Boss_35", "Images/NPC_Head_Boss_36", "Images/NPC_Head_Boss_37", "Images/NPC_Head_Boss_38", "Images/NPC_Head_Boss_39",
+];
+
 /// One NPC row as the caller reads it from the snapshot (`Main.npc[i]`). `ai` and `local_ai` are `ai[0..4]` and `localAI[0..4]`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BossNpcInput {
@@ -82,8 +93,8 @@ pub struct SpawnKey {
     pub scale: f32,
     /// `playerCountForMultiplayerDifficultyOverride` (`statsAreScaledForThisManyPlayers`).
     pub players: i32,
-    /// `difficultyOverride` (`difficulty`, the `GameDifficultyLevel` value).
-    pub difficulty: i32,
+    /// `difficultyOverride` (`difficulty`, a float in C#: 1 for the normal game, the host's value is compared bit for bit).
+    pub difficulty: f32,
 }
 
 /// What the per-boss bars read from the world. Every field is a caller input (none is in the snapshot, and none is read from
@@ -709,7 +720,7 @@ mod tests {
             alpha: 0,
             hitbox,
             center,
-            spawn: SpawnKey { scale: 1.0, players: 1, difficulty: 0 },
+            spawn: SpawnKey { scale: 1.0, players: 1, difficulty: 1.0 },
         }
     }
 
