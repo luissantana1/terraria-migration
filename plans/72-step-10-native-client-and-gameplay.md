@@ -2988,3 +2988,24 @@ instrumentation was never committed (the commit is the timer pin alone).
 
 **Scratch.** `.gitignore` gained `/scratch-repro/` (commit 04a7675). The instrumented copy, its run logs and the old scratch
 trees were removed after the run; the small result files are kept in `terraria-migration/scratch-repro/`.
+
+### Part 0 check: the vanilla arm of GAMEPLAY_TRACE (10a.7 build agent, 2026-12-18)
+
+**Question.** Does the vanilla side of the gameplay compare (`GAMEPLAY_TRACE`, `tools/gameplay-compare.py`) need the ambience pin too?
+
+**Answer: no rebuild needed.** The vanilla arm is the same server binary as the port arm (`build-server/TerrariaServer.exe`,
+`tools/run-oracle-server.sh`) run without the native flags (`env -u TRS_HOST_PORT`, no `ORACLE_INPUT`, no `*_LIVE`). `GameplayTrace.cs`
+and `PinRandom` (`csharp/server/PortDiag/Oracle.cs`, which has the `AmbienceServer` rebuild from 4896eeb) are on that path. The
+pristine build (`build-pristine/Terraria.exe`, `tools/build-pristine.sh`) compiles the pristine client tree and `csharp/client` only: it
+has no server oracle and no trace recorder, so it is not the gameplay trace's vanilla side. `csharp/client/PortDiag/Oracle.cs` has a
+`PinRandom` without the ambience line; the client oracle is not on the gameplay-compare path (its runs are not reproducible by design,
+see the 10a.6 A1 notes), so it was left unchanged.
+
+**Check.** `tools/build-server.sh` rebuilt at HEAD (build fc69f897ffb9, 0 errors). Ten vanilla runs of the census-on scenario
+(`PLAYER_CENSUS=1 GAMEPLAY_TRACE=... ORACLE_WAIT_CAP=900 tools/run-oracle-server.sh Kingdom_of_Hoodlums <out> 1500`, slots 3 and 4,
+five each, `scratch-repro/verify.sh p0-vanilla 3|4 1 5`): every oracle output is md5 8e8957b8 (the same as
+`scratch-repro/base-oracle-fixed.txt`), every gameplay trace is md5 1afa94f8, and each log's `[run-config]` line reads the same
+build and settings, with `[ORACLE] rng pinned ... ambience timer pinned`.
+
+**Baseline.** Unchanged: `scratch-repro/base-oracle-fixed.txt` (md5 8e8957b8) is still the census-on vanilla reference, and the
+gameplay compare's vanilla trace is the same bytes (1afa94f8) across the ten runs. The Rust/C# comparison baseline does not change.
