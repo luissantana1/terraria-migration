@@ -1939,7 +1939,15 @@ TreePaintDump.Run();
 		// rather than skipping the draws altogether.
 		Main.windCounter = 1200;
 		Main.extremeWindCounter = 20;
-		Console.WriteLine("[ORACLE] rng pinned, seed " + seed + "; wind counters fixed");
+		// The ambience server is built when the world loads, before this pin. Its first spawn timer is a
+		// draw from Main.rand (AmbienceServer ctor -> ResetSpawnTime), so that timer took its value from
+		// whatever the loading phase had left in the stream, and the loading phase is paced by the wall
+		// clock (ForceUpdate runs Update while the world loads). A run whose timer expired early spawned
+		// an ambience entity early, which drew from Main.rand at a run-specific tick (10a.6 repro: the
+		// divergent runs' first spawn tick equals the tick their timer reached zero). Rebuilding it here
+		// draws the timer from the pinned stream instead.
+		Main.AmbienceServer = new Terraria.GameContent.Ambience.AmbienceServer();
+		Console.WriteLine("[ORACLE] rng pinned, seed " + seed + "; wind counters fixed; ambience timer pinned");
 	}
 
 	/// `Main.rand`'s stream position, read from UnifiedRandom's private cursor without taking a
