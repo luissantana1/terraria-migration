@@ -735,6 +735,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 right_release: hud_screen.mouse_right_release,
             };
             let lists_now = sim.as_ref().and_then(|s| s.menu_lists());
+            if let Some(h) = sim.as_ref().and_then(|s| s.hair()) {
+                menu.set_hair_unlocks(h.unlocks.clone());
+            }
             let frame = menu.tick(loc, ui_bridge.assets(), fonts.as_deref(), [dw as i32, dh as i32], &menu_facts, mouse, lists_now);
             menu_draws_seen += 1;
             if let Err(e) = menu.draw(&mut ui_batch, ui_bridge.assets(), fonts.as_deref(), &frame, &mut menu_report) {

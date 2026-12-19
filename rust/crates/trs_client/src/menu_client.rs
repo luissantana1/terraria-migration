@@ -270,6 +270,8 @@ pub struct MenuClient {
     pub creation_rng: CreationRng,
     /// The creation record (see [`CreationRecord`]).
     pub record: CreationRecord,
+    /// `Hairstyles.AvailableHairstyles` from the host's hair feed (0x89), when one has arrived (see [`MenuClient::set_hair_unlocks`]).
+    hair_unlocks: Option<Vec<i32>>,
     /// `AssignRandomWorldName`'s `Language.SelectRandom` sources, from the English table (see [`MenuClient::load_random_names`]).
     random_names: RandomWorldNames,
     random_names_loaded: bool,
@@ -306,7 +308,14 @@ impl MenuClient {
             random_names: RandomWorldNames::default(),
             random_names_loaded: false,
             secret_enabled: Vec::new(),
+            hair_unlocks: None,
         }
+    }
+
+    /// The host's hair unlock list (`Hairstyles.AvailableHairstyles`, the hair feed's ids, in the host's order). The creation
+    /// screen reads it when it opens; a list that changes while it is open is not seen until the next open.
+    pub fn set_hair_unlocks(&mut self, ids: Vec<i32>) {
+        self.hair_unlocks = Some(ids);
     }
 
     /// The `RandomWorldName_*` lists of `UIWorldCreation.AssignRandomWorldName`, in table order (`Language.SelectRandom` draws
@@ -576,7 +585,10 @@ impl MenuClient {
             ui_scale: 1.0,
             texts: CreationTexts(texts),
             colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: CREATIVE_COLOUR },
-            hairstyles: (0..50).collect(),
+            // `Hairstyles.AvailableHairstyles` as the host's hair feed (0x89) sent it; the fixture 0-49 only until a feed arrives.
+            hairstyles: self.hair_unlocks.clone().unwrap_or_else(|| (0..50).collect()),
+            // `Main.runningCollectorsEdition` (UICharacterCreation 1758): the registry key or the Steam DLC (`CheckBunny`). This
+            // port has neither (no Steam), so it is false; the host would report it if that ever changed.
             collectors_edition: false,
             assets: assets.clone(),
         };
