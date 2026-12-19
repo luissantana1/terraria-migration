@@ -659,10 +659,10 @@ Built compile-only, 2026-12-18 (Haiku build agent). Layer driver in `trs_ui`, th
 | Ported (trs_ui draw exists, not called) | Town NPC House Banners (`house_banners`, state stand-in, Q11), Ingame Options (`ingame_options`), Invasion Progress Bars (`invasion_bar`), Map / Minimap (`minimap`; WIRED 10a.9a, draws nothing until the texture exists; the full map is not wired), Hair Window (`hair_window`), Dresser Window (`dresser_window`), NPC / Sign Dialog (`npc_chat_sign`), Interface Logic 3 and 4 (`interface_logic`), Hotbar (`inworld::hotbar_layer`), Radial Hotbars (`radial_hotbars`), Mouse Text (`mouse_text`), Player Chat (`chat_layer`), Cursor (`cursor`), Mouse Over (`mouse_over`), Interact Item Icon (`interact_icon`) |
 | Stub, 10a.4 | Entity Markers, Tile Grid Option, Wire Selection |
 | Stub, 10a.5 | Smart Cursor Targets, Laser Ruler, Ruler, Entity Health Bars, Resource Bars, Info Accessories Bar, Builder Accessories Bar |
-| Wired, partial, 10a.9b and 10a.9c | Fancy UI (layer 12; the bestiary state (`bestiary_client`) and the emote menu state (`emote_client`, 10a.9c); the bars, mouse over and cursor of `IngameFancyUI.Draw` are not run) |
+| Wired, partial, 10a.9b, 10a.9c and 10a.9d | Fancy UI (layer 12; the bestiary state (`bestiary_client`), the emote menu state (`emote_client`, 10a.9c) and the achievements page (`achievements_client`, 10a.9d: no in-game caller yet); the bars, mouse over and cursor of `IngameFancyUI.Draw` are not run) |
 | Stub, 10a.6 | Inventory, Mouse Item / NPC Head |
 | Stub, 10a.7 (superseded by `## 10a.7 status`: Player Chat, NPC / Sign Dialog and Death Text wired; Sign Tile Bubble, Hair Window, Dresser Window, Achievement Complete Popups and the boss bars still stub or unfed) | Sign Tile Bubble, Hair Window, Dresser Window |
-| Stub, 10a.9 | Achievement Complete Popups, Settings Button |
+| Stub, 10a.9 | Settings Button (10a.9f). Achievement Complete Popups (layer 16) is WIRED since the 10a.7 follow-up (`mark_wired`); its card click (`OpenAchievementsAndGoto`) is owed to 10a.9d's in-game caller |
 | Stub, 10a.9c (decided: NOT routed here; see `## 10a.9c status`) | Emote Bubbles (the NPC bubbles are drawn by the world pass, `fx.bubbles` in `main.rs`; routing the layer too would draw them twice; the player bubbles have no feed) |
 | Stub, 10a.2 | Interface Logic 2 (logic only, no draw port) |
 | Stub, 10a.11 | Interface Logic 1, Gamepad Lock On, Hide UI Toggle, Capture Manager Check, Control Hints, Diagnose Net, Debug Stuff |
@@ -3565,3 +3565,85 @@ rectangles, scrollbar rule); (3) the sheet frames of six ids (`Texture2D.Frame(8
 4. Blocker 3: the player bubbles' feed: a new typed frame kind (one-off, like the hair and dresser feeds) or a snapshot block (a bump). Not added here: the brief forbids both without the user's OK.
 5. Layer 1.1: confirm that the NPC bubbles stay in the world pass (recommended) and the layer stays a stub; or move them into the layer when the sprite order is decided.
 
+## 10a.9d status (achievements, Haiku build agent, 2026-12-19)
+
+Code commit: the commit that adds `rust/crates/trs_client/src/achievements_client.rs` (new), `menu_client.rs`, `lib.rs`, and the
+`trs_ui` `achievements_menu.rs` accessor `back_centre`. This section's commit follows it (hashes in the final report). No snapshot bump
+(v60 stays), no input bit, no command kind or CALL op, no new frame kind, no C# or rewriter change, no `trs_render` change, no
+`server/` or `host/` edit. `cargo check --release -p trs_client --offline` clean (warnings only in `terraria_rs` and older `trs_client`
+files). Tests: `cargo test --release -p trs_client --lib --offline achievement` 8 passed (7 in `achievements_client`, one `host_link`
+popup record); `menu_client` 15 passed (1 new: the screen opens the page); `trs_client` lib full 413 passed (was 406); `trs_ui` lib
+`achievement` filter 31 passed (no trs_ui logic changed). Not run: the live client, any recorder, any oracle.
+
+**Verdict: the page is routed from the title menu and opens, closes and clicks as vanilla in tests, but it shows NO achievements: the
+achievement list and the completion states are not in the snapshot or any typed frame, so nothing can be fed.** The in-game entry has no
+caller until 10a.9f (the settings button) and the popup and advisor clicks.
+
+**Piece table**
+
+| Piece (vanilla) | State | Where |
+|---|---|---|
+| Title button (`Main.cs` 50044 `MenuUI.SetState(AchievementsMenu)`, menu row 2, `menu_modes_c.rs` 88-92: sound 10, mode 888, `OpenMenuUiScreen("achievements")`) | WIRED: the route is no longer a "not wired yet" note; it opens the page on the next frame the fonts are ready (`want_screen`, as the select screens do) | `menu_client.rs` `route`, `tick` (want_screen match), `open_achievements` |
+| Title page open (`IngameFancyUI.OpenAchievements`, gameMenu: `MenuUI.SetState`, top 220) | WIRED: `AchievementsClient::open_title` builds `trs_ui::achievements_menu::AchievementsMenu` (`OnActivate`, `open(game_menu = true)`) | `achievements_client.rs` |
+| Title back (`GoBackClick`, `UIAchievementsMenu.cs` 144-148: `Main.menuMode = 0`, `IngameFancyUI.Close()` = sound 11, no `playerInventory` change on the title) | WIRED: the page closes, sound 11 once, `menu_mode` MAIN; tested in `achievements_client` (sound 12 hover then 11 close) | `achievements_client.rs` `close`; `menu_client.rs` `tick` (the `Back` out) |
+| In-game open (`IngameFancyUI.OpenAchievements` outside the menu: `OpenUIState(AchievementsMenu)`, `IngameFancyUI.cs` 35-45) | WIRED in code, NO CALLER: `AchievementsClient::open_in_game` (the fancy state through the bestiary's `IngameState`, the top 120) | `achievements_client.rs` `open_in_game` (tested) |
+| In-game back (`GoBackClick`, `Close()` not quiet: sound 11, `playerInventory` set, `IngameFancyUI.cs` 162-185) | WIRED in code (tested with the in-game open) | `achievements_client.rs` `close` |
+| Settings button (`IngameOptions.cs` 294: `Close()`, `OpenAchievements()`) | NOT WIRED: the settings window is 10a.9f | owed 10a.9f |
+| Advisor card and popup clicks (`OpenAchievementsAndGoto`, `AchievementAdvisor.cs` 71 and 118, `InGamePopups.cs` 134 and 139, `AchievementTagHandler.cs` 24) | NOT WIRED: the goto (`trs_ui` `goto_achievement`) exists; the card's clicks need the feed (no list to goto) and the advisor's inventory gate (10a.9b blocker 1) | owed (feed, 10a.6 inventory gate) |
+| The list (`CreateAchievementsList`, cards with icons, names, descriptions, trackers, the completed sort) | NOT FED: the page gets `Vec::new()`; the `trs_ui` modules (`achievement_item`, `achievement_data`, the sort, the tracker bar) are built and tested but draw nothing for an empty list | owed: the feed (see blocker 1) |
+| Category toggles and their filter (`_categoryButtons`, `FilterList`, sound 12, tooltip) | WIRED (trs_ui tree, tested in `achievements_menu`): the four toggles start on; the page's tooltip draws on hover | `trs_ui/src/achievements_menu.rs` |
+| Hover and sound (`FadedMouseOver`, sound 12) | WIRED (tested) | `achievements_client.rs` `update` |
+| Scroll (the list's scrollbar) | WIRED in the tree (`list::update_scrollbar`); empty list, nothing to scroll | `achievements_menu.rs` |
+| Draw (`UIAchievementsMenu.Draw` 105-137, the back button and the title) | PARTIAL: the tree draws (panel, title, toggles, back button); the page's sheets (`Images/UI/Achievements`, `Achievement_Categories`) are in the UI asset list (`ui_sheets.rs`) but the title's `MenuUI` draw runs only with fonts; item text is not wrapped (identity wrap, no item exists) | `AchievementsClient::draw`, `menu_client.rs` `draw` |
+| Gamepad (`SetupGamepadPoints`, `UILinkPointNavigator`) | NOT PORTED (step 9 link points; decision 127) | owed |
+| Achievement Complete Popups (layer 16) | WIRED since the 10a.7 follow-up (not changed here); its card click is the in-game caller above | `main.rs` layer 16 |
+
+**Layouts (from `trs_ui` `achievements_menu`, not recorded against vanilla).** Outer element 80 percent of the screen width, clamped 700 to 900
+px, top 220 on the title (120 in game), height 220 short of the bottom (the title's top and height are set in `open`); the panel 110 short
+of the outer; the title box centred 33 px up; the list 25 px narrower than the panel, 50 px down; the back button as `initialize_page` places it; the
+four toggles 34 px apart. The page is built from the screen size `[1280, 720]` in the tests; the title passes the client's screen.
+
+**Client-kept values.** `AchievementsClient`: the page (while open: the tree, the toggles, the list scroll, the hover colours and the item
+state), `game_menu` (title or in game), `clock_ms` (advanced one tick, 1000/60 ms, per update: the 200 ms click guard counts down with
+`elapsed_ms`; passing zero would keep the clicks off for good), `fancy` and `host` (the in-game `IngameState`, shared with the bestiary and
+the emote menu), the queued effect sounds. `MenuClient.achievements` (the title's instance). The four category toggles live in the tree
+(vanilla keeps them on the `UIToggleImage`s).
+
+**Blockers (named, each stopped item only).**
+1. **The achievement data is not on the client.** Missing: (a) the list, `Main.Achievements.CreateAchievementsList` order: per entry the
+   `Id`, `Name`, `AchievementCategory`, the icon index (`GetIconIndex`), whether it has a tracker and the tracker's `Value` and `MaxValue`
+   (int or float); the localized title and description are the language keys (`FriendlyName`, `Description`), which the client can resolve
+   itself. (b) the per-player completion: one `IsCompleted` bit per registered achievement, per player (the linked host's
+   `AchievementManager`, `LinkedLocal.AchievementsOn`, 10a.7 follow-up). Neither is in the snapshot (`WorldSnap`, `PlayerSnap`) or any typed
+   down-frame (the typed frames are 0x82 to 0x8C: the popup feed 4 carries only completions as they happen). What the frame would carry:
+   a typed down-frame (a new kind, not added here): once per session, the list in `CreateAchievementsList` order (id, name, category, icon
+   index, tracker kind and values); each tick (or on change), the completed bits for each local player, in the same order. Needs the user's
+   OK (a new frame kind; a snapshot block would need a bump).
+2. **The in-game entry has no caller** (the settings button, 10a.9f; the card clicks, blocker 1). Until then the page opens from the title only.
+3. **The inventory advisor card** (`AchievementAdvisor`, the inventory row) waits for the inventory gate (10a.9b blocker 1, the `main.rs`
+   `player_inventory` false).
+4. **The popup and advisor clicks** (`OpenAchievementsAndGoto`) need a goto by name (`goto_achievement` is built) and blocker 1.
+
+**Owed recorder compares (listed, not run).** (1) The title's achievements page at 1280 by 720 against vanilla's `UIAchievementsMenu` element
+tree (the layout above; the `ui-record` recorder has no achievements scene yet); (2) the category tooltip text and position on hover; (3) the
+item cards and the locked and unlocked icon frames (blocker 1); (4) the in-game page (`IngameFancyUI.Draw` with the fancy layer) once 10a.9f
+calls it; (5) the sounds 10, 11 and 12 against the audio trace (`--mode audio-trace`).
+
+**Vanilla-difference rows (for VALIDATION_RULES.md, not added here).**
+1. The page shows no achievements (no cards, no completion marks, no categories' counts): a visible difference until the feed exists.
+2. The page is reachable from the title only (the in-game entry is 10a.9f).
+3. Item text is not wrapped (no item exists yet; the identity wrap is a stated stub).
+4. The page's clock assumes 60 ticks a second (1000/60 ms per update); the vanilla `GameTime` is the real frame time.
+5. The gamepad link points are absent (step 9).
+
+**Findings outside this sub-step (named, not fixed).** The title's select screens (`MenuClient::frame_input`, `menu_client.rs`) pass
+`elapsed_ms: 0.0`. The trs_ui `UserInterface::set_state` sets a 200 ms click guard that counts down with `elapsed_ms`, so after a select
+screen opens (its `open` calls `set_state`) the guard may never clear and its clicks would stay off. Read from the code, NOT run: a live
+or a headless click test on the character or world select decides it. The fix is the same as this page's: a real `elapsed_ms` per tick.
+
+**Decisions needed (the user).**
+1. The feed for blocker 1: a new typed down-frame (recommended: once per session for the list, the completed bits per tick for each local
+   player, the same layout style as 0x85) or a snapshot block (a bump). Until then the title page stays empty; say if it should stay routed
+   or be held back until the feed.
+2. The in-game entry: confirm 10a.9f (the settings window's achievements button) is the caller; the card clicks wait for the feed.
+3. The select-screen click guard (the finding above): confirm it is a bug to fix in the next title sub-step.
