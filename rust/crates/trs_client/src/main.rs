@@ -689,6 +689,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             mouse_right_release: hud_right_release,
             cursor_scale: hud.cursor.scale,
         };
+        // Plan 72, 10a.9 decision 3 (2026-12-19): `Main.playerInventory` is the host's flag from the dresser feed (kind 0x8A, bit 5),
+        // not a placeholder. The host sets it on the inventory key, on chest and shop opens, and clears it on close (vanilla).
+        let host_inventory_open = sim.as_ref().and_then(|s| s.dresser()).is_some_and(|d| d.player_inventory);
         // Plan 72, 10a.5 phase 3: the hotbar's frame, owned (the name texts come from the loaded `Localization`). `inventoryBack` is
         // `(byte)invAlpha` from the layer 24 step (plan 72, 10a.6 item 2; it was a 220 stand-in before).
         // Plan 72, 10a.6 item 2: `DrawInterface_24_InterfaceLogic2` (pristine Main.cs 46678-46704) steps `invAlpha` once per interface draw and
@@ -703,7 +706,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     affix: &affix,
                     mouse_text: hud.mouse_text.color,
                     inventory_back: trs_client::hud_inputs::inventory_back_of(&inv_alpha),
-                    player_inventory: false,
+                    player_inventory: host_inventory_open,
                     ignore_mouse_interface: false,
                     block_mouse: false,
                     control_torch: false,
@@ -1065,7 +1068,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 guide_air: true,
                                 classic_grid_control: false,
                                 shift_in_use: false,
-                                player_inventory: false,
+                                player_inventory: host_inventory_open,
                                 screen_width: hud_screen.width,
                                 screen_height: hud_screen.height,
                                 mh: 0,
