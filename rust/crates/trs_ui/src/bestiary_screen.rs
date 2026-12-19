@@ -261,6 +261,15 @@ impl BestiaryScreen {
     }
 
     /// The screen's tree (the layout and the draws read it).
+    /// Replaces the entries and their callbacks when the unlock states change (the tracker). The filter, sort, grid and search
+    /// state stay; the working set is rebuilt from the new entries (`recalculate`).
+    pub fn replace_entries(&mut self, entries: Vec<EntryIn>, callbacks: Callbacks) {
+        self.state.grid.update_entries(entries.len());
+        self.entries = entries;
+        self.callbacks = callbacks;
+        self.recalculate();
+    }
+
     pub fn tree(&self) -> &ElementTree {
         &self.ui.tree
     }

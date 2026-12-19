@@ -139,6 +139,7 @@ pub mod achievement_item;
 pub mod achievements_menu;
 pub mod in_game_popups;
 pub mod bestiary_screen_flow;
+pub mod bestiary_table;
 pub mod group_option;
 pub mod ui_dust;
 pub mod ui_commands;
