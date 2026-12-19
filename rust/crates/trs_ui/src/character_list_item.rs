@@ -415,7 +415,7 @@ pub(crate) mod test_support {
     }
 
     pub(crate) fn colors() -> DifficultyColors {
-        DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: [255, 255, 255, 255] }
+        DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: [255, 120, 187, 255] }
     }
 
     pub(crate) fn player(id: &str, name: &str) -> PlayerIn {

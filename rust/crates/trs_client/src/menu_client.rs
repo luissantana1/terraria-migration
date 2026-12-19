@@ -221,6 +221,12 @@ pub struct MenuDrawReport {
     pub text_skipped: usize,
 }
 
+/// `Main.creativeModeColor` = `Color.Lerp(Color.HotPink, Color.White, 0.1f)` (Main.cs 982): HotPink (255,105,180) lerped with XNA's
+/// truncating lerp, [255,120,187]. Checked by `difficulty_colours_are_vanilla`.
+pub const CREATIVE_COLOUR: [u8; 4] = [255, 120, 187, 255];
+/// `Main.legendaryModeColor` = `Color.LimeGreen` (Main.cs 984).
+pub const LEGENDARY_COLOUR: [u8; 4] = [50, 205, 50, 255];
+
 /// The title menu's client state for one run.
 pub struct MenuClient {
     pub state: MenuState,
@@ -537,7 +543,7 @@ impl MenuClient {
                 mana_max_suffix: self.key("GameUI.PlayerManaMax"),
             },
             // `Main.mcColor` (1, 0.6, 0), `Main.hcColor` (1, 0.15, 0.1), white for creative (Main.cs 978-980).
-            colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: [255, 255, 255, 255] },
+            colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: CREATIVE_COLOUR },
             // The Russian culture's wider difficulty panel is not read yet (the culture is English here).
             wide_difficulty: false,
             players: Vec::new(),
@@ -569,7 +575,7 @@ impl MenuClient {
             screen: [screen[0] as f32, screen[1] as f32],
             ui_scale: 1.0,
             texts: CreationTexts(texts),
-            colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: [255, 255, 255, 255] },
+            colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: CREATIVE_COLOUR },
             hairstyles: (0..50).collect(),
             collectors_edition: false,
             assets: assets.clone(),
@@ -614,7 +620,7 @@ impl MenuClient {
 
     /// The world select screen (`UIWorldSelect`, mode 6). The list is the host's saved worlds; the texts and the item colours
     /// are vanilla's (`Main.mcColor`, `Main.hcColor`, `Main.creativeModeColor` = HotPink lerped 10% to white, rounded down;
-    /// the legendary colour is the port's fixture value, owed a check).
+    /// the legendary colour is `Main.legendaryModeColor`, LimeGreen).
     fn open_world_select(&mut self, assets: &Assets, screen: [i32; 2]) {
         let player_creative = self.lists.players.get(self.state.selected_player).map(|p| p.difficulty == 3).unwrap_or(false);
         let input = WorldSelectInput {
@@ -649,7 +655,7 @@ impl MenuClient {
                     player_creative_world_not: self.key("UI.PlayerIsCreativeAndWorldIsNotCreative"),
                     player_not_creative_world_is: self.key("UI.PlayerIsNotCreativeAndWorldIsCreative"),
                 },
-                colors: WorldColors { expert: [255, 153, 0, 255], master: [255, 38, 25, 255], creative: [255, 120, 187, 255], legendary: [255, 0, 255, 255] },
+                colors: WorldColors { expert: [255, 153, 0, 255], master: [255, 38, 25, 255], creative: CREATIVE_COLOUR, legendary: LEGENDARY_COLOUR },
                 english: true,
                 active_player_creative: player_creative,
                 menu_multiplayer: false,
@@ -674,7 +680,7 @@ impl MenuClient {
             screen: [screen[0] as f32, screen[1] as f32],
             ui_scale: 1.0,
             texts: CreationTexts(self.creation_texts()),
-            colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: [255, 120, 187, 255] },
+            colors: DifficultyColors { medium: [255, 153, 0, 255], hard: [255, 38, 25, 255], creative: CREATIVE_COLOUR },
             active_player_creative: player_creative,
             game_mode: 0,
             initial_name: self.pending_world_name.clone(),
@@ -1190,6 +1196,19 @@ mod tests {
         assert!(c.unapplied.iter().any(|t| t.contains("nothing is written")), "seed writes are named, not done");
         c.apply_world_creation_out(WorldCreationOut::OpenWorldSelect);
         assert_eq!(c.want_screen, Some("world_select"), "Back: the world select");
+    }
+
+    /// The difficulty colours (Main.cs 978-984; XNA's `Color.Lerp` truncates `a + (b - a) * t` per channel: HotPink (255,105,180) to
+    /// white at 0.1 is (255, 120.0, 187.5), so (255,120,187)); mc is `Color(1f, 0.6f, 0f)` and hc `Color(1f, 0.15f, 0.1f)`, each
+    /// channel `(byte)(f * 255)`: (255,153,0) and (255,38,25). LimeGreen is (50,205,50).
+    #[test]
+    fn difficulty_colours_are_vanilla() {
+        let lerp = |a: f32, b: f32, t: f32| (a + (b - a) * t) as i32;
+        assert_eq!([lerp(255.0, 255.0, 0.1), lerp(105.0, 255.0, 0.1), lerp(180.0, 255.0, 0.1)], [255, 120, 187]);
+        assert_eq!(CREATIVE_COLOUR, [255, 120, 187, 255]);
+        assert_eq!([(1.0f32 * 255.0) as u8, (0.6f32 * 255.0) as u8, 0], [255, 153, 0]);
+        assert_eq!([(1.0f32 * 255.0) as u8, (0.15f32 * 255.0) as u8, (0.1f32 * 255.0) as u8], [255, 38, 25]);
+        assert_eq!(LEGENDARY_COLOUR, [50, 205, 50, 255]);
     }
 
     /// `AssignRandomWorldName` lists (`Lang.CreateDialogFilter`, UIWorldCreation.cs 1004-1026): the counts of the English table

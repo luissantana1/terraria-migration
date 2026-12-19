@@ -816,7 +816,7 @@ pub(crate) mod test_support {
     }
 
     pub(crate) fn colors() -> WorldColors {
-        WorldColors { expert: [255, 153, 0, 255], master: [255, 38, 25, 255], creative: [255, 200, 220, 255], legendary: [255, 0, 255, 255] }
+        WorldColors { expert: [255, 153, 0, 255], master: [255, 38, 25, 255], creative: [255, 120, 187, 255], legendary: [50, 205, 50, 255] }
     }
 
     pub(crate) fn ctx() -> WorldItemContext {
