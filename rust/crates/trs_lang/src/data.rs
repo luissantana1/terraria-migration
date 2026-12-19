@@ -17,6 +17,15 @@ pub struct Localization {
     pub lang: Lang,
 }
 
+impl Localization {
+    /// The text of a legacy table (`Lang.inter`, `menu`, `gen`, ...; `Lang::legacy` holds their KEYS, as vanilla's `LocalizedText` array
+    /// holds the texts): each entry resolved by the manager (a missing key stays the key), as `Lang.inter[n].Value` reads it.
+    pub fn legacy_values(&self, name: &str) -> Option<Vec<String>> {
+        let keys = self.lang.legacy.get(name)?;
+        Some(keys.iter().map(|k| self.manager.get_text_value(k).unwrap_or_else(|_| k.clone())).collect())
+    }
+}
+
 /// Loads the English culture from the data folder: the table files, then `Lang.InitializeLegacyLocalization`.
 pub fn load_english(dir: &Path) -> Result<Localization, String> {
     let names = fs::read_to_string(dir.join("resources.txt")).map_err(|e| format!("resources.txt: {e}"))?;

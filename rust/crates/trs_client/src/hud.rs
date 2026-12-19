@@ -277,7 +277,7 @@ pub fn draw_builder_layer(batch: &mut UiBatch, assets: &Assets, snap: &Snapshot,
 /// The invasion bar's strings (`Lang.inter[83..88]`, `DungeonDefenders2.InvasionProgressTitle`, `Game.WaveMessage`,
 /// `Game.InvasionPoints`, `Game.WaveCleared`) from the loaded tables.
 pub fn invasion_strings(loc: &Localization) -> Result<InvasionStrings, String> {
-    let inter = loc.lang.legacy.get("inter").ok_or("no legacy interface table")?;
+    let inter = &loc.legacy_values("inter").ok_or("no legacy interface table")?;
     let i = |k: usize| inter.get(k).cloned().ok_or_else(|| format!("LegacyInterface.{k} missing"));
     let key = |k: &str| loc.manager.get_text_value(k).map_err(|e| format!("{k}: {e:?}"));
     Ok(InvasionStrings {

@@ -71,7 +71,7 @@ pub struct ChestFrame<'a> {
 /// `Lang.inter`, `chestType`, `chestType2`, `dresserType` and the bank names from the loaded legacy tables (ChestUI.cs 135-158).
 /// `item_3988`, `3813` and `4076` are the item names (`Lang.GetItemNameValue`, the manager's text by key).
 pub fn chest_lang(loc: &Localization) -> Result<ChestLang, String> {
-    let legacy = |k: &str| loc.lang.legacy.get(k).cloned().ok_or_else(|| format!("no legacy table {k}"));
+    let legacy = |k: &str| loc.legacy_values(k).ok_or_else(|| format!("no legacy table {k}"));
     let inter = legacy("inter")?;
     let item = |id: i32| -> String {
         let key = loc.lang.item_name(&loc.manager, id).key().to_string();

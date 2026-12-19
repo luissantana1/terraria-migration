@@ -24,7 +24,7 @@ use trs_ui::draw::{Assets, Tex, MISSING_TEXTURE};
 use trs_ui::textdraw::{FontEntry, FontId, TextFonts};
 
 use crate::content::Content;
-use crate::ui_sheets::{static_sheet_keys, BRIDGE_EXTRA_SHEETS, UI_SHEETS};
+use crate::ui_sheets::{static_sheet_keys, BRIDGE_EXTRA_SHEETS, NOT_VANILLA_LITERALS, UI_SHEETS};
 
 /// The glyph sheet of the text widgets (`TextureAssets.TextGlyph[0]`).
 pub const GLYPH_KEY: &str = "Images/UI/Glyphs_0";
@@ -355,6 +355,9 @@ mod tests {
                     found.insert(name.to_string());
                 }
             }
+        }
+        for n in NOT_VANILLA_LITERALS {
+            found.remove(n);
         }
         let list: BTreeSet<String> = UI_SHEETS.iter().map(|s| s.to_string()).collect();
         assert_eq!(list.len(), UI_SHEETS.len(), "no duplicate names");

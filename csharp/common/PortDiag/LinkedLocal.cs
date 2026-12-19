@@ -36,12 +36,29 @@ internal static class LinkedLocal
 			// and kills the player (fall damage is local-only, so the oracle's remote synthetic player never saw it).
 			Main.player[SyntheticPlayer.Slot].fallStart = (int)(Main.player[SyntheticPlayer.Slot].position.Y / 16f);
 			Console.WriteLine("[HOST] linked local player: slot " + SyntheticPlayer.Slot + " active " + Main.player[SyntheticPlayer.Slot].active + " (netMode " + Main.netMode + ")");
+			GiveStartingKit(Main.player[SyntheticPlayer.Slot]);
 			EnableAchievements();
 		}
 		_savedMyPlayer = Main.myPlayer;
 		Main.myPlayer = SyntheticPlayer.Slot;
 		Active = true;
 		ApplyInput();
+	}
+
+	// Plan 72, 10a.11 follow-up 0 (the user's first windowed run showed an empty hotbar): a new vanilla character starts with a copper
+	// shortsword, pickaxe and axe in slots 0-2 (Player.DropItems restores the same three: 3507, 3509, 3506) and 100 life, 20 mana. The
+	// stand-in character is linked scope only (the oracle's synthetic player is unchanged); a slot the SNAP_ITEM_FIXTURE already filled is
+	// left alone. Until 10a.12 loads a real character this is the linked player's kit.
+	private static void GiveStartingKit(Player p)
+	{
+		int[] kit = { 3507, 3509, 3506 };
+		for (int i = 0; i < kit.Length; i++)
+		{
+			if (p.inventory[i].type != 0) continue;
+			p.inventory[i].SetDefaults(kit[i]);
+			p.inventory[i].Prefix(-1);
+		}
+		p.statLifeMax = 100; p.statLife = 100;
 	}
 
 	// ---- Plan 72, 10a.11 (b): the client's input of this tick, applied to the linked player ----------------------------------------

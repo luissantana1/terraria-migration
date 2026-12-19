@@ -14,8 +14,28 @@ pub fn static_sheet_keys() -> impl Iterator<Item = &'static str> {
     UI_SHEETS.iter().copied().chain(BRIDGE_EXTRA_SHEETS.iter().copied())
 }
 
-/// The static UI sheets (389 names).
-pub const UI_SHEETS: [&str; 390] = [
+/// Plan 72, 10a.11 follow-up 7a: `Images/` literals in the `trs_ui` source that are not vanilla texture names (directory prefixes
+/// that code appends a file name to, and fixture-only names of the unit tests: `Boss_Bag`, `Item_Test`, `Map/Arrow`, `Map/Marker`,
+/// `Map/Pings`, `UI/TextPanel`, `WorldCreation/Everything`, `x`). They have no file in the content and are never requested.
+pub const NOT_VANILLA_LITERALS: [&str; 14] = [
+    "Images/Item/Boss_Bag",
+    "Images/Item/Boss_Bag_2",
+    "Images/Item_Test",
+    "Images/Map/Arrow",
+    "Images/Map/Marker",
+    "Images/Map/Pings",
+    "Images/TownNPCs/Portraits/",
+    "Images/TownNPCs/Portraits/Portrait_",
+    "Images/UI/Icon",
+    "Images/UI/PlayerResourceSets/FancyClassic/",
+    "Images/UI/TextPanel",
+    "Images/UI/WorldCreation/",
+    "Images/UI/WorldCreation/Everything",
+    "Images/x",
+];
+
+/// The static UI sheets (376 names).
+pub const UI_SHEETS: [&str; 376] = [
     "Images/Black_Tile",
     "Images/Bubble",
     "Images/Chat",
@@ -88,8 +108,6 @@ pub const UI_SHEETS: [&str; 390] = [
     "Images/Inventory_Back9",
     "Images/Inventory_Tick_Off",
     "Images/Inventory_Tick_On",
-    "Images/Item/Boss_Bag",
-    "Images/Item/Boss_Bag_2",
     "Images/Item_1",
     "Images/Item_1071",
     "Images/Item_1543",
@@ -104,7 +122,6 @@ pub const UI_SHEETS: [&str; 390] = [
     "Images/Item_5660",
     "Images/Item_87",
     "Images/Item_91",
-    "Images/Item_Test",
     "Images/Lock_0",
     "Images/Lock_1",
     "Images/Logo",
@@ -115,9 +132,6 @@ pub const UI_SHEETS: [&str; 390] = [
     "Images/Logo6",
     "Images/MagicPixel",
     "Images/Mana",
-    "Images/Map/Arrow",
-    "Images/Map/Marker",
-    "Images/Map/Pings",
     "Images/MapBG1",
     "Images/MapDeath",
     "Images/NPC_Head_17",
@@ -168,8 +182,6 @@ pub const UI_SHEETS: [&str; 390] = [
     "Images/RecRight",
     "Images/RecUp",
     "Images/Text_Back",
-    "Images/TownNPCs/Portraits/",
-    "Images/TownNPCs/Portraits/Portrait_",
     "Images/TownNPCs/Portraits/Portrait_Angler_shimmer",
     "Images/TownNPCs/Portraits/Portrait_Bunny_Angora",
     "Images/TownNPCs/Portraits/Portrait_Bunny_Dutch",
@@ -307,7 +319,6 @@ pub const UI_SHEETS: [&str; 390] = [
     "Images/UI/HotbarRadial_1",
     "Images/UI/HotbarRadial_2",
     "Images/UI/House_Banner",
-    "Images/UI/Icon",
     "Images/UI/IconCompletion",
     "Images/UI/IconCorruption",
     "Images/UI/IconCorruptionCrimson",
@@ -339,7 +350,6 @@ pub const UI_SHEETS: [&str; 390] = [
     "Images/UI/PanelBackground",
     "Images/UI/PanelBorder",
     "Images/UI/PlayerBackground",
-    "Images/UI/PlayerResourceSets/FancyClassic/",
     "Images/UI/PlayerResourceSets/FancyClassic/Heart_Fill",
     "Images/UI/PlayerResourceSets/FancyClassic/Heart_Fill_B",
     "Images/UI/PlayerResourceSets/FancyClassic/Heart_Left",
@@ -379,14 +389,11 @@ pub const UI_SHEETS: [&str; 390] = [
     "Images/UI/Sort_1",
     "Images/UI/SpawnBed",
     "Images/UI/SpawnPoint",
-    "Images/UI/TextPanel",
     "Images/UI/TexturePackButtons",
     "Images/UI/TexturePackButtonsOutline",
     "Images/UI/UI_BossBar",
     "Images/UI/UI_quickicon1",
     "Images/UI/Wires_10",
-    "Images/UI/WorldCreation/",
-    "Images/UI/WorldCreation/Everything",
     "Images/UI/WorldCreation/IconDifficultyCreative",
     "Images/UI/WorldCreation/IconDifficultyExpert",
     "Images/UI/WorldCreation/IconDifficultyMaster",
@@ -405,5 +412,4 @@ pub const UI_SHEETS: [&str; 390] = [
     "Images/UI/WorldGen/Outer_Lower",
     "Images/UI/WorldGen/Outer_Random",
     "Images/fade-out",
-    "Images/x",
 ];

@@ -739,6 +739,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
                 mc.heads.prepare(&mut renderer, snap, &hair);
+                for (name, size, id) in mc.heads.unregistered() {
+                    let tex = ui_bridge.register_external(&name, size, id);
+                    mc.heads.set_ui_tex(id, tex);
+                }
             }
             if let Some(p) = &mut projs {
                 p.draw(v, (dw, dh), entity_alpha, &mut sprites);
@@ -809,10 +813,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         // The HUD follows the world's sprites; the flip covers only the world (vanilla draws its UI without the game view matrix).
         let world_sprites = sprites.len();
-        content.draw_sheets(&renderer, (dw, dh), 48.0, 48.0, &mut sprites, &|id| renderer.texture_size(id));
-        let (ready, total) = content.progress(&renderer);
-        let status_line = if total > 0 { format!("Sheets {ready} / {total}") } else { "Terraria".to_string() };
-        content.draw_text(&mut renderer, &status_line, 12.0, 8.0, [1.0, 1.0, 1.0, 1.0], &mut sprites);
+        // Plan 72, 10a.11 follow-up 0: the loading contact sheet and its counter are a debug tool (`TRS_DEBUG_SHEETS=1`), not part of the frame.
+        if trs_client::switches::debug_sheets_on(env("TRS_DEBUG_SHEETS").as_deref()) {
+            content.draw_sheets(&renderer, (dw, dh), 48.0, 48.0, &mut sprites, &|id| renderer.texture_size(id));
+            let (ready, total) = content.progress(&renderer);
+            let status_line = if total > 0 { format!("Sheets {ready} / {total}") } else { "Terraria".to_string() };
+            content.draw_text(&mut renderer, &status_line, 12.0, 8.0, [1.0, 1.0, 1.0, 1.0], &mut sprites);
+        }
         // Plan 72, 10a.2: the layer chain of this frame (UI scale 1.0 until the settings are read; the draws are wired at 10a.5-10a.9).
         // The frame's values for the HUD: the mouse and buttons (the release edges), the camera and zoom, the cursor pulse per tick.
         if !hud_labels_tried {
@@ -834,10 +841,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Ok(l) => chest_lang = Some(l),
                     Err(e) => eprintln!("[client] chest strings: {e}"),
                 }
-                craft_inter = loc.lang.legacy.get("inter").cloned();
+                craft_inter = loc.legacy_values("inter");
                 {
                     // Plan 72, 10a.7 item B: GameUI.Buy/BuyWithValue/Cancel and Lang.inter[15..18] (the coin words).
-                    let inter = loc.lang.legacy.get("inter").cloned().unwrap_or_default();
+                    let inter = loc.legacy_values("inter").unwrap_or_default();
                     let w = |i: usize| inter.get(i).cloned().unwrap_or_default();
                     let key = |k: &str| loc.manager.get_text_value(k).unwrap_or_default();
                     hair_labels = Some(trs_client::hair_window_layer::HairLabels { change: key("GameUI.Change"), buy_with_value: key("GameUI.BuyWithValue"), buy: key("GameUI.Buy"), cancel: key("GameUI.Cancel"), inter: [w(15), w(16), w(17), w(18)] });
@@ -891,7 +898,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let hotbar_frame = match (snap_now, loader.as_ref().and_then(|l| l.localization.as_ref())) {
             (Some(snap), Some(loc)) => {
                 let affix = |r: &terraria_rs::item_record::ItemRecord| loc.lang.affix_name(&loc.manager, r.type_, i32::from(r.prefix), None).unwrap_or_default();
-                let fallback = loc.lang.legacy.get("inter").and_then(|v| v.get(37)).cloned().unwrap_or_default();
+                let fallback = craft_inter.as_ref().and_then(|v| v.get(37).cloned()).unwrap_or_default();
                 let facts = trs_client::hud_inputs::HotbarFacts {
                     fallback: &fallback,
                     affix: &affix,
@@ -1074,7 +1081,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // Plan 72, 10a.9f: the English `Lang.menu` and `Lang.inter` tables of the options window, read once the loader has them.
         if !options.has_tables() {
             if let Some(loc) = loader.as_ref().and_then(|l| l.localization.as_ref()) {
-                options.set_tables(loc.lang.legacy.get("menu").cloned().unwrap_or_default(), loc.lang.legacy.get("inter").cloned().unwrap_or_default());
+                options.set_tables(loc.legacy_values("menu").unwrap_or_default(), loc.legacy_values("inter").unwrap_or_default());
             }
         }
         let window_full = platform.mode() == trs_platform::WindowMode::Fullscreen;

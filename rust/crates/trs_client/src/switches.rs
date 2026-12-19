@@ -19,6 +19,11 @@ pub fn linked() -> bool {
     LINKED.load(Ordering::Relaxed)
 }
 
+/// Plan 72, 10a.11 follow-up 0: `TRS_DEBUG_SHEETS=1` shows the loading contact sheet and its "Sheets n / m" counter. Off by default.
+pub fn debug_sheets_on(value: Option<&str>) -> bool {
+    value == Some("1")
+}
+
 /// A layer switch: the env var `name` when it is set (on when its value is one of `accept`), else the linked default.
 pub fn layer_on(name: &str, accept: &[&str]) -> bool {
     resolve(std::env::var(name).ok().as_deref(), accept, linked())
@@ -34,7 +39,15 @@ pub fn resolve(value: Option<&str>, accept: &[&str], linked: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::resolve;
+    use super::{debug_sheets_on, resolve};
+
+    #[test]
+    fn the_debug_sheets_overlay_is_off_unless_asked_for() {
+        assert!(!debug_sheets_on(None));
+        assert!(!debug_sheets_on(Some("")));
+        assert!(!debug_sheets_on(Some("0")));
+        assert!(debug_sheets_on(Some("1")));
+    }
 
     #[test]
     fn unset_takes_the_link_default_and_a_set_value_wins() {

@@ -150,7 +150,7 @@ impl InfoTexts {
             let v = loc.manager.get_text_value(k).map_err(|e| format!("{k}: {e:?}"))?;
             text.insert(k, v);
         }
-        let inter = loc.lang.legacy.get("inter").ok_or("no legacy interface table")?;
+        let inter = &loc.legacy_values("inter").ok_or("no legacy interface table")?;
         let get_inter = |i: usize| inter.get(i).cloned().ok_or_else(|| format!("LegacyInterface.{i} missing"));
         let hover: [String; 13] = std::array::from_fn(|n| {
             if HOVER_INTER[n] == usize::MAX {

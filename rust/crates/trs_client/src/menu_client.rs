@@ -565,7 +565,7 @@ impl MenuClient {
     /// The `Lang.menu` table from the loaded English tables (`LegacyMenu.n`). A missing table leaves the text empty and the
     /// frame names every row it misses.
     fn load_menu_table(&mut self, loc: &Localization) {
-        if let Some(gen) = loc.lang.legacy.get("gen") {
+        if let Some(gen) = loc.legacy_values("gen") {
             if let Some(prefix) = gen.get(57) {
                 self.new_world_prefix = prefix.clone();
             }
@@ -573,7 +573,7 @@ impl MenuClient {
         if !self.text.menu.is_empty() {
             return;
         }
-        if let Some(table) = loc.lang.legacy.get("menu") {
+        if let Some(table) = loc.legacy_values("menu") {
             for (i, s) in table.iter().enumerate() {
                 self.text.menu.insert(i, s.clone());
             }

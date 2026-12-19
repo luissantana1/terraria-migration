@@ -121,6 +121,11 @@ pub struct MapHeadRenderer {
     want_players: RefCell<Vec<(usize, [u8; 4])>>,
     want_towns: RefCell<BTreeSet<i32>>,
     want_bosses: RefCell<BTreeSet<i32>>,
+    /// The UI set's texture of each target's renderer texture (plan 72, 10a.11 follow-up 0: the layers' sprites carry the UI set's ids,
+    /// which `UiBridge::remap` maps to the renderer; a head must be registered there like the map pieces, or the draw is dropped).
+    ui_tex: HashMap<TextureId, Tex>,
+    /// Unit tests use the renderer's ids as they are (no UI set).
+    identity: bool,
     /// Targets drawn and uploaded so far (the tests and the report read it).
     pub drawn: u64,
 }
@@ -142,6 +147,8 @@ impl MapHeadRenderer {
             want_players: RefCell::new(Vec::new()),
             want_towns: RefCell::new(BTreeSet::new()),
             want_bosses: RefCell::new(BTreeSet::new()),
+            ui_tex: HashMap::new(),
+            identity: cfg!(test),
             drawn: 0,
         }
     }
@@ -152,6 +159,29 @@ impl MapHeadRenderer {
         self.players.clear();
         self.towns.clear();
         self.bosses.clear();
+        // (the renderer keeps the old textures; their UI registrations stay valid)
+    }
+
+    /// Every target the renderer holds that the UI set does not know yet: `(name, size, renderer texture)` for
+    /// `UiBridge::register_external`. A target updated in place keeps its texture, so each is listed once.
+    pub fn unregistered(&self) -> Vec<(String, [u32; 2], TextureId)> {
+        let mut out = Vec::new();
+        let placed = self.players.values().filter_map(|h| h.placed).chain(self.towns.values().flatten().copied()).chain(self.bosses.values().flatten().copied());
+        for p in placed {
+            if !self.ui_tex.contains_key(&p.id) {
+                out.push((format!("MapHead:{}", p.id.0), p.size, p.id));
+            }
+        }
+        out
+    }
+
+    /// Records the UI set's texture of a target's renderer texture (the result of `register_external`).
+    pub fn set_ui_tex(&mut self, id: TextureId, tex: Tex) {
+        self.ui_tex.insert(id, tex);
+    }
+
+    fn ui_of(&self, p: Placed) -> Option<Tex> {
+        self.ui_tex.get(&p.id).copied().or_else(|| self.identity.then(|| p.tex()))
     }
 
     /// The targets the last draw asked for. Call once a frame before the map draws.
@@ -379,7 +409,7 @@ impl MapHeads for MapHeadRenderer {
         if !self.towns.contains_key(&head) {
             self.want_towns.borrow_mut().insert(head);
         }
-        Some(MapHeadTex { raw_size: [sheet.width, sheet.height], outlined: self.towns.get(&head).copied().flatten().map(Placed::tex) })
+        Some(MapHeadTex { raw_size: [sheet.width, sheet.height], outlined: self.towns.get(&head).copied().flatten().and_then(|p| self.ui_of(p)) })
     }
 
     fn boss_head(&self, head: i32) -> Option<MapHeadTex> {
@@ -387,12 +417,12 @@ impl MapHeads for MapHeadRenderer {
         if !self.bosses.contains_key(&head) {
             self.want_bosses.borrow_mut().insert(head);
         }
-        Some(MapHeadTex { raw_size: [sheet.width, sheet.height], outlined: self.bosses.get(&head).copied().flatten().map(Placed::tex) })
+        Some(MapHeadTex { raw_size: [sheet.width, sheet.height], outlined: self.bosses.get(&head).copied().flatten().and_then(|p| self.ui_of(p)) })
     }
 
     fn player_head(&self, player: usize, border: [u8; 4]) -> Option<Tex> {
         self.want_players.borrow_mut().push((player, border));
-        self.players.get(&player).and_then(|h| h.placed).map(Placed::tex)
+        self.players.get(&player).and_then(|h| h.placed).and_then(|p| self.ui_of(p))
     }
 }
 
@@ -584,6 +614,29 @@ mod tests {
         r.prepare(&mut gpu, &Snapshot::default(), &HairWorld { world_surface: 0.0, rock_layer: 0.0, max_tiles_y: 0, disco: [0; 3] });
         assert!(gpu.textures.is_empty());
         assert!(r.player_head(0, WHITE).is_none());
+    }
+
+    /// Plan 72, 10a.11 follow-up 0: the heads' textures live on the renderer, but the layers' sprites carry the UI set's ids. A head the
+    /// set does not know is not handed out (it would be dropped, or mapped to another sheet); once registered, the set's texture is.
+    #[test]
+    fn a_head_is_handed_out_only_as_a_ui_set_texture() {
+        let sheets = HeadSheets::new(Box::new(|_| Some(CpuTexture::new(40, 56, vec![255u8; 40 * 56 * 4]))));
+        let mut r = MapHeadRenderer::new(sheets);
+        r.identity = false;
+        let mut snap = Snapshot::default();
+        snap.entities.push(EntitySnap { kind: snapshot::SNAP_PLAYER, index: 0, direction: 1, x: 100.0, y: 200.0, width: 20, height: 42, ..EntitySnap::default() });
+        snap.players.push(PlayerSnap { index: 0, hair: 1, width: 20, height: 42, body_frame_width: 40, body_frame_height: 56, leg_frame: [0, 0, 40, 56], ..PlayerSnap::default() });
+        let mut gpu = Rec::default();
+        let hair = HairWorld { world_surface: 0.0, rock_layer: 0.0, max_tiles_y: 0, disco: [0; 3] };
+        let _ = r.player_head(0, WHITE);
+        r.prepare(&mut gpu, &snap, &hair);
+        assert!(r.player_head(0, WHITE).is_none(), "made on the renderer but not in the UI set yet");
+        let un = r.unregistered();
+        assert_eq!(un.len(), 1);
+        let ui = Tex { id: TextureId(900), size: un[0].1 };
+        r.set_ui_tex(un[0].2, ui);
+        assert!(r.unregistered().is_empty());
+        assert_eq!(r.player_head(0, WHITE), Some(ui));
     }
 
     /// A player's head: 84 by 84 target, the head drawn at `BoringSetup`'s position, the outline rings around it, the border colour in
