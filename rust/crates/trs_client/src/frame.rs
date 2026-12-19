@@ -151,6 +151,11 @@ impl<S: TickSource> SimLink<S> {
         self.latest.as_ref().and_then(|f| f.popups.as_ref())
     }
 
+    /// Plan 72, 10a.7 item B: the hair feed (kind 0x89) of the latest tick, if the host sent one.
+    pub fn hair(&self) -> Option<&crate::host_link::HostHairFeed> {
+        self.latest.as_ref().and_then(|f| f.hair.as_ref())
+    }
+
     /// The host tick of the latest frame (the popup feed is replayed once per tick).
     pub fn popup_tick(&self) -> Option<u64> {
         self.latest.as_ref().map(|f| f.tick)
@@ -224,7 +229,7 @@ mod tests {
                 self.rects.push(rect);
                 TileBlock { rect, world_w: 100, world_h: 50, records: vec![Default::default(); rect.tiles()] }
             });
-            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None }, block))
+            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None }, block))
         }
     }
 

@@ -373,6 +373,8 @@ pub struct SnapshotFrame {
     pub npc_choices: Option<Vec<HostNpcChoice>>,
     /// Plan 72, 10a.7 item 2: the popup feed (kind 0x86) of the tick, if sent.
     pub popups: Option<HostPopupFeed>,
+    /// Plan 72, 10a.7 item B: the hair feed (kind 0x89) of the tick, if sent.
+    pub hair: Option<HostHairFeed>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -598,6 +600,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut boss: Option<HostBossFeed> = None;
     let mut npc_choices: Option<Vec<HostNpcChoice>> = None;
     let mut popups: Option<HostPopupFeed> = None;
+    let mut hair: Option<HostHairFeed> = None;
     loop {
         let payload = read_frame(r)?;
         let kind = match payload.first() {
@@ -668,10 +671,20 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            HAIR_KIND => {
+                if hair.is_some() {
+                    return Ok(Err("two hair feeds before one snapshot".into()));
+                }
+                match decode_hair_feed(&payload) {
+                    Ok(h) => hair = Some(h),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
             SNAP_KIND => {
                 return Ok(decode_down(&payload).map(|mut f| {
                     f.npc_choices = npc_choices;
                     f.popups = popups;
+                    f.hair = hair;
                     f.side = side;
                     f.banners = banners;
                     f.nearby = nearby;
@@ -941,6 +954,54 @@ pub fn decode_popup_feed(b: &[u8]) -> Result<HostPopupFeed, String> {
         return Err(format!("popup feed has {} trailing bytes", b.len() - r.at));
     }
     Ok(HostPopupFeed { dropped, records })
+}
+
+/// Plan 72, 10a.7 item B (hair window, no bump): the hair feed, a down-frame before the snapshot, kind u8 = 0x89 (`HAIR_KIND`).
+/// Layout: kind u8; flags u8 (bit 0 Main.hairWindow, bit 1 discountAvailable); oldHairStyle i32 at 2; oldHairColor r, g, b, a at 6;
+/// PriceAdjustment f32 at 10; the unlock count u16 at 14 (at most `HAIR_MAX`); the unlock ids as u16. See `csharp/common/PortDiag/HairFeed.cs`.
+pub const HAIR_KIND: u8 = 0x89;
+/// Bytes before the unlock ids (see [`HAIR_KIND`]).
+pub const HAIR_HEADER_BYTES: usize = 16;
+/// Most unlock ids one feed carries (`HairFeed.HairMax`).
+pub const HAIR_MAX: usize = 256;
+
+/// The hair feed of one tick (see [`HAIR_KIND`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostHairFeed {
+    pub hair_window: bool,
+    pub discount_available: bool,
+    pub old_hair_style: i32,
+    pub old_hair_color: [u8; 4],
+    pub price_adjust: f32,
+    /// `Hairstyles.AvailableHairstyles`, in the host's order.
+    pub unlocks: Vec<i32>,
+}
+
+/// Decodes a hair feed (see [`HAIR_KIND`]). Rejects a wrong kind, unknown flag bits, a count above [`HAIR_MAX`], a short frame and
+/// trailing bytes.
+pub fn decode_hair_feed(b: &[u8]) -> Result<HostHairFeed, String> {
+    if b.len() < HAIR_HEADER_BYTES {
+        return Err(format!("hair feed is {} bytes, header is {HAIR_HEADER_BYTES}", b.len()));
+    }
+    if b[0] != HAIR_KIND {
+        return Err(format!("hair feed kind {:#x}, want {HAIR_KIND:#x}", b[0]));
+    }
+    if b[1] & !3 != 0 {
+        return Err(format!("hair feed flags {:#x} have unknown bits", b[1]));
+    }
+    let old_hair_style = i32::from_le_bytes([b[2], b[3], b[4], b[5]]);
+    let old_hair_color = [b[6], b[7], b[8], b[9]];
+    let price_adjust = f32::from_bits(u32::from_le_bytes([b[10], b[11], b[12], b[13]]));
+    let count = usize::from(u16::from_le_bytes([b[14], b[15]]));
+    if count > HAIR_MAX {
+        return Err(format!("hair feed count {count} above {HAIR_MAX}"));
+    }
+    let want = HAIR_HEADER_BYTES + 2 * count;
+    if b.len() != want {
+        return Err(format!("hair feed is {} bytes, {count} ids need {want}", b.len()));
+    }
+    let unlocks = b[HAIR_HEADER_BYTES..].chunks_exact(2).map(|c| i32::from(u16::from_le_bytes([c[0], c[1]]))).collect();
+    Ok(HostHairFeed { hair_window: b[1] & 1 != 0, discount_available: b[1] & 2 != 0, old_hair_style, old_hair_color, price_adjust, unlocks })
 }
 
 /// Plan 72, 10a.7 item 3 (boss bars, no bump): the boss feed, a down-frame before the snapshot, kind u8 = 0x87. Header (8 bytes):
@@ -1228,7 +1289,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -2316,6 +2377,43 @@ mod boss_feed_tests {
         long.extend_from_slice(&(257u16).to_le_bytes());
         long.extend(std::iter::repeat(0u8).take(514));
         assert!(decode_popup_feed(&pf_feed(1, 0, &long)).unwrap_err().contains("above 256"));
+    }
+
+
+    // Plan 72, 10a.7 item B: the hair feed (kind 0x89). The builder writes the bytes as `HairFeed.cs` does.
+    fn hf_bytes(flags: u8, style: i32, color: [u8; 4], adjust: f32, ids: &[u16], count_override: Option<u16>) -> Vec<u8> {
+        let mut b = vec![HAIR_KIND, flags];
+        b.extend_from_slice(&style.to_le_bytes());
+        b.extend_from_slice(&color);
+        b.extend_from_slice(&adjust.to_le_bytes());
+        b.extend_from_slice(&count_override.unwrap_or(ids.len() as u16).to_le_bytes());
+        for id in ids {
+            b.extend_from_slice(&id.to_le_bytes());
+        }
+        b
+    }
+
+    #[test]
+    fn a_hair_feed_round_trips_its_flags_saved_hair_and_unlocks() {
+        let got = decode_hair_feed(&hf_bytes(3, 7, [1, 2, 3, 255], 0.8, &[0, 5, 150], None)).unwrap();
+        assert!(got.hair_window && got.discount_available);
+        assert_eq!(got.old_hair_style, 7);
+        assert_eq!(got.old_hair_color, [1, 2, 3, 255]);
+        assert_eq!(got.price_adjust, 0.8);
+        assert_eq!(got.unlocks, vec![0, 5, 150]);
+        let closed = decode_hair_feed(&hf_bytes(0, 0, [0, 0, 0, 0], 1.0, &[], None)).unwrap();
+        assert!(!closed.hair_window && !closed.discount_available && closed.unlocks.is_empty());
+    }
+
+    #[test]
+    fn a_bad_hair_feed_is_refused() {
+        assert!(decode_hair_feed(&hf_bytes(4, 0, [0; 4], 1.0, &[], None)).unwrap_err().contains("unknown bits"));
+        assert!(decode_hair_feed(&hf_bytes(0, 0, [0; 4], 1.0, &[1], Some(2))).unwrap_err().contains("need"));
+        assert!(decode_hair_feed(&hf_bytes(0, 0, [0; 4], 1.0, &vec![0; 257], None)).unwrap_err().contains("above"));
+        let mut wrong = hf_bytes(0, 0, [0; 4], 1.0, &[], None);
+        wrong[0] = 0x88;
+        assert!(decode_hair_feed(&wrong).unwrap_err().contains("kind"));
+        assert!(decode_hair_feed(&[HAIR_KIND, 0]).unwrap_err().contains("header"));
     }
 
 }

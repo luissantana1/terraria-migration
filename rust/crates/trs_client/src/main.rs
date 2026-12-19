@@ -251,6 +251,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.7 item 2 (popups): the static PopupText slots, replayed once per host tick and drawn every frame.
     let mut item_popups = trs_ui::item_popup::ItemPopupManager::default();
     let mut popup_tick_applied: Option<u64> = None;
+    // Plan 72, 10a.7 item B (hair window): the window's client state and its labels (loaded with the localization).
+    let mut hair_client = trs_client::hair_window_layer::HairClient::default();
+    let mut hair_labels: Option<trs_client::hair_window_layer::HairLabels> = None;
     // Plan 72, 10a.5 (part 2): the HUD layers. The client-kept values (buff alpha, cursor pulse, button edges), the mouse of the
     // frame (a raw collector over the same events), and the strings (filled once the English tables are loaded).
     let mut hud = trs_client::hud::HudState::new();
@@ -290,6 +293,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: NPC / Sign Dialog");
     layers.mark_wired("Vanilla: Death Text");
     layers.mark_wired("Vanilla: Sign Tile Bubble");
+    layers.mark_wired("Vanilla: Hair Window");
     'main: loop {
         events.clear();
         platform.poll_events(&mut events);
@@ -599,6 +603,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     Err(e) => eprintln!("[client] chest strings: {e}"),
                 }
                 craft_inter = loc.lang.legacy.get("inter").cloned();
+                {
+                    // Plan 72, 10a.7 item B: GameUI.Buy/BuyWithValue/Cancel and Lang.inter[15..18] (the coin words).
+                    let inter = loc.lang.legacy.get("inter").cloned().unwrap_or_default();
+                    let w = |i: usize| inter.get(i).cloned().unwrap_or_default();
+                    let key = |k: &str| loc.manager.get_text_value(k).unwrap_or_default();
+                    hair_labels = Some(trs_client::hair_window_layer::HairLabels { buy_with_value: key("GameUI.BuyWithValue"), buy: key("GameUI.Buy"), cancel: key("GameUI.Cancel"), inter: [w(15), w(16), w(17), w(18)] });
+                }
                 match trs_client::banner_frame::banner_strings(loc) {
                     Ok(s) => banner_strings = Some(s),
                     Err(e) => eprintln!("[client] banner strings: {e}"),
@@ -842,6 +853,32 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), bn.as_ref(), cr.as_ref(), hud_screen.ui_scale) {
                                 Ok(out) => trs_client::inventory_layer::route_outputs(&out, &gate, &sec.rows, &mut inv_route, &trs_client::route_live::RouteFrame::default()),
                                 Err(e) => eprintln!("[client] inventory: {e:?}"),
+                            }
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Hair Window" => {
+                    // Plan 72, 10a.7 item B: layer 21 from the host's hair feed (kind 0x89), the snapshot's local player, and the
+                    // window's events as the hair records (kinds 16 and 17).
+                    if let (true, Some(fonts), Some(snap), Some(labels)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now, hair_labels.as_ref()) {
+                        if let Some(me) = snap.players.iter().find(|p| p.index == 0) {
+                            let player = trs_client::hair_window_layer::HairPlayer { hair: me.hair, hair_color: me.hair_color, skin: me.skin_color, eye: me.eye_color };
+                            let screen = trs_client::hair_window_layer::HairScreen {
+                                width: hud_screen.width,
+                                height: hud_screen.height,
+                                mouse: hud_screen.mouse,
+                                mouse_left: hud_screen.mouse_left,
+                                mouse_left_release: hud_screen.mouse_left_release,
+                                mouse_text_color: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour),
+                            };
+                            match trs_client::hair_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut hair_client, sim.as_ref().and_then(|s| s.hair()), player, screen, labels) {
+                                Ok(recs) => {
+                                    for r in recs {
+                                        inv_route.queue.push(r);
+                                    }
+                                }
+                                Err(e) => eprintln!("[client] hair window: {e:?}"),
                             }
                         }
                     }

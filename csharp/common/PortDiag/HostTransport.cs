@@ -267,6 +267,9 @@ internal static class HostTransport
 			// Plan 72, 10a.7 item 2 (popups, no bump): the popup feed (kind 0x86), every tick: the PopupText.NewText calls of the tick.
 			byte[] popups = PopupFeed.Build();
 			_stream.Write(popups, 0, popups.Length);
+			// Plan 72, 10a.7 item B (hair window, no bump): the hair feed (kind 0x89), every tick.
+			byte[] hair = HairFeed.Build();
+			_stream.Write(hair, 0, hair.Length);
 			// Plan 72, 10a.6 A2: the nearby chests block, when its bytes changed (and on the first tick).
 			if (BuildNearby(SimHost.ItemOwnerSlot()))
 			{
