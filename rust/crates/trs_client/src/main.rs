@@ -561,6 +561,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(rows) = &p.bestiary {
                 bestiary.tracker = rows.clone();
             }
+            // The world's id from the scene extras (0x8F): the cavern types of the salamander's rule (plan 72, round 3, item 4).
+            bestiary.world_id = sim.as_ref().and_then(|s| s.extras()).map(|e| e.world_id);
             let lookup_ach = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
             menu.achievements_list = ach_feed.list(&lookup_ach);
         }

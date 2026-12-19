@@ -177,13 +177,51 @@ pub fn unlock_from(v: i32) -> UnlockState {
     }
 }
 
+/// `NPC.SetWorldSpecificMonstersByWorldID` (NPC.cs 18134-18170): the world's six cavern monster types, `cavernMonsterType[i, j]`
+/// flattened row-major (`[0..3]` for i = 0, `[3..6]` for i = 1). The draws come from `UnifiedRandom(Main.worldID)`, so the
+/// client derives them from the world id the extras frame carries (plan 72, 10a.9 follow-up round 3, item 4).
+pub fn cavern_monster_types(world_id: i32) -> [i32; 6] {
+    let mut r = terraria_rs::unified_random::UnifiedRandom::new(world_id);
+    let mut num = r.next_max(3).unwrap_or(0);
+    let num2 = r.next_max(3).unwrap_or(0);
+    while num == num2 {
+        num = r.next_max(3).unwrap_or(0);
+    }
+    let mut out = [0i32; 6];
+    for i in 0..2usize {
+        let kind = if i == 0 { num } else { num2 };
+        for j in 0..3usize {
+            out[i * 3 + j] = match kind {
+                0 => r.next_range(494, 496).unwrap_or(494),
+                1 => r.next_range(496, 498).unwrap_or(496),
+                _ => r.next_range(498, 507).unwrap_or(498),
+            };
+        }
+    }
+    out
+}
+
 /// One leaf rule's state for the entry with net id `id` (`None` when the rule needs an id the entry lacks, or it is static).
-fn leaf_unlock(rule: &Rule, id: Option<i32>, row: &dyn Fn(i32) -> TrackerRow) -> Option<UnlockState> {
+/// `cavern` is the world's cavern monster types (`None` when the world is not known: the salamander keeps its kill rule).
+fn leaf_unlock(rule: &Rule, id: Option<i32>, row: &dyn Fn(i32) -> TrackerRow, cavern: Option<&[i32]>) -> Option<UnlockState> {
     let nearby = |n: i32| row(n).nearby;
     let four = |b: bool| if b { UnlockState::CanShowDropsWithDropRates } else { UnlockState::NotKnownAtAll };
     match rule {
         Rule::Common { quick, needed } => id.map(|id| common_enemy_unlock(row(id).kills, *quick, *needed)),
-        Rule::Salamander { needed } => id.map(|id| common_enemy_unlock(row(id).kills, false, *needed)),
+        Rule::Salamander { needed } => id.map(|id| match cavern {
+            // `IsIncludedInCurrentWorld` false (SalamanderShellyDad, 30-44, 52-66): the lowest state of the world's cavern types.
+            Some(c) if !c.contains(&id) => {
+                let mut low = UnlockState::CanShowDropsWithDropRates;
+                for &n in c {
+                    let u = common_enemy_unlock(row(n).kills, false, *needed);
+                    if u < low {
+                        low = u;
+                    }
+                }
+                low
+            }
+            _ => common_enemy_unlock(row(id).kills, false, *needed),
+        }),
         Rule::Critter => id.map(|id| four(nearby(id))),
         Rule::Town => id.map(|id| four(row(id).chat)),
         Rule::Gold { gold, normal, set } => {
@@ -203,7 +241,7 @@ fn leaf_unlock(rule: &Rule, id: Option<i32>, row: &dyn Fn(i32) -> TrackerRow) ->
         Rule::Highest(subs) => {
             let mut best = UnlockState::NotKnownAtAll;
             for sub in subs {
-                if let Some(u) = leaf_unlock(sub, id, row) {
+                if let Some(u) = leaf_unlock(sub, id, row, cavern) {
                     if u > best {
                         best = u;
                     }
@@ -422,10 +460,15 @@ impl BestiaryTable {
     /// The client's entries for one tracker state. `row` is the tracker row of an NPC type (`tracker[net id]`), the default when the
     /// row is missing.
     pub fn entries_in(&self, row: &dyn Fn(i32) -> TrackerRow) -> Vec<EntryIn> {
+        self.entries_in_world(row, None)
+    }
+
+    /// [`entries_in`](Self::entries_in) for a world with known cavern types (`cavern`, see [`cavern_monster_types`]).
+    pub fn entries_in_world(&self, row: &dyn Fn(i32) -> TrackerRow, cavern: Option<&[i32]>) -> Vec<EntryIn> {
         self.entries
             .iter()
             .map(|e| {
-                let unlock = leaf_unlock(&e.rule, e.net_ids.first().copied(), row).unwrap_or(e.unlock_static);
+                let unlock = leaf_unlock(&e.rule, e.net_ids.first().copied(), row, cavern).unwrap_or(e.unlock_static);
                 let icon = &e.icons[unlock as usize];
                 EntryIn {
                     unlock,
@@ -543,34 +586,61 @@ mod tests {
     #[test]
     fn the_critter_and_the_town_rules_read_the_nearby_and_chat_flags() {
         // CritterUICollectionInfoProvider: 4 when the sample was nearby before, else 0 (Critter provider, Main.BestiaryTracker.Sights).
-        assert_eq!(leaf_unlock(&Rule::Critter, Some(5), &rows), Some(UnlockState::CanShowDropsWithDropRates));
-        assert_eq!(leaf_unlock(&Rule::Critter, Some(8), &rows), Some(UnlockState::NotKnownAtAll));
+        assert_eq!(leaf_unlock(&Rule::Critter, Some(5), &rows, None), Some(UnlockState::CanShowDropsWithDropRates));
+        assert_eq!(leaf_unlock(&Rule::Critter, Some(8), &rows, None), Some(UnlockState::NotKnownAtAll));
         // TownNPCUICollectionInfoProvider: 4 when the NPC was chatted with (Chats), not by its sighting.
-        assert_eq!(leaf_unlock(&Rule::Town, Some(9), &rows), Some(UnlockState::CanShowDropsWithDropRates));
-        assert_eq!(leaf_unlock(&Rule::Town, Some(5), &rows), Some(UnlockState::NotKnownAtAll));
-        assert_eq!(leaf_unlock(&Rule::Town, None, &rows), None, "no net id: the entry keeps its static state");
+        assert_eq!(leaf_unlock(&Rule::Town, Some(9), &rows, None), Some(UnlockState::CanShowDropsWithDropRates));
+        assert_eq!(leaf_unlock(&Rule::Town, Some(5), &rows, None), Some(UnlockState::NotKnownAtAll));
+        assert_eq!(leaf_unlock(&Rule::Town, None, &rows, None), None, "no net id: the entry keeps its static state");
     }
 
     #[test]
     fn the_gold_critter_is_the_best_of_its_critters_and_needs_one_of_the_gold_set() {
         // Gold 6 with normal 5 nearby: the best is 4, and the gold set {7} is nearby too.
         let gold = Rule::Gold { gold: 6, normal: vec![5], set: vec![7] };
-        assert_eq!(leaf_unlock(&gold, Some(6), &rows), Some(UnlockState::CanShowDropsWithDropRates));
+        assert_eq!(leaf_unlock(&gold, Some(6), &rows, None), Some(UnlockState::CanShowDropsWithDropRates));
         // The set {8} is not nearby: GoldCritterUICollectionInfoProvider gives 0 (TryFindingOneGoldCritterThatIsAlreadyUnlocked).
         let no_set = Rule::Gold { gold: 6, normal: vec![5], set: vec![8] };
-        assert_eq!(leaf_unlock(&no_set, Some(6), &rows), Some(UnlockState::NotKnownAtAll));
+        assert_eq!(leaf_unlock(&no_set, Some(6), &rows, None), Some(UnlockState::NotKnownAtAll));
         // No critter nearby at all: 0.
         let none = Rule::Gold { gold: 1, normal: vec![2], set: vec![7] };
-        assert_eq!(leaf_unlock(&none, Some(1), &rows), Some(UnlockState::NotKnownAtAll));
+        assert_eq!(leaf_unlock(&none, Some(1), &rows, None), Some(UnlockState::NotKnownAtAll));
     }
 
     #[test]
     fn the_highest_of_multiple_is_the_best_sub_provider_and_the_salamander_is_the_kill_rule() {
         // HighestOfMultipleUICollectionInfoProvider: the max of the providers (a town NPC with chat beats a critter's 0).
         let high = Rule::Highest(vec![Rule::Critter, Rule::Town]);
-        assert_eq!(leaf_unlock(&high, Some(9), &rows), Some(UnlockState::CanShowDropsWithDropRates));
+        assert_eq!(leaf_unlock(&high, Some(9), &rows, None), Some(UnlockState::CanShowDropsWithDropRates));
         // Salamander: the kill thresholds of its own kill count (3 kills of 10 needed).
-        assert_eq!(leaf_unlock(&Rule::Salamander { needed: 10 }, Some(9), &rows), Some(UnlockState::CanShowStats), "3 kills of 10: fifth is 2, so stats (Main.cs common thresholds)");
+        assert_eq!(leaf_unlock(&Rule::Salamander { needed: 10 }, Some(9), &rows, None), Some(UnlockState::CanShowStats), "3 kills of 10: fifth is 2, so stats (Main.cs common thresholds)");
+    }
+
+    /// Plan 72, 10a.9 follow-up round 3, item 4: vanilla's `SalamanderShellyDadUICollectionInfoProvider` (cited on the enum). In the
+    /// world (the entry's net id is one of the world's cavern types) the entry keeps its own kill rule; out of the world the state is
+    /// the lowest of the cavern types' kill states (`NPC.cavernMonsterType`, drawn from the world id).
+    #[test]
+    fn the_salamander_follows_the_world_s_cavern_types() {
+        let rows = |id: i32| TrackerRow { kills: if id == 495 { 10 } else { 0 }, nearby: false, chat: false };
+        let rule = Rule::Salamander { needed: 10 };
+        let world = [494, 495, 496, 497, 498, 499];
+        assert_eq!(leaf_unlock(&rule, Some(495), &rows, Some(&world)), Some(UnlockState::CanShowDropsWithDropRates), "in the world: its own kills");
+        assert_eq!(leaf_unlock(&rule, Some(300), &rows, Some(&world)), Some(UnlockState::NotKnownAtAll), "out of the world: the lowest cavern state (494 has no kills)");
+        let all_seen = [495, 495, 495, 495, 495, 495];
+        assert_eq!(leaf_unlock(&rule, Some(300), &rows, Some(&all_seen)), Some(UnlockState::CanShowDropsWithDropRates), "every cavern type killed: the lowest is full");
+        assert_eq!(leaf_unlock(&rule, Some(300), &rows, None), Some(UnlockState::NotKnownAtAll), "no world: the kill rule alone");
+    }
+
+    #[test]
+    fn the_cavern_types_are_the_vanilla_ranges_and_repeat_for_one_world() {
+        let a = cavern_monster_types(123_456);
+        assert_eq!(a, cavern_monster_types(123_456), "a function of the world id only");
+        for (k, &v) in a.iter().enumerate() {
+            assert!((494..507).contains(&v), "cavern type {v} at {k} outside 494..507");
+        }
+        // Each of the two rows draws from one of the three ranges: row 0 and row 1 never take the same range (num != num2).
+        let range = |v: i32| if v < 496 { 0 } else if v < 498 { 1 } else { 2 };
+        assert_ne!(range(a[0]), range(a[3]), "the two rows use different ranges (vanilla while num == num2)");
     }
 
     #[test]

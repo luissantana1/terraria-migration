@@ -9,18 +9,22 @@ namespace Terraria.PortDiag;
 // the local player's selected item type (inventory[selectedItem].type; the music box follows from it on the client), the torch
 // and detector flags (happyFunTorchTime, detectCreature), and the names of the named world chests with their tile positions.
 //
+// Version 2 (plan 72, 10a.9 follow-up round 3, item 4): the world id (`Main.worldID`) follows the flags. The client derives the
+// world's cavern monster types from it (`NPC.SetWorldSpecificMonstersByWorldID`), which the salamander's unlock rule reads.
+//
 // Layout (all integers little-endian; the payload follows a u32 length):
 //   0  kind u8 0x8F
-//   1  version u8 1
+//   1  version u8 2
 //   2  flags u8 (zero)
-//   3  selected item type i32 (0 for air or none)
-//   7  happy fun torch time u8 (0 or 1)
-//   8  detector (detectCreature) u8 (0 or 1)
-//   9  chest count u16, then per named chest: x u16, y u16, name length u8, name bytes (UTF-8, cut at 40 bytes).
+//   3  world id i32 (Main.worldID)
+//   7  selected item type i32 (0 for air or none)
+//   11 happy fun torch time u8 (0 or 1)
+//   12 detector (detectCreature) u8 (0 or 1)
+//   13 chest count u16, then per named chest: x u16, y u16, name length u8, name bytes (UTF-8, cut at 40 bytes).
 internal static class ExtrasFeed
 {
 	internal const byte Kind = 0x8F;
-	internal const byte Version = 1;
+	internal const byte Version = 2;
 	private const int NameMax = 40;
 
 	internal static byte[] Build()
@@ -45,7 +49,7 @@ internal static class ExtrasFeed
 			names.Add(nb);
 		}
 
-		int size = 2 + 1 + 4 + 1 + 1 + 2;
+		int size = 2 + 1 + 4 + 4 + 1 + 1 + 2;
 		for (int k = 0; k < names.Count; k++)
 			size += 2 + 2 + 1 + names[k].Length;
 		byte[] b = new byte[4 + size];
@@ -55,6 +59,7 @@ internal static class ExtrasFeed
 		b[at++] = Kind;
 		b[at++] = Version;
 		b[at++] = 0;
+		PutI32(b, ref at, Main.worldID);
 		PutI32(b, ref at, selected);
 		b[at++] = (byte)(p.happyFunTorchTime ? 1 : 0);
 		b[at++] = (byte)(p.detectCreature ? 1 : 0);

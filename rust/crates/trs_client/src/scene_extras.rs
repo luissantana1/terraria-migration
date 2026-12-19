@@ -5,7 +5,7 @@
 /// The frame kind (the host's `ExtrasFeed.Kind`).
 pub const EXTRAS_KIND: u8 = 0x8F;
 /// The frame version the decoder reads (the host's `ExtrasFeed.Version`).
-pub const EXTRAS_VERSION: u8 = 1;
+pub const EXTRAS_VERSION: u8 = 2;
 
 /// One named chest: its tile position and its name.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,6 +18,8 @@ pub struct ChestName {
 /// The decoded frame.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HostExtras {
+    /// `Main.worldID` (plan 72, 10a.9 follow-up round 3, item 4): the cavern monster types follow from it.
+    pub world_id: i32,
     /// `inventory[selectedItem].type` of the local player (0 for air).
     pub selected_item_type: i32,
     pub happy_fun_torch_time: bool,
@@ -68,6 +70,7 @@ pub fn decode_extras(b: &[u8]) -> Result<HostExtras, String> {
     if flags != 0 {
         return Err(format!("scene extras flags {flags:#x} are not zero"));
     }
+    let world_id = c.i32()?;
     let selected_item_type = c.i32()?;
     let torch = c.u8()?;
     let detect = c.u8()?;
@@ -86,7 +89,7 @@ pub fn decode_extras(b: &[u8]) -> Result<HostExtras, String> {
     if c.at != b.len() {
         return Err(format!("scene extras have {} trailing bytes", b.len() - c.at));
     }
-    Ok(HostExtras { selected_item_type, happy_fun_torch_time: torch == 1, detect_creature: detect == 1, chests })
+    Ok(HostExtras { world_id, selected_item_type, happy_fun_torch_time: torch == 1, detect_creature: detect == 1, chests })
 }
 
 #[cfg(test)]
@@ -96,6 +99,7 @@ mod tests {
     /// Hand-built payload: a pickaxe (item type 1 here), torch time on, detector off, one chest "Ab" at (10, 20).
     fn payload() -> Vec<u8> {
         let mut v = vec![EXTRAS_KIND, EXTRAS_VERSION, 0];
+        v.extend_from_slice(&7i32.to_le_bytes());
         v.extend_from_slice(&1i32.to_le_bytes());
         v.push(1);
         v.push(0);
@@ -110,6 +114,7 @@ mod tests {
     #[test]
     fn a_frame_decodes_into_the_held_item_flags_and_the_named_chests() {
         let h = decode_extras(&payload()).unwrap();
+        assert_eq!(h.world_id, 7, "the world id follows the flags (version 2)");
         assert_eq!(h.selected_item_type, 1);
         assert!(h.happy_fun_torch_time);
         assert!(!h.detect_creature);

@@ -142,7 +142,7 @@ mod tests {
     /// absent extras frame is the default perspective (no item, box -1).
     #[test]
     fn the_perspective_player_follows_the_held_item_through_the_music_box_rule() {
-        let music = perspective_from(Some(&HostExtras { selected_item_type: 562, happy_fun_torch_time: true, detect_creature: false, chests: vec![] }));
+        let music = perspective_from(Some(&HostExtras { world_id: 0, selected_item_type: 562, happy_fun_torch_time: true, detect_creature: false, chests: vec![] }));
         assert_eq!((music.selected_item_type, music.music_box, music.music_box_silence), (562, 0, false));
         assert!(music.happy_fun_torch_time && !music.detect_creature);
         let silent = perspective_from(Some(&HostExtras { selected_item_type: 6146, ..HostExtras::default() }));

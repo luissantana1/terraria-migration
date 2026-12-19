@@ -147,6 +147,10 @@ pub struct BestiaryClient {
     pub tracker: Vec<crate::progress_feed::BestiaryRow>,
     /// The rows the entries were made from (a change refreshes the open screen).
     tracker_seen: Vec<crate::progress_feed::BestiaryRow>,
+    /// Plan 72, 10a.9 follow-up round 3, item 4: `Main.worldID` from the scene extras (None until the first extras frame). The
+    /// world's cavern types follow from it (the salamander's rule). `world_seen` is the value the entries were made from.
+    pub world_id: Option<i32>,
+    world_seen: Option<i32>,
     screen: Option<BestiaryScreen>,
     fancy: IngameFancyUI,
     host: IngameState,
@@ -170,6 +174,8 @@ impl Default for BestiaryClient {
         Self {
             tracker: Vec::new(),
             tracker_seen: Vec::new(),
+            world_id: None,
+            world_seen: None,
             screen: None,
             fancy: IngameFancyUI::default(),
             host: IngameState::default(),
@@ -187,7 +193,7 @@ impl Default for BestiaryClient {
 /// The entries and their callbacks at this tracker (plan 72, 10a.9 item 2): vanilla's database from the generated table
 /// (`trs_ui::bestiary_table`), the unlock states from the kill rows of the tracker. Without the table (a clean build) there are
 /// no entries. The sort compare and the search read the table's ranks and strings of each entry's unlock state.
-fn table_parts(tracker: &[BestiaryRow]) -> (Vec<EntryIn>, Callbacks) {
+fn table_parts(tracker: &[BestiaryRow], world: Option<i32>) -> (Vec<EntryIn>, Callbacks) {
     let Some(table) = built_in() else {
         return (
             Vec::new(),
@@ -196,7 +202,8 @@ fn table_parts(tracker: &[BestiaryRow]) -> (Vec<EntryIn>, Callbacks) {
     };
     // Tracker row n is the kill count of NPC type n (the progress feed's row order); a negative net id has no row.
     let row = |id: i32| tracker.get(id as usize).map_or(TrackerRow::default(), |r| TrackerRow { kills: r.kills, nearby: r.nearby, chat: r.chat });
-    let entries = table.entries_in(&row);
+    let cavern = world.map(trs_ui::bestiary_table::cavern_monster_types);
+    let entries = table.entries_in_world(&row, cavern.as_ref().map(|c| c.as_slice()));
     let states: Vec<UnlockState> = entries.iter().map(|e| e.unlock).collect();
     let callbacks = Callbacks {
         compare: Box::new(move |step, x, y| table.compare(step, x, y)),
@@ -207,8 +214,8 @@ fn table_parts(tracker: &[BestiaryRow]) -> (Vec<EntryIn>, Callbacks) {
 }
 
 /// The screen's input at this tracker: the table's filters, fits and sort steps, and the entries of [`table_parts`].
-fn screen_input(screen: [f32; 2], ui_scale: f32, assets: &Assets, texts: &BestiaryTexts, tracker: &[BestiaryRow]) -> BestiaryInput {
-    let (entries, callbacks) = table_parts(tracker);
+fn screen_input(screen: [f32; 2], ui_scale: f32, assets: &Assets, texts: &BestiaryTexts, tracker: &[BestiaryRow], world: Option<i32>) -> BestiaryInput {
+    let (entries, callbacks) = table_parts(tracker, world);
     let (filters, fits, sort_steps) = match built_in() {
         Some(table) => (table.filter_inputs(), table.fits(), table.sort_inputs()),
         None => (Vec::new(), Vec::new(), Vec::new()),
@@ -255,8 +262,9 @@ impl BestiaryClient {
         self.drain_sounds();
         let frame = self.frame_input(mouse, false, false);
         if self.screen.is_none() {
-            self.screen = Some(BestiaryScreen::new(screen_input(screen, ui_scale, assets, texts, &self.tracker)));
+            self.screen = Some(BestiaryScreen::new(screen_input(screen, ui_scale, assets, texts, &self.tracker, self.world_id)));
             self.tracker_seen = self.tracker.clone();
+            self.world_seen = self.world_id;
         }
         self.fancy.open_ui_state(&mut self.host, true);
         if let Some(s) = self.screen.as_mut() {
@@ -296,12 +304,13 @@ impl BestiaryClient {
         self.mouse_text = None;
         self.hover_item = None;
         // The tracker changed since the entries were made (a progress block): the unlock states follow it, the screen keeps its state.
-        if self.screen.is_some() && self.tracker != self.tracker_seen {
-            let (entries, callbacks) = table_parts(&self.tracker);
+        if self.screen.is_some() && (self.tracker != self.tracker_seen || self.world_id != self.world_seen) {
+            let (entries, callbacks) = table_parts(&self.tracker, self.world_id);
             if let Some(s) = self.screen.as_mut() {
                 s.replace_entries(entries, callbacks);
             }
             self.tracker_seen = self.tracker.clone();
+            self.world_seen = self.world_id;
         }
         let frame = self.frame_input(mouse, left, right);
         let outs = match self.screen.as_mut() {
@@ -515,7 +524,7 @@ mod tests {
         use trs_ui::bestiary_table::{built_in, COMMON_ENEMY};
         let Some(table) = built_in() else {
             // A clean build (no generated table): no entries, and the screen still builds.
-            let (entries, _) = table_parts(&[]);
+            let (entries, _) = table_parts(&[], None);
             assert!(entries.is_empty());
             return;
         };
@@ -528,10 +537,10 @@ mod tests {
         let needed = table.entries[i].kills_needed.expect("common enemy has kills needed");
         let row = |kills: i32| BestiaryRow { kills, nearby: false, chat: false };
         let mut tracker = vec![row(0); id + 1];
-        let (none, _) = table_parts(&tracker);
+        let (none, _) = table_parts(&tracker, None);
         assert_eq!(none[i].unlock, trs_ui::bestiary_grid::UnlockState::NotKnownAtAll);
         tracker[id] = row(needed);
-        let (full, _) = table_parts(&tracker);
+        let (full, _) = table_parts(&tracker, None);
         assert_eq!(full[i].unlock, trs_ui::bestiary_grid::UnlockState::CanShowDropsWithDropRates);
         assert_eq!(full.len(), table.entries.len());
     }
