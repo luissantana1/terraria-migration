@@ -1,6 +1,7 @@
 #!/bin/bash
 # Look at the native Rust client linked to the headless C# host (plan 72, step 10a).
 # Runs on a fresh copy of the sandbox in its own slot ("preview"); never the real saves or ref-sandbox-1.
+# Settings (config.json) and saves go to that copy (TRS_SAVE_DIR, TRS_CONFIG), never ~/.local/share/Terraria.
 # Input is on (TRS_INPUT=1) so the character can move; the default stays off until the user's PLAYTEST_9 checks.
 # Close the window to stop; the host exits when the client disconnects.
 # usage: tools/run-native-preview.sh [world file name in the sandbox's Worlds folder]
@@ -26,7 +27,7 @@ cp "$MT/build-server/TerrariaServer.exe" "$SLOT_RT/TerrariaServer.exe" || exit 2
 
 cd "$SLOT_RT" || exit 2
 echo "Starting the native client linked to the host (world $WORLD, slot preview, port $PORT)."
-TRS_INPUT=1 TRS_HOST_PORT=$PORT \
+TRS_SAVE_DIR=$SLOT_SB TRS_CONFIG=$SLOT_SB/config.json TRS_INPUT=1 TRS_HOST_PORT=$PORT \
 TRS_HOST_CMD="/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all $SLOT_RT/TerrariaServer.bin.x86_64 -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB -port 7799 -noupnp" \
   "$MT/rust/target/release/trs_client"
 echo "client exited with code $?"
