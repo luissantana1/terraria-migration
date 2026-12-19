@@ -3,8 +3,9 @@
 //! record (kind 18, `senders::dresser_from_out`). The window opens on the host (the tile-209 use, Player.cs), so the client
 //! follows the host's `clothesWindow` flag.
 //!
-//! Not wired (owed): the voice colour (`voice_color`, a white default), the body preview (not drawn), and the gate's inputs come
-//! from the feed (the gate is the host's flags, so they are current).
+//! The voice colour is `PlayerVoiceID.Sets.Colors[voiceVariant]` (`trs_ui::creation_voice::voice_color`, the feed's voice variant;
+//! plan 72, "10a.7 follow-up" item 3d). The pitch only moves the slider (the body reads it). The gate's inputs come from the feed
+//! (the gate is the host's flags, so they are current). The body preview is drawn by the caller's body closure (item 3c).
 
 use trs_render::ui::UiBatch;
 use trs_ui::draw::Assets;
@@ -98,11 +99,25 @@ pub fn draw_frame(
     };
     let mut body = |_: &mut UiBatch, _: &Assets, _: &trs_ui::dresser_window::DresserDummy, _: [f32; 2]| Ok(());
     let mut out = DresserOut::default();
-    draw_dresser_layer(batch, assets, fonts, &input, &mut client.state, &mut client.picker, [255, 255, 255, 255], &mut body, &mut out)?;
+    let voice = trs_ui::creation_voice::voice_color(feed.voice_variant);
+    draw_dresser_layer(batch, assets, fonts, &input, &mut client.state, &mut client.picker, voice, &mut body, &mut out)?;
     let word = DresserWord { window_open: true, gate_clear: true, ..DresserWord::default() };
     Ok(trs_client_dresser_record(&out, feed.voice_variant, word))
 }
 
 fn trs_client_dresser_record(out: &DresserOut, voice_variant: i32, word: DresserWord) -> Option<PlayerLocalCommand> {
     crate::senders::dresser_from_out(out, voice_variant, word)
+}
+
+#[cfg(test)]
+mod voice_colour_tests {
+    /// `PlayerVoiceID.Sets.Colors` (pristine `ID/PlayerVoiceID.cs` 11): white, then CornflowerBlue, HotPink and LimeGreen for 1-3.
+    #[test]
+    fn the_voice_colour_follows_the_voice_variant() {
+        use trs_ui::creation_voice::voice_color;
+        assert_eq!(voice_color(0), [255, 255, 255, 255]);
+        assert_eq!(voice_color(1), [100, 149, 237, 255]);
+        assert_eq!(voice_color(2), [255, 105, 180, 255]);
+        assert_eq!(voice_color(3), [50, 205, 50, 255]);
+    }
 }
