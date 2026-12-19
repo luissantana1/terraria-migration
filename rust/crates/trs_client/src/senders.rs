@@ -29,7 +29,7 @@ use terraria_rs::player::{
     PLAYER_LOCAL_CMD_HAIR_BUY, PLAYER_LOCAL_CMD_HAIR_CHANGE, PLAYER_LOCAL_CMD_INV_SORT, PLAYER_LOCAL_CMD_NPC_TALK,
     PLAYER_LOCAL_CMD_PYLON_TELEPORT, PLAYER_LOCAL_CMD_RESPAWN_SKIP, PLAYER_LOCAL_CMD_SACRIFICE, PLAYER_LOCAL_CMD_SET_POWER,
     PLAYER_LOCAL_CMD_REFORGE, PLAYER_LOCAL_CMD_SHOP_BUY, PLAYER_LOCAL_COMMAND_SLOTS, PLAYER_LOCAL_CMD_CLEAR_NEW_AND_SHINY,
-    PLAYER_LOCAL_CMD_HOTBAR_SELECT, PLAYER_LOCAL_CMD_CLAIM_BANNER, PLAYER_LOCAL_CMD_QUICK_STACK,
+    PLAYER_LOCAL_CMD_HOTBAR_SELECT, PLAYER_LOCAL_CMD_CLAIM_BANNER, PLAYER_LOCAL_CMD_QUICK_STACK, PLAYER_LOCAL_CMD_NPC_INTERACT,
 };
 use trs_ui::chat::Rgba;
 use trs_ui::crafting::CraftingPanelOut;
@@ -142,6 +142,12 @@ pub fn hotbar_select_record(slot: i32, locked: bool) -> PlayerLocalCommand {
 /// host clears the banner's newBanner highlight).
 pub fn claim_banner_record(banner: i32, amount: i32, clear_new: bool) -> PlayerLocalCommand {
     record(PLAYER_LOCAL_CMD_CLAIM_BANNER, [banner, amount, ClaimWord { clear_new }.encode()])
+}
+
+/// The kind 27 record (`NPC_INTERACT`, plan 72 10a.7 item 4, decision 8e3e): one click on an NPC chat choice; `index` is the
+/// choice's registry index (`NPCInteractions.All`, the choice's `kind`). ints[1] and ints[2] are reserved (0).
+pub fn npc_interact_record(index: i32) -> PlayerLocalCommand {
+    record(PLAYER_LOCAL_CMD_NPC_INTERACT, [index, 0, 0])
 }
 
 /// The kind 26 record (`QUICK_STACK`, plan 72 10a.6 follow-up, user decision 2): one click on the quick stack button

@@ -17,7 +17,7 @@ use trs_input::xna_gen::Keys;
 use trs_ui::inworld::{InventorySortOut, INVENTORY_SORT_POS, INVENTORY_SORT_SIZE};
 
 use crate::item_inputs::{slot_alt_record, slot_equip_record, slot_left_record, slot_right_record, slot_toggle_record, StackSplitClocks};
-use crate::senders::{claim_banner_record, clear_new_record, hotbar_select_record, inv_sort_record, quick_stack_record, CommandQueue};
+use crate::senders::{claim_banner_record, clear_new_record, hotbar_select_record, inv_sort_record, npc_interact_record, quick_stack_record, CommandQueue};
 
 /// `Main.mouseLeftRelease` (Main.cs 1764) and `Main.mouseRightRelease` (Main.cs 1766): the buttons were NOT held at the end of the
 /// last draw. A press is `mouseLeft && mouseLeftRelease`, so it is an edge: held now, free at the last draw. The static bools start
@@ -88,6 +88,13 @@ pub fn route_banner_claim(banner: i32, amount: i32, clear_new: bool, q: &mut Com
 /// (12) is the caller's (`stack_to_chests` plays it). Returns whether a record was queued (always, on a click).
 pub fn route_quick_stack(q: &mut CommandQueue) -> bool {
     q.push(quick_stack_record());
+    true
+}
+
+/// Plan 72 10a.7 item 4 (decision 8e3e): an NPC chat choice's click (`NPCChatPanel.DrawButtons`) queues kind 27 with the choice's
+/// registry index. Returns whether a record was queued (always, on a click).
+pub fn route_npc_interact(index: i32, q: &mut CommandQueue) -> bool {
+    q.push(npc_interact_record(index));
     true
 }
 

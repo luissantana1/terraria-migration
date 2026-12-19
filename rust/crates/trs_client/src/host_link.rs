@@ -369,6 +369,8 @@ pub struct SnapshotFrame {
     pub ui_feed: Option<HostUiFeed>,
     /// Plan 72, 10a.7 item 3: the boss feed (spawn keys and reference maxima) the host sent this tick (`None` when none came).
     pub boss: Option<HostBossFeed>,
+    /// Plan 72, 10a.7 item 4: the NPC chat choices the host sent this tick (`None` when none came).
+    pub npc_choices: Option<Vec<HostNpcChoice>>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -592,6 +594,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut nearby: Option<Vec<NearbyChest>> = None;
     let mut ui_feed: Option<HostUiFeed> = None;
     let mut boss: Option<HostBossFeed> = None;
+    let mut npc_choices: Option<Vec<HostNpcChoice>> = None;
     loop {
         let payload = read_frame(r)?;
         let kind = match payload.first() {
@@ -644,8 +647,18 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            NPC_CHOICE_KIND => {
+                if npc_choices.is_some() {
+                    return Ok(Err("two npc choice lists before one snapshot".into()));
+                }
+                match decode_npc_choices(&payload) {
+                    Ok(c) => npc_choices = Some(c),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
             SNAP_KIND => {
                 return Ok(decode_down(&payload).map(|mut f| {
+                    f.npc_choices = npc_choices;
                     f.side = side;
                     f.banners = banners;
                     f.nearby = nearby;
@@ -658,6 +671,93 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
             other => return Ok(Err(format!("down-frame type {other:#x} is not known"))),
         }
     }
+}
+
+/// Plan 72, 10a.7 item 4 (NPC choices, decision 8e3e, no bump): the choice list, a down-frame before the snapshot, kind u8 = 0x88.
+/// Layout (the host's `NpcChoiceFeed.Build`): the header is 8 bytes: kind, a flags byte (offset 1: bit 0 the local player is talking
+/// to an NPC), two zero bytes, the choice count u16 (offset 4), two zero bytes. Then one record per choice in registry order: index
+/// u16, flags u8 (bit 0 ShowExclamation, bit 1 the coin row, bit 2 the chat colour is set by TryAddCoins), tag u8 (0 generic, 1
+/// the hair window, 2 the sign, 3 the shop), coin value i64, chat colour r g b a (u8 x 4, always present), text length u16 in UTF-16
+/// units (at most 128), then the units.
+pub const NPC_CHOICE_KIND: u8 = 0x88;
+
+/// Bytes of the choice list header (see [`NPC_CHOICE_KIND`]).
+pub const NPC_CHOICE_HEADER_BYTES: usize = 8;
+
+/// Bytes of a choice record before its text (see [`NPC_CHOICE_KIND`]).
+pub const NPC_CHOICE_RECORD_BYTES: usize = 18;
+
+/// The most choices a list carries.
+pub const NPC_CHOICE_MAX: usize = 128;
+
+/// One choice of the host's list (see [`NPC_CHOICE_KIND`]): the registry index, the label, the flags and the coin value.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HostNpcChoice {
+    /// The registry index in `NPCInteractions.All` (the click names it).
+    pub index: u16,
+    /// `ShowExclamation`.
+    pub show_exclamation: bool,
+    /// `TryAddCoins`: the coin value (the coin row is drawn when this is above 0).
+    pub coin_value: i64,
+    /// The chat colour set by `TryAddCoins`, `None` for the default.
+    pub chat_color: Option<[u8; 4]>,
+    /// The tag: 0 generic, 1 the hair window, 2 the sign, 3 the shop.
+    pub tag: u8,
+    /// `GetText()` in UTF-16 units.
+    pub label: Vec<u16>,
+}
+
+/// Decodes a choice list (see [`NPC_CHOICE_KIND`]). Rejects a wrong kind, a count above [`NPC_CHOICE_MAX`], an unknown flag bit, a
+/// tag above 3, a length that does not match the records, and trailing bytes.
+pub fn decode_npc_choices(b: &[u8]) -> Result<Vec<HostNpcChoice>, String> {
+    if b.len() < NPC_CHOICE_HEADER_BYTES {
+        return Err(format!("npc choice list is {} bytes, header is {NPC_CHOICE_HEADER_BYTES}", b.len()));
+    }
+    if b[0] != NPC_CHOICE_KIND {
+        return Err(format!("npc choice list kind {:#x}, want {NPC_CHOICE_KIND:#x}", b[0]));
+    }
+    let count = u16::from_le_bytes([b[4], b[5]]) as usize;
+    if count > NPC_CHOICE_MAX {
+        return Err(format!("npc choice count {count} above {NPC_CHOICE_MAX}"));
+    }
+    let mut at = NPC_CHOICE_HEADER_BYTES;
+    let mut out = Vec::with_capacity(count);
+    for _ in 0..count {
+        if b.len() < at + NPC_CHOICE_RECORD_BYTES {
+            return Err("npc choice record cut short".into());
+        }
+        let index = u16::from_le_bytes([b[at], b[at + 1]]);
+        let flags = b[at + 2];
+        if flags & !0b111 != 0 {
+            return Err(format!("npc choice flags {flags:#x} have undefined bits"));
+        }
+        let tag = b[at + 3];
+        if tag > 3 {
+            return Err(format!("npc choice tag {tag} above 3"));
+        }
+        let coin_value = i64::from_le_bytes(b[at + 4..at + 12].try_into().unwrap());
+        let c = &b[at + 12..at + 16];
+        let units = u16::from_le_bytes([b[at + 16], b[at + 17]]) as usize;
+        at += NPC_CHOICE_RECORD_BYTES;
+        if b.len() < at + 2 * units {
+            return Err("npc choice label cut short".into());
+        }
+        let label = (0..units).map(|u| u16::from_le_bytes([b[at + 2 * u], b[at + 2 * u + 1]])).collect();
+        at += 2 * units;
+        let has_color = flags & 4 != 0;
+        out.push(HostNpcChoice {
+            index,
+            show_exclamation: flags & 1 != 0,
+            coin_value,
+            chat_color: has_color.then(|| [c[0], c[1], c[2], c[3]]),
+            tag,
+            label,
+        });
+    }
+    if at != b.len() {
+        return Err(format!("npc choice list has {} trailing bytes", b.len() - at));
+    }
+    Ok(out)
 }
 
 /// Plan 72, 10a.7 item 3 (boss bars, no bump): the boss feed, a down-frame before the snapshot, kind u8 = 0x87. Header (8 bytes):
@@ -945,7 +1045,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -1735,6 +1835,60 @@ mod tests {
         assert!(guard_scratch("/home/u/.cache/ref-sandbox-1/TerrariaServer.exe").is_err());
         assert!(guard_scratch("/home/u/.local/share/Terraria/host").is_err());
         assert!(guard_scratch("/tmp/scratch/copy-1/TerrariaServer.exe").is_ok());
+    }
+}
+
+#[cfg(test)]
+mod npc_choice_tests {
+    use super::*;
+
+    /// One record as `NpcChoiceFeed.Build` writes it: index, flags, tag, coin, colour, text.
+    fn record(index: u16, flags: u8, tag: u8, coin: i64, rgba: [u8; 4], text: &str) -> Vec<u8> {
+        let mut v = Vec::new();
+        v.extend_from_slice(&index.to_le_bytes());
+        v.push(flags);
+        v.push(tag);
+        v.extend_from_slice(&coin.to_le_bytes());
+        v.extend_from_slice(&rgba);
+        let u: Vec<u16> = text.encode_utf16().collect();
+        v.extend_from_slice(&(u.len() as u16).to_le_bytes());
+        for x in u {
+            v.extend_from_slice(&x.to_le_bytes());
+        }
+        v
+    }
+
+    fn list(count: u16, recs: &[u8], talking: bool) -> Vec<u8> {
+        let mut b = vec![NPC_CHOICE_KIND, talking as u8, 0, 0];
+        b.extend_from_slice(&count.to_le_bytes());
+        b.extend_from_slice(&[0, 0]);
+        b.extend_from_slice(recs);
+        b
+    }
+
+    #[test]
+    fn a_list_decodes_in_registry_order_with_flags_and_labels() {
+        let mut recs = record(4, 1, 0, 0, [0; 4], "Hi");
+        recs.extend(record(9, 6, 3, 250, [10, 20, 30, 255], "Shop"));
+        let got = decode_npc_choices(&list(2, &recs, true)).unwrap();
+        assert_eq!(got.len(), 2);
+        assert_eq!((got[0].index, got[0].show_exclamation, got[0].chat_color), (4, true, None));
+        assert_eq!(got[0].label, "Hi".encode_utf16().collect::<Vec<u16>>());
+        assert_eq!((got[1].index, got[1].coin_value, got[1].tag, got[1].chat_color), (9, 250, 3, Some([10, 20, 30, 255])));
+    }
+
+    #[test]
+    fn an_empty_list_is_empty_and_bad_input_is_refused() {
+        assert!(decode_npc_choices(&list(0, &[], false)).unwrap().is_empty());
+        assert!(decode_npc_choices(&list(1, &[], false)).unwrap_err().contains("cut short"));
+        let mut bad = list(0, &[], false);
+        bad[0] = 0x89;
+        assert!(decode_npc_choices(&bad).unwrap_err().contains("kind"));
+        assert!(decode_npc_choices(&list(0, &[1], false)).unwrap_err().contains("trailing"));
+        let undefined = record(1, 0x08, 0, 0, [0; 4], "x");
+        assert!(decode_npc_choices(&list(1, &undefined, false)).unwrap_err().contains("flags"));
+        let tag = record(1, 0, 4, 0, [0; 4], "x");
+        assert!(decode_npc_choices(&list(1, &tag, false)).unwrap_err().contains("tag"));
     }
 }
 

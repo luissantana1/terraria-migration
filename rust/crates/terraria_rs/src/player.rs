@@ -877,6 +877,10 @@ pub const PLAYER_ENTRY_CLAIM_BANNER: i32 = 919;
 /// (`PLAYER_LOCAL_CMD_QUICK_STACK`), unit 57 (inside 912..927, so [`PLAYER_ENTRY_SLOTS`] is unchanged). Native checks; op 26
 /// (`SLOT_FX_QUICK_STACK`); see `player/quick_stack_cmd.rs`.
 pub const PLAYER_ENTRY_QUICK_STACK: i32 = 920;
+/// Entry 921 (plan 72 10a.7 item 4, decision 8e3e): an NPC chat choice's click, local command kind 27 (`PLAYER_LOCAL_CMD_NPC_INTERACT`),
+/// unit 57 (inside 912..927, so [`PLAYER_ENTRY_SLOTS`] is unchanged). Native checks; the `Interact` verdict yields op 27
+/// (`SLOT_FX_NPC_INTERACT`, the registry index); see `player/npc_interact_cmd.rs`.
+pub const PLAYER_ENTRY_NPC_INTERACT: i32 = 921;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1636,6 +1640,9 @@ pub const SLOT_FX_HOTBAR_SELECT: i32 = 24;
 pub const SLOT_FX_CLAIM_BANNER: i32 = 25;
 /// CALL 866 op 26 (plan 72 10a.6 follow-up, kind 26): the quick stack (`QuickStackAllChests`), no arguments; `player/quick_stack_cmd.rs`.
 pub const SLOT_FX_QUICK_STACK: i32 = 26;
+/// CALL 866 op 27 (plan 72 10a.7 item 4, kind 27): `NPCInteraction.Interact()` of the registry index in the one argument (after the
+/// host's Condition() check); `player/npc_interact_cmd.rs`.
+pub const SLOT_FX_NPC_INTERACT: i32 = 27;
 pub const PLAYER_CALL_ENTRY_BASE: i32 = 1000;
 // ABI 42 unit 55 (mount): one CALL for the host's part of the mount methods, executed by PlayerMountCalls.cs; ints[1] is
 // the op, ints[2] its int argument, floats[0..4] its floats.
@@ -1924,6 +1931,9 @@ pub const PLAYER_LOCAL_CMD_CLAIM_BANNER: u16 = 25;
 /// Kind 26 `QUICK_STACK` (plan 72 10a.6 follow-up, user decision 2, 2026-12-18), run as entry [`PLAYER_ENTRY_QUICK_STACK`]. `ints` are
 /// all reserved (0); the stack's mode is read from the managed settings. No input bit.
 pub const PLAYER_LOCAL_CMD_QUICK_STACK: u16 = 26;
+/// Kind 27 `NPC_INTERACT` (plan 72 10a.7 item 4, decision 8e3e), run as entry [`PLAYER_ENTRY_NPC_INTERACT`]. `ints[0]` the registry
+/// index of the chosen `NPCInteraction` (the choice's `kind`), `ints[1]` and `ints[2]` reserved (0). No input bit.
+pub const PLAYER_LOCAL_CMD_NPC_INTERACT: u16 = 27;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 
@@ -2987,6 +2997,7 @@ pub mod clear_new_cmd;
 pub mod hotbar_cmd;
 pub mod claim_banner_cmd;
 pub mod quick_stack_cmd;
+pub mod npc_interact_cmd;
 pub mod custom_currency;
 pub mod pick_movement;
 pub(crate) mod minecart;
@@ -3049,7 +3060,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
         PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
         PLAYER_UNIT_SLOT => u56_slot::admits(entry),
-        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry) || claim_banner_cmd::admits(entry) || quick_stack_cmd::admits(entry),
+        PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry) || claim_banner_cmd::admits(entry) || quick_stack_cmd::admits(entry) || npc_interact_cmd::admits(entry),
         _ => false,
     }
 }
@@ -3127,6 +3138,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_HOTBAR_SELECT => hotbar_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_CLAIM_BANNER => claim_banner_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_QUICK_STACK => quick_stack_cmd::advance(state, host, ctx),
+        PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_NPC_INTERACT => npc_interact_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER => dresser_cmd::advance(state, host, ctx),
         _ => Err(PLAYER_ERR_NOT_ADMITTED),
     }

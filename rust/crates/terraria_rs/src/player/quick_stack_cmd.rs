@@ -136,7 +136,7 @@ mod quick_stack_tests {
         assert!(admits(PLAYER_ENTRY_QUICK_STACK));
         assert!(player_admitted(PLAYER_ENTRY_QUICK_STACK), "920 is wired (kind 26, unit 57)");
         assert!(player_admitted(PLAYER_ENTRY_CLAIM_BANNER), "919 stays the claim");
-        assert!(!player_admitted(PLAYER_ENTRY_QUICK_STACK + 1), "921 is not wired");
+        assert!(!player_admitted(PLAYER_ENTRY_NPC_INTERACT + 1), "921 is not wired");
         assert_eq!(PLAYER_ENTRY_QUICK_STACK >> 4, PLAYER_UNIT_DRESSER, "920 is inside unit 57");
         assert_eq!(player_item_rows(PLAYER_ENTRY_QUICK_STACK), 0, "the stack is a managed write (op 26), no item rows");
         assert_eq!(PLAYER_ENTRY_SLOTS, 928, "not raised");

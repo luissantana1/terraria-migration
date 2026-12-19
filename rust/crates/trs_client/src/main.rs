@@ -895,6 +895,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let sign = snap.ui.sign_index;
                         if trs_client::chat_frame::npc_gate(text_u16.is_empty(), sign != -1) {
                             let text = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
+                            let choices = trs_client::chat_frame::choices_from_host(sim.as_ref().and_then(|s| s.npc_choices()));
                             let facts = trs_client::chat_frame::NpcChatFacts {
                                 text: &text_u16,
                                 talk_npc: talk,
@@ -907,9 +908,16 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 mouse_left: hud_screen.mouse_left,
                                 mouse_left_release: hud_screen.mouse_left_release,
                                 time_hourly: snap.world.global_time_wrapped_hourly as f32,
+                                choices: &choices,
                             };
-                            if let Err(e) = trs_client::chat_frame::draw_npc_chat(&mut ui_batch, ui_bridge.assets(), &fonts, &mut chat.npc, &facts) {
-                                eprintln!("[client] NPC chat: {e:?}");
+                            match trs_client::chat_frame::draw_npc_chat(&mut ui_batch, ui_bridge.assets(), &fonts, &mut chat.npc, &facts) {
+                                // Plan 72 10a.7 item 4: a clicked choice queues kind 27 with its registry index.
+                                Ok(out) => {
+                                    if let Some((_, kind)) = out.buttons.as_ref().and_then(|b| b.interact) {
+                                        trs_client::click_router::route_npc_interact(kind, &mut inv_route.queue);
+                                    }
+                                }
+                                Err(e) => eprintln!("[client] NPC chat: {e:?}"),
                             }
                         }
                     }

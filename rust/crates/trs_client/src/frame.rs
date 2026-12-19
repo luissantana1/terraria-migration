@@ -141,6 +141,11 @@ impl<S: TickSource> SimLink<S> {
         self.latest.as_ref().and_then(|f| f.boss.as_ref())
     }
 
+    /// Plan 72, 10a.7 item 4: the NPC chat choices the host sent with the latest snapshot (`None` when none came).
+    pub fn npc_choices(&self) -> Option<&[crate::host_link::HostNpcChoice]> {
+        self.latest.as_ref().and_then(|f| f.npc_choices.as_deref())
+    }
+
     /// The host's tick of the latest snapshot.
     pub fn latest_tick(&self) -> Option<u64> {
         self.latest.as_ref().map(|f| f.tick)
@@ -209,7 +214,7 @@ mod tests {
                 self.rects.push(rect);
                 TileBlock { rect, world_w: 100, world_h: 50, records: vec![Default::default(); rect.tiles()] }
             });
-            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None }, block))
+            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None }, block))
         }
     }
 

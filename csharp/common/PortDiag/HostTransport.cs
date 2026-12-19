@@ -261,6 +261,9 @@ internal static class HostTransport
 			// Plan 72, 10a.7 item 3: the boss feed (kind 0x87), every tick: the spawn keys of the NPC slots and the reference maxima.
 			byte[] boss = BuildBossFeed();
 			_stream.Write(boss, 0, boss.Length);
+			// Plan 72, 10a.7 item 4 (8e3e): the NPC choices (kind 0x88), every tick: the registry entries of the talked NPC.
+			byte[] choices = NpcChoiceFeed.Build();
+			_stream.Write(choices, 0, choices.Length);
 			// Plan 72, 10a.6 A2: the nearby chests block, when its bytes changed (and on the first tick).
 			if (BuildNearby(SimHost.ItemOwnerSlot()))
 			{

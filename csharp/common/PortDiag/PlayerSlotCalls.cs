@@ -90,6 +90,9 @@ internal static class SlotCall
 	// kind 26 (entry 920, plan 72 10a.6 follow-up, user decision 2): the quick stack button's click, vanilla's Player.QuickStackAllChests (no
 	// arguments). The sound 12 is the client's. Number 26.
 	internal const int QuickStack = 26;
+	// kind 27 (entry 921, plan 72 10a.7 item 4, decision 8e3e): an NPC chat choice's click, vanilla's `NPCInteraction.Interact()` for the
+	// registry index in Ints[2] (after the Condition() check, NpcChoiceFeed.Run). The sign's entry declines (client surface). Number 27.
+	internal const int NpcInteract = 27;
 }
 
 internal static unsafe partial class PlayerBridge
@@ -476,6 +479,11 @@ internal static unsafe partial class PlayerBridge
 					if ((granted > 0 && claimable[banner] == 0) || clear != 0) Terraria.GameContent.BannerSystem.ClearNewBanner(banner);
 					return true;
 				}
+			case SlotCall.NpcInteract:
+				// kind 27 (plan 72 10a.7 item 4): the local player only; netMode 0 or the linked local scope (the same gate as kind 26).
+				// VANILLA DIFFERENCE until step 13: declines in multiplayer.
+				if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || (Main.netMode != 0 && !LinkedLocal.Active)) return false;
+				return NpcChoiceFeed.Run(p, c.Ints[2]);
 			case SlotCall.QuickStack:
 				// kind 26 (plan 72 10a.6 follow-up): Main.cs 42741 `player[myPlayer].QuickStackAllChests()`, the local player only. Vanilla does
 				// nothing while the inventory is locked (Player.cs 23368), which the managed method checks itself. The chest store is flushed

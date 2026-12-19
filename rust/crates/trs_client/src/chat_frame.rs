@@ -164,6 +164,23 @@ pub struct NpcChatFacts<'a> {
     pub mouse_left: bool,
     pub mouse_left_release: bool,
     pub time_hourly: f32,
+    /// Plan 72 10a.7 item 4: the choice buttons (the host's registry list, built by the caller; empty when none).
+    pub choices: &'a [trs_ui::npc_chat_buttons::Choice],
+}
+
+/// Plan 72 10a.7 item 4: the host's choice list as the panel's `Choice`s, in registry order. The choice's `kind` is the registry
+/// index (the click names it, `route_npc_interact`). `None` (no list this tick) gives no buttons.
+pub fn choices_from_host(list: Option<&[crate::host_link::HostNpcChoice]>) -> Vec<trs_ui::npc_chat_buttons::Choice> {
+    list.unwrap_or(&[])
+        .iter()
+        .map(|c| trs_ui::npc_chat_buttons::Choice {
+            kind: c.index as i32,
+            label: c.label.clone(),
+            show_exclamation: c.show_exclamation,
+            coin_value: c.coin_value,
+            chat_color: c.chat_color,
+        })
+        .collect()
 }
 
 /// The NPC and sign dialog (layer 23, `GUIChatDraw` and `NPCChatPanel.Draw`). The panel's text and frame are drawn from the
@@ -199,7 +216,7 @@ pub fn draw_npc_chat(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, st
         panel,
         portrait,
         corner,
-        choices: &[],
+        choices: f.choices,
         mouse_left: f.mouse_left,
         mouse_left_release: f.mouse_left_release,
         using_gamepad: false,
