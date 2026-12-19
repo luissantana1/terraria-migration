@@ -524,4 +524,14 @@ mod tests {
         assert!(f.events.contains(&MenuEvent::SetMenuMode(11)));
         assert_eq!(f.items.items[10].text.as_deref(), Some("Back"));
     }
+
+    /// The Settings page's Controls row (row 5, Lang.menu 219, sound 10) opens the controls page (1127) on the title, the same as
+    /// vanilla's `Main.cs` 50816-50890 (plan 72, 10a.9 item 4); the page's row 2 then opens the Controls screen.
+    #[test]
+    fn the_settings_page_controls_row_opens_the_controls_page() {
+        let mut s = MenuState::default();
+        let f = run_at(&mut s, &keyed(), mode::SETTINGS, 5, false);
+        assert!(f.events.iter().any(|e| *e == MenuEvent::SetMenuMode(mode::SETTINGS_CONTROLS)), "the page is set");
+        assert!(f.events.iter().any(|e| *e == MenuEvent::PlaySound(10)));
+    }
 }

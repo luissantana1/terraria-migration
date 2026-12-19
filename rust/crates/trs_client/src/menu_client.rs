@@ -31,6 +31,7 @@ use trs_ui::world_list_item::{WorldColors, WorldItemContext, WorldItemOut, World
 use trs_ui::world_select::{WorldSelectInput, WorldSelectOut, WorldSelectScreen, WorldSelectTexts};
 use trs_ui::achievements_menu::AchievementsOut;
 use crate::achievements_client::{self, AchievementsClient};
+use crate::controls_client::{self, ControlsClient, ControlsEffect};
 use trs_ui::character_select::{CharSelectInput, CharSelectOut, CharSelectScreen, CharSelectTexts};
 use trs_ui::draw::DrawInput;
 use trs_ui::menu_tail_a::{TailInput, TailMouse, TailTextures};
@@ -314,6 +315,9 @@ pub struct MenuClient {
     pub world_select: Option<WorldSelectScreen>,
     /// The achievements page (`Main.MenuUI` state, `OpenMenuUiScreen("achievements")`; plan 72, 10a.9d).
     pub achievements: AchievementsClient,
+    /// The Controls screen of the title (`OpenMenuUiScreen("manage_controls")`, the Settings page's Controls row; plan 72, 10a.9 item 4).
+    /// The in-game one is the window's (`main.rs`); the two are never open together.
+    pub controls: ControlsClient,
     /// Plan 72, 10a.9 decision 2: the achievement list of the page, from the progress feed (set by the frame loop; empty until it comes).
     pub achievements_list: Vec<trs_ui::achievement_data::AchievementIn>,
     /// The menu's clock (advanced one tick per [`MenuClient::tick`]; read by every screen's `FrameInput`).
@@ -381,6 +385,7 @@ impl MenuClient {
             creation: None,
             world_select: None,
             achievements: AchievementsClient::default(),
+            controls: ControlsClient::new(),
             achievements_list: Vec::new(),
             frame_time: FrameTime::default(),
             world_creation: None,
@@ -729,6 +734,15 @@ impl MenuClient {
                 self.state.menu_mode = mode::MAIN;
             }
         }
+        // The Controls screen of the title (10a.9 item 4): its Back sets `Main.menuMode = 1127` (`GoBackClick`, UIManageControls.cs
+        // 949-952). While it is open the title's chain gets no click: the screen is over the page.
+        let mut mouse = mouse;
+        if self.controls.is_open() {
+            if matches!(self.controls.update_at([mouse.x as f32, mouse.y as f32], mouse.left, false), ControlsEffect::Closed) {
+                self.state.menu_mode = mode::SETTINGS_CONTROLS;
+            }
+            mouse.left = false;
+        }
         let input = self.input(screen, facts, mouse, assets, fonts);
         let frame = match fonts {
             Some(f) => {
@@ -751,6 +765,7 @@ impl MenuClient {
                 "world_select" => self.open_world_select(assets, screen),
                 "world_creation" => self.open_world_creation(assets, screen),
                 "achievements" => self.open_achievements(assets, screen),
+                "manage_controls" => self.open_controls(assets, screen),
                 _ => {}
             }
         }
@@ -919,6 +934,12 @@ impl MenuClient {
     /// `Lang.gen[57] + " " + (WorldList.Count + 1)`; the random name lists are owed (the screen keeps the default name).
     /// The achievements page (`UIAchievementsMenu` on `Main.MenuUI`, `OnActivate` with the title's top 220). The list is empty: the
     /// achievement list and the completion states are not fed to the client (plan 72, 10a.9d); the page shows no cards.
+    /// The Controls screen on the title: the client's profile (memory only, `controls_client`) and the menu's texts.
+    fn open_controls(&mut self, assets: &Assets, screen: [i32; 2]) {
+        let texts = controls_client::texts(&|i: usize| self.key_menu(i), &|k: &str| self.key(k));
+        self.controls.open(assets, [screen[0] as f32, screen[1] as f32], 1.0, texts);
+    }
+
     fn open_achievements(&mut self, assets: &Assets, screen: [i32; 2]) {
         let texts = achievements_client::texts(&|k: &str| self.key(k));
         self.note("achievement list: not fed (10a.9d; the snapshot and the frames carry no achievement data)");
@@ -1140,6 +1161,7 @@ impl MenuClient {
                     "character_select" => self.want_screen = Some("character_select"),
                     "world_select" => self.want_screen = Some("world_select"),
                     "achievements" => self.want_screen = Some("achievements"),
+                    "manage_controls" => self.want_screen = Some("manage_controls"),
                     other => {
                         let text = format!("MenuUI screen {other} (not wired yet)");
                         self.note(&text);
@@ -1215,6 +1237,10 @@ impl MenuClient {
         // The achievements page draws over the menu (vanilla's `MenuUI` draw, one screen at a time).
         if let (true, Some(f)) = (self.achievements.is_open(), fonts) {
             self.achievements.draw(batch, f, [m.x as f32, m.y as f32], m.left, 0)?;
+        }
+        // The title's Controls screen draws over the page (vanilla's fancy UI state).
+        if self.controls.is_open() {
+            self.controls.draw([m.x as f32, m.y as f32], m.left, batch)?;
         }
         Ok(())
     }

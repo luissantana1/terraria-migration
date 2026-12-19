@@ -373,6 +373,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         a.set_focus(matches!(*e, Event::FocusGained));
                     }
                 }
+                // Plan 72, 10a.9 item 4: a rebind waits for the next key, and that key goes to the capture before any other arm (Escape
+                // cancels inside `capture_key`, so the Escape arm below does not run for the press that ends a capture).
+                Event::Key { keycode, pressed: true, repeat: false, .. } if controls.listening.is_some() => {
+                    controls.capture_key(keycode);
+                }
+                Event::Key { keycode, pressed: true, repeat: false, .. } if menu_on && menu.controls.listening.is_some() => {
+                    menu.controls.capture_key(keycode);
+                }
                 // Escape (USB HID 41) is vanilla's Inventory key on the keyboard. Plan 72, 10a.9 decision 4: its press runs
                 // `Player.ToggleInv`'s order (`escape_rule`): the map, the options window, then the fancy UI; a press that no
                 // client window takes goes to the host (the Inventory bit, which the input layer sends at 10a.11). Not while the
@@ -418,10 +426,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                 }
                 // Arrow keys (USB HID 79-82: right, left, down, up) pan the world view.
-                // Plan 72, 10a.9 item 4: a rebind waits for the next key (Escape cancels inside `capture_key`).
-                Event::Key { keycode, pressed: true, repeat: false, .. } if controls.listening.is_some() => {
-                    controls.capture_key(keycode);
-                }
                 Event::Key { scancode: sc @ 79..=82, pressed, .. } => held[(sc - 79) as usize] = pressed,
                 // `=` (46) and `-` (45) zoom while held, 0.02 per frame (`Main.UpdateViewZoomKeys`).
                 Event::Key { scancode: 46, pressed, .. } => zoom_keys[0] = pressed,
