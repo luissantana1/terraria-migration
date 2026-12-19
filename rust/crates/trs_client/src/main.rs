@@ -702,6 +702,16 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
                 pl.draw_body(snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair);
             }
+            // Plan 72, 10a.9 leftovers round 4, item 2: the map heads' render targets the last map draw asked for (the CPU target
+            // path, `trs_render::target`), made before this frame's map draw.
+            if let (Some(mc), Some(snap)) = (map_client.as_mut(), snap_now) {
+                if !mc.heads_attached {
+                    mc.heads.attach(content.asset_root());
+                    mc.heads_attached = true;
+                }
+                let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
+                mc.heads.prepare(&mut renderer, snap, &hair);
+            }
             if let Some(p) = &mut projs {
                 p.draw(v, (dw, dh), entity_alpha, &mut sprites);
                 proj_misc = p.take_misc();
@@ -1067,6 +1077,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let npcs = trs_client::map_client::npc_icons(&snap.ui, &|_| String::new());
                         let revenge = trs_client::map_client::revenge_icons(&snap.ui);
                         let (home, after_use) = trs_client::map_client::misc_positions(&snap.ui);
+                        // Plan 72, 10a.9 leftovers round 4, item 2: the player rows by slot, for the heads.
+                        let player_rows = trs_client::map_heads::player_icons(snap);
+                        let player_raw_y = trs_client::map_heads::player_raw_y(snap);
                         // Plan 72, 10a.9 item 2: `DrawMap` runs the fullscreen block when the map is open, the style 2 overlay when the
                         // style is 2, else the minimap (Main.cs 56433-57260). The full-map layers take the same inputs as the minimap.
                         if mc.view.fullscreen || mc.map_style == 2 {
@@ -1118,6 +1131,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 pylon_names: &pylon_names,
                                 player_wall,
                                 chest_text: &chest_text,
+                                players: &player_rows,
+                                raw_y: &player_raw_y,
                             };
                             match trs_client::map_client::draw_full_layer(mc, &mut ui_batch, ui_bridge.assets(), &full) {
                                 Ok(out) => {
@@ -1147,6 +1162,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             revenge: &revenge,
                             home,
                             after_use,
+                            players: &player_rows,
                         };
                         match trs_client::map_client::draw_minimap_layer(mc, &mut ui_batch, ui_bridge.assets(), &frame) {
                             // The pylon click (kind 19) is an out event; the sender queues it like the other map-free outs.

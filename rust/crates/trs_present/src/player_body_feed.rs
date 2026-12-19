@@ -22,6 +22,27 @@ fn rgba(c: [u8; 4]) -> Rgba {
 /// those paths are missing, so a non-empty list means the draw is partial). `Err` when the front section or the colours
 /// are unported: the player gets no body draw.
 pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(Vec<DrawData>, Vec<&'static str>), &'static str> {
+    let mut b = body_set(e, p, env)?;
+    run_body_layers(&mut b, env);
+    let unported = b.unported.clone();
+    Ok((b.cache, unported))
+}
+
+/// `PlayerDrawHeadSet` for the map heads (`PlayerHeadDrawRenderTargetContent.DrawTheContent`): the head-only layers 00-08 of one
+/// player row drawn at (`x`, `y`) of the head's own target (vanilla passes `width / 2, height / 2` of the 84 by 84 target). The
+/// colours are the body's (`BodyDraw::from_setup`); the skin and eye colours are the snapshot's raw ones; the hair colour is
+/// `GetHairColor(false)` (`GameShaders.Hair.GetColor(hairDye, player, Color.White)`): the caller's colour for a wired legacy hair dye,
+/// else the raw `Player.hairColor` of the snapshot (`hair_color_raw`, v35), which is what the base shader returns with no dye.
+pub fn head_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv, x: f32, y: f32, hair_unlit: Option<Rgba>) -> Result<crate::player_head_only::HeadOnlyOut, &'static str> {
+    use crate::player_colour::Rgba;
+    let b = body_set(e, p, env)?;
+    let c = |v: [u8; 4]| Rgba { r: v[0], g: v[1], b: v[2], a: v[3] };
+    let inp = crate::player_head_only::HeadOnlyInputs { x, y, height_map_offset: 0.0, skin: c(p.skin_color), eye: c(p.eye_color), hair_unlit: Some(hair_unlit.unwrap_or_else(|| c(p.hair_color_raw))) };
+    Ok(crate::player_head_only::head_only(&b, env, &inp))
+}
+
+/// The body set of one player row (`BoringSetup`'s inputs and colours), before any layer runs.
+fn body_set(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<BodyDraw, &'static str> {
     // Packed rows: copy them before reading fields (as `input_from_snapshot` does).
     let e = *e;
     let p = *p;
@@ -151,10 +172,7 @@ pub fn body_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<(
         c_angel_halo: p.c_angel_halo,
         hair_dye_packed: if p.head == 0 && p.hair_dye == 0 { 1 + 1000 } else { p.hair_dye + 1000 },
     };
-    let mut b = BodyDraw::from_setup(&input, &front, &colours, &raw);
-    run_body_layers(&mut b, env);
-    let unported = b.unported.clone();
-    Ok((b.cache, unported))
+    Ok(BodyDraw::from_setup(&input, &front, &colours, &raw))
 }
 
 /// The body calls of `DrawPlayer_UseNormalLayers` in vanilla's order, for the layers that are ported (`body_fn`).

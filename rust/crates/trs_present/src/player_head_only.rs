@@ -51,7 +51,7 @@ pub struct HeadOnlyOut {
 
 /// `PlayerDrawHeadLayers.DrawPlayer_00..08` on `PlayerDrawHeadSet.BoringSetup`, in the layer order of
 /// `LegacyPlayerRenderer.DrawPlayerHead`.
-pub fn head_only<'b>(b: &'b BodyDraw, env: &'b BodyEnv<'b>, inp: &HeadOnlyInputs) -> HeadOnlyOut {
+pub fn head_only<'b, 'e>(b: &'b BodyDraw, env: &'b BodyEnv<'e>, inp: &HeadOnlyInputs) -> HeadOnlyOut {
     let mut s = Set::new(b, env, inp);
     s.layer = "HeadOnly_00_BackHelmet";
     s.l00();
@@ -84,9 +84,9 @@ fn frame_tex_off(t: &Tex, h: i32, v: i32, fx: i32, fy: i32, ox: i32, oy: i32) ->
     [t.w / h * fx, t.h / v * fy, t.w / h + ox, t.h / v + oy]
 }
 
-struct Set<'b> {
+struct Set<'b, 'e> {
     b: &'b BodyDraw,
-    env: &'b BodyEnv<'b>,
+    env: &'b BodyEnv<'e>,
     /// `Main.screenPosition`.
     screen: [f32; 2],
     /// `Position` (BoringSetup): `screen + (X, Y) - (6, 4)`.
@@ -119,9 +119,9 @@ struct Set<'b> {
     unported: Vec<&'static str>,
 }
 
-impl<'b> Set<'b> {
+impl<'b, 'e> Set<'b, 'e> {
     /// `BoringSetup` (PlayerDrawHeadSet.cs 92-193): the fields the layers read.
-    fn new(b: &'b BodyDraw, env: &'b BodyEnv<'b>, inp: &HeadOnlyInputs) -> Self {
+    fn new(b: &'b BodyDraw, env: &'b BodyEnv<'e>, inp: &HeadOnlyInputs) -> Self {
         let screen = env.screen;
         // Position = screenPosition; X += x; X -= 6; Y += y; Y -= 4; Y -= HeightMapOffset (0).
         let pos = [(screen[0] + inp.x) - 6.0, ((screen[1] + inp.y) - 4.0) - inp.height_map_offset];

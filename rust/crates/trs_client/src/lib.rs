@@ -33,6 +33,7 @@ pub mod mouse_text_client;
 pub mod text_entry;
 pub mod controls_client;
 pub mod map_client;
+pub mod map_heads;
 pub mod achievements_client;
 pub mod creative_client;
 pub mod bestiary_client;

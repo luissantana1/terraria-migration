@@ -225,6 +225,10 @@ pub struct MapClient {
     /// The hover text of the last map draw (`MapFullOut::text`, `MinimapLayerOut::text`). Drawn by the caller's mouse text, which
     /// the native client does not run yet (owed, plan 72, 10a.9 item 1).
     pub hover_text: Option<String>,
+    /// The map's heads (plan 72, 10a.9 leftovers round 4, item 2): the players' and the outlined town and boss heads.
+    pub heads: crate::map_heads::MapHeadRenderer,
+    /// The heads read the content root once it exists (set by the frame loop).
+    pub heads_attached: bool,
 }
 
 impl MapClient {
@@ -242,6 +246,8 @@ impl MapClient {
             overlay_scale: MAP_OVERLAY_SCALE_START,
             overlay_alpha: MAP_OVERLAY_ALPHA_START,
             hover_text: None,
+            heads: crate::map_heads::MapHeadRenderer::default(),
+            heads_attached: false,
         }
     }
 }
@@ -293,8 +299,9 @@ impl MapHeads for NoHeads {
     }
 }
 
-/// `Main.teamColor` for the player icons' team borders. Placeholder: no player icon is fed yet, so it is never read (owed).
-const TEAM_COLOURS_UNFED: [[u8; 4]; 6] = [[255, 255, 255, 255]; 6];
+/// `Main.netMode` of the head borders: the linked client is a single-player game (plan 72, "Host as single-player"), so the border is
+/// `teamColor[0]` (`Main.GetPlayerHeadBordersColor`, Main.cs 57861-57865). Step 13 (multiplayer) sets it from the connection.
+pub const HEAD_NET_MODE: i32 = 0;
 
 /// The caller's per-frame values for layer 16 (the screen, the mouse, the world's view and the rows the icons read).
 pub struct MinimapFrameIn<'a> {
@@ -310,13 +317,14 @@ pub struct MinimapFrameIn<'a> {
     pub revenge: &'a [RevengeIcon],
     pub home: Option<[f32; 2]>,
     pub after_use: Option<[f32; 2]>,
+    /// One row per slot (`Main.player`): [`crate::map_heads::player_icons`].
+    pub players: &'a [PlayerIcon],
 }
 
 /// Layer 16 (`DrawInterface_16_MapOrMinimap`) on the native client: builds the layer's inputs from the client-kept state and
 /// the frame, opens and closes the batch, and stores the layer's out values (the clamped scale and alpha). The pylon click is
 /// the caller's to send (kind 19). Draws nothing while the texture is not ready (`map_ready` false).
 pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets, f: &MinimapFrameIn) -> Result<MinimapLayerOut, UiError> {
-    let players: [PlayerIcon; 0] = [];
     // The piece of column `i` and row `j` is the set's texture of its name (registered after the upload).
     let generation = mc.store.generation;
     let piece = move |i: i32, j: i32| -> Option<Tex> {
@@ -353,9 +361,9 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
         misc: MiscIcons { home: f.home, after_use: f.after_use, golf: None, local_height: 42, home_text: "", exit_text: "" },
         revenge: f.revenge,
     };
-    let ctx = HeadContext { local: 0, net_mode: 2, team_colors: &TEAM_COLOURS_UNFED };
+    let ctx = HeadContext { local: 0, net_mode: HEAD_NET_MODE, team_colors: &crate::map_heads::TEAM_COLOURS };
     batch.begin(Blend::Alpha, SpriteSampler::Point, Some(ui_matrix(f.ui_scale)))?;
-    let out = draw_map_layer(batch, assets, &input, &NoHeads, &ctx, &players, f.npcs, None, &mut mc.minimap_button, &|_| String::new());
+    let out = draw_map_layer(batch, assets, &input, &mc.heads, &ctx, f.players, f.npcs, None, &mut mc.minimap_button, &|_| String::new());
     batch.end()?;
     let out = out?;
     mc.minimap_scale = out.map_minimap_scale;
@@ -391,6 +399,9 @@ pub struct FullFrameIn<'a> {
     pub player_wall: Option<u16>,
     /// The chest or dresser name of a map tile (the default names of the tile; a custom name is owed), `None` for none.
     pub chest_text: &'a dyn Fn(i32, i32) -> Option<String>,
+    /// One row per slot ([`crate::map_heads::player_icons`]) and each slot's `Player.position.Y` ([`crate::map_heads::player_raw_y`]).
+    pub players: &'a [PlayerIcon],
+    pub raw_y: &'a [f32],
 }
 
 /// `TETeleportationPylon.GetPylonItemTypeFromTileStyle(kind)`: the item of a pylon kind (style 1 to 10; the others, 4876).
@@ -584,10 +595,10 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
     let no_death = |_slot: usize| -> String { String::new() };
     let no_teleport = |_name: &str| -> String { String::new() };
     let data = FullData {
-        heads: &AssetHeads { assets },
-        ctx: HeadContext { local: 0, net_mode: 2, team_colors: &TEAM_COLOURS_UNFED },
-        players: &[],
-        raw_y: &[],
+        heads: &mc.heads,
+        ctx: HeadContext { local: 0, net_mode: HEAD_NET_MODE, team_colors: &crate::map_heads::TEAM_COLOURS },
+        players: f.players,
+        raw_y: f.raw_y,
         npcs: f.npcs,
         light: &light,
         tile_text: &tile_text,

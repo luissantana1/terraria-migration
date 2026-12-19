@@ -225,6 +225,11 @@ impl Content {
         None
     }
 
+    /// The content root, for reads that must not wait for the asset thread (the CPU render targets of the map heads).
+    pub fn asset_root(&self) -> Option<Arc<AssetRoot>> {
+        self.root.clone()
+    }
+
     /// The unpadded size of the sheet `key` once it is uploaded.
     pub fn texture_dims(&self, key: &str) -> Option<(u32, u32)> {
         self.dims.get(key).copied()

@@ -304,7 +304,7 @@ pub struct HairWorld {
 
 /// The ported hair colour of a player whose hair dye is a wired legacy dye (`trs_present::hair_dye::wired_colour`), `None`
 /// for no dye or any other dye. The team and the coins are the stand-ins of the module (single-player `netMode` 0, zero coins).
-fn hair_dye_colour(e: &EntitySnap, p: &PlayerSnap, world: &WorldSnap, hair: &HairWorld, light: Option<&dyn Fn(i32, i32) -> [f32; 3]>) -> Option<trs_present::player_colour::Rgba> {
+pub fn hair_dye_colour(e: &EntitySnap, p: &PlayerSnap, world: &WorldSnap, hair: &HairWorld, light: Option<&dyn Fn(i32, i32) -> [f32; 3]>) -> Option<trs_present::player_colour::Rgba> {
     use trs_present::hair_dye::{lit_colour, HairInputs};
     let item = trs_present::dye_table::hair_dye(u16::try_from(p.hair_dye).ok()?)?.item;
     let inp = HairInputs {

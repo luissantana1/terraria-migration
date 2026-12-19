@@ -11,6 +11,7 @@
 
 pub mod atlas;
 pub mod shaders; // plan 69, 7g1 d: the pixel-shader passes and their registry
+pub mod target; // plan 72, 10a.9 leftovers round 4: the CPU render target (map heads)
 pub mod ui; // plan 70, 8b1: the UI batch, nine-slice and glyph runs on the sprite layer
 pub use shaders::{screen_pass_index, ShaderId, ShaderRegistry, SCREEN_PASSES};
 
