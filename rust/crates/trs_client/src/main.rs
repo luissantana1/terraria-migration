@@ -261,6 +261,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // (`IngameFancyUI.OpenAchievements`), and the fullscreen toggle the window asks for (applied after the layer chain).
     let mut options = trs_client::options_client::OptionsClient::default();
     let mut achievements = trs_client::achievements_client::AchievementsClient::default();
+    // Plan 72, 10a.9 item 4: the Controls screen (memory-only profile; the config writer is 10a.12).
+    let mut controls = trs_client::controls_client::ControlsClient::new();
     // Plan 72, 10a.9 decision 2: the achievement list and completion bits, kept from the progress feed (kind 0x8D).
     let mut ach_feed = trs_client::achievements_client::AchievementFeed::default();
     let mut options_fullscreen = false;
@@ -416,6 +418,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                 }
                 // Arrow keys (USB HID 79-82: right, left, down, up) pan the world view.
+                // Plan 72, 10a.9 item 4: a rebind waits for the next key (Escape cancels inside `capture_key`).
+                Event::Key { keycode, pressed: true, repeat: false, .. } if controls.listening.is_some() => {
+                    controls.capture_key(keycode);
+                }
                 Event::Key { scancode: sc @ 79..=82, pressed, .. } => held[(sc - 79) as usize] = pressed,
                 // `=` (46) and `-` (45) zoom while held, 0.02 per frame (`Main.UpdateViewZoomKeys`).
                 Event::Key { scancode: 46, pressed, .. } => zoom_keys[0] = pressed,
@@ -1074,6 +1080,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                             }
                                         }
                                     }
+                                    if w.outcome.open_keybinds {
+                                        let t = trs_client::controls_client::texts(&|i| options.menu_text(i), &lookup);
+                                        controls.open(ui_bridge.assets(), [hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, t);
+                                    }
                                     if w.outcome.open_achievements {
                                         let texts = trs_client::achievements_client::texts(&lookup);
                                         achievements.open_in_game([hud_screen.width, hud_screen.height], hud_screen.ui_scale, ui_bridge.assets(), texts, ach_feed.list(&lookup));
@@ -1089,6 +1099,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 Err(e) => eprintln!("[client] ingame options: {e:?}"),
                             }
                         }
+                    }
+                    // The Controls screen (10a.9 item 4) is drawn after the window and stops the chain like the window does.
+                    if controls.is_open() {
+                        let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
+                        controls.update_at(mouse, hud_screen.mouse_left, false);
+                        if let Err(e) = controls.draw(mouse, hud_screen.mouse_left, &mut ui_batch) {
+                            eprintln!("[client] controls: {e:?}");
+                        }
+                        return false;
                     }
                     !open
                 }

@@ -28,6 +28,7 @@ pub mod info_inputs;
 pub mod link_points;
 pub mod menu_client;
 pub mod text_entry;
+pub mod controls_client;
 pub mod map_client;
 pub mod achievements_client;
 pub mod creative_client;

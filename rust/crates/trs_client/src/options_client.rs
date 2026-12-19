@@ -36,6 +36,8 @@ pub const COLOR_SLIDER_SIZE: [i32; 2] = [11, 25];
 pub struct OptionsOutcome {
     /// `IngameFancyUI.OpenAchievements` from the window: the window closes quietly and the page opens (`OpenUIState`).
     pub open_achievements: bool,
+    /// `IngameFancyUI.OpenKeybinds` from the window: the window closes and the Controls screen opens (10a.9 item 4).
+    pub open_keybinds: bool,
     /// `Main.ToggleFullScreen()` (`SetFullScreen(!graphics.IsFullScreen)`).
     pub toggle_fullscreen: bool,
     /// The window's "Save and Quit" (IngameOptions.cs 312-316): the frame loop returns to the title menu (decision 10).
@@ -250,6 +252,11 @@ impl OptionsClient {
         std::mem::take(&mut self.fx)
     }
 
+    /// One `Lang.menu` string by its vanilla index (empty when the table is not loaded).
+    pub fn menu_text(&self, i: usize) -> String {
+        self.menu_table.get(i).cloned().unwrap_or_default()
+    }
+
     /// Whether the English tables are loaded.
     pub fn has_tables(&self) -> bool {
         !self.menu_table.is_empty() || !self.inter_table.is_empty()
@@ -327,7 +334,7 @@ impl OptionsClient {
                 E::ClosePlayerChat | E::ClearEditChest | E::ClearNpcChatText => {
                     self.note("chat and edit state at the window's open and close (owed: the chat frame's close, 10a.7)")
                 }
-                E::OpenKeybinds => self.note("controls screen (IngameFancyUI.OpenKeybinds): not routed, see 10a.9f part 2"),
+                E::OpenKeybinds => out.open_keybinds = true,
                 E::OpenAchievements => {
                     // `OpenUIState` -> `IngameUIWindows.CloseAll(quiet: true)`: the window closes without sound 11 first.
                     self.window_open = false;
