@@ -1040,6 +1040,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     .collect(),
                                 None => Vec::new(),
                             };
+                            // Plan 72, 10a.9 follow-up item 5: the background's wall (the player's centre tile) and the chest names of the
+                            // map tiles (the default names of the tile: the world tile is read at the hovered cell; custom names are owed).
+                            let player_wall = trs_client::hud_inputs::local_player(&snap.players, &snap.entities).and_then(|(p, _)| trs_client::map_client::player_wall(&v.world, &p));
+                            let chest_text = |x: i32, y: i32| -> Option<String> {
+                                let lang = chest_lang.as_ref()?;
+                                if x < 0 || y < 0 || x as usize >= v.world.width || y as usize >= v.world.height {
+                                    return None;
+                                }
+                                let t = v.world.tile(x, y);
+                                Some(trs_ui::inworld::default_chest_name(trs_ui::inworld::TileRef { tile_type: i32::from(t.tile_type), frame_x: i32::from(t.frame_x) }, lang))
+                            };
                             let full = trs_client::map_client::FullFrameIn {
                                 screen: [hud_screen.width, hud_screen.height],
                                 screen_position: hud_screen.camera,
@@ -1056,6 +1067,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 pylons: &snap.ui.pylons,
                                 world_surface: snap.world.world_surface,
                                 pylon_names: &pylon_names,
+                                player_wall,
+                                chest_text: &chest_text,
                             };
                             match trs_client::map_client::draw_full_layer(mc, &mut ui_batch, ui_bridge.assets(), &full) {
                                 Ok(out) => {

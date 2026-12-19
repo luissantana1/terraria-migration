@@ -38,6 +38,7 @@ use trs_world::map_colour::{capture_scene_state, BiomeInfluence, Cactus, MapEnv,
 use trs_world::map_render::{MapRenderer, MAX_MAP_UPDATES};
 use trs_world::map_world::WorldMap;
 use trs_world::World;
+use trs_lang::map_legend::{self, MapLegend};
 
 /// `Main.mapMinimapDefaultScale` (Main.cs 906).
 pub const MAP_MINIMAP_DEFAULT_SCALE: f32 = 1.05;
@@ -386,6 +387,10 @@ pub struct FullFrameIn<'a> {
     /// The name of each pylon of `pylons`, in its order (`Lang.GetItemNameValue` of the pylon item, [`pylon_item_type`]); an
     /// empty name when the localization is not loaded.
     pub pylon_names: &'a [String],
+    /// `player_wall` of the background (the player's centre tile's wall, [`player_wall`]); `None` draws no wall.
+    pub player_wall: Option<u16>,
+    /// The chest or dresser name of a map tile (the default names of the tile; a custom name is owed), `None` for none.
+    pub chest_text: &'a dyn Fn(i32, i32) -> Option<String>,
 }
 
 /// `TETeleportationPylon.GetPylonItemTypeFromTileStyle(kind)`: the item of a pylon kind (style 1 to 10; the others, 4876).
@@ -403,6 +408,56 @@ pub fn pylon_item_type(kind: u8) -> i32 {
         10 => 5653,
         _ => 4876,
     }
+}
+
+/// Plan 72, 10a.9 follow-up item 5: `Main.DrawMap`'s hover text of a revealed tile (Main.cs 56956-57096, the fullscreen block). The
+/// copy's light must be above 40 (`Map[x, y].Light > 40`); a chest or dresser type names the world tile (`chest_text`, the caller's
+/// names: the default names of `default_chest_name`; a custom chest name is owed); any other type is `Lang.GetMapObjectName` of its
+/// (tile, option) in the legend. `None` keeps the text empty (vanilla leaves `text` unset).
+pub fn tile_hover_text(copy: &WorldMap, tables: &MapTables, legend: Option<&MapLegend>, chest_text: &dyn Fn(i32, i32) -> Option<String>, x: i32, y: i32) -> Option<String> {
+    if !copy.in_bounds(x, y) {
+        return None;
+    }
+    let t = copy.tile(x, y);
+    if t.light <= 40 {
+        return None;
+    }
+    let ty = i32::from(t.tile_type);
+    if map_chest_type(tables, ty) {
+        return chest_text(x, y).filter(|s| !s.is_empty());
+    }
+    let (tile, option) = map_type_tile_option(tables, ty)?;
+    legend?.name(tile, option).filter(|s| !s.is_empty()).map(str::to_string)
+}
+
+/// The chest and dresser ranges of `Main.DrawMap` (Main.cs 56978-57016): the chest (21), the locked chest (441 with 21's options),
+/// 467, 468 (with 467's options) and the dresser (88), each from `tileLookup` and `tileOptionCounts`.
+fn map_chest_type(t: &MapTables, ty: i32) -> bool {
+    let range = |tile: usize, count_of: usize| -> (i32, i32) {
+        let base = t.tile_lookup[tile] as i32;
+        (base, base + t.tile_option_counts[count_of])
+    };
+    let inside = |(lo, hi): (i32, i32)| ty >= lo && ty < hi;
+    inside(range(21, 21)) || inside(range(441, 21)) || inside(range(467, 467)) || inside(range(468, 467)) || inside(range(88, 88))
+}
+
+/// `MapHelper`'s inverse of `TileToLookup`: the (tile, option) whose lookup id is `ty`, or `None` for an id no tile owns.
+pub fn map_type_tile_option(t: &MapTables, ty: i32) -> Option<(i32, i32)> {
+    (0..t.tile_option_counts.len()).find_map(|tile| {
+        let base = i32::from(*t.tile_lookup.get(tile)?);
+        let n = t.tile_option_counts[tile];
+        (n > 0 && ty >= base && ty < base + n).then_some((tile as i32, ty - base))
+    })
+}
+
+/// `Main.tile` at the player's centre (`(int)(Center / 16)`): the wall the map background reads. `None` outside the world.
+pub fn player_wall(world: &World, p: &terraria_rs::sim::snapshot::PlayerSnap) -> Option<u16> {
+    let x = (p.center[0] / 16.0) as i32;
+    let y = (p.center[1] / 16.0) as i32;
+    if x < 0 || y < 0 || x as usize >= world.width || y as usize >= world.height {
+        return None;
+    }
+    Some(world.tile(x, y).wall)
 }
 
 /// The head textures of the client's assets: a town head is `Images/NPC_Head_{n}` (`TextureAssets.NpcHead`), a boss head
@@ -460,7 +515,7 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
     let max = [mc.store.copy.width() as i32, mc.store.copy.height() as i32];
     let world_surface = f.world_surface;
     let bg = trs_ui::map_background::BgIn {
-        player_wall: None,
+        player_wall: f.player_wall,
         zones: trs_ui::map_background::BgZones::default(),
         max_tiles_x: max[0],
         max_tiles_y: max[1],
@@ -524,7 +579,8 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
             0
         }
     };
-    let no_text = |_x: i32, _y: i32| -> Option<String> { None };
+    let legend = map_legend::built_in();
+    let tile_text = |x: i32, y: i32| -> Option<String> { tile_hover_text(copy, &mc.store.tables, legend, f.chest_text, x, y) };
     let no_death = |_slot: usize| -> String { String::new() };
     let no_teleport = |_name: &str| -> String { String::new() };
     let data = FullData {
@@ -534,7 +590,7 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
         raw_y: &[],
         npcs: f.npcs,
         light: &light,
-        tile_text: &no_text,
+        tile_text: &tile_text,
         death_text: &no_death,
         teleport_text: &no_teleport,
         misc: MiscIcons { home: f.home, after_use: f.after_use, golf: None, local_height: 42, home_text: "", exit_text: "" },
@@ -815,5 +871,58 @@ mod head_and_pylon_tests {
         assert_eq!(h.boss_head(7).expect("boss head 7").raw_size, [40, 36]);
         assert!(h.boss_head(4).is_none(), "a town head is not a boss head");
         assert!(h.player_head(0, [0; 4]).is_none(), "the player heads are owed");
+    }
+}
+
+#[cfg(test)]
+mod hover_text_tests {
+    use super::*;
+    use trs_world::map_colour::MapTile;
+
+    /// The map type of (tile, option) in the vanilla tables.
+    fn ty(tables: &MapTables, tile: usize, option: i32) -> i32 {
+        i32::from(tables.tile_lookup[tile]) + option
+    }
+
+    #[test]
+    fn the_inverse_lookup_round_trips_every_option_of_a_tile() {
+        let t = MapTables::vanilla();
+        for tile in [4usize, 5, 21, 88, 467] {
+            for option in 0..t.tile_option_counts[tile] {
+                let id = ty(&t, tile, option);
+                assert_eq!(map_type_tile_option(&t, id), Some((tile as i32, option)), "tile {tile} option {option}");
+            }
+        }
+        assert_eq!(map_type_tile_option(&t, -1), None);
+    }
+
+    #[test]
+    fn a_revealed_bright_tile_takes_its_legend_name_and_a_dim_one_takes_none() {
+        let Some(legend) = map_legend::built_in() else { return };
+        let t = MapTables::vanilla();
+        let mut copy = WorldMap::new(10, 10);
+        // The legend's torch (tile 4, option 0, "Torch" in the generated table).
+        copy.set_tile(2, 3, MapTile::create(ty(&t, 4, 0) as u16, 200, 0));
+        assert_eq!(tile_hover_text(&copy, &t, Some(legend), &|_, _| None, 2, 3).as_deref(), Some("Torch"));
+        copy.set_tile(4, 4, MapTile::create(ty(&t, 4, 0) as u16, 40, 0));
+        assert_eq!(tile_hover_text(&copy, &t, Some(legend), &|_, _| None, 4, 4), None, "Map[x, y].Light must be above 40 (Main.cs 56997)");
+        assert_eq!(tile_hover_text(&copy, &t, Some(legend), &|_, _| None, 99, 99), None, "outside the copy");
+    }
+
+    #[test]
+    fn a_chest_cell_takes_the_chest_name_from_the_caller() {
+        let t = MapTables::vanilla();
+        let mut copy = WorldMap::new(10, 10);
+        copy.set_tile(1, 1, MapTile::create(ty(&t, 21, 0) as u16, 255, 0));
+        let named = |x: i32, y: i32| (x == 1 && y == 1).then(|| "Gold Chest".to_string());
+        assert_eq!(tile_hover_text(&copy, &t, None, &named, 1, 1).as_deref(), Some("Gold Chest"), "the chest branch does not need the legend");
+    }
+
+    #[test]
+    fn the_locked_chest_and_the_dresser_are_chest_types() {
+        let t = MapTables::vanilla();
+        assert!(map_chest_type(&t, ty(&t, 21, 0)));
+        assert!(map_chest_type(&t, ty(&t, 88, 0)));
+        assert!(!map_chest_type(&t, ty(&t, 4, 0)), "a torch is a legend name, not a chest");
     }
 }
