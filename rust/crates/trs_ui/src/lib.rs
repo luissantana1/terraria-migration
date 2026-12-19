@@ -156,6 +156,8 @@ pub mod world_creation_ring;
 pub mod world_creation_preview;
 pub mod world_creation_advanced;
 pub mod screen_registry;
+pub mod secret_seed;
+pub mod secret_seed_tables;
 pub mod secret_seeds_list;
 pub mod controls_screen;
 pub mod controls_screen_b;

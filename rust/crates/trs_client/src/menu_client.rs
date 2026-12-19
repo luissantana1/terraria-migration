@@ -22,7 +22,8 @@ use trs_ui::draw::Assets;
 use trs_ui::menu::{self, mode, MenuDraw, MenuEvent, MenuFrame, MenuHook, MenuInput, MenuRandom, MenuSettings, MenuState, MenuText, WorldListEntry};
 use trs_ui::character_creation::{CharCreationScreen, CreationCaller, CreationInput, CreationOut, CreationRandom, CreationTexts, PendingCharacter, StartingKit};
 use trs_ui::character_list_item::{DifficultyColors, ItemTexts};
-use trs_ui::world_creation::{CopiedSeed, RandomWorldNames, SecretSeedInfo, WorldCreationCaller, WorldCreationInput, WorldCreationOut, WorldCreationScreen, WorldSeedHost};
+use trs_ui::secret_seed::TableSeedHost;
+use trs_ui::world_creation::{RandomWorldNames, WorldCreationCaller, WorldCreationInput, WorldCreationOut, WorldCreationScreen};
 use trs_ui::world_list_item::{WorldColors, WorldItemContext, WorldItemOut, WorldItemTexts};
 use trs_ui::world_select::{WorldSelectInput, WorldSelectOut, WorldSelectScreen, WorldSelectTexts};
 use trs_ui::character_select::{CharSelectInput, CharSelectOut, CharSelectScreen, CharSelectTexts};
@@ -100,21 +101,6 @@ pub struct WorldRecord {
     pub game_mode: Option<i32>,
     pub evil: Option<i32>,
     pub created: Option<trs_ui::world_creation::CreateWorldRecord>,
-}
-
-/// The seed host of the world creation until the host's seed tables are read (owed): no copied seed, no option, no secret.
-pub struct NoSeedHost;
-
-impl WorldSeedHost for NoSeedHost {
-    fn try_apply_copied_seed(&mut self, _text: &str) -> Option<CopiedSeed> {
-        None
-    }
-    fn has_option_for_seed_text(&mut self, _text: &str) -> bool {
-        false
-    }
-    fn check_secret_seed(&mut self, _text: &str) -> Option<SecretSeedInfo> {
-        None
-    }
 }
 
 /// The character creation's record (client-kept): the appearance the screen last reported, and the created character with its
@@ -281,6 +267,9 @@ pub struct MenuClient {
     /// `AssignRandomWorldName`'s `Language.SelectRandom` sources, from the English table (see [`MenuClient::load_random_names`]).
     random_names: RandomWorldNames,
     random_names_loaded: bool,
+    /// The secret seeds enabled (`WorldGen.SecretSeed.Enabled`), as `SECRET_SEEDS` indices (client-kept; the creation screen's
+    /// `EnableSecretSeed` and `ClearAllSecretSeeds` outs change it).
+    secret_enabled: Vec<usize>,
 }
 
 impl MenuClient {
@@ -310,6 +299,7 @@ impl MenuClient {
             record: CreationRecord::default(),
             random_names: RandomWorldNames::default(),
             random_names_loaded: false,
+            secret_enabled: Vec::new(),
         }
     }
 
@@ -491,7 +481,7 @@ impl MenuClient {
             self.apply_world_select_out(o);
         }
         let names = self.random_names.clone();
-        let mut seeds = NoSeedHost;
+        let mut seeds = TableSeedHost { enabled: &self.secret_enabled };
         let world_creation_outs = match self.world_creation.as_mut() {
             Some(c) => c.update(&frame_input(mouse), &mut WorldCreationCaller { rng: &mut self.creation_rng, names: &names, seeds: &mut seeds }),
             None => Vec::new(),
@@ -771,11 +761,19 @@ impl MenuClient {
             WorldCreationOut::OpenAdvancedSeedMenu | WorldCreationOut::GoBackHere { .. } => {
                 self.note("advanced world seed menu (not wired yet: owed)")
             }
+            WorldCreationOut::ClearAllSecretSeeds => self.secret_enabled.clear(),
+            WorldCreationOut::EnableSecretSeed { text, .. } => {
+                if let Some((index, _)) = trs_ui::secret_seed::check_input_for_secret_seed(&text) {
+                    if !self.secret_enabled.contains(&index) {
+                        self.secret_enabled.push(index);
+                    }
+                }
+                self.note("secret seed enable (the host's world generation reads it at 10a.12/15; the client keeps the set)");
+            }
+            WorldCreationOut::CopySeedOptions(_) => self.note("copied seed option flags (WorldGenerationOptions, host; owed 10a.12/15)"),
             WorldCreationOut::ResetActiveWorldFileData
             | WorldCreationOut::ClearSeed
-            | WorldCreationOut::ClearAllSecretSeeds
             | WorldCreationOut::SelectSeedOption(_)
-            | WorldCreationOut::EnableSecretSeed { .. }
             | WorldCreationOut::ToggleSeedOption(_)
             | WorldCreationOut::SecretSeedUnlockedEffect { .. }
             | WorldCreationOut::RefreshAdvancedSecretSeedButton { .. }

@@ -119,6 +119,8 @@ pub enum WorldCreationOut {
     EnableSecretSeed { text: String, play_sound: bool },
     /// `WorldGen.SecretSeed.ClearAllSeeds()` (`EnableSecretSeedOptions(false)`).
     ClearAllSecretSeeds,
+    /// `WorldGenerationOptions.Reset()` then `EnableSeedOptions(mask)` (a copied seed's option flags). The host applies it.
+    CopySeedOptions(i32),
     /// `seedOption.Enabled = !seedOption.Enabled` (`ToggleSeedOption`), the option by the caller's id.
     ToggleSeedOption(String),
     /// The effect of a newly entered secret seed (`Spawn_RainbowRodHit` x2-4 and `Spawn_BestReforge` x3 at `center`, the dust
@@ -177,6 +179,13 @@ pub trait WorldSeedHost {
 pub struct CopiedSeed {
     pub processed_seed: String,
     pub secret_seed_texts: Vec<String>,
+    /// The copied size id ([`size_id`]), difficulty id ([`difficulty_id`]) and evil id ([`evil_id`]): `TryApplyingCopiedSeed`'s
+    /// `SetWorldSize(value-1)`, `GameMode = value2-1` and `WorldGenParam_Evil = value3-1`.
+    pub size_id: i32,
+    pub difficulty_id: i32,
+    pub evil_id: i32,
+    /// `EnableSeedOptions(value4)`: the option flags as the seed's bit mask (`WorldGenerationOptions` order).
+    pub option_mask: i32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

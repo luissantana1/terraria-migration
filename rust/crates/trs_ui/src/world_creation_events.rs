@@ -308,7 +308,20 @@ impl WorldCreationScreen {
         let mut out = Vec::new();
         self.state.seed = trim(seed);
         if let Some(c) = host.try_apply_copied_seed(&self.state.seed.clone()) {
+            // `TryApplyingCopiedSeed` (WorldFileData.cs 232-287): the size, mode and evil, the option flags, then the secret seeds
+            // (`ClearAllSeeds`, then `Enable` for each with the sound on the first only).
             self.state.seed = c.processed_seed;
+            self.state.size = c.size_id;
+            out.push(WorldCreationOut::SetWorldSize(c.size_id));
+            self.state.difficulty = c.difficulty_id;
+            out.push(WorldCreationOut::SetGameMode(c.difficulty_id));
+            self.state.evil = c.evil_id;
+            out.push(WorldCreationOut::SetEvil(c.evil_id - 1));
+            out.push(WorldCreationOut::CopySeedOptions(c.option_mask));
+            out.push(WorldCreationOut::ClearAllSecretSeeds);
+            for (i, t) in c.secret_seed_texts.iter().enumerate() {
+                out.push(WorldCreationOut::EnableSecretSeed { text: t.clone(), play_sound: i == 0 });
+            }
             self.state.secret_seed_texts_entered = c.secret_seed_texts;
             self.state.disabled_secret_seed_texts_entered.clear();
         } else {
@@ -519,7 +532,7 @@ mod tests {
     fn a_copied_seed_replaces_the_secret_seed_list() {
         let (mut s, _, _, mut h) = fixture();
         s.state.disabled_secret_seed_texts_entered.push("old".into());
-        h.copied = Some(CopiedSeed { processed_seed: "777".into(), secret_seed_texts: vec!["a".into(), "b".into()] });
+        h.copied = Some(CopiedSeed { processed_seed: "777".into(), secret_seed_texts: vec!["a".into(), "b".into()], size_id: 1, difficulty_id: 2, evil_id: 2, option_mask: 0 });
         s.finish_setting_seed("copied text", &mut h);
         assert_eq!(s.state.seed, "777");
         assert_eq!(s.state.secret_seed_texts_entered, vec!["a".to_string(), "b".to_string()]);
