@@ -4564,3 +4564,41 @@ regenerated) pass. Identity runs: `scratch-repro/verify.sh r8c-ident 3 1 3` was 
 Round 8 (c) liquid re-capture (2026-12-20, after identity r8c-ident2 = 8e8957b8 x3): water same; lava-immune same except the flame dust vanilla spawns at the feet
 when leaving lava (port none, open); shimmer was flat 16 px columns (the shimmer and partial-liquid draws averaged the four corner colours): `corners: Some(colors)` now,
 smooth with sparkles as vanilla (port-only re-check; time is the still frame). Front-liquid ordering confirmed on both sides.
+
+## 10a visual follow-up, round 9 (2026-12-20): interact icon, crack damage, wires, NPC hover, splash size, frame pacing
+
+User decisions (2026-12-20): the interact icon and the crack damage are approved (a typed frame first, a snapshot bump to v61 only if a frame cannot carry them); the wire overlay and
+the NPC hover name are approved. Two user-reported bugs joined: the splash not filling a screen that went full screen, and choppy movement.
+
+Mechanism, NO snapshot bump (stays v60, nothing client-kept added, no input bit, no command kind): a new typed down frame, kind 0x94 (the interact feed,
+`csharp/common/PortDiag/InteractFeed.cs`, decoded by `trs_client/src/interact_feed.rs`), sent every tick before the snapshot after the hover facts. It carries the linked player's
+`cursorItemIconEnabled`, `Reversed`, `ID`, `Push` and `Text`, whether `Main.ItemIconCacheUpdate` ran in the tick (and its item id; `_itemIconCacheTime` and `_itemIconCacheSelectedItemID`
+are private statics, read by reflection), and the `hitTile` and `hitReplace` entries with damage >= 20 (flags wall/replace, x, y, damage, crackStyle; at most 255). The host clears the icon
+fields and the cache time at the start of each linked tick (`LinkedLocal.Begin`: the player part of `Main.MouseOversClear`, which the client's draw runs in vanilla). Next free numbers: down 0x95, up 0x93.
+Rust: `draw_interact_icon` (layer 40, `trs_ui`) is now called from `trs_client` ("Vanilla: Interact Item Icon", marked wired); the cache time and mouse position are client-kept per drawn frame
+(`IconCache`, `ItemIconCacheVerification`). Gaps: `Item.color` of the selected row comes from the slot table, the flexible-wand ammo icon (`wand_ammo`) and the biome-torch hold style are not fed.
+Cracks: `trs_world/src/draw/cracks.rs` (`DrawTileCracks`, `Images/TileCracks`), wall cracks after the walls, tile cracks after the solid tiles (`WorldView::set_cracks`).
+Wires: `trs_world/src/draw/wires.rs` (`DrawWires`, `Images/WiresNew` and `Images/Actuator`), drawn after the front liquid; inputs from the snapshot (held item `mech`, wire hider 3620,
+`info_acc_mech_show_wires`, `builder_acc_status`, downed golem bit 20). Not ported: `Main.noTrapsWorld`, `dualDungeonsSeed` temple-window walls in `CanShowWireStuffHere`, the
+tile-423 detection rectangle (`DrawWiresSpecialTiles`).
+NPC hover: `trs_ui::npc_hover` and the layer 39 wiring already existed; the name never showed because the host (a dedicated server) never runs `NPC.FindFrame`, so the snapshot's NPC frame is
+0x0 and the hover box was empty. `hover_client::npc_rows` now takes the frame from the NPC texture (width, height / `npcFrameCount`).
+
+Splash on resize: the splash is laid out each frame at the size passed by the main loop; the loop took `platform.drawable_size()` (the window's pixel size), while the swapchain takes the
+surface's size. Now `view_size()` (the renderer's real extent) is used for the layout, and the window's size is passed to `renderer.resize` every frame (a missed size event no longer sticks).
+NOT reproduced: with `TRS_TEST_RESIZE=1` (now also fullscreen and back, steps 7 and 9 s) on this Wayland machine the window and swapchain sizes agreed at every step, so the cause on the user's
+machine is a hypothesis (a lagging or missed size event, or a compositor size the window size does not report). No before/after pictures: the grab mode renders offscreen and has no resize. Owed: the user's check.
+
+Choppy movement: measured with `TRS_FRAME_CSV=path` (one row per world frame: frame time, host-tick wait, ticks consumed, snapshot tick, camera, player, render ms) and `tools/frame-hist.py`.
+Host ticks per frame were always exactly 1; the cause was the pacing: the sim's software limiter (`SimLink` at 60 Hz, `TRS_LINK_FPS`) ran on top of the FIFO vsync, the two clocks beat and the frame
+time swung 11-23 ms (25% of frames within 16-17 ms). With vsync as the only pacer 90% of frames are 16-17 ms. `trs_client/src/pace.rs` (`PaceProbe`): the link starts unpaced when vsync is on, in a
+real window and `TRS_LINK_FPS` is unset; after 60 + 120 world frames the median present interval decides: >= 15 ms (60 Hz or slower) keeps vsync as pacer, shorter (a faster display) turns the 60 Hz limiter
+on. Grab and capture mode, `TRS_VSYNC=0` and an explicit `TRS_LINK_FPS` keep the old limiter. Histograms: `scratch-repro/visual/frame-hist-before.txt` and `frame-hist-after.txt` (gitignored).
+The first world frames still have a worst frame of about 0.7 s (textures and the first host tick); not changed.
+
+Verified: bounded tests (trs_client 588, trs_ui 1336, trs_world 252 + draw cracks/wires 6 new, `pace` 3 new, `interact_feed` 3 new), workspace build, build-server and build-host (0 errors), `gen-sound-effects.py --check`
+(hash line regenerated), identity `scratch-repro/verify.sh r9-ident 3 1 3` = 8e8957b8 x3. Captures (trimmed arena scripts, port and vanilla, 2x crops): interact icon at the cursor (pickaxe: equal in position and icon),
+wall cracks from the hammer (equal dot pattern), wrench phase (equal), NPC hover name over a slime (flail phase: both show "Blue Slime: n/5000", n differs by hit timing). Tile cracks on the floor: both sides
+show the same specks, no larger crack was reached (the floor tile breaks in few hits). Whip phase: not comparable (the hit timing differs, so the vanilla slime is already damaged when the port's is not).
+Open differences: minecart back rope; flame dust leaving lava; last-heart pulse; grass dust under the feet; vanilla black fade-in (unchanged from round 8), and the gaps named above.
+Pitfalls: `TRS_DEBUG_INTERACT`-style debugging needs a rebuilt server; `Main` private statics are read by reflection; the grab grid compares hit-timing-dependent frames only when both sides are in the same state.

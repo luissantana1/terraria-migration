@@ -312,6 +312,9 @@ internal static class HostTransport
 			// Plan 72, 10a.11 follow-up items 5 and 6 (no bump): the hover facts (kind 0x92), every tick.
 			byte[] hoverFacts = HoverFeed.Build();
 			_stream.Write(hoverFacts, 0, hoverFacts.Length);
+			// Plan 72, 10a visual follow-up round 9 (no bump): the interact feed (kind 0x94), every tick: the cursor item icon and the tile cracks.
+			byte[] interact = InteractFeed.Build();
+			_stream.Write(interact, 0, interact.Length);
 			// Plan 72, 10a.8b/c (menu lists, no bump): the saved characters and worlds, every tick (read once, see MenuListFeed).
 			byte[] menuLists = MenuListFeed.Build();
 			_stream.Write(menuLists, 0, menuLists.Length);

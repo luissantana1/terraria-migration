@@ -1,0 +1,120 @@
+//! `Main.DrawTileCracks` (Main.cs 62907-62998): the crack overlay of the local player's `hitTile` and `hitReplace` entries (damage >= 20),
+//! for tiles (`crackType` 1, after the solid tiles) and walls (`crackType` 2, after the walls). The entries come from the host's
+//! interact feed (plan 72, round 9).
+
+use super::{DrawCmd, DrawEnv, Tex};
+use crate::tables::{main, tile_sets};
+use crate::World;
+
+/// One `HitTile` entry that is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CrackIn {
+    pub x: i32,
+    pub y: i32,
+    pub damage: i32,
+    pub crack_style: i32,
+}
+
+/// Appends the cracks of `entries` (one `HitTile`, in its slot order) for `wall` (crack type 2) or tiles (type 1).
+pub fn draw_cracks(w: &World, env: &DrawEnv, entries: &[CrackIn], wall: bool, out: &mut Vec<DrawCmd>) {
+    for e in entries {
+        let (x, y, damage) = (e.x, e.y, e.damage);
+        if damage < 20 {
+            continue;
+        }
+        if x < 0 || y < 0 || x >= w.width as i32 || y >= w.height as i32 {
+            continue;
+        }
+        let t = w.tile(x, y);
+        let ok = if wall {
+            t.wall != 0 && (env.show_invisible || !t.invisible_wall())
+        } else {
+            t.active() && (env.show_invisible || !t.invisible_block())
+        };
+        if !ok {
+            continue;
+        }
+        let ty = t.tile_type as u32;
+        let (mut solid_like, mut sheet_row_tree) = (false, false);
+        if ty == 10 {
+            solid_like = false;
+        } else if main::TILE_SOLID.has(ty) && !main::TILE_SOLID_TOP.has(ty) {
+            solid_like = true;
+        } else if tile_sets::IS_A_TREE_TRUNK.has(ty) {
+            sheet_row_tree = true;
+            let num = t.frame_x as i32 / 22;
+            let num2 = t.frame_y as i32 / 22;
+            if num2 < 9 {
+                solid_like = ((num != 1 && num != 2) || num2 < 6 || num2 > 8) && (num != 3 || num2 > 2) && (num != 4 || !(3..=5).contains(&num2)) && (num != 5 || !(6..=8).contains(&num2));
+            }
+        } else if ty == 72 {
+            sheet_row_tree = true;
+            if t.frame_x <= 34 {
+                solid_like = true;
+            }
+        }
+        if !(solid_like && t.slope() == 0 && !t.half_brick()) {
+            continue;
+        }
+        let row = if damage >= 80 {
+            3
+        } else if damage >= 60 {
+            2
+        } else if damage >= 40 {
+            1
+        } else {
+            0
+        };
+        let mut sx = e.crack_style * 18;
+        if sheet_row_tree {
+            sx = (4 + e.crack_style / 2) * 18;
+        }
+        out.push(DrawCmd { paint: None, tex: Tex::TileCrack, src: [sx, row * 18, 16, 16], pos: [x as f32 * 16.0, y as f32 * 16.0], color: env.light(x, y), flip_x: false, corners: None, size: None });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tables::main;
+
+    fn world_with(ty: u16) -> World {
+        let mut w = World::new(100, 100);
+        let t = w.tile_mut(10, 10);
+        t.set_active(true);
+        t.tile_type = ty;
+        w
+    }
+
+    fn solid_type() -> u16 {
+        (0..700u16).find(|&t| main::TILE_SOLID.has(t as u32) && !main::TILE_SOLID_TOP.has(t as u32) && t != 10 && !crate::tables::tile_sets::IS_A_TREE_TRUNK.has(t as u32)).unwrap()
+    }
+
+    #[test]
+    fn a_solid_tile_cracks_by_damage_row() {
+        let w = world_with(solid_type());
+        let env = DrawEnv::default();
+        for (damage, row) in [(19, -1), (20, 0), (45, 1), (60, 2), (99, 3)] {
+            let mut out = Vec::new();
+            draw_cracks(&w, &env, &[CrackIn { x: 10, y: 10, damage, crack_style: 2 }], false, &mut out);
+            if row < 0 {
+                assert!(out.is_empty());
+            } else {
+                assert_eq!(out.len(), 1);
+                assert_eq!(out[0].src, [36, row * 18, 16, 16]);
+                assert_eq!(out[0].pos, [160.0, 160.0]);
+            }
+        }
+    }
+
+    #[test]
+    fn walls_and_missing_tiles_are_skipped() {
+        let w = world_with(solid_type());
+        let env = DrawEnv::default();
+        let mut out = Vec::new();
+        draw_cracks(&w, &env, &[CrackIn { x: 10, y: 10, damage: 50, crack_style: 0 }], true, &mut out);
+        assert!(out.is_empty(), "no wall behind the tile");
+        draw_cracks(&w, &env, &[CrackIn { x: 11, y: 10, damage: 50, crack_style: 0 }], false, &mut out);
+        assert!(out.is_empty(), "no tile at 11,10");
+    }
+}

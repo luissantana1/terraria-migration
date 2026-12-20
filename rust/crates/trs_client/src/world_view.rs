@@ -47,6 +47,10 @@ pub struct WorldView {
     /// The front liquid's sprites (`DrawLiquid(bg: false)`): vanilla draws them after the players, NPCs and projectiles, so the caller appends
     /// them (`take_front_liquid`) after the entities (10a visual round 8c: a player in water was drawn over the water).
     front_liquid: Vec<Sprite>,
+    /// The host's crack entries (interact feed, plan 72 round 9): hitReplace's, then hitTile's, in draw order: (wall, entry).
+    cracks: Vec<(bool, draw::CrackIn)>,
+    /// `DrawWires`' inputs when the wire overlay draws (a mechanical item held, or the wire display accessory).
+    wires: Option<draw::WireIn>,
     /// `TRS_PAINT=1`: painted tiles and walls are drawn through their TileShader passes (plan 69, 7g2 e). Off, every draw is
     /// the plain sprite, as before 7g2.
     paint_passes: bool,
@@ -159,6 +163,8 @@ impl WorldView {
             lit_this_frame: false,
             behind: Vec::new(),
             front_liquid: Vec::new(),
+            cracks: Vec::new(),
+            wires: None,
             paint_passes: crate::switches::layer_on("TRS_PAINT", &["1"]),
             trees: Vec::new(),
             timings: DrawTimings::default(),
@@ -367,12 +373,16 @@ impl WorldView {
         draw::draw_liquid_prepared(&self.world, &self.env, &liquid_prep, style, true, &mut self.cmds);
         lap(&mut self.timings.liquid_back);
         draw::draw_walls(&self.world, &self.env, area, &mut self.cmds);
+        let wall_cracks: Vec<draw::CrackIn> = self.cracks.iter().filter(|c| c.0).map(|c| c.1).collect();
+        draw::draw_cracks(&self.world, &self.env, &wall_cracks, true, &mut self.cmds);
         lap(&mut self.timings.walls);
         let after_walls = self.cmds.len();
         draw::draw_tiles(&self.world, &self.env, area, false, style, &mut self.cmds);
         lap(&mut self.timings.tiles_non_solid);
         draw::draw_tiles(&self.world, &self.env, area, true, style, &mut self.cmds);
         lap(&mut self.timings.tiles_solid);
+        let tile_cracks: Vec<draw::CrackIn> = self.cracks.iter().filter(|c| !c.0).map(|c| c.1).collect();
+        draw::draw_cracks(&self.world, &self.env, &tile_cracks, false, &mut self.cmds);
         // The special-tile queue after the tiles (vanilla's `DrawTrees`, plan 72 10a.4): tree tops, branches, palm tops.
         let after_solid = self.cmds.len();
         self.trees.clear();
@@ -380,6 +390,9 @@ impl WorldView {
         lap(&mut self.timings.trees);
         draw::draw_liquid_prepared(&self.world, &self.env, &liquid_prep, style, false, &mut self.cmds);
         lap(&mut self.timings.liquid_front);
+        if let Some(wi) = self.wires {
+            draw::draw_wires(&self.world, &self.env, area, &wi, &mut self.cmds);
+        }
         self.waiting = 0;
         // Vanilla draws the world at 1× at integer screen positions (`(int)screenPosition`), then scales the result by
         // the zoom about the screen centre; scaling each quad's destination gives the same pixels with nearest sampling.
@@ -424,6 +437,16 @@ impl WorldView {
         lap(&mut self.timings.sprites);
         self.timings.frames += 1;
         self.timings.sprite_count += out.len() as u64;
+    }
+
+    /// Sets the wire overlay's inputs (`None`: not drawn).
+    pub fn set_wires(&mut self, wires: Option<draw::WireIn>) {
+        self.wires = wires;
+    }
+
+    /// Sets the crack entries of the tick (`DrawTileCracks`): (wall crack, entry), hitReplace's first.
+    pub fn set_cracks(&mut self, cracks: Vec<(bool, draw::CrackIn)>) {
+        self.cracks = cracks;
     }
 
     /// The front liquid's sprites of the last [`WorldView::draw`], for the caller to draw after the entities.

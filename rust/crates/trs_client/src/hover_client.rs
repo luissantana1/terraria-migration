@@ -80,14 +80,29 @@ pub fn npc_row_facts(index: usize, e: Option<&EntitySnap>, damage_and_flags: boo
 }
 
 /// All 200 NPC slots in order (an empty slot is inactive), the `npcs` of `NpcHoverIn`.
-pub fn npc_rows(snap: &Snapshot, facts: &crate::hover_facts::HoverState) -> Vec<NpcRowIn> {
+pub fn npc_rows(snap: &Snapshot, facts: &crate::hover_facts::HoverState, texture_size: &dyn Fn(i32) -> [i32; 2]) -> Vec<NpcRowIn> {
     let mut by_slot: Vec<Option<&EntitySnap>> = vec![None; NPC_SLOTS];
     for e in snap.entities.iter().filter(|e| e.kind == SNAP_NPC) {
         if let Some(s) = by_slot.get_mut(e.index.max(0) as usize) {
             *s = Some(e);
         }
     }
-    by_slot.iter().enumerate().map(|(i, e)| npc_row_facts(i, *e, true, facts.npcs.get(i).copied().flatten())).collect()
+    by_slot
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            let mut r = npc_row_facts(i, *e, true, facts.npcs.get(i).copied().flatten());
+            // The host is a dedicated server: `NPC.FindFrame` returns at once there, so the snapshot's frame is empty. Vanilla's frame is the
+            // texture's width and one frame's height (`npcFrameCount`): the hover box reads it (round 9: no NPC name under the cursor).
+            if r.active && r.frame == [0, 0] {
+                let [tw, th] = texture_size(r.type_);
+                if tw > 0 && th > 0 {
+                    r.frame = [tw, th / trs_present::npc_frame_count::frame_count(r.type_).max(1)];
+                }
+            }
+            r
+        })
+        .collect()
 }
 
 /// The dropped items under consideration, in slot order. `size_of(type)` is the item texture's size (0 for none loaded).
@@ -174,7 +189,7 @@ mod tests {
         e.width = 18;
         e.height = 40;
         snap.entities.push(e);
-        let rows = npc_rows(&snap, &crate::hover_facts::HoverState::default());
+        let rows = npc_rows(&snap, &crate::hover_facts::HoverState::default(), &|_| [0, 0]);
         assert_eq!(rows.len(), NPC_SLOTS);
         assert!(rows[3].active && rows[3].town_npc && rows[3].type_ == 22);
         assert!(!rows[2].active);

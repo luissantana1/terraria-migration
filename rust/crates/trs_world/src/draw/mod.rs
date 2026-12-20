@@ -15,6 +15,8 @@
 //! first frame until the update drives [`DrawEnv`]), particles, paint (`TilePaintSystemV2`), and the special passes
 //! (trees, wind-swayed grass and vines, flames, the multi-tile special draws).
 
+mod cracks;
+mod wires;
 pub mod liquid;
 pub mod paint;
 mod minecart_track;
@@ -24,6 +26,8 @@ mod tiles;
 pub mod trees;
 mod walls;
 
+pub use cracks::{draw_cracks, CrackIn};
+pub use wires::{draw_wires, WireIn};
 pub use liquid::{draw_liquid, draw_liquid_behind_tile, draw_liquid_prepared, prepare_liquid, LiquidPrep};
 pub use paint::PaintPass;
 pub use tiles::draw_tiles;
@@ -55,6 +59,12 @@ pub enum Tex {
     TreeBranch(u16),
     /// `Images/CageTop_{n}` (`TextureAssets.CageTop[n]`): the critter cage's lid.
     CageTop(u16),
+    /// `Images/TileCracks` (`TextureAssets.TileCrack`).
+    TileCrack,
+    /// `Images/WiresNew` (`TextureAssets.WireNew`).
+    WireNew,
+    /// `Images/Actuator` (`TextureAssets.Actuator`).
+    Actuator,
 }
 
 impl Tex {
@@ -71,6 +81,9 @@ impl Tex {
             Tex::TreeTop(n) => format!("Images/Tree_Tops_{n}"),
             Tex::TreeBranch(n) => format!("Images/Tree_Branches_{n}"),
             Tex::CageTop(n) => format!("Images/CageTop_{n}"),
+            Tex::TileCrack => "Images/TileCracks".to_string(),
+            Tex::WireNew => "Images/WiresNew".to_string(),
+            Tex::Actuator => "Images/Actuator".to_string(),
         }
     }
 }

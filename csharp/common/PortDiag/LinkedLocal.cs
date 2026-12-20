@@ -99,6 +99,7 @@ internal static class LinkedLocal
 		_savedMyPlayer = Main.myPlayer;
 		Main.myPlayer = SyntheticPlayer.Slot;
 		Active = true;
+		InteractFeed.BeginTick(Main.player[SyntheticPlayer.Slot]);
 		ProfileActions.Drain();
 		ApplyInput();
 		GrabStrike();

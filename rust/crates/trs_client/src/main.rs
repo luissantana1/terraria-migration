@@ -202,7 +202,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.3: the content loading state (on by default; TRS_CONTENT=0 turns it off).
     let mut loader = trs_client::loading::Loader::from_env(&content);
     // Plan 72, 10a.1: the host link (TRS_HOST_PORT / TRS_HOST_CMD); none when neither is set, and the frame is as before.
-    let mut sim = frame::host_link_from_env()?.map(|l| SimLink::paced(l, frame::link_fps_from_env()));
+    // Plan 72, round 9: with vsync on a real window and no explicit `TRS_LINK_FPS`, the tick rate starts unpaced (vsync paces) and the pace
+    // probe (`pace.rs`) turns the 60 Hz software limiter on only for a display faster than 60 Hz.
+    let link_fps_set = std::env::var_os(frame::ENV_LINK_FPS).is_some();
+    let mut pace_probe = (!grab_mode && !link_fps_set && options.vsync).then(trs_client::pace::PaceProbe::default);
+    let mut sim = frame::host_link_from_env()?.map(|l| SimLink::paced(l, if pace_probe.is_some() { 0 } else { frame::link_fps_from_env() }));
     // Plan 72, 10a.4 side block: a linked client defaults the plan 69 layer switches on (switches.rs); the file path keeps them off.
     trs_client::switches::set_linked(sim.is_some());
     let mut world = match env("TRS_WORLD") {
@@ -481,8 +485,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Mouse Text");
     // Plan 72, 10a.9 round 4 item 4: layer 39, the world hovers (dropped items, other players, NPC names).
     layers.mark_wired("Vanilla: Mouse Over");
+    // Plan 72, round 9: layer 40, the interact item icon (the host's cursor icon, the held item's cached icon).
+    layers.mark_wired("Vanilla: Interact Item Icon");
     // `Main.npcChatRelease`: false after an NPC click until the right button is released.
     let mut npc_chat_release = true;
+    // Plan 72, round 9: the interact feed's cursor icon (layer 40), the client-kept icon cache, and `HoveringOverAnNPC` of the frame.
+    let mut last_view_logged: (u32, u32) = (0, 0);
+    let mut interact_cache = trs_client::interact_feed::IconCache::default();
+    let mut interact_tick_applied: Option<u64> = None;
+    let mut hovering_npc = false;
     // Plan 72, 10a.11: the pointer and the layers' mouse-interface flag of the last frame, the held hotbar key and `Main.blockMouse`.
     let mut last_aim = trs_client::host_link::Aim::default();
     let mut frame_mouse_interface = false;
@@ -492,6 +503,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut hotbar_prev_key: Option<i32> = None;
     // The buff type under the mouse this frame (147 is the banner buff: `Main.bannerMouseOver`), -1 for none.
     let mut buff_hover_type: i32 = -1;
+    // Plan 72, round 9 (choppy movement): `TRS_FRAME_CSV=path` writes one row per drawn world frame: frame, ms since start, ms since the
+    // last row, ms the host tick request took, host ticks consumed since the last row, the snapshot tick, the camera, the player's
+    // position, ms of the render call. `tools/frame-hist.py` turns it into the histograms.
+    let mut frame_csv: Option<std::io::BufWriter<std::fs::File>> = env("TRS_FRAME_CSV").and_then(|p| std::fs::File::create(p).ok()).map(|f| {
+        use std::io::Write;
+        let mut w = std::io::BufWriter::new(f);
+        let _ = writeln!(w, "frame,t_ms,dt_ms,tick_wait_ms,ticks,snap_tick,cam_x,cam_y,player_x,player_y,render_ms");
+        w
+    });
+    let mut pace_last: Option<Instant> = None;
+    let (mut csv_last, mut csv_tick_wait, mut csv_prev_tick): (Option<Instant>, f64, Option<u32>) = (None, 0.0, None);
     'main: loop {
         loop_frame += 1;
         events.clear();
@@ -636,6 +658,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 _ => {}
             }
         }
+        // Plan 72, round 9 (splash on resize): the swapchain follows the surface (the compositor's size), the window's pixel size can lag it
+        // or miss an event (a maximise or fullscreen during the splash). Tell the renderer the window's size every frame, and lay the
+        // frame out at the renderer's real extent (`view_size`), so the splash and the world fill the back buffer.
+        if !platform.is_minimized() {
+            let (pw, ph) = platform.drawable_size();
+            if pw > 0 && ph > 0 {
+                renderer.resize(pw, ph);
+            }
+        }
         let t = start.elapsed();
         if exit_after.is_some_and(|d| t >= d) {
             break;
@@ -651,7 +682,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // The sim tick request (plan 72, 10a.1): one host tick per frame, before the UI and the world update, as Main.DoUpdate.
         if let Some(s) = &mut sim {
             // Plan 72, 10a.4: the view's tiles ride this tick (the host answers before it); the answer goes into the world.
-            let view = platform.drawable_size();
+            let view = view_size(&platform, &renderer);
             let rect = match (&world, tile_feed.as_mut()) {
                 (Some(v), Some(f)) => {
                     f.begin_frame();
@@ -690,7 +721,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 s.set_input(up, last_aim);
             }
-            match s.tick_with(rect) {
+            let csv_t0 = Instant::now();
+            let tick_result = s.tick_with(rect);
+            csv_tick_wait = csv_t0.elapsed().as_secs_f64() * 1000.0;
+            match tick_result {
                 Err(e) => return Err(format!("host link: {e}").into()),
                 Ok((_, block)) => {
                     if let (Some(v), Some(f)) = (world.as_mut(), tile_feed.as_mut()) {
@@ -744,7 +778,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     perspective,
                     camera: v.camera,
                     screen: {
-                        let (sw_px, sh_px) = platform.drawable_size();
+                        let (sw_px, sh_px) = view_size(&platform, &renderer);
                         [sw_px as i32, sh_px as i32]
                     },
                     zoom: v.zoom,
@@ -871,7 +905,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
 
         content.pump(&mut renderer);
-        let (dw, dh) = platform.drawable_size();
+        let (dw, dh) = view_size(&platform, &renderer);
+        if (dw, dh) != last_view_logged {
+            last_view_logged = (dw, dh);
+            trs_client::debug_eprintln!("[client] view {dw}x{dh} (window {:?})", platform.drawable_size());
+        }
         // Plan 72, 10a.3: while the loading state runs, the frame is the splash only (vanilla's DrawSplash, one step per frame).
         if let Some(l) = loader.as_mut().filter(|l| l.active()) {
             let mut splash: Vec<trs_render::Sprite> = Vec::new();
@@ -1015,6 +1053,28 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 b.draw(v.zoom, &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
                 bg_misc = b.take_misc();
             }
+            // Plan 72, round 9: `WiresUI.Settings.DrawWires` and `DrawWires`' inputs from the local player (a mechanical item held, or the wire
+            // display accessory on with its toggle). Not read: `Main.noTrapsWorld`.
+            v.set_wires(snap_now.and_then(|snap| {
+                let (p, _) = trs_client::hud_inputs::local_player(&snap.players, &snap.entities)?;
+                let t = trs_client::inventory_layer::phase_table(snap)?;
+                let held = t.inventory.get(p.selected_item.max(0) as usize).map(|s| s.item)?;
+                let held_air = held.type_ == 0 || held.stack == 0;
+                let info = p.info_acc_mech_show_wires != 0;
+                let st = p.builder_acc_status;
+                let draw = if held_air || held.mech == 0 { info && st[8] == 0 } else { true };
+                if !draw {
+                    return None;
+                }
+                let status = if info { [st[4] as i32, st[5] as i32, st[6] as i32, st[7] as i32, st[9] as i32] } else { [1; 5] };
+                Some(trs_world::draw::WireIn { hide_wires: !held_air && held.type_ == 3620, status, downed_golem: snap.world.event_flags & (1u64 << 20) != 0 })
+            }));
+            // Plan 72, round 9: the crack entries of the interact feed (hitReplace's first, as `DrawTileCracks` runs them).
+            v.set_cracks(sim.as_ref().and_then(|s| s.interact()).map_or_else(Vec::new, |f| {
+                let mut c: Vec<(bool, trs_world::draw::CrackIn)> = f.cracks.iter().map(|k| (k.wall, trs_world::draw::CrackIn { x: k.x, y: k.y, damage: k.damage, crack_style: k.crack_style })).collect();
+                c.sort_by_key(|(w, _)| *w);
+                c
+            }));
             v.draw((dw, dh), &mut content, &renderer, &mut sprites);
             if let Some(n) = &mut npcs {
                 n.draw(v, (dw, dh), entity_alpha, &mut sprites);
@@ -1199,6 +1259,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             script_cam = (hud_screen.camera, hud_screen.zoom);
             last_aim = trs_client::host_link::Aim { mouse: hud_screen.mouse, world: [tl[0] + hud_screen.mouse[0] as f32 / zoom, tl[1] + hud_screen.mouse[1] as f32 / zoom] };
             frame_mouse_interface = false;
+            hovering_npc = false;
         }
         // Plan 72, 10a.9 decision 3 (2026-12-19): `Main.playerInventory` is the host's flag from the dresser feed (kind 0x8A, bit 5),
         // not a placeholder. The host sets it on the inventory key, on chest and shop opens, and clears it on close (vanilla).
@@ -2298,7 +2359,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             };
                             let drops = trs_client::hover_client::world_drops(snap, &size_of);
                             let others = trs_client::hover_client::other_players(snap);
-                            let rows = trs_client::hover_client::npc_rows(snap, &hover_state);
+                            let npc_tex_size = |ty: i32| {
+                                let t = assets.get(&format!("Images/NPC_{ty}"));
+                                [t.size[0] as i32, t.size[1] as i32]
+                            };
+                            let rows = trs_client::hover_client::npc_rows(snap, &hover_state, &npc_tex_size);
                             let text = trs_client::item_tooltip_client::LocText { loc };
                             let pvp = loc.manager.get_text_value("Game.PvPFlag").unwrap_or_default();
                             let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
@@ -2357,6 +2422,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     let _ = ui_batch.end();
                                 }
                             }
+                            hovering_npc = out.npc.hovering_over_npc;
                             if out.npc.npc_chat_release_clear {
                                 npc_chat_release = false;
                             }
@@ -2383,6 +2449,67 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 };
                                 if let Some(rec) = rec {
                                     inv_route.queue.push(rec);
+                                }
+                            }
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Interact Item Icon" => {
+                    // Layer 40 (`DrawInterface_40_InteractItemIcon`): the host's cursor icon (interact feed, kind 0x94) or the held item's
+                    // cached icon. The cache time steps per drawn frame (`ItemIconCacheVerification`), set per host tick.
+                    if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
+                        let feed = sim.as_ref().and_then(|s| s.interact()).cloned().unwrap_or_default();
+                        let itick = sim.as_ref().and_then(|s| s.popup_tick());
+                        let mouse_f = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
+                        if itick.is_some() && itick != interact_tick_applied {
+                            interact_tick_applied = itick;
+                            if feed.cache_updated {
+                                interact_cache.update(feed.cache_item_id, mouse_f);
+                            }
+                        }
+                        if let (Some((p, _)), Some(t)) = (trs_client::hud_inputs::local_player(&snap.players, &snap.entities), trs_client::inventory_layer::phase_table(snap)) {
+                            if let Some(sel) = t.inventory.get(p.selected_item.max(0) as usize) {
+                                interact_cache.verify(mouse_f, sel.item.type_);
+                                let assets = ui_bridge.assets();
+                                let size_of = |ty: i32| {
+                                    let tx = assets.get(&format!("Images/Item_{ty}"));
+                                    [tx.size[0] as i32, tx.size[1] as i32]
+                                };
+                                let env = trs_ui::interact_icon::ItemLightEnv { ess_scale: 1.0, g_fade: visual_host.g_fade, disco: visual_host.disco.map(i32::from) };
+                                let inv: Vec<terraria_rs::item_record::ItemRecord> = t.inventory.iter().map(|s| s.item).collect();
+                                let carried_air = t.carried.is_air();
+                                let input = trs_ui::interact_icon::InteractIn {
+                                    mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32],
+                                    hovering_npc,
+                                    mouse_interface: frame_mouse_interface,
+                                    inventory: &inv,
+                                    selected: p.selected_item.max(0) as usize,
+                                    selected_color: sel.color,
+                                    held_display: sel.item.type_,
+                                    cursor_item_icon_id: feed.cursor_icon_id,
+                                    cursor_item_icon_push: feed.cursor_icon_push,
+                                    cursor_item_icon_reversed: feed.cursor_icon_reversed,
+                                    cursor_item_icon_enabled: feed.cursor_icon_enabled,
+                                    cursor_item_icon_text: &feed.cursor_icon_text,
+                                    mouse_item_air: carried_air,
+                                    mouse_item_type: if carried_air { 0 } else { t.carried.item.type_ },
+                                    cache_time: interact_cache.time,
+                                    cache_item_id: interact_cache.item,
+                                    cursor_scale: hud.cursor.scale,
+                                    wand_ammo: None,
+                                    draw_hitbox: &size_of,
+                                };
+                                if ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
+                                    match trs_ui::interact_icon::draw_interact_icon(&mut ui_batch, assets, &env, &input) {
+                                        Ok(out) => {
+                                            if let Some(text) = out.cursor_text {
+                                                mouse_text.state.cache.set(Some(text.as_str()), None, 0, 0, trs_ui::mouse_text::Hacked::NONE, false);
+                                            }
+                                        }
+                                        Err(e) => trs_client::debug_eprintln!("[client] interact icon: {e:?}"),
+                                    }
+                                    let _ = ui_batch.end();
                                 }
                             }
                         }
@@ -2563,7 +2690,35 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         };
         renderer.set_view_flip(local_grav_dir != 1.0);
         renderer.set_view_flip_upto(world_sprites);
+        let csv_r0 = Instant::now();
         let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws, screen: &screen_draws })?;
+        if let (Some(probe), Some(link)) = (pace_probe.as_mut(), sim.as_mut()) {
+            let nowp = Instant::now();
+            if let Some(prev) = pace_last {
+                if let Some(decision) = probe.push((nowp - prev).as_secs_f64() * 1000.0) {
+                    eprintln!("[client] pace: {decision:?}");
+                    if decision == trs_client::pace::Pace::Limiter {
+                        link.set_fps(frame::DEFAULT_LINK_FPS);
+                    }
+                }
+            }
+            pace_last = Some(nowp);
+        }
+        if let Some(w) = frame_csv.as_mut() {
+            use std::io::Write;
+            let nowc = Instant::now();
+            let render_ms = csv_r0.elapsed().as_secs_f64() * 1000.0;
+            let dt = csv_last.map_or(0.0, |l| (nowc - l).as_secs_f64() * 1000.0);
+            csv_last = Some(nowc);
+            let (stick, px, py) = match sim.as_ref().and_then(|s| s.snapshot()).and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities).map(|(_, r)| (sn.world.tick, r.x, r.y))) {
+                Some(v) => v,
+                None => (0, 0.0, 0.0),
+            };
+            let ticks = csv_prev_tick.map_or(0, |p| stick.wrapping_sub(p));
+            csv_prev_tick = Some(stick);
+            let cam = world.as_ref().map_or([0.0; 2], |v| v.camera);
+            let _ = writeln!(w, "{loop_frame},{:.3},{dt:.3},{csv_tick_wait:.3},{ticks},{stick},{:.2},{:.2},{px:.2},{py:.2},{render_ms:.3}", start.elapsed().as_secs_f64() * 1000.0, cam[0], cam[1]);
+        }
         grab_hook!('main, (dw, dh), world);
         let now = Instant::now();
         // Frame intervals while loading, after the first frame (which includes startup).
@@ -2693,6 +2848,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     Ok((s, load))
 }
 
+/// The size a frame is laid out at: the renderer's real back buffer (its swapchain extent), else the window's pixel size. The swapchain
+/// takes the surface's size, which the window's size can lag (round 9: a splash that kept its old size after a maximise).
+fn view_size(platform: &Platform, renderer: &VulkanRenderer) -> (u32, u32) {
+    let s = renderer.stats();
+    if s.width > 0 && s.height > 0 {
+        (s.width, s.height)
+    } else {
+        platform.drawable_size()
+    }
+}
+
 /// A grid of tiles and a few moving blocks: enough to see resizes, frame pacing and blending.
 fn test_scene(out: &mut Vec<Sprite>, w: f32, h: f32, t: f32) {
     out.clear();
@@ -2729,13 +2895,15 @@ impl ResizeScript {
     }
 
     fn step(&mut self, p: &mut Platform, t: Duration) {
-        const STEPS: [(f32, Action); 6] = [
+        const STEPS: [(f32, Action); 8] = [
             (1.0, Action::Size(1600, 900)),
             (2.0, Action::Size(640, 360)),
             (3.0, Action::Minimize),
             (4.0, Action::Restore),
             (5.0, Action::Size(1280, 720)),
             (6.0, Action::Size(800, 800)),
+            (7.0, Action::Mode(WindowMode::Fullscreen)),
+            (9.0, Action::Mode(WindowMode::Windowed)),
         ];
         while let Some(&(at, action)) = STEPS.get(self.next) {
             if t.as_secs_f32() < at {
@@ -2749,6 +2917,11 @@ impl ResizeScript {
                         eprintln!("[client] test: {e}");
                     }
                 }
+                Action::Mode(m) => {
+                    if let Err(e) = p.set_mode(m) {
+                        eprintln!("[client] test: {e}");
+                    }
+                }
                 Action::Minimize => p.minimize(),
                 Action::Restore => p.restore(),
             }
@@ -2759,6 +2932,7 @@ impl ResizeScript {
 #[derive(Clone, Copy, Debug)]
 enum Action {
     Size(u32, u32),
+    Mode(WindowMode),
     Minimize,
     Restore,
 }

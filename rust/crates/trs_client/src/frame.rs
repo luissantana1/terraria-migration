@@ -148,6 +148,11 @@ impl<S: TickSource> SimLink<S> {
         Ok((info, block))
     }
 
+    /// Changes the tick request rate (0 = unpaced): the vsync probe's decision (`pace.rs`).
+    pub fn set_fps(&mut self, fps: u32) {
+        self.limiter.set_fps(fps);
+    }
+
     /// The snapshot of the latest tick, `None` before the first one.
     pub fn snapshot(&self) -> Option<&Snapshot> {
         self.latest.as_ref().map(|f| &f.snapshot)
@@ -211,6 +216,11 @@ impl<S: TickSource> SimLink<S> {
     /// Plan 72, visual follow-up item 13: the hit feed (kind 0x93) of the latest tick.
     pub fn hits(&self) -> Option<&crate::hit_feed::HostHitFeed> {
         self.latest.as_ref().and_then(|f| f.hits.as_ref())
+    }
+
+    /// Plan 72, round 9: the interact feed (kind 0x94) of the latest tick.
+    pub fn interact(&self) -> Option<&crate::interact_feed::HostInteractFeed> {
+        self.latest.as_ref().and_then(|f| f.interact.as_ref())
     }
 
     /// Plan 72, 10a.10: the scene extras (kind 0x8F) of the latest tick.
@@ -306,7 +316,7 @@ mod tests {
                 self.rects.push(rect);
                 TileBlock { rect, world_w: 100, world_h: 50, records: vec![Default::default(); rect.tiles()], delta: None }
             });
-            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None, hover: None, hits: None }, block))
+            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None, hover: None, hits: None, interact: None }, block))
         }
     }
 

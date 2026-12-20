@@ -512,6 +512,8 @@ pub struct SnapshotFrame {
     pub hover: Option<crate::hover_facts::HostHoverFacts>,
     /// Plan 72, visual follow-up item 13: the hit feed (kind 0x93, `hit_feed.rs`) of the tick, if sent.
     pub hits: Option<crate::hit_feed::HostHitFeed>,
+    /// Plan 72, round 9: the interact feed (kind 0x94, `interact_feed.rs`) of the tick, if sent.
+    pub interact: Option<crate::interact_feed::HostInteractFeed>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -746,6 +748,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut extras: Option<crate::scene_extras::HostExtras> = None;
     let mut hover: Option<crate::hover_facts::HostHoverFacts> = None;
     let mut hits: Option<crate::hit_feed::HostHitFeed> = None;
+    let mut interact: Option<crate::interact_feed::HostInteractFeed> = None;
     loop {
         let payload = read_frame(r)?;
         let kind = match payload.first() {
@@ -861,6 +864,15 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            crate::interact_feed::INTERACT_KIND => {
+                if interact.is_some() {
+                    return Ok(Err("two interact feeds before one snapshot".into()));
+                }
+                match crate::interact_feed::decode_interact_feed(&payload) {
+                    Ok(h) => interact = Some(h),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
             crate::hit_feed::HIT_KIND => {
                 if hits.is_some() {
                     return Ok(Err("two hit feeds before one snapshot".into()));
@@ -905,6 +917,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     f.extras = extras;
                     f.hover = hover;
                     f.hits = hits;
+                    f.interact = interact;
                     f.menu_lists = menu_lists;
                     f.npc_choices = npc_choices;
                     f.popups = popups;
@@ -1640,7 +1653,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None, hover: None, hits: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None, hover: None, hits: None, interact: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
