@@ -4369,3 +4369,8 @@ walk x 33520 to 33626, jump raised 98 px, inventory toggled, hotbar 0 to 3 to 6,
 | 10a.12 close-out | built; see its status |
 | 10a.14 | built (client-only part removed; the rest kept, needs decision) |
 
+
+## Doc corrections and planned items (after 10a.14; doc-only)
+
+1. `tools/PLAYTEST_10.md` section D said the NPC choices (8e3e) were deferred. The user moved them into 10a.7 and they are built: down-frame 0x88, command kind 27 NPC_INTERACT (entry 921, CALL op 27); the sign choice is declined by the executor. Section D now says so, lists kinds 20-27 as linked-scope only (real multiplayer declines until step 13), and notes that achievements do not persist (15b). Chat send (8e2m) stays deferred.
+2. Planned item (user, 2026-12-19, "keep until then"): keep `host/`, `tools/build-host.sh`, the client arm of `csharp/client/PortDiag/Oracle.cs` and `Rust.cs`, and the three `csharp/common/PortDiag/*PlaytestProbe.cs` classes until the probes are rebuilt from `pristine/`; remove them then, at the latest by 15b. Mirrored in the 15b row of PLATFORM_ARCHITECTURE.md section 11. The earlier line "delete `csharp/client/`, 7,008 lines" is not safe as written (only about 2,340 lines were client-only).

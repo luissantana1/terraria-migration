@@ -49,7 +49,10 @@ the controls profile file ("read" or "absent: the presets").
 
 - Character creation does not write a character (waits for 15b); world creation and world rename are the host's (step 15).
 - Language: English tables only; the first-run language select is not wired.
-- Chat send and the NPC choices (8e2m, 8e3e) deferred; kinds 20-22 (emote pick, power set, sacrifice) decline in multiplayer.
+- Chat send (8e2m) is deferred. The NPC choices (8e3e) are BUILT (10a.7: down-frame 0x88, kind 27 NPC_INTERACT, entry 921, CALL op 27): shop, hair, dresser and the other chat buttons appear and click; the sign choice is declined by the host.
+- Kinds 20-27 (emote pick, power set, sacrifice, clear new-and-shiny, hotbar select, claim banner, quick stack, NPC interact) work under the linked local scope used by the preview; in real multiplayer they decline until step 13.
+- Achievements complete and show their popup on the linked host (as single-player), but none persist: local save and load is 15b. The achievements-page click on a popup card only removes the card.
+- Sign tile bubbles, popups and boss bars are fed by typed frames; their vanilla draw compares are owed, as are hair 2600-2605, dresser 2800-2813, NPC chat 2500+ and the death screen.
 - Audio: nothing has been heard or compared with vanilla yet; the 10-minute soak is yours.
 - The rebinding made in the Controls screen takes effect at the next start, not live.
 - House banners wait for step 10b; the egui overlay is deferred; the on-screen keyboard, IME panel and gamepad link points are out of 1.0.
