@@ -4256,7 +4256,7 @@ sets the slot copy's `TRS_SAVE_DIR`, so a preview run reads and writes the slot 
 The writer is the guarded `Preferences::save`; `InputProfiles::save` no longer clears the object first, so a key of the file that the client
 does not own survives and the file's key order is kept. Tests: a vanilla-written file (scratch copy of the sandbox's) is read and saved
 back BYTE-EQUAL; a foreign key survives and a changed deadzone round-trips; no write when `config.json` failed; the real folder is refused
-and nothing is created (trs_client 558 lib tests, trs_input 752). The harness's own `InputProfiles` (the live bindings) still loads the file
+and nothing is created (trs_client 557 lib tests passed, trs_input 752). The harness's own `InputProfiles` (the live bindings) still loads the file
 at start only; a rebind made in the screen takes effect on the next start (the live input path reads its own copy: owed, not new).
 
 ### 2e: language and display persistence
@@ -4336,4 +4336,36 @@ removed"). Plan 72's table row 10a.14 says "deletes `csharp/client/`, 7,008 line
    path (the windowed host arm) is retired, but the probes still need the code to compile.
 3. The vanilla look comparison that `run-playtest.sh` gave (managed vanilla UI side by side): after its removal the user compares against their own Steam
    install (their saves), or a probe's draw record.
+
+## 10a.14 status (Sonnet build agent, 2026-12-19)
+
+Commits: inventory (before any removal), the removal and retarget commit, PLAYTEST_10 (two commits). No snapshot bump, command kind, input bit or typed frame.
+
+**Removed (git rm, history keeps them):** `tools/run-playtest.sh`, `run-collision-demo.sh`, `run-liquid-demo.sh`, `run-projectile-demo.sh`,
+`run-npc-playtest-auto.sh`, `run-player-playtest-auto.sh`, `run-projectile-playtest-auto.sh`; `csharp/client/PortDiag/{CollisionDemo,LiquidDemo,ProjectileDemo,NpcPlaytest,PlayerPlaytest,ProjectilePlaytest}.cs`
+(2,340 lines) and their call sites and `FinishForDemo` in `Oracle.cs`.
+**Tried and put back:** the three `csharp/common/PortDiag/*PlaytestProbe.cs` (127 lines): they looked client-only, but `PlayerTiming.cs` and `ProjectileBridge.cs` use
+members declared there (`PlaytestUnitName`, `_killUnsupportedTypes`; build-host failed with 2 errors). Kept, needs decision (a small de-entangling).
+**Retargeted:** `run-oracle.sh` (the `host` arm exits with a message pointing to `run-native-preview.sh` and `run-oracle-server.sh`; `pristine` unchanged);
+`PLAYTEST_8.md` and `PLAYTEST_9.md` (the managed vanilla look is now the user's own install); `MACHINE_REPLICATION_GUIDE.md` (two script lines);
+`csharp/WIRING.md` (a retirement note; older sections are history); `STEPS.md` and `LOG.md` are history and left as they are.
+**New:** `tools/PLAYTEST_10.md` (the click-through readiness checklist: the preview command, what to look at, env switches, the saves rule, known gaps).
+`gameplay-compare.py` needed no change (it compares traces from the headless runs).
+**Left on disk (ignored by git):** `runtime/Terraria.exe`, `build-host/Terraria.exe` (regenerable, harmless), reports/ outputs.
+
+**Kept, needs decision (also in the inventory):** (1) the `host/` tree and `build-host.sh`, which every probe build, `gen-map-legend.sh`, `gen-lang-data.sh` and the rewriter's host tree use:
+plan 72's table said 10a.14 deletes `csharp/client/` (7,008 lines); only 2,340 lines were client-only, the rest compiles into the probes and stays until 15b or until the probes
+are rebuilt from `pristine/`; (2) `Oracle.cs`/`Rust.cs` client arm (compile-only now); (3) the three `*PlaytestProbe.cs` above.
+
+**Results:** `cargo build --release --workspace` clean; lib tests trs_client 557 passed (1 ignored), trs_input 752, trs_world 246, trs_saveguard 6;
+`build-server.sh` and `build-host.sh` 0 errors; draw, input and lang probe builds 0 errors; `gen-sound-effects.py --check` matches (746 sites);
+3 identity runs (slot 3, 1500 ticks) md5 8e8957b833adac70280776bf50a70201 each (`scratch-repro/14-id-1..3.txt`); linked live check (slot 3, `host_input`, 200 ticks):
+walk x 33520 to 33626, jump raised 98 px, inventory toggled, hotbar 0 to 3 to 6, "all checks held"; no TerrariaServer left.
+**Risks:** a probe build that is not among the three rebuilt may have used a removed class (grep found no other user); the retired host arm of `run-oracle.sh` cannot be recovered without git.
+**Owed:** the user's run of PLAYTEST_10; the vanilla compares listed in the earlier statuses.
+
+| Sub-step | State |
+|---|---|
+| 10a.12 close-out | built; see its status |
+| 10a.14 | built (client-only part removed; the rest kept, needs decision) |
 
