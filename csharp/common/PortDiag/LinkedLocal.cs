@@ -400,6 +400,8 @@ internal static class LinkedLocal
 		{
 			Player kp = Main.player[SyntheticPlayer.Slot];
 			kp.KillMe(global::Terraria.DataStructures.PlayerDeathReason.ByOther(0), 9999.0, 0);
+			// Capture-only: fixed part velocities (vanilla draws them from Main.rand), so the two sides can be compared per tick.
+			kp.headVelocity = new Vector2(1.5f, -3f); kp.bodyVelocity = new Vector2(-1.5f, -2f); kp.legVelocity = new Vector2(0.5f, -3.5f);
 			Console.WriteLine("[HOST] grab kill: player dead " + kp.dead + " respawnTimer " + kp.respawnTimer + " difficulty " + kp.difficulty + " items " + System.Linq.Enumerable.Count(Main.item, it => it != null && it.active && it.type > 0) + " projectiles " + string.Join(",", System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(Main.projectile, pr => pr.active), pr => pr.type)));
 		}
 		p.LookForTileInteractions();
