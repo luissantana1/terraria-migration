@@ -29,7 +29,7 @@ TP=""; STRIKE=""
 if [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; else STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; fi
 cd "$SLOT_RT" || exit 2
 env TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$OUT/ticks.csv" TRS_TIME=12:00 \
-  TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" TRS_ITEM_SIZES=$MT/scratch-repro/item-sizes.txt TRS_LINKED_NOON=1 TRS_LINKED_KIT=capture \
+  TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" TRS_ITEM_SIZES=$MT/scratch-repro/item-sizes.txt TRS_DEBUG_LOG=1 TRS_LINKED_NOON=1 TRS_LINKED_KIT=capture \
   TRS_SAVE_DIR=$SLOT_SB TRS_CONFIG=$SLOT_SB/config.json TRS_INPUT=1 TRS_HOST_PORT=$PORT TRS_WINDOW=1920x1018 TRS_FPS_CAP=0 \
   TRS_HOST_CMD="/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all $SLOT_RT/TerrariaServer.bin.x86_64 -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB -port 7797 -noupnp" \
   "$MT/rust/target/release/trs_client" > "$OUT/client.log" 2>&1

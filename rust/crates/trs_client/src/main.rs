@@ -515,8 +515,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let tick = loop_frame - b;
                 let centre = sim.as_ref().and_then(|s| s.snapshot()).and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).map(|(_, r)| [r.x + 10.0, r.y + 21.0]);
                 let (cam, zoom) = script_cam;
-                let (w, h) = platform.drawable_size();
-                let tl = [cam[0] - w as f32 / (2.0 * zoom.max(0.01)), cam[1] - h as f32 / (2.0 * zoom.max(0.01))];
+                let tl = cam; // the top left of the view (`script_cam` is `hud_screen.camera`)
                 let evs = sc.events(tick, &|dx, dy| centre.map(|c| ((c[0] + dx - tl[0]) * zoom, (c[1] + dy - tl[1]) * zoom)));
                 events.extend(evs);
                 if sc.end.is_some_and(|e| tick >= e) && grabs.first().map_or(true, |g| g.0 > loop_frame) {
@@ -1155,7 +1154,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         };
         {
             let zoom = hud_screen.zoom.max(0.01);
-            let tl = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * zoom)];
+            // `camera` is the view's top left (`Effects::screen`, vanilla's `screenPosition`), not its centre.
+            let tl = hud_screen.camera;
             script_cam = (hud_screen.camera, hud_screen.zoom);
             last_aim = trs_client::host_link::Aim { mouse: hud_screen.mouse, world: [tl[0] + hud_screen.mouse[0] as f32 / zoom, tl[1] + hud_screen.mouse[1] as f32 / zoom] };
             frame_mouse_interface = false;
