@@ -19,7 +19,7 @@ The user paused development on 2026-12-20 "until notice". Read this first, then 
   held item, death, liquids, the minecart, the interact icon, cracks, wires, the NPC hover name, the splash on resize
   and frame pacing. The full list of rounds and commits is in plan 72, from "10a visual follow-up status" to
   "10a visual follow-up, round 9".
-- **Head:** `2f65e37` (round 9), plus the documentation commits after it, all on `master`. It is **not pushed**:
+- **Head:** the round 10 commit (after `2f65e37`, round 9, and the pause's documentation commits), all on `master`. It is **not pushed**:
   origin is at `759a006`, about 1,510 commits behind. Push only when the user asks.
 - **Next step:** 10b, gameplay fully native (plan 72 has about 59 parts, roughly 129k estimated Rust lines). **It
   waits for the user's go.** After 10b comes 11-15b (threading, scheduler, netcode, mod loader, world generation,
@@ -56,19 +56,18 @@ The user paused development on 2026-12-20 "until notice". Read this first, then 
 3. **Audio:** the listening check (`TRS_AUDIO=1`, `--features audio`) hasn't been done.
 4. **Input:** `tools/PLAYTEST_9.md` parts B and C. They decide whether `TRS_INPUT=1` becomes the default.
 
-**Known remaining visual differences** (causes in plan 72, round 9):
-- the minecart's back rope;
-- flame dust at the lava surface;
-- the last heart's pulse phase;
-- grass dust under the feet during a sword swing;
-- vanilla's black fade-in after respawn;
-- a small knot drawn at the end of the rope (the port only);
+**Round 10 (2026-12-20, after the pause, on the user's request):** the round 9 differences were fixed and checked against
+vanilla captures (plan 72, "10a visual follow-up, round 10"): the rope behind tracks and platforms, the black fade-in after a
+respawn, the lava splash flames, dust no longer drawn over liquids, the sword's grass dust, and the underground backgrounds (they were
+covered by a black stand-in and drawn 200 px off). The rope's end knot and the last heart's pulse are random or time-driven, not bugs.
+New capture scenes cover door and chest hover, placed wires and a torch-lit cave (`tools/capture/hover.script`, `dark.script`).
+
+**Known remaining visual differences** (plan 72, round 10, "Still open"):
+- the interact icon's wand ammo, biome-torch hold style and the selected row's item colour;
 - wire details: `Main.noTrapsWorld`, the temple-window walls in dual-dungeon worlds, the detection rectangle of tile
   423;
-- the interact icon's wand ammo and biome-torch hold style.
-
-**Not covered by any capture scene:** door and chest hover, wires actually placed, and a dark cave lit only by a held
-torch.
+- the surface scene's first frames are a darker grey than vanilla's (older than round 10; not investigated);
+- the black fade does not cover popups, and there is none on the first spawn into the world.
 
 **Owed from earlier steps:**
 - the vanilla draw compares for the step 8 scenes;

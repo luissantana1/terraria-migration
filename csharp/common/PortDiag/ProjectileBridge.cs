@@ -933,7 +933,7 @@ internal static unsafe partial class ProjectileBridge
 			case 271:projectile.WhipPointsForCollision.Clear();Projectile.FillWhipControlPoints(projectile,projectile.WhipPointsForCollision,null,getActualCollisionPoints:true);result.IntValue=projectile.WhipPointsForCollision.Count;return;
 			case 272:{Vector2 point=projectile.WhipPointsForCollision[i];result.FloatValue=point.X;result.IntValue=BitConverter.SingleToInt32Bits(point.Y);return;}
 			case 273:{int x=command.Ints[0],y=command.Ints[1];Terraria.GameContent.Achievements.AchievementsHelper.CurrentlyMining=true;DelegateMethods.tilecut_0=Terraria.Enums.TileCuttingContext.AttackProjectile;DelegateMethods.tileCutIgnore=Main.player[projectile.owner].GetTileCutIgnorance(allowRegrowth:false,projectile.trap);
-				try{WorldGen.KillTile(x,y);if(Main.netMode!=0)NetMessage.SendData(17,-1,-1,null,0,x,y);}finally{Terraria.GameContent.Achievements.AchievementsHelper.CurrentlyMining=false;}_nativeTilesCut++;return;}
+				HitFeed.Begin();try{WorldGen.KillTile(x,y);if(Main.netMode!=0)NetMessage.SendData(17,-1,-1,null,0,x,y);}finally{HitFeed.End();Terraria.GameContent.Achievements.AchievementsHelper.CurrentlyMining=false;}_nativeTilesCut++;return;} // the cut dust reaches the linked client (hit-feed window)
 			case 274:{NPC npc=Main.npc[i];int kind=command.Ints[1];
 				if(kind==0)npc.Transform(441);
 				else if(kind==1){npc.Transform(683);Vector2 vector=npc.Center-new Vector2(20f);Utils.PoofOfSmoke(vector);if(Main.netMode==2)NetMessage.SendData(106,-1,-1,null,(int)vector.X,vector.Y);if(!NPC.unlockedSlimeYellowSpawn){NPC.unlockedSlimeYellowSpawn=true;if(Main.netMode==2)NetMessage.SendData(7);}}
@@ -3713,7 +3713,7 @@ internal static unsafe partial class ProjectileBridge
 
 	private static void ExecuteCollisionTileCandidate(Projectile projectile,int x,int y,int kind)
 	{
-		if(x<0||x>=Main.maxTilesX||y<0||y>=Main.maxTilesY||projectile.owner<0||projectile.owner>=Main.player.Length)return;Tile tile=Main.tile[x,y];if(tile==null||!tile.active())return;bool[] ignore=Main.player[projectile.owner].GetTileCutIgnorance(allowRegrowth:false,projectile.trap);int type=tile.type;if(type<0||type>=ignore.Length||ignore[type])return;if(kind==1&&type!=484)return;if(kind==2&&(type>=TileID.Sets.CrackedBricks.Length||!TileID.Sets.CrackedBricks[type]))return;if(!WorldGen.CanCutTile(x,y,TileCuttingContext.AttackProjectile))return;WorldGen.KillTile(x,y);if(Main.netMode!=0)NetMessage.SendData(17,-1,-1,null,0,x,y);
+		if(x<0||x>=Main.maxTilesX||y<0||y>=Main.maxTilesY||projectile.owner<0||projectile.owner>=Main.player.Length)return;Tile tile=Main.tile[x,y];if(tile==null||!tile.active())return;bool[] ignore=Main.player[projectile.owner].GetTileCutIgnorance(allowRegrowth:false,projectile.trap);int type=tile.type;if(type<0||type>=ignore.Length||ignore[type])return;if(kind==1&&type!=484)return;if(kind==2&&(type>=TileID.Sets.CrackedBricks.Length||!TileID.Sets.CrackedBricks[type]))return;if(!WorldGen.CanCutTile(x,y,TileCuttingContext.AttackProjectile))return;HitFeed.Begin();try{WorldGen.KillTile(x,y);}finally{HitFeed.End();}if(Main.netMode!=0)NetMessage.SendData(17,-1,-1,null,0,x,y);
 	}
 
 	private static void ExecutePhasebladePresentation(Projectile projectile)

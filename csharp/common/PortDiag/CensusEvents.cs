@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -38,6 +38,27 @@ internal static class CensusEvents
 					if (!inside) { t.type = TileID.Stone; t.active(active: true); }
 				}
 				for (int x = px - 5; x <= px + 13; x++) for (int y = py - 5; y <= py + 9; y++) if (WorldGen.InWorld(x, y, 2) && Main.tile[x, y].active()) WorldGen.TileFrame(x, y, true, true);
+				break;
+			}
+			case "place":
+			{
+				// `place X Y TYPE STYLE`: WorldGen.PlaceTile as a player's placement does it (forced, muted), then the frame around it;
+				// a door (10) and a chest (21) take Y as their bottom row (the clicked tile) (capture scenes for the hover, 2026-12-20).
+				int x = int.Parse(a[1]), y = int.Parse(a[2]), ty = int.Parse(a[3]), st = a.Length > 4 ? int.Parse(a[4]) : 0;
+				bool ok = WorldGen.PlaceTile(x, y, ty, mute: true, forced: true, -1, st);
+				for (int i = x - 2; i <= x + 3; i++) for (int j = y - 3; j <= y + 2; j++) if (WorldGen.InWorld(i, j, 2) && Main.tile[i, j].active()) WorldGen.TileFrame(i, j, false, true);
+				Console.WriteLine("[CAP] place " + x + "," + y + " type " + ty + " style " + st + " ok " + ok + " now " + Main.tile[x, y].type + " active " + Main.tile[x, y].active());
+				break;
+			}
+			case "wire":
+			{
+				// `wire X0 X1 Y COLOUR`: a horizontal wire run (colour 1 red, 2 blue, 3 green, 4 yellow), as WorldGen.PlaceWire* sets it.
+				int x0 = int.Parse(a[1]), x1 = int.Parse(a[2]), y = int.Parse(a[3]), c = int.Parse(a[4]);
+				for (int x = x0; x <= x1; x++)
+				{
+					Tile t = Main.tile[x, y];
+					if (c == 1) t.wire(wire: true); else if (c == 2) t.wire2(wire2: true); else if (c == 3) t.wire3(wire3: true); else t.wire4(wire4: true);
+				}
 				break;
 			}
 			case "tilerow":

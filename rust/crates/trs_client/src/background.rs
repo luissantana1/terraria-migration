@@ -960,7 +960,22 @@ impl Background {
             max_tiles_x: v.world.width as i32,
             remix_world: i.remix_world,
         });
+        let layers_from = dc.as_ref().map_or(0, |d| d.out.len());
         draw_background_layers(&self.state, &mut self.geo, &w, &screen, &layer_env, &self.sizes, shimmer, &mut dc);
+        // Without drawToScreen vanilla renders these layers into `backgroundTarget` at `screenPosition - offScreenRange`
+        // (WorldSceneLayerTarget.UpdateContent), so every position above carries `+offScreenRange`, and DoDraw draws the target
+        // back at `Position - screenPosition` (Main.cs 63580-63582; the parallax term is 0 for a target rendered this frame).
+        // The client draws the layers straight to the screen: take the offset back off (2026-12-20: without this the
+        // underground backgrounds sat 200 px right and down, and a torch-lit cave showed the unlit cells' black).
+        if !layer_env.draw_to_screen {
+            let o = layer_env.off_screen_range;
+            for d in &mut self.draws[layers_from..] {
+                d.dst = match d.dst {
+                    Dst::Pos([x, y]) => Dst::Pos([x - o as f32, y - o as f32]),
+                    Dst::Rect([x, y, w, h]) => Dst::Rect([x - o, y - o, w, h]),
+                };
+            }
+        }
         // The weather of this tick (7f6): vanilla's DoUpdate spawns, then DrawRain's draws (its drops fall at draw time here).
         self.weather_tick(v, tl, px, &light, gb);
         self.ticks += 1;

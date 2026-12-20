@@ -5212,7 +5212,14 @@ internal static class Program
 		{
 			string plPath = Find("/Terraria/Player.cs");
 			string t = output.ContainsKey(plPath) ? output[plPath] : texts[plPath];
-			if (!t.Contains("HitFeed.OpenHit()\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\tPickTile("))
+			// The check had "OpenHit()" for the inserted "OpenHit())", so every apply added another wrapper; a repeated wrapper is
+			// folded back to one here (each wrapper is the same text right after the signature).
+			foreach (string call in new[] { "PickTile(x, y, pickPower, dealDamageAsIfBaseNumberIs);", "ItemCheck_CutTiles(sItem, itemRectangle, shouldIgnore, cutExtraTiles);" })
+			{
+				string wrap = "\t\tif (global::Terraria.PortDiag.HitFeed.OpenHit())\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\t" + call + "\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tglobal::Terraria.PortDiag.HitFeed.CloseHit();\n\t\t\t}\n\t\t\treturn;\n\t\t}\n";
+				while (t.Contains(wrap + wrap)) { t = t.Replace(wrap + wrap, wrap); output[plPath] = t; edits++; }
+			}
+			if (!t.Contains("HitFeed.OpenHit())\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\tPickTile("))
 			{
 				foreach (var (sig, call) in new[] {
 					("public void PickTile(int x, int y, int pickPower, int dealDamageAsIfBaseNumberIs = -1)\n\t{\n", "PickTile(x, y, pickPower, dealDamageAsIfBaseNumberIs);"),
@@ -5227,12 +5234,48 @@ internal static class Program
 				output[plPath] = t; files++;
 			}
 		}
+		// Player.UpdateCSharp (2026-12-20 fix round): the dust the linked player's managed update makes (liquid splashes on entering and
+		// leaving water, lava, honey and shimmer, and the rest of Update's dust) reaches the client; a dedicated server's NewDust returns at once.
+		{
+			string plPath = Find("/Terraria/Player.cs");
+			string t = output.ContainsKey(plPath) ? output[plPath] : texts[plPath];
+			if (!t.Contains("HitFeed.OpenPlayer(i)"))
+			{
+				const string sig = "private void UpdateCSharp(int i)\n\t{\n";
+				int a = t.IndexOf(sig, StringComparison.Ordinal);
+				if (a < 0 || t.IndexOf(sig, a + 1, StringComparison.Ordinal) >= 0) { Console.Error.WriteLine("hit-feed: Player.UpdateCSharp not found exactly once; nothing written"); return 4; }
+				int body = a + sig.Length;
+				t = t.Substring(0, body) + "\t\tif (global::Terraria.PortDiag.HitFeed.OpenPlayer(i))\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\tUpdateCSharp(i);\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tglobal::Terraria.PortDiag.HitFeed.CloseHit();\n\t\t\t}\n\t\t\treturn;\n\t\t}\n" + t.Substring(body);
+				output[plPath] = t; edits++; files++;
+			}
+		}
+		// Projectile.CutTiles and CutTilesAt (2026-12-20 fix round): the cut plants' dust (a shortsword or whip cutting grass at the
+		// player's feet) reaches the linked client. Its own check, as the tombstone block below tests the file for any HitFeed hook.
+		{
+			string prPath = Find("/Terraria/Projectile.cs");
+			if (prPath == null) { Console.Error.WriteLine("hit-feed: Projectile.cs missing; nothing written"); return 4; }
+			string t = output.ContainsKey(prPath) ? output[prPath] : texts[prPath];
+			if (!t.Contains("HitFeed.OpenHit())\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\tCutTiles();"))
+			{
+				foreach (var (sig, call) in new[] {
+					("private void CutTiles()\n\t{\n", "CutTiles();"),
+					("private void CutTilesAt(Vector2 boxPosition, int boxWidth, int boxHeight)\n\t{\n", "CutTilesAt(boxPosition, boxWidth, boxHeight);") })
+				{
+					int a = t.IndexOf(sig, StringComparison.Ordinal);
+					if (a < 0 || t.IndexOf(sig, a + 1, StringComparison.Ordinal) >= 0) { Console.Error.WriteLine("hit-feed: Projectile." + call + " signature not found exactly once; nothing written"); return 4; }
+					int body = a + sig.Length;
+					t = t.Substring(0, body) + "\t\tif (global::Terraria.PortDiag.HitFeed.OpenHit())\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\t" + call + "\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tglobal::Terraria.PortDiag.HitFeed.CloseHit();\n\t\t\t}\n\t\t\treturn;\n\t\t}\n" + t.Substring(body);
+					edits++;
+				}
+				output[prPath] = t; files++;
+			}
+		}
 		// Projectile.Update for the tombstone (type 43): it breaks the rubble it lands on (60 stone dust in vanilla).
 		{
 			string prPath = Find("/Terraria/Projectile.cs");
 			if (prPath == null) { Console.Error.WriteLine("hit-feed: Projectile.cs missing; nothing written"); return 4; }
-			string t = texts[prPath];
-			if (!t.Contains("PortDiag.HitFeed."))
+			string t = output.ContainsKey(prPath) ? output[prPath] : texts[prPath];
+			if (!t.Contains("type == 43 && global::Terraria.PortDiag.HitFeed.OpenHit()"))
 			{
 				const string sig = "private void UpdateCSharp(int i)\n\t{\n";
 				int a = t.IndexOf(sig, StringComparison.Ordinal);

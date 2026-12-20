@@ -51,6 +51,8 @@ pub struct WorldView {
     cracks: Vec<(bool, draw::CrackIn)>,
     /// `DrawWires`' inputs when the wire overlay draws (a mechanical item held, or the wire display accessory).
     wires: Option<draw::WireIn>,
+    /// The background layer draws vanilla's underground backgrounds (`TRS_BG=1`): the black stand-in below the surface is off.
+    pub underground_bg: bool,
     /// `TRS_PAINT=1`: painted tiles and walls are drawn through their TileShader passes (plan 69, 7g2 e). Off, every draw is
     /// the plain sprite, as before 7g2.
     paint_passes: bool,
@@ -165,6 +167,7 @@ impl WorldView {
             front_liquid: Vec::new(),
             cracks: Vec::new(),
             wires: None,
+            underground_bg: false,
             paint_passes: crate::switches::layer_on("TRS_PAINT", &["1"]),
             trees: Vec::new(),
             timings: DrawTimings::default(),
@@ -342,9 +345,10 @@ impl WorldView {
         self.timings.light += t_light.elapsed().as_micros() as u64;
         self.lit_this_frame = false;
         self.cmds.clear();
-        if self.lighting.is_some() {
-            // Stand-in for the underground backgrounds (step 7): below the surface line vanilla shows background art
-            // under the same lighting, which is dark away from light; without that art, black, not the sky colour.
+        if self.lighting.is_some() && !self.underground_bg {
+            // Stand-in for the underground backgrounds when the background layer is off: below the surface line vanilla shows
+            // background art under the same lighting, which is dark away from light; without that art, black, not the sky colour.
+            // With the layer on (`TRS_BG=1`) it drew over the ported dirt and rock layers (2026-12-20: a torch-lit cave showed black).
             let top = (self.world.world_surface as f32 * 16.0).max(tl[1]);
             let bottom = tl[1] + vh + 32.0;
             if top < bottom {

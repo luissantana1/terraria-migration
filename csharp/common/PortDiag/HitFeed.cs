@@ -81,6 +81,15 @@ internal static class HitFeed
 
 	public static void CloseHit() { End(); }
 
+	/// The `Player.UpdateCSharp` entry hook (rewriter `hit-feed`): opens a window around the linked player's managed update, so the
+	/// dust it makes (the liquid splashes and the rest) reaches the client.
+	public static bool OpenPlayer(int i)
+	{
+		if (_depth > 0 || !LinkedLocal.Active || i != SyntheticPlayer.Slot) return false;
+		Begin();
+		return true;
+	}
+
 	internal static void Run(Action a)
 	{
 		Begin();

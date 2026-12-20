@@ -1,0 +1,58 @@
+# Hover and wire scene (hand written, 2026-12-20 fix round; run with an absolute SCRIPT_OVERRIDE through tools/capture-{port,vanilla}.sh arena):
+# a door and a chest placed in the arena start area, hovered with the cursor, then two placed wire runs shown with the wrench held.
+0 arena
+30 key a down
+31 key a up
+99 equip 4 158
+100 tele 34878 3078
+100 give 0 0 0
+100 stats 200 200 20 20
+100 place 2185 191 1 0
+100 place 2185 194 10 0
+100 place 2189 194 21 0
+110 aim 90 -3
+115 aim 90 -3
+120 aim 90 -3
+125 aim 90 -3
+130 aim 90 -3
+135 aim 90 -3
+140 aim 90 -3
+140 grab h_door_1
+145 aim 90 -3
+150 aim 90 -3
+155 aim 90 -3
+160 aim 90 -3
+160 grab h_door_2
+165 aim 90 -3
+170 tele 34958 3078
+175 aim 72 5
+180 aim 72 5
+185 aim 72 5
+190 aim 72 5
+195 aim 72 5
+200 aim 72 5
+200 grab h_chest_1
+205 aim 72 5
+210 aim 72 5
+215 aim 72 5
+220 aim 72 5
+220 grab h_chest_2
+225 aim 72 5
+230 wire 2195 2210 191 1
+230 wire 2195 2210 189 2
+230 give 0 509 1
+230 tele 35100 3078
+235 aim 0 -60
+240 aim 0 -60
+245 aim 0 -60
+250 aim 0 -60
+255 aim 0 -60
+260 aim 0 -60
+260 grab w_wire_1
+265 aim 0 -60
+270 aim 0 -60
+275 aim 0 -60
+280 aim 0 -60
+280 grab w_wire_2
+285 aim 0 -60
+300 end

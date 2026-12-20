@@ -269,6 +269,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         None => None,
     };
     let mut scene_last_pos: Option<[f32; 2]> = None;
+    // `Main.BlackFadeIn` (Main.cs 558): 255 after `BlackFadeCameraTeleport` (a respawn or a camera jump of `BlackFadeDist`), minus 25 per drawn frame.
+    let mut black_fade_in: i32 = 0;
+    // The local player's death position while dead (`Player.Spawn` compares it with the spawn point: `SpectatingCameraPosition`).
+    let mut dead_at: Option<[f32; 2]> = None;
     let mut fx_host_tick: Option<u32> = None;
     let mut fx_last = Instant::now();
     let mut held = [false; 4];
@@ -814,6 +818,37 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 _ => false,
             };
             scene_last_pos = here.or(scene_last_pos);
+            // `Player.Spawn` (Player.cs 37978-38035): the camera moves from the death position to the spawn point
+            // (`Spawn_SetPosition`: the bed's `SpawnX/Y` when set, else the world's spawn tile; x * 16 + 8 - width / 2, y * 16 - height)
+            // and fades in from black when that is `BlackFadeDist` or farther. The respawn is seen as the dead status clearing.
+            let fade_dist = ((platform.drawable_size().0 as f32).powi(2) + (platform.drawable_size().1 as f32).powi(2)).sqrt() / 2.0 + 100.0;
+            let mut respawned = false;
+            if let Some(s) = snap_now.filter(|_| linked) {
+                if let Some((p, r)) = trs_client::hud_inputs::local_player(&s.players, &s.entities) {
+                    let dead = p.dead != 0;
+                    if dead != dead_at.is_some() {
+                        trs_client::debug_eprintln!("[client] black fade: dead {} at {:?} (pos {} {}, spawn {:?} local {:?})", dead, dead_at, { r.x }, { r.y }, s.ui.map.spawn_tile, s.ui.map.local_spawn);
+                    }
+                    if dead {
+                        dead_at.get_or_insert([r.x as f32, r.y as f32]);
+                    } else if let Some(d) = dead_at.take() {
+                        let m = &s.ui.map;
+                        let tile = if m.local_spawn[0] >= 0 && m.local_spawn[1] >= 0 { m.local_spawn } else { m.spawn_tile };
+                        let spawn = [tile[0] as f32 * 16.0 + 8.0 - 10.0, tile[1] as f32 * 16.0 - 42.0];
+                        let far = |a: [f32; 2]| ((a[0] - d[0]).powi(2) + (a[1] - d[1]).powi(2)).sqrt() >= fade_dist;
+                        respawned = far(spawn) || far([r.x as f32, r.y as f32]);
+                    }
+                }
+            }
+            // Vanilla takes 25 off per drawn frame (one per update at 60 fps); the linked client steps it once per host tick, as the
+            // other client effects (a capture draws many frames per tick).
+            if black_fade_in > 0 {
+                black_fade_in -= 25;
+            }
+            if jumped || respawned {
+                black_fade_in = 255;
+                trs_client::debug_eprintln!("[client] black fade: start (jumped {jumped}, respawned {respawned})");
+            }
             v.sky.info.graveyard_influence = if jumped { target } else if cur < target { (cur + 0.02).min(target) } else { (cur - 0.1).max(target) };
             if let (Some(b), true) = (bg.as_ref(), loop_frame % 60 == 0) {
                 trs_client::debug_eprintln!("[client] bg: style {} delay {} far {:?} front {:?} speed {}", b.state.bg_style, b.state.bg_delay, b.state.alpha_far_back_layer, b.state.alpha_front_layer, b.state.background_layer_transition_speed);
@@ -1055,6 +1090,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             // Plan 72, round 9: `WiresUI.Settings.DrawWires` and `DrawWires`' inputs from the local player (a mechanical item held, or the wire
             // display accessory on with its toggle). Not read: `Main.noTrapsWorld`.
+            v.underground_bg = bg.is_some();
             v.set_wires(snap_now.and_then(|snap| {
                 let (p, _) = trs_client::hud_inputs::local_player(&snap.players, &snap.entities)?;
                 let t = trs_client::inventory_layer::phase_table(snap)?;
@@ -1122,8 +1158,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
                 pl.draw_body(snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair);
             }
-            // The front liquid after the players, NPCs and projectiles (Main.DoDraw: DrawLiquid(bg: false) follows DrawPlayers_AfterProjectiles).
-            sprites.extend(v.take_front_liquid());
+            // The front liquid (and the wires after it) after the players, NPCs, projectiles, gore and dust: Main.DoDraw draws
+            // DrawRain, DrawGore, DrawDust, then DrawWaters (63661-63668), so dust under the surface is covered as in vanilla.
+            let front_liquid = v.take_front_liquid();
+            let mut front_liquid = Some(front_liquid);
             // The rain (plan 69, 7f6, TRS_BG=1): vanilla's DrawRain comes after the items and before the gore and dust.
             if let Some(b) = &mut bg {
                 b.draw_weather(v.zoom, &mut content, &renderer, &|id| renderer.texture_size(id), &mut sprites);
@@ -1135,6 +1173,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     on.then(|| trs_client::effects::DustDyeCtx { time: snap_now.map_or(0.0, |s| s.world.global_time_wrapped_hourly), residue: pl.dye_residue, images })
                 });
                 fx.front(v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), dust_ctx.as_ref(), &mut sprites);
+                sprites.extend(front_liquid.take().unwrap_or_default());
                 // Plan 72, 10a.9 decision 2: a player's bubble is anchored at the player's entity row (Entity.Top: x plus half the width).
                 let pose = |kind, index| match kind {
                     trs_present::emote::EntityKind::Player => snap_now.and_then(|s| {
@@ -1148,6 +1187,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     _ => npcs.as_ref().and_then(|n| n.pose(kind, index, entity_alpha)),
                 };
                 fx.bubbles(v, (dw, dh), &mut content, &renderer, &|id| renderer.texture_size(id), &pose, &mut sprites);
+            }
+            sprites.extend(front_liquid.take().unwrap_or_default());
+            // `Main.DoDraw` (Main.cs 63787-63799): the black fade over the whole screen after the world (vanilla draws it after the
+            // popups and before the interface layers; here it is the last world draw, so the HUD stays on top as in vanilla, while the
+            // popups and combat text, drawn later in the UI pass, are not covered). Alpha: the counter clamped to 255; the counter drops
+            // by 25 per tick (about 10 ticks from a respawn).
+            if black_fade_in > 0 {
+                sprites.push(Sprite::solid(0.0, 0.0, dw as f32, dh as f32, [0.0, 0.0, 0.0, black_fade_in.min(255) as f32 / 255.0]));
             }
             let dt = t0.elapsed();
             world_cpu += dt;
@@ -1435,7 +1482,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // UpdateItemText), and DrawItemTextPopups runs every frame. Vanilla calls it in DoDraw (pristine Main.cs 63776), after the
         // world and the combat text and right before `DrawInterface` (63806), where the layers and the cursor are drawn. This is the
         // first item of `ui_batch`, so every interface layer draws after it, as in vanilla. The black fade (BlackFadeIn, 63790)
-        // is not ported yet, so it cannot cover the popups as it does in vanilla.
+        // is the last world draw (see there), so unlike vanilla it does not cover the popups.
         if let (true, Some(fonts)) = (ui_bridge.ready(), ui_bridge.fonts()) {
             // `Main.screenPosition`: `hud_screen.camera` is already the floored top left of the view (`Effects::screen`); the popups and the
             // combat text subtract it (this line took it for the centre and subtracted half the view again: both drew off the screen).

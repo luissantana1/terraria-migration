@@ -629,6 +629,75 @@ fn track_colors(w: &World, i: i32, j: i32, t: &Tile) -> (u8, u8) {
 
 /// `DrawTile_MinecartTrack` (TileDrawing.cs 3818-3858): the back piece (`frameY`), the front piece (`frameX`), the side decorations
 /// and the bumpers. The back rope (`DrawTile_BackRope`) is not drawn (the rope pass is not ported).
+/// `TileDrawing.DrawTile_BackRope`: the rope behind a minecart track (314), a planter box (380) or a platform that a
+/// rope passes through (`WorldGen.IsRope` with `GetRopeEnds`, range 5). Drawn with the rope tile's texture and paint,
+/// source (90, (y + x) % 3 * 18), in `light` (the track passes its final light, the basic tile its `tileLight`).
+fn draw_back_rope(w: &World, x: i32, y: i32, info: &Info, light: [u8; 4], pos: [f32; 2], o: &mut Out<'_>) {
+    // WorldGen.InWorld(x, y, 1)
+    if x < 1 || y < 1 || x >= w.width as i32 - 1 || y >= w.height as i32 - 1 {
+        return;
+    }
+    let Some(top) = rope_top(w, x, y) else { return };
+    let rope = *w.tile(x, top);
+    let sy = (y + x) % 3 * 18;
+    let paint = super::paint::tile_paint(rope.color(), rope.tile_type as i32, 0);
+    o.layers[o.layer].push(DrawCmd {
+        paint,
+        corners: None,
+        size: None,
+        tex: Tex::Tile(rope.tile_type),
+        src: [90, sy, 16, 16],
+        pos,
+        color: light,
+        flip_x: info.flip_x,
+    });
+}
+
+/// `WorldGen.IsRope(x, y, out top, out bottom)` for a non-rope tile (314, 380, platforms): the top rope row when a
+/// rope is found within 5 tiles above and below, else `None`.
+fn rope_top(w: &World, x: i32, y: i32) -> Option<i32> {
+    let t = w.tile(x, y);
+    if !t.active() {
+        return None;
+    }
+    let ty = t.tile_type as u32;
+    if main::TILE_ROPE.has(ty) {
+        // A rope tile itself: IsRope is true but leaves topRopeY at -1 (never reached from the callers).
+        return None;
+    }
+    if ty != 314 && ty != 380 && !tile_sets::PLATFORMS.has(ty) {
+        return None;
+    }
+    let range = 5;
+    let mut top = -1;
+    let mut k = 1;
+    while k <= range && w.in_bounds(x, y - k) {
+        let tk = w.tile(x, y - k);
+        if !tk.active() {
+            break;
+        }
+        if main::TILE_ROPE.has(tk.tile_type as u32) {
+            top = y - k;
+            break;
+        }
+        k += 1;
+    }
+    let mut bottom = -1;
+    let mut l = 1 + (y - top);
+    while l <= range + 1 && w.in_bounds(x, top + l) {
+        let tl = w.tile(x, top + l);
+        if !tl.active() {
+            break;
+        }
+        if main::TILE_ROPE.has(tl.tile_type as u32) {
+            bottom = top + l;
+            break;
+        }
+        l += 1;
+    }
+    if top != -1 && bottom != -1 { Some(top) } else { None }
+}
+
 fn draw_minecart_track(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, pos: [f32; 2], o: &mut Out<'_>) {
     use super::minecart_track as mt;
     let t = &info.tile;
@@ -647,11 +716,6 @@ fn draw_minecart_track(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, po
     };
     let fp = super::paint::tile_paint(front, 314, 0);
     let bp = super::paint::tile_paint(back, 314, 0);
-    let mut put = |paint: Option<super::paint::PaintPass>, at: [f32; 2], s: [i32; 4]| {
-        if s[2] > 0 && s[3] > 0 {
-            o.layers[o.layer].push(DrawCmd { paint, corners: None, size: None, tex: Tex::Tile(314), src: s, pos: at, color: info.color, flip_x: info.flip_x });
-        }
-    };
     let (fx, fy) = (info.frame_x, info.frame_y);
     let below = [pos[0], pos[1] + 16.0];
     let above = [pos[0], pos[1] - 16.0];
@@ -659,6 +723,12 @@ fn draw_minecart_track(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, po
     let right_deco = |f: i32| (0..36).contains(&f) && mt::RIGHT_SIDE_CONNECTION[f as usize] == 2;
     let bumper = |f: i32| (0..36).contains(&f) && (mt::TILE_HEIGHT[f as usize][0] == -1 || mt::TILE_HEIGHT[f as usize][7] == -1);
     let bouncy = |f: i32| (0..36).contains(&f) && (mt::TILE_HEIGHT[f as usize][0] == -2 || mt::TILE_HEIGHT[f as usize][7] == -2);
+    draw_back_rope(w, x, y, info, info.color, pos, o);
+    let mut put = |paint: Option<super::paint::PaintPass>, at: [f32; 2], s: [i32; 4]| {
+        if s[2] > 0 && s[3] > 0 {
+            o.layers[o.layer].push(DrawCmd { paint, corners: None, size: None, tex: Tex::Tile(314), src: s, pos: at, color: info.color, flip_x: info.flip_x });
+        }
+    };
     if fy != -1 {
         put(bp, pos, src(fy, anim));
     }
@@ -689,7 +759,9 @@ fn draw_basic_tile(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, rect: 
     let slopes = !tile_sets::DONT_DRAW_TILE_SLOPES.has(t.tile_type as u32);
     let at = |dx: f32, dy: f32| [pos[0] + dx, pos[1] + dy];
     let (fx, fy) = (info.frame_x + info.add_fr_x, info.frame_y + info.add_fr_y);
-    // DrawTile_BackRope for type 380 and platforms: the rope behind is drawn by the rope pass, not ported yet.
+    if info.ty == 380 || tile_sets::PLATFORMS.has(info.ty as u32) {
+        draw_back_rope(w, x, y, info, info.light, pos, o);
+    }
     if slopes && t.slope() > 0 {
         if tile_sets::PLATFORMS.has(t.tile_type as u32) {
             o.draw(info, pos, rect);
@@ -909,6 +981,34 @@ mod tests {
         assert_eq!(sloped.len(), 8);
         assert_eq!(sloped[0].src, [18, 0, 2, 14]);
         assert_eq!(sloped[7].src, [18, 14, 16, 2], "the cap at the bottom for slopes 1-2");
+    }
+
+    #[test]
+    fn a_rope_through_a_platform_or_track_draws_behind_it() {
+        // DrawTile_BackRope: a rope above and below (within 5 tiles) puts the rope's (90, (x + y) % 3 * 18) frame behind the tile.
+        let mut w = world();
+        for y in [10, 11, 13] {
+            block(&mut w, 10, y, 213, 0, 0);
+        }
+        block(&mut w, 10, 12, 19, 0, 0);
+        for y in [10, 11, 13] {
+            block(&mut w, 20, y, 213, 0, 0);
+        }
+        block(&mut w, 20, 12, 314, 1, -1);
+        // A track with no rope: no rope draw.
+        block(&mut w, 25, 12, 314, 1, -1);
+        let mut out = Vec::new();
+        draw_tiles(&w, &DrawEnv::default(), area(), true, 0, &mut out);
+        draw_tiles(&w, &DrawEnv::default(), area(), false, 0, &mut out);
+        let ropes: Vec<_> = out.iter().filter(|c| c.tex == Tex::Tile(213) && c.src[0] == 90).collect();
+        let at = |x: f32| ropes.iter().find(|c| c.pos == [x * 16.0, 192.0]).map(|c| c.src);
+        assert_eq!(at(10.0), Some([90, (10 + 12) % 3 * 18, 16, 16]), "behind the platform");
+        assert_eq!(at(20.0), Some([90, (20 + 12) % 3 * 18, 16, 16]), "behind the track");
+        assert_eq!(at(25.0), None, "no rope, no draw");
+        // The rope draw comes before the platform's own draw.
+        let rope_i = out.iter().position(|c| c.tex == Tex::Tile(213) && c.pos == [160.0, 192.0] && c.src[0] == 90).unwrap();
+        let plat_i = out.iter().position(|c| c.tex == Tex::Tile(19) && c.pos == [160.0, 192.0]).unwrap();
+        assert!(rope_i < plat_i);
     }
 
     #[test]

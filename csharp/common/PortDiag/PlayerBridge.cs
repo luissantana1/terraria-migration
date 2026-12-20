@@ -1055,7 +1055,9 @@ internal static unsafe partial class PlayerBridge
 			case NpcCommandKind.TileOp:
 				switch (c.Ints[0])
 				{
-					case 0: WorldGen.KillTile(c.Ints[1], c.Ints[2], c.Ints[3] != 0, c.Ints[4] != 0, c.Ints[5] != 0); return true;
+					// The tile's break dust (grass cut by a swing, a mined block) reaches the linked client through the hit-feed window
+					// (a dedicated server's Dust.NewDust returns at once otherwise).
+					case 0: HitFeed.Begin(); try { WorldGen.KillTile(c.Ints[1], c.Ints[2], c.Ints[3] != 0, c.Ints[4] != 0, c.Ints[5] != 0); } finally { HitFeed.End(); } return true;
 					case 1: WorldGen.SquareTileFrame(c.Ints[1], c.Ints[2], c.Ints[3] != 0); return true;
 					case 2: NetMessage.SendTileSquare(-1, c.Ints[1], c.Ints[2], c.Ints[3]); return true;
 					default: return false;
@@ -1063,7 +1065,9 @@ internal static unsafe partial class PlayerBridge
 			case NpcCommandKind.Presentation:
 			{
 				bool handled = false;
-				PresentationUnits(p, ref c, ref handled);
+				// The presentation's dust (liquid splashes, ...) reaches the linked client through the hit-feed window, as the hit dust does.
+				HitFeed.Begin();
+				try { PresentationUnits(p, ref c, ref handled); } finally { HitFeed.End(); }
 				return handled;
 			}
 			case NpcCommandKind.Service:

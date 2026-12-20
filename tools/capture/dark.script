@@ -1,11 +1,11 @@
 # Dark-spot phase (hand written; run with SCRIPT_OVERRIDE=tools/capture/dark.script tools/capture-{port,vanilla}.sh arena):
-# a sealed 9x5 stone pocket underground, without and then with a held torch.
+# a sealed 9x5 stone pocket in the rock layer (row 450; at row 300 the sky lit it), without and then with a held torch.
 0 arena
 30 key a down
 31 key a up
 99 equip 4 158
-100 pocket 2185 300
-100 tele 35024 4838
+100 pocket 2185 450
+100 tele 35024 7238
 100 give 0 0 0
 100 stats 200 200 20 20
 160 grab d_dark_1

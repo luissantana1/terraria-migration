@@ -4602,3 +4602,60 @@ wall cracks from the hammer (equal dot pattern), wrench phase (equal), NPC hover
 show the same specks, no larger crack was reached (the floor tile breaks in few hits). Whip phase: not comparable (the hit timing differs, so the vanilla slime is already damaged when the port's is not).
 Open differences: minecart back rope; flame dust leaving lava; last-heart pulse; grass dust under the feet; vanilla black fade-in (unchanged from round 8), and the gaps named above.
 Pitfalls: `TRS_DEBUG_INTERACT`-style debugging needs a rebuilt server; `Main` private statics are read by reflection; the grab grid compares hit-timing-dependent frames only when both sides are in the same state.
+
+## 10a visual follow-up, round 10 (2026-12-20): the open differences of round 9 fixed and checked before the user's validation
+
+Asked by the user ("fix them and check they are fixed"); done in the main session, no subagent. No snapshot bump (v60), no typed frame
+change (next free down 0x95, up 0x93), no input bit, command kind or client-kept value. Captures under `scratch-repro/visual/fix10/`
+(gitignored), judged at 2-3x crops, port against vanilla.
+
+Fixed:
+1. **Rope behind tracks, platforms and planter boxes** (`TileDrawing.DrawTile_BackRope`, 3798): ported as `draw_back_rope` and `rope_top`
+   (`trs_world/src/draw/tiles.rs`, `WorldGen.IsRope` with `GetRopeEnds`, range 5): the rope tile's texture and paint, source
+   `(90, (x + y) % 3 * 18)`, in the track's final light or the basic tile's `tileLight`. Unit test
+   `a_rope_through_a_platform_or_track_draws_behind_it`. No capture scene has a rope through a track or a platform (the arena's rope
+   hangs from solid blocks), so this one is checked by the test only.
+2. **Black fade-in after a respawn or a far camera jump** (`Main.BlackFadeIn`, Main.cs 63787-63799 and 63921): the client sets 255 when
+   the local player's dead flag (`PlayerSnap.dead`) clears and the death position is `BlackFadeDist` or farther from the spawn point
+   (`Spawn_SetPosition`: the bed's `SpawnX/Y`, else `Main.spawnTileX/Y` from the v58 map block) or from the new position, or when the
+   position jumps that far between ticks; minus 25 per host tick (vanilla: per drawn frame, one per update at 60 fps). Drawn as the
+   last world sprite (a solid black quad over the view), so the HUD stays on top as in vanilla; unlike vanilla it does not cover the
+   popups and combat text (they draw in the later UI pass). Respawn pair: the four frames 2, 4, 6 and 9 ticks after the respawn
+   darken like vanilla's (within a tick). Pitfalls met: the entity row's `SNAP_STATUS_DEAD` bit is never set for players (read
+   `PlayerSnap.dead`); a content texture id in the UI batch draws a padded atlas sheet, and `TextureId::WHITE` draws nothing there.
+3. **Dust from the linked player's managed update** (the lava splash flames when leaving lava, and every other `Dust.NewDust` of
+   `Player.Update` on the host): rewriter `hit-feed` now wraps `Player.UpdateCSharp` in a hit-feed window for the linked player only
+   (`HitFeed.OpenPlayer(i)`, `i == SyntheticPlayer.Slot`). For the native player path the same window opens around the player module's
+   presentations and its `KillTile` tile op (`PlayerBridge.cs`). Lava pair: the flames at the feet on leaving lava, as vanilla.
+4. **Dust under the surface of a liquid was drawn over the liquid**: the front liquid (with the wires) now draws after the gore and the
+   dust (`Main.DoDraw`: DrawDust, then DrawWaters, 63661-63668). Lava pair: no sparks over the submerged player, as vanilla.
+5. **Grass dust at the feet during a sword swing**: the shortsword is a projectile; its `CutTiles` / `CutTilesAt` (managed on the
+   capture host) and the native projectile path's cut services (`ProjectileBridge.cs` 273 and the collision candidate) now run in a
+   hit-feed window. Census pair (s10-s12): the cut plant's green dust at the feet on both sides (the specks differ: random velocities).
+6. **Underground backgrounds** (found by the new torch-lit pocket scene): (a) a stand-in black rectangle below the surface (from before
+   the backgrounds were ported) covered the dirt and rock layers; it is off when the background layer runs (`WorldView::underground_bg`).
+   (b) Without `drawToScreen` vanilla renders the `DrawBackground` layers into `backgroundTarget` placed at `screenPosition -
+   offScreenRange` (`WorldSceneLayerTarget.UpdateContent`) and composites it back there (Main.cs 63580-63582): every layer position
+   carries `+offScreenRange`. The client drew them straight to the screen, 200 px right and down, so the lit cells fell outside a lit
+   area and unlit (black) cells covered it. `background.rs` now takes the offset off the layer draws. Pocket pair: the brown cave
+   backdrop around the torch, the sampled pixels equal to vanilla's (one differs next to the moving flame).
+
+Not a bug (closed): **the knot at the end of the rope**: the rope's bottom-end frame has three random variants (`Tiles_213` row 54:
+curl, knot, straight; `TileFrame` with `resetFrame` picks one from `genRand`); the two sides roll differently. **The last heart's pulse**
+is a time-driven phase (see round 7).
+
+New capture scenes and events: `tools/capture/hover.script` (a door and a chest placed in the arena start area and hovered, then two
+placed wire runs with the wrench held; door and chest pairs equal, the chest icon at the cursor on both sides, the wire pairs equal);
+`tools/capture/dark.script` moved to row 450 (at row 300 the sky lit the pocket). New shared script events `place X Y TYPE STYLE`
+(`WorldGen.PlaceTile`, Y the clicked bottom row, then the frame around it) and `wire X0 X1 Y COLOUR` (`CensusEvents.cs`, accepted by
+`VanillaCaptureProbe.cs`). The rewriter's `hit-feed` mode is idempotent again: the PickTile/CutTiles check had `OpenHit()` for the
+inserted `OpenHit())`, so each apply added another wrapper; a repeated wrapper is now folded back to one (server and host: one each).
+
+Checks: `cargo test -p trs_world -p trs_client` (253 and 588 pass), workspace build, build-server and build-host (0 errors),
+`gen-sound-effects.py --check` (746 sites; the hash line regenerated), identity `scratch-repro/verify.sh r10-ident 3 1 3` = 8e8957b8 x3.
+Cave and surface scenes re-captured on the port: the cave pair unchanged (dark on both sides).
+
+Still open (not changed in this round): the interact icon's wand ammo, biome-torch hold style and the selected row's `Item.color`; the
+wire details (`Main.noTrapsWorld`, the dual-dungeon temple-window walls, tile 423's rectangle); the surface scene's first frames are a
+darker grey than vanilla's (the same in this morning's port capture, so not from this round; graveyard intensity at start, not
+investigated); the fade does not cover popups; no black fade on the first spawn into the world.
