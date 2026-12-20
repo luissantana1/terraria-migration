@@ -165,6 +165,8 @@ impl BgInputs {
         self.day_rate = w.day_rate;
         self.wind_speed_current = w.wind_speed;
         self.cloud_bg_active = w.cloud_bg_active;
+        // `Main.numClouds` is the world's (the file's value, version 43); the 60 stand-in kept about a third of vanilla's clouds.
+        self.num_clouds = w.num_clouds;
         self.raining = w.raining != 0;
         if let Some(row) = snap.entities.iter().find(|e| e.kind == SNAP_PLAYER && e.index == local as i32) {
             let s = row.status;
@@ -410,7 +412,7 @@ impl Default for BgInputs {
             day_rate: 1,
             wind_speed_current: 0.0,
             cloud_bg_active: 0.0,
-            process_cloud_alpha: 0.0,
+            process_cloud_alpha: 1.0, // SkyManager.ProcessCloudAlpha() with no custom sky active (the product over the empty set)
             graveyard_visual_intensity: 0.0,
             mouse_text_color: 0,
             shimmer_alpha: 0.0,
