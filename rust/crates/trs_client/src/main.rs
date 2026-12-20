@@ -889,6 +889,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             v.zoom_by(0.02 * (zoom_keys[0] as i32 - zoom_keys[1] as i32) as f32);
             let elapsed = fx_last.elapsed();
             fx_last = Instant::now();
+            // `AmbientWindSystem` (the graveyard's drifting mist): the local player's zone and centre.
+            if let Some(fx) = &mut effects {
+                let center = snap_now
+                    .filter(|_| linked)
+                    .and_then(|s| trs_client::hud_inputs::local_player(&s.players, &s.entities))
+                    .filter(|_| scene_driver.metrics().graveyard_tile_count >= trs_world::scene_metrics::GRAVEYARD_TILE_THRESHOLD)
+                    .map(|(_, r)| [r.x as f32 + r.width as f32 * 0.5, r.y as f32 + r.height as f32 * 0.5]);
+                fx.set_graveyard(center);
+            }
             if let Some(fx) = &mut effects {
                 fx.advance(v, (dw, dh), elapsed, &mut content, &renderer, &|id| renderer.texture_size(id));
             }

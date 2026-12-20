@@ -24,6 +24,7 @@ pub mod reforge_frame;
 pub mod container_frame;
 pub mod background;
 pub mod content;
+pub mod ambient_wind;
 pub mod effects;
 pub mod emote_ctx;
 pub mod entities;

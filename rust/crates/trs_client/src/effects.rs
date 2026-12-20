@@ -70,6 +70,9 @@ pub struct Effects {
     gore: GorePool,
     /// The presentation stream (`Main.rand` for the effects): spawns, updates and the night-time draws of type 327.
     rng: UnifiedRandom,
+    /// `AmbientWindSystem` and the local player's centre while in a graveyard (`None` outside).
+    ambient: crate::ambient_wind::AmbientWind,
+    ambient_center: Option<Vec2>,
     accumulator: f64,
     ticks: u64,
     dust_emitter: Option<Emitter>,
@@ -123,6 +126,8 @@ impl Effects {
             dust: DustPool::new(6000),
             gore: GorePool::new(600),
             rng: UnifiedRandom::new(SEED),
+            ambient: crate::ambient_wind::AmbientWind::new(),
+            ambient_center: None,
             accumulator: 0.0,
             ticks: 0,
             dust_emitter,
@@ -147,6 +152,16 @@ impl Effects {
     }
 
     /// Requests a gore sheet (`Images/Gore_<kind>`) once; `resolve_gore` picks it up when it is ready.
+    /// The graveyard state of the local player for `AmbientWindSystem` (`Main.LocalPlayer.ZoneGraveyard` and its centre in world pixels).
+    pub fn set_graveyard(&mut self, center: Option<[f32; 2]>) {
+        if center.is_some() && self.ambient_center.is_none() {
+            for k in crate::ambient_wind::MIST_GORE {
+                self.request_gore(k);
+            }
+        }
+        self.ambient_center = center.map(|c| Vec2::new(c[0], c[1]));
+    }
+
     fn request_gore(&mut self, kind: i32) {
         self.gore_req.entry(kind).or_insert(None);
     }
@@ -256,6 +271,9 @@ impl Effects {
                 if let Some(e) = self.gore_emitter.filter(|e| self.ticks % 60 == 0 && nw.gore_sizes.get(e.kind as usize).is_some_and(|s| s.is_some())) {
                     let pos = Vec2::new(e.tile.0 as f32 * 16.0 + 8.0, e.tile.1 as f32 * 16.0 + 8.0);
                     new_gore_perfect(&mut self.gore, &genv, &mut nw, &mut self.rng, pos, Vec2::new(0.0, -2.0), e.kind, 1.0);
+                }
+                if let Some(c) = self.ambient_center {
+                    self.ambient.update(&mut self.gore, &genv, &mut nw, &mut self.rng, c);
                 }
                 update_dust(&mut self.dust, &denv, &mut nw, &mut self.rng);
                 update_gores(&mut self.gore, &mut self.dust, &denv, &genv, &mut nw, &mut self.rng);
