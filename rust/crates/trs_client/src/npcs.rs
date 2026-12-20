@@ -244,6 +244,9 @@ pub struct Npcs {
     rng: UnifiedRandom,
     accumulator: f64,
     ticks: u64,
+    /// Every animation tick the layer ran, never reset (`ticks` restarts at each snapshot feed, and read alone it made the exit
+    /// summary say `1 ticks` over thousands of frames).
+    ticks_total: u64,
     /// Textures of the ported types that have loaded: the id and the size.
     tex: BTreeMap<i32, (TextureId, (i32, i32))>,
     /// The Deerclops' glow sheet (`Extra_245`), once loaded.
@@ -378,6 +381,7 @@ impl Npcs {
             rng: UnifiedRandom::new(SEED),
             accumulator: 0.0,
             ticks: 0,
+            ticks_total: 0,
             tex: BTreeMap::new(),
             glow: None,
             ghoul_glow: [None; 3],
@@ -525,6 +529,7 @@ impl Npcs {
         let mut out = Vec::new();
         for _ in 0..due {
             self.ticks += 1;
+            self.ticks_total += 1;
             self.mouse_text.update();
             for r in self.rows.iter().filter(|r| ported(r)) {
                 if self.slots.len() <= r.index {
@@ -1084,7 +1089,8 @@ impl Npcs {
     pub fn report(&self) -> String {
         let t = self.total;
         format!(
-            "npcs: {} ticks, drawn {}, waiting for a texture {} (frames), hidden {}, stand-in boxes {}, effect spawns not made {}, rows {} ({} ported)",
+            "npcs: {} ticks ({} since the last feed), drawn {}, waiting for a texture {} (frames), hidden {}, stand-in boxes {}, effect spawns not made {}, rows {} ({} ported)",
+            self.ticks_total,
             self.ticks,
             t.drawn,
             t.waiting,
@@ -1273,6 +1279,23 @@ mod tests {
         let frames = frame_count(2);
         assert!((0..frames).contains(&n.slots[0].state.frame), "frame {} of {frames}", n.slots[0].state.frame);
         assert_eq!(n.ticks, 20);
+        assert_eq!(n.ticks_total, 20);
+    }
+
+    /// The exit summary counts every animation tick, not the ticks since the last snapshot feed (the user's run read `npcs: 1 ticks`
+    /// over 8,000 frames because a linked client feeds every frame and the feed restarts `ticks`).
+    #[test]
+    fn the_report_counts_all_animation_ticks_across_feeds() {
+        let mut n = Npcs::new(Vec::new());
+        let tick = Duration::from_secs_f64(1.0 / 60.0);
+        let snap = terraria_rs::sim::snapshot::Snapshot::default();
+        for _ in 0..50 {
+            n.feed_snapshot(&snap);
+            n.advance(tick);
+        }
+        assert_eq!(n.ticks, 1);
+        assert_eq!(n.ticks_total, 50);
+        assert!(n.report().starts_with("npcs: 50 ticks (1 since the last feed)"), "{}", n.report());
     }
 
     #[test]
