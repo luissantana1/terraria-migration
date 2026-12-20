@@ -21,7 +21,7 @@ managed-client play test: the C# windowed client is retired (10a.14). Mark each 
 - [ ] A5. Optional switches (put them in front of the command; the script passes the environment through):
       `TRS_AUDIO=1` (needs a build with `--features audio`), `TRS_DEBUG_SHEETS=1` (loading contact sheet and counter), `TRS_WINDOW=WxH`,
       `TRS_WINDOW_MODE=config` (apply the saved fullscreen), `TRS_LINK_FPS=0` (uncapped host ticks; default 60), `TRS_EXIT_AFTER_SECS=N`.
-      `TRS_INPUT=0` turns the input harness off (the character then cannot move).
+      The script sets `TRS_INPUT=1` itself (without it the character cannot move); `TRS_WINDOW` is read as `WxH`.
 
 ## B. What to look at (compare with your own vanilla install side by side)
 
@@ -56,7 +56,7 @@ the controls profile file ("read" or "absent: the presets").
 - No vanilla draw compare exists for the scenes after 8d2 and none for the menus; `TRS_INPUT` default is still off outside the preview script.
 - The first host tick stalls about one second (Mono JIT); the first seconds after load are slower.
 - Kinds 6, 7, 10, 11, 12 and others ran only under unit tests or declined live for lack of a fixture (plan 72, 10a.11 follow-up).
-- Quick craft and the smart cursor lookup still use the C# side where plan 70 / 72 say so.
+- The smart cursor's switch to the Rust lookup is paused (CLAUDE.md); see plan 70 "8c1 part 14".
 
 ## E. Sign-off
 
