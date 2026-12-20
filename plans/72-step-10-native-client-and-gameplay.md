@@ -4875,3 +4875,7 @@ the 7x3 copy (`TryLive`) runs only outside that driver. Left for 10b-3b: (2) the
 `numLiquid`), `AddWater` (called from many managed sites: tile kills, placement, `WorldGen`; they would call the native list
 through the bridge), `DelWater`, the finish-cycle loop and the network flush; (3) `LiquidCheck` up to the merge placement. About
 400 C# lines; validation as above (the oracle world is dry).
+
+**10b-3b answered by the user 2026-12-20: folded into 10b-9.** The liquid lists, `AddWater`/`DelWater`, the finish-cycle loop and
+`LiquidCheck` move with their callers in 10b-9 (row 10b-9g already lists `AddWater`), so nothing is bridged twice. **10b-3 is
+closed** (10b-3a done; 10b-3b's other parts were already native). Next: 10b-4a (`UpdateTime`, `StartDay`, `StartNight`).
