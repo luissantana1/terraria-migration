@@ -138,8 +138,8 @@ public static class VanillaCaptureProgram
 		p.statManaMax = 20; p.statMana = 20;
 		p.position = new Vector2(global::Terraria.Main.spawnTileX * 16, (global::Terraria.Main.spawnTileY - 3) * 16);
 		p.velocity = Vector2.Zero;
-		int[] kit = { 3507, 3509, 3506 };
-		for (int i = 0; i < kit.Length; i++) { p.inventory[i].SetDefaults(kit[i]); }
+		int[] kit = { 3507, 3509, 3506, 8 }; // slot 3: 99 torches (the port's capture kit, TRS_LINKED_KIT=capture)
+		for (int i = 0; i < kit.Length; i++) { p.inventory[i].SetDefaults(kit[i]); if (kit[i] == 8) p.inventory[i].stack = 99; }
 		p.statLifeMax = 100; p.statLife = 100;
 		p.fallStart = (int)(p.position.Y / 16f);
 		global::Terraria.Main.player[0] = p;

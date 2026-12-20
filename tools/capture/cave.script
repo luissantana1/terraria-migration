@@ -11,4 +11,12 @@
 92 grab c03_cave_swing_a
 98 grab c04_cave_swing_b
 110 mouse left up
-130 end
+115 key 4 down
+118 key 4 up
+125 grab c05_cave_torch_a
+140 grab c06_cave_torch_b
+160 aim 60 0
+162 mouse left down
+168 mouse left up
+175 grab c07_cave_torch_placed
+200 end

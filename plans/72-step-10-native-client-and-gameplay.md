@@ -4440,3 +4440,17 @@ Findings (judged by viewing the pairs):
 - Open, different, not fixed: hotbar digits dimmer/bluish in the port; minimap reveals less (client-kept map starts empty, vanilla's map had revealed
   area from the character); hover tooltip over tombstones and the last heart's flash are missing; sky clouds differ in forest (vanilla shows clouds).
 - Not comparable: absolute time (host clock), RNG (NPC spawns, prefixes in the port's stand-in kit), strike timing, tick alignment.
+
+### Round 2 (2026-12-20)
+
+Fixed (commits "10a.visual:"):
+- Held item: the host's use-style and hold-style methods returned early on `Main.dedServ` (the linked host is a dedicated server), so the front arm and the item pose were never computed for the linked player. Rewriter mode `linked-styles` + `LinkedLocal.ServerOnly` (754e41d); `U15Facts` flag likewise. The player body now draws after projectiles (vanilla order). Tick log has the arm and item-location columns.
+- Hit numbers and dust: no duplicate in the 0x93 feed. The port and vanilla runs struck different NPC types; the kit now spawns a pinned type (`TRS_LINKED_STRIKE` spec `first,interval,pull,count,type`, `CAP_STRIKE` likewise) and pins noon (`TRS_LINKED_NOON=1`).
+- Hotbar digits and slots too dark: `trs_render/src/ui.rs` premultiplied colours that XNA does not premultiply. Fixed.
+- Last-heart flash: the port used the classic resource set; now `PlayerResourcesSet` key picks the set (fancy "New").
+- Minimap: the port revealed MORE (padded area, whole world as scene, light through unloaded chunks). Now `ExportToMiniMap` area (inset 28, scene 169x124) and reveal waits for loaded tiles.
+- Clouds: `SkyManager.ProcessCloudAlpha()` is 1 with no custom sky; the port had 0, so every cloud was drawn at alpha 0. Fixed with `num_clouds` from the snapshot.
+- Capture kit: no random prefixes, 99 torches in slot 3 (`TRS_LINKED_KIT=capture`), cave script holds and places a torch.
+
+Open: the cave held torch's flame draws as a small yellow square in the port, an orange flame in vanilla (the ItemFlame layers; likely sheet size or blend, not found); sun haze not compared after the cloud fix; tombstone hover tooltip, achievement popup, cursor under TRS_GRAB, graveyard darkness over time not started.
+Not comparable: invAlpha and mouseTextColor phase, kit arrival ticks, pickaxe animation length, shortsword blade light sample.

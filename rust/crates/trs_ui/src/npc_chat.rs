@@ -182,8 +182,8 @@ mod tests {
         assert_eq!([sprites[0].dst[0], sprites[0].dst[1]], [75.0, 78.0]);
         assert!(sprites[0].flip_x);
         let c = 128.0 / 255.0;
-        // The batch stores the tint premultiplied: alpha is c, and each colour channel is c * c.
-        assert!((sprites[0].color[3] - c).abs() < 1e-3 && (sprites[0].color[0] - c * c).abs() < 1e-3);
+        // XNA colours are not premultiplied again by SpriteBatch: the batch keeps the straight tint.
+        assert!((sprites[0].color[3] - c).abs() < 1e-3 && (sprites[0].color[0] - c).abs() < 1e-3);
     }
 
     #[test]

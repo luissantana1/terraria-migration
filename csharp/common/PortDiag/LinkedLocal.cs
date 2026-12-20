@@ -161,12 +161,16 @@ internal static class LinkedLocal
 	// left alone. Until 10a.12 loads a real character this is the linked player's kit.
 	private static void GiveStartingKit(Player p)
 	{
-		int[] kit = { 3507, 3509, 3506 };
+		// TRS_LINKED_KIT=capture (the capture kit's fixture, copies only): no random prefixes (the vanilla run has none, so the use
+		// speeds are comparable) and 99 torches in slot 3 for the cave scene's held light.
+		bool capture = Environment.GetEnvironmentVariable("TRS_LINKED_KIT") == "capture";
+		int[] kit = capture ? new[] { 3507, 3509, 3506, 8 } : new[] { 3507, 3509, 3506 };
 		for (int i = 0; i < kit.Length; i++)
 		{
 			if (p.inventory[i].type != 0) continue;
 			p.inventory[i].SetDefaults(kit[i]);
-			p.inventory[i].Prefix(-1);
+			if (!capture) p.inventory[i].Prefix(-1);
+			else if (kit[i] == 8) p.inventory[i].stack = 99;
 		}
 		p.statLifeMax = 100; p.statLife = 100;
 	}

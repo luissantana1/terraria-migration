@@ -852,10 +852,11 @@ mod piece_tests {
         // tiles outside the area stay unknown.
         let w = World::new(300, 300);
         let mut s = MapStore::new(300, 300);
-        let view = LightView { area: Rect { x: 100, y: 100, w: 20, h: 20 }, colors: vec![[1.0, 1.0, 1.0]; 400] };
-        let changed = s.reveal(&w, &view, (110, 110), true);
+        let view = LightView { area: Rect { x: 100, y: 100, w: 90, h: 90 }, colors: vec![[1.0, 1.0, 1.0]; 8100] };
+        // ExportToMiniMap insets the processed area by 28 tiles, so a 90-tile area reveals its middle 34.
+        let changed = s.reveal(&w, &view, (145, 145), true);
         assert!(changed > 0, "lit tiles changed the copy");
-        assert!(s.copy.is_revealed(110, 110), "a lit tile is revealed");
+        assert!(s.copy.is_revealed(145, 145), "a lit tile is revealed");
         assert!(!s.copy.is_revealed(10, 10), "an unlit tile outside the area is not");
     }
 }
