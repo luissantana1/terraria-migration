@@ -740,6 +740,11 @@ impl SkyRun {
     pub fn begin_draw_bg(&mut self, inp: &SkyIn, alpha4: f32, sizes: &SkySizes) {
         if self.reset_pending {
             let env = Self::cloud_env(inp, alpha4, sizes);
+            // The client learns `numClouds` from the first snapshot (the world's value): a reset before it would add no clouds, and the
+            // update then grows them from Alpha 0 over a thousand ticks. Wait for the world's number (a world with none stays pending).
+            if env.num_clouds <= 0 {
+                return;
+            }
             crate::bg_cloud::reset_clouds(&mut self.clouds, &env, &mut self.cloud_rng);
             self.reset_pending = false;
         }
