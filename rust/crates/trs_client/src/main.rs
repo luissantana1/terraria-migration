@@ -2013,8 +2013,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             // Only the position, width and gravity read the bubble; the other fields are the caller's zero values.
                             let pv = trs_ui::inworld::PlayerView { position: [r.x, r.y], width: r.width, height: r.height, velocity: [r.velocity_x, r.velocity_y], shadow_pos2: [0.0; 2], ruler_line: false, ruler_grid: false, builder_ruler: 0, builder_grid: 0, spectating: -1, dead: p.dead != 0 };
                             let colour = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
-                            if let Err(e) = trs_ui::npc_chat_layers::draw_sign_bubble_layer(&mut ui_batch, ui_bridge.assets(), &screen, &pv, Some(sign), colour) {
-                                trs_client::debug_eprintln!("[client] sign bubble: {e:?}");
+                            // The layer's batch (vanilla begins the interface batch with the UI matrix before layer 19).
+                            if ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Point, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
+                                if let Err(e) = trs_ui::npc_chat_layers::draw_sign_bubble_layer(&mut ui_batch, ui_bridge.assets(), &screen, &pv, Some(sign), colour) {
+                                    trs_client::debug_eprintln!("[client] sign bubble: {e:?}");
+                                }
+                                let _ = ui_batch.end();
                             }
                         }
                     }
