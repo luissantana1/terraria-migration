@@ -248,7 +248,9 @@ internal static unsafe partial class PlayerBridge
 				Vector2 pos = new Vector2(c.Floats[0], c.Floats[1]);
 				if (Main.myPlayer == p.whoAmI)
 				{
-					Main.StartCameraTransitionForPlayerTeleport(pos, 0.1f, 0);
+					// The camera is the client's: a dedicated host has no Lighting engine (Lighting.Clear threw, 10b-0a), and the linked
+					// client runs the black fade itself (round 10).
+					if (!Main.dedServ) Main.StartCameraTransitionForPlayerTeleport(pos, 0.1f, 0);
 					_biomesFade.Invoke(p, new object[] { pos });
 					if (Main.netMode == 1 && a1 == (int)PlayerSpawnContext.SpawningIntoWorld)
 					{

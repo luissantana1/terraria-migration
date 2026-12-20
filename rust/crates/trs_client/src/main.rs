@@ -2571,10 +2571,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             Ok(out) => {
                                 frame_mouse_interface |= out.mouse_interface;
                                 trs_client::click_router::route_hotbar_click(out.change_item, f.hb_locked, &mut inv_route.queue);
-                                // The hotbar's hover (`ItemSlot.MouseHover`, `hoverItemName` and `rare`) feeds layer 33.
+                                // The hotbar's hover (`GUIHotbarDrawInner`, Main.cs 44538-44548: `hoverItemName` with the stack, and
+                                // `rare`) feeds layer 33. It does not set `HoverItem`, so vanilla shows the name only, never the tooltip
+                                // (10b-0a: the port opened the full tooltip here).
                                 if let Some(n) = out.hover_name.clone() {
                                     mouse_hover = Some((n, out.hover_rare.unwrap_or(0)));
-                                    hover_item = out.hover_slot.zip(snap_now.and_then(trs_client::inventory_layer::phase_table)).and_then(|(slot, t)| t.inventory.get(slot).map(|s| s.item));
                                 }
                             }
                             Err(e) => trs_client::debug_eprintln!("[client] hotbar: {e:?}"),

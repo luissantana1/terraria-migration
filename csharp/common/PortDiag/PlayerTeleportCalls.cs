@@ -107,7 +107,8 @@ internal static unsafe partial class PlayerBridge
 			{
 				// if (whoAmI == Main.myPlayer) StartCameraTransitionForPlayerTeleport(vector, 0.1f, delay) (pristine 37800-37850).
 				// The biome fade (UpdateBiomesIfMovedEnoughForBlackFade) and the map part are CALLs 845..847 (native order).
-				if (Main.myPlayer != p.whoAmI) return true;
+				// The camera is the client's: skipped on a dedicated host (no Lighting engine; 10b-0a).
+				if (Main.myPlayer != p.whoAmI || Main.dedServ) return true;
 				Vector2 vector = new Vector2(c.Floats[0], c.Floats[1]);
 				Main.StartCameraTransitionForPlayerTeleport(vector, 0.1f, a1);
 				InvalidateContext();

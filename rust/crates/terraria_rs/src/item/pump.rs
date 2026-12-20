@@ -953,8 +953,10 @@ fn owner_decide<E: WorldEnv>(g: &mut Guard<E>, s: &mut ItemState, me: &mut World
     if g.net_mode() != NET_SERVER {
         return Err(world_err(WorldError::ReserveOffServer));
     }
+    // Pristine (WorldItem.cs 282-286) asserts "Already reserved for someone else" and returns: nothing changes. Not an error
+    // (it aborted the entry into the managed fallback, which then asserted the same; 10b-0a, linked scope: slot 0 is local).
     if me.player_reserved_for != NO_PLAYER && g.player_active(me.player_reserved_for) {
-        return Err(world_err(WorldError::ReserveRejected));
+        return finish(s);
     }
     me.player_reserved_for = num2;
     me.time_since_reserved = 0;

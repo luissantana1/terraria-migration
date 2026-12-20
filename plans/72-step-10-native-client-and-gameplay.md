@@ -4772,3 +4772,20 @@ baseline). Compares: `scratch-repro/visual/compare/n10b0/` (port on against vani
 reservation in the native item pump under the linked scope; then, as separate items because they are not 10b-0's, (c) wings,
 (d) the mount offset, (e) the one-tick fall and teleport lag, (f) the hotbar hover tooltip and its raw key, (g) the negative NPC
 ids' textures.
+
+## 10b-0b status (2026-12-20, IN PROGRESS: stopped at the usage limit; main session)
+
+Made, built (C# server and host 0 errors; `terraria_rs` item tests 382 pass), NOT yet verified by a capture:
+1. Native spawn and teleport camera calls skipped on a dedicated host (`PlayerSpawnCalls.cs` SpawnCameraTransition,
+   `PlayerTeleportCalls.cs` TpCamera: `!Main.dedServ`), for the entry 16/611/624 fallbacks.
+2. Native `ReserveFor` returns with nothing changed when the item is already reserved, as pristine (WorldItem.cs 282-286), instead
+   of an error that forced the managed fallback (`item/pump.rs`, `item/world_owner.rs`).
+3. Script events land one tick earlier (`LinkedLocal.cs`, `scriptTick = _evCount + 31`): the cause found for the wings not flying
+   (the equip landed after the jump started) and the one-tick fall and teleport lag.
+Edited, NOT built yet (the client binary was in use by a capture): 4. the hotbar hover sets only the name (`trs_client/src/main.rs`,
+vanilla `GUIHotbarDrawInner` 44538-44548), so no full tooltip on hotbar hover.
+
+Running at the stop: the full arena with the native sim on and fixes 1-3 (`scratch-repro/visual/n10b0/port-arena-b1`). Next:
+compare its per-tick positions with `n10b0/vanilla-arena` (wings, high fall, shimmer, carpet, grapple, mounts); build the client and
+check fix 4 on the census scene; then the raw `ItemTooltip.<Name>` line for items with no tooltip, the mount offset if still there,
+the `NPC_-3`/`NPC_-10` textures; then the 10b gate (identity x3, tests).

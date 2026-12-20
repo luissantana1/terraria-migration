@@ -198,13 +198,14 @@ pub fn find_owner<E: WorldEnv>(env: &mut E, me: &mut WorldItem, force_assign_to_
 }
 
 /// `WorldItem.ReserveFor(player, timeToKeepReservation)`: server only. An item already reserved for an active player
-/// is not taken (pristine asserts and returns).
+/// is not taken (pristine asserts and returns; so does this, without an error).
 pub fn reserve_for<E: WorldEnv>(env: &mut E, me: &mut WorldItem, player: i32, time_to_keep: i32) -> Result<(), WorldError> {
     if env.net_mode() != NET_SERVER {
         return Err(WorldError::ReserveOffServer);
     }
+    // Pristine asserts "Already reserved for someone else" and returns with nothing changed (WorldItem.cs 282-286).
     if me.player_reserved_for != NO_PLAYER && env.player_active(me.player_reserved_for) {
-        return Err(WorldError::ReserveRejected);
+        return Ok(());
     }
     me.player_reserved_for = player;
     me.time_since_reserved = 0;

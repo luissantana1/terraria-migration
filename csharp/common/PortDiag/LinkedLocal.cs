@@ -411,7 +411,10 @@ internal static class LinkedLocal
 		if (!_evArena) { _evArena = true; if (_events.Exists(e => e.Words[0] == "arena")) { CensusEvents.Run(Main.player[SyntheticPlayer.Slot], new[] { "arena" }); } }
 		if (_evCount == 0 && WireControls == 0) return;
 		_evCount++;
-		int scriptTick = _evCount + 31 - 1; // events land 2 ticks before the inputs of the same script tick take effect (a tele then precedes the key presses of its tick, as in the probe)
+		// Events of a script tick land before the inputs of that tick take effect, as in the probe (VanillaCaptureProbe.Apply runs them
+		// before the update). `+ 31 - 1` still left them one tick late (10b-0a: a tele showed at t0 + 1, a fall ran a tick behind, and
+		// the wings, equipped a tick after the jump started, never got their flight time); `+ 31` lands them on vanilla's tick.
+		int scriptTick = _evCount + 31;
 		Player p = Main.player[SyntheticPlayer.Slot];
 		while (_evNext < _events.Count && _events[_evNext].Tick <= scriptTick)
 		{
