@@ -981,15 +981,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     f.pillars(&pillars);
                 }
             }
-            // The player body (plan 69, 7e3 part 3, TRS_PLAYERS=1): the body quads of the held snapshot's players, after the NPCs.
-            if let (Some(pl), Some(snap)) = (&mut players, snap_now) {
-                pl.prepare_dyes(&mut content, &mut renderer);
-                pl.prepare_body(&mut content, &renderer, &|id| renderer.texture_size(id));
-                let (cam, _, _) = Effects::screen(v, (dw, dh));
-                let mut sink = effects.as_mut().and_then(|fx| fx.body_dust(v, (dw, dh)));
-                let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
-                pl.draw_body(snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair);
-            }
             // Plan 72, 10a.9 leftovers round 4, item 2: the map heads' render targets the last map draw asked for (the CPU target
             // path, `trs_render::target`), made before this frame's map draw.
             if let (Some(mc), Some(snap)) = (map_client.as_mut(), snap_now) {
@@ -1014,6 +1005,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         engine.add_light(i, j, rgb);
                     }
                 }
+            }
+            // The player body (plan 69, 7e3 part 3, TRS_PLAYERS=1): the body quads of the held snapshot's players, after the projectiles (Main.DoDraw: DrawNPCs, DrawProjectiles, DrawPlayers_AfterProjectiles; 10a.visual round 2: the players were drawn before the projectiles, so a held shortsword covered the front arm).
+            if let (Some(pl), Some(snap)) = (&mut players, snap_now) {
+                pl.prepare_dyes(&mut content, &mut renderer);
+                pl.prepare_body(&mut content, &renderer, &|id| renderer.texture_size(id));
+                let (cam, _, _) = Effects::screen(v, (dw, dh));
+                let mut sink = effects.as_mut().and_then(|fx| fx.body_dust(v, (dw, dh)));
+                let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
+                pl.draw_body(snap, [cam.x, cam.y], &mut sprites, sink.as_mut().map(|s| s as &mut dyn trs_present::player_shampoo::BodyDust), v.env.light.as_ref(), &hair);
             }
             // The rain (plan 69, 7f6, TRS_BG=1): vanilla's DrawRain comes after the items and before the gore and dust.
             if let Some(b) = &mut bg {

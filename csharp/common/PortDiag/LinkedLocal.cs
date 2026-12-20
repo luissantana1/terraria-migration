@@ -20,6 +20,10 @@ internal static class LinkedLocal
 	// True between Begin and End (the linked tick's local scope).
 	internal static bool Active { get; private set; }
 
+	/// `Main.dedServ` as the held-item styles see it (rewriter mode `linked-styles`): the linked host is a dedicated server, but its local
+	/// player is a single-player player and needs the use and hold styles' visual writes (itemLocation, itemRotation, composite arms).
+	internal static bool ServerOnly(Player p) => Main.dedServ && !(Active && p != null && p.whoAmI == SyntheticPlayer.Slot);
+
 	// Plan 72, 10a.7 follow-up item 1 (decision 1: achievements as single-player, linked scope only): true from the first linked tick.
 	// The rewriter's `achievements-linked` edits read it: AchievementInitializer.Load's netMode gate opens, and the manager's Save and
 	// Load return at once (the linked host neither writes nor reads achievements.dat; local saves are step 15b). Unlinked: never set.
@@ -63,7 +67,12 @@ internal static class LinkedLocal
 		ProfileActions.Drain();
 		ApplyInput();
 		GrabStrike();
+		// Capture kit: TRS_LINKED_NOON=1 pins the host's clock to noon each tick (the vanilla capture probe does the same), so the
+		// host-side light colours (itemColor, the light feeds) are the daylight ones the client's pinned sky shows.
+		if (_grabNoon == -1) _grabNoon = Environment.GetEnvironmentVariable("TRS_LINKED_NOON") == "1" ? 1 : 0;
+		if (_grabNoon == 1) { Main.dayTime = true; Main.time = 27000.0; }
 	}
+	private static int _grabNoon = -1;
 
 	private static void ApplyGrabTeleport()
 	{

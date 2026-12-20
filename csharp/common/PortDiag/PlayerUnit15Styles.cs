@@ -133,7 +133,11 @@ internal static unsafe partial class PlayerBridge
 			{
 				int type = c.Ints[1];
 				int flags = 0;
-				if (Main.dedServ) flags |= 1;
+				// Plan 72, 10a.visual round 2: the linked host runs as the dedicated server, which returns early from the use and hold styles
+				// (`if (Main.dedServ) return;`), so the local player's itemLocation, itemRotation and composite arms were never set (no
+				// front arm over the sword, held items at stale positions, no melee hitbox). The linked local player is a single-player
+				// player: its styles run as when not dedicated. Inert unlinked (LinkedLocal.Active is false there).
+				if (Main.dedServ && !(Terraria.PortDiag.LinkedLocal.Active && p.whoAmI == SyntheticPlayer.Slot)) flags |= 1;
 				if (p.petting.isPetSmall) flags |= 2;
 				if (type >= 0)
 				{
