@@ -292,7 +292,11 @@ impl Loader {
         if sw <= 0.0 || sh <= 0.0 {
             return;
         }
-        let alpha = if all_loaded { 0 } else { splash_alpha(self.counter, self.timings) };
+        // Vanilla's alpha comes from the frame counter alone (`DrawSplash`: `b` from `splashCounter`; it is 0 after `n5` only while the
+        // load is not complete). The port forced 0 as soon as everything had loaded, which with on-demand textures is in the first
+        // frames: the whole 620-frame splash was black.
+        let alpha = splash_alpha(self.counter, self.timings);
+        let waiting_after_n5 = self.counter > self.timings.n5 && !all_loaded;
         let tex = |i: usize| -> Option<(TextureId, (f32, f32))> {
             let (w, h) = dims[i]?;
             Some((ids[i]?, (w as f32, h as f32)))
@@ -309,14 +313,15 @@ impl Loader {
             out.push(quad(tree, [0.0, 0.0, tw, th], [sw - tw * fit, sh - th * fit, tw * fit, th * fit], c));
             out.push(quad(front, [0.0, 0.0, fw, fh], [cx - fw * fit / 2.0, cy - fh * fit / 2.0, fw * fit, fh * fit], c));
         }
-        let flower_drawn = all_loaded || self.started.elapsed() > Duration::from_secs(10);
+        // `num == 1` (past `n5` and not loaded): the flower in plain white; else after ten seconds, in the splash's alpha.
+        let flower_drawn = waiting_after_n5 || self.started.elapsed() > Duration::from_secs(10);
         if flower_drawn {
             if let Some((flower, (fw, fh))) = tex(3) {
                 let num = (sw / 1920.0).max(sh / 1200.0).max(1.0);
                 let (px, py) = (sw / 2.0, sh - 50.0 * num);
                 let frame = flower_frame(self.flower_count);
                 let fh1 = fh / 19.0;
-                let a = if all_loaded { 255 } else { alpha };
+                let a = if waiting_after_n5 { 255 } else { alpha };
                 let (w, h) = (fw, fh1);
                 out.push(quad(flower, [0.0, frame as f32 * fh1, w, h], [px - w * num / 2.0, py - h * num / 2.0, w * num, h * num], color(a)));
             }
@@ -421,5 +426,27 @@ mod tests {
         assert_eq!(keys[0], "Images/SplashScreens/Splash_4_0");
         assert_eq!(keys[2], "Images/SplashScreens/Splash_4_2");
         assert_eq!(keys[3], "Images/UI/Sunflower_Loading");
+    }
+
+    /// The user's run: everything loaded within the first frames, and the splash drew nothing for its whole length because the alpha was
+    /// forced to 0 once the content had loaded. Vanilla's alpha follows the counter alone.
+    #[test]
+    fn a_loaded_splash_is_still_drawn_by_the_counter() {
+        let mut loader = Loader::new(true, NORMAL, 1);
+        let ids = [Some(TextureId(2)), Some(TextureId(3)), Some(TextureId(4)), Some(TextureId(5))];
+        let dims = [Some((1920, 1080)), Some((600, 400)), Some((800, 600)), Some((60, 1140))];
+        for (counter, want) in [(50, 0.0), (250, 15.0 / 255.0), (410, 1.0), (500, 1.0)] {
+            loader.counter = counter;
+            let mut out = Vec::new();
+            loader.draw(&ids, &dims, (1920, 1018), &mut out, true);
+            assert!(out.len() >= 3, "back, tree and front are queued at counter {counter}");
+            assert!((out[0].color[3] - want).abs() < 0.01, "counter {counter}: alpha {} want {want}", out[0].color[3]);
+        }
+        // Past n5 with the content not loaded: alpha 0 and the flower in plain white (vanilla `num == 1`).
+        loader.counter = NORMAL.n5 + 1;
+        let mut out = Vec::new();
+        loader.draw(&ids, &dims, (1920, 1018), &mut out, false);
+        assert_eq!(out[0].color[3], 0.0);
+        assert_eq!(out.last().unwrap().color[3], 1.0);
     }
 }
