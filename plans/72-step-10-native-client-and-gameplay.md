@@ -4294,3 +4294,46 @@ whole sprite list is built; run now at HEAD):
   `FrameLimiter` (main.rs) have no edit since; `git diff` of `frame.rs` and the limiter lines since 10a.1 shows nothing. Vsync stays on
   (`TRS_VSYNC` default 1).
 
+## 10a.14 inventory (Sonnet build agent, 2026-12-19; written BEFORE any removal)
+
+Scope (Q6, PLATFORM_ARCHITECTURE section 11 rows 10a and 15b): "the C# client" is the managed, windowed, FNA-drawn game and the scripts that
+run it. The vanilla reference stays: `pristine/`, `build-pristine`, the decompiled source trees, the dedicated-server oracle path, the rewriter
+and its inputs, and the headless probes (the dump and recorder tools). Finding that shapes everything: **the `host/` tree is not only the
+windowed client.** `tools/build-host.sh` builds the instrumented client (`build-host/Terraria.exe`), but the SAME `host/` sources plus
+`csharp/client/` plus `csharp/common/` are what every probe build compiles (`tools/build-*-probe.sh`: draw record, UI layout, UI link, input,
+input profile, text, lang, link points, E2/E2d; `tools/gen-map-legend.sh`, `tools/gen-lang-data.sh`, `tools/ui-inworld-run.sh`). Those probes
+are the vanilla dump and recorder tools of Q6 and the source of the generated tables and fixtures. Also `build-host/refs.rsp` is the
+rewriter's reference file for the `host` tree (`--rsp build-host/refs.rsp`). So the host tree and its build stay until 15b ("server/ and host/
+removed"). Plan 72's table row 10a.14 says "deletes `csharp/client/`, 7,008 lines": that is not safe, see "kept" below.
+
+### Client-only (retire in 10a.14)
+
+| Item | What it is | Why client-only |
+|---|---|---|
+| `tools/run-playtest.sh` (50 lines) | interactive windowed play test of the managed client with the native projectile path | launches `build-host/Terraria.exe` windowed |
+| `tools/run-collision-demo.sh` (31), `run-liquid-demo.sh` (199), `run-projectile-demo.sh` (76) | "visible two-pass" client validations | launch the windowed client with `CollisionDemo`, `LiquidDemo`, `ProjectileDemo` |
+| `tools/run-npc-playtest-auto.sh` (148), `run-player-playtest-auto.sh` (151), `run-projectile-playtest-auto.sh` (121) | scripted client play tests | launch the windowed client with `NpcPlaytest`, `PlayerPlaytest`, `ProjectilePlaytest` |
+| `csharp/client/PortDiag/{CollisionDemo,LiquidDemo,ProjectileDemo,NpcPlaytest,PlayerPlaytest,ProjectilePlaytest}.cs` (2,340 lines) | the client-arm demo and play-test drivers | called only from `csharp/client/PortDiag/Oracle.cs` (`Tick`, `Input`), which is the client arm; nothing in `host/` names them |
+| `csharp/common/PortDiag/{NpcPlaytestProbe,PlayerPlaytestProbe,ProjectilePlaytestProbe}.cs` (127 lines) | read-only accessors written for those play tests | only the removed play tests read them (grep) |
+| `run-oracle.sh`'s `host` arm | windowed run of the instrumented client under the oracle recorder (not deterministic; "the client is not the oracle", LOG.md Step C) | the `pristine` arm (vanilla itself) STAYS |
+
+### Kept (needed by the vanilla reference or the headless host)
+
+| Item | Needed by |
+|---|---|
+| `server/`, `build-server`, `tools/build-server.sh`, `run-oracle-server.sh`, `run-oracle-parallel.sh`, `gameplay-compare.py`, the identity runner | the headless host, the oracle and every linked run |
+| `pristine/`, `build-pristine`, `tools/build-pristine.sh`, `run-oracle.sh pristine` | the vanilla reference (A/B, windowed vanilla recorder) |
+| `host/`, `tools/build-host.sh`, `build-host/` (incl. `refs.rsp`) | all probe builds, the lang and map-legend generators, the rewriter's `host` tree; removal is 15b |
+| `csharp/client/PortDiag/*` except the six above (Oracle, Rust, DrawRecorder, AudioRecorder, DrawBatchProbe, the bridges) | compiled into the host tree and every probe (the host `Main.cs` call sites name them; `DrawRecorder`, `AudioRecorder` and `DrawBatchProbe` are the draw and audio recorders) |
+| `csharp/spike/headless/*` and `tools/build-*-probe.sh`, `ui-inworld-run.sh`, `gen-*` scripts that run probes | the dump and recorder tools |
+| rewriter modes `draw-record`, `audio-trace`, `ui-record`, `light-record`, `dark-safe`, `input-raw`, `bestiary-dump` and the rest | they edit the `host`/`server` trees that the probes and the oracle compile; none is "client only" at run time (they feed the recorders) |
+| `runtime/Terraria.exe`, launcher, `runtime/` (gitignored), `build-host/Terraria.exe` | left on disk: regenerable, ignored by git, harmless |
+
+### Kept, needs decision
+
+1. Whether to move the probe builds off the `host/` tree (build them from `pristine/` plus the recorder call sites) so `host/` can go before 15b.
+2. `csharp/client/PortDiag/Oracle.cs` and `Rust.cs` (the client arm of the oracle and of the Rust shadows): still compiled into the probes; their only run
+   path (the windowed host arm) is retired, but the probes still need the code to compile.
+3. The vanilla look comparison that `run-playtest.sh` gave (managed vanilla UI side by side): after its removal the user compares against their own Steam
+   install (their saves), or a probe's draw record.
+
