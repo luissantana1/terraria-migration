@@ -65,8 +65,10 @@ public static unsafe class TileGridBridge
 				_records[index] = default;
 			}
 		}
-		else if (value != null)
+		else if (value != null && !Live)
 		{
+			// Re-assigning the same handle to its slot. With the live grid the native record is already current (bound setters write
+			// it, 10b-3a) and the managed backing is not kept, so copying the backing would undo the latest writes.
 			WriteAt(value, index);
 		}
 		return value;
@@ -76,6 +78,26 @@ public static unsafe class TileGridBridge
 	{
 		Ensure();
 		return _records[index];
+	}
+
+	// Plan 72, 10b-3a (rewriter mode tile-grid-native-write): a bound Tile's setter writes only its own field into the native record
+	// (field order as tile-grid-owner: type, wall, liquid, sTileHeader, bTileHeader, bTileHeader2, bTileHeader3, frameX, frameY).
+	internal static void SetField(int index, int field, int value)
+	{
+		Ensure();
+		NativeTileRecord* r = _records + index;
+		switch (field)
+		{
+			case 0: r->Type = (ushort)value; break;
+			case 1: r->Wall = (ushort)value; break;
+			case 2: r->Liquid = (byte)value; break;
+			case 3: r->SHeader = (ushort)value; break;
+			case 4: r->BHeader = (byte)value; break;
+			case 5: r->BHeader2 = (byte)value; break;
+			case 6: r->BHeader3 = (byte)value; break;
+			case 7: r->FrameX = (short)value; break;
+			case 8: r->FrameY = (short)value; break;
+		}
 	}
 
 	internal static void WriteAt(Tile tile, int index)
@@ -259,7 +281,7 @@ public static unsafe class TileGridBridge
 					for (int i = 0; i < 16; i++) HashByte(ref hash, 0);
 					continue;
 				}
-				NativeTileRecord backing = tile.__TileGridExportBacking();
+				NativeTileRecord backing = Live ? RecordFromTile(tile) : tile.__TileGridExportBacking(); // the managed view: the properties when live (10b-3a: the backing is not kept), else the backing
 				HashU16(ref hash, backing.Type);
 				HashU16(ref hash, backing.Wall);
 				HashByte(ref hash, backing.Liquid);
@@ -338,7 +360,7 @@ public static unsafe class TileGridBridge
 				int index = xx * _height + yy;
 		NativeTileRecord native = _records[index];
 				Tile tile = Main.tile[xx, yy];
-				NativeTileRecord backing = tile == null ? default : tile.__TileGridExportBacking();
+				NativeTileRecord backing = tile == null ? default : Live ? RecordFromTile(tile) : tile.__TileGridExportBacking();
 				bool same = tile == null
 					? native.Present == 0 && native.Type == 0 && native.Wall == 0 && native.Liquid == 0 && native.SHeader == 0 && native.BHeader == 0 && native.BHeader2 == 0 && native.BHeader3 == 0 && native.FrameX == 0 && native.FrameY == 0
 					: native.Present == 1 && native.Type == backing.Type && native.Wall == backing.Wall && native.Liquid == backing.Liquid && native.SHeader == backing.SHeader && native.BHeader == backing.BHeader && native.BHeader2 == backing.BHeader2 && native.BHeader3 == backing.BHeader3 && native.FrameX == backing.FrameX && native.FrameY == backing.FrameY;

@@ -4821,3 +4821,32 @@ its script passed `bash -n` and uses the same block. No game code changed, so th
 
 The user's next play session (`tools/run-native-preview.sh`) is the first on the native sim. 10b-0 is closed. Next: 10b-3a (the
 native tile grid authoritative, `TILE_GRID_LIVE`).
+
+## 10b-3a status (2026-12-20, DONE): the native tile grid authoritative for writes (main session)
+
+Found: the live grid already existed (plan 38, ABI 22) and `RUST_LIVE=1` turns it on (`TileGridBridge.Live`), so since 10b-0c the
+linked host has read every bound tile from the native record. Writes still went to the managed backing field and then copied the
+whole managed record over the native one (`__TileGridChanged` -> `WriteAt`): a field Rust had written in between was overwritten
+with a stale managed value, and each bound tile kept a second, authoritative-looking copy.
+
+Changed:
+- New rewriter mode `tile-grid-native-write` (server and host trees, idempotent): with the grid live, each of the nine `Tile`
+  setters of a bound tile writes only its own field into the native record of the binding and its aliases
+  (`Tile.__TileGridSetNative`, `TileGridBridge.SetField`); unbound, detached and cloned tiles and runs without the live grid keep
+  the managed path. The managed backing of a bound tile is no longer kept while live (reads were already native; `Clone` and
+  `__TileGridUnbind` import from native first).
+- `TileGridBridge.Assign` (both copies): re-assigning the same handle to its slot no longer copies the backing over the native
+  record when live.
+- `HashCSharp` and `DescribeFirstDifference` (the shadow compare and the self-test): the managed view is the properties when live,
+  the backing otherwise (the first live run stopped at start-up on the old self-test, which read the backing).
+- Not changed: a native removal of a tile handle (`ImportNativeChange`, `Present == 0`) still detaches it with its backing as is;
+  the game never removes a handle after load.
+
+Checks: build-server and build-host 0 errors; the identity census with the live grid (`RUST_LIVE=1 TILE_GRID_SHADOW=1`,
+`scratch-repro/runs/r10b3a-live`) = 8e8957b8, the same 1,500 lines as the default run, self-test passed, 1,502 grid comparisons
+0 mismatches; identity x3 default (`r10b3a-ident`) = 8e8957b8; arena tile phases on the port (place through wrench, trimmed
+script 2830-4080, native default): player positions equal vanilla's on every tick (0 ticks over 2 px), frames equal for the
+placed and mined blocks, hover name, hammer, bucket water and wrench wires (differences only from the trim: vanilla's full run
+carries leg armour, a chat line and an emote from earlier phases).
+
+Next: 10b-3b (the remaining tile writers: liquid, `NEED_REGION`, chest contents, the native player tile ops).
