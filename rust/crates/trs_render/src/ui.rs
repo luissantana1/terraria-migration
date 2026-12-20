@@ -12,7 +12,7 @@
 //! origin. A transform matrix is applied to the destination and turns the rotation; it has to be a rotation with a uniform
 //! scale (what the UI uses), since a [`Sprite`] is an axis-aligned rectangle turned by one angle.
 
-use crate::{premultiply, Blend, Sprite, SpriteSampler, TextureId};
+use crate::{Blend, Sprite, SpriteSampler, TextureId};
 
 /// XNA's `SpriteEffects` bits.
 pub const FLIP_HORIZONTALLY: u8 = 1;
@@ -318,7 +318,7 @@ impl UiBatch {
             texture,
             src: [s[0] as f32, s[1] as f32, s[2] as f32, s[3] as f32],
             dst: [x, y, w, h],
-            color: premultiply(rgba(color)),
+            color: rgba(color),
             corners: None,
             rot,
             origin,
@@ -392,7 +392,7 @@ impl UiBatch {
                 texture: tex,
                 src: [sx as f32, sy as f32, sw as f32, sh as f32],
                 dst: [landing[0], landing[1], sw as f32 * scale[0], sh as f32 * scale[1]],
-                color: premultiply(rgba(color)),
+                color: rgba(color),
                 corners: None,
                 rot,
                 origin: [0.0; 2],
@@ -450,7 +450,7 @@ impl UiBatch {
                 texture: tex,
                 src: [sx as f32, sy as f32, sw as f32, sh as f32],
                 dst: [g.x, g.y, sw as f32 * scale[0], sh as f32 * scale[1]],
-                color: premultiply(rgba(color)),
+                color: rgba(color),
                 corners: None,
                 rot: 0.0,
                 origin: [0.0; 2],
