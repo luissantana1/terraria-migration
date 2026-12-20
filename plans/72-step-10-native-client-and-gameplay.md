@@ -4868,3 +4868,10 @@ lists, `AddWater`, `DelWater` and the `UpdateLiquid` driver native; (3) `LiquidC
 calls back into C# for the frame, sound and net until 10b-9. Validation: the oracle world is dry (0 water), so the identity runs
 barely touch liquid; the checks are the bridge's compare mode (`LiquidBridge.Compare`, Rust against the managed step), the arena's
 four pools and the bucket phase on the port against vanilla, and the identity runs for the rest.
+
+Correction (same day, after reading `LiquidBridge.TryLiveUpdateLiquid`): part (1) is already the live path. Under `RUST_LIVE` the
+whole `UpdateLiquid` pass steps its entries with the grid pump (`trs_liquid_pump_entries`, `tile_grid.rs` 5186) on the native grid;
+the 7x3 copy (`TryLive`) runs only outside that driver. Left for 10b-3b: (2) the liquid lists (`Main.liquid`, `Main.liquidBuffer`,
+`numLiquid`), `AddWater` (called from many managed sites: tile kills, placement, `WorldGen`; they would call the native list
+through the bridge), `DelWater`, the finish-cycle loop and the network flush; (3) `LiquidCheck` up to the merge placement. About
+400 C# lines; validation as above (the oracle world is dry).
