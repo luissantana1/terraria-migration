@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -381,6 +383,58 @@ internal static class LinkedLocal
 		while (list.Count > 500) list.RemoveAt(list.Count - 1);
 		return true;
 	}
+	// Capture-only (census arena, plan 72 round 8): TRS_LINKED_EVENTS=<script> runs the events of a capture script on the host: `arena` at the first
+	// tick, then `tele X Y`, `equip SLOT TYPE`, `buffs ID:TIME,...`, `kill`, `respawntimer N` at script tick T = N + 29 host ticks after the first
+	// non-zero controls (the same alignment as TRS_LINKED_KILL_TICK; the probe applies the same lines at script tick T). Keys and grabs stay with
+	// the client's TRS_INPUT_SCRIPT. No wire change.
+	private static List<(int Tick, string[] Words)> _events;
+	private static int _evCount, _evNext;
+	private static bool _evArena;
+
+	private static void RunScriptEvents()
+	{
+		if (_events == null)
+		{
+			_events = new List<(int, string[])>();
+			string path = Environment.GetEnvironmentVariable("TRS_LINKED_EVENTS");
+			if (!string.IsNullOrEmpty(path) && System.IO.File.Exists(path))
+				foreach (string raw in System.IO.File.ReadAllLines(path))
+				{
+					string[] w = raw.Split('#')[0].Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+					if (w.Length < 2 || !int.TryParse(w[0], out int t)) continue;
+					if (w[1] == "arena" || w[1] == "tele" || w[1] == "equip" || w[1] == "buffs" || w[1] == "kill" || w[1] == "respawntimer") _events.Add((t, w.Skip(1).ToArray()));
+				}
+			_events.Sort((a, b) => a.Tick.CompareTo(b.Tick));
+		}
+		if (_events.Count == 0) return;
+		if (!_evArena) { _evArena = true; if (_events.Exists(e => e.Words[0] == "arena")) { CensusArena.Build(); Console.WriteLine("[HOST] arena: " + CensusArena.Note); } }
+		if (_evCount == 0 && WireControls == 0) return;
+		_evCount++;
+		int scriptTick = _evCount + 29 - 1;
+		Player p = Main.player[SyntheticPlayer.Slot];
+		var ci = System.Globalization.CultureInfo.InvariantCulture;
+		while (_evNext < _events.Count && _events[_evNext].Tick <= scriptTick)
+		{
+			string[] a = _events[_evNext++].Words;
+			Console.WriteLine("[HOST] event @" + scriptTick + " " + string.Join(" ", a) + " (life " + p.statLife + " dead " + p.dead + " pos " + p.position + ")");
+			switch (a[0])
+			{
+				case "tele":
+					p.position = new Vector2(float.Parse(a[1], ci), float.Parse(a[2], ci));
+					p.velocity = Vector2.Zero; p.fallStart = (int)(p.position.Y / 16f); p.fallStart2 = p.fallStart;
+					p.statLife = p.statLifeMax2 > 0 ? p.statLifeMax2 : p.statLifeMax; p.immune = false; p.immuneTime = 0;
+					break;
+				case "equip": { int slot = int.Parse(a[1]), ty = int.Parse(a[2]); p.armor[slot] = new Item(); if (ty > 0) p.armor[slot].SetDefaults(ty); break; }
+				case "buffs":
+					for (int i = 0; i < p.buffType.Length; i++) p.DelBuff(0);
+					if (a.Length > 1) foreach (string b in a[1].Split(',')) { string[] bt = b.Split(':'); p.AddBuff(int.Parse(bt[0]), int.Parse(bt[1])); }
+					break;
+				case "kill": p.KillMe(global::Terraria.DataStructures.PlayerDeathReason.ByCustomReason("PLAYER_CENSUS"), 9999.0, 0); break;
+				case "respawntimer": p.respawnTimer = int.Parse(a[1]); break;
+			}
+		}
+	}
+
 	private static int _achTick = -2, _achCount, _killTick = -2, _killCount;
 	internal static void LookTiles()
 	{
@@ -393,6 +447,7 @@ internal static class LinkedLocal
 		if (_achTick == -2) _achTick = int.TryParse(Environment.GetEnvironmentVariable("TRS_LINKED_ACH_TICK"), out int at) ? at : -1;
 		if (_achTick >= 0 && Environment.GetEnvironmentVariable("TRS_DEBUG_SIGN") == "1") Console.WriteLine("[ach] count " + _achCount + " controls " + WireControls);
 		if (_achTick >= 0 && (_achCount > 0 || WireControls != 0) && ++_achCount == _achTick) global::Terraria.GameContent.Achievements.AchievementsHelper.NotifyProgressionEvent(8);
+		RunScriptEvents();
 		// Capture-only (death scene): TRS_LINKED_KILL_TICK=N kills the linked player N ticks after the first non-zero controls (the vanilla
 		// probe's CAP_KILL kills at a script tick), through the player's own KillMe (dust, gore, tombstone, coins, the death text).
 		if (_killTick == -2) _killTick = int.TryParse(Environment.GetEnvironmentVariable("TRS_LINKED_KILL_TICK"), out int kt) ? kt : -1;

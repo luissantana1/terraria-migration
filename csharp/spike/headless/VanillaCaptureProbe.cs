@@ -207,6 +207,25 @@ public static class VanillaCaptureProgram
 	{
 		switch (a.Kind)
 		{
+			case "arena": global::Terraria.PortDiag.CensusArena.Build(); Console.WriteLine("[VC] arena: " + global::Terraria.PortDiag.CensusArena.Note); break;
+			case "tele":
+			{
+				Player tp = global::Terraria.Main.LocalPlayer;
+				tp.position = new Vector2(float.Parse(a.A[0], CultureInfo.InvariantCulture), float.Parse(a.A[1], CultureInfo.InvariantCulture));
+				tp.velocity = Vector2.Zero; tp.fallStart = (int)(tp.position.Y / 16f); tp.fallStart2 = tp.fallStart;
+				tp.statLife = tp.statLifeMax2 > 0 ? tp.statLifeMax2 : tp.statLifeMax; tp.immune = false; tp.immuneTime = 0;
+				break;
+			}
+			case "equip": { Player ep = global::Terraria.Main.LocalPlayer; int slot = int.Parse(a.A[0]); int ty = int.Parse(a.A[1]); ep.armor[slot] = new Item(); if (ty > 0) ep.armor[slot].SetDefaults(ty); break; }
+			case "buffs":
+			{
+				Player bp = global::Terraria.Main.LocalPlayer;
+				for (int i = 0; i < bp.buffType.Length; i++) bp.DelBuff(0);
+				if (a.A.Length > 0) foreach (string b in a.A[0].Split(',')) { var bt = b.Split(':'); bp.AddBuff(int.Parse(bt[0]), int.Parse(bt[1])); }
+				break;
+			}
+			case "kill": { Player kp2 = global::Terraria.Main.LocalPlayer; kp2.KillMe(global::Terraria.DataStructures.PlayerDeathReason.ByCustomReason("PLAYER_CENSUS"), 9999.0, 0); break; }
+			case "respawntimer": global::Terraria.Main.LocalPlayer.respawnTimer = int.Parse(a.A[0]); break;
 			case "key": { Keys k = KeyOf(a.A[0]); if (a.A[1] == "down") Held.Add(k); else Held.Remove(k); break; }
 			case "mouse": { bool d = a.A[1] == "down"; if (a.A[0] == "left") _left = d; else _right = d; break; }
 			case "move": _mx = (int)float.Parse(a.A[0], CultureInfo.InvariantCulture); _my = (int)float.Parse(a.A[1], CultureInfo.InvariantCulture); break;
