@@ -1,0 +1,53 @@
+# The fixed capture script (surface scene): the same text drives the port (TRS_INPUT_SCRIPT) and the vanilla client.
+# Ticks count from the first world frame. Keys are 1..3 (hotbar), a, d, space; the pointer is `aim DX DY` (world pixels from the player).
+0 grab s00_idle_a
+20 grab s01_idle_b
+21 grab s02_idle_c
+22 grab s03_idle_d
+30 key a down
+90 key a up
+90 grab s04_walk_left
+100 key d down
+160 key d up
+160 grab s05_walk_right
+170 key space down
+182 grab s06_jump_up
+215 key space up
+240 key 2 down
+243 key 2 up
+255 grab s07_hotbar2_pickaxe
+270 key 3 down
+273 key 3 up
+285 grab s08_hotbar3_axe
+300 key 1 down
+303 key 1 up
+315 grab s09_hotbar1_sword
+320 aim 70 0
+322 mouse left down
+326 grab s10_sword_swing_a
+332 grab s11_sword_swing_b
+338 grab s12_sword_swing_c
+350 mouse left up
+360 key 2 down
+363 key 2 up
+365 aim 40 20
+367 mouse left down
+372 grab s13_pickaxe_swing_a
+378 grab s14_pickaxe_swing_b
+390 mouse left up
+400 key 1 down
+403 key 1 up
+405 aim 60 0
+408 mouse left down
+470 mouse left up
+480 grab s15_npc_hit_a
+486 grab s16_npc_hit_b
+500 move 95 44
+502 mouse left down
+505 mouse left up
+515 grab s17_hotbar_click_slot2
+520 move 137 44
+522 mouse left down
+525 mouse left up
+535 grab s18_hotbar_click_slot3
+560 end

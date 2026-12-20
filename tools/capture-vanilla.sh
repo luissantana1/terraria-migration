@@ -1,0 +1,40 @@
+#!/bin/bash
+# Scripted capture of the REAL vanilla client (pristine decompile, built by tools/build-vanilla-capture.sh) for the compare against the
+# port (plan 72, "10a vanilla-capture compare"). Same script as tools/capture-port.sh (tools/capture/<scene>.script), same world, the
+# stand-in character, noon. Runs on COPIES only: a copy of the sandbox (world + config.json), HOME and XDG_* in a scratch folder; the real
+# saves (~/.local/share/Terraria) and ~/.cache/ref-sandbox-1 are never opened for writing. The frame is read back from the game's own
+# back buffer (GetBackBufferData after the draw, OnPostDraw) and saved as PNG; the game runs on SDL's offscreen video driver (a real FNA
+# device, no window). usage: tools/capture-vanilla.sh [surface|forest|cave] [out dir]  (default out: scratch-repro/visual/capture/vanilla-<scene>)
+set -u
+MT=/home/luis/games/Terraria-port-decomp/terraria-migration
+SCENE=${1:-surface}
+OUT=${2:-$MT/scratch-repro/visual/capture/vanilla-$SCENE}
+BASE=$MT/scratch-repro/vanilla-capture
+RUN=$BASE/run
+SB=$BASE/sandbox
+WORLD=Kingdom_of_Hoodlums.wld
+SCRIPT=$MT/tools/capture/$([ "$SCENE" = cave ] && echo cave || echo surface).script   # forest = the surface script away from the graveyard
+[ -e "$SCRIPT" ] || { echo "no script $SCRIPT"; exit 2; }
+[ -e "$BASE/build/Terraria.exe" ] || { echo "build first: tools/build-vanilla-capture.sh"; exit 2; }
+mkdir -p "$OUT" && rm -f "$OUT"/*.png "$OUT/ticks.csv" || exit 2
+# The run folder: the sandbox run-hud template (symlinks to the game's runtime), our Terraria.exe, a scratch HOME.
+rm -rf "$RUN" "$SB" && cp -a "$MT/reports/tmp-8/run-hud" "$RUN" || exit 2
+rm -rf "$RUN/home" "$RUN/save" "$RUN"/rec-*.jsonl "$RUN"/run-*.out; mkdir -p "$RUN/home"
+cp "$BASE/build/Terraria.exe" "$RUN/Terraria.exe" || exit 2
+cp -a /home/luis/.cache/ref-sandbox-1 "$SB" || exit 2
+python3 - "$SB/config.json" <<'PY' || exit 2
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d.update({"Fullscreen": False, "WindowBorderless": False, "DisplayWidth": 1920, "DisplayHeight": 1018, "UIScale": 1.0, "ResetDefaultUIScale": False, "Zoom": 1.0})
+json.dump(d, open(p, "w"), indent=2)
+PY
+TP=""; STRIKE=""
+if [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${CAP_STRIKE:-418,3,1}"; else STRIKE="${CAP_STRIKE:-418,3,1}"; fi
+cd "$RUN" || exit 2
+env -u DISPLAY -u WAYLAND_DISPLAY SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy MONO_IOMAP=all LD_LIBRARY_PATH=$RUN/lib64 \
+  HOME=$RUN/home XDG_DATA_HOME=$RUN/home/.local/share XDG_CONFIG_HOME=$RUN/home/.config XDG_CACHE_HOME=$RUN/home/.cache \
+  CAP_SCRIPT="$SCRIPT" CAP_OUT="$OUT" CAP_WORLD="$SB/Worlds/$WORLD" CAP_SAVE="$SB" CAP_SCENE=$SCENE CAP_STRIKE="$STRIKE" CAP_TELEPORT="$TP" \
+  timeout ${CAP_TIMEOUT:-600} ./Terraria.bin.x86_64 Terraria.exe > "$OUT/client.log" 2>&1
+echo "vanilla exited with code $? (log $OUT/client.log)"
+grep -E "^\[VC\]" "$OUT/client.log" | head -40

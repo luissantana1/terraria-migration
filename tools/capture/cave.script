@@ -1,0 +1,14 @@
+# Cave scene: the player is placed in a dark cave pocket (host teleport), idle, walks and swings in the dark.
+0 grab c00_cave_idle_a
+20 grab c01_cave_idle_b
+30 key d down
+60 key d up
+60 grab c02_cave_walk
+80 key 1 down
+83 key 1 up
+85 aim 70 0
+87 mouse left down
+92 grab c03_cave_swing_a
+98 grab c04_cave_swing_b
+110 mouse left up
+130 end

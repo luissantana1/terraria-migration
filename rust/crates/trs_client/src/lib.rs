@@ -3,6 +3,8 @@
 
 pub mod hit_feed;
 pub mod grab_script;
+pub mod input_script;
+pub mod tick_log;
 pub mod alt_click;
 pub mod popup_flash;
 pub mod audio;

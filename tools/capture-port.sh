@@ -1,0 +1,37 @@
+#!/bin/bash
+# Scripted capture of the native port (linked client, offscreen) for the compare against vanilla (plan 72, "10a vanilla-capture compare").
+# Runs on a slot copy of the sandbox (never the real saves or ref-sandbox-1). The script (tools/capture/<scene>.script) is fed as
+# window events through TRS_INPUT_SCRIPT (the real input path: trs_input -> input frame -> host), the named frames are written to
+# <out>/<name>.png and the per-tick CSV (selected slot, held item type, itemAnimation as the host reports it and as the client draws it)
+# to <out>/ticks.csv. usage: tools/capture-port.sh [surface|forest|cave] [out dir]   (default out: scratch-repro/visual/capture/port-<scene>)
+set -u
+MT=/home/luis/games/Terraria-port-decomp/terraria-migration
+SCENE=${1:-surface}
+OUT=${2:-$MT/scratch-repro/visual/capture/port-$SCENE}
+WORLD=Kingdom_of_Hoodlums.wld
+SLOT_RT=$MT/runtime-slots/capture
+SLOT_SB=/home/luis/.cache/ref-sandbox-slots/capture
+PORT=27197
+SCRIPT=$MT/tools/capture/$([ "$SCENE" = cave ] && echo cave || echo surface).script   # forest = the surface script away from the graveyard
+[ -e "$SCRIPT" ] || { echo "no script $SCRIPT"; exit 2; }
+for f in "$MT/rust/target/release/trs_client" "$MT/rust/target/release/libterraria_rs.so" "$MT/build-server/TerrariaServer.exe"; do
+  [ -e "$f" ] || { echo "missing $f (build first)"; exit 2; }
+done
+mkdir -p "$OUT" && rm -f "$OUT"/*.png "$OUT/ticks.csv" || exit 2
+rm -rf "$SLOT_SB" && mkdir -p /home/luis/.cache/ref-sandbox-slots && cp -a /home/luis/.cache/ref-sandbox-1 "$SLOT_SB" || exit 2
+mkdir -p "$SLOT_RT"
+rsync -a --delete --exclude TerrariaServer.exe --exclude TerrariaServer.exe.config --exclude libterraria_rs.so "$MT/runtime/" "$SLOT_RT/" || exit 2
+cp "$MT/rust/target/release/libterraria_rs.so" "$SLOT_RT/libterraria_rs.so" || exit 2
+sed "s#target=\"[^\"]*libterraria_rs.so\"#target=\"$SLOT_RT/libterraria_rs.so\"#" "$MT/runtime/TerrariaServer.exe.config" > "$SLOT_RT/TerrariaServer.exe.config"
+cp "$MT/build-server/TerrariaServer.exe" "$SLOT_RT/TerrariaServer.exe" || exit 2
+# Scene settings: the host helpers (teleport, strike) and the fixed hour (noon on the client's clock).
+TP=""; STRIKE=""
+if [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1190,3,1}"; else STRIKE="${TRS_CAPTURE_STRIKE:-1190,3,1}"; fi
+cd "$SLOT_RT" || exit 2
+env TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$OUT/ticks.csv" TRS_TIME=12:00 \
+  TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" \
+  TRS_SAVE_DIR=$SLOT_SB TRS_CONFIG=$SLOT_SB/config.json TRS_INPUT=1 TRS_HOST_PORT=$PORT TRS_WINDOW=1920x1018 TRS_FPS_CAP=0 \
+  TRS_HOST_CMD="/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all $SLOT_RT/TerrariaServer.bin.x86_64 -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB -port 7797 -noupnp" \
+  "$MT/rust/target/release/trs_client" > "$OUT/client.log" 2>&1
+echo "client exited with code $? (log $OUT/client.log)"
+ls "$OUT" | head -50

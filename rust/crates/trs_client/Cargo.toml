@@ -26,3 +26,7 @@ trs_saveguard = { path = "../trs_saveguard" }
 [features]
 # The SDL3 playback stream (default off; the stream is also off at run time unless TRS_AUDIO=1).
 audio = ["trs_platform/audio"]
+
+# The capture compare tool (examples/compare_captures.rs) reads PNGs; the same crate and version trs_world already uses.
+[dev-dependencies]
+flate2 = "1.1.10"

@@ -505,6 +505,7 @@ version = "0.1.0"
 name = "trs_client"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "terraria_rs",
  "trs_assets",
  "trs_audio",

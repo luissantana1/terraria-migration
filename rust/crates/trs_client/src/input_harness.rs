@@ -51,6 +51,8 @@ pub struct InputHarness {
     record: Option<BufWriter<File>>,
     /// The last `controls` and `requests` words (for tests and the record).
     last_words: (u32, u32),
+    /// `TRS_INPUT_SCRIPT`: the window is taken as focused (a headless grab window never gets input focus).
+    pub force_focus: bool,
     /// Plan 72, 10a.11: the hotbar key pressed this tick (`Triggers.Current.Hotbar1..10`, the last one wins: Player.cs 25287-25298) and
     /// the wheel's whole notches (`ScrollWheelDelta / -120`, Player.cs 32094-32097; the caller applies the inventory and menu gates).
     last_hotbar: HotbarInput,
@@ -120,6 +122,7 @@ impl InputHarness {
             words: false,
             record: None,
             last_words: (0, 0),
+            force_focus: false,
             last_hotbar: HotbarInput::default(),
         }
     }
@@ -137,7 +140,7 @@ impl InputHarness {
         let mut snap = self.collector.snapshot();
         // The window's own focus flag decides (plan 72, 10a visual follow-up item 4): the collector's flag follows focus events only,
         // and a window that was given focus without an event reaching it (or a gain missed at start-up) read as unfocused.
-        snap.focused = platform.has_input_focus();
+        snap.focused = platform.has_input_focus() || self.force_focus;
         self.env.allow_input_processing = snap.focused;
         let pads = platform.gamepads(self.env.block_gamepads_entirely, self.env.allow_input_processing_for_gamepad());
         self.frame_with(snap, pads)
