@@ -4417,3 +4417,26 @@ test passed, workspace build and examples build clean. Linked live check: three 
 | 13 Hits | No link carried the hit dust, gore or damage number to the client. | Typed down frame 0x93 (`HitFeed.cs`, rewriter mode `hit-feed`, NPC.HitEffect window); client places dust, queues gore, draws combat text in world space (10bc9d7). The popup text drew with no batch open and from the wrong origin; both fixed. | `npc_hit_number.png`: the damage number rises over the target; dust is dark and faint. | Gore (the grab target drops none); hurt flash. |
 | 14 Player light | The draw used white light samples. | `BodyEnv.lit_colours`: the six BoringSetup samples and the lit hair colour from the live light (b17baf6). | Dim at night; `dark_cave_player.png` is fully black (no light there, as vanilla). | Lit-cave compare. |
 | 15 Held item | The layers are wired; an idle sword or pickaxe is not drawn in vanilla either. Arms and the item follow the swing in `swing_midframe.png`, `held_sword.png`, `held_pickaxe.png`, but the scene is dark. | none | grabs | Daylight swing compare; animated held items (frame counter not in the snapshot). |
+
+## 10a vanilla-capture compare
+
+Method (2026-12-20). Port: `tools/capture-port.sh <surface|forest|cave>` runs the linked client offscreen (`TRS_GRAB_DIR`, 1920x1018, `TRS_TIME=12:00`,
+`TRS_INPUT=1`) on the slot copy `capture`, fed by `TRS_INPUT_SCRIPT` (`tools/capture/*.script`: keys, mouse, grabs by tick) through the real
+input path; `TRS_TICK_LOG` writes a per-tick CSV (sent hotbar, host selected / hold type / itemAnimation, client visual type / animation).
+Vanilla: `tools/build-vanilla-capture.sh` builds a scratch copy of `pristine/` (social off, `input-raw` rewriter mode, probe
+`VanillaCaptureProbe.cs`); `tools/capture-vanilla.sh` runs it on copies (HOME/XDG overrides, copied save and config) with the same script, noon pinned each tick.
+Compare: `tools/compare-captures.sh <scene> [date]` writes side by side, diff PNGs, numbers and `index.md`/`index.html` to
+`scratch-repro/visual/compare/2026-12-20/<scene>/`.
+
+Findings (judged by viewing the pairs):
+- Item 4 (hotbar weapon does not change the held item): not reproduced. ticks.csv shows selected, hold type, held row type and the client's visual
+  type change on the next tick after the kind 24 record, and the swing style differs per item (sword 13, pickaxe 20, axe); vanilla behaves the same
+  (selection 1-3 ticks later). Vanilla drops a 1-tick key tap; the port selects on it (minor input difference).
+- Biome backgrounds (forest scene, jungle): different, cause: the background's zone flags and tile counts were stand-ins. Fixed in 8305d41; the jungle backdrop now matches.
+- Graveyard (surface scene, spawn graveyard): different, cause: graveyard visual intensity and the filter's graveyard tiles were 0. Fixed in 8305d41
+  (differing pixels 57% to about 10%). What is left: the vanilla frames get darker and higher contrast during the walk (filter state over time); not analysed further.
+- Cave: same (both black, player included); vanilla also shows the achievement popup (not ported, UI) and a cursor.
+- Ground lighting depth (black below the surface): same as vanilla.
+- Open, different, not fixed: hotbar digits dimmer/bluish in the port; minimap reveals less (client-kept map starts empty, vanilla's map had revealed
+  area from the character); hover tooltip over tombstones and the last heart's flash are missing; sky clouds differ in forest (vanilla shows clouds).
+- Not comparable: absolute time (host clock), RNG (NPC spawns, prefixes in the port's stand-in kit), strike timing, tick alignment.
