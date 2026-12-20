@@ -1982,8 +1982,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             screen: [hud_screen.width, hud_screen.height],
                             using_gamepad: false,
                         };
-                        if let Err(e) = achievement_popups.draw_in_game(&mut ui_batch, ui_bridge.assets(), &fonts, &input) {
-                            trs_client::debug_eprintln!("[client] achievement popups: {e:?}");
+                        // The layer's own batch (the UI matrix, as the other layers open theirs).
+                        if ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
+                            if let Err(e) = achievement_popups.draw_in_game(&mut ui_batch, ui_bridge.assets(), &fonts, &input) {
+                                trs_client::debug_eprintln!("[client] achievement popups: {e:?}");
+                            }
+                            let _ = ui_batch.end();
                         }
                     }
                     true
@@ -1992,13 +1996,37 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
                         // Plan 72, 10a.7 item 1 (decision 1): the monitor's lines are the host's, every tick (the UI feed).
                         if let Some(feed) = sim.as_ref().and_then(|s| s.ui_feed()) {
+                            // The `[a:NAME]` tags of the host's lines (AchievementTagHandler): their friendly names, `Achievements.<NAME>_Name`.
+                            if let Some(loc) = loader.as_ref().and_then(|l| l.localization.as_ref()) {
+                                let mut names = Vec::new();
+                                for l in &feed.chat {
+                                    let text = String::from_utf16_lossy(&l.text);
+                                    let mut rest = text.as_str();
+                                    while let Some(i) = rest.find("[a:") {
+                                        rest = &rest[i + 3..];
+                                        let Some(j) = rest.find(']') else { break };
+                                        let name = &rest[..j];
+                                        if let Ok(f) = loc.manager.get_text_value(&format!("Achievements.{name}_Name")) {
+                                            names.push((name.to_string(), f));
+                                        }
+                                        rest = &rest[j..];
+                                    }
+                                }
+                                if !names.is_empty() {
+                                    trs_ui::chat::set_achievement_names(names);
+                                }
+                            }
                             if let Err(e) = trs_client::chat_frame::sync_chat_monitor(&mut chat.monitor, &fonts, hud_screen.width, hud_screen.ui_scale, feed) {
                                 trs_client::debug_eprintln!("[client] chat monitor: {e:?}");
                             }
                         }
                         let text = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
-                        if let Err(e) = trs_client::chat_frame::draw_player_chat(&mut ui_batch, &fonts, ui_bridge.assets(), &mut chat, [hud_screen.width, hud_screen.height], text, hud_screen.mouse_left, hud_screen.mouse_left_release) {
-                            trs_client::debug_eprintln!("[client] player chat: {e:?}");
+                        // The layer's batch (vanilla's interface batch under the UI matrix; Player Chat has none of its own).
+                        if ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
+                            if let Err(e) = trs_client::chat_frame::draw_player_chat(&mut ui_batch, &fonts, ui_bridge.assets(), &mut chat, [hud_screen.width, hud_screen.height], text, hud_screen.mouse_left, hud_screen.mouse_left_release) {
+                                trs_client::debug_eprintln!("[client] player chat: {e:?}");
+                            }
+                            let _ = ui_batch.end();
                         }
                     }
                     true

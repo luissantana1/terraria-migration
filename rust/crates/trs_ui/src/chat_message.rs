@@ -282,10 +282,12 @@ mod tests {
     }
 
     #[test]
-    fn an_achievement_tag_stops_the_container() {
+    fn an_item_tag_with_a_negative_id_stops_the_container() {
         let f = font();
         let e = env(&f);
-        assert!(matches!(ChatMessageContainer::set_contents(&e, &u("[a:Some]"), WHITE, 500), Err(ChatError::Blocked(_))));
+        assert!(matches!(ChatMessageContainer::set_contents(&e, &u("[i:-1]"), WHITE, 500), Err(ChatError::Blocked(_))));
+        // An achievement tag is a snippet now (AchievementTagHandler): an unknown name is plain text.
+        assert!(ChatMessageContainer::set_contents(&e, &u("[a:Some]"), WHITE, 500).is_ok());
     }
 
     #[test]

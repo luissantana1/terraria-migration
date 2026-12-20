@@ -357,12 +357,42 @@ internal static class LinkedLocal
 	// The tile hovers of this tick (Main.DoUpdate line 17603 runs LookForTileInteractions after the player update; the host's player update is
 	// the native one, which does not call it): sign hover and bubble, the cursor icons. Main.MouseOversClear's sign part first (the client's
 	// draw clears them in vanilla). Rewriter mode linked-tile-look opens the method's netMode 2 gate for the linked local player.
+	// RemadeChatMonitor.AddNewMessage on the linked host (rewriter mode linked-chat): a ChatMessageContainer without SetContents' wrapping (that
+	// needs the fonts a dedicated server does not have): OriginalText, colour, width limit and 600 ticks. The client wraps it for itself.
+	private static readonly FieldInfo _cmMessages = typeof(Terraria.GameContent.UI.Chat.RemadeChatMonitor).GetField("_messages", BindingFlags.NonPublic | BindingFlags.Instance);
+	private static readonly FieldInfo _cmColor = typeof(Terraria.UI.Chat.ChatMessageContainer).GetField("_color", BindingFlags.NonPublic | BindingFlags.Instance);
+	private static readonly FieldInfo _cmWidth = typeof(Terraria.UI.Chat.ChatMessageContainer).GetField("_widthLimitInPixels", BindingFlags.NonPublic | BindingFlags.Instance);
+	private static readonly FieldInfo _cmTime = typeof(Terraria.UI.Chat.ChatMessageContainer).GetField("_timeLeft", BindingFlags.NonPublic | BindingFlags.Instance);
+	private static readonly FieldInfo _cmPrepared = typeof(Terraria.UI.Chat.ChatMessageContainer).GetField("_prepared", BindingFlags.NonPublic | BindingFlags.Instance);
+	private static readonly FieldInfo _cmParsed = typeof(Terraria.UI.Chat.ChatMessageContainer).GetField("_parsedText", BindingFlags.NonPublic | BindingFlags.Instance);
+	private static readonly FieldInfo _cmLastWidth = typeof(Terraria.GameContent.UI.Chat.RemadeChatMonitor).GetField("_lastChatWidthLimit", BindingFlags.NonPublic | BindingFlags.Instance);
+	internal static bool AddChatLine(Terraria.GameContent.UI.Chat.RemadeChatMonitor monitor, string text, Color color, int widthLimit)
+	{
+		if (!Active || _cmMessages == null) return false;
+		var list = (System.Collections.IList)_cmMessages.GetValue(monitor);
+		var c = new Terraria.UI.Chat.ChatMessageContainer();
+		c.OriginalText = text;
+		// Main.DoUpdate runs monitor.Update on the host: the container is marked prepared with no lines (Refresh would wrap with a font the
+		// server does not have), and the monitor's width-limit memory is current (a change would unprepare a width -1 line).
+		_cmPrepared.SetValue(c, true); _cmParsed.SetValue(c, new System.Collections.Generic.List<Terraria.UI.Chat.TextSnippet[]>());
+		_cmLastWidth.SetValue(monitor, Main.ChatLineWidthLimit);
+		_cmColor.SetValue(c, color); _cmWidth.SetValue(c, widthLimit); _cmTime.SetValue(c, 600);
+		list.Insert(0, c);
+		while (list.Count > 500) list.RemoveAt(list.Count - 1);
+		return true;
+	}
+	private static int _achTick = -2, _achCount;
 	internal static void LookTiles()
 	{
 		if (!Active) return;
 		Player p = Main.player[SyntheticPlayer.Slot];
 		if (p == null || !p.active) return;
 		Main.signHover = -1; Main.signBubble = false;
+		// Capture kit only (TRS_LINKED_ACH_TICK=n, copies): the town-NPC-arrival progression event n ticks after the first key of the script (the vanilla run gets it
+		// from its own random arrival), so the popup and its chat line can be compared.
+		if (_achTick == -2) _achTick = int.TryParse(Environment.GetEnvironmentVariable("TRS_LINKED_ACH_TICK"), out int at) ? at : -1;
+		if (_achTick >= 0 && Environment.GetEnvironmentVariable("TRS_DEBUG_SIGN") == "1") Console.WriteLine("[ach] count " + _achCount + " controls " + WireControls);
+		if (_achTick >= 0 && (_achCount > 0 || WireControls != 0) && ++_achCount == _achTick) global::Terraria.GameContent.Achievements.AchievementsHelper.NotifyProgressionEvent(8);
 		p.LookForTileInteractions();
 	}
 

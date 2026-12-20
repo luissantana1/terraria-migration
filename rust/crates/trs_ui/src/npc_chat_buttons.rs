@@ -462,8 +462,8 @@ mod tests {
     fn a_blocked_label_is_reported_and_drawn_nothing() {
         let a = assets();
         let f = fonts(&mut a.clone());
-        // An achievement tag is blocked (chat.rs, 8b5 and 15b data): the label draws nothing.
-        let choices = vec![choice(1, "[a:0] ach"), choice(2, "Talk")];
+        // An item tag with a negative id is blocked (chat.rs, Item.netDefaults): the label draws nothing.
+        let choices = vec![choice(1, "[i:-1] item"), choice(2, "Talk")];
         let p = panel(2);
         let mut st = ButtonsState::default();
         let out = draw_choice_buttons(&mut begun(), &a, &f, &input(p, &choices), &mut st).unwrap();

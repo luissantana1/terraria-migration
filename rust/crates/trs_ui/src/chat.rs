@@ -373,7 +373,30 @@ fn parse_tag(h: Handler, text: &[u16], base: Rgba, options: &[u16]) -> Result<Sn
             }
             _ => Ok(Snippet::text(text, WHITE)),
         },
-        Handler::Achievement => Err(ChatError::Blocked("[a:..] achievement snippet (8b5 language, 15b data)")),
+        // AchievementTagHandler: the achievement's friendly name in LightBlue (hoverable), or the tag's text as plain text when the
+        // name is not an achievement. The names are the caller's (`set_achievement_names`, from the host's list and the language).
+        Handler::Achievement => {
+            let key = String::from_utf16_lossy(text);
+            let friendly = ACHIEVEMENT_NAMES.lock().ok().and_then(|m| m.get(&key).cloned());
+            match friendly {
+                Some(f) => {
+                    let units: Vec<u16> = f.encode_utf16().collect();
+                    let mut s = Snippet::text(&units, [173, 216, 230, 255]);
+                    s.check_for_hover = true;
+                    Ok(s)
+                }
+                None => Ok(Snippet::text(text, WHITE)),
+            }
+        }
+    }
+}
+
+static ACHIEVEMENT_NAMES: std::sync::Mutex<std::collections::BTreeMap<String, String>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// The achievements' internal names and friendly names (`Achievement.Name` and `FriendlyName.Value`) for the `[a:NAME]` chat tag.
+pub fn set_achievement_names(names: impl IntoIterator<Item = (String, String)>) {
+    if let Ok(mut m) = ACHIEVEMENT_NAMES.lock() {
+        *m = names.into_iter().collect();
     }
 }
 
