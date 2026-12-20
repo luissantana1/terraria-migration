@@ -30,7 +30,8 @@ done < <(grep 'EmbeddedResource Include' "$SRC/Terraria.csproj")
 find "$SRC" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' >> "$RSP"
 echo "$MIG_ROOT/csharp/spike/headless/VanillaCaptureOracleStub.cs" >> "$RSP"   # the 3 oracle hooks pristine/ calls
 echo "$MIG_ROOT/csharp/common/PortDiag/InputRaw.cs" >> "$RSP"
-echo "$MIG_ROOT/csharp/common/PortDiag/CensusArena.cs" >> "$RSP"   # the census arena builder (plan 72 round 8)
+echo "$MIG_ROOT/csharp/common/PortDiag/CensusArena.cs" >> "$RSP"
+echo "$MIG_ROOT/csharp/common/PortDiag/CensusEvents.cs" >> "$RSP"   # the census arena builder (plan 72 round 8)
 echo "$MIG_ROOT/csharp/spike/headless/VanillaCaptureProbe.cs" >> "$RSP"
 # input-raw on the COPY (the rewriter edits the files its rsp names; only $SRC files are rewritten, InputRaw.cs is not a target).
 RW="$MIG_ROOT/reports/rewriter-bin"

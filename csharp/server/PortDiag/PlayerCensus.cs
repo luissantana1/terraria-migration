@@ -130,13 +130,11 @@ internal static class PlayerCensus
 	{
 		p.armor[slot] = new Item();
 		p.armor[slot].SetDefaults(itemType);
-		DumpLine("equip " + slot + " " + itemType);
 	}
 
 	private static void Unequip(Player p, int slot)
 	{
 		p.armor[slot] = new Item();
-		DumpLine("equip " + slot + " 0");
 	}
 
 	// ---- PLAYER_CENSUS_DUMP=<file> (plans/72 round 8, sub-step a): the offline generator of tools/capture/arena.script. The census runs as usual; every
@@ -151,6 +149,14 @@ internal static class PlayerCensus
 	private static string _dumpBuffs = "";
 	private static bool _dumpWasDead, _dumpTimerLogged;
 	private static readonly string[] DumpKeyNames = { "a", "d", "w", "s", "space" };
+	private static readonly string[] DumpPhases = { "walk", "run", "jumps", "slopes-stairs", "platform-drop", "spikes", "high-fall", "grapple", "rope", "double-jump", "wings", "carpet", "dash", "water", "lava-immune", "honey", "shimmer", "death-respawn",
+		"sword", "bow", "magic", "throw", "potion", "place", "pickaxe", "axe", "hammer", "summon", "channel", "whip", "spear", "flail", "bucket", "wrench",
+		"armor-sets", "accessories-1", "accessories-2", "potions", "debuffs", "regen", "lucky-coin", "armor-family1", "npc-contact", "mounts", "cart-hook" };
+	private static readonly int[] _dumpArmor = new int[20];
+	private static readonly int[] _dumpInvType = new int[58], _dumpInvStack = new int[58];
+	private static string _dumpStats = "";
+	private static bool _dumpMouse;
+	private static int _dumpMount = -1;
 
 	private static void DumpLine(string text)
 	{
@@ -176,17 +182,44 @@ internal static class PlayerCensus
 			}
 		}
 		if (_dump == null || _dumpDone) { _dumpOn = false; return; }
-		if (ph.Name == "sword") { _dumpDone = true; _dumpOn = false; _dump.WriteLine((100 + _dumpT + 20) + " end"); _dump.Flush(); _dump.Close(); return; }
-		_dumpOn = ph.Name != "slot-clicks" && ph.Name != "grapple";
+		if (ph.Name == "entry-reach" || ph.Name == "quick-buff") { _dumpDone = true; _dumpOn = false; _dump.WriteLine((100 + _dumpT + 20) + " end"); _dump.Flush(); _dump.Close(); return; }
+		// The phases a capture can replay: the movement, liquid and death phases (sub-step a), the item phases, the equipment and buff phases, the
+		// latched hook, the mounts and the minecart hook (sub-step b). The slot-click battery, the entry calls and the owner-only service phases stay out.
+		_dumpOn = Array.IndexOf(DumpPhases, ph.Name) >= 0;
 		if (!_dumpOn) return;
 		DumpLine("# phase " + ph.Name + " (" + ph.Length + " ticks)");
 		for (int q = 1; q <= 3; q++) _dump.WriteLine((100 + _dumpT + ph.Length * q / 4) + " grab a_" + ph.Name.Replace('-', '_') + "_" + q);
+	}
+
+	private static void DumpAim(Player p)
+	{
+		Vector2 c = p.Center;
+		DumpLine("aim " + (_aimX * 16 + 8 - c.X).ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " " + (_aimY * 16 + 8 - c.Y).ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+	}
+
+	/// The inventory and pools at a phase boundary (after Setup and after Teardown): the gives and clears the phase made, and its stats.
+	private static void DumpSync(Player p)
+	{
+		if (!_dumpOn || _dump == null) return;
+		for (int k = 0; k < 58; k++)
+		{
+			int ty = p.inventory[k].IsAir ? 0 : p.inventory[k].type, st = p.inventory[k].IsAir ? 0 : p.inventory[k].stack;
+			if (ty != _dumpInvType[k] || st != _dumpInvStack[k]) { _dumpInvType[k] = ty; _dumpInvStack[k] = st; DumpLine("give " + k + " " + ty + " " + st); }
+		}
+		string stats = p.statLife + " " + p.statLifeMax + " " + p.statMana + " " + p.statManaMax;
+		if (stats != _dumpStats) { _dumpStats = stats; DumpLine("stats " + stats); }
+		if (_owner) DumpAim(p);
 	}
 
 	private static void DumpTick(Player p)
 	{
 		if (!_dumpOn || _dump == null) return;
 		bool[] now = { p.controlLeft, p.controlRight, p.controlUp, p.controlDown, p.controlJump };
+		if (p.controlUseItem != _dumpMouse) { _dumpMouse = p.controlUseItem; DumpLine("mouse left " + (_dumpMouse ? "down" : "up")); }
+		if (_owner && _dumpT % 5 == 0) DumpAim(p);
+		for (int i = 0; i < 20; i++) { int ty = p.armor[i] == null ? 0 : p.armor[i].type; if (ty != _dumpArmor[i]) { _dumpArmor[i] = ty; DumpLine("equip " + i + " " + ty); } }
+		int mt = p.mount.Active ? p.mount.Type : -1;
+		if (mt != _dumpMount) { _dumpMount = mt; DumpLine("mount " + mt); }
 		for (int i = 0; i < 5; i++)
 			if (now[i] != _dumpKeys[i]) { DumpLine("key " + DumpKeyNames[i] + (now[i] ? " down" : " up")); _dumpKeys[i] = now[i]; }
 		var sb = new System.Text.StringBuilder();
@@ -567,6 +600,7 @@ internal static class PlayerCensus
 			if (_target >= 0 && Main.npc[_target].active) Main.npc[_target].active = false;
 			_target = -1;
 			ClearBuffs(p);
+			DumpLine("clear");
 		});
 
 	private static void Give(Player p, int type, int slot = 0, int stack = 1)
@@ -591,6 +625,7 @@ internal static class PlayerCensus
 		npc.lifeMax = npc.life = 5000;
 		npc.knockBackResist = 0f;
 		_target = n;
+		DumpLine("target " + tileX + " " + floorRow);
 	}
 
 	private static int OwnedProjectiles(Player p)
@@ -692,11 +727,13 @@ internal static class PlayerCensus
 		for (int k = 0; k < Projectile.maxAI; k++) h.ai[k] = 0f;
 		h.ai[0] = 2f;
 		h.FinalizeProjectile();
+		DumpLine("hook " + tileX + " " + tileY + " " + type);
 		return h.whoAmI;
 	}
 
 	private static void KillHook()
 	{
+		DumpLine("killhook");
 		if (_hook >= 0 && _hook < Main.maxProjectiles && Main.projectile[_hook].active && Main.projectile[_hook].aiStyle == 7) Main.projectile[_hook].Kill();
 		_hook = -1;
 	}
@@ -739,12 +776,13 @@ internal static class PlayerCensus
 		if (_phaseIndex >= 0) Observe(_phases[_phaseIndex], p);
 		if (_phaseIndex < 0 || t - _phaseStart >= _phases[_phaseIndex].Length)
 		{
-			if (_phaseIndex >= 0) _phases[_phaseIndex].Teardown?.Invoke(p);
+			if (_phaseIndex >= 0) { _phases[_phaseIndex].Teardown?.Invoke(p); DumpSync(p); }
 			_phaseIndex++;
 			_phaseStart = t;
 			if (_phaseIndex >= _phases.Count) { Release(p); return; }
 			DumpPhaseStart(_phases[_phaseIndex]);
 			_phases[_phaseIndex].Setup(p);
+			DumpSync(p);
 		}
 		Release(p);
 		// Owner-scope phase: the scope covers the controls and the whole tick after them (the controls call the entries too).

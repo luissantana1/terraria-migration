@@ -402,7 +402,7 @@ internal static class LinkedLocal
 				{
 					string[] w = raw.Split('#')[0].Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
 					if (w.Length < 2 || !int.TryParse(w[0], out int t)) continue;
-					if (w[1] == "arena" || w[1] == "tele" || w[1] == "equip" || w[1] == "buffs" || w[1] == "kill" || w[1] == "respawntimer") _events.Add((t, w.Skip(1).ToArray()));
+					if (CensusEvents.IsEvent(w[1])) _events.Add((t, w.Skip(1).ToArray()));
 				}
 			_events.Sort((a, b) => a.Tick.CompareTo(b.Tick));
 		}
@@ -412,26 +412,11 @@ internal static class LinkedLocal
 		_evCount++;
 		int scriptTick = _evCount + 29 - 1;
 		Player p = Main.player[SyntheticPlayer.Slot];
-		var ci = System.Globalization.CultureInfo.InvariantCulture;
 		while (_evNext < _events.Count && _events[_evNext].Tick <= scriptTick)
 		{
 			string[] a = _events[_evNext++].Words;
 			Console.WriteLine("[HOST] event @" + scriptTick + " " + string.Join(" ", a) + " (life " + p.statLife + " dead " + p.dead + " pos " + p.position + ")");
-			switch (a[0])
-			{
-				case "tele":
-					p.position = new Vector2(float.Parse(a[1], ci), float.Parse(a[2], ci));
-					p.velocity = Vector2.Zero; p.fallStart = (int)(p.position.Y / 16f); p.fallStart2 = p.fallStart;
-					p.statLife = p.statLifeMax2 > 0 ? p.statLifeMax2 : p.statLifeMax; p.immune = false; p.immuneTime = 0;
-					break;
-				case "equip": { int slot = int.Parse(a[1]), ty = int.Parse(a[2]); p.armor[slot] = new Item(); if (ty > 0) p.armor[slot].SetDefaults(ty); break; }
-				case "buffs":
-					for (int i = 0; i < p.buffType.Length; i++) p.DelBuff(0);
-					if (a.Length > 1) foreach (string b in a[1].Split(',')) { string[] bt = b.Split(':'); p.AddBuff(int.Parse(bt[0]), int.Parse(bt[1])); }
-					break;
-				case "kill": p.KillMe(global::Terraria.DataStructures.PlayerDeathReason.ByCustomReason("PLAYER_CENSUS"), 9999.0, 0); break;
-				case "respawntimer": p.respawnTimer = int.Parse(a[1]); break;
-			}
+			if (a[0] != "arena") CensusEvents.Run(p, a);
 		}
 	}
 
