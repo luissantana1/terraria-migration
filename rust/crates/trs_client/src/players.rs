@@ -163,13 +163,13 @@ impl PlayerLayer {
                 None => self.body_none += 1,
             }
         }
-        self.draw_rows(&snap.world, &rows, cam, out, dust, light, hair);
+        self.draw_rows(&snap.world, &rows, cam, out, dust, light, hair, true);
     }
 
     /// The body of each row (a player's entity row and side-table row), in order. `draw_body` gives the snapshot's players;
     /// `draw_preview` gives one dummy row (the hair and dresser windows' figures).
     #[allow(clippy::too_many_arguments)]
-    fn draw_rows(&mut self, world: &WorldSnap, rows: &[(EntitySnap, PlayerSnap)], cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld) {
+    fn draw_rows(&mut self, world: &WorldSnap, rows: &[(EntitySnap, PlayerSnap)], cam: [f32; 2], out: &mut Vec<Sprite>, mut dust: Option<&mut dyn BodyDust>, light: Option<&trs_world::light::LightView>, hair: &HairWorld, lit: bool) {
         let dyes = self.dyes;
         let images = &self.dye_images;
         let sheets = &self.body_sheets;
@@ -191,7 +191,7 @@ impl PlayerLayer {
             // Stand-in (plan 69, 7e6-c3): Main.liquidAlpha settled to the water style 0 (the fishron's liquid colour only).
             let mut liquid_alpha = [0f32; 15];
             liquid_alpha[0] = 1f32;
-            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: world.global_time_wrapped_hourly, wind: world.wind_speed, liquid_alpha, time_for_visual_effects: world.time_for_visual_effects, mouse_text_color: i32::from(world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)), light: light_ref };
+            let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: world.global_time_wrapped_hourly, wind: world.wind_speed, liquid_alpha, time_for_visual_effects: world.time_for_visual_effects, mouse_text_color: i32::from(world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)), light: light_ref, lit_colours: lit };
             // Plan 69, 7g3 h (`TRS_DYES=1`): the legacy hair dyes the client wires replace the snapshot's `hair_color` (the
             // input of `body_quads`' hair colour). Other hair dyes and the flag off keep the snapshot's value.
             let p = match (dyes, hair_dye_colour(&e, &p, world, hair, light_ref)) {
@@ -233,7 +233,7 @@ impl PlayerLayer {
         let mut out = Vec::new();
         // The dummy's own position is the camera: its quads land at the origin.
         let cam = [row.0.x, row.0.y];
-        self.draw_rows(world, &[row], cam, &mut out, None, light, hair);
+        self.draw_rows(world, &[row], cam, &mut out, None, light, hair, false);
         out.iter()
             .filter_map(|s| {
                 let tex_size = size_of(s.texture)?;

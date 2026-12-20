@@ -64,6 +64,9 @@ pub struct BodyEnv<'a> {
     /// sample of 38_EyebrellaCloud, the mount-54 eyelid and 21_Head babyBird (plan 69, 7e8-s4). `None`: those layers are
     /// not drawn and record why.
     pub light: Option<&'a dyn Fn(i32, i32) -> [f32; 3]>,
+    /// The colours of `BoringSetup` take the light at the player's tiles (`Lighting.GetColorClamped`, PlayerDrawSet.cs 442-455): the
+    /// live world draw. Off (the probe checks, the windows' figures): the samples are white, as the record has them.
+    pub lit_colours: bool,
 }
 
 /// `drawinfo.drawPlayer.GetImmuneAlpha(LiquidRenderer.GetShimmerGlitterColor(top: true, i / 16, 0), shadow)`, then times

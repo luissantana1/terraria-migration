@@ -88,6 +88,28 @@ fn body_set(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<BodyDra
         hide_entire_player: front.hide_entire_player,
         hide_except_helmets: front.hide_except_helmets,
     };
+    // Plan 72, visual follow-up item 14: the live draw lights the colours by the tile light at the player's tiles
+    // (`Lighting.GetColorClamped`, PlayerDrawSet.cs 442-455); `GetColor` of a tile outside the lit area is black, as vanilla's.
+    let mut ci = ci;
+    if let (true, Some(sample)) = (env.lit_colours, env.light) {
+        let t = crate::player_colour::sample_tiles(front.position, i32::from(e.width), i32::from(e.height));
+        ci.light_eye = sample(t.x, t.eye_y);
+        ci.light_body = sample(t.x, t.body_y);
+        ci.light_legs = sample(t.x, t.legs_y);
+        ci.light_armor_head = sample(t.x, t.armor_head_y);
+        ci.light_armor_body = sample(t.x, t.armor_body_y);
+        ci.light_armor_legs = sample(t.x, t.armor_legs_y);
+        // `GetHairColor()` lights the dye's colour by `Lighting.GetColor` at the head tile (Player.cs 56679-56683), unless the delegate
+        // set `lighting` off (2863, which averages the tile light into the colour itself and is lit by the caller's wired path).
+        let item2863 = crate::dye_table::hair_dye(u16::try_from(p.hair_dye).unwrap_or(0)).is_some_and(|d| d.item == 2863);
+        if !item2863 {
+            let ht = crate::player_colour::sample_tiles(p.position, i32::from(e.width), i32::from(e.height));
+            let lc = crate::player_colour::lighting_get_color(sample(ht.x, ht.eye_y));
+            let h = rgba(p.hair_color);
+            let v = |a: u8, b: u8| ((f32::from(a) / 255f32) * (f32::from(b) / 255f32) * 255f32) as u8;
+            ci.hair_color_in = packed(Rgba { r: v(h.r, lc.r), g: v(h.g, lc.g), b: v(h.b, lc.b), a: v(h.a, lc.a) });
+        }
+    }
     let colours = colours(&ci, &args).map_err(|_| "colours unported")?;
     let mut under = rgba(p.under_shirt_color);
     under.a = 180;

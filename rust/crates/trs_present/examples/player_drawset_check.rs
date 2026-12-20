@@ -1138,7 +1138,7 @@ fn body_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, rec: &R
     let time_for_visual_effects = f64::from_bits(draw.get("timeForVisualEffectsBits").expect("timeForVisualEffectsBits").parse::<i64>().expect("tfve bits") as u64);
     let lf = light_fn_of(dust.light.get(label));
     let mut sink = ShampooDustSink::new();
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input), dust: Some(&mut sink as &mut dyn BodyDust), light: lf.as_deref() };
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input), dust: Some(&mut sink as &mut dyn BodyDust), light: lf.as_deref(), lit_colours: false };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     let mut layers = Vec::new();
     let mut detail = String::new();
@@ -1585,7 +1585,7 @@ fn head_only_check(label: &str, input: &Kv, pin: &PlayerDrawInput, draw: &Kv, re
     // Main.timeForVisualEffects of the probe (the double bits of the body line), the glitter's clock.
     let time_for_visual_effects = f64::from_bits(draw.get("timeForVisualEffectsBits").expect("timeForVisualEffectsBits").parse::<i64>().expect("tfve bits") as u64);
     let lf = light_fn_of(light);
-    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input), dust: None, light: lf.as_deref() };
+    let mut env = BodyEnv { screen: PROBE_SCREEN, size: &size, rand: &mut rng, global_time, wind: f32::from_bits(int(draw, "windBits") as u32), liquid_alpha: liquid_alpha_of(input), time_for_visual_effects, mouse_text_color: mouse_text_via_snapshot(input), dust: None, light: lf.as_deref(), lit_colours: false };
     let mut b = BodyDraw::from_setup(pin, &front, &colours, &raw);
     if let Some(hp) = head.head_pos {
         b.head_position = hp;

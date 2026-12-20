@@ -271,6 +271,7 @@ impl MapHeadRenderer {
             mouse_text_color: i32::from(world.mouse_text_color),
             dust: None,
             light: None,
+            lit_colours: false,
         };
         let half = (HEAD_TARGET / 2) as f32;
         let quads = match head_quads(e, &p, &mut env, half, half, hair_unlit) {
