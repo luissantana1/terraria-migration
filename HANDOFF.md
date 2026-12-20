@@ -1,110 +1,119 @@
-# Handoff: project state when development paused (2026-12-20)
+# Handoff: project state (2026-12-20, end of session)
 
-The user paused development on 2026-12-20 "until notice". Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md` and
-`PLATFORM_ARCHITECTURE.md` §11. **Start nothing until the user says so.** When they do, ask which item below they want.
+Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
+(`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way and waits on
+**one open decision from the user (10b-7, below)**. Ask the user before starting anything else.
 
 ## Where the project stands
 
 - **Goal:** Terraria ported to native Rust/Vulkan, the same input giving the same gameplay and look as vanilla
-  (`VALIDATION_RULES.md`). 1.0 needs every step through 15b ("No C# left"). The order of work is
-  `PLATFORM_ARCHITECTURE.md` §11.
-- **Steps done:** 0b, 1-9 and 10a.
-- **Step 10a (plan 72):** the C# client and FNA are retired. The native client (`rust/crates/trs_client`) plays
-  against the headless C# host over loopback.
-  - **Snapshot:** v60.
-  - **Command kinds:** up to 27.
-  - **Typed link frames:** down 0x81-0x94, up 0x90-0x92. The next free are down 0x95 and up 0x93.
-- **10a visual follow-up, rounds 1-9 (2026-12-20):** every bug the user found while playing was fixed and compared
-  with vanilla using scripted captures. That covers the splash, sky, minimap, background flicker, hits, lighting, the
-  held item, death, liquids, the minecart, the interact icon, cracks, wires, the NPC hover name, the splash on resize
-  and frame pacing. The full list of rounds and commits is in plan 72, from "10a visual follow-up status" to
-  "10a visual follow-up, round 9".
-- **Head:** the round 10 commit (after `2f65e37`, round 9, and the pause's documentation commits), all on `master`. It is **not pushed**:
-  origin is at `759a006`, about 1,510 commits behind. Push only when the user asks.
-- **Next step:** 10b, gameplay fully native (plan 72 has about 59 parts, roughly 129k estimated Rust lines). **It
-  waits for the user's go.** After 10b comes 11-15b (threading, scheduler, netcode, mod loader, world generation,
-  then the last C#).
+  (`VALIDATION_RULES.md`). 1.0 needs every step through 15b ("No C# left"). Order of work: `PLATFORM_ARCHITECTURE.md` §11.
+- **Done:** steps 0b, 1-9, 10a (the native Rust client plays against the headless C# host over loopback; FNA and the C#
+  client are gone), the 10a visual rounds 1-10, and 10b-0, 10b-3, 10b-4 (below).
+- **Snapshot** v60, **command kinds** up to 27, **typed link frames** down 0x81-0x94 and up 0x90-0x92 (next free: down 0x95,
+  up 0x93). None changed in 10b so far.
+- **Head:** `master`, local only. **Not pushed**: origin is at `759a006`, about 1,540 commits behind. Push only when the user
+  asks.
 
-## How to see it and check it
+## Step 10b so far (plan 72 has every detail and commit)
 
-- **Play it (the user):** `tools/run-native-preview.sh`. It copies the sandbox into the `preview` slot, with port
-  27199 and `TRS_INPUT=1`. The user's checklist is `tools/PLAYTEST_10.md`. Don't change the script without asking.
-- **Agents check visuals themselves first**, with the scripted port and vanilla captures (the user's rule,
-  2026-12-20):
-  - Build first: `cargo build --release -p trs_client` (the capture script doesn't build), plus
-    `tools/build-server.sh` after a C# change.
-  - Port side: `tools/capture-port.sh <scene>`.
-  - Vanilla side: `tools/build-vanilla-capture.sh` once, then `tools/capture-vanilla.sh <scene>`. `CAP_WINDOW=1`
-    shows the vanilla window.
-  - Compare: `tools/compare-captures.sh <scene> <date>`, which writes side-by-sides and diffs under
-    `scratch-repro/visual/compare/`.
-  - Scenes: surface, forest, cave, death, census and arena. The arena runs the PLAYER_CENSUS arena (45 phases, about
-    15 minutes per side). Trim it with `tools/trim-arena-script.py` and `SCRIPT_OVERRIDE=<absolute path>`.
-  - Judge each pair yourself at 2-3x crops (`scratch-repro/visual/pngcrop.py`). Don't trust the whole-frame diff
-    numbers. Random things are not differences: clouds, lightning, NPCs, launch velocities, tombstone style.
-- **The pitfalls that cost time** are listed in `CLAUDE.md` under "Visual captures". The worst were a stale client
-  binary, the vanilla probe counting draw frames instead of updates, a capture directory overwritten before judging,
-  and dedicated-server branches (`Main.dedServ`) skipping code the local player needs.
+| Sub-step | State | What it did |
+|---|---|---|
+| 10b-0a/0b/0c | DONE | The native sim modules (player, NPC, projectile, items, loot, drops, shops, native tile grid) run in the linked host **by default** (`tools/capture-port.sh` and `tools/run-native-preview.sh`; `NATIVE_SIM=0` gives vanilla's managed code). With them on, the player moves exactly as in vanilla on every tick of the 45 arena phases. Fixed on the way: script events one tick late (wings, mounts, falls), the respawn camera call on the headless host, the item reservation, hotbar hover, raw tooltip keys, net-id NPC textures. |
+| 10b-1 | DONE earlier | The census of what still reaches C#. |
+| 10b-3a | DONE | Rewriter mode `tile-grid-native-write`: while the grid is live (`RUST_LIVE`), a bound `Tile` setter writes only its own field into the native record. The native grid is the only tile store. |
+| 10b-3b | FOLDED into 10b-9 (user) | Chest contents were already native, the live liquid pass already runs on the native grid; the liquid lists, `AddWater`/`DelWater` and the merge checks move with their callers in 10b-9. |
+| 10b-4a | DONE | `Main.UpdateTime`, `UpdateTime_StartDay`, `UpdateTime_StartNight` run in Rust (`rust/crates/terraria_rs/src/sim/world_time.rs`): the first native tick phase. C# side `csharp/common/PortDiag/WorldTimeBridge.cs`, rewriter mode `world-time-native`. The questions about players and NPCs stay calls into C# until 10b-8/10b-10 (part 3 folded). |
+| 10b-4b | DONE | `UpdateTime_SpawnTownNPCs` in Rust (same module). |
+| **10b-7** | **OPEN: waits for the user** | See below. |
+| 10b-6, 8, 9, 10, 11, 12, 13, 5, gate | not started | In that order (plan 72 "10b plan refresh", "Refreshed order and size"). |
 
-## Open items (nothing in progress)
+### The world-phase framework (built in 10b-4, reused by later phases)
 
-**For the user to check by playing:**
-1. **Splash on resize:** the agents couldn't reproduce the splash not filling a maximised or full-screen window on
-   this Wayland machine. They made a defensive fix: the layout now follows the swapchain's real size every frame.
-2. **Smooth movement:** the client is now paced by vsync alone, and 90% of frames take 16-17 ms. The start-up line
-   `[client] pace:` should say Vsync. On a display faster than 60 Hz it says Limiter, which can still stutter.
-3. **Audio:** the listening check (`TRS_AUDIO=1`, `--features audio`) hasn't been done.
-4. **Input:** `tools/PLAYTEST_9.md` parts B and C. They decide whether `TRS_INPUT=1` becomes the default.
+`world_time.rs` takes the world values in one `#[repr(C)]` record (`WorldTimeRecord`, 408 bytes, layout-checked by
+`trs_world_time_layout`). Everything that belongs to another system is one **host operation**: Rust calls a single C#
+function (`WorldTimeBridge.Op`) with an op code and two ints. The host copies the record into its world before the operation
+and back after it, so a callee that changes a world value is seen at once. `Main.rand` is drawn through the host
+(`RAND_NEXT`), which keeps vanilla's single random stream exact (plan 72 Q13). Consecutive managed calls with nothing
+native between them are grouped into one operation, in vanilla's order. A C# exception in an operation is rethrown after
+the native call returns.
 
-**Round 10 (2026-12-20, after the pause, on the user's request):** the round 9 differences were fixed and checked against
-vanilla captures (plan 72, "10a visual follow-up, round 10"): the rope behind tracks and platforms, the black fade-in after a
-respawn, the lava splash flames, dust no longer drawn over liquids, the sword's grass dust, and the underground backgrounds (they were
-covered by a black stand-in and drawn 200 px off). The rope's end knot and the last heart's pulse are random or time-driven, not bugs.
-New capture scenes cover door and chest hover, placed wires and a torch-lit cave (`tools/capture/hover.script`, `dark.script`).
+### The open decision: 10b-7
 
-**10b-0a and 10b-0b (2026-12-20):** with the native sim modules on (`NATIVE_SIM=1` in `tools/capture-port.sh`) the player moves
-exactly as in vanilla on every tick of the 45 arena phases; the wings, mount and fall differences were the script events landing a
-tick late (fixed); no native fallbacks remain in the capture scenes. 10b-0c (same day): native is the default in `tools/run-native-preview.sh` and `tools/capture-port.sh` (`NATIVE_SIM=0` for vanilla's managed code); the next play session is the first on the native sim. Next is 10b-3a.
+10b-7 was "pressure plates, `CoinLossRevengeSystem`, `tileSolid`, counter, debug". Reading the code showed:
+- **Pressure plates** (`PressurePlateHelper`): the phase body only acts on the first tick after a world load. Its
+  "pressed" table is written by player movement (`UpdatePlayerPosition`, from `Player.Update`), world load and save, and
+  wiring.
+- **Revenge system** (`CoinLossRevengeSystem`, 532 lines): its marker list is written when an NPC dies (`CacheEnemy`), read
+  by NPC spawning (`CheckRespawns`) and the map, and synced over the network.
+- **The rest** (`_gameUpdateCount++`, `tileSolid[379]` toggles, `WorldUpdateStepper`/`DebugVisualizer` lines): one-line
+  writes to C# variables. A Rust version would still write the same C# variables, so it gains nothing until the host goes.
 
-**Known remaining visual differences** (plan 72, round 10, "Still open"):
-- the interact icon's wand ammo, biome-torch hold style and the selected row's item colour;
-- wire details: `Main.noTrapsWorld`, the temple-window walls in dual-dungeon worlds, the detection rectangle of tile
-  423;
-- the surface scene's first frames are a darker grey than vanilla's (older than round 10; not investigated);
-- the black fade does not cover popups, and there is none on the first spawn into the world.
+The recommendation put to the user: **fold** 10b-7 (pressure plates with 10b-8/10b-9, the revenge system with 10b-10, the
+one-line phases when the tick driver leaves C# in 15b) and go on to 10b-6. The alternative is to port both lists now and
+bridge every C# caller, then re-wire them again later. **The user asked to clarify before answering; the decision is
+theirs.** Do not start 10b-7 or 10b-6 before it.
 
-**Owed from earlier steps:**
-- the vanilla draw compares for the step 8 scenes;
-- the `.map` and native-light checks;
-- batteries and live senders for command kinds 11-22;
-- plan 71's parity checklist (step 9);
-- the smart cursor's move from the C# service to the Rust lookup (paused, plan 70 "8c1 part 14").
+## Rules for 10b (the user's decisions, 2026-12-20)
 
-## Rules a new agent must keep (summary of CLAUDE.md and the user's decisions)
+- **No build agents:** the main session does the work. Ask before reintroducing agents or using Opus for them.
+- **Gate per sub-step:** build (Rust and the server and host C#, 0 errors), the unit tests, and a **smoke test** only (a
+  short linked capture: the host starts, the native path runs, no failures, frames written). The identity runs, the
+  capture pairs against vanilla and the full gate set run **once, at the end of 10b**.
+- **Stop after each sub-step** and report. When a sub-step's data is owned by another family, ask whether to fold it (as
+  10b-3b and 10b-4a part 3 were).
+- **Scope:** port vanilla statement for statement, keep the order of `Main.rand` draws, change `server/` and `host/` only
+  through `tools/rewriter` (each new mode idempotent, applied to both trees).
 
-- **Never write the user's data:** not the real saves or config (`~/.local/share/Terraria`), and not the sandbox
-  originals (`~/.cache/ref-sandbox-1`). Work on copies. The write guard enforces this; the host exits with code 97.
-- **`server/` and `host/`:** never hand-edit them. Change them only through `tools/rewriter`.
-- **Commits:** commit locally with explicit paths. Never push unless asked.
-- **Processes and scripts:**
-  - Stop processes by PID, never with `pkill -f`.
-  - Never edit a running `tools/*.sh` in place: write a new file and move it over.
-- **Shell:** the Bash tool runs zsh, which doesn't word-split. Write environment variables out on every command.
-- **Ask the user first** before:
-  - every snapshot bump;
-  - every new client-kept value, input bit or command kind;
-  - using Opus for subagents (build agents use Sonnet).
-- **Gates:**
-  - A sub-step only has to compile: `cargo build`, and the server and host C# builds with 0 errors.
-  - The full gate set runs for major changes.
-  - Identity runs: 3 runs, which must give md5 `8e8957b8`.
-  - Sound table check: `gen-sound-effects.py --check`, 746 sites.
-- **Pace:** split big steps into sub-steps and stop after each one. The project is a hobby on a budget, so work
-  cheaply and report usage only when asked.
-- **Validation:** the visual and play checks end with the user, but agents compare against vanilla first.
+## What the 10b gate must cover (collected so far)
+
+- Identity runs, default (`scratch-repro/verify.sh <batch> 3 1 3`, md5 `8e8957b8` x3) and with `RUST_LIVE=1 TILE_GRID_SHADOW=1`
+  (same hash; it held after 10b-3a and 10b-4a part 1).
+- Day/night capture pair without the pinned client clock (the captures set `TRS_TIME=12:00` and `TRS_LINKED_NOON`).
+- Town NPC move-in compare against vanilla.
+- The full arena, census, surface, forest, cave, death, dark and hover scenes, port against vanilla.
+
+## How to work here
+
+- **Build:** `cargo build --release -p trs_client -p terraria_rs` (the capture script does not build), `tools/build-server.sh`,
+  `tools/build-host.sh`. Rewriter: `tools/rewriter/build.sh`, then
+  `dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode <mode> [--apply]` and the same with
+  `build-host/refs.rsp` (export `DOTNET_ROOT=$HOME/.dotnet` and put it on `PATH` first).
+- **Smoke test:** `SCRIPT_OVERRIDE=<absolute path> tools/capture-port.sh arena <out dir>`, then check `client.log` for
+  `[WORLD-TIME]`, `native ... failed`, `Exception`, and count the frames. Scripts used in 10b live in
+  `scratch-repro/visual/*.script` (gitignored); the capture-only script events are in `csharp/common/PortDiag/CensusEvents.cs`
+  (`time T DAY [CHECK]` sets the clock and the town spawn counter).
+- **Play it (the user):** `tools/run-native-preview.sh` (native sim by default now; the next play session is the first on it).
+  Checklist `tools/PLAYTEST_10.md`.
+- **Pitfalls met this session:** zsh stops a command when a glob matches nothing (`rm -f dir/*` on an empty folder);
+  `grep` with an empty file name waits on standard input forever (guard log-name lookups); `#[derive(Default)]` stops at
+  arrays of 32; never rebuild binaries while a capture runs; the capture pins the client clock to noon.
+
+## Open items for the user (unchanged by 10b)
+
+- **To check by playing:** the splash on resize, smooth movement (`[client] pace:` should say Vsync), audio
+  (`TRS_AUDIO=1`, `--features audio`), `tools/PLAYTEST_9.md` parts B and C (they decide whether `TRS_INPUT=1` becomes the
+  default).
+- **Known visual differences** (plan 72, round 10, "Still open"): the interact icon's wand ammo, biome-torch hold style and
+  item colour; three wire details; the surface scene's first frames darker than vanilla's; the black fade does not cover
+  popups and is missing on the first spawn into the world; the hotbar hover text sits about 5 px off.
+- **Owed from earlier steps:** the vanilla draw compares for the step 8 scenes; the `.map` and native-light checks;
+  batteries and live senders for command kinds 11-22; plan 71's parity checklist; the smart cursor's move to the Rust
+  lookup (paused, plan 70 "8c1 part 14").
+
+## Rules a new agent must keep (summary)
+
+- Never write the user's data (`~/.local/share/Terraria`) or the sandbox originals (`~/.cache/ref-sandbox-1`); work on copies
+  (the write guard makes the host exit with code 97).
+- Never hand-edit `server/` or `host/`; only `tools/rewriter`.
+- Commit locally with explicit paths; never push unless asked.
+- Stop processes by PID, never `pkill -f`. Never edit a running `tools/*.sh` in place (new file, then move it over).
+- The Bash tool runs zsh: write environment variables out on every command.
+- Ask the user before every snapshot bump, new client-kept value, input bit or command kind.
+- The project is a hobby on a budget: work cheaply, report usage only when asked.
 
 ## Disk and leftovers
 
-- **Disk use:** `scratch-repro/` is about 13 GB of capture and run output, gitignored, and safe to prune with the
-  user's OK. `runtime-slots/` is 1.1 GB and `rust/target/` 17 GB.
-- **Processes and tree:** no game processes are left running, and the tree is clean.
+- `scratch-repro/` holds the capture and run output (gitignored, over 13 GB; prune only with the user's OK);
+  `runtime-slots/` about 1.1 GB; `rust/target/` about 17 GB.
+- No game or server processes are left running; the tree is clean after the last commit.

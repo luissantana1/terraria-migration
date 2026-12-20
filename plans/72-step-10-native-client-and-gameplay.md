@@ -4978,3 +4978,20 @@ today host operation 51).
 
 10b-4 is closed (4a and 4b). Next by the order of section 5b: 10b-7 (pressure plates, `CoinLossRevengeSystem`, `tileSolid`,
 counter, debug).
+
+## 10b-7 scoping (2026-12-20, no code): OPEN, waits for the user
+
+Read before porting:
+- `UpdatePressurePlates` -> `PressurePlateHelper.Update` (GameContent/PressurePlateHelper.cs 19-31): acts only on the first tick
+  after a world load (`NeedsFirstUpdate`), poking the pressed plates. The pressed table (`PressurePlatesPressed`) is written by
+  `UpdatePlayerPosition` (from `Player.Update`), `ResetPlayer` (Player.cs 298), world load and save (IO/WorldFile.cs 3395-3415)
+  and the wiring (`PokeLocation`, `MoveInto`, `MoveAwayFrom`).
+- `NPC.RevengeManager.Update` (GameContent/CoinLossRevengeSystem.cs, 532 lines): the marker list is written by `CacheEnemy`
+  (NPC.cs 78957, an NPC death), read by `CheckRespawns` (NPC.cs 81161, the spawn pass) and the map draws (Main.cs 56798-57106),
+  reset by world load (WorldGen.cs 6941), and synced over the network (NetMessage.cs 2861, MessageBuffer.cs 4069-4077).
+- `_gameUpdateCount++`, `WorldUpdateStepper.DrawnThisUpdate = false`, `DebugVisualizer.PreWorldUpdate()`, `tileSolid[379] =
+  false/true`: one-line writes to managed variables.
+
+Recommendation given to the user: fold 10b-7 (pressure plates with 10b-8/10b-9, the revenge system with 10b-10, the one-line
+phases when the tick driver leaves the host in 15b) and go on to 10b-6; the alternative is to move both lists now and bridge every
+managed caller, then re-wire them when their families move. The user asked to clarify before answering. Nothing is built.
