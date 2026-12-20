@@ -287,8 +287,6 @@ The following tracked launchers currently name `/home/luis/.cache/ref-sandbox-1`
 ```text
 tools/run-oracle-server.sh
 tools/run-oracle.sh
-tools/run-liquid-demo.sh
-tools/run-collision-demo.sh
 ```
 
 If the destination user is also `luis`, restoring the sandbox under `~/.cache` is sufficient. For

@@ -13,7 +13,7 @@ says what is missing).
   (that is step 10a). So every page, rebinding screen, radial and lock-on row in part C is `[-]` today; part B is the
   part you can run now.
 - The keyboard handler of the old client stays the default path. `TRS_INPUT=1` is the only switch.
-- Vanilla reference for a side-by-side look: `tools/run-playtest.sh` (managed vanilla UI; runs on a copy of
+- Vanilla reference for a side-by-side look: your own vanilla install (the your own vanilla install (retired in 10a.14: the managed client is gone; compare against your own vanilla install) managed client was retired in 10a.14; runs on a copy of
   `~/.cache/ref-sandbox-1`; never `PLAYTEST_SAVES=real`).
 
 ## Saves rule

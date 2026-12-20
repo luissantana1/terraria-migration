@@ -10,9 +10,7 @@ Mark each box `[x]` pass, `[F]` fail (write the note beside it), `[-]` not possi
   (`TRS_AUDIO=1`): the TITLE SCREEN's music at 60 ticks a second, nothing else (plan 70, `## 8h9 status`).
 - So every screen row in part C is `[-]` today. The tooling that is missing is named in each row. Do not try to
   work around it with the managed client: that client draws vanilla's own UI, not the port's.
-- Vanilla reference for a side-by-side look: `tools/run-playtest.sh` (managed vanilla UI, native sim paths). It
-  rebuilds and copies `build-host/Terraria.exe` into `runtime/`, runs on a copy of `~/.cache/ref-sandbox-1`. Never set
-  `PLAYTEST_SAVES=real`. It refuses to start when a Terraria process runs.
+- Vanilla reference for a side-by-side look: your own vanilla install (the your own vanilla install (retired in 10a.14: the managed client is gone; compare against your own vanilla install) managed client was retired in 10a.14).
 
 ## Saves rule
 
@@ -81,7 +79,7 @@ snapshot and the input layer, out events turned into commands). Step 9 (input) a
 | C17 | Boss bars, popups, tips, UI dust | each boss bar, popup text, game tips | [ ] | [ ] |
 
 For each row also tick: [ ] text readable and in the right font, [ ] no flicker, [ ] same look as the vanilla reference
-run (`tools/run-playtest.sh`), [ ] hover and click feedback sounds (needs the sound feed).
+run (your own vanilla install (retired in 10a.14: the managed client is gone; compare against your own vanilla install)), [ ] hover and click feedback sounds (needs the sound feed).
 
 ## D. Audio in game (all `[-]` until the effect queue and scene feeds exist, step 10)
 

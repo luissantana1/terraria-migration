@@ -1066,3 +1066,9 @@ dotnet reports/rewriter-bin/rewriter.exe --rsp build-server/refs.rsp --mode save
 dotnet reports/rewriter-bin/rewriter.exe --rsp build-host/refs.rsp --mode save-guard --apply
 ```
 
+
+## Retired client drivers (plan 72, 10a.14)
+
+`tools/run-liquid-demo.sh`, `run-collision-demo.sh`, `run-projectile-demo.sh`, `run-*-playtest-auto.sh`, `run-playtest.sh` and the client-arm
+classes `LiquidDemo`, `CollisionDemo`, `ProjectileDemo`, `NpcPlaytest`, `PlayerPlaytest`, `ProjectilePlaytest` are removed (git history keeps them).
+Sections above that describe them are history. The headless host and the oracle server runner replace the windowed passes.

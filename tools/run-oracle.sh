@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Record one oracle run and stop. This is the only sanctioned way to run either build.
 #
-#   tools/run-oracle.sh host|pristine <world-name> <out.txt> [ticks]
+#   tools/run-oracle.sh pristine <world-name> <out.txt> [ticks]
+#
+# Plan 72, 10a.14: the `host` arm (the windowed C# client, instrumented) is RETIRED: the native client replaces it
+# (tools/run-native-preview.sh) and the headless host is the oracle (tools/run-oracle-server.sh). The `pristine` arm is the vanilla
+# reference and stays.
 #
 # It stages the chosen build into runtime/, runs it under the game's bundled Mono with the oracle
 # recording, and waits for it to exit on its own (ORACLE_TICKS makes it do so -- vanilla never
@@ -24,11 +28,11 @@ OUT="${3:-}"
 TICKS="${4:-600}"
 
 case "$ARM" in
-  host)     EXE="$MIG_ROOT/build-host/Terraria.exe" ;;
+  host)     echo "the host arm (the windowed C# client) is retired (plan 72, 10a.14): use tools/run-native-preview.sh (native client) or tools/run-oracle-server.sh (headless host)" >&2; exit 2 ;;
   pristine) EXE="$MIG_ROOT/build-pristine/Terraria.exe" ;;
-  *) echo "usage: $0 host|pristine <world-name> <out.txt> [ticks]" >&2; exit 2 ;;
+  *) echo "usage: $0 pristine <world-name> <out.txt> [ticks]" >&2; exit 2 ;;
 esac
-[ -n "$WORLD" ] && [ -n "$OUT" ] || { echo "usage: $0 host|pristine <world-name|path.wld> <out.txt> [ticks]" >&2; exit 2; }
+[ -n "$WORLD" ] && [ -n "$OUT" ] || { echo "usage: $0 pristine <world-name|path.wld> <out.txt> [ticks]" >&2; exit 2; }
 
 # REF_WORLD is handed straight to WorldFile.GetAllMetadata(), which takes a PATH, not a name
 # (host/Terraria/Main.cs:63370 -> :64002). Accept a bare name for convenience and resolve it
