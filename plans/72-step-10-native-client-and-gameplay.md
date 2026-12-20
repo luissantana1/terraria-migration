@@ -4879,3 +4879,34 @@ through the bridge), `DelWater`, the finish-cycle loop and the network flush; (3
 **10b-3b answered by the user 2026-12-20: folded into 10b-9.** The liquid lists, `AddWater`/`DelWater`, the finish-cycle loop and
 `LiquidCheck` move with their callers in 10b-9 (row 10b-9g already lists `AddWater`), so nothing is bridged twice. **10b-3 is
 closed** (10b-3a done; 10b-3b's other parts were already native). Next: 10b-4a (`UpdateTime`, `StartDay`, `StartNight`).
+
+## 10b-4a design (2026-12-20, before code)
+
+**What vanilla does.** `Main.UpdateTime` (66321-66672, 352 lines) is a hub: about 30 world values (time, dayTime, dayRate,
+moonPhase, the moons and eclipse, raining, rainTime, maxRaining/oldMaxRaining, slimeRain, slimeRainTime, cloudBGActive,
+numClouds, ladyBugRainBoost, MoonLordCountdown, taxCollector, travelNPC, spawnEye, spawnHardBoss, the downed flags, hardMode,
+expertMode, tileBlockLight[718]), about 15 queries (players: active, dead, statLifeMax(2), statDefense, position, ZoneSnow,
+townNPCs; NPC: BusyWithAnyInvasionOfSorts, AnyNPCs(398), LunarApocalypseIsUp, Spawner.CanSpawnEnemiesNear, AnyDanger; the
+FreezeRainPower; IsFastForwardingTime; GetWorldUpdateRate; LanternNight state; the town-NPC count), and about 20 calls (StartRain,
+StopRain, ChangeRain, Start/StopSlimeRain, NetMessage 7, UpdateTimeRate, the event clocks CultistRitual, BirthdayParty,
+LanternNight, Sandstorm, DD2Event, CreditsRollEvent, mysticLogsEvent, PylonSystem.Update, SpawnOnPlayer, SpawnMechQueen,
+CollectTaxes, UpdateSlimeRainWarning, Un/SpawnTravelNPC, Un/SpawnHomelessNPC, stopMoonEvent, HandleMeteorFall, StartDay,
+StartNight, SpawnTownNPCs). `Main.rand` is drawn in six places (rain change and start x3, slime rain, travel NPC, homeless NPC,
+deerclops).
+
+**What is missing.** No tick phase is native yet: all 19 `HOST_PHASES` run in the host (`sim/tick.rs`). UpdateTime is the first,
+so 10b-4a builds the native world-phase pump that 10b-6 and 10b-7 reuse: a world record (the ~30 values, packed by the host,
+layout-checked like the player and NPC records), the yield/command loop of the existing modules (CALL with ints and floats, a
+service with an answer, the `Main.rand` state carried in and out as the NPC module does, so the single stream of Q13 holds), and
+`HOST_PHASES[16]` run natively when `SIM_LIVE`/`RUST_LIVE` is on, managed otherwise (the off path unchanged, the compare baseline).
+
+**Parts (each a stop, each gated by identity x3, which must hold: UpdateTime runs every tick and draws `Main.rand`):**
+| Part | Scope | Est. Rust |
+|---|---|---|
+| 4a-1 | the world-phase pump (record, layout check, yield loop, rand carry), UpdateTime's clock core natively (moons, slime-rain and rain timers, the rain and slime-rain rolls, `maxRaining` send, UpdateTimeRate, `time += dayRate`, MoonLord countdown, tax timer, travel and homeless rolls, the night spawns' gates, `tileBlockLight[718]`); every other system a CALL into the managed method | ~1,200 |
+| 4a-2 | `UpdateTime_StartDay` and `UpdateTime_StartNight` (66714-66972, ~260 lines: moon phase, blood moon, eclipse, invasions' rolls, the day counter) natively, their side systems as CALLs | ~800 |
+| 4a-3 | the queries answered natively where the data is native already (players, NPC rows), the rest stay services until their families move | ~300 |
+
+Validation per part: build, tests (a unit test per branch with a fixed rand state against values recorded from the managed code),
+identity x3 (8e8957b8), the identity census with `RUST_LIVE=1` (8e8957b8), and the surface capture across a day change (the
+port's time of day and sky against vanilla).
