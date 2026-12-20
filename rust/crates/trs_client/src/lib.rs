@@ -25,6 +25,7 @@ pub mod container_frame;
 pub mod background;
 pub mod content;
 pub mod ambient_wind;
+pub mod lightning;
 pub mod effects;
 pub mod emote_ctx;
 pub mod entities;

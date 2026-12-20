@@ -317,6 +317,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut audio = trs_client::audio::AudioHarness::from_env();
     // Plan 72, 10a.10: the scene metrics and ambience scan state (client-kept).
     let mut scene_driver = trs_client::audio_scene::SceneDriver::new();
+    // `Main.lightning` and its speed, decay and thunder delay (Main.NewLightning, UpdateWeather); the client's own random.
+    let mut lightning_state = trs_client::lightning::Lightning::new();
     let mut audio_last = Instant::now();
     // Input layer (plan 71, 9f1): off unless `TRS_INPUT=1`; the keyboard handler below stays the default path.
     let mut input = trs_client::input_harness::InputHarness::from_env();
@@ -771,6 +773,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             v.sky.info.graveyard_influence = if cur < target { (cur + 0.02).min(target) } else { (cur - 0.1).max(target) };
             if let (Some(b), true) = (bg.as_ref(), loop_frame % 60 == 0) {
                 trs_client::debug_eprintln!("[client] bg: style {} delay {} far {:?} front {:?} speed {}", b.state.bg_style, b.state.bg_delay, b.state.alpha_far_back_layer, b.state.alpha_front_layer, b.state.background_layer_transition_speed);
+            }
+            // `Main.UpdateWeather`'s lightning (the graveyard's branch: at 0.9 or more, 1 in 120 ticks; the storm's branch needs the rain
+            // state the client does not keep yet): the flash brightens the sky colour through `SkyInputs.lightning`.
+            {
+                let near_surface = (m.tile_center.y as f64) < v.world.rock_layer as f64;
+                v.sky.lightning = lightning_state.tick(v.sky.info.graveyard_influence, near_surface);
             }
             if let Some(b) = bg.as_mut() {
                 b.inputs.graveyard_visual_intensity = v.sky.info.graveyard_influence;
