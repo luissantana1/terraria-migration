@@ -45,7 +45,14 @@ pub fn head_quads(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv, x: f32, y: 
 fn body_set(e: &EntitySnap, p: &PlayerSnap, env: &mut BodyEnv) -> Result<BodyDraw, &'static str> {
     // Packed rows: copy them before reading fields (as `input_from_snapshot` does).
     let e = *e;
-    let p = *p;
+    let mut p = *p;
+    // The held item's `itemColor` is `Lighting.GetColor` at the player's centre tile (PlayerDrawLayers.cs 3188); the host has no light, so
+    // the live draw takes it from the client's light as the body colours are.
+    if let (true, Some(sample)) = (env.lit_colours, env.light) {
+        let t = crate::player_colour::sample_tiles(p.position, i32::from(e.width), i32::from(e.height));
+        let c = crate::player_colour::lighting_get_color(sample(t.x, t.armor_body_y));
+        p.item_color = [c.r, c.g, c.b, c.a];
+    }
     let input = input_from_snapshot(&e, &p, DrawArgs { draw_position: p.position, shadow: 0f32 });
     let front = boring_setup_front(&input).map_err(|_| "front section unported")?;
     let df = p.draw_flags;
