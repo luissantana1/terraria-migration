@@ -4469,3 +4469,15 @@ Fresh captures and compares: `scratch-repro/visual/compare/2026-12-20-r2/{surfac
 - Sun haze and cloud layout: not comparable (random cloud layout, `cloudBGActive` inactive in both); same layer and colour.
 - Still different: sign tooltip box colour; surface low fog bands (not investigated); minimap lazy frame asset missing at s00; hotbar slots 2-3 empty at s00 (kit arrives late); the 0x8F held-torch light feed not compared (cave frames look equal); last-heart flash not re-judged.
 - New env vars (capture only): `TRS_LINKED_NOON`, `TRS_LINKED_KIT=capture`, `TRS_ITEM_SIZES`, `TRS_LINKED_ACH_TICK`. Behaviour change to confirm: `LookForTileInteractions` now runs for the linked player and its right-click interactions can act.
+
+### Round 3 (2026-12-20)
+
+User answers: `LookForTileInteractions` for the linked player stays (like vanilla); `TRS_LINKED_ACH_TICK` is capture-only (set only in `tools/capture-port.sh`). Fresh compares: `scratch-repro/visual/compare/2026-12-20-r3/{surface,forest,cave}/index.md`.
+
+- Sign tooltip box and bubble colour: same now. The round 2 difference came from the graveyard filter tinting the HUD (fixed in round 2 close-out); box (23,25,81 x 0.786) and bubble match vanilla.
+- Surface low fog bands: they are `AmbientWindSystem` mist gore (floor clouds 1087-1090, airborne 1091/1093), spawned client-side while the local player is in a graveyard. Ported in `trs_client/src/ambient_wind.rs` (called per tick from `effects.rs`, graveyard from the scene metrics, sheets requested on entering). Mist now appears; it is fainter than vanilla's in the first frames (sheets load on demand, random draws not comparable).
+- Hotbar slots 2-3 empty at s00: the item icons and the minimap frame load on demand; `capture-port.sh` now sets `TRS_SCRIPT_WARMUP=450` (default 150), so s00 shows them. The minimap's revealed area at s00 still differs (vanilla's map had more tiles revealed).
+- Last-heart flash: the last heart's fill scale adds `Main.cursorScale - 1` (FancyClassicPlayerResourcesDisplaySet 260), a time-driven pulse; hearts are identical in frames where the phases agree (cave c00-c04, 0%) and differ only at that heart (400 px) in c05-c07: phase, not comparable (same cause as invAlpha and mouseTextColor).
+- NPC health bar (forest s15): same. Vanilla draws the same gold bar (HealthBarDrawSettings 1) under the struck Demon Eye; position differs with the NPC (random movement).
+- Not comparable (probe side): the walk (s04-s08): the vanilla probe moves 35 px in the 60 ticks of key `a`, the port 122 px; the vanilla probe starts its keys differently. Cloud layout (vanilla has 42 active clouds, the port 161 after `resetClouds`): random history.
+- Port draws a faint sun/moon blob at the top in the graveyard scene; vanilla draws none. Not investigated.
