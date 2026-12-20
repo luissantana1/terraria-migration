@@ -358,10 +358,7 @@ pub fn draw_equip_slot(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, 
     let sf = &f.slot;
     // The background (ItemSlot.cs 2091-2226 for these contexts): the new-and-shiny override, else the switch.
     let back = sf.inventory_back;
-    let (name, color2): (&str, [u8; 4]) = if !air(&item.item) && item.item.new_and_shiny != 0 {
-        if !sf.new_and_shiny_override {
-            return Err(SlotDrawError::NewAndShiny);
-        }
+    let (name, color2): (&str, [u8; 4]) = if !air(&item.item) && item.item.new_and_shiny != 0 && (sf.new_and_shiny_override || crate::slot::new_and_shiny_highlight(context, item.item.type_)) {
         let n = (sf.mouse_text_colour as f32 / 255.0) * 0.2 + 0.8;
         ("Images/Inventory_Back15", multiply_rgba(back, color_f(n, n, n, 1.0)))
     } else {

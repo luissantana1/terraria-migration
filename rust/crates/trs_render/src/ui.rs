@@ -222,6 +222,14 @@ impl UiBatch {
         &self.begins
     }
 
+    /// Drops an open batch and its clip stack, as if its `end` had run; true when one was open. A layer that returns an error between
+    /// its `begin` and `end` leaves the batch open, and the client calls this before the next layer so one failure does not take the
+    /// rest of the frame down with `AlreadyOpen`.
+    pub fn abandon_open(&mut self) -> bool {
+        self.clips.clear();
+        self.open.take().is_some()
+    }
+
     /// Closes the batch (`SpriteBatch.End`).
     pub fn end(&mut self) -> Result<(), UiError> {
         self.open.take().ok_or(UiError::NoBatch)?;

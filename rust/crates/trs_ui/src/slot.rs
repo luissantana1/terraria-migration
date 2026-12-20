@@ -589,6 +589,18 @@ fn glow_background(d: &SlotDraw) -> Option<(&'static str, [u8; 4])> {
     Some(("Images/Inventory_Back13", crate::chat::color_lerp(value_base, value_hue, num / 2.0)))
 }
 
+/// The client option `ItemSlot.Options.HighlightNewItems` (ItemSlot.cs 32): vanilla's default is true, and the frame does not carry
+/// the option, so it is taken as the default (plan 72, 10a visual follow-up: the stand-in kit is new and shiny, and the missing value
+/// made every inventory and hotbar draw fail with `NewAndShiny`, leaving the UI batch open).
+pub const HIGHLIGHT_NEW_ITEMS: bool = true;
+
+/// The condition of ItemSlot.cs 2138 without the override: `Options.HighlightNewItems && newAndShiny && !hideNewAndShinyHighlightAt[context]
+/// && !ItemID.Sets.NeverAppearsAsNewInInventory[type]` (hidden at contexts 13, 21, 37, 14, 22, 35, ItemSlot.cs 417-422; the set is
+/// 71-74, the coins, ItemID.cs 1102). The caller has checked the item is new and shiny.
+pub fn new_and_shiny_highlight(context: i32, item_type: i32) -> bool {
+    HIGHLIGHT_NEW_ITEMS && !matches!(context, 13 | 21 | 37 | 14 | 22 | 35) && !(71..=74).contains(&item_type)
+}
+
 /// The background of an inventory slot (ItemSlot.cs 2127-2226 for contexts 0, 2 and 6; see `draw_inventory_slot`).
 fn inventory_background(f: &SlotFrame, d: &SlotDraw, gold: bool) -> Result<(&'static str, [u8; 4]), SlotDrawError> {
     let it = &d.item;
@@ -601,10 +613,7 @@ fn inventory_background(f: &SlotFrame, d: &SlotDraw, gold: bool) -> Result<(&'st
         return Ok((name, back));
     }
     // 2100: the new-and-shiny highlight: the override picks it; otherwise the client option decides, which is a named gap.
-    if !air && it.new_and_shiny != 0 {
-        if !f.new_and_shiny_override {
-            return Err(SlotDrawError::NewAndShiny);
-        }
+    if !air && it.new_and_shiny != 0 && (f.new_and_shiny_override || new_and_shiny_highlight(d.context, it.type_)) {
         let n = (f.mouse_text_colour as f32 / 255.0) * 0.2 + 0.8;
         return Ok(("Images/Inventory_Back15", multiply_rgba(back, color_f(n, n, n, 1.0))));
     }
