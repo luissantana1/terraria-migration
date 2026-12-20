@@ -4275,3 +4275,22 @@ at start only; a rebind made in the screen takes effect on the next start (the l
 - Not compared against vanilla here: a vanilla-written config.json round trip against vanilla's own save of the same settings (owed since the
   10a.12 status).
 
+### Item 3: windowed-preview fps (report; no window can be opened here)
+
+The 51-56 fps the user saw before the 10a.11 follow-up perf fixes cannot be re-measured from here (no display). What can be measured is the
+CPU per frame, headless. `world_bench` (Kingdom_of_Hoodlums scratch copy, 1920x1080, 300 frames per camera spot, stand-in textures, so the
+whole sprite list is built; run now at HEAD):
+- world draw per frame: spawn 1,176 us (6,553 sprites), underground 1,057 us, far surface 1,171 us; light CPU 195-243 us (the GPU light was
+  measured about 970 us at 1080p before; CPU light is the path in use); the minimap reveal 203 us, upload with nothing changed 0 us;
+  `liquid_front` 7-10 us; total CPU per frame 1.30-1.40 ms.
+- BEFORE (the same benchmark recorded in the 10a.11 follow-up status, 7c, before the fixes): world draw 1,328-1,510 us, `liquid_front` 288 us,
+  map piece copies about 1.2-1.3 ms per frame (now 0; the benchmark still prints the old copy cost, 1,380 us/frame, 20 MB, as the avoided
+  work); tile feed 618 MB to 1.05 MB over a run; tile request mean 3.69 to 1.79 ms.
+- Linked host (`linked_probe`, 120 ticks, slot copy): tile requests (delta) mean 2.07 ms, max 13.5 ms; mean step (snapshot read, tile
+  request, input write) 6.55 ms, the first tick 1,038 ms (Mono JIT, explained earlier, not fixed).
+- So the client's CPU work is about 1.4 ms draw plus the 6.5 ms host step (the host's tick, which is `TRS_LINK_FPS`-paced by the client): under
+  the 16.7 ms budget with about 8 ms spare. The GPU time of the window is not measured here (no window): the user's number is the check.
+- Pacing and the cap are unchanged: `TRS_LINK_FPS` (default 60; 0 = uncapped; `frame.rs`, 10a.1, commit 7d15e72) and `TRS_FPS_CAP` /
+  `FrameLimiter` (main.rs) have no edit since; `git diff` of `frame.rs` and the limiter lines since 10a.1 shows nothing. Vsync stays on
+  (`TRS_VSYNC` default 1).
+
