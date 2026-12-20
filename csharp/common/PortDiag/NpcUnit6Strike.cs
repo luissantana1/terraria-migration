@@ -46,7 +46,8 @@ internal static unsafe partial class NpcBridge
 				return;
 			}
 			case Unit6Gore346:
-				Gore.NewGore(npc.position, npc.velocity, 517);
+				HitFeed.Begin();
+				try { Gore.NewGore(npc.position, npc.velocity, 517); } finally { HitFeed.End(); }
 				handled = true;
 				return;
 			case Unit6HitSound:

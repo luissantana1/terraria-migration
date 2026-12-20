@@ -1,6 +1,8 @@
 //! The native client's library half (the binary is `main.rs`): content loading and the world view, shared with the
 //! examples.
 
+pub mod hit_feed;
+pub mod grab_script;
 pub mod alt_click;
 pub mod popup_flash;
 pub mod audio;

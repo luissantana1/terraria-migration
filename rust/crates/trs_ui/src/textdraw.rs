@@ -134,6 +134,19 @@ pub fn draw_string(batch: &mut UiBatch, fonts: &TextFonts, id: FontId, text: &[u
     batch.text_run(id.name(), &String::from_utf16_lossy(text), &glyphs, &entry.pages, position, color, origin, scale, 0, 0.0)
 }
 
+/// `DrawString(spriteBatch, font, text, position, color, rotation, origin, scale, None, 0)`: one text row turned about `origin` (the
+/// combat text of a critical hit is drawn with a rotation). The layout is the font's at scale 1 and origin 0; the batch's `text` applies
+/// vanilla's transform (`position + R(rotation) * (scale * (glyph - origin))`, each glyph turned about its own corner).
+#[allow(clippy::too_many_arguments)]
+pub fn draw_string_rotated(batch: &mut UiBatch, fonts: &TextFonts, id: FontId, text: &[u16], position: [f32; 2], color: Rgba, rotation: f32, origin: [f32; 2], scale: [f32; 2]) -> Result<(), UiError> {
+    let entry = fonts.entry(id);
+    let mut placed = Vec::new();
+    entry.font.draw_positions_units(text, [0.0, 0.0], [0.0, 0.0], [1.0, 1.0], &mut placed);
+    let glyphs: Vec<Glyph> = placed.iter().map(|p| Glyph { page: p.page, src: p.src, x: p.x, y: p.y }).collect();
+    let pages: Vec<TextureId> = entry.pages.iter().map(|p| p.0).collect();
+    batch.text(id.name(), &String::from_utf16_lossy(text), &glyphs, &pages, position, color, rotation, origin, scale, 0, 0.0)
+}
+
 /// `DynamicSpriteFont.DrawString` with per-character offsets and colours (plan 72, 10a.7 follow-up item 3e: the popup's effect
 /// arrays, `PopupText.charOffsets` and `charColors`). Each glyph is drawn at its placed position plus its offset, in its own colour
 /// (`colors[k]`, or `color` when there are none). The offsets are in the glyphs' own units (the placement's pixels); the ReLogic

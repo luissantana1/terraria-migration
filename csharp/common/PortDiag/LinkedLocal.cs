@@ -38,6 +38,9 @@ internal static class LinkedLocal
 			Main.player[SyntheticPlayer.Slot].fallStart = (int)(Main.player[SyntheticPlayer.Slot].position.Y / 16f);
 			Console.WriteLine("[HOST] linked local player: slot " + SyntheticPlayer.Slot + " active " + Main.player[SyntheticPlayer.Slot].active + " (netMode " + Main.netMode + ")");
 			GiveStartingKit(Main.player[SyntheticPlayer.Slot]);
+			// Frame-grab hook (visual follow-up items 13-15, linked scope only): TRS_LINKED_TELEPORT=tileX,tileY puts the player on that tile
+			// (feet), TRS_LINKED_STRIKE=first,interval strikes the nearest hostile NPC from that linked tick on. Both are inert unset.
+			ApplyGrabTeleport();
 			// The headless host never builds Main.GameViewMatrix (no graphics device); ItemCheck_PlayInstruments reads
 			// Main.Camera.SmallerScaledAxis every ItemCheck and threw a NullReferenceException each tick (the whole item use of the linked
 			// player fell back to managed and threw again). A matrix over a fixed 1920 x 1080 viewport gives it the camera size (the value
@@ -59,6 +62,56 @@ internal static class LinkedLocal
 		Active = true;
 		ProfileActions.Drain();
 		ApplyInput();
+		GrabStrike();
+	}
+
+	private static void ApplyGrabTeleport()
+	{
+		string tp = Environment.GetEnvironmentVariable("TRS_LINKED_TELEPORT");
+		if (string.IsNullOrEmpty(tp)) return;
+		string[] a = tp.Split(',');
+		if (a.Length != 2 || !int.TryParse(a[0], out int tx) || !int.TryParse(a[1], out int ty)) return;
+		Player pl = Main.player[SyntheticPlayer.Slot];
+		pl.position = new Vector2(tx * 16 + 8 - pl.width / 2, ty * 16 - pl.height);
+		pl.velocity = Vector2.Zero;
+		pl.fallStart = (int)(pl.position.Y / 16f);
+		Console.WriteLine("[HOST] grab teleport: player at tile " + tx + "," + ty);
+	}
+
+	private static int _grabTick = -1, _grabFirst, _grabEvery;
+	private static bool _grabPull;
+	private static void GrabStrike()
+	{
+		if (_grabTick == -1)
+		{
+			_grabTick = 0;
+			string s = Environment.GetEnvironmentVariable("TRS_LINKED_STRIKE");
+			string[] a = (s ?? "").Split(',');
+			// first,interval[,pull]: pull = 1 moves the target to 60 px beside the player first (the grabs' scene).
+			if (a.Length >= 2 && int.TryParse(a[0], out _grabFirst) && int.TryParse(a[1], out _grabEvery) && _grabEvery > 0) { _grabPull = a.Length > 2 && a[2] == "1"; } else { _grabFirst = -1; }
+		}
+		if (_grabFirst < 0) return;
+		int tick = _grabTick++;
+		if (tick < _grabFirst || (tick - _grabFirst) % _grabEvery != 0) return;
+		Player pl = Main.player[SyntheticPlayer.Slot];
+		NPC best = null; float bd = 1e9f;
+		for (int i = 0; i < Main.npc.Length; i++)
+		{
+			NPC n = Main.npc[i];
+			if (n == null || !n.active || n.friendly || n.townNPC || n.lifeMax <= 5 && n.damage == 0) continue;
+			float d = Vector2.Distance(n.Center, pl.Center);
+			if (d < bd) { bd = d; best = n; }
+		}
+		if (best == null) return;
+		if (_grabPull)
+		{
+			best.position = new Vector2(pl.Center.X + 60f - best.width / 2f, pl.position.Y + pl.height - best.height);
+			best.velocity = Vector2.Zero;
+		}
+		int dir = best.Center.X >= pl.Center.X ? 1 : -1;
+		bool crit = ((tick - _grabFirst) / _grabEvery) % 2 == 1;
+		best.StrikeNPC(9, 4f, dir, crit, false, SyntheticPlayer.Slot);
+		Console.WriteLine("[HOST] grab strike: npc " + best.whoAmI + " type " + best.type + " life " + best.life + " crit " + crit);
 	}
 
 	// Plan 72, 10a.12: true once a real character (a `.plr` of the profile) is the linked player; the stand-in kit is for the other case.

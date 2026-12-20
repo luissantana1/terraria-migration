@@ -86,6 +86,8 @@ pub struct Effects {
     host_bubbles: Vec<(i32, i32)>,
     /// NPC effects of the frames that ran before the view had a presented light; spawned when it has one.
     queued: Vec<PendingEffect>,
+    /// Plan 72, visual follow-up item 13: the host's hit gore waiting for its sheet (the host's arguments, frames waited).
+    pending_gore: Vec<(crate::hit_feed::HitGore, u32)>,
     /// The NPC effects made so far: dust, gore, burst dust and emotes (for the exit report).
     made: [u32; 4],
     /// Textures still loading after the last call (dust and the gore sheets requested).
@@ -131,6 +133,7 @@ impl Effects {
             emotes: EmotePool::new(EMOTE_COUNT),
             host_bubbles: Vec::new(),
             queued: Vec::new(),
+            pending_gore: Vec::new(),
             made: [0; 4],
             waiting: 0,
         }
@@ -146,6 +149,39 @@ impl Effects {
     /// Requests a gore sheet (`Images/Gore_<kind>`) once; `resolve_gore` picks it up when it is ready.
     fn request_gore(&mut self, kind: i32) {
         self.gore_req.entry(kind).or_insert(None);
+    }
+
+    /// Plan 72, visual follow-up item 13: the host's hit feed. The dust goes into the pool as the host left it after `HitEffect`; the gore
+    /// is spawned by the `NewGore` port once its sheet is known (the sheet is requested now). Returns (dust placed, gore queued).
+    pub fn apply_hits(&mut self, feed: &crate::hit_feed::HostHitFeed) -> (usize, usize) {
+        let dust = feed.dust.iter().filter(|d| crate::hit_feed::insert_dust(&mut self.dust, d)).count();
+        self.made[0] += dust as u32;
+        for g in &feed.gore {
+            self.request_gore(g.kind);
+            self.pending_gore.push((g.clone(), 0));
+        }
+        (dust, feed.gore.len())
+    }
+
+    /// Spawns the queued hit gore whose sheet size is known (or that has waited 600 frames: its size is then taken as unknown).
+    fn spawn_pending_gore(&mut self, v: &WorldView, light: trs_world::light::LightView) {
+        if self.pending_gore.is_empty() {
+            return;
+        }
+        let genv = GoreEnv::default();
+        let mut nw = NativeWorld::new(&v.world, light);
+        nw.gore_sizes = std::mem::take(&mut self.gore_sizes);
+        let queue = std::mem::take(&mut self.pending_gore);
+        for (g, waited) in queue {
+            let known = nw.gore_sizes.get(g.kind as usize).is_some_and(|s| s.is_some());
+            if known || waited >= 600 {
+                self.made[2] += 1;
+                new_gore(&mut self.gore, &genv, &mut nw, &mut self.rng, Vec2::new(g.position[0], g.position[1]), Vec2::new(g.velocity[0], g.velocity[1]), g.kind, g.scale);
+            } else {
+                self.pending_gore.push((g, waited + 1));
+            }
+        }
+        self.gore_sizes = std::mem::take(&mut nw.gore_sizes);
     }
 
     /// Looks up the textures and sizes of the gore types requested or in the pool.
@@ -196,6 +232,7 @@ impl Effects {
     pub fn advance(&mut self, v: &mut WorldView, px: (u32, u32), elapsed: Duration, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) {
         self.resolve_gore(content, renderer, size_of);
         let Some(light) = v.env.light.clone() else { return };
+        self.spawn_pending_gore(v, light.clone());
         self.accumulator += elapsed.as_secs_f64();
         let due = (self.accumulator * TICKS_PER_SECOND).floor() as u32;
         let due = due.min(MAX_TICKS_PER_FRAME);

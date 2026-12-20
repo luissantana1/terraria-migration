@@ -156,6 +156,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         )?
     };
     let mut loop_frame: u64 = 0;
+    // `TRS_GRAB_INPUT`: the grabs' scripted input (hotbar, use, movement, pointer); see `grab_script.rs`.
+    let mut grab_script = trs_client::grab_script::GrabScript::from_env();
     macro_rules! grab_hook {
         ($label:lifetime, $size:expr, $world:expr) => {
             if grab_mode {
@@ -397,6 +399,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.7 item 2 (popups): the static PopupText slots, replayed once per host tick and drawn every frame.
     let mut item_popups = trs_ui::item_popup::ItemPopupManager::default();
     let mut popup_tick_applied: Option<u64> = None;
+    // Plan 72, visual follow-up item 13: the combat text slots (`Main.combatText`), their random stream, and the host tick of the
+    // hit feed applied last. The dust and gore of the feed go to the effects' pools.
+    let mut combat_texts = trs_client::hit_feed::CombatTextPool::default();
+    let mut combat_rng = trs_world::rng::UnifiedRandom::new(0x7E57_C0DE);
+    let mut hit_tick_applied: Option<u64> = None;
+    let mut hit_counts = [0u64; 3];
     // Plan 72, 10a.7 follow-up item 1 (decision 1): the achievement complete cards (vanilla's notification tracker) and the
     // host tick their time was last stepped at.
     let mut achievement_popups = trs_ui::in_game_popups::InGameNotifications::new();
@@ -609,7 +617,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             // Plan 72, 10a.11 (a): this tick's input (the harness's words under `TRS_INPUT=1`, the queued command records, the hotbar key
             // or wheel step) and the pointer go up with the request; the host applies them to the linked player.
             {
-                let words = input.as_ref().map(|h| h.last_words()).unwrap_or((0, 0));
+                let mut words = input.as_ref().map(|h| h.last_words()).unwrap_or((0, 0));
+                let script_hotbar = grab_script.as_mut().and_then(|g| {
+                    let hb = g.step(loop_frame);
+                    words.0 |= g.controls;
+                    hb
+                });
                 let hotbar = input.as_ref().and_then(|h| {
                     let facts = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities).map(|(p, _)| (p.selected_item, p.hb_locked != 0)));
                     let (selected, hb_locked) = facts.unwrap_or((0, false));
@@ -617,7 +630,16 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     trs_client::input_send::hotbar_choice(h.hotbar(), f, &mut hotbar_prev_key)
                 });
                 let hb_locked = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).is_some_and(|(p, _)| p.hb_locked != 0);
+                let hotbar = hotbar.or(script_hotbar);
                 let up = trs_client::input_send::build_input(words, frame_mouse_interface, block_mouse.world_frame(prev_hud_left), hotbar, hb_locked, &mut inv_route);
+                // The scripted pointer: an offset from the local player's centre, as the mouse would be over the world.
+                if let (Some(d), Some(g_world), Some(snap)) = (grab_script.as_ref().and_then(|g| g.aim), world.as_ref(), s.snapshot()) {
+                    if let Some((_, row)) = trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
+                        let tl = g_world.top_left(view);
+                        let wpos = [row.x + 10.0 + d[0], row.y + 21.0 + d[1]];
+                        last_aim = trs_client::host_link::Aim { mouse: [((wpos[0] - tl[0]) * g_world.zoom) as i32, ((wpos[1] - tl[1]) * g_world.zoom) as i32], world: wpos };
+                    }
+                }
                 s.set_input(up, last_aim);
             }
             match s.tick_with(rect) {
@@ -1196,7 +1218,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // first item of `ui_batch`, so every interface layer draws after it, as in vanilla. The black fade (BlackFadeIn, 63790)
         // is not ported yet, so it cannot cover the popups as it does in vanilla.
         if let (true, Some(fonts)) = (ui_bridge.ready(), ui_bridge.fonts()) {
-            let origin = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * hud_screen.zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * hud_screen.zoom)];
+            // `Main.screenPosition`: `hud_screen.camera` is already the floored top left of the view (`Effects::screen`); the popups and the
+            // combat text subtract it (this line took it for the centre and subtracted half the view again: both drew off the screen).
+            let origin = hud_screen.camera;
             let bottom_world = world.as_ref().map(|v| f64::from(v.world.height as i32) * 16.0).unwrap_or(0.0);
             let pf = trs_client::item_popup_feed::frame_values(hud_screen.zoom, bottom_world, origin, hud_screen.height as f32, local_grav_dir == -1.0, hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), &visual_values);
             // `TextureAssets.Extra[98]`: the glow's texture, its size is the origin and the stretch (plan 72, 10a.7 follow-up item 3e).
@@ -1219,9 +1243,46 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             }
             }
+            // Plan 72, visual follow-up item 13: the combat text. The host's `CombatText.NewText` calls of the tick are replayed once per
+            // host tick (then `UpdateCombatText`), and the draw loop (Main.cs 63694) runs every frame before the popups.
+            let ct_measure = |s: &str, crit: bool| -> [f32; 2] {
+                let units: Vec<u16> = s.encode_utf16().collect();
+                trs_ui::textdraw::measure(&fonts, if crit { trs_ui::textdraw::FontId::CombatText1 } else { trs_ui::textdraw::FontId::CombatText0 }, &units)
+            };
+            if tick_now.is_some() && tick_now != hit_tick_applied {
+                hit_tick_applied = tick_now;
+                combat_texts.update();
+                if let Some(feed) = sim.as_ref().and_then(|s| s.hits()) {
+                    for t in &feed.text {
+                        combat_texts.new_text(t.rect, t.color, &t.text, t.dramatic, t.dot, &ct_measure, local_grav_dir == -1.0, &mut combat_rng);
+                        hit_counts[2] += 1;
+                    }
+                    if let Some(fx) = effects.as_mut() {
+                        let (d, g) = fx.apply_hits(feed);
+                        hit_counts[0] += d as u64;
+                        hit_counts[1] += g as u64;
+                    }
+                }
+            }
+            // The world-space text batch (vanilla: `Begin(... LinearClamp ... GameViewMatrix.ZoomMatrix)`, Main.cs 63696): the positions and
+            // scales here are already multiplied by the zoom. (Before this, the popups drew with no batch open and failed with NoBatch.)
+            if let Err(e) = ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, None) {
+                trs_client::debug_eprintln!("[client] text batch: {e:?}");
+            }
+            for d in combat_texts.draws(origin, hud_screen.height as f32, local_grav_dir == -1.0, &ct_measure) {
+                let units: Vec<u16> = d.text.encode_utf16().collect();
+                let id = if d.font == 1 { trs_ui::textdraw::FontId::CombatText1 } else { trs_ui::textdraw::FontId::CombatText0 };
+                let zoom = hud_screen.zoom;
+                if let Err(e) = trs_ui::textdraw::draw_string_rotated(&mut ui_batch, &fonts, id, &units, [d.position[0] * zoom, d.position[1] * zoom], d.color, d.rotation, d.origin, [d.scale * zoom, d.scale * zoom]) {
+                    trs_client::debug_eprintln!("[client] combat text: {e:?}");
+                }
+            }
             let draws = item_popups.draw(&pf, &measure);
             if let Err(e) = trs_client::item_popup_feed::draw_popups(&mut ui_batch, &fonts, &draws, glow) {
                 trs_client::debug_eprintln!("[client] popup text: {e:?}");
+            }
+            if let Err(e) = ui_batch.end() {
+                trs_client::debug_eprintln!("[client] text batch end: {e:?}");
             }
         }
         // Layer draws: a wired layer waits (draws nothing) until the UI bridge is ready; the bridge runs while any layer is wired.
@@ -2393,6 +2454,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     }
     if let Some(s) = &sim {
         eprintln!("[client] {}", s.report());
+    }
+    if sim.is_some() {
+        eprintln!("[client] hit feed: {} dust placed, {} gore queued, {} combat texts", hit_counts[0], hit_counts[1], hit_counts[2]);
     }
     if let Some(f) = &tile_feed {
         eprintln!("[client] tile feed: {} tiles applied, {} chunks stale (not refreshed for {} frames)", f.tiles_applied, f.stale_chunks(), trs_client::tile_feed::STALE_FRAMES);

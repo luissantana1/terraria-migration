@@ -288,6 +288,9 @@ internal static class HostTransport
 			// Plan 72, 10a.7 item 2 (popups, no bump): the popup feed (kind 0x86), every tick: the PopupText.NewText calls of the tick.
 			byte[] popups = PopupFeed.Build();
 			_stream.Write(popups, 0, popups.Length);
+			// Plan 72, 10a visual follow-up item 13 (hits, no bump): the hit feed (kind 0x93), every tick: the dust, gore and combat text of the tick.
+			byte[] hits = HitFeed.Build();
+			_stream.Write(hits, 0, hits.Length);
 			// Plan 72, 10a.7 item B (hair window, no bump): the hair feed (kind 0x89), every tick.
 			byte[] hair = HairFeed.Build();
 			_stream.Write(hair, 0, hair.Length);
