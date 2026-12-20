@@ -44,6 +44,9 @@ pub struct WorldView {
     /// Sprites drawn after the walls and before the tiles (vanilla's `DrawBackGore`); the caller fills it before
     /// [`Self::draw`], which takes it.
     pub behind: Vec<Sprite>,
+    /// The front liquid's sprites (`DrawLiquid(bg: false)`): vanilla draws them after the players, NPCs and projectiles, so the caller appends
+    /// them (`take_front_liquid`) after the entities (10a visual round 8c: a player in water was drawn over the water).
+    front_liquid: Vec<Sprite>,
     /// `TRS_PAINT=1`: painted tiles and walls are drawn through their TileShader passes (plan 69, 7g2 e). Off, every draw is
     /// the plain sprite, as before 7g2.
     paint_passes: bool,
@@ -155,6 +158,7 @@ impl WorldView {
             sky_color: [255; 4],
             lit_this_frame: false,
             behind: Vec::new(),
+            front_liquid: Vec::new(),
             paint_passes: crate::switches::layer_on("TRS_PAINT", &["1"]),
             trees: Vec::new(),
             timings: DrawTimings::default(),
@@ -383,6 +387,7 @@ impl WorldView {
         let z = self.zoom;
         let trees = std::mem::take(&mut self.trees);
         let mut behind = Some(std::mem::take(&mut self.behind));
+        let mut front: Vec<Sprite> = Vec::new();
         for i in 0..=self.cmds.len() {
             if i == after_walls {
                 out.extend(behind.take().unwrap_or_default());
@@ -395,6 +400,7 @@ impl WorldView {
                 }
             }
             let Some(c) = self.cmds.get(i).copied() else { break };
+            let to_front = i >= after_solid;
             let Some(tex) = self.texture_for(c.tex, content, renderer) else { continue };
             let [sx, sy, sw, sh] = c.src.map(|v| v as f32);
             let src = if c.flip_x { [sx + sw, sy, -sw, sh] } else { [sx, sy, sw, sh] };
@@ -405,13 +411,24 @@ impl WorldView {
                 (true, Some(p)) => paint_sprite(p),
                 _ => (trs_render::ShaderId::NONE, [0.0; 8]),
             };
-            out.push(Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners, texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, dw * z, dh * z], color, shader, params, dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point });
+            let sprite = Sprite { rot: 0.0, origin: [0.0; 2], flip_x: false, flip_y: false, blend: trs_render::Blend::Alpha, corners, texture: tex, src, dst: [(c.pos[0] - cam[0]) * z, (c.pos[1] - cam[1]) * z, dw * z, dh * z], color, shader, params, dye: None, dye_image: None, clip: None, sampler: trs_render::SpriteSampler::Point };
+            if to_front {
+                front.push(sprite);
+            } else {
+                out.push(sprite);
+            }
         }
+        self.front_liquid = front;
         out.extend(behind.take().unwrap_or_default());
         self.trees = trees;
         lap(&mut self.timings.sprites);
         self.timings.frames += 1;
         self.timings.sprite_count += out.len() as u64;
+    }
+
+    /// The front liquid's sprites of the last [`WorldView::draw`], for the caller to draw after the entities.
+    pub fn take_front_liquid(&mut self) -> Vec<Sprite> {
+        std::mem::take(&mut self.front_liquid)
     }
 
     /// The texture of a draw, once loaded; a draw whose texture is not ready counts in `waiting` and is skipped.

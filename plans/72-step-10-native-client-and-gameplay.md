@@ -4553,3 +4553,10 @@ Not the port's fault (random or by construction): tombstone style, clouds, light
 Still different (see the report): the interact item icon at the cursor (layer 40 `draw_interact_icon` exists but is not called, and the snapshot has no
 `cursorItemIcon*` fields: ASK), tile and wall cracks from mining and hammering (`hitTile` damage is not in the snapshot: ASK), wire overlay (wrench phase;
 `DrawWires` not ported), NPC hover name text next to the cursor, minecart back rope, last-heart pulse, grass dust under feet, vanilla black fade-in.
+
+Round 8 (c) close-out additions: r8e judged after a fresh client build (the capture script does not build the client). Front liquid is now drawn after the
+players, NPCs and projectiles (`WorldView::take_front_liquid`, as `DrawLiquid(bg: false)` follows `DrawPlayers_AfterProjectiles`). Track, honey, water,
+lava-immune and shimmer pairs checked at 2x. Wire overlay (`DrawWires` not ported) and the NPC hover name text (`trs_ui::npc_hover` exists, not wired:
+needs mouse rect and entity inputs) are larger than small and stay open; interact icon and crack overlays stay ASK RULE. Workspace build, tests (trs_world 246,
+trs_render 26, trs_ui 1336, terraria_rs 2015, trs_client 582), build-server and build-host (0 errors) and `gen-sound-effects.py --check` (746 sites; the hash line
+regenerated) pass. Identity runs: `scratch-repro/verify.sh r8c-ident 3 1 3` was started; results in `scratch-repro/runs/r8c-ident/`.
