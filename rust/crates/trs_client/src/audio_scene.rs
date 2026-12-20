@@ -88,6 +88,11 @@ impl SceneDriver {
         SceneDriver { metrics: SceneMetricsHost::default(), ambient: AmbientScan::default() }
     }
 
+    /// `Main.SceneMetrics` after the last [`Self::update`] (the zones and tile counts the visual layers read).
+    pub fn metrics(&self) -> &trs_world::scene_metrics::SceneMetrics {
+        self.metrics.current()
+    }
+
     /// One frame: `Main.UpdateSceneMetrics` over the world, the music inputs from its result, and the waterfall strengths.
     pub fn update(&mut self, f: &SceneFrame) -> SceneOut {
         // The visible tiles stand in for `GetAreaToLight()` (owed, see the module note), inflated by 28 pixels as vanilla does.

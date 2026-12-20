@@ -21,6 +21,17 @@ use crate::world_view::WorldView;
 const TICKS_PER_SECOND: f64 = 60.0;
 const MAX_TICKS_PER_FRAME: u32 = 5;
 
+/// The local player's scene facts the filter inputs take from the metrics scan (all false and 0 until the first scan).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SceneFacts {
+    pub zone_rain: bool,
+    pub zone_snow: bool,
+    pub zone_desert: bool,
+    pub sandstorm_visible: bool,
+    pub zone_shimmer: bool,
+    pub graveyard_tiles: i32,
+}
+
 pub fn enabled() -> bool {
     crate::switches::layer_on("TRS_FILTERS", &["1", "true"])
 }
@@ -37,6 +48,8 @@ pub struct FilterLayer {
     /// The closest NPCs of the towers 493, 507, 422, 517 and the Moon Lord 398 (`SceneMetrics.ClosestNPCPosition`), set per frame by
     /// [`Self::set_npc_centres`]; `[0, 0]` when none.
     npc_centres: [[f32; 2]; 5],
+    /// The scene metrics' facts the filters read (visual follow-up, vanilla-capture compare): the zones and the graveyard tile count.
+    pub facts: SceneFacts,
     /// The water distortion pass's two stand-ins (visual follow-up, item 10): the "no distortion" image and an empty water target.
     water_standins: Option<(MiscImageId, MiscImageId)>,
 }
@@ -57,7 +70,7 @@ impl FilterLayer {
             return None;
         }
         eprintln!("[client] screen filters on (TRS_FILTERS=1): the registry's 27 filters and 2 overlays, quiet scene metrics");
-        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], water_standins: None })
+        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], facts: SceneFacts::default(), water_standins: None })
     }
 
     /// Loads the images the visible filters use (`Images/Misc/noise` and the others), once each.
@@ -80,7 +93,7 @@ impl FilterLayer {
     }
 
     /// The inputs of this tick: what the view carries; the rest quiet (see the module notes).
-    fn inputs(v: &WorldView, px: (u32, u32), npc: [[f32; 2]; 5]) -> FilterInputs {
+    fn inputs(v: &WorldView, px: (u32, u32), npc: [[f32; 2]; 5], facts: SceneFacts) -> FilterInputs {
         let zoom = v.zoom.max(1.0);
         let (w, h) = (px.0 as f32 / zoom, px.1 as f32 / zoom);
         let tl = [v.camera[0] - w / 2.0, v.camera[1] - h / 2.0];
@@ -88,10 +101,10 @@ impl FilterLayer {
         FilterInputs {
             tile_center: [(center[0] / 16.0) as i32, (center[1] / 16.0) as i32],
             center,
-            zone_rain: false,
-            zone_snow: false,
-            zone_desert: false,
-            sandstorm_visible: false,
+            zone_rain: facts.zone_rain,
+            zone_snow: facts.zone_snow,
+            zone_desert: facts.zone_desert,
+            sandstorm_visible: facts.sandstorm_visible,
             tower_stardust: npc[0],
             tower_nebula: npc[1],
             tower_vortex: npc[2],
@@ -104,8 +117,8 @@ impl FilterLayer {
             retro_monolith: false,
             radio_monolith: false,
             behind_backwall: false,
-            graveyard_tiles: 0,
-            zone_shimmer: false,
+            graveyard_tiles: facts.graveyard_tiles,
+            zone_shimmer: facts.zone_shimmer,
             p_vortex: false,
             p_nebula: false,
             p_stardust: false,
@@ -153,7 +166,7 @@ impl FilterLayer {
             self.accumulator = 0.0;
         }
         for _ in 0..due {
-            let mut w = Self::inputs(v, px, self.npc_centres);
+            let mut w = Self::inputs(v, px, self.npc_centres, self.facts);
             w.shimmer_alpha_for_filters = self.keep.shimmer_alpha;
             let dt = (1.0f64 / TICKS_PER_SECOND) as f32;
             self.scene.update_filters(dt, &w);
@@ -266,7 +279,7 @@ mod tests {
     fn the_water_pass_gets_the_neutral_distortion_and_an_empty_water_target() {
         assert_eq!(NO_DISTORTION_PIXEL, [127, 127, 0, 255]);
         assert_eq!(NO_WATER_PIXEL[3], 0);
-        let mut layer = FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], water_standins: Some((MiscImageId(7), MiscImageId(8))) };
+        let mut layer = FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], facts: SceneFacts::default(), water_standins: Some((MiscImageId(7), MiscImageId(8))) };
         let v = WorldView::new(trs_world::World::new(40, 40), 1);
         layer.advance(&v, (1920, 1018), Duration::from_millis(100));
         let draws = layer.draws(&v, (1920, 1018), 0.0);

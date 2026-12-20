@@ -137,7 +137,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         .map(|spec| spec.split(',').filter_map(|p| p.split_once(':').and_then(|(f, path)| Some((f.trim().parse().ok()?, path.trim().to_string())))).collect())
         .unwrap_or_default();
     grabs.sort();
-    let grab_mode = !grabs.is_empty();
+    // `TRS_INPUT_SCRIPT`: scripted window events plus named grabs (input_script.rs); it implies the grab mode.
+    let mut input_script = trs_client::input_script::InputScript::from_env();
+    let mut script_base: Option<u64> = None;
+    let mut script_warm: Option<u64> = None;
+    let mut script_cam: ([f32; 2], f32) = ([0.0, 0.0], 1.0);
+    let mut tick_log = trs_client::tick_log::TickLog::from_env();
+    let grab_mode = !grabs.is_empty() || input_script.is_some();
     if grab_mode && std::env::var_os("SDL_VIDEODRIVER").is_none() {
         std::env::set_var("SDL_VIDEODRIVER", "dummy");
     }
@@ -169,13 +175,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             trs_client::png::write(&path, gw, gh, &px);
                             eprintln!("[client] grab: frame {loop_frame} written to {path} ({gw}x{gh})");
                             if let Some(v) = &$world {
-                                eprintln!("[client] grab: sky time {} day {} colour_of_the_skies {:?} (camera {:?})", v.sky.time, v.sky.day_time, v.sky_color, v.camera);
+                                eprintln!("[client] grab: sky time {} day {} colour_of_the_skies {:?} (camera {:?}) graveyard {:.2}", v.sky.time, v.sky.day_time, v.sky_color, v.camera, v.sky.info.graveyard_influence);
                             }
                         }
                         other => eprintln!("[client] grab: frame {loop_frame} not written ({:?})", other.map(|o| o.map(|v| v.len()))),
                     }
                 }
-                if grabs.is_empty() {
+                if grabs.is_empty() && !(input_script.is_some() && script_base.is_none()) {
                     break $label;
                 }
             }
@@ -313,6 +319,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut audio_last = Instant::now();
     // Input layer (plan 71, 9f1): off unless `TRS_INPUT=1`; the keyboard handler below stays the default path.
     let mut input = trs_client::input_harness::InputHarness::from_env();
+    if let (Some(h), true) = (input.as_mut(), input_script.is_some()) {
+        h.force_focus = true;
+    }
     // Plan 72, 10a.2: the layer driver (`DrawInterface`): vanilla's 43 layers each frame; none is wired to a draw yet.
     let mut layers = trs_ui::layer_driver::LayerDriver::vanilla();
     // Plan 72, 10a.9a: the client-kept minimap and full map state (built with the world, on the first frame that has one).
@@ -482,6 +491,38 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         loop_frame += 1;
         events.clear();
         platform.poll_events(&mut events);
+        if let Some(sc) = input_script.as_mut() {
+            // The script starts after the splash and a warm-up (on-demand textures load in the first frames of the world).
+            let splash_over = loader.as_ref().map_or(true, |l| !l.active());
+            if splash_over && script_warm.is_none() {
+                script_warm = Some(loop_frame);
+            }
+            let warm = env("TRS_SCRIPT_WARMUP").and_then(|v| v.parse::<u64>().ok()).unwrap_or(150);
+            let have = world.is_some() && sim.as_ref().is_some_and(|s| s.snapshot().is_some()) && script_warm.is_some_and(|w| loop_frame >= w + warm);
+            if script_base.is_none() && have {
+                script_base = Some(loop_frame);
+                let dir = env("TRS_GRAB_DIR").unwrap_or_else(|| ".".to_string());
+                for (t, name) in &sc.grabs {
+                    grabs.push((loop_frame + t, format!("{dir}/{name}.png")));
+                }
+                grabs.sort();
+                if let (Some(t), Some(l)) = (&mut tick_log, Some(loop_frame)) {
+                    t.base = l;
+                }
+            }
+            if let Some(b) = script_base {
+                let tick = loop_frame - b;
+                let centre = sim.as_ref().and_then(|s| s.snapshot()).and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).map(|(_, r)| [r.x + 10.0, r.y + 21.0]);
+                let (cam, zoom) = script_cam;
+                let (w, h) = platform.drawable_size();
+                let tl = [cam[0] - w as f32 / (2.0 * zoom.max(0.01)), cam[1] - h as f32 / (2.0 * zoom.max(0.01))];
+                let evs = sc.events(tick, &|dx, dy| centre.map(|c| ((c[0] + dx - tl[0]) * zoom, (c[1] + dy - tl[1]) * zoom)));
+                events.extend(evs);
+                if sc.end.is_some_and(|e| tick >= e) && grabs.first().map_or(true, |g| g.0 > loop_frame) {
+                    break 'main;
+                }
+            }
+        }
         for e in &events {
             hud_input.push(e);
         }
@@ -631,6 +672,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 });
                 let hb_locked = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).is_some_and(|(p, _)| p.hb_locked != 0);
                 let hotbar = hotbar.or(script_hotbar);
+                if let Some(t) = tick_log.as_mut() {
+                    t.note_hotbar(hotbar);
+                }
                 let up = trs_client::input_send::build_input(words, frame_mouse_interface, block_mouse.world_frame(prev_hud_left), hotbar, hb_locked, &mut inv_route);
                 // The scripted pointer: an offset from the local player's centre, as the mouse would be over the world.
                 if let (Some(d), Some(g_world), Some(snap)) = (grab_script.as_ref().and_then(|g| g.aim), world.as_ref(), s.snapshot()) {
@@ -670,33 +714,93 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             Some(s) => s.snapshot(),
             None => dump_held.as_ref(),
         };
+        if let (Some(t), Some(sn), Some(_)) = (tick_log.as_mut(), snap_now, script_base) {
+            t.row(loop_frame, sn, input.as_ref().map_or(0, |h| h.last_words().0));
+        }
         // Plan 72, 10a.10: the in-game scene inputs of the audio driver (the metrics scan and the waterfall ambience) while a world
         // is loaded and the host's snapshot is held; the title's defaults otherwise. The centre is the local player's snapshot
         // centre; the held item and flags come from the scene extras (0x8F).
+        // The scene metrics scan runs for the visual layers too (visual follow-up, vanilla-capture compare: the background style, the sky's
+        // biome and graveyard influence and the filters read the zones and tile counts), with or without the audio driver.
+        // The metrics-fed scene of the background, applied after the snapshot's own zone bits (the snapshot carries the host player's
+        // zone flags only; the tile counts come from the client's scan).
+        let mut bg_scene: Option<trs_present::bg_state::Scene> = None;
+        let scene_out = match (world.as_ref(), snap_now, sim.as_ref().and_then(|s| s.side())) {
+            (Some(v), Some(snap), Some(side)) => {
+                let sw = side.scene_world(snap.world.world_surface, snap.world.rock_layer, snap.world.raining != 0, snap.world.sandstorm != 0, snap.world.tick);
+                let local_center = match trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
+                    Some((p, _)) => p.center,
+                    None => v.camera,
+                };
+                let perspective = trs_client::audio_scene::perspective_from(sim.as_ref().and_then(|s| s.extras()));
+                Some(scene_driver.update(&trs_client::audio_scene::SceneFrame {
+                    world: &v.world,
+                    scene_world: sw,
+                    local_center,
+                    perspective,
+                    camera: v.camera,
+                    screen: {
+                        let (sw_px, sh_px) = platform.drawable_size();
+                        [sw_px as i32, sh_px as i32]
+                    },
+                    zoom: v.zoom,
+                }))
+            }
+            _ => None,
+        };
         if let Some(a) = audio.as_mut() {
-            match (world.as_ref(), snap_now, sim.as_ref().and_then(|s| s.side())) {
-                (Some(v), Some(snap), Some(side)) => {
-                    let sw = side.scene_world(snap.world.world_surface, snap.world.rock_layer, snap.world.raining != 0, snap.world.sandstorm != 0, snap.world.tick);
-                    let local_center = match trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
-                        Some((p, _)) => p.center,
-                        None => v.camera,
-                    };
-                    let perspective = trs_client::audio_scene::perspective_from(sim.as_ref().and_then(|s| s.extras()));
-                    let out = scene_driver.update(&trs_client::audio_scene::SceneFrame {
-                        world: &v.world,
-                        scene_world: sw,
-                        local_center,
-                        perspective,
-                        camera: v.camera,
-                        screen: {
-                            let (sw_px, sh_px) = platform.drawable_size();
-                            [sw_px as i32, sh_px as i32]
-                        },
-                        zoom: v.zoom,
-                    });
-                    a.set_frame(out);
-                }
-                _ => a.clear_frame(),
+            match &scene_out {
+                Some(out) => a.set_frame(out.clone()),
+                None => a.clear_frame(),
+            }
+        }
+        // Once per tick (a linked frame is one tick): the metrics into the sky's biome and graveyard influences, the background's zones
+        // and the filters' facts (`Main.DoDraw` fills `InfoToSetBackColor` from the tile counts over their maxima, Main.cs 63338;
+        // `SceneState.UpdateGraveyard` moves `GraveyardVisualIntensity` by 0.02 up and 0.1 down).
+        if let (Some(v), Some(_)) = (world.as_mut(), &scene_out) {
+            use trs_world::scene_metrics as sm;
+            let m = scene_driver.metrics();
+            if loop_frame % 60 == 0 {
+                trs_client::debug_eprintln!("[client] scene: jungle {} (zone {}) evil {} blood {} snow {} graveyard {}", m.jungle_tile_count, m.zone_jungle, m.evil_tile_count, m.blood_tile_count, m.snow_tile_count, m.graveyard_tile_count);
+            }
+            v.sky.info.corruption_biome_influence = m.evil_tile_count as f32 / sm::CORRUPTION_TILE_MAX as f32;
+            v.sky.info.crimson_biome_influence = m.blood_tile_count as f32 / sm::CRIMSON_TILE_MAX as f32;
+            v.sky.info.jungle_biome_influence = m.jungle_tile_count as f32 / sm::JUNGLE_TILE_MAX as f32;
+            let target = ((m.graveyard_tile_count - sm::GRAVEYARD_TILE_MIN) as f32 / (sm::GRAVEYARD_TILE_MAX - sm::GRAVEYARD_TILE_MIN) as f32).clamp(0.0, 1.0);
+            let cur = v.sky.info.graveyard_influence;
+            v.sky.info.graveyard_influence = if cur < target { (cur + 0.02).min(target) } else { (cur - 0.1).max(target) };
+            if let (Some(b), true) = (bg.as_ref(), loop_frame % 60 == 0) {
+                trs_client::debug_eprintln!("[client] bg: style {} delay {} far {:?} front {:?} speed {}", b.state.bg_style, b.state.bg_delay, b.state.alpha_far_back_layer, b.state.alpha_front_layer, b.state.background_layer_transition_speed);
+            }
+            if let Some(b) = bg.as_mut() {
+                b.inputs.graveyard_visual_intensity = v.sky.info.graveyard_influence;
+                let mut sc = b.inputs.scene;
+                let t = &mut sc;
+                t.zone_beach = m.zone_beach;
+                t.zone_corrupt = m.zone_corrupt;
+                t.zone_crimson = m.zone_crimson;
+                t.zone_hallow = m.zone_hallow;
+                t.zone_jungle = m.zone_jungle;
+                t.zone_snow = m.zone_snow;
+                t.zone_desert = m.zone_desert;
+                t.zone_glowshroom = m.zone_glowshroom;
+                t.evil_tile_count = m.evil_tile_count;
+                t.blood_tile_count = m.blood_tile_count;
+                t.holy_tile_count = m.holy_tile_count;
+                t.snow_tile_count = m.snow_tile_count;
+                t.jungle_tile_count = m.jungle_tile_count;
+                t.honey_block_count = m.honey_block_count;
+                bg_scene = Some(sc);
+            }
+            if let Some(f) = filters.as_mut() {
+                f.facts = trs_client::filters::SceneFacts {
+                    zone_rain: m.zone_rain,
+                    zone_snow: m.zone_snow,
+                    zone_desert: m.zone_desert,
+                    sandstorm_visible: false,
+                    zone_shimmer: m.zone_shimmer,
+                    graveyard_tiles: m.graveyard_tile_count,
+                };
             }
         }
         // Plan 72, 10a.9 decision 2: the progress feed of the tick: the achievement list (the page and the title's page take it) and
@@ -796,6 +900,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if let Some(b) = &mut bg {
                 if let Some(snap) = snap_now {
                     b.feed_snapshot(snap, 0);
+                }
+                if let Some(sc) = bg_scene {
+                    b.inputs.scene = sc;
                 }
                 b.advance(v, (dw, dh), elapsed);
             }
@@ -1039,6 +1146,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         {
             let zoom = hud_screen.zoom.max(0.01);
             let tl = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * zoom)];
+            script_cam = (hud_screen.camera, hud_screen.zoom);
             last_aim = trs_client::host_link::Aim { mouse: hud_screen.mouse, world: [tl[0] + hud_screen.mouse[0] as f32 / zoom, tl[1] + hud_screen.mouse[1] as f32 / zoom] };
             frame_mouse_interface = false;
         }
