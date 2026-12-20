@@ -8,7 +8,7 @@
 
 /// The world values of `Main.UpdateTime`. Booleans are `i32` (0 or 1). Layout-checked by the host (`trs_world_time_layout`).
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WorldTimeRecord {
     pub time: f64,
     pub slime_rain_time: f64,
@@ -68,6 +68,15 @@ pub struct WorldTimeRecord {
     pub shadow_orb_smashed: i32,
     pub downed_goblins: i32,
     pub downed_pirates: i32,
+    // 10b-4b (SpawnTownNPCs): the town NPC counts of the scan, by vanilla's local number (`num2` .. `num40`; 0, 1 and 41 unused).
+    pub town_counts: [i32; 42],
+}
+
+impl Default for WorldTimeRecord {
+    fn default() -> Self {
+        // SAFETY: every field is a number or an array of numbers; all zero bits is a valid value for each.
+        unsafe { std::mem::zeroed() }
+    }
 }
 
 /// The host operations: questions (an answer), the `Main.rand` draw, and calls into the managed systems (0).
@@ -124,6 +133,57 @@ pub mod op {
     pub const MORNING_SETUP: i32 = 56; // AnglerQuestSwap, BirthdayParty and LanternNight CheckMorning
     pub const MOON_EVENTS_SETUP: i32 = 57; // CheckForMoonEventsScoreDisplay, ...StartingTemporarySeasons, checkXMas, checkHalloween, stopMoonEvent
     pub const START_INVASION: i32 = 58; // StartInvasion(a)
+    // 10b-4b (SpawnTownNPCs).
+    pub const TOWN_FLAGS_A: i32 = 23; // bit mask, see `town`
+    pub const TOWN_FLAGS_B: i32 = 24; // bit mask, see `town`
+    pub const TOWN_RESET: i32 = 59; // townNPCCanSpawn[all] = false
+    pub const TOWN_SCAN: i32 = 60; // QuickFindHome for the housed town NPCs and the counts into `town_counts`
+    pub const SPAWN_OLD_MAN: i32 = 61; // the Old Man at the dungeon (NewNPC 37, home set)
+    pub const SET_CAN_SPAWN: i32 = 62; // townNPCCanSpawn[a] = true
+}
+
+/// The bits of [`op::TOWN_FLAGS_A`] and [`op::TOWN_FLAGS_B`].
+pub mod town {
+    pub const A_MERCHANT: u32 = 0;
+    pub const A_ARMS_DEALER: u32 = 1;
+    pub const A_NURSE: u32 = 2;
+    pub const A_DYE_TRADER: u32 = 3;
+    pub const A_DEMOLITIONIST: u32 = 4;
+    pub const A_BESTIARY_TENTH: u32 = 5; // GetBestiaryProgressReport().CompletionPercent >= 0.1f
+    pub const A_DOWNED_BOSS3: u32 = 6;
+    pub const A_DUNGEON_SET: u32 = 7; // dungeonX >= 0 && dungeonY >= 0
+    pub const A_PARTY_GIRL: u32 = 8;
+    pub const A_GENUINE_PARTY: u32 = 9;
+    pub const A_SLIME_GREEN: u32 = 10;
+    pub const A_INFECTED_SEED: u32 = 11;
+    pub const A_DOWNED_BOSS1: u32 = 12;
+    pub const A_DOWNED_BOSS2: u32 = 13;
+    pub const A_STYLIST: u32 = 14;
+    pub const A_ANGLER: u32 = 15;
+    pub const A_GOBLIN: u32 = 16;
+    pub const A_TAX_COLLECTOR: u32 = 17;
+    pub const A_WIZARD: u32 = 18;
+    pub const A_MECH: u32 = 19;
+    pub const A_DOWNED_FROST: u32 = 20;
+    pub const A_XMAS: u32 = 21;
+    pub const A_DOWNED_MECH_ANY: u32 = 22;
+    pub const A_DOWNED_QUEEN_BEE: u32 = 23;
+    pub const A_DOWNED_PIRATES: u32 = 24;
+    pub const A_DOWNED_PLANT: u32 = 25;
+    pub const A_BARTENDER: u32 = 26;
+    pub const A_GOLFER: u32 = 27;
+    pub const A_VAMPIRE_SEED: u32 = 28;
+    pub const A_CAT: u32 = 29;
+    pub const A_DOG: u32 = 30;
+    pub const B_BUNNY: u32 = 0;
+    pub const B_SLIME_BLUE: u32 = 1;
+    pub const B_SLIME_OLD: u32 = 2;
+    pub const B_SLIME_PURPLE: u32 = 3;
+    pub const B_SLIME_RAINBOW: u32 = 4;
+    pub const B_SLIME_RED: u32 = 5;
+    pub const B_SLIME_YELLOW: u32 = 6;
+    pub const B_SLIME_COPPER: u32 = 7;
+    pub const B_PRINCESS: u32 = 8;
 }
 
 /// The host side of [`update_time`].
@@ -330,7 +390,7 @@ pub fn update_time(r: &mut WorldTimeRecord, h: &mut dyn WorldTimeHost) {
         if r.time > 54000.0 {
             start_night(r, h, &mut stop_events);
         }
-        call(h, op::SPAWN_TOWN_NPCS, 0, 0, r);
+        spawn_town_npcs(r, h);
     }
     let _ = stop_events;
     r.tile_block_light_718 = i32::from(r.day_time == 0);
@@ -499,6 +559,143 @@ pub fn start_day(r: &mut WorldTimeRecord, h: &mut dyn WorldTimeHost, stop_events
     }
 }
 
+/// `Main.UpdateTime_SpawnTownNPCs` (67046-67619), statement for statement. The count of active players vanilla takes first is
+/// not used by anything, so it is not taken.
+pub fn spawn_town_npcs(r: &mut WorldTimeRecord, h: &mut dyn WorldTimeHost) {
+    let world_update_rate = h.op(op::WORLD_UPDATE_RATE, 0, 0, r);
+    if r.net_mode == 1 || world_update_rate <= 0 {
+        return;
+    }
+    r.check_for_spawns += 1;
+    if r.check_for_spawns < 7200 / world_update_rate {
+        return;
+    }
+    r.check_for_spawns = 0;
+    call(h, op::TOWN_RESET, 0, 0, r);
+    r.prioritized_town_npc_type = 0;
+    r.town_counts = [0; 42];
+    call(h, op::TOWN_SCAN, 0, 0, r);
+    if r.prioritized_town_npc_type != 0 {
+        return;
+    }
+    let c = r.town_counts;
+    let fa = h.op(op::TOWN_FLAGS_A, 0, 0, r) as u32;
+    let fb = h.op(op::TOWN_FLAGS_B, 0, 0, r) as u32;
+    let a = |bit: u32| fa & (1 << bit) != 0;
+    let b = |bit: u32| fb & (1 << bit) != 0;
+    use town::*;
+    let (flag, flag2, flag3, flag4, flag5) = (a(A_MERCHANT), a(A_ARMS_DEALER), a(A_NURSE), a(A_DYE_TRADER), a(A_DEMOLITIONIST));
+    let tenth = r.tenth_anniversary_world != 0 && r.get_good_world == 0;
+    let hard = r.hard_mode != 0;
+    if !a(A_DOWNED_BOSS3) && c[7] == 0 && a(A_DUNGEON_SET) {
+        call(h, op::SPAWN_OLD_MAN, 0, 0, r);
+    }
+    let flag6 = rand(h, 40, r) == 0;
+    let mut flag7 = flag6 && c[40] >= 20;
+    if a(A_PARTY_GIRL) {
+        flag7 = true;
+    }
+    let mut flag8 = a(A_GENUINE_PARTY);
+    if a(A_SLIME_GREEN) {
+        flag8 = true;
+    }
+    let infected = a(A_INFECTED_SEED);
+    let vampire = a(A_VAMPIRE_SEED);
+    let any_early_boss = a(A_DOWNED_BOSS1) || a(A_DOWNED_BOSS2) || a(A_DOWNED_BOSS3);
+    let can = |t: i32, ok: bool, r: &mut WorldTimeRecord, h: &mut dyn WorldTimeHost| {
+        if ok {
+            call(h, op::SET_CAN_SPAWN, t, 0, r);
+        }
+    };
+    can(22, c[6] < 1, r, h);
+    can(17, flag && c[2] < 1, r, h);
+    can(18, flag3 && c[3] < 1 && c[2] > 0, r, h);
+    can(19, flag2 && c[5] < 1, r, h);
+    can(20, (infected || any_early_boss) && c[4] < 1, r, h);
+    can(38, flag5 && c[2] > 0 && c[8] < 1, r, h);
+    can(353, a(A_STYLIST) && c[22] < 1, r, h);
+    can(369, a(A_ANGLER) && c[23] < 1, r, h);
+    can(54, a(A_DOWNED_BOSS3) && c[9] < 1, r, h);
+    can(107, a(A_GOBLIN) && c[11] < 1, r, h);
+    can(441, a(A_TAX_COLLECTOR) && c[24] < 1, r, h);
+    can(108, a(A_WIZARD) && c[10] < 1, r, h);
+    can(124, a(A_MECH) && c[12] < 1, r, h);
+    can(142, a(A_DOWNED_FROST) && c[13] < 1 && a(A_XMAS), r, h);
+    can(178, (tenth || a(A_DOWNED_MECH_ANY)) && c[15] < 1, r, h);
+    can(207, flag4 && c[16] < 1 && c[40] >= 4, r, h);
+    can(228, a(A_DOWNED_QUEEN_BEE) && c[20] < 1, r, h);
+    can(229, a(A_DOWNED_PIRATES) && c[21] < 1, r, h);
+    can(160, c[14] < 1 && hard, r, h);
+    can(209, hard && a(A_DOWNED_PLANT) && c[18] < 1, r, h);
+    can(227, c[40] >= 8 && c[19] < 1, r, h);
+    can(208, flag7 && c[17] < 1, r, h);
+    can(550, a(A_BARTENDER) && c[25] < 1, r, h);
+    can(588, a(A_GOLFER) && c[26] < 1, r, h);
+    can(633, ((vampire && !infected) || a(A_BESTIARY_TENTH)) && c[27] < 1, r, h);
+    can(637, a(A_CAT) && c[28] < 1, r, h);
+    can(638, a(A_DOG) && c[29] < 1, r, h);
+    can(656, b(B_BUNNY) && c[30] < 1, r, h);
+    can(670, b(B_SLIME_BLUE) && c[31] < 1, r, h);
+    can(678, flag8 && c[32] < 1, r, h);
+    can(679, b(B_SLIME_OLD) && c[33] < 1, r, h);
+    can(680, b(B_SLIME_PURPLE) && c[34] < 1, r, h);
+    can(681, b(B_SLIME_RAINBOW) && c[35] < 1, r, h);
+    can(682, b(B_SLIME_RED) && c[36] < 1, r, h);
+    can(683, b(B_SLIME_YELLOW) && c[37] < 1, r, h);
+    can(684, b(B_SLIME_COPPER) && c[38] < 1, r, h);
+    let mut flag9 = [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27].iter().all(|&n| c[n] > 0);
+    if tenth {
+        flag9 = true;
+    }
+    if b(B_PRINCESS) {
+        flag9 = true;
+    }
+    can(663, flag9 && c[39] < 1, r, h);
+    // The priority chain, in vanilla's order: the first that holds picks the type.
+    let rules: [(i32, bool); 39] = [
+        (20, infected && c[4] < 1),
+        (633, vampire && !infected && c[27] < 1),
+        (22, c[6] < 1),
+        (17, flag && c[2] < 1),
+        (18, flag3 && c[3] < 1 && c[2] > 0),
+        (19, flag2 && c[5] < 1),
+        (107, a(A_GOBLIN) && c[11] < 1),
+        (108, a(A_WIZARD) && c[10] < 1),
+        (20, any_early_boss && c[4] < 1),
+        (38, flag5 && c[2] > 0 && c[8] < 1),
+        (228, a(A_DOWNED_QUEEN_BEE) && c[20] < 1),
+        (178, a(A_DOWNED_MECH_ANY) && c[15] < 1),
+        (124, a(A_MECH) && c[12] < 1),
+        (369, a(A_ANGLER) && c[23] < 1),
+        (209, hard && a(A_DOWNED_PLANT) && c[18] < 1),
+        (229, a(A_DOWNED_PIRATES) && c[21] < 1),
+        (54, a(A_DOWNED_BOSS3) && c[9] < 1),
+        (353, a(A_STYLIST) && c[22] < 1),
+        (207, c[40] >= 4 && flag4 && c[16] < 1),
+        (227, c[40] >= 8 && c[19] < 1),
+        (208, flag7 && c[17] < 1),
+        (142, a(A_DOWNED_FROST) && c[13] < 1 && a(A_XMAS)),
+        (550, a(A_BARTENDER) && c[25] < 1),
+        (588, a(A_GOLFER) && c[26] < 1),
+        (441, a(A_TAX_COLLECTOR) && c[24] < 1),
+        (160, hard && c[14] < 1),
+        (633, a(A_BESTIARY_TENTH) && c[27] < 1),
+        (663, flag9 && c[39] < 1),
+        (684, b(B_SLIME_COPPER) && c[38] < 1),
+        (670, b(B_SLIME_BLUE) && c[31] < 1),
+        (678, flag8 && c[32] < 1),
+        (679, b(B_SLIME_OLD) && c[33] < 1),
+        (680, b(B_SLIME_PURPLE) && c[34] < 1),
+        (682, b(B_SLIME_RED) && c[36] < 1),
+        (683, b(B_SLIME_YELLOW) && c[37] < 1),
+        (681, b(B_SLIME_RAINBOW) && c[35] < 1),
+        (656, b(B_BUNNY) && c[30] < 1),
+        (637, a(A_CAT) && c[28] < 1),
+        (638, a(A_DOG) && c[29] < 1),
+    ];
+    r.prioritized_town_npc_type = rules.iter().find(|(_, ok)| *ok).map_or(0, |(t, _)| *t);
+}
+
 /// The host's operation, as the C ABI passes it.
 pub type HostOp = extern "C" fn(op: i32, a: i32, b: i32, r: *mut WorldTimeRecord) -> i32;
 
@@ -582,7 +779,7 @@ mod tests {
         let draws: Vec<i32> = h.log.iter().filter(|e| e.0 == op::RAND_NEXT).map(|e| e.1).collect();
         assert_eq!(draws, vec![(86400.0 * 5.75) as i32, 27000 * 4, 27000]);
         assert_eq!(r.tile_block_light_718, 0);
-        assert!(h.log.iter().any(|e| e.0 == op::SPAWN_TOWN_NPCS));
+        assert_eq!(r.check_for_spawns, 1, "the town spawn check runs natively and counts the tick");
     }
 
     #[test]
@@ -623,6 +820,48 @@ mod tests {
         assert_eq!(r.day_time, 0);
         assert_eq!(r.time, 0.0);
         assert!(h.log.contains(&(op::BROADCAST_MISC, 8, 0)));
+    }
+
+    #[test]
+    fn town_spawns_wait_for_the_check_counter_then_pick_the_guide_first() {
+        // The counter reaches 7200 / rate (rate 1): the scan runs, the Guide (22) is missing, so it is marked and prioritised.
+        let mut r = WorldTimeRecord { check_for_spawns: 7199, ..base() };
+        let mut h = fake(vec![1]);
+        spawn_town_npcs(&mut r, &mut h);
+        assert_eq!(r.check_for_spawns, 0);
+        assert!(h.log.contains(&(op::TOWN_SCAN, 0, 0)));
+        assert!(h.log.contains(&(op::SET_CAN_SPAWN, 22, 0)));
+        assert_eq!(r.prioritized_town_npc_type, 22);
+        // One tick short of the threshold: only the counter moves.
+        let mut r2 = WorldTimeRecord { check_for_spawns: 10, ..base() };
+        let mut h2 = fake(vec![]);
+        spawn_town_npcs(&mut r2, &mut h2);
+        assert_eq!(r2.check_for_spawns, 11);
+        assert!(!h2.log.iter().any(|e| e.0 == op::TOWN_SCAN));
+    }
+
+    #[test]
+    fn the_merchant_comes_before_the_nurse_once_the_guide_lives() {
+        let mut r = WorldTimeRecord { check_for_spawns: 7199, ..base() };
+        r.town_counts[6] = 1; // the Guide lives (the fake scan leaves the counts as set here)
+        let mut h = fake(vec![1]);
+        h.answers.insert(op::TOWN_FLAGS_A, (1 << town::A_MERCHANT) | (1 << town::A_NURSE));
+        // The native side clears the counts before the scan; the fake scan writes them back.
+        struct Scan(Fake, [i32; 42]);
+        impl WorldTimeHost for Scan {
+            fn op(&mut self, op: i32, a: i32, b: i32, r: &mut WorldTimeRecord) -> i32 {
+                if op == op::TOWN_SCAN {
+                    r.town_counts = self.1;
+                }
+                self.0.op(op, a, b, r)
+            }
+        }
+        let counts = r.town_counts;
+        let mut s = Scan(h, counts);
+        spawn_town_npcs(&mut r, &mut s);
+        assert_eq!(r.prioritized_town_npc_type, 17);
+        assert!(s.0.log.contains(&(op::SET_CAN_SPAWN, 17, 0)));
+        assert!(!s.0.log.contains(&(op::SET_CAN_SPAWN, 18, 0)), "no nurse before a merchant lives");
     }
 
     #[test]

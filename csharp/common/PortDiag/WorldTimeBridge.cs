@@ -14,7 +14,7 @@ namespace Terraria.PortDiag;
 // every other system is one host operation (`Op`), run on the world after the record is copied in and copied back after it.
 // `Main.rand` is drawn here (op 20), so vanilla's single stream and its order hold (plan 72 Q13).
 [StructLayout(LayoutKind.Sequential)]
-internal struct WorldTimeRecord
+internal unsafe struct WorldTimeRecord
 {
 	public double Time, SlimeRainTime, WorldSurface;
 	public float CloudBgActive, MaxRaining, OldMaxRaining;
@@ -25,6 +25,8 @@ internal struct WorldTimeRecord
 	public int MoonPhase, MoondialCooldown, SundialCooldown, InvasionDelay, InvasionType, AltarCount, PrioritizedTownNpcType, CheckForSpawns;
 	public int FastForwardToDusk, FastForwardToDawn, SpawnMeteor, DownedBoss1, DownedBoss2, NoAltars, DownedMechBoss1, DownedMechBoss2, DownedMechBoss3;
 	public int GetGoodWorld, TenthAnniversaryWorld, DrunkWorld, Crimson, ShadowOrbSmashed, DownedGoblins, DownedPirates;
+	// 10b-4b: the town NPC counts of the scan, by vanilla's local number (num2 .. num40).
+	public fixed int TownCounts[42];
 }
 
 internal static unsafe class WorldTimeBridge
@@ -235,8 +237,47 @@ internal static unsafe class WorldTimeBridge
 			case 56: Main.AnglerQuestSwap(); BirthdayParty.CheckMorning(); LanternNight.CheckMorning(); break;
 			case 57: _moonScore.Invoke(null, null); _moonSeasons.Invoke(null, null); Main.checkXMas(); Main.checkHalloween(); Main.stopMoonEvent(); break;
 			case 58: Main.StartInvasion(a); break;
+			case 23:
+				result = Bits(NPC.SpawnAllowed_Merchant(), NPC.SpawnAllowed_ArmsDealer(), NPC.SpawnAllowed_Nurse(), NPC.SpawnAllowed_DyeTrader(), NPC.SpawnAllowed_Demolitionist(),
+					Main.GetBestiaryProgressReport().CompletionPercent >= 0.1f, NPC.downedBoss3, Main.dungeonX >= 0 && Main.dungeonY >= 0, NPC.unlockedPartyGirlSpawn,
+					BirthdayParty.GenuineParty, NPC.unlockedSlimeGreenSpawn, Main.infectedSeed, NPC.downedBoss1, NPC.downedBoss2, NPC.savedStylist, NPC.savedAngler,
+					NPC.savedGoblin, NPC.savedTaxCollector, NPC.savedWizard, NPC.savedMech, NPC.downedFrost, Main.xMas, NPC.downedMechBossAny, NPC.downedQueenBee,
+					NPC.downedPirates, NPC.downedPlantBoss, NPC.savedBartender, NPC.savedGolfer, Main.vampireSeed, NPC.boughtCat, NPC.boughtDog);
+				break;
+			case 24:
+				result = Bits(NPC.boughtBunny, NPC.unlockedSlimeBlueSpawn, NPC.unlockedSlimeOldSpawn, NPC.unlockedSlimePurpleSpawn, NPC.unlockedSlimeRainbowSpawn,
+					NPC.unlockedSlimeRedSpawn, NPC.unlockedSlimeYellowSpawn, NPC.unlockedSlimeCopperSpawn, NPC.unlockedPrincessSpawn);
+				break;
+			case 59: for (int j = 0; j < Terraria.ID.NPCID.Count; j++) Main.townNPCCanSpawn[j] = false; break;
+			case 60:
+				Array.Clear(TownCounts, 0, TownCounts.Length);
+				for (int k = 0; k < Main.maxNPCs; k++)
+				{
+					NPC n = Main.npc[k];
+					if (!n.active || !n.townNPC) continue;
+					if (n.type != 368 && n.type != 37 && n.type != 453 && !n.homeless) WorldGen.QuickFindHome(k);
+					int at = Array.IndexOf(TownTypes, n.type);
+					if (at >= 0) TownCounts[TownSlots[at]]++;
+					TownCounts[40]++;
+				}
+				break;
+			case 61:
+			{
+				int num41 = NPC.NewNPC(NPC.GetSpawnSourceForTownSpawn(), Main.dungeonX * 16 + 8, Main.dungeonY * 16, 37);
+				Main.npc[num41].homeless = false; Main.npc[num41].homeTileX = Main.dungeonX; Main.npc[num41].homeTileY = Main.dungeonY;
+				break;
+			}
+			case 62: Main.townNPCCanSpawn[a] = true; break;
 		}
 		Pack(r);
+		if (op == 60) for (int i = 0; i < 42; i++) r->TownCounts[i] = TownCounts[i];
 		return result;
 	}
+
+	// SpawnTownNPCs' counted types (Main.cs 67112-67236) and the local number each one counts into; every town NPC also counts into 40.
+	private static readonly int[] TownTypes = { 37, 17, 18, 19, 20, 22, 38, 54, 107, 108, 124, 142, 160, 178, 207, 208, 209, 227, 228, 229, 353, 369, 441, 550, 588, 633, 637, 638, 656, 670, 678, 679, 680, 681, 682, 683, 684, 663 };
+	private static readonly int[] TownSlots = { 7, 2, 3, 5, 4, 6, 8, 9, 11, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39 };
+	private static readonly int[] TownCounts = new int[42];
+
+	private static int Bits(params bool[] flags) { int v = 0; for (int i = 0; i < flags.Length; i++) if (flags[i]) v |= 1 << i; return v; }
 }

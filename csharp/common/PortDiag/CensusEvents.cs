@@ -64,6 +64,7 @@ internal static class CensusEvents
 			case "time":
 				// `time T DAY`: the world clock (capture-only, 10b-4a smoke: crossing dusk and dawn runs StartNight and StartDay).
 				Main.time = double.Parse(a[1], ci); Main.dayTime = a[2] == "1";
+				if (a.Length > 3) Main.checkForSpawns = int.Parse(a[3]); // `time T DAY CHECK`: the town spawn counter (10b-4b smoke)
 				break;
 			case "tilerow":
 				for (int x = CensusArena.Ax + 100; x <= CensusArena.Ax + 140; x += 3) { Tile t = Main.tile[x, CensusArena.TrackRow]; Console.WriteLine("[CAP] track " + x + " type " + t.type + " frame " + t.frameX + "," + t.frameY + " active " + t.active()); }

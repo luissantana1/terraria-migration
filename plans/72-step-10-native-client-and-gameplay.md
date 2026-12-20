@@ -4959,3 +4959,22 @@ NPC per call; `player.rs` and `npc.rs` hold no store), so the time phase's quest
 17, 18, 22) have nothing native to read yet. They stay host operations and move with their families: the player questions with
 10b-8, the NPC ones with 10b-10. **10b-4a is closed.** Next: 10b-4b (`UpdateTime_SpawnTownNPCs`, Main.cs 67046-67620, 575 lines;
 today host operation 51).
+
+## 10b-4b status (2026-12-20, DONE): UpdateTime_SpawnTownNPCs natively
+
+- `sim/world_time.rs` `spawn_town_npcs` (Main.cs 67046-67619): the check counter gated by `GetWorldUpdateRate`, the reset, the
+  scan, the Old Man at the dungeon, the `Main.rand.Next(40)` party-girl roll, the 37 `townNPCCanSpawn` conditions and the 39-step
+  priority chain, statement order kept. The unused count of active players vanilla takes first is not taken. `update_time` calls it
+  directly (host operation 51 is no longer used). The record grows to 408 bytes: `town_counts[42]` (by vanilla's local number,
+  `num2` .. `num40`). The world facts come as two bit masks (`TOWN_FLAGS_A`, `TOWN_FLAGS_B`, bits in `world_time::town`); new
+  calls `TOWN_RESET`, `TOWN_SCAN` (QuickFindHome for housed town NPCs and the counts), `SPAWN_OLD_MAN`, `SET_CAN_SPAWN`. 7 unit
+  tests (2 new: the counter and the Guide first; the Merchant before the Nurse).
+- `WorldTimeBridge.cs`: the counts (`fixed int TownCounts[42]`), the two masks, the scan, the Old Man spawn, the can-spawn set.
+  The capture-only `time` event takes an optional fourth value, the town spawn counter.
+- Smoke: `scratch-repro/visual/n10b4b-town.script` (the counter set to 7199 twice, so the pass runs twice on the linked host):
+  `[WORLD-TIME] UpdateTime runs natively (record 408 bytes)`, 2 frames, 0 failures.
+- For the 10b gate: identity runs (they cover the pass in the oracle run: it runs every 7,200 ticks of day), and a town NPC
+  move-in compare against vanilla.
+
+10b-4 is closed (4a and 4b). Next by the order of section 5b: 10b-7 (pressure plates, `CoinLossRevengeSystem`, `tileSolid`,
+counter, debug).
