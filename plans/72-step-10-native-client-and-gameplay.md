@@ -4659,3 +4659,73 @@ Still open (not changed in this round): the interact icon's wand ammo, biome-tor
 wire details (`Main.noTrapsWorld`, the dual-dungeon temple-window walls, tile 423's rectangle); the surface scene's first frames are a
 darker grey than vanilla's (the same in this morning's port capture, so not from this round; graveyard intensity at start, not
 investigated); the fade does not cover popups; no black fade on the first spawn into the world.
+
+## 10b plan refresh (2026-12-20, after 10a and round 10; planning only, no code)
+
+The user asked to start planning the 10b sub-steps. Sections 5 and 5b (2026-12-18) were written before 10a was built and before
+the census reruns were read together. This section updates them; where it differs, it replaces them once the user answers the
+decisions at its end. Nothing here is built yet.
+
+### What 10b starts from (measured or read, 2026-12-20)
+
+1. **The native sim modules are not what the user plays.** `PortDiagEnv.cs` 11-19: every native path is opt-in (`RUST_LIVE`,
+   `PLAYER_LIVE`, `NPC_LIVE`, `PROJECTILE_LIVE`, `TILE_GRID_LIVE`, ...), and neither `tools/run-native-preview.sh` nor
+   `tools/capture-port.sh` sets any of them. So the linked host runs vanilla's managed `Player`, `NPC`, `Projectile` and item code;
+   every round 1-10 capture compared the native **client** against vanilla, with the **sim** still vanilla C#. The Rust sim
+   modules (player units, NPC AI 0-127, projectiles, items) have run only in the headless oracle, census and playtest scripts.
+2. **The census is done** (sections "10b-1 census", "rerun", "owner-scope census"): 272 of 402 player CALL ids and 80 of 294
+   service ids reached C# with the owner scope; 36 of 43 NPC CALL ids; `NPC.HitEffect`, `Dust`/`Gore` updates, `UpdateTime`,
+   `SpawnNPCs` are managed phase bodies with no ids (counted as phases, not timed). Unmeasured: tile writers by origin, direct
+   `Main.rand` draws in phase bodies, quick craft and reforge, chest and bank rows (no ids), house banners.
+3. **The accepted differences while linked** (section "Accepted differences until 10b") have owners only for rows 2, 4 and 5.
+   Rows 1 (net-mode gates), 6 (chat commands), 7 (crafting request path, achievements), 8 (`.plr` save on death and on the timer)
+   are marked "10b" without a sub-step.
+4. **Bridges added for the linked host** (rewriter `linked-styles`, `linked-hitbox`, `linked-tile-look`, `linked-chat`,
+   `hit-feed`, `achievements-linked`, `save-guard`, and the hit-feed windows of round 10) exist because the host is a dedicated
+   server running managed code. Each one retires when its code moves native; the sub-step that moves it removes it.
+5. **Gates available now:** the identity runs (`scratch-repro/verify.sh <batch> 3 1 3`, md5 `8e8957b8`, about 15 min), the plan
+   64 gameplay recorder, the oracle sweeps, the capture compare (`tools/capture-port.sh`, `capture-vanilla.sh`, scenes surface,
+   forest, cave, death, census, arena, `dark.script`, `hover.script`), and `cargo test`.
+
+### Changes proposed to the sub-step list
+
+**A. New first stop, 10b-0: the native modules on in the linked host.** Before porting more C#, run the preview and the capture
+scenes with the native paths on (`RUST_LIVE=1` and the item, loot, drops, shops, recipe switches, `TILE_GRID_SHADOW=1`, as the
+census runs) and compare against vanilla, so the user plays what 10b builds on.
+| Sub-step | Scope | Size |
+|---|---|---|
+| 10b-0a | a switch for the linked host (one env line in the preview and capture scripts, through new files, never edited in place); capture every scene with it on; judge the pairs; list each difference with its module | S (tools only) |
+| 10b-0b | fix the differences 10b-0a finds (unknown count; each fix in its module, one commit each) | unknown, stop after 0a |
+| 10b-0c | native on by default in the linked host (the switch inverted: off only for comparisons); identity runs unchanged | S |
+
+**B. New sub-step 10b-13: single-player behaviour of the linked host** (accepted-difference rows 1, 6, 7, 8): chat commands
+(`ChatManager.Commands` locally), crafting through the local list, achievements registered on the host so the owner paths run
+without the managed fallback (census gap 5), the `.plr` save on death and on the 10-minute timer (the writer stays managed, Q5).
+Rows 1's net-mode gates go with each sub-step that owns the path; 10b-13 takes the ones left. C# about 300 (bound), Rust est. small
+(most of it is host-side C#). After 10b-12.
+
+**C. Unchanged rows** (5b): 10b-3a/b, 10b-4a/b, 10b-5, 10b-6a-e, 10b-7, 10b-8a1-h2 and 8t, 10b-9a-h and 9k, 10b-10a-d, 10b-11,
+10b-12a-c. The census made no row smaller by enough to merge; it confirmed `NPC.HitEffect` (10b-10a, 8,448 C#) and the dust and
+gore updates (10b-6) run in C#. 10b-9k (`Projectile.Kill` parts) stays conditional: 67 kill ids ran natively in every census run.
+
+**D. Per-sub-step gate for 10b** (a change from "compile only", since every 10b sub-step changes a gameplay path): build, bounded
+tests, the identity runs (`8e8957b8` x3 must hold: moving code native with vanilla's single `Main.rand` order, Q13, keeps the
+trace), and the capture pair of the scene that exercises the moved code. The full gate set and the user's play at the 10b gate.
+
+### Refreshed order and size
+
+10b-0a, 0b, 0c; 10b-3a, 3b; 10b-4a, 4b; 10b-7; 10b-6a-e; 10b-8 (a1-a3, b1-b2, c1-c2, d, e, f, g, h1-h2, 8t); 10b-9 (a1-a3, b1-b3, c, d,
+e, f, g, h1-h2, 9k if needed); 10b-10 (a1-a8, b1-b4, c1-c2, d); 10b-11; 10b-12a1-a2, b, c; 10b-13; 10b-5; the 10b gate.
+
+**61 sub-steps** (58 from 5b plus 10b-0a, 0c and 10b-13; 10b-0b and 10b-9k counted only if needed). C# to port about **46,200**
+(45,913 + ~300 for 10b-13), Rust estimate about **130,000** at step 9's ratio (x 2.8), plus 10b-0b's fixes (unknown) and up to
+20,000 for 10b-9k. The biggest blocks: 10b-10 (NPC, ~14,800 C#), 10b-9 (services, ~11,800), 10b-8 (player, ~9,600).
+
+### Decisions for the user (recommendation first)
+
+1. **10b-0 first** (the native modules on in the linked host, compared against vanilla, then default on), before any new porting.
+   Recommended: everything after it builds on those modules, and the user has not played them yet.
+2. **10b-13** for the accepted-difference rows without an owner (chat commands, local crafting, achievements on the host, `.plr`
+   saves). Recommended.
+3. **The 10b per-sub-step gate** (build, tests, identity x3, the scene's capture pair). Recommended over compile-only.
+4. **Build agents:** Sonnet, as the end of 10a (memory: Haiku needed two or three rounds there); Opus only with the user's OK.
