@@ -138,10 +138,25 @@ impl HudState {
     }
 }
 
+/// `PlayerResourceSetsManager`'s keys (`PlayerResourcesSet` in config.json): "Default" is the classic set, "New" and "NewWithText" the
+/// fancy classic one (vanilla's default is "New": the gold-framed hearts and star), the three "HorizontalBars" keys the bars with text
+/// style 0, 1 and 2. An unknown key keeps the classic set (`BindTo`'s `SetActiveFromPreferences` ignores it).
+pub fn resource_set_of(key: &str) -> ResourceSet {
+    match key {
+        "New" => ResourceSet::FancyClassic { with_text: false },
+        "NewWithText" => ResourceSet::FancyClassic { with_text: true },
+        "HorizontalBars" => ResourceSet::HorizontalBars { text_style: 0 },
+        "HorizontalBarsWithText" => ResourceSet::HorizontalBars { text_style: 1 },
+        "HorizontalBarsWithFullText" => ResourceSet::HorizontalBars { text_style: 2 },
+        _ => ResourceSet::Classic,
+    }
+}
+
 /// Layer 25 "Resource Bars" (`DrawInterface_25_ResourceBars`): the local player's bars, the breath and the buffs. Returns whether
 /// the layer drew (false when there is no snapshot or no local player, or the player is spectating). The set is the classic one,
 /// the default until the settings (10a.12) pick another.
 pub fn draw_resource_bars(
+    set: ResourceSet,
     state: &mut HudState,
     batch: &mut UiBatch,
     assets: &Assets,
@@ -160,7 +175,7 @@ pub fn draw_resource_bars(
     // The buff text handlers (`BuffTextHandlers`) read owned projectile counts the snapshot does not carry (plan 70, 8c2a part 2):
     // no handler text yet.
     let no_handler = |_: i32| None;
-    let out = resource_bars_layer(batch, assets, fonts, ResourceSet::Classic, &bp, &ui, labels, &mut state.buff_alpha, &no_handler)?;
+    let out = resource_bars_layer(batch, assets, fonts, set, &bp, &ui, labels, &mut state.buff_alpha, &no_handler)?;
     state.buff_hover = out.buffs.and_then(|b| usize::try_from(b.hover_slot).ok());
     state.bars_drawn += 1;
     Ok(true)

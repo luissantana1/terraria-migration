@@ -256,6 +256,6 @@ public static class VanillaCaptureProgram
 			tex.SetData(px);
 			using (var fs = File.Create(Path.Combine(_out, name + ".png"))) tex.SaveAsPng(fs, w, h);
 		}
-		Console.WriteLine("[VC] grab " + name + " tick " + _tick + " (" + w + "x" + h + ") screenPosition " + global::Terraria.Main.screenPosition + " mouse " + global::Terraria.Main.mouseX + "," + global::Terraria.Main.mouseY + " sky " + global::Terraria.Main.ColorOfTheSkies);
+		Console.WriteLine("[VC] grab " + name + " tick " + _tick + " (" + w + "x" + h + ") screenPosition " + global::Terraria.Main.screenPosition + " mouse " + global::Terraria.Main.mouseX + "," + global::Terraria.Main.mouseY + " sky " + global::Terraria.Main.ColorOfTheSkies + " invBack " + global::Terraria.Main.inventoryBack + " mouseTextColor " + global::Terraria.Main.mouseTextColor + " cloudAlpha " + global::Terraria.Main.cloudAlpha + " numClouds " + global::Terraria.Main.numClouds + " cloudsOnScreen " + global::Terraria.Main.cloud.Count(c => c.active));
 	}
 }

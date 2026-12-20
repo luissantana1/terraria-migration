@@ -165,8 +165,12 @@ impl MapStore {
     /// render cache (`MapRenderer.DrawToMap`). `tile_center` is `SceneMetrics.TileCenter` (the player's tile). Returns the tiles
     /// that changed in the copy.
     pub fn reveal(&mut self, world: &World, view: &LightView, tile_center: (i32, i32), enabled: bool) -> usize {
-        let scene = MapRect { x: 0, y: 0, w: self.copy.width() as i32, h: self.copy.height() as i32 };
-        let area = MapRect { x: view.area.x, y: view.area.y, w: view.area.w, h: view.area.h };
+        // `ExportToMiniMap` (LightingEngine.cs 254-258): the processed area less the scan padding (28 tiles each side, so the screen's
+        // own tiles), cut to the world inset by 40 and to `MapHelper.sceneArea` = `Utils.CenteredRectangle(TileCenter, ZoneScanSize)`
+        // (169 x 124). The reveal used the padded area and the whole world as the scene, which uncovered about twice the view.
+        let (zw, zh) = trs_world::scene_metrics::ZONE_SCAN_SIZE;
+        let scene = MapRect { x: tile_center.0 - zw / 2, y: tile_center.1 - zh / 2, w: zw, h: zh };
+        let area = MapRect { x: view.area.x + 28, y: view.area.y + 28, w: view.area.w - 56, h: view.area.h - 56 };
         let env = ClientMapEnv { tables: &self.tables, world, tile_center, snow_tile_count: 0 };
         let changed = self.copy.light_pass(&env, world, &|i, j| view.light(i, j), area, scene);
         self.renderer.draw_to_map(&mut self.copy, &self.tables, area, enabled, MAX_MAP_UPDATES);

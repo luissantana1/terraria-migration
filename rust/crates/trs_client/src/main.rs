@@ -233,6 +233,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     };
     // Plan 72, 10a.4: the live world, from the host's tiles (one priming tick sizes it), when a link is on and no file is named.
     let mut tile_feed: Option<trs_client::tile_feed::TileFeed> = None;
+    let mut reveal_ready_frames: u32 = 0;
     if let (None, Some(s)) = (&world, sim.as_mut()) {
         let (w, mut feed) = trs_client::tile_feed::open_live_world(s)?;
         eprintln!("[client] live world {}x{} from the host link (tile feed)", w.width, w.height);
@@ -958,7 +959,16 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             {
                 let mc = map_client.get_or_insert_with(|| trs_client::map_client::MapClient::new(v.world.width, v.world.height));
                 let centre = snap_now.and_then(|s| s.players.iter().find(|p| p.index == 0)).map_or((0, 0), |p| ((p.mounted_center[0] / 16.0) as i32, (p.mounted_center[1] / 16.0) as i32));
-                trs_client::map_client::feed_reveal(mc, v, centre);
+                // Only once the chunks under the revealed area (the view area less the 28 tile scan padding) have arrived.
+                let loaded = match (tile_feed.as_ref(), v.env.light.as_ref()) {
+                    (Some(f), Some(l)) => f.covers_tiles(l.area.x + 28, l.area.y + 28, l.area.w - 56, l.area.h - 56),
+                    _ => true,
+                };
+                // ... and the light of the cycle that follows (scan and blur take up to four frames) was computed from them.
+                reveal_ready_frames = if loaded { reveal_ready_frames + 1 } else { 0 };
+                if reveal_ready_frames > 8 {
+                    trs_client::map_client::feed_reveal(mc, v, centre);
+                }
             }
             if let Some(fx) = &mut effects {
                 fx.behind(v, (dw, dh));
@@ -1450,7 +1460,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 "Vanilla: Resource Bars" => {
                     if let (true, Some(l), Some(snap), Some(fonts)) = (ui_bridge.ready(), hud_labels.as_ref(), snap_now, ui_bridge.fonts()) {
                         let bl = l.bar_labels();
-                        if let Err(e) = trs_client::hud::draw_resource_bars(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, &bl, snap, &hud_screen) {
+                        if let Err(e) = trs_client::hud::draw_resource_bars(trs_client::hud::resource_set_of(&options.settings().resource_set_key), &mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, &bl, snap, &hud_screen) {
                             trs_client::debug_eprintln!("[client] resource bars: {e:?}");
                         }
                         // The buff icon under the mouse (`DrawInterface_Resources_Buffs`): `MouseTextHackZoom(name, tooltip, noOverride: true)`.

@@ -230,6 +230,19 @@ impl TileFeed {
         Ok(written)
     }
 
+    /// Whether every chunk the tile rectangle touches has been refreshed at least once (the client's copy of those tiles is the host's,
+    /// not the empty placeholder of a chunk still on its way). The map's reveal waits for this (10a.visual round 2): vanilla's world is
+    /// complete when `Map.Update` runs, and the light of a tile column whose chunks are missing floods down through air and would stay
+    /// in the discovered map for good (`max(old light, light)`).
+    pub fn covers_tiles(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
+        if w <= 0 || h <= 0 {
+            return true;
+        }
+        let (x0, y0) = (x.max(0) / CHUNK, y.max(0) / CHUNK);
+        let (x1, y1) = (((x + w).min(self.width) - 1).max(0) / CHUNK, ((y + h).min(self.height) - 1).max(0) / CHUNK);
+        (x0..=x1).all(|cx| (y0..=y1).all(|cy| self.chunk_seen(cx, cy)))
+    }
+
     /// The age of chunk (cx, cy) in frames since its last refresh; `None` when never refreshed.
     pub fn chunk_age(&self, cx: i32, cy: i32) -> Option<u64> {
         match self.refreshed.get((cx * self.chunks_y + cy) as usize).copied().unwrap_or(0) {
