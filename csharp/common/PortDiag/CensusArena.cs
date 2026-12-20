@@ -73,9 +73,11 @@ internal static class CensusArena
 		// Plain stairs (one-tile steps, no slopes): up x 51..55, down x 56..60.
 		for (int k = 0; k < 5; k++) for (int y = 1; y <= k + 1; y++) Solid(Ax + 51 + k, Floor - y);
 		for (int k = 0; k < 5; k++) for (int y = 1; y <= 5 - k; y++) Solid(Ax + 56 + k, Floor - y);
+		// Not in the oracle census (PLAYER_CENSUS=1): framing changes tiles the census sim reads, and its output is the identity baseline.
+		bool frameArena = Environment.GetEnvironmentVariable("PLAYER_CENSUS") != "1";
 		// ABI 33: a wood wall patch for the hammer phase (x 12..13, rows floor-3..floor-1).
 		for (int x = Ax + 12; x <= Ax + 13; x++) for (int y = Floor - 3; y <= Floor - 1; y++) { At(x, y).wall = WallID.Wood; }
-		for (int x = Ax + 11; x <= Ax + 14; x++) for (int y = Floor - 4; y <= Floor; y++) WorldGen.SquareWallFrame(x, y, true);
+		if (frameArena) for (int x = Ax + 11; x <= Ax + 14; x++) for (int y = Floor - 4; y <= Floor; y++) WorldGen.SquareWallFrame(x, y, true);
 		// Rope column hanging from the ceiling (x 5, rows floor-13..floor-3) and a spike patch on the floor (x 61..63).
 		for (int y = Floor - 13; y <= Floor - 3; y++) Solid(Ax + 5, y, TileID.Rope);
 		for (int x = Ax + 61; x <= Ax + 63; x++) Solid(x, Floor - 1, TileID.Spikes);
@@ -95,7 +97,7 @@ internal static class CensusArena
 		TrackRow = Floor - 30;
 		// Vanilla placement frames what it places (WorldGen.PlaceTile -> SquareTileFrame); the direct writes above do not, so frame the
 		// whole rectangle once: blocks get their seams and variants, platforms and rope their sprites.
-		for (int x = Ax - 2; x <= Ax + width + 2; x++) for (int y = Floor - 22; y <= Floor + 8; y++) if (WorldGen.InWorld(x, y, 2) && Main.tile[x, y] != null && Main.tile[x, y].active()) WorldGen.TileFrame(x, y, true, true);
+		if (frameArena) for (int x = Ax - 2; x <= Ax + width + 2; x++) for (int y = Floor - 22; y <= Floor + 8; y++) if (WorldGen.InWorld(x, y, 2) && Main.tile[x, y] != null && Main.tile[x, y].active()) WorldGen.TileFrame(x, y, true, true);
 		var track = new List<Point>();
 		for (int x = Ax + 100; x <= Ax + 140; x++)
 		{
