@@ -4953,3 +4953,9 @@ Next: 10b-4a part 2 (`UpdateTime_StartDay`, `UpdateTime_StartNight`).
 - For the 10b gate: identity runs (live and default), a day/night capture pair without the pinned clock.
 
 Next: 10b-4a part 3 (answer the questions natively where the data is native already).
+
+**10b-4a part 3 folded (2026-12-20):** the native player and NPC modules keep no persistent records (the host packs each player and
+NPC per call; `player.rs` and `npc.rs` hold no store), so the time phase's questions about players and NPCs (ops 4, 6, 9-12, 15,
+17, 18, 22) have nothing native to read yet. They stay host operations and move with their families: the player questions with
+10b-8, the NPC ones with 10b-10. **10b-4a is closed.** Next: 10b-4b (`UpdateTime_SpawnTownNPCs`, Main.cs 67046-67620, 575 lines;
+today host operation 51).
