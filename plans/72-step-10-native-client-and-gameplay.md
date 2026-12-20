@@ -4789,3 +4789,24 @@ Running at the stop: the full arena with the native sim on and fixes 1-3 (`scrat
 compare its per-tick positions with `n10b0/vanilla-arena` (wings, high fall, shimmer, carpet, grapple, mounts); build the client and
 check fix 4 on the census scene; then the raw `ItemTooltip.<Name>` line for items with no tooltip, the mount offset if still there,
 the `NPC_-3`/`NPC_-10` textures; then the 10b gate (identity x3, tests).
+
+## 10b-0b status (2026-12-20, DONE; continues the in-progress section above)
+
+Verified with the native sim on (`NATIVE_SIM=1`), port against vanilla:
+- **Player motion equals vanilla on every tick of the full arena** (`n10b0/port-arena-b1` against `n10b0/vanilla-arena`): ticks more
+  than 2 px apart over the 45 phases 775 before, 0 after (largest 0.1 px). The wings fly (161 ticks before), mounts sit right (225),
+  high fall, shimmer, carpet, grapple, NPC contact and the liquids agree. All of it was the script events landing one tick late
+  (`LinkedLocal.cs`, now `scriptTick = _evCount + 31`); there was no separate mount or wing bug.
+- **No native fallbacks**: 0 `native entry ... failed` lines and 0 `Already reserved` in the arena, census and death runs (the camera
+  skip and the pristine `ReserveFor` return).
+- **Hotbar hover** shows the name only, as vanilla (census pair c_respawn); the text is about 5 px off from vanilla's (not chased).
+- **Missing tooltip keys** print nothing (`LocalizedText::has_value`, vanilla `HasValue`; `item_tooltip_client.rs`). Checked by the
+  code path only: no capture hovers an item without tooltip text with the inventory open.
+- **`NPC_-3`/`NPC_-10`**: the mouse-over's NPC texture size now maps the row's net id to its type (`type_of_net_id`); 0 failed
+  loads in the census and death runs.
+
+Gate (as decided for 10b): workspace build, build-server and build-host 0 errors, tests (`terraria_rs` 2015, `trs_client` 588,
+`trs_world` 253, `trs_lang`), `gen-sound-effects.py` regenerated (hash line only, 746 sites), identity `r10b0-ident` = 8e8957b8 x3.
+
+Not changed: the surface scene's darker first frames (older, plan 72 round 10 "Still open"). Next: 10b-0c (the native sim on by
+default in the linked host; `tools/run-native-preview.sh` needs the user's OK to change).

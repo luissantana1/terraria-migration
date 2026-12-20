@@ -2406,7 +2406,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             };
                             let drops = trs_client::hover_client::world_drops(snap, &size_of);
                             let others = trs_client::hover_client::other_players(snap);
+                            // The rows carry `netID`; the sheet is the base type's (`NPCID.FromNetId`: -3 is NPC_1). A negative id
+                            // asked for `Images/NPC_-3`, which does not exist (10b-0a).
                             let npc_tex_size = |ty: i32| {
+                                let ty = trs_client::npcs::type_of_net_id(ty);
                                 let t = assets.get(&format!("Images/NPC_{ty}"));
                                 [t.size[0] as i32, t.size[1] as i32]
                             };

@@ -92,6 +92,13 @@ impl LocalizedText {
         &self.key
     }
 
+    /// `HasValue` (LocalizedText.cs 33: `EnglishValue != Key`): false for a key the tables do not have (`GetText` inserts a missing
+    /// key with the key as its text). The table text stands in for the English value (the same in English; a key missing from the
+    /// English table and present in another culture is not told apart).
+    pub fn has_value(&self) -> bool {
+        self.text != self.key
+    }
+
     /// Whether the value has a `VariableText` pattern (vanilla's `_value is VariableText`).
     pub fn is_variable(&self) -> bool {
         self.variable.is_some()

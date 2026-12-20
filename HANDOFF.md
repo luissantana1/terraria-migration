@@ -62,6 +62,10 @@ respawn, the lava splash flames, dust no longer drawn over liquids, the sword's 
 covered by a black stand-in and drawn 200 px off). The rope's end knot and the last heart's pulse are random or time-driven, not bugs.
 New capture scenes cover door and chest hover, placed wires and a torch-lit cave (`tools/capture/hover.script`, `dark.script`).
 
+**10b-0a and 10b-0b (2026-12-20):** with the native sim modules on (`NATIVE_SIM=1` in `tools/capture-port.sh`) the player moves
+exactly as in vanilla on every tick of the 45 arena phases; the wings, mount and fall differences were the script events landing a
+tick late (fixed); no native fallbacks remain in the capture scenes. Next is 10b-0c (native on by default in the linked host).
+
 **Known remaining visual differences** (plan 72, round 10, "Still open"):
 - the interact icon's wand ammo, biome-torch hold style and the selected row's item colour;
 - wire details: `Main.noTrapsWorld`, the temple-window walls in dual-dungeon worlds, the detection rectangle of tile

@@ -48,9 +48,11 @@ impl LineText for LocText<'_> {
             Some(k) if !k.is_empty() && ty > 0 => k,
             _ => return Vec::new(),
         };
+        // `ValidateTooltip` (ItemTooltip.cs 66-81): no lines unless the text `HasValue` (a missing key printed itself before,
+        // `ItemTooltip.CopperAxe`; 10b-0a census scene).
         match self.loc.manager.find(key) {
-            Some(t) => t.value(&self.loc.manager.globals).map(|v| v.split('\n').map(str::to_string).collect()).unwrap_or_default(),
-            None => Vec::new(),
+            Some(t) if t.has_value() => t.value(&self.loc.manager.globals).map(|v| v.split('\n').map(str::to_string).collect()).unwrap_or_default(),
+            _ => Vec::new(),
         }
     }
 }
