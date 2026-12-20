@@ -4560,3 +4560,7 @@ lava-immune and shimmer pairs checked at 2x. Wire overlay (`DrawWires` not porte
 needs mouse rect and entity inputs) are larger than small and stay open; interact icon and crack overlays stay ASK RULE. Workspace build, tests (trs_world 246,
 trs_render 26, trs_ui 1336, terraria_rs 2015, trs_client 582), build-server and build-host (0 errors) and `gen-sound-effects.py --check` (746 sites; the hash line
 regenerated) pass. Identity runs: `scratch-repro/verify.sh r8c-ident 3 1 3` was started; results in `scratch-repro/runs/r8c-ident/`.
+
+Round 8 (c) liquid re-capture (2026-12-20, after identity r8c-ident2 = 8e8957b8 x3): water same; lava-immune same except the flame dust vanilla spawns at the feet
+when leaving lava (port none, open); shimmer was flat 16 px columns (the shimmer and partial-liquid draws averaged the four corner colours): `corners: Some(colors)` now,
+smooth with sparkles as vanilla (port-only re-check; time is the still frame). Front-liquid ordering confirmed on both sides.

@@ -730,7 +730,7 @@ fn draw_shimmer(
         let colors = shimmer_vertex_colors(val, x, y);
         draw_tile_in_water(world, env, x, y, late);
         out.push(DrawCmd { paint: None,
- corners: None,
+ corners: Some(colors),
  size: None,
             tex,
             src,
@@ -745,7 +745,7 @@ fn draw_shimmer(
             src[1] += 80 * shimmer_frame(top, x as f32, y as f32);
             let colors = shimmer_sparkle_colors(e.opacity, x, y, top);
             out.push(DrawCmd { paint: None,
- corners: None,
+ corners: Some(colors),
  size: None,
                 tex,
                 src,
@@ -776,7 +776,7 @@ fn draw_partial_liquid(
         liquid_slope_tex(liquid_type)
     };
     out.push(DrawCmd { paint: None,
- corners: None,
+ corners: Some(colors),
  size: None,
         tex,
         src: *size,
@@ -1185,7 +1185,7 @@ mod tests {
         assert_eq!(
             out,
             vec![DrawCmd { paint: None,
- corners: None,
+ corners: Some([[255; 4]; 4]),
  size: None,
                 tex: Tex::Liquid(2),
                 src: [0, 4, 16, 16],
