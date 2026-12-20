@@ -4850,3 +4850,21 @@ placed and mined blocks, hover name, hammer, bucket water and wrench wires (diff
 carries leg armour, a chat line and an emote from earlier phases).
 
 Next: 10b-3b (the remaining tile writers: liquid, `NEED_REGION`, chest contents, the native player tile ops).
+
+## 10b-3b scoping (2026-12-20, before any code)
+
+After 10b-3a the 5b row's parts stand as: the managed `Tile` setters write the native record (done in 10b-3a); chest contents are
+in the native chest store since plan 70 8d2e (nothing left); the player module's tile ops (`TileOp` 0-2: `KillTile`,
+`SquareTileFrame`, `SendTileSquare`) call `WorldGen`, which 10b-9 ports. What is left is **liquid**: `Liquid.cs` is 1,679
+pristine lines; native already: the cell update (`Update`, `trs_liquid_update_entry`), the scheduler (re-init, panic, begin tick,
+admission, finish cycle), delete, quick settle, merge types and the pump. Still managed: the `UpdateLiquid` driver loop (992-1168)
+and the liquid lists (`Main.liquid`, `Main.liquidBuffer`), `AddWater` (1169-1233), `DelWater` (1481-), `LiquidCheck` (1234-1385,
+the lava/honey/shimmer merges: tile placement, `SquareTileFrame`, sound, net), and the 7x3 region copy around each native cell step
+(`LiquidBridge.Pack`/`ApplyTiles`; the native step answers `NEED_REGION` when it needs more). `QuickWater` (104-450) is world
+load and generation (step 15).
+
+Plan: (1) the native step reads and writes the native grid directly (no region copy, no `NEED_REGION` round trip); (2) the liquid
+lists, `AddWater`, `DelWater` and the `UpdateLiquid` driver native; (3) `LiquidCheck` native up to the merge tile's placement, which
+calls back into C# for the frame, sound and net until 10b-9. Validation: the oracle world is dry (0 water), so the identity runs
+barely touch liquid; the checks are the bridge's compare mode (`LiquidBridge.Compare`, Rust against the managed step), the arena's
+four pools and the bucket phase on the port against vanilla, and the identity runs for the rest.
