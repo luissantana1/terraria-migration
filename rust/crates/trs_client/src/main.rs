@@ -264,6 +264,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }),
         None => None,
     };
+    let mut scene_last_pos: Option<[f32; 2]> = None;
+    let mut fx_host_tick: Option<u32> = None;
     let mut fx_last = Instant::now();
     let mut held = [false; 4];
     let mut zoom_keys = [false; 2];
@@ -770,7 +772,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             v.sky.info.jungle_biome_influence = m.jungle_tile_count as f32 / sm::JUNGLE_TILE_MAX as f32;
             let target = ((m.graveyard_tile_count - sm::GRAVEYARD_TILE_MIN) as f32 / (sm::GRAVEYARD_TILE_MAX - sm::GRAVEYARD_TILE_MIN) as f32).clamp(0.0, 1.0);
             let cur = v.sky.info.graveyard_influence;
-            v.sky.info.graveyard_influence = if cur < target { (cur + 0.02).min(target) } else { (cur - 0.1).max(target) };
+            // `Main.BlackFadeCameraTeleport` (a respawn or a teleport farther than `BlackFadeDist`, half the view diagonal plus 100) sets
+            // `SceneState.skipTransitions`: the next `SceneState.Update` snaps every scene value, the graveyard intensity included.
+            let here = snap_now.filter(|_| linked).and_then(|s| trs_client::hud_inputs::local_player(&s.players, &s.entities)).map(|(_, r)| [r.x as f32, r.y as f32]);
+            let jumped = match (here, scene_last_pos) {
+                (Some(a), Some(b)) => ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt() >= (((platform.drawable_size().0 as f32).powi(2) + (platform.drawable_size().1 as f32).powi(2)).sqrt() / 2.0 + 100.0),
+                _ => false,
+            };
+            scene_last_pos = here.or(scene_last_pos);
+            v.sky.info.graveyard_influence = if jumped { target } else if cur < target { (cur + 0.02).min(target) } else { (cur - 0.1).max(target) };
             if let (Some(b), true) = (bg.as_ref(), loop_frame % 60 == 0) {
                 trs_client::debug_eprintln!("[client] bg: style {} delay {} far {:?} front {:?} speed {}", b.state.bg_style, b.state.bg_delay, b.state.alpha_far_back_layer, b.state.alpha_front_layer, b.state.background_layer_transition_speed);
             }
@@ -906,8 +916,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     .map(|(_, r)| [r.x as f32 + r.width as f32 * 0.5, r.y as f32 + r.height as f32 * 0.5]);
                 fx.set_graveyard(center);
             }
+            // Linked: dust, gore and combat text run on the host's clock (one tick per host tick, as vanilla's `Main.Update` runs them), not on
+            // the wall clock, so a frame slower than 1/60 s (a capture, a loaded machine) does not age them faster than the simulation.
+            let fx_elapsed = match (linked, snap_now) {
+                (true, Some(sn)) => {
+                    let t = sn.world.tick;
+                    let dt = fx_host_tick.map_or(0, |last| t.wrapping_sub(last).min(8));
+                    fx_host_tick = Some(t);
+                    Duration::from_secs_f64((f64::from(dt) + 0.0002) / 60.0)
+                }
+                _ => elapsed,
+            };
             if let Some(fx) = &mut effects {
-                fx.advance(v, (dw, dh), elapsed, &mut content, &renderer, &|id| renderer.texture_size(id));
+                fx.advance(v, (dw, dh), fx_elapsed, &mut content, &renderer, &|id| renderer.texture_size(id));
             }
             if let Some(p) = &mut projs {
                 p.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
