@@ -2008,7 +2008,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, Some(snap), Some(sign)) = (ui_bridge.ready(), snap_now, trs_client::chat_frame::sign_bubble_at(sim.as_ref().and_then(|s| s.ui_feed()))) {
                         if let Some((p, r)) = trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
                             let zoom = hud_screen.zoom;
-                            let tl = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * zoom)];
+                            let tl = hud_screen.camera; // the view's top left (`Effects::screen`)
                             let screen = trs_ui::inworld::Screen { width: hud_screen.width, height: hud_screen.height, position: tl, mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32], grav_dir: local_grav_dir };
                             // Only the position, width and gravity read the bubble; the other fields are the caller's zero values.
                             let pv = trs_ui::inworld::PlayerView { position: [r.x, r.y], width: r.width, height: r.height, velocity: [r.velocity_x, r.velocity_y], shadow_pos2: [0.0; 2], ruler_line: false, ruler_grid: false, builder_ruler: 0, builder_grid: 0, spectating: -1, dead: p.dead != 0 };
@@ -2210,7 +2210,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, Some(fonts), Some(snap)) = (ui_bridge.ready(), ui_bridge.fonts(), snap_now) {
                         if let (Some((p, row)), Some(loc)) = (trs_client::hud_inputs::local_player(&snap.players, &snap.entities), loader.as_ref().and_then(|l| l.localization.as_ref())) {
                             let zoom = hud_screen.zoom.max(0.01);
-                            let tl = [hud_screen.camera[0] - hud_screen.width as f32 / (2.0 * zoom), hud_screen.camera[1] - hud_screen.height as f32 / (2.0 * zoom)];
+                            let tl = hud_screen.camera; // the view's top left (`Effects::screen`)
                             let mouse_world = [tl[0] + hud_screen.mouse[0] as f32 / zoom, tl[1] + hud_screen.mouse[1] as f32 / zoom];
                             let assets = ui_bridge.assets();
                             let size_of = |ty: i32| {
@@ -2257,14 +2257,26 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 mouse_text_color: pulse,
                                 world_items: &drops,
                                 players: &others,
-                                sign_hover: -1,
-                                sign_text: None,
+                                sign_hover: snap.ui.chat().hover_sign_index().map_or(-1, |i| i as i32),
+                                sign_text: std::str::from_utf8(&snap.ui.chat().hover_sign_text().bytes).ok(),
                                 text: &text,
                                 pvp_flag: &pvp,
                             };
                             let out = trs_ui::mouse_over::plan_mouse_over(&fonts, &input_in, &stage);
                             if let Some(h) = &out.hover_text {
                                 mouse_text.state.cache.set(Some(h.text.as_str()), None, h.rare, h.diff, trs_ui::mouse_text::Hacked::NONE, false);
+                            }
+                            // The sign tooltip (Main.cs 43843-43890): the opaque box when on, the lines four-way bordered in black.
+                            if let Some(sb) = &out.sign {
+                                if ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
+                                    if let Some((rect, c)) = sb.bg {
+                                        let _ = trs_ui::item_tooltip::draw_inv_bg(&mut ui_batch, assets, rect, c);
+                                    }
+                                    for (k, line) in sb.lines.iter().enumerate() {
+                                        let _ = trs_ui::textdraw::draw_border_string_four_way(&mut ui_batch, &fonts, trs_ui::textdraw::FontId::MouseText, line, sb.origin[0], sb.origin[1] + (k as f32) * 30.0, sb.text_color, [0, 0, 0, 255], [0.0, 0.0], 1.0);
+                                    }
+                                    let _ = ui_batch.end();
+                                }
                             }
                             if out.npc.npc_chat_release_clear {
                                 npc_chat_release = false;

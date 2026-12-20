@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.GameInput;
 
 namespace Terraria.PortDiag;
@@ -22,6 +23,8 @@ internal static class LinkedLocal
 
 	/// `Main.dedServ` as the held-item styles see it (rewriter mode `linked-styles`): the linked host is a dedicated server, but its local
 	/// player is a single-player player and needs the use and hold styles' visual writes (itemLocation, itemRotation, composite arms).
+	// Main.netMode == 2, except for the linked local player (LookForTileInteractions, rewriter mode linked-tile-look).
+	internal static bool NetServer(Player p) => Main.netMode == 2 && !(Active && p != null && p.whoAmI == SyntheticPlayer.Slot);
 	internal static bool ServerOnly(Player p) => Main.dedServ && !(Active && p != null && p.whoAmI == SyntheticPlayer.Slot);
 
 	// Item.GetDrawHitbox on the linked dedicated host (rewriter mode linked-hitbox): the item's frame from the sheet sizes table
@@ -349,6 +352,18 @@ internal static class LinkedLocal
 		Terraria.Initializers.AchievementInitializer.Load();
 		Main.Achievements.OnAchievementCompleted += Terraria.PortDiag.PopupFeed.NewAchievement;
 		Console.WriteLine("[HOST] linked achievements: manager on, registered in place of the netMode 2 gate");
+	}
+
+	// The tile hovers of this tick (Main.DoUpdate line 17603 runs LookForTileInteractions after the player update; the host's player update is
+	// the native one, which does not call it): sign hover and bubble, the cursor icons. Main.MouseOversClear's sign part first (the client's
+	// draw clears them in vanilla). Rewriter mode linked-tile-look opens the method's netMode 2 gate for the linked local player.
+	internal static void LookTiles()
+	{
+		if (!Active) return;
+		Player p = Main.player[SyntheticPlayer.Slot];
+		if (p == null || !p.active) return;
+		Main.signHover = -1; Main.signBubble = false;
+		p.LookForTileInteractions();
 	}
 
 	internal static void End()

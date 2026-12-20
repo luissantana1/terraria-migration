@@ -598,6 +598,7 @@ internal static unsafe class SimHost
 	// ends here, after the publish, whatever the body does.
 	internal static void EndTick()
 	{
+		LinkedLocal.LookTiles(); // Plan 72 round 2: Main.signHover / signBubble for the linked local player (tooltip and bubble)
 		try { EndTickBody(); }
 		finally { LinkedLocal.End(); }
 	}

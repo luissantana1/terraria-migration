@@ -409,7 +409,7 @@ pub fn draw_boss_bars_layer(state: &mut HudState, batch: &mut UiBatch, assets: &
         };
     }
     let zoom = screen.zoom;
-    let tl = [screen.camera[0] - screen.width as f32 / (2.0 * zoom), screen.camera[1] - screen.height as f32 / (2.0 * zoom)];
+    let tl = screen.camera; // the view's top left (`Effects::screen`)
     let view = ScreenView {
         screen_position: tl,
         screen_width: screen.width,
