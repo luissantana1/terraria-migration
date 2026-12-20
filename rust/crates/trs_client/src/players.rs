@@ -54,6 +54,10 @@ pub struct PlayerLayer {
     pub unported: usize,
     /// The body's draw-time random stream (the client's own).
     body_rng: UnifiedRandom,
+    /// `Player.itemFlameCount` and `itemFlamePos` of the drawn player: vanilla's `PrepareDrawForFrame` rolls them at draw time
+    /// (the host never draws), every fifth drawn frame while a flame item is held.
+    flame_count: i32,
+    flame_pos: [[f32; 2]; 7],
     /// The body's sheets by name: the texture and its size, once loaded.
     body_sheets: BTreeMap<String, (TextureId, (i32, i32))>,
     /// Sheet names the draw asked for that are not loaded yet (loaded by `prepare_body`, the next frame).
@@ -105,6 +109,8 @@ impl PlayerLayer {
             last: Vec::new(),
             unported: 0,
             body_rng: UnifiedRandom::new(BODY_RNG_SEED),
+            flame_count: 0,
+            flame_pos: [[0.0; 2]; 7],
             body_sheets: BTreeMap::new(),
             body_asked: RefCell::new(BTreeSet::new()),
             body_partial: 0,
@@ -191,6 +197,18 @@ impl PlayerLayer {
             // Stand-in (plan 69, 7e6-c3): Main.liquidAlpha settled to the water style 0 (the fishron's liquid colour only).
             let mut liquid_alpha = [0f32; 15];
             liquid_alpha[0] = 1f32;
+            let mut p = p;
+            if p.held_bits & terraria_rs::sim::snapshot::PLAYER_SNAP_HELD_FLAME != 0 {
+                self.flame_count -= 1;
+                if self.flame_count <= 0 {
+                    self.flame_count = 5;
+                    for f in &mut self.flame_pos {
+                        f[0] = self.body_rng.next_range(-10, 11).unwrap_or(0) as f32 * 0.15;
+                        f[1] = self.body_rng.next_range(-10, 1).unwrap_or(0) as f32 * 0.35;
+                    }
+                }
+                p.item_flame_pos = self.flame_pos;
+            }
             let mut env = BodyEnv { screen: cam, size: &size, rand: &mut self.body_rng, global_time: world.global_time_wrapped_hourly, wind: world.wind_speed, liquid_alpha, time_for_visual_effects: world.time_for_visual_effects, mouse_text_color: i32::from(world.mouse_text_color), dust: dust.as_mut().map(|d| &mut **d as &mut (dyn BodyDust + '_)), light: light_ref, lit_colours: lit };
             // Plan 69, 7g3 h (`TRS_DYES=1`): the legacy hair dyes the client wires replace the snapshot's `hair_color` (the
             // input of `body_quads`' hair colour). Other hair dyes and the flag off keep the snapshot's value.

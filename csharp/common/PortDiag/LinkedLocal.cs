@@ -24,6 +24,36 @@ internal static class LinkedLocal
 	/// player is a single-player player and needs the use and hold styles' visual writes (itemLocation, itemRotation, composite arms).
 	internal static bool ServerOnly(Player p) => Main.dedServ && !(Active && p != null && p.whoAmI == SyntheticPlayer.Slot);
 
+	// Item.GetDrawHitbox on the linked dedicated host (rewriter mode linked-hitbox): the item's frame from the sheet sizes table
+	// (TRS_ITEM_SIZES, lines "type width height", written by `trs_assets --example item_sizes` from the local install). Same cases as the
+	// vanilla method; false (vanilla's Rectangle.Empty) when the table is not there.
+	private static System.Collections.Generic.Dictionary<int, Point> _itemSizes;
+	internal static bool TryDrawHitbox(int type, out Rectangle r)
+	{
+		r = Rectangle.Empty;
+		if (!Main.dedServ || !Active) return false;
+		if (_itemSizes == null)
+		{
+			_itemSizes = new System.Collections.Generic.Dictionary<int, Point>();
+			string path = Environment.GetEnvironmentVariable("TRS_ITEM_SIZES");
+			if (!string.IsNullOrEmpty(path) && System.IO.File.Exists(path))
+				foreach (string line in System.IO.File.ReadAllLines(path))
+				{
+					string[] f = line.Split(' ');
+					if (f.Length == 3) _itemSizes[int.Parse(f[0])] = new Point(int.Parse(f[1]), int.Parse(f[2]));
+				}
+		}
+		if (!_itemSizes.TryGetValue(type, out Point sz)) return false;
+		int frames = 1, frame = 0;
+		if (ID.ItemID.Sets.IsFood[type]) { frames = 3; frame = 1; }
+		else if (type == 75) frames = 8;
+		else if (type == 520 || type == 521 || type == 547 || type == 548 || type == 549 || type == 575 || type == 3453 || type == 3454 || type == 3455 || type == 3580 || type == 3581 || type == 4068 || type == 4069 || type == 4070) frames = 4;
+		else if (Main.itemAnimations[type] != null) { frames = Math.Max(1, Main.itemAnimations[type].FrameCount); frame = Main.itemAnimations[type].Frame; }
+		int h = sz.Y / frames;
+		r = new Rectangle(0, h * frame, sz.X, h);
+		return true;
+	}
+
 	// Plan 72, 10a.7 follow-up item 1 (decision 1: achievements as single-player, linked scope only): true from the first linked tick.
 	// The rewriter's `achievements-linked` edits read it: AchievementInitializer.Load's netMode gate opens, and the manager's Save and
 	// Load return at once (the linked host neither writes nor reads achievements.dat; local saves are step 15b). Unlinked: never set.
