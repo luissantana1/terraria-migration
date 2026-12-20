@@ -25,10 +25,11 @@ rsync -a --delete --exclude TerrariaServer.exe --exclude TerrariaServer.exe.conf
 cp "$MT/rust/target/release/libterraria_rs.so" "$SLOT_RT/libterraria_rs.so" || exit 2
 sed "s#target=\"[^\"]*libterraria_rs.so\"#target=\"$SLOT_RT/libterraria_rs.so\"#" "$MT/runtime/TerrariaServer.exe.config" > "$SLOT_RT/TerrariaServer.exe.config"
 cp "$MT/build-server/TerrariaServer.exe" "$SLOT_RT/TerrariaServer.exe" || exit 2
-# Plan 72, 10b-0a: NATIVE_SIM=1 runs the host with the native sim modules on (the census set of the 10b-1 runs: player, NPC,
-# projectile, sim phases and effects, items, recipes, loot, drops, shops, with the native tile grid shadowed). Off by default.
+# Plan 72, 10b-0a/0c: the host runs the native sim modules (the census set of the 10b-1 runs: player, NPC, projectile, sim phases
+# and effects, items, recipes, loot, drops, shops, with the native tile grid shadowed). On by default since 10b-0c; NATIVE_SIM=0
+# runs vanilla's managed code (the comparison baseline).
 NATIVE_ENV=()
-if [ "${NATIVE_SIM:-0}" = 1 ]; then
+if [ "${NATIVE_SIM:-1}" = 1 ]; then
   NATIVE_ENV=(RUST_LIVE=1 PLAYER_LIVE=1 NPC_LIVE=1 NPC_FRAME_SIM=1 PROJECTILE_LIVE=1 SIM_LIVE=1 SIM_EFFECTS=1 ITEM_LIVE=1 ITEM_DEFAULTS_LIVE=1 RECIPE_LIVE=1 LOOT_LIVE=1 DROPS_LIVE=1 SHOPS_LIVE=1 TILE_GRID_SHADOW=1)
   echo "native sim: ${NATIVE_ENV[*]}"
 fi

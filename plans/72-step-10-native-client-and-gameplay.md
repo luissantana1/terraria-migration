@@ -4810,3 +4810,14 @@ Gate (as decided for 10b): workspace build, build-server and build-host 0 errors
 
 Not changed: the surface scene's darker first frames (older, plan 72 round 10 "Still open"). Next: 10b-0c (the native sim on by
 default in the linked host; `tools/run-native-preview.sh` needs the user's OK to change).
+
+## 10b-0c status (2026-12-20, DONE): the native sim modules on by default in the linked host
+
+The user's OK (2026-12-20) to change `tools/run-native-preview.sh`. Both `tools/run-native-preview.sh` and `tools/capture-port.sh`
+(new files moved over the old) now start the host with the census switch set by default; `NATIVE_SIM=0` runs vanilla's managed
+code (the comparison baseline). Check: a short capture with no switch set printed the set, the host logged
+`[SIM] tick order native`, 0 native fallbacks, 0 reservation warnings. The preview was not started (it opens the user's window);
+its script passed `bash -n` and uses the same block. No game code changed, so the 10b-0b gate stands (identity 8e8957b8 x3).
+
+The user's next play session (`tools/run-native-preview.sh`) is the first on the native sim. 10b-0 is closed. Next: 10b-3a (the
+native tile grid authoritative, `TILE_GRID_LIVE`).

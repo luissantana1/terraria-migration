@@ -64,7 +64,7 @@ New capture scenes cover door and chest hover, placed wires and a torch-lit cave
 
 **10b-0a and 10b-0b (2026-12-20):** with the native sim modules on (`NATIVE_SIM=1` in `tools/capture-port.sh`) the player moves
 exactly as in vanilla on every tick of the 45 arena phases; the wings, mount and fall differences were the script events landing a
-tick late (fixed); no native fallbacks remain in the capture scenes. Next is 10b-0c (native on by default in the linked host).
+tick late (fixed); no native fallbacks remain in the capture scenes. 10b-0c (same day): native is the default in `tools/run-native-preview.sh` and `tools/capture-port.sh` (`NATIVE_SIM=0` for vanilla's managed code); the next play session is the first on the native sim. Next is 10b-3a.
 
 **Known remaining visual differences** (plan 72, round 10, "Still open"):
 - the interact icon's wand ammo, biome-torch hold style and the selected row's item colour;
