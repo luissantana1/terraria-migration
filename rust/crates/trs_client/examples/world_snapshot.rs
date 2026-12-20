@@ -54,7 +54,7 @@ fn main() {
     let entity_alpha: f32 = std::env::var("TRS_ENTITY_ALPHA").ok().and_then(|s| s.parse().ok()).unwrap_or(0.5);
     // Dust, gore and NPCs need this many ticks after every texture has loaded before the frame is taken (an NPC frame
     // advances only once its sheet is loaded, so the ticks are counted from then; each loop pass is one tick).
-    let ticks_needed = if effects.is_some() || npcs.is_some() { 180 } else { 0 };
+    let ticks_needed = if effects.is_some() || npcs.is_some() || bg.is_some() { 180 } else { 0 };
     let mut ready_ticks = 0;
     let tick = Duration::from_secs_f64(1.0 / 60.0);
     // Draw until every texture the view needs has arrived and uploaded.
@@ -104,6 +104,7 @@ fn main() {
         if ready && ready_ticks >= ticks_needed {
             break;
         }
+        std::thread::sleep(Duration::from_millis(4));
         assert!(start.elapsed() < Duration::from_secs(30), "textures did not arrive: {}", content.report());
     }
     let sky = view.sky_color.map(|v| v as f32 / 255.0);

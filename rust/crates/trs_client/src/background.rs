@@ -232,6 +232,32 @@ impl WxWorld for NativeWorld<'_> {
 }
 
 /// The sprites of a draw list (the sheets by name, the white texture under the two fills), before the zoom.
+/// The sky gradient of `DoDraw` (Main.cs 63395-63446): `Background_0` (`Main.background` = 0) tiled across the screen at
+/// `bgParallax` 0.1, coloured by `ColorOfTheSkies`, from `bgTopY` down; only while the camera is above the surface.
+/// The port had no draw for it, so the sky was the clear colour alone (flat white by day).
+pub fn sky_gradient(sizes: &SheetSizes, screen_x: f32, screen_y: f32, px: (u32, u32), world_surface: f64, game_menu: bool, color: [u8; 4]) -> Vec<BgDraw> {
+    let mut out = Vec::new();
+    if !((screen_y as f64) < world_surface * 16.0 + 16.0) {
+        return out;
+    }
+    let (tw, th) = (sizes.w(0), sizes.h(0));
+    if tw <= 0 || th <= 0 {
+        return out;
+    }
+    let start_x = (0.0 - trs_present::bg_surface::ieee_remainder(screen_x as f64 * 0.1, tw as f64) - (tw / 2) as f64) as i32;
+    let loops = px.0 as i32 / tw + 2;
+    let top_y = if game_menu { 0.0 } else { (0.0 - screen_y) / (world_surface as f32 * 16.0 - 600.0) * 200.0 };
+    let top = top_y as i32;
+    let mut height = (px.1 as i32).max(th);
+    if top + height < th {
+        height += th - (top + height);
+    }
+    for k in 0..loops {
+        out.push(BgDraw::rect(Sheet::Background(0), [start_x + tw * k, top, tw, height], color));
+    }
+    out
+}
+
 fn to_sprites<'a>(draws: impl Iterator<Item = &'a BgDraw>, content: &mut Content, renderer: &dyn Renderer, size_of: &dyn Fn(TextureId) -> Option<(u32, u32)>) -> Vec<Sprite> {
     let mut sprites = Vec::new();
     for d in draws {
@@ -656,6 +682,8 @@ pub struct Background {
     sky: SkyRun,
     sky_sizes: SkySizes,
     sky_draws: SkyDraws,
+    /// Vanilla's sky gradient (`TextureAssets.Background[background]` at `ColorOfTheSkies`, Main.cs 63426-63446): built each tick.
+    sky_gradient: Vec<BgDraw>,
     /// Plan 69 (7f7a, D2): the ambient sky (`TRS_BG=1`); `None` when the layer is off.
     amb: Option<AmbClient>,
     cloud_draws: Vec<CloudDraw>,
@@ -716,6 +744,7 @@ impl Background {
             amb: None,
             sky_sizes: SkySizes::default(),
             sky_draws: SkyDraws::default(),
+            sky_gradient: Vec::new(),
             cloud_draws: Vec::new(),
             cloud_uniform: None,
             view: (0.0, 0.0),
@@ -836,6 +865,7 @@ impl Background {
 
         // ColorOfTheSkies: SetBackColor's colour from the view (7f4a; the atmosphere fade is not fed yet, see plan 69).
         self.state.color_of_the_skies = u32::from_le_bytes(v.sky_color);
+        self.sky_gradient = sky_gradient(&self.sizes, screen.x, screen.y, px, v.world.world_surface, i.game_menu, v.sky_color);
         // Plan 69 (7f5): DoUpdate's stars and clouds (the surface gate), DrawBG's cloud reset, and the sky's draws (the
         // stars, then the sun and moon) for this tick.
         let alpha4 = self.state.alpha_front_layer[4];
@@ -934,7 +964,7 @@ impl Background {
         // The sky's sprites first (vanilla's DoDraw draws the sky before DrawBG), then the surface and the layers. The
         // clouds (plan 69, 7g1 e) go in where the surface had drawn `after` draws: each pass is flushed between the layers.
         let base = out.len();
-        let mut sprites = to_sprites(self.sky_draws.stars.iter().chain(self.sky_draws.sun.iter()), content, renderer, size_of);
+        let mut sprites = to_sprites(self.sky_gradient.iter().chain(self.sky_draws.stars.iter()).chain(self.sky_draws.sun.iter()), content, renderer, size_of);
         // The clouds are misc draws of the HorizonClouds pass (L3 part 5), placed after the sprites drawn before them.
         let uni = self.cloud_uniform;
         let view = self.view;

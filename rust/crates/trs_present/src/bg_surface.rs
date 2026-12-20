@@ -73,10 +73,10 @@ pub struct SheetSizes {
 }
 
 impl SheetSizes {
-    fn w(&self, i: i32) -> i32 {
+    pub fn w(&self, i: i32) -> i32 {
         self.width[i as usize]
     }
-    fn h(&self, i: i32) -> i32 {
+    pub fn h(&self, i: i32) -> i32 {
         self.height[i as usize]
     }
 }
