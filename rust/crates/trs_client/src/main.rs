@@ -807,6 +807,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             }
             let t0 = Instant::now();
+            // The light of this frame: the GPU blur with `TRS_LIGHT_GPU=1`, else the CPU blur (the default since 10a.11). Both go through
+            // `update_light`, so the lit view exists before the reveal below (the reveal sat inside the GPU-only branch, so with the
+            // default CPU light the discovered map was never fed: item 11 of the visual follow-up, a black minimap).
             if light_gpu {
                 let mut gpu = |c: &mut [[f32; 3]], d: &[[f32; 3]], w: usize, h: usize, p: usize| {
                     if let Err(e) = renderer.blur_light(c, d, w, h, p) {
@@ -814,13 +817,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                 };
                 v.update_light((dw, dh), Some(&mut gpu));
-                // Plan 72, 10a.9 item 1: the reveal feed. The lit area's light goes to the client's discovered map (vanilla's
-                // `Map.Update` by the lighting). The tile centre is the player's `MountedCenter` (SceneMetrics.TileCenter).
-                if let Some(view) = v.env.light.as_ref() {
-                    let mc = map_client.get_or_insert_with(|| trs_client::map_client::MapClient::new(v.world.width, v.world.height));
-                    let centre = snap_now.and_then(|s| s.players.iter().find(|p| p.index == 0)).map_or((0, 0), |p| ((p.mounted_center[0] / 16.0) as i32, (p.mounted_center[1] / 16.0) as i32));
-                    mc.store.reveal(&v.world, view, centre, mc.map_enabled);
-                }
+            } else {
+                v.update_light((dw, dh), None);
+            }
+            // Plan 72, 10a.9 item 1: the reveal feed. The lit area's light goes to the client's discovered map (vanilla's
+            // `Map.Update` by the lighting). The tile centre is the player's `MountedCenter` (SceneMetrics.TileCenter).
+            {
+                let mc = map_client.get_or_insert_with(|| trs_client::map_client::MapClient::new(v.world.width, v.world.height));
+                let centre = snap_now.and_then(|s| s.players.iter().find(|p| p.index == 0)).map_or((0, 0), |p| ((p.mounted_center[0] / 16.0) as i32, (p.mounted_center[1] / 16.0) as i32));
+                trs_client::map_client::feed_reveal(mc, v, centre);
             }
             if let Some(fx) = &mut effects {
                 fx.behind(v, (dw, dh));

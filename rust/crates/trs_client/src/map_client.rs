@@ -53,6 +53,15 @@ pub const MAP_OVERLAY_ALPHA_START: f32 = 0.35;
 /// `SpriteEffects.FlipHorizontally` (XNA: 1, the bit of the raw value that `GetBossHeadSpriteEffects` returns).
 pub const SPRITE_EFFECT_FLIP_HORIZONTALLY: u8 = 1;
 
+/// The reveal feed of one frame (plan 72, 10a.9 item 1; the visual follow-up's item 11): the view's lit area goes to the discovered
+/// map. Run after `WorldView::update_light` in both light modes. Returns the tiles that changed (0 when the view has no light yet).
+pub fn feed_reveal(mc: &mut MapClient, v: &crate::world_view::WorldView, tile_center: (i32, i32)) -> usize {
+    match v.env.light.as_ref() {
+        Some(view) => mc.store.reveal(&v.world, view, tile_center, mc.map_enabled),
+        None => 0,
+    }
+}
+
 /// `Main.UnderworldLayer` (Main.cs 2886): `maxTilesY - 200`.
 pub fn underworld_layer(max_tiles_y: i32) -> i32 {
     max_tiles_y - 200
@@ -778,6 +787,59 @@ mod piece_tests {
         // Row 3, column 1 of piece 1 (world column 2001): bytes (1 + 3 * 2000) * 4.
         let k = (3 * 2000 + 1) * 4;
         assert_eq!(&p[k..k + 4], &[10, 20, 30, 255]);
+    }
+
+    /// Item 11 of the visual follow-up (the black minimap): the CPU light path (the default) feeds the reveal. A view lit by `update_light`
+    /// with no GPU blur reveals the tiles around the player in the discovered map, the render cache gets their colours (not black), and the
+    /// upload sends the dirty region of the piece (not the whole piece, and not nothing).
+    #[test]
+    fn a_cpu_lit_view_reveals_the_map_and_uploads_the_dirty_region() {
+        let mut w = World::new(400, 300);
+        for x in 0..400 {
+            for y in 150..300 {
+                let t = w.tile_mut(x, y);
+                t.set_active(true);
+                t.tile_type = 0; // dirt
+            }
+        }
+        w.world_surface = 150.0;
+        w.rock_layer = 220.0;
+        let mut v = crate::world_view::WorldView::new(w, 1);
+        v.look_at_tile(200, 140);
+        v.set_sky_from_snapshot(27000.0, true, 0, 0.0, false, false);
+        v.update_light((960, 540), None);
+        let mut mc = MapClient::new(400, 300);
+        // Control: a view that was never lit (what the CPU path gave the reveal before the fix) reveals nothing.
+        let unlit = crate::world_view::WorldView::new(World::new(400, 300), 1);
+        assert_eq!(feed_reveal(&mut MapClient::new(400, 300), &unlit, (200, 140)), 0);
+        let changed = feed_reveal(&mut mc, &v, (200, 140));
+        assert!(changed > 0, "the lit view reached the reveal");
+        // The render cache is filled a capped number of tiles a frame (`MAX_MAP_UPDATES`), as vanilla does: a few frames finish the area.
+        for _ in 0..8 {
+            feed_reveal(&mut mc, &v, (200, 140));
+        }
+        assert!(mc.store.copy.is_revealed(200, 145), "a tile next to the player is revealed");
+        assert!(!mc.store.copy.is_revealed(5, 5), "a tile far outside the view is not");
+        // The render cache holds a colour for the dirt tile (alpha 255, not black).
+        let (cols, _) = mc.store.renderer.texture.piece_count();
+        assert_eq!(cols, 1);
+        let piece = mc.store.renderer.texture.copy_piece(0, 0);
+        let k = (150 * 400 + 200) * 4;
+        assert_eq!(piece[k + 3], 255, "the dirt tile's texel is opaque");
+        assert!(piece[k] as u32 + piece[k + 1] as u32 + piece[k + 2] as u32 > 0, "and not black: {:?}", &piece[k..k + 4]);
+        // First upload adds the piece (its dirt is then clean); a second reveal that changes tiles uploads a region smaller than the piece.
+        let mut r = Rec::default();
+        mc.store.upload(&mut r).unwrap();
+        assert_eq!(r.added.len(), 1);
+        // The light engine presents a new map every four frames (its cycle), so walk a few frames after the camera moves.
+        v.look_at_tile(260, 140);
+        for _ in 0..6 {
+            v.update_light((960, 540), None);
+            feed_reveal(&mut mc, &v, (260, 140));
+        }
+        mc.store.upload(&mut r).unwrap();
+        assert_eq!(r.regions.len(), 1, "one changed piece, one region");
+        assert!(r.update_bytes > 0 && r.update_bytes < 400 * 300 * 4, "the dirty region only: {} bytes", r.update_bytes);
     }
 
     #[test]
