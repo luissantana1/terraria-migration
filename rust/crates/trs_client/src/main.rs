@@ -35,9 +35,10 @@
 //! - `TRS_PROJ=1`                projectiles from the `TRS_SNAPSHOT_DUMP` rows: the sweep's PASS types drawn (plan 69, 7d1), the rest as boxes
 //! - `TRS_BG=1`                 the background state machine ticked per client tick and drawn before the world (plan 69, 7f1c, 7f3); the rain after the projectiles (7f6)
 //! - `TRS_ENTITY_LIGHTS=1`      the sim's light list from the `TRS_SNAPSHOT_DUMP` rows added to the light map, kept per update as vanilla does (plan 69, 7g6 s4)
-//! - `TRS_INPUT=1`              the input layer on the window: events through the collector and `run_input_tick`, one dump line per frame in the T1 probe's format (plan 71, 9f1); `TRS_INPUT_PROFILES=dir` (a copy of `input profiles.json`), `TRS_INPUT_RECORD=path` (the raw script), `TRS_INPUT_WORDS=1` (the input words)
+//! - `TRS_INPUT=1`              the input layer on the window: events through the collector and `run_input_tick`, the dump line per frame in the T1 probe's format prints only with `TRS_DEBUG_LOG=1` (plan 71, 9f1); `TRS_INPUT_PROFILES=dir` (a copy of `input profiles.json`), `TRS_INPUT_RECORD=path` (the raw script), `TRS_INPUT_WORDS=1` (the input words)
 //! - `TRS_AUDIO=1`              the title screen's audio over the real content and an SDL3 stream (build with `--features audio`; plan 70, 8h9); `TRS_CONFIG=path` reads the three volumes from a `config.json`
 //! - `TRS_UI_BRIDGE=1`          the production UI asset bridge (plan 72, 10a.5): the static UI sheets, the fonts and the sprite remap run each frame; nothing is drawn into it yet; the exit line reports what loaded
+//! - `TRS_DEBUG_LOG=1`          the per-tick and per-frame console lines (the input dump line, the layer error lines); off by default (10a visual follow-up)
 //! - `TRS_NPCS_LOG=1`            with `TRS_NPCS=1`: one line per NPC drawn (slot, type, frame, screen box)
 //!
 //! Prints a report at exit. Exit status 1 when the validation layer reported anything, no frame was drawn, or a frame
@@ -129,9 +130,23 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut limiter = FrameLimiter::new(env("TRS_FPS_CAP").and_then(|s| s.parse().ok()).unwrap_or(0));
     let mut script = env_flag("TRS_TEST_RESIZE", false).then(ResizeScript::new);
 
-    let mut platform = Platform::new("Terraria", w, h, mode)?;
-    let extensions = platform.vulkan_instance_extensions()?;
-    let mut renderer = {
+    // `TRS_GRAB=frame:path,frame:path`: the visual follow-up's frame grabs (plan 72, "10a visual follow-up status"). The client runs
+    // its normal loop on an SDL dummy window and an offscreen Vulkan target of the window's size; at each listed frame (the loop's
+    // count, loading frames included) the target is read back and written as a PNG, and the client exits after the last one.
+    let mut grabs: Vec<(u64, String)> = env("TRS_GRAB")
+        .map(|spec| spec.split(',').filter_map(|p| p.split_once(':').and_then(|(f, path)| Some((f.trim().parse().ok()?, path.trim().to_string())))).collect())
+        .unwrap_or_default();
+    grabs.sort();
+    let grab_mode = !grabs.is_empty();
+    if grab_mode && std::env::var_os("SDL_VIDEODRIVER").is_none() {
+        std::env::set_var("SDL_VIDEODRIVER", "dummy");
+    }
+    let mut platform = if grab_mode { Platform::new_without_vulkan("Terraria", w, h, mode)? } else { Platform::new("Terraria", w, h, mode)? };
+    let mut renderer = if grab_mode {
+        let (gw, gh) = (w, h);
+        VulkanRenderer::new_headless(gw, gh, options)?
+    } else {
+        let extensions = platform.vulkan_instance_extensions()?;
         let p = &platform;
         VulkanRenderer::new(
             &extensions,
@@ -140,6 +155,27 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             options,
         )?
     };
+    let mut loop_frame: u64 = 0;
+    macro_rules! grab_hook {
+        ($label:lifetime, $size:expr) => {
+            if grab_mode {
+                while grabs.first().is_some_and(|g| g.0 <= loop_frame) {
+                    let (_, path) = grabs.remove(0);
+                    let (gw, gh) = $size;
+                    match renderer.read_pixels() {
+                        Ok(Some(px)) => {
+                            trs_client::png::write(&path, gw, gh, &px);
+                            eprintln!("[client] grab: frame {loop_frame} written to {path} ({gw}x{gh})");
+                        }
+                        other => eprintln!("[client] grab: frame {loop_frame} not written ({:?})", other.map(|o| o.map(|v| v.len()))),
+                    }
+                }
+                if grabs.is_empty() {
+                    break $label;
+                }
+            }
+        };
+    }
     eprintln!(
         "[client] {} | drawable {:?} | vsync {} | validation {}",
         renderer.device_name(),
@@ -187,9 +223,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.4: the live world, from the host's tiles (one priming tick sizes it), when a link is on and no file is named.
     let mut tile_feed: Option<trs_client::tile_feed::TileFeed> = None;
     if let (None, Some(s)) = (&world, sim.as_mut()) {
-        let (w, feed) = trs_client::tile_feed::open_live_world(s)?;
+        let (w, mut feed) = trs_client::tile_feed::open_live_world(s)?;
         eprintln!("[client] live world {}x{} from the host link (tile feed)", w.width, w.height);
         let mut v = WorldView::new(w, 1);
+        // The live world is framed chunk by chunk as the feed writes (item 5 of the visual follow-up), from the priming answer on.
+        v.frame_regions(&feed.take_frame_regions());
         let spawn = v.world.spawn;
         v.look_at_tile(spawn.0, spawn.1);
         if let Some(t) = env("TRS_TIME").and_then(|t| t.split_once(':').and_then(|(h, m)| Some(h.parse::<f64>().ok()? + m.parse::<f64>().ok()? / 60.0))) {
@@ -426,6 +464,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // The buff type under the mouse this frame (147 is the banner buff: `Main.bannerMouseOver`), -1 for none.
     let mut buff_hover_type: i32 = -1;
     'main: loop {
+        loop_frame += 1;
         events.clear();
         platform.poll_events(&mut events);
         for e in &events {
@@ -580,6 +619,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (Some(v), Some(f)) = (world.as_mut(), tile_feed.as_mut()) {
                         if let Some(block) = block {
                             f.apply(&mut v.world, &block)?;
+                            v.frame_regions(&f.take_frame_regions());
                         }
                         // Plan 72, 10a.4 side block: the world header and scene flags of this tick (every tick, as the file's).
                         if let Some(side) = s.side() {
@@ -675,6 +715,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 eprintln!("[client] {line}");
             }
             renderer.render(&trs_render::Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &splash, misc: &[], screen: &[] })?;
+            grab_hook!('main, (dw, dh));
             last_frame = Some(Instant::now());
             limiter.wait();
             continue;
@@ -687,9 +728,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let mut bg_misc: Vec<trs_client::background::BgMisc> = Vec::new();
         if let Some(v) = &mut world {
             let speed = 16.0;
-            v.camera[0] += speed * (held[0] as i32 - held[1] as i32) as f32;
-            v.camera[1] += speed * (held[2] as i32 - held[3] as i32) as f32;
-            v.camera[0] += auto_pan;
+            // Plan 72, 10a visual follow-up item 7: a linked client follows its player (vanilla's `DoDraw_UpdateCameraPosition`:
+            // `screenPosition = PlayerFocusedScreenPosition()` = the player's centre less half the view, truncated, then
+            // `ClampScreenPositionToWorld` to the play area, 640 px in from each world edge). The arrow-key pan is for the unlinked view.
+            let follow = snap_now.filter(|_| linked).and_then(|s| s.entities.iter().find(|e| e.kind == terraria_rs::sim::snapshot::SNAP_PLAYER && e.index == 0));
+            if let Some(row) = follow {
+                v.camera = trs_client::world_view::follow_camera([row.x + 10.0, row.y + 21.0], (dw, dh), v.zoom, (v.world.width as f32 * 16.0, v.world.height as f32 * 16.0));
+            } else {
+                v.camera[0] += speed * (held[0] as i32 - held[1] as i32) as f32;
+                v.camera[1] += speed * (held[2] as i32 - held[3] as i32) as f32;
+                v.camera[0] += auto_pan;
+            }
             v.zoom_by(0.02 * (zoom_keys[0] as i32 - zoom_keys[1] as i32) as f32);
             let elapsed = fx_last.elapsed();
             fx_last = Instant::now();
@@ -744,7 +793,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             if light_gpu {
                 let mut gpu = |c: &mut [[f32; 3]], d: &[[f32; 3]], w: usize, h: usize, p: usize| {
                     if let Err(e) = renderer.blur_light(c, d, w, h, p) {
-                        eprintln!("[client] GPU light blur: {e}");
+                        trs_client::debug_eprintln!("[client] GPU light blur: {e}");
                     }
                 };
                 v.update_light((dw, dh), Some(&mut gpu));
@@ -883,19 +932,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 hud_labels_tried = true;
                 match trs_client::hud::HudLabels::from_manager(&loc.manager) {
                     Ok(l) => hud_labels = Some(l),
-                    Err(e) => eprintln!("[client] HUD labels: {e}"),
+                    Err(e) => trs_client::debug_eprintln!("[client] HUD labels: {e}"),
                 }
                 match trs_client::hud::invasion_strings(loc) {
                     Ok(s) => invasion_strings = Some(s),
-                    Err(e) => eprintln!("[client] invasion strings: {e}"),
+                    Err(e) => trs_client::debug_eprintln!("[client] invasion strings: {e}"),
                 }
                 match trs_client::info_text::InfoTexts::from_localization(loc) {
                     Ok(t) => info_texts = Some(t),
-                    Err(e) => eprintln!("[client] info texts: {e}"),
+                    Err(e) => trs_client::debug_eprintln!("[client] info texts: {e}"),
                 }
                 match trs_client::container_frame::chest_lang(loc) {
                     Ok(l) => chest_lang = Some(l),
-                    Err(e) => eprintln!("[client] chest strings: {e}"),
+                    Err(e) => trs_client::debug_eprintln!("[client] chest strings: {e}"),
                 }
                 craft_inter = loc.legacy_values("inter");
                 {
@@ -907,7 +956,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
                 match trs_client::banner_frame::banner_strings(loc) {
                     Ok(s) => banner_strings = Some(s),
-                    Err(e) => eprintln!("[client] banner strings: {e}"),
+                    Err(e) => trs_client::debug_eprintln!("[client] banner strings: {e}"),
                 }
             }
         }
@@ -1068,7 +1117,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if let Some(t) = menu.take_clipboard_write() {
                 if let Err(e) = platform.set_clipboard_text(&t) {
-                    eprintln!("[menu] clipboard: {e:?}");
+                    trs_client::debug_eprintln!("[menu] clipboard: {e:?}");
                 }
             }
             if menu.text_input_wanted() != menu_text_input_on {
@@ -1081,10 +1130,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             block_mouse.menu_frame();
             if let Err(e) = menu.draw(&mut ui_batch, ui_bridge.assets(), fonts.as_deref(), &frame, &mut menu_report) {
-                eprintln!("[menu] draw: {e:?}");
+                trs_client::debug_eprintln!("[menu] draw: {e:?}");
             }
             let out = ui_bridge.finish(&mut ui_batch, &mut content, &mut renderer);
             renderer.render(&trs_render::Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &out, misc: &[], screen: &[] })?;
+            grab_hook!('main, (dw, dh));
             if !menu.running() {
                 eprintln!("[menu] end: {:?} after {} frames; mode {}", menu.outcome, menu.frames, trs_client::menu_client::mode_label(&menu.state));
             }
@@ -1145,7 +1195,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             let draws = item_popups.draw(&pf, &measure);
             if let Err(e) = trs_client::item_popup_feed::draw_popups(&mut ui_batch, &fonts, &draws, glow) {
-                eprintln!("[client] popup text: {e:?}");
+                trs_client::debug_eprintln!("[client] popup text: {e:?}");
             }
         }
         // Layer draws: a wired layer waits (draws nothing) until the UI bridge is ready; the bridge runs while any layer is wired.
@@ -1183,7 +1233,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         ui_bridge.register_external(&name, size, id);
                     }
                 }
-                Err(e) => eprintln!("[client] map pieces: {e:?}"),
+                Err(e) => trs_client::debug_eprintln!("[client] map pieces: {e:?}"),
             }
         }
         // `MouseOversClear` (Main.cs 17223): the mouse text cache and this frame's hover name start empty.
@@ -1196,12 +1246,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             npc_chat_release = true;
         }
         let ui_frame = layers.draw_interface(
-            &mut |layer: &trs_ui::layers::Layer| match layer.name.as_str() {
+            // A layer that failed between its `begin` and `end` leaves the batch open; the next layer starts clean (every later layer
+            // used to fail with `AlreadyOpen` after the first such failure).
+            &mut |layer: &trs_ui::layers::Layer| match {
+                ui_batch.abandon_open();
+                layer.name.as_str()
+            } {
                 "Vanilla: Resource Bars" => {
                     if let (true, Some(l), Some(snap), Some(fonts)) = (ui_bridge.ready(), hud_labels.as_ref(), snap_now, ui_bridge.fonts()) {
                         let bl = l.bar_labels();
                         if let Err(e) = trs_client::hud::draw_resource_bars(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, &bl, snap, &hud_screen) {
-                            eprintln!("[client] resource bars: {e:?}");
+                            trs_client::debug_eprintln!("[client] resource bars: {e:?}");
                         }
                         // The buff icon under the mouse (`DrawInterface_Resources_Buffs`): `MouseTextHackZoom(name, tooltip, noOverride: true)`.
                         if let (Some(slot), Some((p, _)), Some(loc)) = (hud.buff_hover, trs_client::hud_inputs::local_player(&snap.players, &snap.entities), loader.as_ref().and_then(|l| l.localization.as_ref())) {
@@ -1292,7 +1347,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         inv_route.queue.push(rec);
                                     }
                                 }
-                                Err(e) => eprintln!("[client] full map: {e:?}"),
+                                Err(e) => trs_client::debug_eprintln!("[client] full map: {e:?}"),
                             }
                             return true;
                         }
@@ -1317,7 +1372,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     inv_route.queue.push(rec);
                                 }
                             }
-                            Err(e) => eprintln!("[client] minimap: {e:?}"),
+                            Err(e) => trs_client::debug_eprintln!("[client] minimap: {e:?}"),
                         }
                     }
                     true
@@ -1347,7 +1402,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     if w.cursor {
                                         if let Some(snap) = snap_now {
                                             if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
-                                                eprintln!("[client] cursor: {e:?}");
+                                                trs_client::debug_eprintln!("[client] cursor: {e:?}");
                                             }
                                         }
                                     }
@@ -1370,7 +1425,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         options_save_quit = true;
                                     }
                                 }
-                                Err(e) => eprintln!("[client] ingame options: {e:?}"),
+                                Err(e) => trs_client::debug_eprintln!("[client] ingame options: {e:?}"),
                             }
                         }
                     }
@@ -1379,7 +1434,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
                         menu.controls.update_at(mouse, hud_screen.mouse_left, false);
                         if let Err(e) = menu.controls.draw(mouse, hud_screen.mouse_left, &mut ui_batch) {
-                            eprintln!("[client] controls: {e:?}");
+                            trs_client::debug_eprintln!("[client] controls: {e:?}");
                         }
                         return false;
                     }
@@ -1403,7 +1458,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             assets: ui_bridge.assets(),
                         };
                         if let Err(e) = options.draw_settings_button(&mut ui_batch, &frame) {
-                            eprintln!("[client] settings button: {e:?}");
+                            trs_client::debug_eprintln!("[client] settings button: {e:?}");
                         }
                     }
                     true
@@ -1411,7 +1466,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 "Vanilla: Cursor" => {
                     if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
                         if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
-                            eprintln!("[client] cursor: {e:?}");
+                            trs_client::debug_eprintln!("[client] cursor: {e:?}");
                         }
                     }
                     true
@@ -1420,7 +1475,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, Some(t), Some(fonts), Some(snap), Some(v)) = (ui_bridge.ready(), info_texts.as_ref(), ui_bridge.fonts(), snap_now, world.as_ref()) {
                         match trs_client::hud::draw_info_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, t, snap, &hud_screen, [v.world.width as i32, v.world.height as i32], &npc_name_of, sim.as_ref().and_then(|s| s.banners())) {
                             Ok(_) => {}
-                            Err(e) => eprintln!("[client] info accessories: {e:?}"),
+                            Err(e) => trs_client::debug_eprintln!("[client] info accessories: {e:?}"),
                         }
                     }
                     true
@@ -1428,7 +1483,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 "Vanilla: Builder Accessories Bar" => {
                     if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
                         if let Err(e) = trs_client::hud::draw_builder_layer(&mut ui_batch, ui_bridge.assets(), snap, &hud_screen) {
-                            eprintln!("[client] builder accessories: {e:?}");
+                            trs_client::debug_eprintln!("[client] builder accessories: {e:?}");
                         }
                     }
                     true
@@ -1437,7 +1492,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
                         let light = world.as_ref().and_then(|v| v.lighting.as_ref());
                         if let Err(e) = trs_client::hud::draw_health_bars_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), snap, &hud_screen, local_grav_dir, light) {
-                            eprintln!("[client] entity health bars: {e:?}");
+                            trs_client::debug_eprintln!("[client] entity health bars: {e:?}");
                         }
                     }
                     true
@@ -1445,20 +1500,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 "Vanilla: Invasion Progress Bars" => {
                     if let (true, Some(s), Some(fonts), Some(snap)) = (ui_bridge.ready(), invasion_strings.as_ref(), ui_bridge.fonts(), snap_now) {
                         if let Err(e) = trs_client::hud::draw_invasion_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, s, snap, &hud_screen, 0) {
-                            eprintln!("[client] invasion bar: {e}");
+                            trs_client::debug_eprintln!("[client] invasion bar: {e}");
                         }
                         // Plan 72, 10a.7 item 3: `BigBossProgressBar.Draw` after the invasion bar, when `HealthBarDrawSettings != 0`
                         // (the setting is a caller value, 1 until 10a.12 reads the saved one, as layer 14).
                         let boss_feed = sim.as_ref().and_then(|s| s.boss_feed());
                         if let Err(e) = trs_client::hud::draw_boss_bars_layer(&mut hud, &mut ui_batch, ui_bridge.assets(), &fonts, snap, boss_feed, &hud_screen, 1) {
-                            eprintln!("[client] boss bars: {e}");
+                            trs_client::debug_eprintln!("[client] boss bars: {e}");
                         }
                     }
                     true
                 }
                 "Vanilla: Town NPC House Banners" => {
                     if let Err(e) = trs_client::hud::draw_house_banners_layer(&hud_screen, local_grav_dir) {
-                        eprintln!("[client] house banners: {e}");
+                        trs_client::debug_eprintln!("[client] house banners: {e}");
                     }
                     true
                 }
@@ -1605,7 +1660,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         emote.open_from_button([hud_screen.width as f32, hud_screen.height as f32], hud_screen.ui_scale, ui_bridge.assets(), &unlocks, [sheet.size[0] as i32, sheet.size[1] as i32]);
                                     }
                                 }
-                                Err(e) => eprintln!("[client] inventory: {e:?}"),
+                                Err(e) => trs_client::debug_eprintln!("[client] inventory: {e:?}"),
                             }
                         }
                     }
@@ -1645,7 +1700,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         inv_route.queue.push(r);
                                     }
                                 }
-                                Err(e) => eprintln!("[client] hair window: {e:?}"),
+                                Err(e) => trs_client::debug_eprintln!("[client] hair window: {e:?}"),
                             }
                         }
                     }
@@ -1700,7 +1755,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             match trs_client::dresser_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut dresser_client, sim.as_ref().and_then(|s| s.dresser()), player, screen, labels, &mut dresser_preview) {
                                 Ok(Some(rec)) => inv_route.queue.push(rec),
                                 Ok(None) => {}
-                                Err(e) => eprintln!("[client] dresser window: {e:?}"),
+                                Err(e) => trs_client::debug_eprintln!("[client] dresser window: {e:?}"),
                             }
                         }
                     }
@@ -1723,7 +1778,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             using_gamepad: false,
                         };
                         if let Err(e) = achievement_popups.draw_in_game(&mut ui_batch, ui_bridge.assets(), &fonts, &input) {
-                            eprintln!("[client] achievement popups: {e:?}");
+                            trs_client::debug_eprintln!("[client] achievement popups: {e:?}");
                         }
                     }
                     true
@@ -1733,12 +1788,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         // Plan 72, 10a.7 item 1 (decision 1): the monitor's lines are the host's, every tick (the UI feed).
                         if let Some(feed) = sim.as_ref().and_then(|s| s.ui_feed()) {
                             if let Err(e) = trs_client::chat_frame::sync_chat_monitor(&mut chat.monitor, &fonts, hud_screen.width, hud_screen.ui_scale, feed) {
-                                eprintln!("[client] chat monitor: {e:?}");
+                                trs_client::debug_eprintln!("[client] chat monitor: {e:?}");
                             }
                         }
                         let text = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
                         if let Err(e) = trs_client::chat_frame::draw_player_chat(&mut ui_batch, &fonts, ui_bridge.assets(), &mut chat, [hud_screen.width, hud_screen.height], text, hud_screen.mouse_left, hud_screen.mouse_left_release) {
-                            eprintln!("[client] player chat: {e:?}");
+                            trs_client::debug_eprintln!("[client] player chat: {e:?}");
                         }
                     }
                     true
@@ -1754,7 +1809,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let pv = trs_ui::inworld::PlayerView { position: [r.x, r.y], width: r.width, height: r.height, velocity: [r.velocity_x, r.velocity_y], shadow_pos2: [0.0; 2], ruler_line: false, ruler_grid: false, builder_ruler: 0, builder_grid: 0, spectating: -1, dead: p.dead != 0 };
                             let colour = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
                             if let Err(e) = trs_ui::npc_chat_layers::draw_sign_bubble_layer(&mut ui_batch, ui_bridge.assets(), &screen, &pv, Some(sign), colour) {
-                                eprintln!("[client] sign bubble: {e:?}");
+                                trs_client::debug_eprintln!("[client] sign bubble: {e:?}");
                             }
                         }
                     }
@@ -1773,7 +1828,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             (true, Some(loc)) => match trs_client::chat_frame::death_texts(loc, &inter38, snap.ui.lost_coins, snap.ui.respawn_timer) {
                                 Ok(t) => Some(t),
                                 Err(e) => {
-                                    eprintln!("[client] death texts: {e}");
+                                    trs_client::debug_eprintln!("[client] death texts: {e}");
                                     None
                                 }
                             },
@@ -1788,7 +1843,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     inv_route.queue.push(rec);
                                 }
                             }
-                            Err(e) => eprintln!("[client] death text: {e:?}"),
+                            Err(e) => trs_client::debug_eprintln!("[client] death text: {e:?}"),
                         }
                     }
                     true
@@ -1826,7 +1881,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         trs_client::click_router::route_npc_interact(kind, &mut inv_route.queue);
                                     }
                                 }
-                                Err(e) => eprintln!("[client] NPC chat: {e:?}"),
+                                Err(e) => trs_client::debug_eprintln!("[client] NPC chat: {e:?}"),
                             }
                         }
                     }
@@ -1848,7 +1903,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
                         if let Some(fonts) = ui_bridge.fonts() {
                             if let Err(e) = emote.draw(mouse, hud_screen.mouse_left, pulse, &fonts, ui_bridge.assets(), &lookup, &mut ui_batch) {
-                                eprintln!("[client] emote menu: {e:?}");
+                                trs_client::debug_eprintln!("[client] emote menu: {e:?}");
                             }
                         }
                         // Plan 72, 10a.10 (mouse text producer): the hovered emote's text (`EmoteButton`'s hover), rarity 0, for layer 33.
@@ -1880,7 +1935,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 inv_route.queue.push(rec);
                             }
                             if let Err(e) = creative.draw(&mut ui_batch, ui_bridge.assets()) {
-                                eprintln!("[client] creative powers: {e:?}");
+                                trs_client::debug_eprintln!("[client] creative powers: {e:?}");
                             }
                         }
                     }
@@ -1913,7 +1968,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         }
                         let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
                         if let Err(e) = bestiary.draw(mouse, hud_screen.mouse_left, pulse, &mut ui_batch) {
-                            eprintln!("[client] bestiary: {e:?}");
+                            trs_client::debug_eprintln!("[client] bestiary: {e:?}");
                         }
                     }
                     // Plan 72, 10a.9f: the achievements page opened from the options window (`IngameFancyUI.OpenAchievements`): its
@@ -1924,7 +1979,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let _ = achievements.update(mouse, hud_screen.mouse_left);
                             let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
                             if let Err(e) = achievements.draw(&mut ui_batch, &fonts, mouse, hud_screen.mouse_left, pulse) {
-                                eprintln!("[client] achievements: {e:?}");
+                                trs_client::debug_eprintln!("[client] achievements: {e:?}");
                             }
                         }
                     }
@@ -1940,7 +1995,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         let input = trs_ui::textdraw::TextInput { pulse, mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
                         let resolve = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
                         if let Err(e) = mouse_text.draw_layer(&mut ui_batch, &fonts, &input, &layer, &resolve, hud_screen.ui_scale) {
-                            eprintln!("[client] mouse text: {e:?}");
+                            trs_client::debug_eprintln!("[client] mouse text: {e:?}");
                         }
                     }
                     true
@@ -2052,7 +2107,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     hover_item = out.hover_slot.zip(snap_now.and_then(trs_client::inventory_layer::phase_table)).and_then(|(slot, t)| t.inventory.get(slot).map(|s| s.item));
                                 }
                             }
-                            Err(e) => eprintln!("[client] hotbar: {e:?}"),
+                            Err(e) => trs_client::debug_eprintln!("[client] hotbar: {e:?}"),
                         }
                     }
                     true
@@ -2116,10 +2171,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         Err(trs_ui::mouse_text::MouseTextError::Blocked(what)) => {
                             // The item and buff tooltips are not ported (owed, 8e1c and 8e1g); the box is skipped and named once.
                             if !std::mem::replace(&mut blocked_named, true) {
-                                eprintln!("[client] mouse text: {what} not ported, the box is skipped");
+                                trs_client::debug_eprintln!("[client] mouse text: {what} not ported, the box is skipped");
                             }
                         }
-                        Err(e) => eprintln!("[client] mouse text: {e:?}"),
+                        Err(e) => trs_client::debug_eprintln!("[client] mouse text: {e:?}"),
                     }
                 }
             }
@@ -2213,6 +2268,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         renderer.set_view_flip(local_grav_dir != 1.0);
         renderer.set_view_flip_upto(world_sprites);
         let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws, screen: &screen_draws })?;
+        grab_hook!('main, (dw, dh));
         let now = Instant::now();
         // Frame intervals while loading, after the first frame (which includes startup).
         if let (Some(prev), Some(_), None) = (last_frame, content.load_started, content.load_finished) {

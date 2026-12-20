@@ -62,6 +62,32 @@ pub fn record_from_tile(t: &Tile) -> TileRecord {
     }
 }
 
+/// A tile rectangle the feed wrote that needs framing (plan 72, 10a visual follow-up item 5): the host's tiles are unframed (its
+/// `Main.tile` holds frame 0 for every tile that is not frame-important), and vanilla's client frames what it receives
+/// (`WorldGen.SectionTileFrame`). Ends exclusive. `reset` is vanilla's `resetFrame`: true for tiles the cache had never held.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameRegion {
+    pub x0: i32,
+    pub y0: i32,
+    pub x1: i32,
+    pub y1: i32,
+    pub reset: bool,
+}
+
+/// The tile a host record writes over `old`: the host's fields, with the client's own frame numbers (the random variant of a block
+/// or wall, which the host never rolls; the framing rolls it for chunks the cache never held) kept while the tile and wall are what
+/// they were. A tile placed over another one takes the host's number (variant 0) until its chunk is framed fresh.
+fn merge_framed(old: &Tile, new: Tile) -> Tile {
+    let mut t = new;
+    if t.active() && old.active() && old.tile_type == t.tile_type {
+        t.set_frame_number(old.frame_number());
+    }
+    if t.wall != 0 && old.wall == t.wall {
+        t.set_wall_frame_number(old.wall_frame_number());
+    }
+    t
+}
+
 /// The chunk cache over a world of `width` x `height` tiles.
 pub struct TileFeed {
     width: i32,
@@ -74,13 +100,15 @@ pub struct TileFeed {
     frame: u64,
     /// Tiles written from host answers so far.
     pub tiles_applied: u64,
+    /// Rectangles written and not yet framed (see [`FrameRegion`]); the caller drains them with [`TileFeed::take_frame_regions`].
+    regions: Vec<FrameRegion>,
 }
 
 impl TileFeed {
     pub fn new(width: i32, height: i32) -> Self {
         let chunks_x = (width + CHUNK - 1) / CHUNK;
         let chunks_y = (height + CHUNK - 1) / CHUNK;
-        Self { width, height, chunks_x, chunks_y, refreshed: vec![0; (chunks_x * chunks_y).max(0) as usize], frame: 0, tiles_applied: 0 }
+        Self { width, height, chunks_x, chunks_y, refreshed: vec![0; (chunks_x * chunks_y).max(0) as usize], frame: 0, tiles_applied: 0, regions: Vec::new() }
     }
 
     pub fn width(&self) -> i32 {
@@ -94,6 +122,15 @@ impl TileFeed {
     /// Starts a frame: the chunk ages count from here.
     pub fn begin_frame(&mut self) {
         self.frame += 1;
+    }
+
+    /// The rectangles written since the last call, to be framed (`WorldView::frame_regions`).
+    pub fn take_frame_regions(&mut self) -> Vec<FrameRegion> {
+        std::mem::take(&mut self.regions)
+    }
+
+    fn chunk_seen(&self, cx: i32, cy: i32) -> bool {
+        self.refreshed[(cx * self.chunks_y + cy) as usize] != 0
     }
 
     /// The rectangle to request for a view covering `view` (tiles): chunk-aligned, grown by the margin, clipped to the world.
@@ -128,14 +165,27 @@ impl TileFeed {
             return Err(format!("tile rectangle {r:?} is outside the {}x{} world", self.width, self.height));
         }
         let h = r.h as usize;
+        // One region per chunk the answer covers (reset where the chunk is new), so a re-sent chunk keeps its variants.
+        let mut fresh = std::collections::HashSet::new();
+        for cx in r.x / CHUNK..=(r.x + r.w - 1) / CHUNK {
+            for cy in r.y / CHUNK..=(r.y + r.h - 1) / CHUNK {
+                if !self.chunk_seen(cx, cy) {
+                    fresh.insert((cx, cy));
+                }
+            }
+        }
         for (k, rec) in block.records.iter().enumerate() {
             let x = r.x + (k / h) as i32;
             let y = r.y + (k % h) as i32;
-            *world.tile_mut(x, y) = if rec.present == 0 { Tile::default() } else { tile_from_record(rec) };
+            let new = if rec.present == 0 { Tile::default() } else { tile_from_record(rec) };
+            *world.tile_mut(x, y) = merge_framed(world.tile(x, y), new);
         }
         for cx in r.x / CHUNK..=(r.x + r.w - 1) / CHUNK {
             for cy in r.y / CHUNK..=(r.y + r.h - 1) / CHUNK {
                 self.refreshed[(cx * self.chunks_y + cy) as usize] = self.frame;
+                let (x0, y0) = ((cx * CHUNK).max(r.x), (cy * CHUNK).max(r.y));
+                let (x1, y1) = (((cx + 1) * CHUNK).min(r.x + r.w), ((cy + 1) * CHUNK).min(r.y + r.h));
+                self.regions.push(FrameRegion { x0, y0, x1, y1, reset: fresh.contains(&(cx, cy)) });
             }
         }
         self.tiles_applied += r.tiles() as u64;
@@ -161,11 +211,14 @@ impl TileFeed {
                 return Err(format!("delta chunk ({}, {}): {} records for {}x{}", c.cx, c.cy, c.records.len(), c.w, c.h));
             }
             let (x0, y0) = (c.cx * CHUNK, c.cy * CHUNK);
+            let reset = !self.chunk_seen(c.cx, c.cy);
             for (k, rec) in c.records.iter().enumerate() {
                 let x = x0 + (k / c.h as usize) as i32;
                 let y = y0 + (k % c.h as usize) as i32;
-                *world.tile_mut(x, y) = if rec.present == 0 { Tile::default() } else { tile_from_record(rec) };
+                let new = if rec.present == 0 { Tile::default() } else { tile_from_record(rec) };
+                *world.tile_mut(x, y) = merge_framed(world.tile(x, y), new);
             }
+            self.regions.push(FrameRegion { x0, y0, x1: x0 + c.w, y1: y0 + c.h, reset });
             written += c.records.len();
         }
         for cx in r.x / CHUNK..=(r.x + r.w - 1) / CHUNK {
@@ -229,6 +282,7 @@ pub fn open_live_world<S: TickSource>(sim: &mut SimLink<S>) -> Result<(World, Ti
 mod tests {
     use super::*;
     use trs_world::draw::{draw_tiles, DrawEnv};
+    use trs_world::frame::Framer;
 
     /// A world with varied tiles over a region: solid, half-brick, painted, liquid, walls and frames.
     fn varied_world(w: usize, h: usize) -> World {
@@ -530,5 +584,58 @@ mod tests {
         let mut out = answer(&file, TileRect { x: 0, y: 0, w: 4, h: 4 });
         out.rect.x = 62;
         assert!(feed.apply(&mut live, &out).is_err());
+    }
+
+    /// The user's run: the dirt under the grass was drawn as a comb of single columns, because the host's tiles arrive unframed (frame 0,0)
+    /// and nothing framed them after the feed wrote them (the section framing ran once, before most chunks had arrived). Fed chunks are
+    /// framed as they are written: the frame columns equal a world framed whole, and no tile of the dirt keeps the unframed (0, 0).
+    #[test]
+    fn fed_chunks_are_framed_like_a_world_framed_whole() {
+        let (w, h) = (160usize, 128usize);
+        let mut raw = World::new(w, h);
+        for x in 0..w as i32 {
+            for y in 60..h as i32 {
+                let t = raw.tile_mut(x, y);
+                t.set_active(true);
+                t.tile_type = if y == 60 { 2 } else { 0 };
+            }
+        }
+        // The feed: one full answer, then the framing of what it wrote.
+        let mut view = crate::world_view::WorldView::new(World::new(w, h), 1);
+        let mut feed = TileFeed::new(w as i32, h as i32);
+        feed.begin_frame();
+        let rect = TileRect { x: 0, y: 0, w: w as i32, h: h as i32 };
+        feed.apply(&mut view.world, &answer(&raw, rect)).unwrap();
+        // Before the framing the dirt is unframed.
+        assert_eq!((view.world.tile(80, 90).frame_x, view.world.tile(80, 90).frame_y), (0, 0));
+        view.frame_regions(&feed.take_frame_regions());
+        // The reference: the same tiles framed in one pass with the variants the feed rolled (`reset_frame` false keeps them).
+        let mut reference = raw.clone();
+        for x in 0..w as i32 {
+            for y in 0..h as i32 {
+                let n = view.world.tile(x, y).frame_number();
+                reference.tile_mut(x, y).set_frame_number(n);
+            }
+        }
+        Framer::new(&mut reference, trs_world::rng::UnifiedRandom::new(1)).frame_rect(0, w as i32, 0, h as i32, false);
+        let mut interior = 0;
+        for x in 10..w as i32 - 10 {
+            for y in 58..h as i32 - 10 {
+                let (a, b) = (view.world.tile(x, y), reference.tile(x, y));
+                assert_eq!((a.frame_x, a.frame_y), (b.frame_x, b.frame_y), "frame at ({x}, {y})");
+                if y > 62 {
+                    interior += 1;
+                    assert!((a.frame_x, a.frame_y) != (0, 0), "dirt at ({x}, {y}) is still unframed");
+                }
+            }
+        }
+        assert!(interior > 1000);
+        // A second answer for the same chunks keeps the variants it rolled (no flicker) and frames again.
+        let before: Vec<u8> = (0..w as i32).map(|x| view.world.tile(x, 90).frame_number()).collect();
+        feed.begin_frame();
+        feed.apply(&mut view.world, &answer(&raw, rect)).unwrap();
+        view.frame_regions(&feed.take_frame_regions());
+        let after: Vec<u8> = (0..w as i32).map(|x| view.world.tile(x, 90).frame_number()).collect();
+        assert_eq!(before, after);
     }
 }

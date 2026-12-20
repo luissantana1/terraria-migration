@@ -24,6 +24,28 @@ pub fn debug_sheets_on(value: Option<&str>) -> bool {
     value == Some("1")
 }
 
+/// Plan 72, 10a visual follow-up item 4 and 8: `TRS_DEBUG_LOG=1` turns on the per-tick console lines (the input harness's
+/// `tick=... focus=... keys=...` line and the per-frame layer error lines). Off by default; read once.
+pub fn debug_log() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| debug_log_value(std::env::var("TRS_DEBUG_LOG").ok().as_deref()))
+}
+
+/// The rule of [`debug_log`] for a given value: only `1` turns it on.
+pub fn debug_log_value(value: Option<&str>) -> bool {
+    value == Some("1")
+}
+
+/// `eprintln!` behind [`debug_log`].
+#[macro_export]
+macro_rules! debug_eprintln {
+    ($($t:tt)*) => {
+        if $crate::switches::debug_log() {
+            eprintln!($($t)*);
+        }
+    };
+}
+
 /// A layer switch: the env var `name` when it is set (on when its value is one of `accept`), else the linked default.
 pub fn layer_on(name: &str, accept: &[&str]) -> bool {
     resolve(std::env::var(name).ok().as_deref(), accept, linked())
@@ -39,7 +61,7 @@ pub fn resolve(value: Option<&str>, accept: &[&str], linked: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{debug_sheets_on, resolve};
+    use super::{debug_log_value, debug_sheets_on, resolve};
 
     #[test]
     fn the_debug_sheets_overlay_is_off_unless_asked_for() {
@@ -47,6 +69,14 @@ mod tests {
         assert!(!debug_sheets_on(Some("")));
         assert!(!debug_sheets_on(Some("0")));
         assert!(debug_sheets_on(Some("1")));
+    }
+
+    #[test]
+    fn the_debug_log_is_off_unless_asked_for() {
+        assert!(!debug_log_value(None));
+        assert!(!debug_log_value(Some("")));
+        assert!(!debug_log_value(Some("0")));
+        assert!(debug_log_value(Some("1")));
     }
 
     #[test]

@@ -21,6 +21,8 @@ pub struct WorldView {
     /// `Main.GameZoomTarget`: 1 to 2, scaling the world about the view's centre.
     pub zoom: f32,
     framed: Vec<bool>,
+    /// The live world is framed by the feed's chunks ([`WorldView::frame_regions`]), not by section.
+    feed_framed: bool,
     sections_y: i32,
     rng: Option<UnifiedRandom>,
     cmds: Vec<DrawCmd>,
@@ -75,16 +77,31 @@ pub fn tree_wind_advance(counter: f64, wind: f32) -> f64 {
     counter + 1.0 / 240.0 + 1.0 / 240.0 * num * 2.0
 }
 
-/// One tree record as a sprite: `pos` is where the origin lands (vanilla's `spriteBatch.Draw(position, origin)`), so the
-/// destination's top left is `pos - origin` in view pixels, scaled by the zoom with the origin. The source is drawn 1:1.
+/// The camera centre that follows the player (plan 72, 10a visual follow-up item 7; `Main.DoDraw_UpdateCameraPosition`): the view's top
+/// left is the player's centre less half the view, truncated, and clamped to the play area (`WorldUtils.GetWorldPlayArea`: 640 px in from
+/// each world edge, `ClampScreenPositionToWorld`); a world narrower than the view keeps the centre of the world.
+pub fn follow_camera(centre: [f32; 2], view: (u32, u32), zoom: f32, world_px: (f32, f32)) -> [f32; 2] {
+    let (vw, vh) = (view.0 as f32 / zoom, view.1 as f32 / zoom);
+    let axis = |c: f32, v: f32, w: f32| {
+        let (lo, hi) = (640.0, w - 640.0 - v);
+        let tl = (c - v / 2.0).trunc();
+        let tl = if hi < lo { (w - v) / 2.0 } else { tl.clamp(lo, hi) };
+        tl + v / 2.0
+    };
+    [axis(centre[0], vw, world_px.0), axis(centre[1], vh, world_px.1)]
+}
+
+/// One tree record as a sprite: `pos` is where the origin lands (vanilla's `spriteBatch.Draw(position, origin)`) and is
+/// the sprite's `dst` x, y, scaled by the zoom; the renderer places the quad about the origin. The source is drawn 1:1.
 pub fn tree_sprite(t: &TreeDraw, texture: trs_render::TextureId, cam: [f32; 2], zoom: f32, paint_passes: bool) -> Sprite {
     let [sx, sy, sw, sh] = t.src.map(|v| v as f32);
     let (shader, params) = match (paint_passes, t.paint) {
         (true, Some(p)) => paint_sprite(p),
         _ => (trs_render::ShaderId::NONE, [0.0; 8]),
     };
-    let dst_x = (t.pos[0] - cam[0] - t.origin[0]) * zoom;
-    let dst_y = (t.pos[1] - cam[1] - t.origin[1]) * zoom;
+    // `dst.xy` is the point the origin lands on (trs_render `Sprite`): the position itself, not the top left.
+    let dst_x = (t.pos[0] - cam[0]) * zoom;
+    let dst_y = (t.pos[1] - cam[1]) * zoom;
     Sprite {
         rot: t.rotation,
         origin: t.origin,
@@ -124,6 +141,7 @@ impl WorldView {
             camera: [0.0, 0.0],
             zoom: 1.0,
             framed: vec![false; (sections_x * sections_y) as usize],
+            feed_framed: false,
             sections_y,
             rng: Some(UnifiedRandom::new(seed)),
             cmds: Vec::new(),
@@ -242,8 +260,26 @@ impl WorldView {
         [self.camera[0] - view.0 as f32 / (2.0 * self.zoom), self.camera[1] - view.1 as f32 / (2.0 * self.zoom)]
     }
 
+    /// Plan 72, 10a visual follow-up item 5: the live world frames what the feed writes, chunk by chunk (the host's tiles arrive
+    /// unframed), so the section framing of the file path stays off (`feed_framed`).
+    pub fn frame_regions(&mut self, regions: &[crate::tile_feed::FrameRegion]) {
+        self.feed_framed = true;
+        if regions.is_empty() {
+            return;
+        }
+        let mut f = Framer::new(&mut self.world, self.rng.take().expect("rng"));
+        f.show_invisible = self.env.show_invisible;
+        for r in regions {
+            f.frame_rect(r.x0, r.x1, r.y0, r.y1, r.reset);
+        }
+        self.rng = Some(f.rng);
+    }
+
     /// Frames every section the area touches that is not framed yet, as vanilla does before drawing.
     fn frame_visible(&mut self, area: Area) {
+        if self.feed_framed {
+            return;
+        }
         let (sx0, sx1) = (area.x0 / SECTION_W, (area.x1 - 1) / SECTION_W);
         let (sy0, sy1) = (area.y0 / SECTION_H, (area.y1 - 1) / SECTION_H);
         let mut pending = Vec::new();
@@ -446,8 +482,8 @@ mod tree_tests {
         assert_eq!(v.env.wind_for_visuals, 1.2);
     }
 
-    /// A tree record maps to a sprite whose origin lands at the record's position: the destination's top left is the
-    /// position minus the origin, scaled by the zoom, and the rotation and origin are passed to the sprite.
+    /// A tree record maps to a sprite whose origin lands at the record's position: the destination's x, y is the
+    /// position itself (the renderer lands the origin there), scaled by the zoom, and the rotation and origin are passed to the sprite.
     #[test]
     fn a_tree_record_maps_to_a_sprite_about_its_origin() {
         let t = TreeDraw {
@@ -461,10 +497,26 @@ mod tree_tests {
         };
         let s = tree_sprite(&t, trs_render::TextureId::WHITE, [100.0, 300.0], 2.0, false);
         assert_eq!(s.src, [82.0, 0.0, 80.0, 80.0]);
-        assert_eq!(s.dst, [56.0, -88.0, 160.0, 160.0]);
+        assert_eq!(s.dst, [136.0, 72.0, 160.0, 160.0]);
         assert_eq!(s.origin, [40.0, 80.0]);
         assert_eq!(s.rot, 0.08);
         assert_eq!(s.color[0], 200.0 / 255.0);
         assert_eq!(s.shader, trs_render::ShaderId::NONE);
+    }
+
+    #[test]
+    fn the_camera_follows_the_player_and_stops_at_the_play_area() {
+        // Mid-world: the view's top left is the centre less half the view, truncated.
+        let c = follow_camera([10000.5, 4000.0], (1920, 1018), 1.0, (33600.0, 9600.0));
+        assert_eq!(c, [10000.0 - 960.0 + 960.0, (4000.0f32 - 509.0).trunc() + 509.0]);
+        // Near the left and top edges: 640 px in.
+        let c = follow_camera([100.0, 100.0], (1920, 1018), 1.0, (33600.0, 9600.0));
+        assert_eq!(c, [640.0 + 960.0, 640.0 + 509.0]);
+        // Near the right and bottom: 640 px short of the edge.
+        let c = follow_camera([33500.0, 9500.0], (1920, 1018), 1.0, (33600.0, 9600.0));
+        assert_eq!(c, [33600.0 - 640.0 - 960.0, 9600.0 - 640.0 - 509.0]);
+        // Zoomed: the view is smaller in world pixels.
+        let c = follow_camera([10000.0, 4000.0], (1920, 1018), 2.0, (33600.0, 9600.0));
+        assert_eq!(c, [10000.0, 3999.5]);
     }
 }

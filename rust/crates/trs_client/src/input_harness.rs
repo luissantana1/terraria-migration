@@ -134,7 +134,10 @@ impl InputHarness {
         let (w, h) = platform.drawable_size();
         self.env.main_screen_width = w as i32;
         self.env.main_screen_height = h as i32;
-        let snap = self.collector.snapshot();
+        let mut snap = self.collector.snapshot();
+        // The window's own focus flag decides (plan 72, 10a visual follow-up item 4): the collector's flag follows focus events only,
+        // and a window that was given focus without an event reaching it (or a gain missed at start-up) read as unfocused.
+        snap.focused = platform.has_input_focus();
         self.env.allow_input_processing = snap.focused;
         let pads = platform.gamepads(self.env.block_gamepads_entirely, self.env.allow_input_processing_for_gamepad());
         self.frame_with(snap, pads)
@@ -257,7 +260,9 @@ impl InputHarness {
             let _ = writeln!(rec, "{}", script_row(&row));
             let _ = rec.flush();
         }
-        println!("{line}");
+        if crate::switches::debug_log() {
+            println!("{line}");
+        }
         self.tick += 1;
         line
     }

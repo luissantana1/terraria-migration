@@ -99,6 +99,12 @@ impl Platform {
         Self::create(title, width, height, mode, true)
     }
 
+    /// A window with no Vulkan surface, for the client's frame-grab mode (`TRS_GRAB`, rendering to an offscreen target): meant for
+    /// `SDL_VIDEODRIVER=dummy`, where it opens no real window.
+    pub fn new_without_vulkan(title: &str, width: u32, height: u32, mode: WindowMode) -> Result<Self> {
+        Self::create(title, width, height, mode, false)
+    }
+
     /// `vulkan` false makes a window without the Vulkan flag: the SDL dummy driver (tests) has no Vulkan.
     fn create(title: &str, width: u32, height: u32, mode: WindowMode, vulkan: bool) -> Result<Self> {
         let sdl = sdl3::init().map_err(err("SDL init"))?;
@@ -137,6 +143,11 @@ impl Platform {
             Some(p) => p.snapshot(block_entirely, pads_usable),
             None => [PlatformGamepad::default(); gamepad::PAD_COUNT],
         }
+    }
+
+    /// Whether the window has input focus now (`SDL_WINDOW_INPUT_FOCUS`): the state itself, not the events that report changes of it.
+    pub fn has_input_focus(&self) -> bool {
+        self.window.has_input_focus()
     }
 
     /// The drawable size in pixels (HiDPI), which is what the swapchain needs.

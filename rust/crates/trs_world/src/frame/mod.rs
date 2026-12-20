@@ -172,6 +172,20 @@ impl<'w> Framer<'w> {
         }
     }
 
+    /// `Reframe` over the tile rectangle `x0..x1` by `y0..y1` (ends exclusive) and a one-tile border, column by column, clamped as
+    /// `GetSectionBounds` clamps (a section's frame, for a region of any size). The client's tile feed frames each chunk it receives
+    /// with it (plan 72, 10a visual follow-up item 5): the host's tiles arrive unframed.
+    pub fn frame_rect(&mut self, x0: i32, x1: i32, y0: i32, y1: i32, reset_frame: bool) {
+        let (max_x, max_y) = (self.max_x(), self.max_y());
+        let (x0, x1) = (x0.max(1).min(max_x - 2), x1.min(max_x - 2));
+        let (y0, y1) = (y0.max(1).min(max_y - 2), y1.min(max_y - 2));
+        for i in x0 - 1..x1 + 1 {
+            for j in y0 - 1..y1 + 1 {
+                self.reframe(i, j, reset_frame);
+            }
+        }
+    }
+
     /// Every section, column-major (section x outer): the order the framing check uses on both sides.
     pub fn frame_all(&mut self) {
         let sections_x = (self.max_x() + SECTION_W - 1) / SECTION_W;
