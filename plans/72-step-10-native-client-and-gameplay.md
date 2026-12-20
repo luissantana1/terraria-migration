@@ -4481,3 +4481,13 @@ User answers: `LookForTileInteractions` for the linked player stays (like vanill
 - NPC health bar (forest s15): same. Vanilla draws the same gold bar (HealthBarDrawSettings 1) under the struck Demon Eye; position differs with the NPC (random movement).
 - Not comparable (probe side): the walk (s04-s08): the vanilla probe moves 35 px in the 60 ticks of key `a`, the port 122 px; the vanilla probe starts its keys differently. Cloud layout (vanilla has 42 active clouds, the port 161 after `resetClouds`): random history.
 - Port draws a faint sun/moon blob at the top in the graveyard scene; vanilla draws none. Not investigated.
+
+### Round 4 (2026-12-20)
+
+Fresh compares: `scratch-repro/visual/compare/2026-12-20-r4/{surface,forest,cave}/index.md`.
+
+- Walk distance (35 px vs 122 px after 60 ticks): a probe bug, not a port difference. `VanillaCaptureProbe.Tick` counted draw frames, and the window draws about 1.7 times per 60 Hz game update (the hook also fires twice per `DoUpdate`), so the script ran 1.7 times too slow in game ticks (`leftTimer` and the velocity moved every second probe tick). The probe now ticks once per `Main.GameUpdateCount` change (in the world). Result: x equals the port's tick by tick (33485.2 at tick 60, 33401.6 at 89, 33516.1 at 200+). The port's walk follows `runAcceleration` 0.08 as vanilla. Every vanilla timing of rounds 1-3 (swing length, `invAlpha`, animation phases) was affected: the frames are paired at the same game tick now.
+- 14 px camera shift (surface s09-s16): the same probe cause; gone.
+- Clouds (161 vs 42): `numClouds` is the world's value on both sides (161); the active count is not. Vanilla starts near 53 and grows to 64 by tick 535; the port starts at 41 and grows to 63 by tick 840 (`Cloud.Update` removes the clouds that leave the range, the reset spreads all 161). Same mechanism, same range; layout random.
+- Sun blob: both draw the sun glow behind the grey sky; the dark shapes of round 3 were clouds (random layout). Not a bug.
+- Lightning (new finding): vanilla flashes the graveyard sky (`Main.lightning`, 1 in 120 ticks at graveyard intensity 0.9 and up); the port had none. `trs_client/src/lightning.rs` ports `NewLightning` and the flash into `SkyInputs.lightning`; the storm branch (rain) and the thunder sound are not ported. The surface pairs now differ mostly where one side flashes (random timing).
