@@ -154,6 +154,7 @@ public static class VanillaCaptureProgram
 	private static bool _drawn = true;
 
 	private static uint _lastGameUpdate;
+	private static int _killAt = int.TryParse(Environment.GetEnvironmentVariable("CAP_KILL"), out int _ck) ? _ck : -1;
 
 	private static void Tick()
 	{
@@ -192,6 +193,7 @@ public static class VanillaCaptureProgram
 		_tick = _updates - _enteredAt - _warmup;
 		while (_nextAct < Acts.Count && Acts[_nextAct].Tick <= _tick) { Apply(Acts[_nextAct]); _nextAct++; }
 		Strike();
+		if (_killAt >= 0 && _tick == _killAt) { Player kp = global::Terraria.Main.LocalPlayer; kp.KillMe(global::Terraria.DataStructures.PlayerDeathReason.ByOther(0), 9999.0, 0); Console.WriteLine("[VC] kill: player dead " + kp.dead + " respawnTimer " + kp.respawnTimer + " difficulty " + kp.difficulty + " items " + global::Terraria.Main.item.Count(it => it != null && it.active && it.type > 0) + " projectiles " + string.Join(",", global::Terraria.Main.projectile.Where(pr => pr.active).Select(pr => pr.type)) + " dustActive " + global::Terraria.Main.dust.Count(d => d.active)); }
 		Player lp = global::Terraria.Main.LocalPlayer;
 		_csv.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9:F1},{10:F1},{11},{12},{13},{14:F3},{15:F1},{16:F1},{17:F3},{18:F3},{19}", _tick, _updates, lp.selectedItem, lp.inventory[lp.selectedItem].type, lp.itemAnimation, lp.itemAnimationMax,
 			lp.lastVisualizedSelectedItem?.type ?? -1, lp.lastVisualizedSelectedItem?.useStyle ?? -1, lp.bodyFrame.Y, lp.position.X, lp.position.Y, _left ? 1 : 0, lp.compositeFrontArm.enabled ? 1 : 0, (int)lp.compositeFrontArm.stretch, lp.compositeFrontArm.rotation, lp.itemLocation.X, lp.itemLocation.Y, lp.itemRotation, lp.velocity.X, lp.controlLeft ? 1 : 0));
@@ -262,6 +264,6 @@ public static class VanillaCaptureProgram
 			tex.SetData(px);
 			using (var fs = File.Create(Path.Combine(_out, name + ".png"))) tex.SaveAsPng(fs, w, h);
 		}
-		Console.WriteLine("[VC] grab " + name + " tick " + _tick + " (" + w + "x" + h + ") screenPosition " + global::Terraria.Main.screenPosition + " mouse " + global::Terraria.Main.mouseX + "," + global::Terraria.Main.mouseY + " sky " + global::Terraria.Main.ColorOfTheSkies + " invBack " + global::Terraria.Main.inventoryBack + " mouseTextColor " + global::Terraria.Main.mouseTextColor + " cloudBGActive " + global::Terraria.Main.cloudBGActive + " wind " + global::Terraria.Main.windSpeedCurrent + " graveyardTiles " + global::Terraria.Main.SceneMetrics.GraveyardTileCount + " graveyardIntensity " + global::Terraria.Main.GraveyardVisualIntensity + " cloudAlpha " + global::Terraria.Main.cloudAlpha + " numClouds " + global::Terraria.Main.numClouds + " cloudsOnScreen " + global::Terraria.Main.cloud.Count(c => c.active));
+		Console.WriteLine("[VC] grab " + name + " tick " + _tick + " (" + w + "x" + h + ") screenPosition " + global::Terraria.Main.screenPosition + " mouse " + global::Terraria.Main.mouseX + "," + global::Terraria.Main.mouseY + " sky " + global::Terraria.Main.ColorOfTheSkies + " invBack " + global::Terraria.Main.inventoryBack + " mouseTextColor " + global::Terraria.Main.mouseTextColor + " cloudBGActive " + global::Terraria.Main.cloudBGActive + " wind " + global::Terraria.Main.windSpeedCurrent + " graveyardTiles " + global::Terraria.Main.SceneMetrics.GraveyardTileCount + " graveyardIntensity " + global::Terraria.Main.GraveyardVisualIntensity + " cloudAlpha " + global::Terraria.Main.cloudAlpha + " numClouds " + global::Terraria.Main.numClouds + " cloudsOnScreen " + global::Terraria.Main.cloud.Count(c => c.active) + " near " + string.Join(";", global::Terraria.Main.projectile.Where(pr => pr.active && System.Math.Abs(pr.Center.X - global::Terraria.Main.LocalPlayer.Center.X) < 200).Select(pr => pr.type + "@" + (int)pr.position.X + "," + (int)pr.position.Y + "v" + pr.velocity)) + " d1 " + string.Join(";", global::Terraria.Main.dust.Where(d => d.active && d.type == 1).Take(2).Select(d => d.position + "v" + d.velocity + "s" + d.scale)) + " dust " + string.Join(",", global::Terraria.Main.dust.Where(d => d.active).GroupBy(d => d.type).Select(g => g.Key + "x" + g.Count())));
 	}
 }

@@ -1,0 +1,20 @@
+# The death scene (plan 72, round 5): the player stands still in the forest, is killed at script tick 40 (the port: TRS_LINKED_KILL_TICK
+# after the first controls, the vanilla probe: CAP_KILL), and the frames follow the sequence to the respawn (600 ticks).
+0 grab d00_alive
+30 key a down
+31 key a up
+39 grab d01_before
+41 grab d02_kill_plus1
+45 grab d03_plus5
+55 grab d04_plus15
+70 grab d05_plus30
+100 grab d06_plus60
+160 grab d07_plus120
+300 grab d08_plus260
+500 grab d09_plus460
+630 grab d10_plus590
+650 grab d11_respawned
+660 grab d12_plus620
+680 grab d13_plus640
+720 grab d14_plus680
+760 end

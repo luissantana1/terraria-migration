@@ -12,7 +12,7 @@ WORLD=Kingdom_of_Hoodlums.wld
 SLOT_RT=$MT/runtime-slots/capture
 SLOT_SB=/home/luis/.cache/ref-sandbox-slots/capture
 PORT=27197
-SCRIPT=$MT/tools/capture/$([ "$SCENE" = cave ] && echo cave || echo surface).script   # forest = the surface script away from the graveyard
+SCRIPT=$MT/tools/capture/$(case "$SCENE" in cave) echo cave;; death) echo death;; census) echo census;; *) echo surface;; esac).script   # forest = the surface script away from the graveyard
 [ -e "$SCRIPT" ] || { echo "no script $SCRIPT"; exit 2; }
 for f in "$MT/rust/target/release/trs_client" "$MT/rust/target/release/libterraria_rs.so" "$MT/build-server/TerrariaServer.exe"; do
   [ -e "$f" ] || { echo "missing $f (build first)"; exit 2; }
@@ -25,11 +25,11 @@ cp "$MT/rust/target/release/libterraria_rs.so" "$SLOT_RT/libterraria_rs.so" || e
 sed "s#target=\"[^\"]*libterraria_rs.so\"#target=\"$SLOT_RT/libterraria_rs.so\"#" "$MT/runtime/TerrariaServer.exe.config" > "$SLOT_RT/TerrariaServer.exe.config"
 cp "$MT/build-server/TerrariaServer.exe" "$SLOT_RT/TerrariaServer.exe" || exit 2
 # Scene settings: the host helpers (teleport, strike) and the fixed hour (noon on the client's clock).
-TP=""; STRIKE=""
-if [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; else STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; fi
+TP=""; STRIKE=""; KILL=""
+if [ "$SCENE" = census ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; KILL=471; elif [ "$SCENE" = death ]; then TP=1400,238; KILL=11; elif [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; else STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; fi
 cd "$SLOT_RT" || exit 2
 env TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$OUT/ticks.csv" TRS_TIME=12:00 \
-  TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" TRS_ITEM_SIZES=$MT/scratch-repro/item-sizes.txt TRS_DEBUG_LOG=1 TRS_LINKED_NOON=1 TRS_LINKED_ACH_TICK=30 TRS_LINKED_KIT=capture TRS_SCRIPT_WARMUP=450 \
+  TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" TRS_ITEM_SIZES=$MT/scratch-repro/item-sizes.txt TRS_DEBUG_LOG=1 TRS_LINKED_NOON=1 TRS_LINKED_ACH_TICK=30 TRS_LINKED_KIT=capture TRS_SCRIPT_WARMUP=450 TRS_LINKED_KILL_TICK="$KILL" \
   TRS_SAVE_DIR=$SLOT_SB TRS_CONFIG=$SLOT_SB/config.json TRS_INPUT=1 TRS_HOST_PORT=$PORT TRS_WINDOW=1920x1018 TRS_FPS_CAP=0 \
   TRS_HOST_CMD="/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all $SLOT_RT/TerrariaServer.bin.x86_64 -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB -port 7797 -noupnp" \
   "$MT/rust/target/release/trs_client" > "$OUT/client.log" 2>&1

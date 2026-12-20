@@ -5039,7 +5039,25 @@ internal static class Program
 		var tree = trees.SingleOrDefault(x => x.FilePath.Replace('\\', '/').EndsWith("/UI/Chat/RemadeChatMonitor.cs"));
 		if (tree == null) { Console.Error.WriteLine("linked-chat: RemadeChatMonitor.cs missing; nothing written"); return 4; }
 		string t = texts[tree.FilePath];
-		if (t.Contains("LinkedLocal.AddChatLine")) { Console.WriteLine("linked-chat " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s)"); return 0; }
+		// ChatHelper.BroadcastChatMessageAs: on the linked host the broadcast also reaches the local chat (the death text), as the client's
+		// DisplayMessage does in single player.
+		int chatEdits = 0;
+		{
+			var ct = trees.SingleOrDefault(x => x.FilePath.Replace('\\', '/').EndsWith("/Chat/ChatHelper.cs"));
+			if (ct != null)
+			{
+				string c = texts[ct.FilePath];
+				const string csig = "\t\t\tif (Main.dedServ)\n\t\t\t{\n\t\t\t\tNetPacket packet = NetTextModule.SerializeServerMessage(text, color, messageAuthor);\n\t\t\t\tNetManager.Instance.Broadcast(";
+				if (!c.Contains("LinkedLocal.Active") && c.IndexOf(csig, StringComparison.Ordinal) >= 0)
+				{
+					int ci = c.IndexOf(csig, StringComparison.Ordinal);
+					c = c.Substring(0, ci) + "\t\t\tif (Main.dedServ && global::Terraria.PortDiag.LinkedLocal.Active)\n\t\t\t{\n\t\t\t\tMain.NewText(text.ToString(), color.R, color.G, color.B);\n\t\t\t}\n" + c.Substring(ci);
+					if (apply) File.WriteAllText(ct.FilePath, c);
+					chatEdits++;
+				}
+			}
+		}
+		if (t.Contains("LinkedLocal.AddChatLine")) { Console.WriteLine("linked-chat " + (apply ? "applied" : "would apply") + ": " + chatEdits + " edit(s) in " + chatEdits + " file(s)"); return 0; }
 		const string sig = "public void AddNewMessage(string text, Color color, int widthLimitInPixels = -1)\n\t{\n\t\tTrace.WriteLine(\"[chat] \" + text);\n";
 		int a = t.IndexOf(sig, StringComparison.Ordinal);
 		if (a < 0 || t.IndexOf(sig, a + 1, StringComparison.Ordinal) >= 0) { Console.Error.WriteLine("linked-chat: AddNewMessage not found exactly once; nothing written"); return 4; }
@@ -5173,6 +5191,55 @@ internal static class Program
 				int body = a + sig.Length;
 				t = t.Substring(0, body) + "\t\tif (global::Terraria.PortDiag.HitFeed.OpenHit())\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\tHitEffect(hitDirection, dmg);\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tglobal::Terraria.PortDiag.HitFeed.CloseHit();\n\t\t\t}\n\t\t\treturn;\n\t\t}\n" + t.Substring(body);
 				output[npcPath] = t; edits++; files++;
+			}
+		}
+		// Player.KillMe (round 5, the death): the same window, so the blood burst (KillMe_DustExplosion's 100 dust) reaches the client.
+		{
+			string plPath = Find("/Terraria/Player.cs");
+			if (plPath == null) { Console.Error.WriteLine("hit-feed: Player.cs missing; nothing written"); return 4; }
+			string t = texts[plPath];
+			if (!t.Contains("PortDiag.HitFeed."))
+			{
+				const string sig = "public void KillMe(PlayerDeathReason damageSource, double dmg, int hitDirection, bool pvp = false)\n\t{\n";
+				int a = t.IndexOf(sig, StringComparison.Ordinal);
+				if (a < 0 || t.IndexOf(sig, a + 1, StringComparison.Ordinal) >= 0) { Console.Error.WriteLine("hit-feed: Player.KillMe not found exactly once; nothing written"); return 4; }
+				int body = a + sig.Length;
+				t = t.Substring(0, body) + "\t\tif (global::Terraria.PortDiag.HitFeed.OpenHit())\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\tKillMe(damageSource, dmg, hitDirection, pvp);\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tglobal::Terraria.PortDiag.HitFeed.CloseHit();\n\t\t\t}\n\t\t\treturn;\n\t\t}\n" + t.Substring(body);
+				output[plPath] = t; edits++; files++;
+			}
+		}
+		// Player.PickTile and ItemCheck_CutTiles (round 5): the tile-hit and cut dust of a tool swing (WorldGen.KillTile's dust).
+		{
+			string plPath = Find("/Terraria/Player.cs");
+			string t = output.ContainsKey(plPath) ? output[plPath] : texts[plPath];
+			if (!t.Contains("HitFeed.OpenHit()\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\tPickTile("))
+			{
+				foreach (var (sig, call) in new[] {
+					("public void PickTile(int x, int y, int pickPower, int dealDamageAsIfBaseNumberIs = -1)\n\t{\n", "PickTile(x, y, pickPower, dealDamageAsIfBaseNumberIs);"),
+					("private void ItemCheck_CutTiles(Item sItem, Rectangle itemRectangle, bool[] shouldIgnore, bool cutExtraTiles = false)\n\t{\n", "ItemCheck_CutTiles(sItem, itemRectangle, shouldIgnore, cutExtraTiles);") })
+				{
+					int a = t.IndexOf(sig, StringComparison.Ordinal);
+					if (a < 0 || t.IndexOf(sig, a + 1, StringComparison.Ordinal) >= 0) { Console.Error.WriteLine("hit-feed: " + call + " signature not found exactly once; nothing written"); return 4; }
+					int body = a + sig.Length;
+					t = t.Substring(0, body) + "\t\tif (global::Terraria.PortDiag.HitFeed.OpenHit())\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\t" + call + "\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tglobal::Terraria.PortDiag.HitFeed.CloseHit();\n\t\t\t}\n\t\t\treturn;\n\t\t}\n" + t.Substring(body);
+					edits++;
+				}
+				output[plPath] = t; files++;
+			}
+		}
+		// Projectile.Update for the tombstone (type 43): it breaks the rubble it lands on (60 stone dust in vanilla).
+		{
+			string prPath = Find("/Terraria/Projectile.cs");
+			if (prPath == null) { Console.Error.WriteLine("hit-feed: Projectile.cs missing; nothing written"); return 4; }
+			string t = texts[prPath];
+			if (!t.Contains("PortDiag.HitFeed."))
+			{
+				const string sig = "private void UpdateCSharp(int i)\n\t{\n";
+				int a = t.IndexOf(sig, StringComparison.Ordinal);
+				if (a < 0 || t.IndexOf(sig, a + 1, StringComparison.Ordinal) >= 0) { Console.Error.WriteLine("hit-feed: Projectile.UpdateCSharp not found exactly once; nothing written"); return 4; }
+				int body = a + sig.Length;
+				t = t.Substring(0, body) + "\t\tif (type == 43 && global::Terraria.PortDiag.HitFeed.OpenHit())\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\tUpdateCSharp(i);\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tglobal::Terraria.PortDiag.HitFeed.CloseHit();\n\t\t\t}\n\t\t\treturn;\n\t\t}\n" + t.Substring(body);
+				output[prPath] = t; edits++; files++;
 			}
 		}
 		if (apply) foreach (var kv in output) File.WriteAllText(kv.Key, kv.Value);

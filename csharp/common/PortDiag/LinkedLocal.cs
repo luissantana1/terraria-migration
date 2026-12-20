@@ -381,7 +381,7 @@ internal static class LinkedLocal
 		while (list.Count > 500) list.RemoveAt(list.Count - 1);
 		return true;
 	}
-	private static int _achTick = -2, _achCount;
+	private static int _achTick = -2, _achCount, _killTick = -2, _killCount;
 	internal static void LookTiles()
 	{
 		if (!Active) return;
@@ -393,6 +393,15 @@ internal static class LinkedLocal
 		if (_achTick == -2) _achTick = int.TryParse(Environment.GetEnvironmentVariable("TRS_LINKED_ACH_TICK"), out int at) ? at : -1;
 		if (_achTick >= 0 && Environment.GetEnvironmentVariable("TRS_DEBUG_SIGN") == "1") Console.WriteLine("[ach] count " + _achCount + " controls " + WireControls);
 		if (_achTick >= 0 && (_achCount > 0 || WireControls != 0) && ++_achCount == _achTick) global::Terraria.GameContent.Achievements.AchievementsHelper.NotifyProgressionEvent(8);
+		// Capture-only (death scene): TRS_LINKED_KILL_TICK=N kills the linked player N ticks after the first non-zero controls (the vanilla
+		// probe's CAP_KILL kills at a script tick), through the player's own KillMe (dust, gore, tombstone, coins, the death text).
+		if (_killTick == -2) _killTick = int.TryParse(Environment.GetEnvironmentVariable("TRS_LINKED_KILL_TICK"), out int kt) ? kt : -1;
+		if (_killTick >= 0 && (_killCount > 0 || WireControls != 0) && ++_killCount == _killTick)
+		{
+			Player kp = Main.player[SyntheticPlayer.Slot];
+			kp.KillMe(global::Terraria.DataStructures.PlayerDeathReason.ByOther(0), 9999.0, 0);
+			Console.WriteLine("[HOST] grab kill: player dead " + kp.dead + " respawnTimer " + kp.respawnTimer + " difficulty " + kp.difficulty + " items " + System.Linq.Enumerable.Count(Main.item, it => it != null && it.active && it.type > 0) + " projectiles " + string.Join(",", System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(Main.projectile, pr => pr.active), pr => pr.type)));
+		}
 		p.LookForTileInteractions();
 	}
 

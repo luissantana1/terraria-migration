@@ -1679,8 +1679,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             fonts: &fonts,
                             assets: ui_bridge.assets(),
                         };
-                        if let Err(e) = options.draw_settings_button(&mut ui_batch, &frame) {
-                            trs_client::debug_eprintln!("[client] settings button: {e:?}");
+                        if ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
+                            if let Err(e) = options.draw_settings_button(&mut ui_batch, &frame) {
+                                trs_client::debug_eprintln!("[client] settings button: {e:?}");
+                            }
+                            let _ = ui_batch.end();
                         }
                     }
                     true
@@ -2089,6 +2092,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             _ => None,
                         };
                         let text = trs_ui::textdraw::TextInput { pulse: hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour), mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32], glyph_time: snap.world.global_time_wrapped_hourly as f32 };
+                        let opened = ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok();
                         match trs_client::chat_frame::draw_death(&mut ui_batch, &fonts, &mut chat.death, snap, p.as_ref(), texts.as_ref(), [hud_screen.width, hud_screen.height], &text, input.as_ref().is_some_and(|h| h.last_words().0 & terraria_rs::sim::input::IN_JUMP != 0)) {
                             // The respawn skip is an out event (kind 13); the jump edge is the harness's `IN_JUMP` word (10a.11).
                             Ok(out) => {
@@ -2098,6 +2102,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 }
                             }
                             Err(e) => trs_client::debug_eprintln!("[client] death text: {e:?}"),
+                        }
+                        if opened {
+                            let _ = ui_batch.end();
                         }
                     }
                     true
