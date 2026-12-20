@@ -998,6 +998,99 @@ impl VulkanRenderer {
         Ok(())
     }
 
+    /// The sprite runs of instances `lo..hi` (and the misc draws when `with_misc`) into the open rendering of `extent`.
+    /// A frame with screen filters draws the world part into the capture and the HUD part (after the sprite `view_flip_sprites`)
+    /// over the filtered result, as vanilla draws its interface after `Filters.Scene.Apply`.
+    fn record_draws(&self, cmd: vk::CommandBuffer, extent: vk::Extent2D, area: vk::Rect2D, lo: u32, hi: u32, with_misc: bool) {
+        let dev = &self.ctx.device;
+        unsafe {
+            if !self.runs.is_empty() || (with_misc && !self.misc_draws.is_empty()) {
+                let viewport = vk::Viewport {
+                    x: 0.0,
+                    y: 0.0,
+                    width: extent.width as f32,
+                    height: extent.height as f32,
+                    min_depth: 0.0,
+                    max_depth: 1.0,
+                };
+                dev.cmd_set_viewport(cmd, 0, &[viewport]);
+                dev.cmd_set_scissor(cmd, 0, &[area]);
+                let page = PAGE_SIZE as f32;
+                let push = [extent.width as f32, extent.height as f32, page, page];
+                let push_bytes: &[u8] = std::slice::from_raw_parts(push.as_ptr().cast(), 16);
+                let bind_sprites = |dev: &ash::Device, layout: vk::PipelineLayout, instances: vk::Buffer| {
+                    dev.cmd_push_constants(cmd, layout, vk::ShaderStageFlags::VERTEX, 0, push_bytes);
+                    dev.cmd_bind_vertex_buffers(cmd, 0, &[self.quad.raw, instances], &[0, 0]);
+                };
+                bind_sprites(dev, self.pipeline.layout, self.frames[self.frame].instances.raw);
+                // The misc draws, in scene order, among the runs: a draw placed after k sprites sits at the instance position the
+                // k-th sprite starts at (`inst_at`); a run that the position falls inside is split there.
+                let n_sprites = self.inst_at.len().saturating_sub(1);
+                let mut misc_order: Vec<usize> = if with_misc { (0..self.misc_draws.len()).collect() } else { Vec::new() };
+                misc_order.sort_by_key(|i| self.misc_draws[*i].after_sprites.min(n_sprites));
+                let position = |m: &misc::Prepared| self.inst_at[m.after_sprites.min(n_sprites)];
+                let mut next = 0usize;
+                let draw_misc = |m: &misc::Prepared| {
+                    dev.cmd_set_scissor(cmd, 0, &[area]);
+                    let g = self.misc.as_ref().expect("misc draws exist only with the misc resources");
+                    dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, g.pipeline(m));
+                    dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, g.layout, 0, &[self.atlas.set(m.page), m.set], &[]);
+                    // The spare word is the view flip (vs_sprite, vs_a and vs_b read it, L3 part E).
+                    let pc: [u32; 4] = [(extent.width as f32).to_bits(), (extent.height as f32).to_bits(), m.block, self.view_flip as u32];
+                    let bytes: &[u8] = std::slice::from_raw_parts(pc.as_ptr().cast(), 16);
+                    dev.cmd_push_constants(cmd, g.layout, vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT, 0, bytes);
+                    dev.cmd_bind_vertex_buffers(cmd, 0, &[g.vertex_buffer(self.frame)], &[0]);
+                    dev.cmd_bind_index_buffer(cmd, g.index_buffer(self.frame), 0, vk::IndexType::UINT16);
+                    dev.cmd_draw_indexed(cmd, m.index_count, 1, m.first_index, m.vertex_offset, 0);
+                };
+                for run in &self.runs {
+                    // Runs are only made for passes the backend has (`has_pass` at the sprite loop).
+                    let Some(pipelines) = self.pipeline.pipelines_for(run.pass) else { continue };
+                    let pipelines = if run.aniso {
+                        self.pipeline.aniso
+                    } else if run.linear {
+                        self.pipeline.linear
+                    } else {
+                        pipelines
+                    };
+                    let (mut start, end) = (run.first.max(lo), (run.first + run.count).min(hi));
+                    if start >= end {
+                        continue;
+                    }
+                    loop {
+                        while next < misc_order.len() && position(&self.misc_draws[misc_order[next]]) <= start {
+                            draw_misc(&self.misc_draws[misc_order[next]]);
+                            bind_sprites(dev, self.pipeline.layout, self.frames[self.frame].instances.raw);
+                            next += 1;
+                        }
+                        let cut = if next < misc_order.len() && position(&self.misc_draws[misc_order[next]]) < end { position(&self.misc_draws[misc_order[next]]) } else { end };
+                        dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, pipelines[blend_index(run.blend)]);
+                        let layout = if run.pass.is_dye() { self.pipeline.dye_layout } else { self.pipeline.layout };
+                        dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 0, &[self.atlas.set(run.page)], &[]);
+                        if run.pass.is_dye() {
+                            dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 1, &[self.frames[self.frame].dye_sets[run.image]], &[]);
+                        }
+                        // The run's scissor (plan 70, 8b1): the whole target unless the sprites of the run name a clip.
+                        let scissor = match run.clip {
+                            Some([x0, y0, x1, y1]) => vk::Rect2D { offset: vk::Offset2D { x: x0, y: y0 }, extent: vk::Extent2D { width: (x1 - x0) as u32, height: (y1 - y0) as u32 } },
+                            None => area,
+                        };
+                        dev.cmd_set_scissor(cmd, 0, &[scissor]);
+                        dev.cmd_draw(cmd, 6, cut - start, 0, start);
+                        start = cut;
+                        if start >= end {
+                            break;
+                        }
+                    }
+                }
+                while next < misc_order.len() {
+                    draw_misc(&self.misc_draws[misc_order[next]]);
+                    next += 1;
+                }
+            }
+        }
+    }
+
     fn record(&mut self, cmd: vk::CommandBuffer, real: &FrameTarget, scene: &Scene<'_>, copies: &[atlas::Copy]) -> Result<()> {
         // With screen filters the sprites and misc draws go into the capture image (sampled by the filter passes), and the
         // real target is written by the last filter pass. Without, the real target is the scene target (the one-pass path).
@@ -1048,87 +1141,9 @@ impl VulkanRenderer {
             let area = vk::Rect2D { offset: vk::Offset2D { x: 0, y: 0 }, extent: target.extent };
             let rendering = vk::RenderingInfo::default().render_area(area).layer_count(1).color_attachments(&attachment);
             self.ctx.begin_rendering(cmd, &rendering);
-            if !self.runs.is_empty() || !self.misc_draws.is_empty() {
-                let viewport = vk::Viewport {
-                    x: 0.0,
-                    y: 0.0,
-                    width: target.extent.width as f32,
-                    height: target.extent.height as f32,
-                    min_depth: 0.0,
-                    max_depth: 1.0,
-                };
-                dev.cmd_set_viewport(cmd, 0, &[viewport]);
-                dev.cmd_set_scissor(cmd, 0, &[area]);
-                let page = PAGE_SIZE as f32;
-                let push = [target.extent.width as f32, target.extent.height as f32, page, page];
-                let push_bytes: &[u8] = std::slice::from_raw_parts(push.as_ptr().cast(), 16);
-                let bind_sprites = |dev: &ash::Device, layout: vk::PipelineLayout, instances: vk::Buffer| {
-                    dev.cmd_push_constants(cmd, layout, vk::ShaderStageFlags::VERTEX, 0, push_bytes);
-                    dev.cmd_bind_vertex_buffers(cmd, 0, &[self.quad.raw, instances], &[0, 0]);
-                };
-                bind_sprites(dev, self.pipeline.layout, self.frames[self.frame].instances.raw);
-                // The misc draws, in scene order, among the runs: a draw placed after k sprites sits at the instance position the
-                // k-th sprite starts at (`inst_at`); a run that the position falls inside is split there.
-                let n_sprites = self.inst_at.len().saturating_sub(1);
-                let mut misc_order: Vec<usize> = (0..self.misc_draws.len()).collect();
-                misc_order.sort_by_key(|i| self.misc_draws[*i].after_sprites.min(n_sprites));
-                let position = |m: &misc::Prepared| self.inst_at[m.after_sprites.min(n_sprites)];
-                let mut next = 0usize;
-                let draw_misc = |m: &misc::Prepared| {
-                    dev.cmd_set_scissor(cmd, 0, &[area]);
-                    let g = self.misc.as_ref().expect("misc draws exist only with the misc resources");
-                    dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, g.pipeline(m));
-                    dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, g.layout, 0, &[self.atlas.set(m.page), m.set], &[]);
-                    // The spare word is the view flip (vs_sprite, vs_a and vs_b read it, L3 part E).
-                    let pc: [u32; 4] = [(target.extent.width as f32).to_bits(), (target.extent.height as f32).to_bits(), m.block, self.view_flip as u32];
-                    let bytes: &[u8] = std::slice::from_raw_parts(pc.as_ptr().cast(), 16);
-                    dev.cmd_push_constants(cmd, g.layout, vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT, 0, bytes);
-                    dev.cmd_bind_vertex_buffers(cmd, 0, &[g.vertex_buffer(self.frame)], &[0]);
-                    dev.cmd_bind_index_buffer(cmd, g.index_buffer(self.frame), 0, vk::IndexType::UINT16);
-                    dev.cmd_draw_indexed(cmd, m.index_count, 1, m.first_index, m.vertex_offset, 0);
-                };
-                for run in &self.runs {
-                    // Runs are only made for passes the backend has (`has_pass` at the sprite loop).
-                    let Some(pipelines) = self.pipeline.pipelines_for(run.pass) else { continue };
-                    let pipelines = if run.aniso {
-                        self.pipeline.aniso
-                    } else if run.linear {
-                        self.pipeline.linear
-                    } else {
-                        pipelines
-                    };
-                    let (mut start, end) = (run.first, run.first + run.count);
-                    loop {
-                        while next < misc_order.len() && position(&self.misc_draws[misc_order[next]]) <= start {
-                            draw_misc(&self.misc_draws[misc_order[next]]);
-                            bind_sprites(dev, self.pipeline.layout, self.frames[self.frame].instances.raw);
-                            next += 1;
-                        }
-                        let cut = if next < misc_order.len() && position(&self.misc_draws[misc_order[next]]) < end { position(&self.misc_draws[misc_order[next]]) } else { end };
-                        dev.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, pipelines[blend_index(run.blend)]);
-                        let layout = if run.pass.is_dye() { self.pipeline.dye_layout } else { self.pipeline.layout };
-                        dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 0, &[self.atlas.set(run.page)], &[]);
-                        if run.pass.is_dye() {
-                            dev.cmd_bind_descriptor_sets(cmd, vk::PipelineBindPoint::GRAPHICS, layout, 1, &[self.frames[self.frame].dye_sets[run.image]], &[]);
-                        }
-                        // The run's scissor (plan 70, 8b1): the whole target unless the sprites of the run name a clip.
-                        let scissor = match run.clip {
-                            Some([x0, y0, x1, y1]) => vk::Rect2D { offset: vk::Offset2D { x: x0, y: y0 }, extent: vk::Extent2D { width: (x1 - x0) as u32, height: (y1 - y0) as u32 } },
-                            None => area,
-                        };
-                        dev.cmd_set_scissor(cmd, 0, &[scissor]);
-                        dev.cmd_draw(cmd, 6, cut - start, 0, start);
-                        start = cut;
-                        if start >= end {
-                            break;
-                        }
-                    }
-                }
-                while next < misc_order.len() {
-                    draw_misc(&self.misc_draws[misc_order[next]]);
-                    next += 1;
-                }
-            }
+            let n_inst = self.instances.len() as u32;
+            let split = if self.screen_draws.is_empty() { n_inst } else { self.inst_at.get(self.view_flip_sprites).copied().unwrap_or(n_inst) };
+            self.record_draws(cmd, target.extent, area, 0, split, true);
             self.ctx.end_rendering(cmd);
             let final_barrier = |target: &FrameTarget| {
             let (dst_stage, dst_access) = if target.final_layout == vk::ImageLayout::TRANSFER_SRC_OPTIMAL {
@@ -1161,6 +1176,21 @@ impl VulkanRenderer {
             if !self.screen_draws.is_empty() {
                 let g = self.screen.as_ref().expect("screen draws exist only with the screen resources");
                 g.record(&self.ctx, cmd, &self.screen_draws, (real.image, real.view), real.extent, scene.clear_color);
+                if split < n_inst {
+                    // The HUD over the filtered frame (the last filter pass left the target in the attachment layout).
+                    let wait = vk::MemoryBarrier::default().src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE).dst_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_READ | vk::AccessFlags::COLOR_ATTACHMENT_WRITE);
+                    dev.cmd_pipeline_barrier(cmd, vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT, vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT, vk::DependencyFlags::empty(), &[wait], &[], &[]);
+                    let attachment = [vk::RenderingAttachmentInfo::default()
+                        .image_view(real.view)
+                        .image_layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)
+                        .load_op(vk::AttachmentLoadOp::LOAD)
+                        .store_op(vk::AttachmentStoreOp::STORE)];
+                    let area = vk::Rect2D { offset: vk::Offset2D { x: 0, y: 0 }, extent: real.extent };
+                    let rendering = vk::RenderingInfo::default().render_area(area).layer_count(1).color_attachments(&attachment);
+                    self.ctx.begin_rendering(cmd, &rendering);
+                    self.record_draws(cmd, real.extent, area, split, n_inst, false);
+                    self.ctx.end_rendering(cmd);
+                }
                 final_barrier(real);
             }
             dev.end_command_buffer(cmd).map_err(|e| fail(format!("end frame: {e}")))?;

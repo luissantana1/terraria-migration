@@ -4454,3 +4454,18 @@ Fixed (commits "10a.visual:"):
 
 Open: the cave held torch's flame draws as a small yellow square in the port, an orange flame in vanilla (the ItemFlame layers; likely sheet size or blend, not found); sun haze not compared after the cloud fix; tombstone hover tooltip, achievement popup, cursor under TRS_GRAB, graveyard darkness over time not started.
 Not comparable: invAlpha and mouseTextColor phase, kit arrival ticks, pickaxe animation length, shortsword blade light sample.
+
+#### Round 2, close-out (2026-12-20, later)
+
+Fresh captures and compares: `scratch-repro/visual/compare/2026-12-20-r2/{surface,forest,cave}/index.md`.
+
+- Torch flame: fixed (client rolls `itemFlamePos` every 5 frames; item sizes table + rewriter `linked-hitbox` give the host the draw hitbox; torch offset 19 px as vanilla). Same.
+- Sign tooltip and bubble, cursor under TRS_GRAB: fixed (`LookForTileInteractions` runs for the linked player, `linked-tile-look`; the camera is the view's top-left everywhere; the bubble layer opens its batch). Text and position same; box colour still differs (port 37,37,48 vs vanilla 20,21,64; cause not found).
+- Achievement popup and chat line: fixed (`linked-progression`, `linked-chat`, popup and Player Chat layers open their batches, `[a:NAME]` tag parses with the friendly name). Same layout; the achievement differs (No Hobo vs Quiet Neighborhood: timing of the trigger, `TRS_LINKED_ACH_TICK`).
+- Screen filters over the HUD: fixed (trs_render_vk draws the sprites after `view_flip_sprites` over the filtered frame, as vanilla draws its interface after `Filters.Scene.Apply`). The graveyard filter no longer tints hearts, hotbar and minimap.
+- Graveyard darkness over time: same at steady state (sky colour 101 on both from tick 160). Vanilla's first frames (s00-s04) are captured before its sky colour converged (233 to 101); the port starts after its load settle: not comparable.
+- Hit numbers and dust (forest s15/s16): same kind and colours; counts and positions are random (4 numbers in port, 3 in vanilla); dust fewer in port in one frame: not comparable (random).
+- Sword/pickaxe/held item (forest s10, s13): same.
+- Sun haze and cloud layout: not comparable (random cloud layout, `cloudBGActive` inactive in both); same layer and colour.
+- Still different: sign tooltip box colour; surface low fog bands (not investigated); minimap lazy frame asset missing at s00; hotbar slots 2-3 empty at s00 (kit arrives late); the 0x8F held-torch light feed not compared (cave frames look equal); last-heart flash not re-judged.
+- New env vars (capture only): `TRS_LINKED_NOON`, `TRS_LINKED_KIT=capture`, `TRS_ITEM_SIZES`, `TRS_LINKED_ACH_TICK`. Behaviour change to confirm: `LookForTileInteractions` now runs for the linked player and its right-click interactions can act.
