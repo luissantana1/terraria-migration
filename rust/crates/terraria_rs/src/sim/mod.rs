@@ -16,6 +16,7 @@ pub mod light;
 pub mod nearby;
 pub mod snapshot;
 pub mod tick;
+pub mod world_time;
 
 pub use crate::tile_grid::TileChange;
 use effect::{Effect, EffectQueue};

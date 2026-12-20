@@ -4910,3 +4910,27 @@ service with an answer, the `Main.rand` state carried in and out as the NPC modu
 Validation per part: build, tests (a unit test per branch with a fixed rand state against values recorded from the managed code),
 identity x3 (8e8957b8), the identity census with `RUST_LIVE=1` (8e8957b8), and the surface capture across a day change (the
 port's time of day and sky against vanilla).
+
+## 10b gate changed by the user (2026-12-20)
+
+"Just do a smoke test, and the full validity check will be done after 10b is done." Each 10b sub-step from 10b-4a part 1 on is
+checked by build, its unit tests and a smoke test (a short linked capture: the host starts, the native path runs, no failures,
+frames written). The identity runs (live and default), the capture pairs against vanilla and the full gate set run once at the
+10b gate. (Replaces decision 3 of the 10b plan refresh.)
+
+## 10b-4a part 1 status (2026-12-20, DONE): Main.UpdateTime runs natively, the first native tick phase
+
+- `rust/crates/terraria_rs/src/sim/world_time.rs`: `WorldTimeRecord` (144 bytes, the ~30 world values), `update_time` (UpdateTime
+  66321-66672 statement for statement), the host operations (`op`: 15 questions, `RAND_NEXT` for `Main.rand`, 22 calls),
+  `trs_world_time_layout`, `trs_world_update_time`; 4 unit tests (draw order of a dry day tick, the rain start, the day start
+  at night past 32400, the Moon Lord countdown).
+- `csharp/common/PortDiag/WorldTimeBridge.cs`: the record's mirror and layout check, pack/unpack, the operations (the private
+  `UpdateSlimeRainWarning`, `HandleMeteorFall`, `UpdateTime_SpawnTownNPCs` by reflection), a host-operation exception rethrown after
+  the native call. On with `RUST_LIVE=1` (the native default of the linked host since 10b-0c); off, the managed body runs.
+- Rewriter mode `world-time-native` (server and host, idempotent): `if (WorldTimeBridge.TryNative()) return;` first in `UpdateTime`.
+- Checks: build-server, build-host 0 errors; the identity census with `RUST_LIVE=1` (`scratch-repro/runs/r10b4a-live`) =
+  8e8957b8 with `[WORLD-TIME] UpdateTime runs natively` (run before the gate change); smoke: a linked capture with the native
+  default, `[WORLD-TIME] UpdateTime runs natively`, 7 frames, 0 failures.
+- Still managed (as host operations): StartDay, StartNight (part 2), the event clocks, spawns, rain systems, the questions (part 3).
+
+Next: 10b-4a part 2 (`UpdateTime_StartDay`, `UpdateTime_StartNight`).
