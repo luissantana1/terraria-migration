@@ -39,7 +39,7 @@ public static class VanillaCaptureProgram
 	private static long _tick = -1, _updates, _warm, _enteredAt = -1;
 	private static int _nextAct, _warmup = 150;
 	private static bool _entered, _standIn;
-	private static int _strikeFirst = -1, _strikeEvery = 1; private static bool _strikePull;
+	private static int _strikeFirst = -1, _strikeEvery = 1; private static bool _strikePull; private static int _strikeCount = int.MaxValue, _strikeType = -1, _strikeDone;
 	private static string _pendingGrab;
 	private static int _tpx = -1, _tpy = -1;
 
@@ -78,7 +78,7 @@ public static class VanillaCaptureProgram
 		if (string.IsNullOrEmpty(script) || string.IsNullOrEmpty(_out) || string.IsNullOrEmpty(_world)) { Console.Error.WriteLine("CAP_SCRIPT, CAP_OUT and CAP_WORLD are required"); Environment.Exit(2); }
 		int.TryParse(Environment.GetEnvironmentVariable("CAP_WARMUP"), out int w); if (w > 0) _warmup = w;
 		string st = Environment.GetEnvironmentVariable("CAP_STRIKE");
-		if (!string.IsNullOrEmpty(st)) { var p = st.Split(','); _strikeFirst = int.Parse(p[0]); _strikeEvery = int.Parse(p[1]); _strikePull = p.Length > 2 && p[2] == "1"; }
+		if (!string.IsNullOrEmpty(st)) { var p = st.Split(','); _strikeFirst = int.Parse(p[0]); _strikeEvery = int.Parse(p[1]); _strikePull = p.Length > 2 && p[2] == "1"; if (p.Length > 3 && int.TryParse(p[3], out int cnt) && cnt > 0) _strikeCount = cnt; if (p.Length > 4 && int.TryParse(p[4], out int ty)) _strikeType = ty; }
 		string tp = Environment.GetEnvironmentVariable("CAP_TELEPORT");
 		if (!string.IsNullOrEmpty(tp)) { var p = tp.Split(','); _tpx = int.Parse(p[0]); _tpy = int.Parse(p[1]); }
 		Program.SavePath = Environment.GetEnvironmentVariable("CAP_SAVE");
@@ -215,11 +215,15 @@ public static class VanillaCaptureProgram
 	private static void Strike()
 	{
 		if (_strikeFirst < 0 || _tick < _strikeFirst || (_tick - _strikeFirst) % _strikeEvery != 0) return;
+		if (_strikeDone >= _strikeCount) return;
 		Player pl = global::Terraria.Main.LocalPlayer;
 		NPC best = null; float bd = 1e9f;
+		if (_strikeType > 0 && _strikeDone == 0)
+			NPC.NewNPC(new global::Terraria.DataStructures.EntitySource_DebugCommand(), (int)pl.Center.X + 60, (int)(pl.position.Y + pl.height), _strikeType);
 		for (int i = 0; i < global::Terraria.Main.npc.Length; i++)
 		{
 			NPC n = global::Terraria.Main.npc[i];
+			if (_strikeType > 0 && n != null && n.active && n.type != _strikeType) continue;
 			if (n == null || !n.active || n.friendly || n.townNPC || n.lifeMax <= 5 && n.damage == 0) continue;
 			float d = Vector2.Distance(n.Center, pl.Center);
 			if (d < bd) { bd = d; best = n; }
@@ -233,6 +237,7 @@ public static class VanillaCaptureProgram
 		int dir = best.Center.X >= pl.Center.X ? 1 : -1;
 		bool crit = ((_tick - _strikeFirst) / _strikeEvery) % 2 == 1;
 		best.StrikeNPC(9, 4f, dir, crit, false, 0);
+		_strikeDone++;
 		Console.WriteLine("[VC] strike: npc " + best.whoAmI + " type " + best.type + " life " + best.life + " crit " + crit);
 	}
 

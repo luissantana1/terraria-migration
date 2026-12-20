@@ -80,6 +80,7 @@ internal static class LinkedLocal
 
 	private static int _grabTick = -1, _grabFirst, _grabEvery;
 	private static bool _grabPull;
+	private static int _grabCount = int.MaxValue, _grabType = -1, _grabDone;
 	private static void GrabStrike()
 	{
 		if (_grabTick == -1)
@@ -88,16 +89,25 @@ internal static class LinkedLocal
 			string s = Environment.GetEnvironmentVariable("TRS_LINKED_STRIKE");
 			string[] a = (s ?? "").Split(',');
 			// first,interval[,pull]: pull = 1 moves the target to 60 px beside the player first (the grabs' scene).
-			if (a.Length >= 2 && int.TryParse(a[0], out _grabFirst) && int.TryParse(a[1], out _grabEvery) && _grabEvery > 0) { _grabPull = a.Length > 2 && a[2] == "1"; } else { _grabFirst = -1; }
+			if (a.Length >= 2 && int.TryParse(a[0], out _grabFirst) && int.TryParse(a[1], out _grabEvery) && _grabEvery > 0) { _grabPull = a.Length > 2 && a[2] == "1"; if (a.Length > 3 && int.TryParse(a[3], out int cnt) && cnt > 0) _grabCount = cnt; if (a.Length > 4 && int.TryParse(a[4], out int ty)) _grabType = ty; } else { _grabFirst = -1; }
 		}
 		if (_grabFirst < 0) return;
 		int tick = _grabTick++;
 		if (tick < _grabFirst || (tick - _grabFirst) % _grabEvery != 0) return;
+		if (_grabDone >= _grabCount) return;
 		Player pl = Main.player[SyntheticPlayer.Slot];
 		NPC best = null; float bd = 1e9f;
+		// 4th and 5th fields (capture kit): strike count limit and a pinned NPC type, spawned beside the player at the first strike so
+		// both runs of the vanilla compare hit the same type whatever the world's RNG spawned.
+		if (_grabType > 0 && _grabDone == 0)
+		{
+			int sp = NPC.NewNPC(new Terraria.DataStructures.EntitySource_DebugCommand(), (int)pl.Center.X + 60, (int)(pl.position.Y + pl.height), _grabType);
+			if (sp >= 0 && sp < Main.maxNPCs) Main.npc[sp].netUpdate = true;
+		}
 		for (int i = 0; i < Main.npc.Length; i++)
 		{
 			NPC n = Main.npc[i];
+			if (_grabType > 0 && n != null && n.active && n.type != _grabType) continue;
 			if (n == null || !n.active || n.friendly || n.townNPC || n.lifeMax <= 5 && n.damage == 0) continue;
 			float d = Vector2.Distance(n.Center, pl.Center);
 			if (d < bd) { bd = d; best = n; }
@@ -111,6 +121,7 @@ internal static class LinkedLocal
 		int dir = best.Center.X >= pl.Center.X ? 1 : -1;
 		bool crit = ((tick - _grabFirst) / _grabEvery) % 2 == 1;
 		best.StrikeNPC(9, 4f, dir, crit, false, SyntheticPlayer.Slot);
+		_grabDone++;
 		Console.WriteLine("[HOST] grab strike: npc " + best.whoAmI + " type " + best.type + " life " + best.life + " crit " + crit);
 	}
 

@@ -30,7 +30,7 @@ d.update({"Fullscreen": False, "WindowBorderless": False, "DisplayWidth": 1920, 
 json.dump(d, open(p, "w"), indent=2)
 PY
 TP=""; STRIKE=""
-if [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${CAP_STRIKE:-418,3,1}"; else STRIKE="${CAP_STRIKE:-418,3,1}"; fi
+if [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${CAP_STRIKE:-440,3,1,3,2}"; else STRIKE="${CAP_STRIKE:-440,3,1,3,2}"; fi
 cd "$RUN" || exit 2
 env -u DISPLAY -u WAYLAND_DISPLAY SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy MONO_IOMAP=all LD_LIBRARY_PATH=$RUN/lib64 \
   HOME=$RUN/home XDG_DATA_HOME=$RUN/home/.local/share XDG_CONFIG_HOME=$RUN/home/.config XDG_CACHE_HOME=$RUN/home/.cache \

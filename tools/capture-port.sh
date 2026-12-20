@@ -26,7 +26,7 @@ sed "s#target=\"[^\"]*libterraria_rs.so\"#target=\"$SLOT_RT/libterraria_rs.so\"#
 cp "$MT/build-server/TerrariaServer.exe" "$SLOT_RT/TerrariaServer.exe" || exit 2
 # Scene settings: the host helpers (teleport, strike) and the fixed hour (noon on the client's clock).
 TP=""; STRIKE=""
-if [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1190,3,1}"; else STRIKE="${TRS_CAPTURE_STRIKE:-1190,3,1}"; fi
+if [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; else STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; fi
 cd "$SLOT_RT" || exit 2
 env TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$OUT/ticks.csv" TRS_TIME=12:00 \
   TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" \
