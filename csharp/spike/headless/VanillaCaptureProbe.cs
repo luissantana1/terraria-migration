@@ -84,7 +84,7 @@ public static class VanillaCaptureProgram
 		Program.SavePath = Environment.GetEnvironmentVariable("CAP_SAVE");
 		Directory.CreateDirectory(_out);
 		_csv = new StreamWriter(Path.Combine(_out, "ticks.csv"));
-		_csv.WriteLine("tick,update,selected,held_type,item_anim,item_anim_max,visual_type,visual_use_style,body_frame_y,x,y,mouse_left,front_arm_enabled,front_arm_stretch,front_arm_rotation,item_loc_x,item_loc_y,item_rotation");
+		_csv.WriteLine("tick,update,selected,held_type,item_anim,item_anim_max,visual_type,visual_use_style,body_frame_y,x,y,mouse_left,front_arm_enabled,front_arm_stretch,front_arm_rotation,item_loc_x,item_loc_y,item_rotation,vel_x,control_left");
 		foreach (string raw in File.ReadAllLines(script))
 		{
 			string line = raw.Split('#')[0].Trim();
@@ -153,9 +153,15 @@ public static class VanillaCaptureProgram
 	// update/draw pair (the oracle's "one update per draw" rule).
 	private static bool _drawn = true;
 
+	private static uint _lastGameUpdate;
+
 	private static void Tick()
 	{
 		if (!_drawn) return;
+		// One probe tick per game update: the hook fires at the start and the end of DoUpdate and the window draws faster than the 60 Hz
+		// update, so counting draws ran the script at about 1.7 draws per update (a walk of 60 ticks was 35 game updates).
+		if (!global::Terraria.Main.gameMenu && global::Terraria.Main.GameUpdateCount == _lastGameUpdate) return;
+		_lastGameUpdate = global::Terraria.Main.GameUpdateCount;
 		_drawn = false;
 		_updates++;
 		global::Terraria.Main.FrameSkipMode = FrameSkipMode.Off;
@@ -187,8 +193,8 @@ public static class VanillaCaptureProgram
 		while (_nextAct < Acts.Count && Acts[_nextAct].Tick <= _tick) { Apply(Acts[_nextAct]); _nextAct++; }
 		Strike();
 		Player lp = global::Terraria.Main.LocalPlayer;
-		_csv.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9:F1},{10:F1},{11},{12},{13},{14:F3},{15:F1},{16:F1},{17:F3}", _tick, _updates, lp.selectedItem, lp.inventory[lp.selectedItem].type, lp.itemAnimation, lp.itemAnimationMax,
-			lp.lastVisualizedSelectedItem?.type ?? -1, lp.lastVisualizedSelectedItem?.useStyle ?? -1, lp.bodyFrame.Y, lp.position.X, lp.position.Y, _left ? 1 : 0, lp.compositeFrontArm.enabled ? 1 : 0, (int)lp.compositeFrontArm.stretch, lp.compositeFrontArm.rotation, lp.itemLocation.X, lp.itemLocation.Y, lp.itemRotation));
+		_csv.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3},{4},{5},{6},{7},{8},{9:F1},{10:F1},{11},{12},{13},{14:F3},{15:F1},{16:F1},{17:F3},{18:F3},{19}", _tick, _updates, lp.selectedItem, lp.inventory[lp.selectedItem].type, lp.itemAnimation, lp.itemAnimationMax,
+			lp.lastVisualizedSelectedItem?.type ?? -1, lp.lastVisualizedSelectedItem?.useStyle ?? -1, lp.bodyFrame.Y, lp.position.X, lp.position.Y, _left ? 1 : 0, lp.compositeFrontArm.enabled ? 1 : 0, (int)lp.compositeFrontArm.stretch, lp.compositeFrontArm.rotation, lp.itemLocation.X, lp.itemLocation.Y, lp.itemRotation, lp.velocity.X, lp.controlLeft ? 1 : 0));
 		_csv.Flush();
 		foreach (var g in Grabs) if (g.Key == _tick) _pendingGrab = g.Value;
 		if (_end >= 0 && _tick >= _end && _pendingGrab == null) { _csv.Close(); Console.WriteLine("[VC] done at tick " + _tick); Environment.Exit(0); }
