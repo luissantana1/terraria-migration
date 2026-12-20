@@ -95,6 +95,17 @@ fn main() {
     }
 }
 
+/// Plan 72, 10a.12 close-out 2e: what a `config.json` save writes of the window now (see `WindowSave`).
+fn window_save(platform: &Platform, persist_fullscreen: bool, initial_window: (u32, u32), config_window: Option<trs_client::config_file::WindowFacts>) -> trs_client::config_file::WindowSave {
+    let full = platform.mode() == trs_platform::WindowMode::Fullscreen;
+    let (ww, wh) = if full { config_window.map_or(initial_window, |c| (c.width, c.height)) } else { platform.drawable_size() };
+    trs_client::config_file::WindowSave {
+        facts: trs_client::config_file::WindowFacts { width: ww, height: wh, fullscreen: full },
+        write_size: !full && (ww, wh) != initial_window,
+        write_fullscreen: persist_fullscreen,
+    }
+}
+
 fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.12 (decision 130): `config.json` in vanilla's keys. Its window size is the default when `TRS_WINDOW` is not set; its
     // `Fullscreen` applies only with `TRS_WINDOW_MODE=config` (a user's saved fullscreen is not forced on a preview run).
@@ -291,6 +302,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let mut s = options.settings().clone();
         f.apply_to(&mut s);
         options.set_settings(s);
+        if let Some(l) = f.language() {
+            eprintln!("[client] language in the config: {l} (the client has the English tables only; it is kept and written back as it is)");
+        }
         eprintln!("[client] settings: {} ({}, writes {})", f.path().display(), if f.loaded() { "read" } else { "absent: the defaults" }, if std::env::var("TRS_CONFIG_WRITE").is_ok_and(|v| v == "0") { "off" } else { "on" });
     }
     let mut options_save_settings = false;
@@ -300,6 +314,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.9 decision 2: the achievement list and completion bits, kept from the progress feed (kind 0x8D).
     let mut ach_feed = trs_client::achievements_client::AchievementFeed::default();
     let mut options_fullscreen = false;
+    // Plan 72, 10a.12 close-out 2e: `Fullscreen` is written only when the config's value was applied (`TRS_WINDOW_MODE=config`) or the player
+    // toggled it. A language chosen in the title menu is written with that frame's SaveSettings.
+    let mode_from_config = env("TRS_WINDOW_MODE").as_deref() == Some("config") && config_window.is_some();
+    let mut fullscreen_toggled = false;
     // Plan 72, 10a.9f decision 10: the window's "Save and Quit" (`MenuClient::return_to_title`, after the draw).
     let mut options_save_quit = false;
     // Plan 72, 10a.5 (asset bridge): the production UI assets, fonts and the sprite remap. Off unless `TRS_UI_BRIDGE=1`, which runs
@@ -310,6 +328,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.8a (TRS_MENU=1): the title menu runs before the world (menu_client.rs). `TRS_MENU_SEED` seeds its stream.
     let menu_on = env_flag("TRS_MENU", false);
     let mut menu = trs_client::menu_client::MenuClient::new(env("TRS_MENU_SEED").and_then(|v| v.parse().ok()).unwrap_or(1));
+    // Plan 72, 10a.12 close-out 2d: the controls profiles come from `input profiles.json` next to the config (TRS_INPUT_PROFILES, else
+    // TRS_SAVE_DIR, else the folder of TRS_CONFIG); none of them set: the presets, nothing read or written.
+    if let Some(dir) = env("TRS_INPUT_PROFILES").filter(|d| !d.is_empty()).or_else(|| trs_client::input_harness::profiles_dir_from(std::env::var_os("TRS_SAVE_DIR"), std::env::var_os("TRS_CONFIG"))) {
+        let read = menu.controls.attach_profile_file(std::path::Path::new(&dir));
+        eprintln!("[client] controls profiles: {dir}/input profiles.json ({})", if read { "read" } else { "absent: the presets" });
+    }
     // Plan 72, 10a.10: the menu starts from the harness's volumes (the config's, when TRS_CONFIG is set).
     {
         // Plan 72, 10a.12: the title menu's pages read the options client's settings and the config's volumes.
@@ -1066,12 +1090,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             if std::mem::take(&mut menu.save_settings_requested) {
                 if let Some(f) = &mut settings_file {
-                    let window = (platform.mode() != trs_platform::WindowMode::Fullscreen).then(|| {
-                        let (ww, wh) = platform.drawable_size();
-                        trs_client::config_file::WindowFacts { width: ww, height: wh, fullscreen: false }
-                    });
+                    if let Some(n) = menu.language_requested.take() {
+                        f.set_language(trs_lang::culture_from_legacy_id(n));
+                    }
+                    let window = Some(window_save(&platform, mode_from_config || fullscreen_toggled, initial_window, config_window));
                     let ok = f.save(options.settings(), window);
-                    eprintln!("[client] settings saved from the title menu: {ok}");
+                    let profiles_ok = menu.controls.save_profile_file(ok);
+                    eprintln!("[client] settings saved from the title menu: {ok} (controls profile file: {profiles_ok})");
                 }
             }
             // Plan 72, 10a.12: the menu's file actions go to the host (select, favourite, rename, delete).
@@ -2131,12 +2156,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // Plan 72, 10a.9f: `Main.ToggleFullScreen()` from the window (windowed and fullscreen; the borderless mode is not used).
         if std::mem::take(&mut options_save_settings) || options_save_quit {
             if let Some(f) = &mut settings_file {
-                let window = (platform.mode() != trs_platform::WindowMode::Fullscreen).then(|| {
-                    let (ww, wh) = platform.drawable_size();
-                    trs_client::config_file::WindowFacts { width: ww, height: wh, fullscreen: false }
-                });
+                let window = Some(window_save(&platform, mode_from_config || fullscreen_toggled, initial_window, config_window));
                 let ok = f.save(options.settings(), window);
-                eprintln!("[client] settings saved: {ok}");
+                let profiles_ok = menu.controls.save_profile_file(ok);
+                eprintln!("[client] settings saved: {ok} (controls profile file: {profiles_ok})");
             }
         }
         if std::mem::take(&mut options_save_quit) && menu_on {
@@ -2146,6 +2169,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             menu.return_to_title();
         }
         if std::mem::take(&mut options_fullscreen) {
+            fullscreen_toggled = true;
             let next = if platform.mode() == trs_platform::WindowMode::Fullscreen { trs_platform::WindowMode::Windowed } else { trs_platform::WindowMode::Fullscreen };
             if let Err(e) = platform.set_mode(next) {
                 eprintln!("[client] fullscreen: {e:?}");
@@ -2230,14 +2254,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     }
     // Plan 72, 10a.12: `Main.SaveSettings` at exit when a setting or the window size changed since the start.
     if let Some(f) = &mut settings_file {
-        let window = (platform.mode() != trs_platform::WindowMode::Fullscreen).then(|| {
-            let (ww, wh) = platform.drawable_size();
-            trs_client::config_file::WindowFacts { width: ww, height: wh, fullscreen: false }
-        });
-        let resized = window.is_some_and(|c| (c.width, c.height) != initial_window);
-        if *options.settings() != initial_settings || resized {
-            let ok = f.save(options.settings(), window);
-            eprintln!("[client] settings saved at exit: {ok}");
+        let window = window_save(&platform, mode_from_config || fullscreen_toggled, initial_window, config_window);
+        if *options.settings() != initial_settings || window.write_size || fullscreen_toggled {
+            let ok = f.save(options.settings(), Some(window));
+            let profiles_ok = menu.controls.save_profile_file(ok);
+            eprintln!("[client] settings saved at exit: {ok} (controls profile file: {profiles_ok})");
         }
     }
     // Plan 72, 10a.12: the character is saved on exit (the host runs the action at its next tick, so two ticks go out).

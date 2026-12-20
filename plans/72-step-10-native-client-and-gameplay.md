@@ -4241,8 +4241,37 @@ equals the original" holds for every character except one saved at 0 life, where
   compare takes (mud to jungle grass 59 to 60, a grass type, vines 62 growing on empty tiles), not reader errors; frame_x/frame_y differ on 11
   tiles (the host frames lazily; not gating). Two worlds compared natively: probe_hard vs the original differ exactly in game mode (0 vs 1)
   and hard mode (false vs true), 0 of 5,040,000 tiles.
-- Tests: trs_world 245 lib tests (new: refusal of 87, 327 and 1000, the DateTime conversion, a scratch-world reader test that skips when
+- Tests: trs_world 246 lib tests (new: refusal of 87, 327 and 1000, the DateTime conversion, a scratch-world reader test that skips when
   `scratch-repro/wld-test/` is absent).
 - Not read natively yet (not needed by the lists): chests, signs, NPCs, tile entities, the rest of the world flags. The `.wld` WRITE stays
   with the host until 15b (Q5).
+
+### 2d: the controls profile file (commit "10a.12: controls profile file and language/window persistence")
+
+`ControlsClient` (the Controls screen's profiles, until now memory only) reads vanilla's `input profiles.json` at start and writes it
+back right after `config.json` at the same three points (title menu SaveSettings, the in-game options Save / Save and Quit, exit when
+something changed), as vanilla's `Main.SaveSettings` does (`PlayerInput.Save()` only when the config write succeeded;
+`controls_glue::save_settings`). The folder: `TRS_INPUT_PROFILES`, else `TRS_SAVE_DIR`, else the folder of `TRS_CONFIG` (the preview script
+sets the slot copy's `TRS_SAVE_DIR`, so a preview run reads and writes the slot copy's file); none set: presets, nothing read or written.
+The writer is the guarded `Preferences::save`; `InputProfiles::save` no longer clears the object first, so a key of the file that the client
+does not own survives and the file's key order is kept. Tests: a vanilla-written file (scratch copy of the sandbox's) is read and saved
+back BYTE-EQUAL; a foreign key survives and a changed deadzone round-trips; no write when `config.json` failed; the real folder is refused
+and nothing is created (trs_client 558 lib tests, trs_input 752). The harness's own `InputProfiles` (the live bindings) still loads the file
+at start only; a rebind made in the screen takes effect on the next start (the live input path reads its own copy: owed, not new).
+
+### 2e: language and display persistence
+
+- Language: read from `config.json` at start (logged); the title menu's language choice (`MenuEvent::SetLanguage`, legacy id 1-12) is
+  written as the culture name (`Language`) with that frame's SaveSettings; an existing key is kept as is. GAP: the client has the English
+  tables only, so the text stays English after a choice or with another saved language; and the first-run language list (vanilla offers it
+  when the file has no `Language` key) is not wired. Both belong to the language-data port, not to persistence.
+- Display: `DisplayWidth`/`DisplayHeight`/`Fullscreen` are read at start as before (`TRS_WINDOW` wins for the size; `TRS_WINDOW_MODE`
+  unset = windowed, `=config` applies the saved `Fullscreen`; the semantics and `tools/run-native-preview.sh` are unchanged). They are now
+  WRITTEN only when the run changed them: the size when the window size differs from the size at start (never while fullscreen: the windowed
+  size is kept), `Fullscreen` when the run applied the config's value (`TRS_WINDOW_MODE=config`) or the player toggled it. So a preview run
+  with a transient `TRS_WINDOW` or mode no longer overwrites the saved values (`WindowSave`, `window_save()` in main.rs; 2 tests).
+  Before this change a save always wrote `Fullscreen: false` while windowed.
+- `WindowMaximized` and `WindowBorderless` stay unowned keys (kept as they are).
+- Not compared against vanilla here: a vanilla-written config.json round trip against vanilla's own save of the same settings (owed since the
+  10a.12 status).
 

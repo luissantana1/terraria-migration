@@ -63,7 +63,17 @@ pub struct HotbarInput {
     pub wheel_steps: i32,
 }
 
+/// The folder of `input profiles.json` from `TRS_SAVE_DIR` and `TRS_CONFIG` (see `from_env`).
+pub fn profiles_dir_from(save_dir: Option<std::ffi::OsString>, config: Option<std::ffi::OsString>) -> Option<String> {
+    if let Some(d) = save_dir.filter(|d| !d.is_empty()) {
+        return Some(d.to_string_lossy().into_owned());
+    }
+    let c = std::path::PathBuf::from(config.filter(|c| !c.is_empty())?);
+    Some(c.parent().filter(|p| !p.as_os_str().is_empty()).map_or(".".to_string(), |p| p.to_string_lossy().into_owned()))
+}
+
 impl InputHarness {
+
     /// The harness when `TRS_INPUT=1`, else `None` (nothing is opened or read).
     pub fn from_env() -> Option<InputHarness> {
         if !env_flag("TRS_INPUT") {
@@ -83,7 +93,9 @@ impl InputHarness {
                 }
             }
         });
-        let dir = std::env::var("TRS_INPUT_PROFILES").ok().filter(|d| !d.is_empty());
+        // Plan 72, 10a.12 close-out 2d: the profile file (`input profiles.json`) lives with the config: `TRS_INPUT_PROFILES`, else `TRS_SAVE_DIR`, else
+        // the folder of `TRS_CONFIG`. With none of them the profiles are the presets and nothing is read or written.
+        let dir = std::env::var("TRS_INPUT_PROFILES").ok().filter(|d| !d.is_empty()).or_else(|| profiles_dir_from(std::env::var_os("TRS_SAVE_DIR"), std::env::var_os("TRS_CONFIG")));
         let mut h = InputHarness::with_profiles_dir(dir.as_deref().map(Path::new));
         h.words = env_flag("TRS_INPUT_WORDS");
         h.record = record;
@@ -290,6 +302,17 @@ mod tests {
     use super::*;
     use terraria_rs::sim::input::IN_LEFT;
     use trs_input::replay::parse_script;
+
+    #[test]
+    fn the_profiles_folder_follows_the_save_folder_then_the_config() {
+        use std::ffi::OsString;
+        let o = |s: &str| Some(OsString::from(s));
+        assert_eq!(profiles_dir_from(o("/s"), o("/c/config.json")).as_deref(), Some("/s"));
+        assert_eq!(profiles_dir_from(None, o("/c/config.json")).as_deref(), Some("/c"));
+        assert_eq!(profiles_dir_from(None, o("config.json")).as_deref(), Some("."));
+        assert_eq!(profiles_dir_from(None, None), None);
+    }
+
 
     fn key(sc: u32, kc: u32, pressed: bool) -> Event {
         Event::Key { scancode: sc, keycode: kc, pressed, repeat: false }

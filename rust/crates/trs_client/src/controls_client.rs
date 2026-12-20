@@ -94,6 +94,8 @@ pub struct ControlsClient {
     pub listening: Option<(String, InputMode)>,
     /// The screen's clock: one vanilla tick (1000/60 ms) per update (the real frame clock is owed).
     clock_ms: f64,
+    /// Plan 72, 10a.12 close-out 2d: vanilla's profile file (`Main.InputProfiles`), when a profiles folder was attached.
+    file: Option<trs_input::player_input_profiles::InputProfiles>,
 }
 
 impl Default for ControlsClient {
@@ -145,7 +147,51 @@ impl ControlsClient {
             screen: None,
             listening: None,
             clock_ms: 0.0,
+            file: None,
         }
+    }
+
+    /// Plan 72, 10a.12 close-out 2d: names `dir/input profiles.json` as the profile file and reads it (`InputProfiles::initialize` then
+    /// `load`): every profile the file holds replaces the one of the same name here, and the saved selection is selected. A missing or
+    /// unreadable file leaves the presets. Returns true when the file was read.
+    pub fn attach_profile_file(&mut self, dir: &std::path::Path) -> bool {
+        let mut ip = trs_input::player_input_profiles::InputProfiles::new();
+        ip.initialize(dir);
+        ip.load();
+        let mut read = false;
+        // `load` leaves the presets in place when the file holds no profile; only a name the file has replaces ours.
+        if ip.file.data().keys().iter().any(|k| self.profiles.iter().any(|q| q.name == *k)) {
+            for (name, loaded) in ip.profiles.iter() {
+                if !ip.file.data().contains_key(name) {
+                    continue;
+                }
+                if let Some(slot) = self.profiles.iter_mut().find(|q| q.name == name) {
+                    *slot = loaded.clone();
+                    read = true;
+                }
+            }
+            if let Some(i) = ip.selected_profile().and_then(|n| self.profiles.iter().position(|q| q.name == n)) {
+                self.selected = i;
+            }
+            self.profile = self.profiles[self.selected].clone();
+        }
+        self.file = Some(ip);
+        read
+    }
+
+    /// `PlayerInput.Save()` at vanilla's save point (`controls_glue::save_settings`): written only when `config_saved` (the `config.json` write
+    /// succeeded) and a folder is attached. The current profile goes back into the list first. False when nothing was written.
+    pub fn save_profile_file(&mut self, config_saved: bool) -> bool {
+        if !config_saved {
+            return false;
+        }
+        self.profiles[self.selected] = self.profile.clone();
+        let Some(ip) = self.file.as_mut() else { return false };
+        for p in &self.profiles {
+            ip.profiles.set(&p.name, p.clone());
+        }
+        ip.set_selected_profile(&self.profile.name);
+        ip.save()
     }
 
     pub fn is_open(&self) -> bool {
@@ -408,6 +454,57 @@ mod tests {
     /// Plan 72, 10a.9 follow-up item 2: vanilla has one `Main.ManageControlsMenu` object for the title and the in-game options,
     /// so a bind set on one opening is the profile of the next, whichever screen opens it. The client keeps one instance
     /// (`MenuClient::controls`), and this test pins the state that is kept across close and reopen.
+    #[test]
+    fn the_profile_file_round_trips_through_the_controls_client_and_keeps_foreign_keys() {
+        let dir = std::env::temp_dir().join(format!("trs-controls-file-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("input profiles.json"), "{\n  \"Foreign Tool\": 7\n}").unwrap();
+        let mut c = ControlsClient::new();
+        assert!(!c.attach_profile_file(&dir), "a file without a profile of ours reads nothing");
+        c.profile.left_thumbstick_deadzone_x = 0.6;
+        assert!(!c.save_profile_file(false), "no write when config.json failed");
+        assert!(c.save_profile_file(true));
+        let text = std::fs::read_to_string(dir.join("input profiles.json")).unwrap();
+        assert!(text.contains("\"Foreign Tool\": 7"), "{text}");
+        let mut d = ControlsClient::new();
+        assert!(d.attach_profile_file(&dir));
+        assert_eq!(d.profile.left_thumbstick_deadzone_x, 0.6);
+        assert_eq!(d.profile.name, SELECTED_PROFILE_NAME);
+        // Without a folder nothing is written.
+        assert!(!ControlsClient::new().save_profile_file(true));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A vanilla-written `input profiles.json` (a scratch copy of the sandbox's, `scratch-repro/profiles-test/`, when present): read and
+    /// saved without a change, the file is byte-equal.
+    #[test]
+    fn a_vanilla_profile_file_is_saved_back_byte_equal() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../scratch-repro/profiles-test/input profiles.json");
+        let Ok(original) = std::fs::read(&src) else { return };
+        let dir = std::env::temp_dir().join(format!("trs-controls-vanilla-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("input profiles.json"), &original).unwrap();
+        let mut c = ControlsClient::new();
+        assert!(c.attach_profile_file(&dir));
+        assert!(c.save_profile_file(true));
+        let saved = std::fs::read(dir.join("input profiles.json")).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(saved == original, "saved {} bytes, original {}", saved.len(), original.len());
+    }
+
+    #[test]
+    fn the_profile_file_of_the_real_save_folder_is_refused() {
+        let home = std::env::temp_dir().join(format!("trs-controls-real-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let real = home.join(".local/share/Terraria");
+        let mut c = ControlsClient::new();
+        c.attach_profile_file(&real);
+        assert!(!c.save_profile_file(true));
+        assert!(!home.exists(), "nothing is created");
+    }
+
     #[test]
     fn one_instance_keeps_the_profile_and_the_capture_across_openings() {
         // The screen itself needs the UI textures (`open` builds it); the profile is what carries between openings, so the

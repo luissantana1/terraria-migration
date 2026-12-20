@@ -361,6 +361,9 @@ pub struct MenuClient {
     pub settings: MenuSettings,
     /// `SaveSettings()` was asked this frame (the caller writes `config.json`).
     pub save_settings_requested: bool,
+    /// Plan 72, 10a.12 close-out 2e: `LanguageManager.SetLanguage(n)` was asked (the legacy id 1-12; the caller persists the culture name
+    /// as `Language`; the client has the English tables only, so the text stays English until the language data is ported).
+    pub language_requested: Option<i32>,
     /// The frame of the last voice preview (`_playedVoicePreviewThisFrame`).
     voice_preview_frame: Option<u64>,
     /// `AssignRandomWorldName`'s `Language.SelectRandom` sources, from the English table (see [`MenuClient::load_random_names`]).
@@ -423,6 +426,7 @@ impl MenuClient {
             volumes_changed: false,
             settings: MenuSettings::default(),
             save_settings_requested: false,
+            language_requested: None,
             voice_preview_frame: None,
         }
     }
@@ -1186,6 +1190,7 @@ impl MenuClient {
                     self.volumes_changed = true;
                 }
                 MenuEvent::SaveSettings => self.save_settings_requested = true,
+                MenuEvent::SetLanguage(n) => self.language_requested = Some(*n),
                 MenuEvent::SetOption(o) => {
                     if !crate::options_client::apply_option(&mut self.settings, o) {
                         let text = format!("{o:?}: no settings field");

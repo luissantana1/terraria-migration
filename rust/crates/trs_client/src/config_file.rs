@@ -47,6 +47,25 @@ pub struct WindowFacts {
     pub fullscreen: bool,
 }
 
+/// What a save writes of the window (plan 72, 10a.12 close-out 2e): the keys are written only when the run changed them, so a
+/// transient `TRS_WINDOW` or `TRS_WINDOW_MODE` of a preview run does not overwrite the user's saved size or fullscreen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WindowSave {
+    pub facts: WindowFacts,
+    /// Write `DisplayWidth` and `DisplayHeight` (the window was resized in the run; never while fullscreen: vanilla keeps the
+    /// windowed size).
+    pub write_size: bool,
+    /// Write `Fullscreen` (the run started from the config's value with `TRS_WINDOW_MODE=config`, or the player toggled it).
+    pub write_fullscreen: bool,
+}
+
+impl WindowSave {
+    /// Both keys, as the tests and a plain save write them.
+    pub fn all(facts: WindowFacts) -> WindowSave {
+        WindowSave { facts, write_size: true, write_fullscreen: true }
+    }
+}
+
 /// The settings file of one run.
 pub struct SettingsFile {
     prefs: Preferences,
@@ -129,6 +148,17 @@ impl SettingsFile {
             return None;
         }
         Some(WindowFacts { width: w as u32, height: h as u32, fullscreen: p.get_bool("Fullscreen", false) })
+    }
+
+    /// The saved `Language` (a culture name such as `en-US`, or a legacy number in an old file), `None` when the file has none
+    /// (vanilla then asks for the language on the first run, `_needsLanguageSelect`).
+    pub fn language(&self) -> Option<String> {
+        self.prefs.contains("Language").then(|| self.prefs.get_string("Language", "en-US"))
+    }
+
+    /// `configuration.Put("Language", Language.ActiveCulture.Name)`: the new culture goes into the object; the next save writes it.
+    pub fn set_language(&mut self, culture: &str) {
+        self.prefs.put("Language", Value::Str(culture.to_string()));
     }
 
     /// `Main.LoadSettings`: the file's values over `s` (a key the file lacks leaves the field as it is).
@@ -235,7 +265,7 @@ impl SettingsFile {
     }
 
     /// `Main.SaveSettings`: `s` and the window into the object, then the file. False when the run is read-only or the write failed.
-    pub fn save(&mut self, s: &MenuSettings, window: Option<WindowFacts>) -> bool {
+    pub fn save(&mut self, s: &MenuSettings, window: Option<WindowSave>) -> bool {
         if !self.write {
             return false;
         }
@@ -252,9 +282,12 @@ impl SettingsFile {
         put_f(p, "VolumeSound", s.sound_volume);
         put_f(p, "VolumeAmbient", s.ambient_volume);
         put_f(p, "VolumeMusic", s.music_volume);
-        if let Some(w) = window {
-            put_b(p, "Fullscreen", w.fullscreen);
-            if !w.fullscreen {
+        if let Some(ws) = window {
+            let w = ws.facts;
+            if ws.write_fullscreen {
+                put_b(p, "Fullscreen", w.fullscreen);
+            }
+            if ws.write_size && !w.fullscreen {
                 put_i(p, "DisplayWidth", w.width as i64);
                 put_i(p, "DisplayHeight", w.height as i64);
             }
@@ -363,7 +396,7 @@ mod tests {
         f.apply_to(&mut s);
         s.sound_volume = 0.25;
         s.auto_save = true;
-        assert!(f.save(&s, Some(WindowFacts { width: 1280, height: 720, fullscreen: false })));
+        assert!(f.save(&s, Some(WindowSave::all(WindowFacts { width: 1280, height: 720, fullscreen: false }))));
         let text = std::fs::read_to_string(&p).unwrap();
         assert!(text.contains("\"ClientUUID\": \"abc\""), "an unowned key survives");
         assert!(text.contains("\"SecretSeeds\": []"));
@@ -417,6 +450,41 @@ mod tests {
         let mut g = SettingsFile::open(&q, true);
         assert!(g.save(&MenuSettings::default(), None));
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn language_is_read_kept_and_written_on_change() {
+        let p = scratch("lang", FILE);
+        let mut f = SettingsFile::open(&p, true);
+        assert_eq!(f.language(), None);
+        f.set_language("de-DE");
+        assert!(f.save(&MenuSettings::default(), None));
+        let g = SettingsFile::open(&p, true);
+        assert_eq!(g.language().as_deref(), Some("de-DE"));
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(text.contains("\"Language\": \"de-DE\""), "{text}");
+        assert!(text.contains("\"ClientUUID\": \"abc\""), "unowned keys survive");
+    }
+
+    #[test]
+    fn window_keys_are_written_only_when_the_run_changed_them() {
+        let p = scratch("win", FILE);
+        let mut f = SettingsFile::open(&p, true);
+        let facts = WindowFacts { width: 1000, height: 700, fullscreen: false };
+        // A preview run (TRS_WINDOW and windowed by env): neither key is written, the file keeps the user's 1920x1080 fullscreen.
+        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts, write_size: false, write_fullscreen: false })));
+        let g = SettingsFile::open(&p, true);
+        assert_eq!(g.window(), Some(WindowFacts { width: 1920, height: 1080, fullscreen: true }));
+        // A resize writes the size only.
+        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts, write_size: true, write_fullscreen: false })));
+        assert_eq!(SettingsFile::open(&p, true).window(), Some(WindowFacts { width: 1000, height: 700, fullscreen: true }));
+        // A toggle to fullscreen writes the flag and keeps the windowed size.
+        let full = WindowFacts { width: 2560, height: 1440, fullscreen: true };
+        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts: full, write_size: true, write_fullscreen: true })));
+        assert_eq!(SettingsFile::open(&p, true).window(), Some(WindowFacts { width: 1000, height: 700, fullscreen: true }));
+        // Toggling back writes false.
+        assert!(f.save(&MenuSettings::default(), Some(WindowSave { facts, write_size: false, write_fullscreen: true })));
+        assert!(!SettingsFile::open(&p, true).window().unwrap().fullscreen);
     }
 
     #[test]

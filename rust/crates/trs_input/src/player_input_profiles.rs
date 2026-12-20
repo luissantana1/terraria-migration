@@ -164,7 +164,9 @@ impl InputProfiles {
     /// `Save()`: the file is rewritten as `Selected Profile` then each profile in `Profiles` order. False when the write
     /// fails (vanilla's `Preferences.Save` returns false too).
     pub fn save(&mut self) -> bool {
-        self.file.clear();
+        // Plan 72, 10a.12 close-out 2d: vanilla clears the object here; the port keeps a key of the file it does not own (the loaded
+        // data stays, and the selected profile and every profile are put over it in place), so the file's own order and any foreign
+        // key survive. A file that was never loaded has no data to keep, so its result is vanilla's.
         let selected = match &self.selected {
             Some(s) => Value::Str(s.clone()),
             None => Value::Null,
@@ -516,6 +518,24 @@ mod tests {
         assert_eq!(again.profiles.keys(), ip.profiles.keys());
         assert_eq!(again.selected_profile(), Some("Yoraiz0r's Pick"));
         assert_eq!(again.profiles, ip.profiles);
+    }
+
+    #[test]
+    fn save_keeps_a_key_of_the_file_it_does_not_own() {
+        let (d, mut ip) = initialized("foreign");
+        fs::write(d.path().join(PROFILE_FILE_NAME), "{\n  \"Foreign Tool\": 7\n}").unwrap();
+        ip.load();
+        ip.current_profile_mut().unwrap().left_thumbstick_deadzone_x = 0.5;
+        assert!(ip.save());
+        let text = fs::read_to_string(d.path().join(PROFILE_FILE_NAME)).unwrap();
+        assert!(text.contains("\"Foreign Tool\": 7"), "{text}");
+        let mut again = InputProfiles::new();
+        again.initialize(d.path());
+        again.load();
+        assert_eq!(again.current_profile().unwrap().left_thumbstick_deadzone_x, 0.5);
+        // A second save is stable.
+        assert!(ip.save());
+        assert_eq!(fs::read_to_string(d.path().join(PROFILE_FILE_NAME)).unwrap(), text);
     }
 
     #[test]
