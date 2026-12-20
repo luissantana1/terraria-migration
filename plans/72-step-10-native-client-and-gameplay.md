@@ -4729,3 +4729,8 @@ e, f, g, h1-h2, 9k if needed); 10b-10 (a1-a8, b1-b4, c1-c2, d); 10b-11; 10b-12a1
    saves). Recommended.
 3. **The 10b per-sub-step gate** (build, tests, identity x3, the scene's capture pair). Recommended over compile-only.
 4. **Build agents:** Sonnet, as the end of 10a (memory: Haiku needed two or three rounds there); Opus only with the user's OK.
+
+**Answered by the user 2026-12-20:** 1 yes, 10b-0 first; 2 add 10b-13; 3 the 10b gate per sub-step is build, bounded tests,
+identity x3 (`8e8957b8`) and the capture pair of the scene that runs the moved code; 4 no build agents: the work is done in the
+main session. Next: 10b-0a (the switch in the preview and capture scripts, all scenes captured with the native modules on, the
+differences listed), then a stop.
