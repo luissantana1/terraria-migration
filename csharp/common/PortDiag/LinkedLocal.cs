@@ -404,13 +404,13 @@ internal static class LinkedLocal
 					if (w.Length < 2 || !int.TryParse(w[0], out int t)) continue;
 					if (CensusEvents.IsEvent(w[1])) _events.Add((t, w.Skip(1).ToArray()));
 				}
-			_events.Sort((a, b) => a.Tick.CompareTo(b.Tick));
+			{ var sorted = _events.OrderBy(e => e.Tick).ToList(); _events.Clear(); _events.AddRange(sorted); } // stable: events of one tick keep the script order
 		}
 		if (_events.Count == 0) return;
 		if (!_evArena) { _evArena = true; if (_events.Exists(e => e.Words[0] == "arena")) { CensusEvents.Run(Main.player[SyntheticPlayer.Slot], new[] { "arena" }); } }
 		if (_evCount == 0 && WireControls == 0) return;
 		_evCount++;
-		int scriptTick = _evCount + 29 - 1;
+		int scriptTick = _evCount + 31 - 1; // events land 2 ticks before the inputs of the same script tick take effect (a tele then precedes the key presses of its tick, as in the probe)
 		Player p = Main.player[SyntheticPlayer.Slot];
 		while (_evNext < _events.Count && _events[_evNext].Tick <= scriptTick)
 		{

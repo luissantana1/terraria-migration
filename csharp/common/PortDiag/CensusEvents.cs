@@ -17,7 +17,7 @@ internal static class CensusEvents
 	private static int _hook = -1;
 
 	internal static bool IsEvent(string kind) =>
-		kind == "arena" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
+		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
 		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook";
 
 	internal static void Run(Player p, string[] a)
@@ -27,6 +27,26 @@ internal static class CensusEvents
 		{
 			case "arena": CensusArena.Build(); Console.WriteLine("[CAP] arena: " + CensusArena.Note);
 				goto case "tileinfo";
+			case "pocket":
+			{
+				// A sealed dark cavity: 9x5 air inside a 4-tile stone shell, no walls, no liquid, at tile X Y (top-left of the cavity).
+				int px = int.Parse(a[1]), py = int.Parse(a[2]);
+				for (int x = px - 4; x <= px + 12; x++) for (int y = py - 4; y <= py + 8; y++)
+				{
+					Tile t = CensusArena.At(x, y); t.ClearEverything();
+					bool inside = x >= px && x < px + 9 && y >= py && y < py + 5;
+					if (!inside) { t.type = TileID.Stone; t.active(active: true); }
+				}
+				for (int x = px - 5; x <= px + 13; x++) for (int y = py - 5; y <= py + 9; y++) if (WorldGen.InWorld(x, y, 2) && Main.tile[x, y].active()) WorldGen.TileFrame(x, y, true, true);
+				break;
+			}
+			case "tilerow":
+				for (int x = CensusArena.Ax + 100; x <= CensusArena.Ax + 140; x += 3) { Tile t = Main.tile[x, CensusArena.TrackRow]; Console.WriteLine("[CAP] track " + x + " type " + t.type + " frame " + t.frameX + "," + t.frameY + " active " + t.active()); }
+				foreach (NPC n in Main.npc) if (n.active) Console.WriteLine("[CAP] npc " + n.type + " " + n.position + " " + n.width + "x" + n.height);
+				foreach (WorldItem it in Main.item) if (it.active) Console.WriteLine("[CAP] item " + it.type + " " + it.position);
+				foreach (Projectile pr in Main.projectile) if (pr.active) Console.WriteLine("[CAP] proj " + pr.type + " " + pr.position);
+				for (int x = CensusArena.Ax; x <= CensusArena.Ax + 152; x++) for (int y = CensusArena.Floor - 14; y < CensusArena.Floor; y++) { Tile t = Main.tile[x, y]; if (t.active() && t.type != 38 && t.type != 19 && t.type != 213) Console.WriteLine("[CAP] row " + x + "," + y + " type " + t.type + " frame " + t.frameX + "," + t.frameY); }
+				break;
 			case "tileinfo":
 				foreach (var (dx, dy, nm) in new[] { (10, -14, "ceiling"), (5, -8, "rope"), (10, 0, "floor"), (70, -8, "platform") })
 				{ Tile t = Main.tile[CensusArena.Ax + dx, CensusArena.Floor + dy]; Console.WriteLine("[CAP] tile " + nm + " type " + t.type + " frame " + t.frameX + "," + t.frameY + " nr " + t.frameNumber() + " bt " + t.blockType() + " active " + t.active()); }
@@ -49,6 +69,7 @@ internal static class CensusEvents
 				p.inventory[slot] = new Item();
 				if (ty > 0) { p.inventory[slot].SetDefaults(ty); p.inventory[slot].stack = n; }
 				if (slot == 0 && ty > 0) p.selectedItemState.Select(0);
+				if (Environment.GetEnvironmentVariable("CAP_DEBUG_GIVE") == "1") Console.WriteLine("[CAP] give slot " + slot + " type " + ty + " now " + p.inventory[slot].type + " name " + p.inventory[slot].Name + " selected " + p.selectedItem);
 				break;
 			}
 			case "stats":

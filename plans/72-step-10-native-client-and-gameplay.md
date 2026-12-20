@@ -4528,8 +4528,28 @@ Round 8, sub-step (b) (kit actions, one executor for both sides):
 - The generator (`PlayerCensus` dump) now covers 45 phases, 6,335 ticks, 1,691 lines: the 18 of (a) plus grapple, the 16 item phases sword..wrench, armor-sets, accessories-1/2, potions, debuffs, regen, lucky-coin, armor-family1, npc-contact, mounts and cart-hook. Equipment is dumped by per-tick diff of the armor slots, the inventory and pools at phase boundaries, the mount per tick. Left out: slot-clicks (an inventory battery, not an input), the conch and teleport items (they teleport the player), quick-buff and later (entry calls, owner-only service phases), the dark spot.
 - `tools/trim-arena-script.py FROM TO OUT` cuts a tick range for quick runs (`SCRIPT_OVERRIDE`). Quick runs on both sides: sword..magic (2290-2630), grapple (940-1090), mounts start (5595-5760): frames written on both sides; sword swing, aim cursor and the slime target, the bow phase and the grapple phase draw in both. The 10a draw differences seen there are the (c) list (platform and rope textures, floor grate, breath bubbles).
 
-### Round 8 (c) status (2026-12-20, partial)
+### Round 8 (c) (2026-12-20)
 
-- Platform, rope and floor-grate differences: one cause. `CensusArena.Build()` wrote tiles directly (frame 0,0) and the vanilla probe drew them unframed, while the port client frames what it receives (`tile_feed.rs`). Fix: `Build()` now calls `WorldGen.TileFrame` over the arena rectangle (both sides share it). Grapple slice at 4x: ceiling seams, rope and platform are equal in port and vanilla.
-- `CensusEvents` gained a `tileinfo` debug event (prints type and frame of four arena tiles).
-- Still open (not started): breath bubble position, top bar in a_water_2, ~130 px camera offset, dark-spot scene, full-arena run on both sides, per-pair judging.
+Full arena run on both sides (vanilla with `CAP_WINDOW=1`), 45 phases x 3 frames, judged at 2x crops around the player
+(`grid.py`, port row over vanilla row); index `scratch-repro/visual/compare/2026-12-20-r8e/arena/index.md`. Dark-spot scene:
+`tools/capture/dark.script` (run with an absolute `SCRIPT_OVERRIDE`; the `pocket X Y` event builds a sealed 9x5 stone cavity).
+
+Fixed (one commit each):
+- Arena tiles and walls were written unframed (frame 0,0) while the port client frames what it receives, so the vanilla probe drew seams on blocks,
+  no platform or rope sprites and an unmerged wall patch: `CensusArena.Build()` now frames them (`TileFrame`, `SquareWallFrame`).
+- Script events of one tick ran in a different order on the probe and the host (`List.Sort` is unstable: a `give 0 0 0` followed by `give 0 3509 1`
+  could swap, leaving vanilla with an empty hand for the pickaxe, axe, hammer and whip phases): both sort stably now.
+- Host events fired 2 ticks late relative to the inputs of the same script tick (a `tele` landed after the first `key d`, so the dash phase never dashed
+  in the port; this was also the "~130 px camera offset"): `scriptTick = _evCount + 31 - 1`. The dash trajectory now equals vanilla's tick by tick.
+- Breath bubbles: `bars_ui` passed `in_game_ui_visible = true` (nothing opens an in-game UI in the client), which parks the bubbles at the screen bottom;
+  now false, so they sit above the head as in vanilla.
+- Minecart track draw (tile 314) was not ported at all (the "top bar" in a_water_2 is the far track): `draw_minecart_track` in `trs_world/src/draw/tiles.rs`
+  (`TileDrawing.DrawTile_MinecartTrack` and `Minecart.TrackColors`, tables in `draw/minecart_track.rs`); the back rope is still not drawn.
+- Liquid pools drew one centre light colour per tile; vanilla's `LiquidRenderer` uses `Lighting.GetCornerColors` times the opacity per corner (smooth,
+  darker pools): `draw_normal_liquids` passes the four corners.
+
+Not the port's fault (random or by construction): tombstone style, clouds, lightning, NPC arrivals, the dead body part velocities.
+
+Still different (see the report): the interact item icon at the cursor (layer 40 `draw_interact_icon` exists but is not called, and the snapshot has no
+`cursorItemIcon*` fields: ASK), tile and wall cracks from mining and hammering (`hitTile` damage is not in the snapshot: ASK), wire overlay (wrench phase;
+`DrawWires` not ported), NPC hover name text next to the cursor, minecart back rope, last-heart pulse, grass dust under feet, vanilla black fade-in.

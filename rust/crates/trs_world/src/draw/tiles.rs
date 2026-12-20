@@ -492,8 +492,10 @@ fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<
         _ => {}
     }
     let mut o = Out { layers, layer };
-    if ty == 314 || ty == 171 {
-        // Minecart track and Christmas tree draws: not ported yet.
+    if ty == 314 {
+        draw_minecart_track(w, env, x, y, &info, pos, &mut o);
+    } else if ty == 171 {
+        // The Christmas tree draw: not ported yet.
     } else {
         draw_basic_tile(w, env, x, y, &info, rect, pos, &mut o);
     }
@@ -578,6 +580,108 @@ fn sloped_slices(slope: u8, frame_x: i32, frame_y: i32) -> impl Iterator<Item = 
 
 /// `TileDrawing.DrawBasicTile`.
 #[allow(clippy::too_many_arguments)]
+/// `Minecart.TrackColors` (Minecart.cs 1338-1457): the front and back paint of a track piece, mixed from its neighbours' paint.
+fn track_colors(w: &World, i: i32, j: i32, t: &Tile) -> (u8, u8) {
+    use super::minecart_track as mt;
+    let mut front = t.color();
+    let mut back = front;
+    if t.frame_y == -1 {
+        return (front, back);
+    }
+    let conn = |f: i16, left: bool| -> i32 {
+        let k = f as usize;
+        if k >= mt::TRACK_FRAMES {
+            return 0;
+        }
+        if left { mt::LEFT_SIDE_CONNECTION[k] } else { mt::RIGHT_SIDE_CONNECTION[k] }
+    };
+    let (n1, n2, n3, n4) = (conn(t.frame_x, true), conn(t.frame_x, false), conn(t.frame_y, true), conn(t.frame_y, false));
+    let mut c = [0i32; 4];
+    for k in 0..4usize {
+        let v = match k { 1 => n2, 2 => n3, 3 => n4, _ => n1 };
+        let off = match v { 0 => -1, 1 => 0, 2 => 1, _ => 0 };
+        let nb = if k % 2 != 0 { *w.tile(i + 1, j + off) } else { *w.tile(i - 1, j + off) };
+        c[k] = if nb.active() && nb.tile_type == 314 { nb.color() as i32 } else { 0 };
+    }
+    let (c5, c6, c7, c8) = (c[0], c[1], c[2], c[3]);
+    if n1 == n3 {
+        if c6 != 0 { front = c6 as u8; } else if c5 != 0 { front = c5 as u8; }
+        if c8 != 0 { back = c8 as u8; } else if c7 != 0 { back = c7 as u8; }
+        return (front, back);
+    }
+    if n2 == n4 {
+        if c5 != 0 { front = c5 as u8; } else if c6 != 0 { front = c6 as u8; }
+        if c7 != 0 { back = c7 as u8; } else if c8 != 0 { back = c8 as u8; }
+        return (front, back);
+    }
+    if c6 == 0 {
+        if c5 != 0 { front = c5 as u8; }
+    } else if c5 != 0 {
+        front = if n2 <= n1 { c6 as u8 } else { c5 as u8 };
+    }
+    if c8 == 0 {
+        if c7 != 0 { back = c7 as u8; }
+    } else if c7 != 0 {
+        back = if n4 <= n3 { c8 as u8 } else { c7 as u8 };
+    }
+    (front, back)
+}
+
+/// `DrawTile_MinecartTrack` (TileDrawing.cs 3818-3858): the back piece (`frameY`), the front piece (`frameX`), the side decorations
+/// and the bumpers. The back rope (`DrawTile_BackRope`) is not drawn (the rope pass is not ported).
+fn draw_minecart_track(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, pos: [f32; 2], o: &mut Out<'_>) {
+    use super::minecart_track as mt;
+    let t = &info.tile;
+    let (front, back) = track_colors(w, x, y, t);
+    let anim = env.tile_frame(314);
+    let src = |id: i32, a: i32| -> [i32; 4] {
+        if !(0..40).contains(&id) {
+            return [0, 0, 0, 0];
+        }
+        let p = mt::TEXTURE_POSITION[id as usize];
+        let mut sy = p[1];
+        if id < 36 && mt::TRACK_TYPE[id as usize] == 2 {
+            sy += 18 * a;
+        }
+        [p[0], sy, 16, 16]
+    };
+    let fp = super::paint::tile_paint(front, 314, 0);
+    let bp = super::paint::tile_paint(back, 314, 0);
+    let mut put = |paint: Option<super::paint::PaintPass>, at: [f32; 2], s: [i32; 4]| {
+        if s[2] > 0 && s[3] > 0 {
+            o.layers[o.layer].push(DrawCmd { paint, corners: None, size: None, tex: Tex::Tile(314), src: s, pos: at, color: info.color, flip_x: info.flip_x });
+        }
+    };
+    let (fx, fy) = (info.frame_x, info.frame_y);
+    let below = [pos[0], pos[1] + 16.0];
+    let above = [pos[0], pos[1] - 16.0];
+    let left_deco = |f: i32| (0..36).contains(&f) && mt::LEFT_SIDE_CONNECTION[f as usize] == 2;
+    let right_deco = |f: i32| (0..36).contains(&f) && mt::RIGHT_SIDE_CONNECTION[f as usize] == 2;
+    let bumper = |f: i32| (0..36).contains(&f) && (mt::TILE_HEIGHT[f as usize][0] == -1 || mt::TILE_HEIGHT[f as usize][7] == -1);
+    let bouncy = |f: i32| (0..36).contains(&f) && (mt::TILE_HEIGHT[f as usize][0] == -2 || mt::TILE_HEIGHT[f as usize][7] == -2);
+    if fy != -1 {
+        put(bp, pos, src(fy, anim));
+    }
+    put(fp, pos, src(fx, anim));
+    if left_deco(fy) {
+        put(bp, below, src(36, 0));
+    }
+    if left_deco(fx) {
+        put(fp, below, src(36, 0));
+    }
+    if right_deco(fy) {
+        put(bp, below, src(37, anim));
+    }
+    if right_deco(fx) {
+        put(fp, below, src(37, 0));
+    }
+    if bumper(fx) {
+        put(fp, above, src(39, 0));
+    } else if bouncy(fx) {
+        put(fp, above, src(38, 0));
+    }
+}
+
 fn draw_basic_tile(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, rect: [i32; 4], pos: [f32; 2], o: &mut Out<'_>) {
     let t = &info.tile;
     let ty = info.ty as u32;

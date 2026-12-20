@@ -97,7 +97,7 @@ public static class VanillaCaptureProgram
 				default: Acts.Add(new Act { Tick = tick, Kind = t[1], A = t.Skip(2).ToArray() }); break;
 			}
 		}
-		Acts.Sort((a, b) => a.Tick.CompareTo(b.Tick));
+		{ var sorted = Acts.OrderBy(a => a.Tick).ToList(); Acts.Clear(); Acts.AddRange(sorted); } // stable: events of one tick keep the script order
 		InputRaw.KeyboardSource = () => new KeyboardState(Held.ToArray());
 		InputRaw.MouseSource = () => new MouseState(_mx, _my, 0, _left ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released, _right ? ButtonState.Pressed : ButtonState.Released, ButtonState.Released, ButtonState.Released);
 		global::Terraria.Main.OnTickForThirdPartySoftwareOnly += Tick;
@@ -207,7 +207,7 @@ public static class VanillaCaptureProgram
 	{
 		switch (a.Kind)
 		{
-			case "arena": case "tele": case "equip": case "buffs": case "kill": case "respawntimer": case "give": case "stats": case "target": case "clear": case "mount": case "hook": case "killhook":
+			case "arena": case "pocket": case "tilerow": case "tileinfo": case "tele": case "equip": case "buffs": case "kill": case "respawntimer": case "give": case "stats": case "target": case "clear": case "mount": case "hook": case "killhook":
 				global::Terraria.PortDiag.CensusEvents.Run(global::Terraria.Main.LocalPlayer, new[] { a.Kind }.Concat(a.A).ToArray());
 				break;
 			case "key": { Keys k = KeyOf(a.A[0]); if (a.A[1] == "down") Held.Add(k); else Held.Remove(k); break; }
@@ -268,6 +268,6 @@ public static class VanillaCaptureProgram
 			tex.SetData(px);
 			using (var fs = File.Create(Path.Combine(_out, name + ".png"))) tex.SaveAsPng(fs, w, h);
 		}
-		Console.WriteLine("[VC] grab " + name + " tick " + _tick + " (" + w + "x" + h + ") screenPosition " + global::Terraria.Main.screenPosition + " mouse " + global::Terraria.Main.mouseX + "," + global::Terraria.Main.mouseY + " sky " + global::Terraria.Main.ColorOfTheSkies + " invBack " + global::Terraria.Main.inventoryBack + " mouseTextColor " + global::Terraria.Main.mouseTextColor + " cloudBGActive " + global::Terraria.Main.cloudBGActive + " wind " + global::Terraria.Main.windSpeedCurrent + " graveyardTiles " + global::Terraria.Main.SceneMetrics.GraveyardTileCount + " graveyardIntensity " + global::Terraria.Main.GraveyardVisualIntensity + " cloudAlpha " + global::Terraria.Main.cloudAlpha + " numClouds " + global::Terraria.Main.numClouds + " cloudsOnScreen " + global::Terraria.Main.cloud.Count(c => c.active) + " near " + string.Join(";", global::Terraria.Main.projectile.Where(pr => pr.active && System.Math.Abs(pr.Center.X - global::Terraria.Main.LocalPlayer.Center.X) < 200).Select(pr => pr.type + "@" + (int)pr.position.X + "," + (int)pr.position.Y + "v" + pr.velocity)) + " d1 " + string.Join(";", global::Terraria.Main.dust.Where(d => d.active && d.type == 1).Take(2).Select(d => d.position + "v" + d.velocity + "s" + d.scale)) + " dust " + string.Join(",", global::Terraria.Main.dust.Where(d => d.active).GroupBy(d => d.type).Select(g => g.Key + "x" + g.Count())));
+		Console.WriteLine("[VC] icon " + global::Terraria.Main.LocalPlayer.cursorItemIconEnabled + " id " + global::Terraria.Main.LocalPlayer.cursorItemIconID + " text [" + global::Terraria.Main.LocalPlayer.cursorItemIconText + "] smart " + global::Terraria.Main.SmartCursorShowing + " mouseItem " + global::Terraria.Main.mouseItem.type); Console.WriteLine("[VC] grab " + name + " tick " + _tick + " (" + w + "x" + h + ") screenPosition " + global::Terraria.Main.screenPosition + " mouse " + global::Terraria.Main.mouseX + "," + global::Terraria.Main.mouseY + " sky " + global::Terraria.Main.ColorOfTheSkies + " invBack " + global::Terraria.Main.inventoryBack + " mouseTextColor " + global::Terraria.Main.mouseTextColor + " cloudBGActive " + global::Terraria.Main.cloudBGActive + " wind " + global::Terraria.Main.windSpeedCurrent + " graveyardTiles " + global::Terraria.Main.SceneMetrics.GraveyardTileCount + " graveyardIntensity " + global::Terraria.Main.GraveyardVisualIntensity + " cloudAlpha " + global::Terraria.Main.cloudAlpha + " numClouds " + global::Terraria.Main.numClouds + " cloudsOnScreen " + global::Terraria.Main.cloud.Count(c => c.active) + " near " + string.Join(";", global::Terraria.Main.projectile.Where(pr => pr.active && System.Math.Abs(pr.Center.X - global::Terraria.Main.LocalPlayer.Center.X) < 200).Select(pr => pr.type + "@" + (int)pr.position.X + "," + (int)pr.position.Y + "v" + pr.velocity)) + " d1 " + string.Join(";", global::Terraria.Main.dust.Where(d => d.active && d.type == 1).Take(2).Select(d => d.position + "v" + d.velocity + "s" + d.scale)) + " dust " + string.Join(",", global::Terraria.Main.dust.Where(d => d.active).GroupBy(d => d.type).Select(g => g.Key + "x" + g.Count())));
 	}
 }

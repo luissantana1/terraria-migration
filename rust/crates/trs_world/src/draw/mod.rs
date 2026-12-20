@@ -17,6 +17,7 @@
 
 pub mod liquid;
 pub mod paint;
+mod minecart_track;
 mod paint_settings;
 pub mod tile_data;
 mod tiles;

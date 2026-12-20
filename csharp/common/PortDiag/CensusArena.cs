@@ -74,7 +74,8 @@ internal static class CensusArena
 		for (int k = 0; k < 5; k++) for (int y = 1; y <= k + 1; y++) Solid(Ax + 51 + k, Floor - y);
 		for (int k = 0; k < 5; k++) for (int y = 1; y <= 5 - k; y++) Solid(Ax + 56 + k, Floor - y);
 		// ABI 33: a wood wall patch for the hammer phase (x 12..13, rows floor-3..floor-1).
-		for (int x = Ax + 12; x <= Ax + 13; x++) for (int y = Floor - 3; y <= Floor - 1; y++) At(x, y).wall = WallID.Wood;
+		for (int x = Ax + 12; x <= Ax + 13; x++) for (int y = Floor - 3; y <= Floor - 1; y++) { At(x, y).wall = WallID.Wood; }
+		for (int x = Ax + 11; x <= Ax + 14; x++) for (int y = Floor - 4; y <= Floor; y++) WorldGen.SquareWallFrame(x, y, true);
 		// Rope column hanging from the ceiling (x 5, rows floor-13..floor-3) and a spike patch on the floor (x 61..63).
 		for (int y = Floor - 13; y <= Floor - 3; y++) Solid(Ax + 5, y, TileID.Rope);
 		for (int x = Ax + 61; x <= Ax + 63; x++) Solid(x, Floor - 1, TileID.Spikes);

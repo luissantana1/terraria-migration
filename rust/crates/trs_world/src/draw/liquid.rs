@@ -681,10 +681,12 @@ fn draw_normal_liquids(
                 _ => {}
             }
             num = num.min(1.0);
-            let color = color_mul(env.light(i, j), num);
+            // `Lighting.GetCornerColors(i, j)` times the opacity, per corner (LiquidRenderer.cs 666-670).
+            let corners: Corners = env.corner_colors(i, j).map(|c| color_mul(c, num));
+            let color = flat(corners);
             draw_tile_in_water(world, env, i, j, late);
             out.push(DrawCmd { paint: None,
- corners: None,
+ corners: Some(corners),
  size: None,
                 tex: water_tex(num2),
                 src,

@@ -94,7 +94,7 @@ pub struct HudScreen {
 
 /// `BarsUi` from the frame's values and the world row. The screen and mouse come from `screen`; the event flags and the vampire
 /// seed and the mouse-text pulse are the world's; the inventory, options, fancy UI and gamepad states are the client's (none of
-/// them exists in the client yet: they read as off, and the in-game UI as visible).
+/// them exists in the client yet: they read as off, and `InGameUI.IsVisible` as false: no in-game UI state is open; it moves the breath bubbles to the screen bottom).
 pub fn bars_ui<'a>(screen: &HudScreen, w: &WorldSnap, buff_flags: &'a dyn Fn(i32) -> u8) -> BarsUi<'a> {
     BarsUi {
         screen_width: screen.width,
@@ -109,7 +109,7 @@ pub fn bars_ui<'a>(screen: &HudScreen, w: &WorldSnap, buff_flags: &'a dyn Fn(i32
         ingame_options: false,
         in_fancy_ui: false,
         capture_active: false,
-        in_game_ui_visible: true,
+        in_game_ui_visible: false,
         using_gamepad: false,
         ignore_mouse_interface: false,
         mouse_left: screen.mouse_left,
@@ -348,7 +348,7 @@ mod tests {
         assert_eq!(u.screen_position, [5900.0, 4400.0]);
         assert_eq!(u.mouse_text_color, 230);
         assert!(u.expert_mode && u.vampire_seed && u.mouse_left && u.mouse_right_release && !u.mouse_right);
-        assert!(u.in_game_ui_visible && !u.player_inventory && !u.ingame_options);
+        assert!(!u.in_game_ui_visible && !u.player_inventory && !u.ingame_options);
         assert_eq!((u.buff_flags)(19), 0b110);
     }
 
