@@ -25,12 +25,19 @@ rsync -a --delete --exclude TerrariaServer.exe --exclude TerrariaServer.exe.conf
 cp "$MT/rust/target/release/libterraria_rs.so" "$SLOT_RT/libterraria_rs.so" || exit 2
 sed "s#target=\"[^\"]*libterraria_rs.so\"#target=\"$SLOT_RT/libterraria_rs.so\"#" "$MT/runtime/TerrariaServer.exe.config" > "$SLOT_RT/TerrariaServer.exe.config"
 cp "$MT/build-server/TerrariaServer.exe" "$SLOT_RT/TerrariaServer.exe" || exit 2
+# Plan 72, 10b-0a: NATIVE_SIM=1 runs the host with the native sim modules on (the census set of the 10b-1 runs: player, NPC,
+# projectile, sim phases and effects, items, recipes, loot, drops, shops, with the native tile grid shadowed). Off by default.
+NATIVE_ENV=()
+if [ "${NATIVE_SIM:-0}" = 1 ]; then
+  NATIVE_ENV=(RUST_LIVE=1 PLAYER_LIVE=1 NPC_LIVE=1 NPC_FRAME_SIM=1 PROJECTILE_LIVE=1 SIM_LIVE=1 SIM_EFFECTS=1 ITEM_LIVE=1 ITEM_DEFAULTS_LIVE=1 RECIPE_LIVE=1 LOOT_LIVE=1 DROPS_LIVE=1 SHOPS_LIVE=1 TILE_GRID_SHADOW=1)
+  echo "native sim: ${NATIVE_ENV[*]}"
+fi
 # Scene settings: the host helpers (teleport, strike) and the fixed hour (noon on the client's clock).
 TP=""; STRIKE=""; KILL=""; EVENTS=""
 if [ "$SCENE" = arena ]; then EVENTS="$SCRIPT"; fi   # the census arena: the script's events run on the host (plan 72 round 8)
 if [ "$SCENE" = arena ]; then :; elif [ "$SCENE" = census ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; KILL=471; elif [ "$SCENE" = death ]; then TP=1400,238; KILL=11; elif [ "$SCENE" = cave ]; then TP=1818,578; elif [ "$SCENE" = forest ]; then TP=1400,238; STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; else STRIKE="${TRS_CAPTURE_STRIKE:-1212,3,1,3,2}"; fi
 cd "$SLOT_RT" || exit 2
-env TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$OUT/ticks.csv" TRS_TIME=12:00 \
+env "${NATIVE_ENV[@]}" TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$OUT/ticks.csv" TRS_TIME=12:00 \
   TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" TRS_ITEM_SIZES=$MT/scratch-repro/item-sizes.txt TRS_DEBUG_LOG=1 TRS_LINKED_NOON=1 TRS_LINKED_ACH_TICK=30 TRS_LINKED_KIT=capture TRS_SCRIPT_WARMUP=450 TRS_LINKED_KILL_TICK="$KILL" TRS_LINKED_EVENTS="$EVENTS" \
   TRS_SAVE_DIR=$SLOT_SB TRS_CONFIG=$SLOT_SB/config.json TRS_INPUT=1 TRS_HOST_PORT=$PORT TRS_WINDOW=1920x1018 TRS_FPS_CAP=0 \
   TRS_HOST_CMD="/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all $SLOT_RT/TerrariaServer.bin.x86_64 -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB -port 7797 -noupnp" \

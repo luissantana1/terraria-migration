@@ -4734,3 +4734,41 @@ e, f, g, h1-h2, 9k if needed); 10b-10 (a1-a8, b1-b4, c1-c2, d); 10b-11; 10b-12a1
 identity x3 (`8e8957b8`) and the capture pair of the scene that runs the moved code; 4 no build agents: the work is done in the
 main session. Next: 10b-0a (the switch in the preview and capture scripts, all scenes captured with the native modules on, the
 differences listed), then a stop.
+
+## 10b-0a status (2026-12-20): the native sim modules on in the linked host, every capture scene compared (main session)
+
+**Switch.** `tools/capture-port.sh` takes `NATIVE_SIM=1` (new file moved over the old): the host gets the census set `RUST_LIVE=1
+PLAYER_LIVE=1 NPC_LIVE=1 NPC_FRAME_SIM=1 PROJECTILE_LIVE=1 SIM_LIVE=1 SIM_EFFECTS=1 ITEM_LIVE=1 ITEM_DEFAULTS_LIVE=1 RECIPE_LIVE=1
+LOOT_LIVE=1 DROPS_LIVE=1 SHOPS_LIVE=1 TILE_GRID_SHADOW=1` (the client passes its environment to the host it starts). Off by default.
+`tools/run-native-preview.sh` is unchanged (HANDOFF: not without the user's OK); it gets the switch at 10b-0c. The host's start-up
+lines confirm the modules run (`[SIM] tick order native (19 phases)`, the player, item and NPC self-checks ok).
+
+**Runs** (`scratch-repro/visual/n10b0/`, gitignored): port with the native sim for surface, forest, cave, death, census, dark,
+hover and the full arena (45 phases, 135 frames); a fresh vanilla full arena; a fresh port full arena with the sim off (the
+baseline). Compares: `scratch-repro/visual/compare/n10b0/` (port on against vanilla) and `compare/n10b0-onoff/` (on against off).
+
+**Results.**
+1. **The native sim moves the player exactly as the managed code does.** Per-tick player positions of the full arena, native on
+   against native off: 0 ticks apart by more than 2 px in all 45 phases. The on/off frame pairs differ by the clouds only (random
+   per run); the small scenes differ by under 0.6% of the world area (c_respawn 2.2%: sky shading only).
+2. **Native failures, each falling back to the managed code (so nothing visible):**
+   - Player entries 16 (`Update`), 611 (`UpdateDead`) and 624 (`Spawn`), once per run with a death: the native path calls
+     `Main.StartCameraTransitionForPlayerTeleport` (Spawn, Player.cs 38035) on the headless host, where `Lighting.Clear` throws
+     (`NullReferenceException`; 611 through a reflected CALL). The camera is the client's; the host should skip it. Module: player.
+   - Item entry 800, status -204 at command 19, 5 times in the arena (items 23, 71, 129 on the floor), each followed by
+     `Invariant Failed: Already reserved for someone else`: the native item pump and the linked scope's item reservation
+     (accepted-difference row 3) disagree. Module: item.
+3. **Differences from vanilla that are the same with the sim off** (older than 10b-0; found now because the positions were compared
+   tick by tick for the first time). Each phase below has the same count with the sim on and off:
+   - **Wings do not fly** (phase wings, 161 ticks): vanilla rises to y 2912 and holds; the port falls back to the floor (3078).
+   - **Mounts sit 13-15 px off vertically** (phase mounts, 225 ticks).
+   - High fall (67), shimmer (116), carpet (95), grapple (54): 2-10 px, a fall or a teleport about a tick late.
+   - NPC contact (22, at most 4.5 px); water, lava, honey, cart-hook: a few ticks.
+   - Client UI, not the sim: hovering a hotbar slot with the inventory closed opens the full tooltip in the port, with a raw
+     `ItemTooltip.CopperAxe` line; vanilla shows only the item name (census scene, c_respawn).
+   - Content: `Images/NPC_-3` and `NPC_-10` not found (the negative net ids are not mapped to their texture).
+
+**For 10b-0b** (proposed, not started): (a) skip the camera transition on the host in the native Spawn path; (b) the item
+reservation in the native item pump under the linked scope; then, as separate items because they are not 10b-0's, (c) wings,
+(d) the mount offset, (e) the one-tick fall and teleport lag, (f) the hotbar hover tooltip and its raw key, (g) the negative NPC
+ids' textures.
