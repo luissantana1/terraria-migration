@@ -1115,3 +1115,29 @@ mod tests {
         assert_eq!((a.state, a.geo, a.preferred_style), (b.state, b.geo, b.preferred_style));
     }
 }
+
+#[cfg(test)]
+mod sky_gradient_tests {
+    use super::*;
+
+    /// Visual follow-up, item 10, `DoDraw` (Main.cs 63412-63446) by hand for `Background_0` (48 x 1400): camera top at y 3262, world surface
+    /// 300: `bgTopY = -3262 / (300 * 16 - 600) * 200 = -155.33`, cast to -155; the rectangle is `max(1018, 1400) = 1400` high, and as
+    /// -155 + 1400 = 1245 is under the texture's 1400 the height grows by 155 to 1555 (vanilla stretches the gradient the same way).
+    /// The tint is `ColorOfTheSkies` as given (white at noon): the pixel is texture times tint, so white leaves the texture's own colours.
+    #[test]
+    fn the_gradient_is_one_stretched_column_per_loop_in_the_skys_colour() {
+        let sizes = SheetSizes { width: { let mut v = vec![1; 8]; v[0] = 48; v }, height: { let mut v = vec![1; 8]; v[0] = 1400; v } };
+        let draws = sky_gradient(&sizes, 0.0, 3262.0, (1920, 1018), 300.0, false, [255; 4]);
+        assert_eq!(draws.len() as i32, 1920 / 48 + 2);
+        match draws[0].dst {
+            Dst::Rect([_, y, w, h]) => assert_eq!((y, w, h), (-155, 48, 1555)),
+            _ => panic!("the gradient is a destination rectangle"),
+        }
+        assert!(draws.iter().all(|d| d.color == [255; 4]));
+        // Dusk colour: the draw carries the tint it was given.
+        let dusk = sky_gradient(&sizes, 0.0, 3262.0, (1920, 1018), 300.0, false, [38, 36, 37, 255]);
+        assert_eq!(dusk[0].color, [38, 36, 37, 255]);
+        // Below the surface line (camera top at or under world_surface * 16 + 16) nothing is drawn.
+        assert!(sky_gradient(&sizes, 0.0, 4817.0, (1920, 1018), 300.0, false, [255; 4]).is_empty());
+    }
+}

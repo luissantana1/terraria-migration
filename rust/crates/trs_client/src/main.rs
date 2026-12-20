@@ -157,7 +157,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     };
     let mut loop_frame: u64 = 0;
     macro_rules! grab_hook {
-        ($label:lifetime, $size:expr) => {
+        ($label:lifetime, $size:expr, $world:expr) => {
             if grab_mode {
                 while grabs.first().is_some_and(|g| g.0 <= loop_frame) {
                     let (_, path) = grabs.remove(0);
@@ -166,6 +166,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         Ok(Some(px)) => {
                             trs_client::png::write(&path, gw, gh, &px);
                             eprintln!("[client] grab: frame {loop_frame} written to {path} ({gw}x{gh})");
+                            if let Some(v) = &$world {
+                                eprintln!("[client] grab: sky time {} day {} colour_of_the_skies {:?} (camera {:?})", v.sky.time, v.sky.day_time, v.sky_color, v.camera);
+                            }
                         }
                         other => eprintln!("[client] grab: frame {loop_frame} not written ({:?})", other.map(|o| o.map(|v| v.len()))),
                     }
@@ -694,6 +697,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if let (false, Some(v), Some(snap)) = (linked, world.as_mut(), snap_now) {
             v.set_wind(snap.world.wind_speed);
         }
+        // The sky's clock follows the snapshot unless TRS_TIME pins an hour (the preview and the grabs' scripted hours).
+        if let (Some(v), Some(snap)) = (world.as_mut(), snap_now) {
+            if env("TRS_TIME").is_none() {
+                let ev = snap.world.event_flags;
+                v.set_sky_from_snapshot(
+                    snap.world.time,
+                    snap.world.day_time != 0,
+                    snap.world.moon_phase,
+                    snap.world.cloud_alpha,
+                    ev & terraria_rs::sim::snapshot::SNAP_EVENT_BLOOD_MOON != 0,
+                    ev & terraria_rs::sim::snapshot::SNAP_EVENT_ECLIPSE != 0,
+                );
+            }
+        }
         let local_grav_dir: f32 = snap_now.and_then(|s| s.players.iter().find(|p| p.index == 0)).map(|p| p.grav_dir).unwrap_or(1.0);
         // Linked: the NPC and projectile layers take this tick's rows (their visual clocks restart at the feed).
         if let Some(snap) = snap_now.filter(|_| linked) {
@@ -715,7 +732,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 eprintln!("[client] {line}");
             }
             renderer.render(&trs_render::Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &splash, misc: &[], screen: &[] })?;
-            grab_hook!('main, (dw, dh));
+            grab_hook!('main, (dw, dh), world);
             last_frame = Some(Instant::now());
             limiter.wait();
             continue;
@@ -1134,7 +1151,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
             let out = ui_bridge.finish(&mut ui_batch, &mut content, &mut renderer);
             renderer.render(&trs_render::Scene { clear_color: [0.0, 0.0, 0.0, 1.0], sprites: &out, misc: &[], screen: &[] })?;
-            grab_hook!('main, (dw, dh));
+            grab_hook!('main, (dw, dh), world);
             if !menu.running() {
                 eprintln!("[menu] end: {:?} after {} frames; mode {}", menu.outcome, menu.frames, trs_client::menu_client::mode_label(&menu.state));
             }
@@ -2268,7 +2285,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         renderer.set_view_flip(local_grav_dir != 1.0);
         renderer.set_view_flip_upto(world_sprites);
         let status = renderer.render(&Scene { clear_color: clear, sprites: &sprites, misc: &misc_draws, screen: &screen_draws })?;
-        grab_hook!('main, (dw, dh));
+        grab_hook!('main, (dw, dh), world);
         let now = Instant::now();
         // Frame intervals while loading, after the first frame (which includes startup).
         if let (Some(prev), Some(_), None) = (last_frame, content.load_started, content.load_finished) {

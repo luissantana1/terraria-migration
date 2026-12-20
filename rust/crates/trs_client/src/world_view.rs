@@ -167,6 +167,19 @@ impl WorldView {
         self.env.wind_for_visuals = wind;
     }
 
+    /// The sky's clock and weather from a snapshot's world part: `Main.time`, `Main.dayTime`, `Main.moonPhase`, `Main.cloudAlpha`,
+    /// `Main.bloodMoon` and `Main.eclipse` (visual follow-up, item 10: a linked view kept its default noon and ignored the host's
+    /// clock, so `SetBackColor` always saw 27,000 ticks of day).
+    pub fn set_sky_from_snapshot(&mut self, time: f64, day_time: bool, moon_phase: i32, cloud_alpha: f32, blood_moon: bool, eclipse: bool) {
+        self.sky.time = time;
+        self.sky.day_time = day_time;
+        self.sky.moon_phase = moon_phase;
+        self.sky.cloud_alpha = cloud_alpha;
+        self.sky.blood_moon = blood_moon;
+        self.sky.eclipse = eclipse;
+        self.sky.info.blood_moon_active = blood_moon && !day_time;
+    }
+
     /// One host tick of vanilla's `TileDrawing.Update`: the tree sway counter advances by the wind of this tick.
     pub fn advance_tree_wind(&mut self) {
         self.env.anim.tree_wind_counter = tree_wind_advance(self.env.anim.tree_wind_counter, self.env.wind_for_visuals);
@@ -518,5 +531,25 @@ mod tree_tests {
         // Zoomed: the view is smaller in world pixels.
         let c = follow_camera([10000.0, 4000.0], (1920, 1018), 2.0, (33600.0, 9600.0));
         assert_eq!(c, [10000.0, 3999.5]);
+    }
+}
+
+#[cfg(test)]
+mod sky_clock_tests {
+    use super::*;
+
+    /// Visual follow-up, item 10: a linked view takes the host's clock. Hand-computed from `SetBackColor` (Main.cs): at 27,000 ticks of
+    /// day the sky is white; at 53,857 (the grab's host time, near dusk) `num2 = 1 - (53857 / 54000 - 0.85) * 6.6667 = 0.017654`, so
+    /// bg = (0.017654 * 200 + 35, 0.017654 * 85 + 35, 0.017654 * 135 + 35) = (38.53, 36.50, 37.38), cast to bytes (38, 36, 37).
+    #[test]
+    fn the_snapshots_clock_drives_the_sky_colour() {
+        let mut v = WorldView::new(trs_world::World::new(40, 40), 1);
+        v.set_sky_from_snapshot(27000.0, true, 0, 0.0, false, false);
+        assert_eq!(sky::set_back_color(&v.sky).sky, [255, 255, 255, 255]);
+        v.set_sky_from_snapshot(53857.0, true, 0, 0.0, false, false);
+        assert_eq!(sky::set_back_color(&v.sky).sky[..3], [38, 36, 37]);
+        // Night, full moon at 0 ticks after dusk: num2 = 1, bg = (35, 35, 35).
+        v.set_sky_from_snapshot(0.0, false, 0, 0.0, false, false);
+        assert_eq!(sky::set_back_color(&v.sky).sky[..3], [35, 35, 35]);
     }
 }

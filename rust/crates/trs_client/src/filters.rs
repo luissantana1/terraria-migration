@@ -37,7 +37,14 @@ pub struct FilterLayer {
     /// The closest NPCs of the towers 493, 507, 422, 517 and the Moon Lord 398 (`SceneMetrics.ClosestNPCPosition`), set per frame by
     /// [`Self::set_npc_centres`]; `[0, 0]` when none.
     npc_centres: [[f32; 2]; 5],
+    /// The water distortion pass's two stand-ins (visual follow-up, item 10): the "no distortion" image and an empty water target.
+    water_standins: Option<(MiscImageId, MiscImageId)>,
 }
+
+/// `WaterShaderData._noDistortionTexture`: one pixel `new Color(0.5f, 0.5f, 0f, 1f)` (FNA's float constructor truncates: 127).
+pub const NO_DISTORTION_PIXEL: [u8; 4] = [127, 127, 0, 255];
+/// `Main.waterTarget` where no liquid is in view: transparent black (the pass reads its alpha as the water mask).
+pub const NO_WATER_PIXEL: [u8; 4] = [0, 0, 0, 0];
 
 impl FilterLayer {
     /// The closest NPCs of the towers 493, 507, 422, 517 and the Moon Lord 398 (plan 69, L4 part 3), in that order.
@@ -50,11 +57,17 @@ impl FilterLayer {
             return None;
         }
         eprintln!("[client] screen filters on (TRS_FILTERS=1): the registry's 27 filters and 2 overlays, quiet scene metrics");
-        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5] })
+        Some(FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], water_standins: None })
     }
 
     /// Loads the images the visible filters use (`Images/Misc/noise` and the others), once each.
     pub fn prepare(&mut self, content: &mut Content, renderer: &mut dyn Renderer) {
+        if self.water_standins.is_none() {
+            let mut one = |rgba: [u8; 4]| renderer.add_misc_image(trs_render::TextureData { width: 1, height: 1, pad: 0, rgba: rgba.to_vec() }).ok();
+            if let (Some(a), Some(b)) = (one(NO_DISTORTION_PIXEL), one(NO_WATER_PIXEL)) {
+                self.water_standins = Some((a, b));
+            }
+        }
         let wanted: Vec<String> = self.scene.filters.iter().filter(|f| f.is_visible()).flat_map(|f| f.shader.images.iter().flatten().cloned()).collect();
         for name in wanted {
             if self.images.contains_key(&name) {
@@ -190,6 +203,15 @@ impl FilterLayer {
             let mut image_size = [[px.0 as f32, px.1 as f32], [1.0, 1.0], [1.0, 1.0], [1.0, 1.0]];
             let mut images = [None, None, None];
             let mut sampler = MiscSampler::LinearWrap;
+            // `WaterShaderData.Apply`: image 1 is the distortion target (`_noDistortionTexture` without ripples), image 2 `Main.waterTarget`.
+            // The port has neither target yet: an unbound sampler read as white (everything water, a full distortion), which lifted the
+            // whole frame toward blue. The neutral pair makes the pass the identity where there is no liquid.
+            if s.pass == "FilterWaterDistortion" {
+                if let Some((nodist, nowater)) = self.water_standins {
+                    images[1] = Some(nodist);
+                    images[2] = Some(nowater);
+                }
+            }
             if let Some(name) = &s.images[0] {
                 if let Some(&(id, (w, h))) = self.images.get(name) {
                     images[0] = Some(id);
@@ -230,5 +252,69 @@ impl FilterLayer {
             });
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Visual follow-up, item 10: the water distortion pass reads sampler 2 (the distortion target) and sampler 3 (`Main.waterTarget`).
+    /// Unbound they read as the white stand-in, which the pass takes for "all water, strong distortion" and lifts the frame toward
+    /// blue (a noon sky pixel of (68, 72, 245) came out (83, 87, 255)). The draw carries the neutral pair instead.
+    #[test]
+    fn the_water_pass_gets_the_neutral_distortion_and_an_empty_water_target() {
+        assert_eq!(NO_DISTORTION_PIXEL, [127, 127, 0, 255]);
+        assert_eq!(NO_WATER_PIXEL[3], 0);
+        let mut layer = FilterLayer { scene: FilterScene::vanilla(), keep: SceneKeep::new(0.0), accumulator: 0.0, ticks: 0, images: HashMap::new(), npc_centres: [[0.0; 2]; 5], water_standins: Some((MiscImageId(7), MiscImageId(8))) };
+        let v = WorldView::new(trs_world::World::new(40, 40), 1);
+        layer.advance(&v, (1920, 1018), Duration::from_millis(100));
+        let draws = layer.draws(&v, (1920, 1018), 0.0);
+        let water = screen_pass_index("FilterWaterDistortion").unwrap();
+        let d = draws.iter().find(|d| d.pass == water).expect("the water pass is in the visible chain by default (WaveQuality 2)");
+        assert_eq!(d.images[1], Some(MiscImageId(7)));
+        assert_eq!(d.images[2], Some(MiscImageId(8)));
+    }
+
+    /// The pass on the CPU reference (`screen_draw::run_pixel_tinted`, the same code the device pass is checked against) over a noon sky
+    /// pixel (68, 72, 245) from `Background_0`: with the neutral pair it is the identity (the pass lerps by the water mask, 0 here);
+    /// with the old white stand-ins the pixel is pulled toward the distorted, brightened sample (control: it must differ).
+    #[test]
+    fn the_water_pass_is_the_identity_without_water_and_the_old_white_stand_in_was_not() {
+        use trs_present::dye_draw::ImageTex;
+        fn tex(rgba: &[u8]) -> ImageTex<'_> {
+            ImageTex { width: 1, height: 1, rgba }
+        }
+        let scene = [68u8, 72, 245, 255];
+        let noise: Vec<u8> = vec![200, 90, 30, 255];
+        let run = |nodist: [u8; 4], water: [u8; 4]| {
+            let params = ScreenParams {
+                color: [1.0; 3],
+                secondary_color: [1.0; 3],
+                opacity: 1.0,
+                intensity: 0.75,
+                progress: 3.7,
+                zoom: [1.0, 1.0],
+                screen_resolution: [1920.0, 1018.0],
+                screen_position: [33000.0, 3262.0],
+                target_position: [0.0, 0.0],
+                scene_offset: [0.0, 0.0],
+                image_offset: [0.0, 0.0],
+                image_size: [[1920.0, 1018.0], [1.0, 1.0], [1.0, 1.0], [1.0, 1.0]],
+                direction: [0.0, 0.0],
+                scene_size: [1920.0, 1018.0],
+                time: 0.0,
+                multi_chunk_scene: false,
+            };
+            let (sc, no, nd, wa) = (tex(&scene), tex(&noise), tex(&nodist), tex(&water));
+            let pass = screen_pass_index("FilterWaterDistortion").unwrap();
+            trs_present::screen_draw::run_pixel_tinted(pass, &params, [0.5, 0.5], [1.0; 4], &sc, [&no, &nd, &wa]).unwrap()
+        };
+        let neutral = run(NO_DISTORTION_PIXEL, NO_WATER_PIXEL);
+        for c in 0..3 {
+            assert!((i32::from(neutral[c]) - i32::from(scene[c])).abs() <= 1, "channel {c}: {neutral:?} vs {scene:?}");
+        }
+        let white = run([255; 4], [255; 4]);
+        assert!((0..3).any(|c| (i32::from(white[c]) - i32::from(scene[c])).abs() > 4), "control: the white stand-ins changed nothing ({white:?})");
     }
 }
