@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -61,6 +61,10 @@ internal static class CensusEvents
 				}
 				break;
 			}
+			case "time":
+				// `time T DAY`: the world clock (capture-only, 10b-4a smoke: crossing dusk and dawn runs StartNight and StartDay).
+				Main.time = double.Parse(a[1], ci); Main.dayTime = a[2] == "1";
+				break;
 			case "tilerow":
 				for (int x = CensusArena.Ax + 100; x <= CensusArena.Ax + 140; x += 3) { Tile t = Main.tile[x, CensusArena.TrackRow]; Console.WriteLine("[CAP] track " + x + " type " + t.type + " frame " + t.frameX + "," + t.frameY + " active " + t.active()); }
 				foreach (NPC n in Main.npc) if (n.active) Console.WriteLine("[CAP] npc " + n.type + " " + n.position + " " + n.width + "x" + n.height);

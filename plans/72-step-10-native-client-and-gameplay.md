@@ -4934,3 +4934,22 @@ frames written). The identity runs (live and default), the capture pairs against
 - Still managed (as host operations): StartDay, StartNight (part 2), the event clocks, spawns, rain systems, the questions (part 3).
 
 Next: 10b-4a part 2 (`UpdateTime_StartDay`, `UpdateTime_StartNight`).
+
+## 10b-4a part 2 status (2026-12-20, DONE): StartDay and StartNight natively
+
+- `sim/world_time.rs`: `start_night` (66714-66868) and `start_day` (66869-66971) statement for statement; `update_time` calls them
+  directly (no longer host operations). The record grows to 240 bytes (moon phase, the dial cooldowns, invasion delay and type,
+  altar count, `prioritizedTownNPCType`, `checkForSpawns`, the fast-forward flags, `spawnMeteor`, the downed flags they read,
+  `crimson` and the seed flags). New operations: questions 16-19, 21-22 (BossesKeepSpawning, the life/defence player tests, the
+  town NPC count, DD2Event.Ongoing, downedMechBossAny) and calls 52-58 (the night setup group, NotifyProgressionEvent, the chat
+  broadcast of `Lang.misc[a]`, ResetTreeShakes, the morning group, the moon-events group, StartInvasion). Consecutive managed calls
+  with no world value between them are grouped in vanilla's order, so the `Main.rand` stream stays in step. 5 unit tests (a new one
+  for the night start's meteor and blood moon rolls).
+- `WorldTimeBridge.cs`: the record mirror, pack/unpack and the operations above. Capture-only script event `time T DAY`
+  (`CensusEvents.cs`, `VanillaCaptureProbe.cs`) to cross dusk and dawn.
+- Smoke: `scratch-repro/visual/n10b4a-daynight.script` on the linked host (native default): dusk at script tick 100, dawn at 160,
+  `[WORLD-TIME] UpdateTime runs natively (record 240 bytes)`, 2 frames, 0 failures. The frames show noon: the capture pins the
+  client clock (`TRS_TIME=12:00`, `TRS_LINKED_NOON`), so the day/night look is for the 10b gate.
+- For the 10b gate: identity runs (live and default), a day/night capture pair without the pinned clock.
+
+Next: 10b-4a part 3 (answer the questions natively where the data is native already).

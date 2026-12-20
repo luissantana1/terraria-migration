@@ -21,6 +21,10 @@ internal struct WorldTimeRecord
 	public int DayRate, NumClouds, LadyBugRainBoost, RainTime, MoonLordCountdown, SpawnHardBoss, SpawnTileY, NetMode;
 	public int DayTime, PumpkinMoon, SnowMoon, BloodMoon, Eclipse, Raining, SlimeRain, RemixWorld, GameMenu, DedServ;
 	public int TaxCollector, TravelNpc, SpawnEye, HardMode, ExpertMode, DownedSlimeKing, DownedDeerclops, SkyblockLowTiles, TileBlockLight718;
+	// Part 2 (StartDay, StartNight).
+	public int MoonPhase, MoondialCooldown, SundialCooldown, InvasionDelay, InvasionType, AltarCount, PrioritizedTownNpcType, CheckForSpawns;
+	public int FastForwardToDusk, FastForwardToDawn, SpawnMeteor, DownedBoss1, DownedBoss2, NoAltars, DownedMechBoss1, DownedMechBoss2, DownedMechBoss3;
+	public int GetGoodWorld, TenthAnniversaryWorld, DrunkWorld, Crimson, ShadowOrbSmashed, DownedGoblins, DownedPirates;
 }
 
 internal static unsafe class WorldTimeBridge
@@ -34,7 +38,7 @@ internal static unsafe class WorldTimeBridge
 	private static int _ready = -1; // -1 not checked, 0 off, 1 on
 	private static HostOp _op; // kept alive for the native side
 	private static IntPtr _opPtr;
-	private static MethodInfo _slimeRainWarning, _meteorFall, _spawnTownNpcs;
+	private static MethodInfo _slimeRainWarning, _meteorFall, _spawnTownNpcs, _moonScore, _moonSeasons;
 	private static long _ticks;
 	private static Exception _pending; // an exception of a host operation, rethrown once the native call has returned
 
@@ -51,6 +55,9 @@ internal static unsafe class WorldTimeBridge
 			_slimeRainWarning = typeof(Main).GetMethod("UpdateSlimeRainWarning", f);
 			_meteorFall = typeof(Main).GetMethod("HandleMeteorFall", f);
 			_spawnTownNpcs = typeof(Main).GetMethod("UpdateTime_SpawnTownNPCs", f);
+			_moonScore = typeof(Main).GetMethod("CheckForMoonEventsScoreDisplay", f | BindingFlags.Public);
+			_moonSeasons = typeof(Main).GetMethod("CheckForMoonEventsStartingTemporarySeasons", f | BindingFlags.Public);
+			if (_moonScore == null || _moonSeasons == null) { Console.WriteLine("[WORLD-TIME] a StartDay callee is missing; UpdateTime stays managed"); return false; }
 			if (_slimeRainWarning == null || _meteorFall == null || _spawnTownNpcs == null) { Console.WriteLine("[WORLD-TIME] a private UpdateTime callee is missing; UpdateTime stays managed"); return false; }
 			_op = Op;
 			_opPtr = Marshal.GetFunctionPointerForDelegate(_op);
@@ -110,6 +117,14 @@ internal static unsafe class WorldTimeBridge
 		r->SpawnEye = B(WorldGen.spawnEye); r->HardMode = B(Main.hardMode); r->ExpertMode = B(Main.expertMode);
 		r->DownedSlimeKing = B(NPC.downedSlimeKing); r->DownedDeerclops = B(NPC.downedDeerclops); r->SkyblockLowTiles = B(WorldGen.Skyblock.lowTiles);
 		r->TileBlockLight718 = B(Main.tileBlockLight[718]);
+		r->MoonPhase = Main.moonPhase; r->MoondialCooldown = Main.moondialCooldown; r->SundialCooldown = Main.sundialCooldown;
+		r->InvasionDelay = Main.invasionDelay; r->InvasionType = Main.invasionType; r->AltarCount = WorldGen.altarCount;
+		r->PrioritizedTownNpcType = WorldGen.prioritizedTownNPCType; r->CheckForSpawns = Main.checkForSpawns;
+		r->FastForwardToDusk = B(Main.fastForwardTimeToDusk); r->FastForwardToDawn = B(Main.fastForwardTimeToDawn); r->SpawnMeteor = B(WorldGen.spawnMeteor);
+		r->DownedBoss1 = B(NPC.downedBoss1); r->DownedBoss2 = B(NPC.downedBoss2); r->NoAltars = B(WorldGen.Skyblock.noAltars);
+		r->DownedMechBoss1 = B(NPC.downedMechBoss1); r->DownedMechBoss2 = B(NPC.downedMechBoss2); r->DownedMechBoss3 = B(NPC.downedMechBoss3);
+		r->GetGoodWorld = B(Main.getGoodWorld); r->TenthAnniversaryWorld = B(Main.tenthAnniversaryWorld); r->DrunkWorld = B(Main.drunkWorld);
+		r->Crimson = B(WorldGen.crimson); r->ShadowOrbSmashed = B(WorldGen.shadowOrbSmashed); r->DownedGoblins = B(NPC.downedGoblins); r->DownedPirates = B(NPC.downedPirates);
 	}
 
 	/// Writes back the values UpdateTime and its callees can change (the read-only inputs are not written).
@@ -123,6 +138,10 @@ internal static unsafe class WorldTimeBridge
 		Main.eclipse = r->Eclipse != 0; Main.raining = r->Raining != 0; Main.slimeRain = r->SlimeRain != 0;
 		NPC.taxCollector = r->TaxCollector != 0; NPC.travelNPC = r->TravelNpc != 0; WorldGen.spawnEye = r->SpawnEye != 0;
 		Main.tileBlockLight[718] = r->TileBlockLight718 != 0;
+		Main.moonPhase = r->MoonPhase; Main.moondialCooldown = r->MoondialCooldown; Main.sundialCooldown = r->SundialCooldown;
+		Main.invasionDelay = r->InvasionDelay; WorldGen.prioritizedTownNPCType = r->PrioritizedTownNpcType; Main.checkForSpawns = r->CheckForSpawns;
+		Main.fastForwardTimeToDusk = r->FastForwardToDusk != 0; Main.fastForwardTimeToDawn = r->FastForwardToDawn != 0; WorldGen.spawnMeteor = r->SpawnMeteor != 0;
+		WorldGen.crimson = r->Crimson != 0;
 	}
 
 	private static bool SpawnPlayerOk(Player p) => p.active && !p.dead && ((double)p.position.Y < Main.worldSurface * 16.0 || (double)Main.spawnTileY > Main.worldSurface) && NPC.Spawner.CanSpawnEnemiesNear(p);
@@ -200,6 +219,22 @@ internal static unsafe class WorldTimeBridge
 			case 49: { bool stop = a != 0; Main.UpdateTime_StartDay(ref stop); result = B(stop); break; }
 			case 50: { bool stop = a != 0; Main.UpdateTime_StartNight(ref stop); result = B(stop); break; }
 			case 51: _spawnTownNpcs.Invoke(null, null); break;
+			case 16: result = B(SpecialSeedFeatures.BossesKeepSpawning); break;
+			case 17: for (int i = 0; i < 255; i++) if (Main.player[i].active && Main.player[i].statLifeMax >= 200 && Main.player[i].statDefense > 10) { result = 1; break; } break;
+			case 18: for (int j = 0; j < Main.maxNPCs; j++) if (Main.npc[j].active && Main.npc[j].townNPC) result++; break;
+			case 19: result = B(DD2Event.Ongoing); break;
+			case 21: result = B(NPC.downedMechBossAny); break;
+			case 22: for (int m = 0; m < 255; m++) if (Main.player[m].active && Main.player[m].statLifeMax > 120) { result = 1; break; } break;
+			case 52:
+				NPC.ResetBadgerHatTime(); NPC.freeCake = false; Star.NightSetup(); NPC.setFireFlyChance(); BirthdayParty.CheckNight(); LanternNight.CheckNight();
+				WorldGen.mysticLogsEvent.StartNight();
+				break;
+			case 53: Terraria.GameContent.Achievements.AchievementsHelper.NotifyProgressionEvent(a); break;
+			case 54: Terraria.Chat.ChatHelper.BroadcastChatMessage(Lang.misc[a].ToNetworkText(), Terraria.Chat.ChatColors.World); break;
+			case 55: WorldGen.ResetTreeShakes(); break;
+			case 56: Main.AnglerQuestSwap(); BirthdayParty.CheckMorning(); LanternNight.CheckMorning(); break;
+			case 57: _moonScore.Invoke(null, null); _moonSeasons.Invoke(null, null); Main.checkXMas(); Main.checkHalloween(); Main.stopMoonEvent(); break;
+			case 58: Main.StartInvasion(a); break;
 		}
 		Pack(r);
 		return result;

@@ -43,6 +43,31 @@ pub struct WorldTimeRecord {
     pub downed_deerclops: i32,
     pub skyblock_low_tiles: i32,
     pub tile_block_light_718: i32,
+    // Part 2 (StartDay, StartNight).
+    pub moon_phase: i32,
+    pub moondial_cooldown: i32,
+    pub sundial_cooldown: i32,
+    pub invasion_delay: i32,
+    pub invasion_type: i32,
+    pub altar_count: i32,
+    pub prioritized_town_npc_type: i32,
+    pub check_for_spawns: i32,
+    pub fast_forward_to_dusk: i32,
+    pub fast_forward_to_dawn: i32,
+    pub spawn_meteor: i32,
+    pub downed_boss1: i32,
+    pub downed_boss2: i32,
+    pub no_altars: i32,
+    pub downed_mech_boss1: i32,
+    pub downed_mech_boss2: i32,
+    pub downed_mech_boss3: i32,
+    pub get_good_world: i32,
+    pub tenth_anniversary_world: i32,
+    pub drunk_world: i32,
+    pub crimson: i32,
+    pub shadow_orb_smashed: i32,
+    pub downed_goblins: i32,
+    pub downed_pirates: i32,
 }
 
 /// The host operations: questions (an answer), the `Main.rand` draw, and calls into the managed systems (0).
@@ -85,6 +110,20 @@ pub mod op {
     pub const START_DAY: i32 = 49; // UpdateTime_StartDay(ref a): returns the new stopEvents
     pub const START_NIGHT: i32 = 50; // UpdateTime_StartNight(ref a): returns the new stopEvents
     pub const SPAWN_TOWN_NPCS: i32 = 51; // UpdateTime_SpawnTownNPCs()
+    // Part 2.
+    pub const BOSSES_KEEP_SPAWNING: i32 = 16; // SpecialSeedFeatures.BossesKeepSpawning
+    pub const ANY_PLAYER_LIFE_200_DEFENSE_10: i32 = 17; // any active player with statLifeMax >= 200 and statDefense > 10
+    pub const TOWN_NPC_COUNT_ALL: i32 = 18; // every active town NPC
+    pub const DD2_ONGOING: i32 = 19; // DD2Event.Ongoing
+    pub const DOWNED_MECH_BOSS_ANY: i32 = 21; // NPC.downedMechBossAny
+    pub const ANY_PLAYER_LIFE_OVER_120: i32 = 22; // any active player with statLifeMax > 120
+    pub const NIGHT_SETUP: i32 = 52; // ResetBadgerHatTime, freeCake = false, Star.NightSetup, setFireFlyChance, BirthdayParty and LanternNight CheckNight, mysticLogsEvent.StartNight
+    pub const NOTIFY_PROGRESSION: i32 = 53; // AchievementsHelper.NotifyProgressionEvent(a)
+    pub const BROADCAST_MISC: i32 = 54; // ChatHelper.BroadcastChatMessage(Lang.misc[a], World)
+    pub const RESET_TREE_SHAKES: i32 = 55; // WorldGen.ResetTreeShakes
+    pub const MORNING_SETUP: i32 = 56; // AnglerQuestSwap, BirthdayParty and LanternNight CheckMorning
+    pub const MOON_EVENTS_SETUP: i32 = 57; // CheckForMoonEventsScoreDisplay, ...StartingTemporarySeasons, checkXMas, checkHalloween, stopMoonEvent
+    pub const START_INVASION: i32 = 58; // StartInvasion(a)
 }
 
 /// The host side of [`update_time`].
@@ -280,7 +319,7 @@ pub fn update_time(r: &mut WorldTimeRecord, h: &mut dyn WorldTimeHost) {
             }
         }
         if r.time > 32400.0 {
-            stop_events = h.op(op::START_DAY, i32::from(stop_events), 0, r) != 0;
+            start_day(r, h, &mut stop_events);
         }
         call(h, op::METEOR_FALL, 0, 0, r);
     } else {
@@ -289,12 +328,175 @@ pub fn update_time(r: &mut WorldTimeRecord, h: &mut dyn WorldTimeHost) {
         r.blood_moon = 0;
         call(h, op::STOP_MOON_EVENT, 0, 0, r);
         if r.time > 54000.0 {
-            stop_events = h.op(op::START_NIGHT, i32::from(stop_events), 0, r) != 0;
+            start_night(r, h, &mut stop_events);
         }
         call(h, op::SPAWN_TOWN_NPCS, 0, 0, r);
     }
     let _ = stop_events;
     r.tile_block_light_718 = i32::from(r.day_time == 0);
+}
+
+/// `Main.UpdateTime_StartNight` (66714-66868), statement for statement.
+pub fn start_night(r: &mut WorldTimeRecord, h: &mut dyn WorldTimeHost, stop_events: &mut bool) {
+    if r.fast_forward_to_dusk != 0 {
+        r.fast_forward_to_dusk = 0;
+        call(h, op::UPDATE_TIME_RATE, 0, 0, r);
+    }
+    if r.moondial_cooldown > 0 {
+        r.moondial_cooldown -= 1;
+    }
+    call(h, op::NIGHT_SETUP, 0, 0, r);
+    r.prioritized_town_npc_type = 0;
+    r.check_for_spawns = 0;
+    if rand(h, 50, r) == 0 && r.net_mode != 1 && r.downed_boss2 != 0 {
+        r.spawn_meteor = 1;
+    }
+    if !(r.world_surface > 50.0) {
+        r.spawn_meteor = 0;
+    }
+    if yes(h, op::LANTERNS_UP, r) {
+        *stop_events = true;
+    }
+    if r.eclipse != 0 && r.net_mode != 1 {
+        call(h, op::NOTIFY_PROGRESSION, 3, 0, r);
+    }
+    r.eclipse = 0;
+    if r.net_mode != 1 {
+        call(h, op::NOTIFY_PROGRESSION, 0, 0, r);
+    }
+    if !yes(h, op::FAST_FORWARD, r) && !*stop_events {
+        if (r.downed_boss1 == 0 || yes(h, op::BOSSES_KEEP_SPAWNING, r) || r.no_altars != 0) && r.net_mode != 1 {
+            let flag = yes(h, op::ANY_PLAYER_LIFE_200_DEFENSE_10, r);
+            let max_value = if r.skyblock_low_tiles != 0 { 10 } else { 3 };
+            if flag && rand(h, max_value, r) == 0 && h.op(op::TOWN_NPC_COUNT_ALL, 0, 0, r) >= 4 {
+                r.spawn_eye = 1;
+                call(h, op::BROADCAST_MISC, 9, 0, r);
+            }
+        }
+        if r.net_mode != 1
+            && r.pumpkin_moon == 0
+            && !yes(h, op::DD2_ONGOING, r)
+            && r.snow_moon == 0
+            && (r.altar_count > 0 || r.skyblock_low_tiles != 0)
+            && r.hard_mode != 0
+            && r.spawn_eye == 0
+            && rand(h, 10, r) == 0
+            && !yes(h, op::ANY_BOSS, r)
+            && (r.downed_mech_boss1 == 0 || r.downed_mech_boss2 == 0 || r.downed_mech_boss3 == 0 || yes(h, op::BOSSES_KEEP_SPAWNING, r))
+        {
+            if r.remix_world != 0 && r.get_good_world != 0 {
+                if rand(h, 2, r) == 0 {
+                    r.spawn_hard_boss = rand(h, 3, r) + 1;
+                    call(h, op::BROADCAST_MISC, 108, 0, r);
+                }
+            } else {
+                for _ in 0..1000 {
+                    let num2 = rand(h, 3, r) + 1;
+                    let (downed, line) = match num2 {
+                        1 => (r.downed_mech_boss1, 28),
+                        2 => (r.downed_mech_boss2, 29),
+                        _ => (r.downed_mech_boss3, 30),
+                    };
+                    if num2 <= 3 && (downed == 0 || yes(h, op::BOSSES_KEEP_SPAWNING, r)) {
+                        r.spawn_hard_boss = num2;
+                        call(h, op::BROADCAST_MISC, line, 0, r);
+                        break;
+                    }
+                }
+            }
+        }
+        let max_value2 = if r.tenth_anniversary_world != 0 { 6 } else { 9 };
+        if r.spawn_eye == 0 && r.moon_phase != 4 && rand(h, max_value2, r) == 0 && r.net_mode != 1 {
+            if yes(h, op::ANY_PLAYER_LIFE_OVER_120, r) {
+                r.blood_moon = 1;
+            }
+            if r.blood_moon != 0 {
+                r.sundial_cooldown = 0;
+                r.moondial_cooldown = 0;
+                call(h, op::NOTIFY_PROGRESSION, 4, 0, r);
+                call(h, op::BROADCAST_MISC, 8, 0, r);
+            }
+        }
+    }
+    r.time = 0.0;
+    r.day_time = 0;
+    if r.net_mode == 2 {
+        call(h, op::SEND_WORLD_DATA, 0, 0, r);
+    }
+}
+
+/// `Main.UpdateTime_StartDay` (66869-66971), statement for statement.
+pub fn start_day(r: &mut WorldTimeRecord, h: &mut dyn WorldTimeHost, stop_events: &mut bool) {
+    call(h, op::RESET_TREE_SHAKES, 0, 0, r);
+    if r.fast_forward_to_dawn != 0 {
+        r.fast_forward_to_dawn = 0;
+        call(h, op::UPDATE_TIME_RATE, 0, 0, r);
+    }
+    call(h, op::MORNING_SETUP, 0, 0, r);
+    if r.invasion_delay > 0 {
+        r.invasion_delay -= 1;
+    }
+    r.prioritized_town_npc_type = 0;
+    r.check_for_spawns = 0;
+    r.time = 0.0;
+    if r.blood_moon != 0 && r.net_mode != 1 {
+        call(h, op::NOTIFY_PROGRESSION, 5, 0, r);
+    }
+    r.blood_moon = 0;
+    call(h, op::MOON_EVENTS_SETUP, 0, 0, r);
+    r.day_time = 1;
+    if r.sundial_cooldown > 0 {
+        r.sundial_cooldown -= 1;
+    }
+    r.moon_phase += 1;
+    if r.moon_phase >= 8 {
+        r.moon_phase = 0;
+    }
+    if r.drunk_world != 0 && r.net_mode != 1 {
+        r.crimson = i32::from(r.crimson == 0);
+    }
+    if r.net_mode == 2 {
+        call(h, op::SEND_WORLD_DATA, 0, 0, r);
+    }
+    if r.net_mode == 1 {
+        return;
+    }
+    call(h, op::NOTIFY_PROGRESSION, 1, 0, r);
+    if *stop_events {
+        return;
+    }
+    if r.hard_mode != 0 && yes(h, op::DOWNED_MECH_BOSS_ANY, r) && rand(h, 20, r) == 0 {
+        r.sundial_cooldown = 0;
+        r.moondial_cooldown = 0;
+        r.eclipse = 1;
+        call(h, op::NOTIFY_PROGRESSION, 2, 0, r);
+        if r.eclipse != 0 {
+            call(h, op::BROADCAST_MISC, if r.remix_world != 0 { 106 } else { 20 }, 0, r);
+        }
+        if r.net_mode == 2 {
+            call(h, op::SEND_WORLD_DATA, 0, 0, r);
+        }
+    } else {
+        if r.snow_moon != 0 || r.pumpkin_moon != 0 || yes(h, op::DD2_ONGOING, r) {
+            return;
+        }
+        if r.shadow_orb_smashed != 0 {
+            if r.downed_goblins == 0 {
+                if rand(h, 3, r) == 0 {
+                    call(h, op::START_INVASION, 1, 0, r);
+                }
+            } else if (r.hard_mode != 0 && rand(h, 60, r) == 0) || (r.hard_mode == 0 && rand(h, 30, r) == 0) {
+                call(h, op::START_INVASION, 1, 0, r);
+            }
+        }
+        if r.invasion_type == 0
+            && r.hard_mode != 0
+            && (r.altar_count > 0 || r.skyblock_low_tiles != 0)
+            && ((r.downed_pirates != 0 && rand(h, 60, r) == 0) || (r.downed_pirates == 0 && rand(h, 30, r) == 0))
+        {
+            call(h, op::START_INVASION, 3, 0, r);
+        }
+    }
 }
 
 /// The host's operation, as the C ABI passes it.
@@ -398,10 +600,29 @@ mod tests {
         // The rain roll still draws at night; the slime-rain, travel and homeless rolls are day-only.
         let mut h = fake(vec![1]);
         update_time(&mut r, &mut h);
-        assert!(h.log.iter().any(|e| e.0 == op::START_DAY));
+        // StartDay runs natively now: the tree shakes reset, the moon advances, the clock restarts.
+        assert!(h.log.iter().any(|e| e.0 == op::RESET_TREE_SHAKES));
         assert_eq!(r.day_time, 1);
+        assert_eq!(r.moon_phase, 1);
         assert_eq!(r.tile_block_light_718, 0);
         assert!(h.log.iter().any(|e| e.0 == op::METEOR_FALL));
+    }
+
+    #[test]
+    fn day_past_54000_starts_the_night_with_the_meteor_and_blood_moon_rolls() {
+        // Night start: meteor roll (50), then the blood moon roll (9) since nothing else gates it; the travel and homeless
+        // rolls are not reached (time past 48600 unspawns instead).
+        let mut r = WorldTimeRecord { time: 54000.0, downed_boss2: 1, downed_boss1: 1, ..base() };
+        let mut h = fake(vec![1, 0, 0]);
+        h.answers.insert(op::ANY_PLAYER_LIFE_OVER_120, 1);
+        update_time(&mut r, &mut h);
+        let draws: Vec<i32> = h.log.iter().filter(|e| e.0 == op::RAND_NEXT).map(|e| e.1).collect();
+        assert_eq!(draws, vec![(86400.0 * 5.75) as i32, 50, 9]);
+        assert_eq!(r.spawn_meteor, 1);
+        assert_eq!(r.blood_moon, 1);
+        assert_eq!(r.day_time, 0);
+        assert_eq!(r.time, 0.0);
+        assert!(h.log.contains(&(op::BROADCAST_MISC, 8, 0)));
     }
 
     #[test]
