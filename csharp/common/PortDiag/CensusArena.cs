@@ -92,6 +92,9 @@ internal static class CensusArena
 		// ABI 42 unit 47: a minecart track in the air (x 100..140, row floor-30) with a one-row rise at x 118..122, framed
 		// by pristine FrameTrack, then a right booster (x 105), a pressure plate (x 112) and a left booster (x 130).
 		TrackRow = Floor - 30;
+		// Vanilla placement frames what it places (WorldGen.PlaceTile -> SquareTileFrame); the direct writes above do not, so frame the
+		// whole rectangle once: blocks get their seams and variants, platforms and rope their sprites.
+		for (int x = Ax - 2; x <= Ax + width + 2; x++) for (int y = Floor - 22; y <= Floor + 8; y++) if (WorldGen.InWorld(x, y, 2) && Main.tile[x, y] != null && Main.tile[x, y].active()) WorldGen.TileFrame(x, y, true, true);
 		var track = new List<Point>();
 		for (int x = Ax + 100; x <= Ax + 140; x++)
 		{

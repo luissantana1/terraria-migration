@@ -407,7 +407,7 @@ internal static class LinkedLocal
 			_events.Sort((a, b) => a.Tick.CompareTo(b.Tick));
 		}
 		if (_events.Count == 0) return;
-		if (!_evArena) { _evArena = true; if (_events.Exists(e => e.Words[0] == "arena")) { CensusArena.Build(); Console.WriteLine("[HOST] arena: " + CensusArena.Note); } }
+		if (!_evArena) { _evArena = true; if (_events.Exists(e => e.Words[0] == "arena")) { CensusEvents.Run(Main.player[SyntheticPlayer.Slot], new[] { "arena" }); } }
 		if (_evCount == 0 && WireControls == 0) return;
 		_evCount++;
 		int scriptTick = _evCount + 29 - 1;

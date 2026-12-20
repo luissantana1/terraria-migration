@@ -17,7 +17,7 @@ internal static class CensusEvents
 	private static int _hook = -1;
 
 	internal static bool IsEvent(string kind) =>
-		kind == "arena" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
+		kind == "arena" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
 		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook";
 
 	internal static void Run(Player p, string[] a)
@@ -25,7 +25,12 @@ internal static class CensusEvents
 		var ci = CultureInfo.InvariantCulture;
 		switch (a[0])
 		{
-			case "arena": CensusArena.Build(); Console.WriteLine("[CAP] arena: " + CensusArena.Note); break;
+			case "arena": CensusArena.Build(); Console.WriteLine("[CAP] arena: " + CensusArena.Note);
+				goto case "tileinfo";
+			case "tileinfo":
+				foreach (var (dx, dy, nm) in new[] { (10, -14, "ceiling"), (5, -8, "rope"), (10, 0, "floor"), (70, -8, "platform") })
+				{ Tile t = Main.tile[CensusArena.Ax + dx, CensusArena.Floor + dy]; Console.WriteLine("[CAP] tile " + nm + " type " + t.type + " frame " + t.frameX + "," + t.frameY + " nr " + t.frameNumber() + " bt " + t.blockType() + " active " + t.active()); }
+				break;
 			case "tele":
 				p.position = new Vector2(float.Parse(a[1], ci), float.Parse(a[2], ci));
 				p.velocity = Vector2.Zero; p.fallStart = (int)(p.position.Y / 16f); p.fallStart2 = p.fallStart;
