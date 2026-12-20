@@ -692,6 +692,10 @@ pub struct Background {
     view: (f32, f32),
     misc: Vec<BgMisc>,
     accumulator: f64,
+    /// A linked client runs exactly one background tick per drawn frame (a frame is a host tick, as vanilla's `Main.Draw` follows
+    /// `DoUpdate`): the wall-clock accumulator gave 0, 1 or 2 ticks on a jittering frame, so on a 0 the layers were drawn at the
+    /// camera of the frame before while the tiles used this frame's (the layers flickered against the world; visual follow-up item 12).
+    pub lock_step: bool,
     /// Ticks run so far.
     pub ticks: u64,
     /// `GetPreferredBGStyleForPlayer` at the end of the last tick: the style the background is heading to.
@@ -750,6 +754,7 @@ impl Background {
             view: (0.0, 0.0),
             misc: Vec::new(),
             accumulator: 0.0,
+            lock_step: false,
             ticks: 0,
             preferred_style: 0,
             draws: Vec::new(),
@@ -791,6 +796,10 @@ impl Background {
 
     /// Runs the ticks due for `elapsed` at 60 a second, as [`Self::tick`] does one at a time. Returns the ticks run.
     pub fn advance(&mut self, v: &WorldView, px: (u32, u32), elapsed: Duration) -> u32 {
+        if self.lock_step {
+            self.tick(v, px);
+            return 1;
+        }
         self.accumulator += elapsed.as_secs_f64();
         let due = ((self.accumulator * TICKS_PER_SECOND).floor() as u32).min(MAX_TICKS_PER_FRAME);
         self.accumulator -= f64::from(due) / TICKS_PER_SECOND;
@@ -1061,6 +1070,32 @@ mod tests {
 
     fn layer() -> Background {
         Background::new(SheetSizes { width: vec![1; SHEET_SCAN], height: vec![1; SHEET_SCAN] }, BgInputs::default())
+    }
+
+    #[test]
+    fn a_locked_layer_ticks_once_per_frame_whatever_the_frame_time() {
+        let v = view();
+        let mut b = layer();
+        b.lock_step = true;
+        for ms in [0u64, 3, 16, 17, 40, 1, 16] {
+            assert_eq!(b.advance(&v, (800, 600), Duration::from_millis(ms)), 1);
+        }
+        assert_eq!(b.ticks, 7);
+        // Unlocked, the wall clock decides: a 3 ms frame owes no tick yet.
+        let mut u = layer();
+        assert_eq!(u.advance(&v, (800, 600), Duration::from_millis(3)), 0);
+    }
+
+    #[test]
+    fn the_sky_colour_is_the_same_on_every_frame_of_a_held_snapshot() {
+        let mut v = view();
+        let mut seen = Vec::new();
+        for _ in 0..30 {
+            // A frame between host ticks sees the same snapshot again: the feed is idempotent.
+            v.set_sky_from_snapshot(53_857.0, true, 3, 0.0, false, false);
+            seen.push(trs_world::light::sky::set_back_color(&v.sky));
+        }
+        assert!(seen.windows(2).all(|w| w[0].sky == w[1].sky && w[0].tile == w[1].tile));
     }
 
     #[test]

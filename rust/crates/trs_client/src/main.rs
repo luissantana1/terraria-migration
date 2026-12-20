@@ -283,6 +283,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut projs = Projs::from_env();
     // The background layer (TRS_BG=1, plan 69 7f1c, 7f3): its state runs per client tick and its sprites are drawn first.
     let mut bg = Background::from_env();
+    // A linked client ticks the background once per drawn frame (item 12 of the visual follow-up: no wall-clock ticks).
+    if let Some(b) = bg.as_mut() {
+        b.lock_step = sim.is_some();
+    }
     // Plan 69, 7g5 s7 (`TRS_FILTERS=1`): the screen filters; `None` runs nothing.
     let mut filters = trs_client::filters::FilterLayer::from_env();
     if let (Some(b), Some(v)) = (bg.as_mut(), world.as_ref()) {
