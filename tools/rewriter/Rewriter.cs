@@ -2456,6 +2456,11 @@ internal static class Program
 		new PlayerItemHook("WOFTongue", 0, "WOFTongue"),
 		new PlayerItemHook("PurgeDD2EnergyCrystals", 0, "PurgeDD2EnergyCrystals"),
 		new PlayerItemHook("GrabItems", 1, "GrabItems"),
+		// Plan 72 10b-8 part 5 (a) stop 2.
+		new PlayerItemHook("UpdatePortableStoolUsage", 0, "UpdatePortableStoolUsage"),
+		new PlayerItemHook("TryPortalJumping", 0, "TryPortalJumping"),
+		new PlayerItemHook("UpdatePetLight", 1, "UpdatePetLight"),
+		new PlayerItemHook("UpdateMinionTarget", 0, "UpdateMinionTarget"),
 		// Plan 72 10b-8 part 5 (a): the misc counter and the consume check (both native, no services).
 		new PlayerItemHook("UpdateMiscCounter", 0, "UpdateMiscCounter"),
 		new PlayerItemHook("CanConsumeConsumableItem", 1, "CanConsumeConsumableItem"),

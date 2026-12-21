@@ -1069,12 +1069,18 @@ internal unsafe struct NativePlayerRecord
 	internal float musicDist;
 	internal int killingCardFireType;
 	internal int CurrentLoadoutIndex;
+	internal byte portableStoolHasAStool;
+	internal byte portableStoolIsInUse;
+	internal int portableStoolHeightBoost;
+	internal int portableStoolVisualYOffset;
+	internal int portableStoolMapYOffset;
+	internal byte isLockedToATile;
 	internal uint ext; // extension slot: native only (not packed, not applied)
 }
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int RecordFieldCount = 1053;
+	internal const int RecordFieldCount = 1059;
 
 	internal static void Pack(Player p, ref NativePlayerRecord r)
 	{
@@ -2130,6 +2136,12 @@ internal static unsafe partial class PlayerBridge
 		r.musicDist = p.musicDist;
 		r.killingCardFireType = p.killingCardFireType;
 		r.CurrentLoadoutIndex = p.CurrentLoadoutIndex;
+		r.portableStoolHasAStool = p.portableStoolInfo.HasAStool ? (byte)1 : (byte)0;
+		r.portableStoolIsInUse = p.portableStoolInfo.IsInUse ? (byte)1 : (byte)0;
+		r.portableStoolHeightBoost = p.portableStoolInfo.HeightBoost;
+		r.portableStoolVisualYOffset = p.portableStoolInfo.VisualYOffset;
+		r.portableStoolMapYOffset = p.portableStoolInfo.MapYOffset;
+		r.isLockedToATile = p.isLockedToATile ? (byte)1 : (byte)0;
 	}
 
 	internal static void Apply(Player p, ref NativePlayerRecord r)
@@ -3186,6 +3198,11 @@ internal static unsafe partial class PlayerBridge
 		p.musicDist = r.musicDist;
 		p.killingCardFireType = r.killingCardFireType;
 		p.CurrentLoadoutIndex = r.CurrentLoadoutIndex;
+		p.portableStoolInfo.HasAStool = r.portableStoolHasAStool != 0;
+		p.portableStoolInfo.IsInUse = r.portableStoolIsInUse != 0;
+		p.portableStoolInfo.HeightBoost = r.portableStoolHeightBoost;
+		p.portableStoolInfo.VisualYOffset = r.portableStoolVisualYOffset;
+		p.portableStoolInfo.MapYOffset = r.portableStoolMapYOffset;
 	}
 
 	/// (managed field, byte offset, byte size, kind) in NativePlayerRecord order: the round trip names the first field that
@@ -3368,7 +3385,8 @@ internal static unsafe partial class PlayerBridge
 		("shieldParryTimeLeft", 9255, 4, "int4"), ("shield_parry_cooldown", 9259, 4, "int4"), ("_forceForwardCursor", 9263, 1, "bool"), ("_inputMouseCoordsForward", 9264, 8, "pi"), ("_mainMouseCoordsForward", 9272, 8, "pi"), ("_forceSmartSelectCursor", 9280, 1, "bool"),
 		("_inputMouseCoordsSmartSelect", 9281, 8, "pi"), ("_mainMouseCoordsSmartSelect", 9289, 8, "pi"), ("_tileTargetSmartSelect", 9297, 8, "pi"), ("botherWithUnaimedMinecartTracks", 9305, 1, "bool"), ("_lockTileInteractionsTimer", 9306, 4, "int4"), ("extractinateHover", 9310, 1, "bool"),
 		("hoveredChestIndex", 9311, 4, "int4"), ("hurtCooldowns", 9315, 24, "ai"), ("cannonCooldown", 9339, 2, "int2"), ("framesInMovementForPlacementPreview", 9341, 4, "int4"), ("meleeNPCHitCooldown", 9345, 800, "ai"), ("musicDist", 10145, 4, "f4"),
-		("killingCardFireType", 10149, 4, "int4"), ("CurrentLoadoutIndex", 10153, 4, "int4"), ("ext", 10157, 4, "native"),
+		("killingCardFireType", 10149, 4, "int4"), ("CurrentLoadoutIndex", 10153, 4, "int4"), ("portableStoolHasAStool", 10157, 1, "bool"), ("portableStoolIsInUse", 10158, 1, "bool"), ("portableStoolHeightBoost", 10159, 4, "int4"), ("portableStoolVisualYOffset", 10163, 4, "int4"),
+		("portableStoolMapYOffset", 10167, 4, "int4"), ("isLockedToATile", 10171, 1, "native"), ("ext", 10172, 4, "native"),
 	};
 
 	/// (bit-set field, flag count) for the bool[] fields kept as bits: the self-check's fill sets only flags below the count,

@@ -5642,3 +5642,27 @@ Done in part 5 (a): `UpdateMiscCounter`, `CanConsumeConsumableItem` (commit 7398
 **User answers (2026-12-21, question 4 and the model):** `portableStoolInfo` and `isLockedToATile` become player record fields
 (generator change); `hideMisc` a facts bit packed by the host. The rest of 10b-8 (the small-call stops, the nested driver
 groups, `SelectedItemState`) goes to a Sonnet subagent instead of Haiku.
+
+## 10b-8 part 5 (a) stop 2 status (2026-12-21, Sonnet agent; the user's answer to question 4)
+
+Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test --release -p terraria_rs --lib player` 781 and `--lib item` 405 passing; `tools/build-server.sh`
+and `tools/build-host.sh` `errors=0`; `player-unit-boundaries` applied to both trees and idempotent; `gen-player-record.py --check` clean (1,059 fields, 10,176 bytes). No run.
+* **Approved state added.** Record fields (generator: new `SYNTH` list in `tools/gen-player-record.py`, members of a struct field and a pack-only property, with their own pack and apply statements):
+  `portableStoolHasAStool`, `portableStoolIsInUse`, `portableStoolHeightBoost`, `portableStoolVisualYOffset`, `portableStoolMapYOffset` (apply writes `portableStoolInfo.*`) and `isLockedToATile`
+  (derived from sitting or sleeping: packed, never applied; layout kind `native` so the round-trip self-check does not compare it). Rust `portable_stool_*`, `is_locked_to_a_tile`. Facts: helper bit
+  `PLAYER_HELPER_HIDE_MISC_1` (1 << 8, `hideMisc[1]`), packed in `PackFacts`. No struct layout change besides the record, no snapshot, frame, kind or input bit.
+* **Ported (unit 61, new module `player/u61_pets.rs`, ~330 lines with 4 tests, entries 983-986, rewriter rows, `PlayerEntry` consts; the callers' CALLs 115, 130, 84, 82 now reach the native entries through the wrappers):**
+  * `UpdatePortableStoolUsage` (983, pristine 29447): the flag test, `CanFitSpace` on the native grid (`trs_is_clear_spot`; with the grid off the entry fails and runs managed), `IsInUse`, then the `ResizeHitbox` entry CALL.
+  * `TryPortalJumping` (984, 57549): native guard; `PortalHelper.TryGoingThroughPortals` is service 261150.
+  * `UpdatePetLight` (985, 17425, arg i; reads item rows, so it gets the 101-row table): local-player and `miscEquips[1]` tests, `FindBuffIndex` with the 27, 102, 101 fallbacks, the `Next(3)` draw of
+    `Utils.SelectRandom(Main.rand, 27, 102, 101)`, `AddBuff(num, 3600)`, the use sound (unit 60's presentation 260020 by item type). Service 261140: `Main.vanityPet`/`lightPet` and the collector's-edition test.
+  * `UpdateMinionTarget` (986, 57817): local-player test, the 1000-distance reset of the rest point, the attack target check (service 261160: `CanBeChasedBy(this)` and the hitbox distance to 3000), and the stardust
+    guardian's dust as presentation 261025 (verbatim pristine, reads the player at playback as the other dust presentations do).
+* **Not in this stop:** `UpdateDyes` (about 250 C# with `UpdateItemDye`, the loadout sharing and the armour tables: its own stop), `UpdateFishingBobber`, `RotatedRelativePoint` and the rest of the list.
+  Counting against the 26: 7 done (UpdateMiscCounter, CanConsumeConsumableItem, UpdateBootVisualEffects and these four).
+* **Smoke script:** a pet that lights or follows: give Wisp in a Bottle (item 4950? use any light pet item from `miscEquips[1]`, e.g. the Shadow Orb 115 with buff 19, Fairy Bell 1183 buff 49 or a vanity
+  pet like the Baby Penguin Egg 2587 buff 41) and `equip` it in the pet slot (`miscEquips[1]`): within one tick the pet buff appears (3600) with the use sound; hide the slot (`hideMisc[1]`) and it must not add; item 603
+  (Strange Brew item) must not. Portable stool: equip a stool (item 4341) so `portableStoolInfo` is set (the equip CALL), stand still holding Up with room above: `IsInUse` and the hitbox grow (check `pstate` height and the
+  stool facts); with a block overhead nothing. Minions: summon a minion, set a target (`MinionAttackTargetNPC`) and kill the NPC, the target must reset to -1; far rest point (>1000 tiles px) resets; stardust guardian (buff, item 3304
+  set) shows the three dust points. Portals: a portal gun pair placed and walked into (entry 984 counter up, 0 failures); sitting or sleeping must not jump through (`isLockedToATile`).
+* **Open questions:** none blocking. `UpdateDyes` next, as its own stop, or skip it for the nested-driver groups?

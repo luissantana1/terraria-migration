@@ -2200,15 +2200,27 @@ pub struct PlayerRecord {
     pub killing_card_fire_type: i32,
     /// `CurrentLoadoutIndex (int)`
     pub current_loadout_index: i32,
+    /// `portableStoolHasAStool (synthetic)`
+    pub portable_stool_has_a_stool: u8,
+    /// `portableStoolIsInUse (synthetic)`
+    pub portable_stool_is_in_use: u8,
+    /// `portableStoolHeightBoost (synthetic)`
+    pub portable_stool_height_boost: i32,
+    /// `portableStoolVisualYOffset (synthetic)`
+    pub portable_stool_visual_y_offset: i32,
+    /// `portableStoolMapYOffset (synthetic)`
+    pub portable_stool_map_y_offset: i32,
+    /// `isLockedToATile (synthetic)`
+    pub is_locked_to_a_tile: u8,
     /// Extension slot (platform step 0b, §10 rule 5): an index into per-mod side storage; 0 is none. Native
     /// only: no managed field, Pack and Apply leave it alone.
     pub ext: u32,
 }
 
 /// `size_of::<PlayerRecord>()`; the C# side checks the same number through `trs_player_layout`.
-pub const PLAYER_RECORD_SIZE: usize = 10161;
+pub const PLAYER_RECORD_SIZE: usize = 10176;
 /// Number of fields in the record (a Vector2 or an array counts once; the extension slot counts).
-pub const PLAYER_RECORD_FIELDS: usize = 1053;
+pub const PLAYER_RECORD_FIELDS: usize = 1059;
 /// Number of flags in `buffImmune` (bool[401]); bits from here up to the word size are padding.
 pub const BUFF_IMMUNE_BITS: usize = 401;
 /// Number of flags in `inventoryChestStack` (bool[59]); bits from here up to the word size are padding.

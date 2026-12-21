@@ -926,6 +926,12 @@ pub const PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM: i32 = 981;
 /// the item's type, with `CancelAllBootRunVisualEffects` inline. Arg: the item row (the table is packed: [`player_item_rows`]).
 /// Unit 61. Its caller, the visible-accessory prologue of `ApplyEquipFunctional` (unit 32), still CALLs the wrapper.
 pub const PLAYER_ENTRY_UPDATE_BOOT_VISUAL_EFFECTS: i32 = 982;
+/// Plan 72 10b-8 part 5 (a) stop 2 (unit 61, `player/u61_pets.rs`): `UpdatePortableStoolUsage()` 983, `TryPortalJumping()` 984,
+/// `UpdatePetLight(int i)` 985 (ints[0] = i), `UpdateMinionTarget()` 986. No results.
+pub const PLAYER_ENTRY_UPDATE_PORTABLE_STOOL_USAGE: i32 = 983;
+pub const PLAYER_ENTRY_TRY_PORTAL_JUMPING: i32 = 984;
+pub const PLAYER_ENTRY_UPDATE_PET_LIGHT: i32 = 985;
+pub const PLAYER_ENTRY_UPDATE_MINION_TARGET: i32 = 986;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -2222,6 +2228,7 @@ pub const PLAYER_HELPER_STOOL_IN_USE: u32 = 1 << 4; // portableStoolInfo.IsInUse
 pub const PLAYER_HELPER_GOD_MODE: u32 = 1 << 5; // CreativePowers.GodmodePower enabled for this player
 pub const PLAYER_HELPER_CONTROLLED_BY_FILM: u32 = 1 << 6; // isControlledByFilm
 pub const PLAYER_HELPER_TONGUED_NPC_VALID: u32 = 1 << 7; // reserved
+pub const PLAYER_HELPER_HIDE_MISC_1: u32 = 1 << 8; // hideMisc[1] (the pet slot's hide toggle), plan 72 10b-8 part 5 (a) stop 2
 
 impl PlayerFacts {
     pub fn mount(&self, bit: u32) -> bool {
@@ -2358,7 +2365,7 @@ pub const fn player_item_rows(entry: i32) -> usize {
     if entry == PLAYER_ENTRY_UPDATE_BOOT_VISUAL_EFFECTS {
         // Unit 61 (stop 1 of part 5 (a)): the item row argument (rows 0..=100, the equipment included).
         PLAYER_ITEM_ROWS
-    } else if entry == PLAYER_ENTRY_QUICK_BUFF || entry == PLAYER_ENTRY_QUICK_MOUNT || entry == PLAYER_ENTRY_QUICK_GRAPPLE || entry == PLAYER_ENTRY_PURGE_DD2_CRYSTALS {
+    } else if entry == PLAYER_ENTRY_QUICK_BUFF || entry == PLAYER_ENTRY_QUICK_MOUNT || entry == PLAYER_ENTRY_QUICK_GRAPPLE || entry == PLAYER_ENTRY_PURGE_DD2_CRYSTALS || entry == PLAYER_ENTRY_UPDATE_PET_LIGHT {
         // Unit 60: the inventory rows and `miscEquips[3]` (row 94).
         PLAYER_ITEM_ROWS
     } else if entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE {
@@ -3038,6 +3045,7 @@ mod u58_player_frame;
 mod u59_visuals;
 pub(crate) mod u60_quick;
 mod u61_misc;
+mod u61_pets;
 pub mod u56_slot;
 pub mod shop_coins;
 pub mod shop_buy;
@@ -3123,7 +3131,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_FRAME => u58_wing_frame::admits(entry) || u58_player_frame::admits(entry),
         PLAYER_UNIT_VISUALS => u59_visuals::admits(entry),
         PLAYER_UNIT_QUICK => u60_quick::admits(entry),
-        PLAYER_UNIT_MISC => u61_misc::admits(entry),
+        PLAYER_UNIT_MISC => u61_misc::admits(entry) || u61_pets::admits(entry),
         PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry) || claim_banner_cmd::admits(entry) || quick_stack_cmd::admits(entry) || npc_interact_cmd::admits(entry),
         _ => false,
     }
@@ -3198,6 +3206,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_FRAME => u58_wing_frame::advance(state, host, ctx, rng),
         PLAYER_UNIT_VISUALS => u59_visuals::advance(state, host, ctx, rng),
         PLAYER_UNIT_QUICK => u60_quick::advance(state, host, ctx, rng),
+        PLAYER_UNIT_MISC if u61_pets::admits(entry) => u61_pets::advance(state, host, ctx, rng),
         PLAYER_UNIT_MISC => u61_misc::advance(state, host, ctx, rng),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_PYLON_TELEPORT => pylon_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_EMOTE_PICK => emote_cmd::advance(state, host, ctx),

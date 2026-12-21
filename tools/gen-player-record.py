@@ -82,6 +82,16 @@ ARRAYS = {
     "unlitTorchY": ("int", 200, None),
 }
 
+# Synthetic members: (record name, kind, rust type, C# type, size, (pack statement, apply statement or None)).
+SYNTH = [
+    ("portableStoolHasAStool", "bool", "u8", "byte", 1, ("r.portableStoolHasAStool = p.portableStoolInfo.HasAStool ? (byte)1 : (byte)0;", "p.portableStoolInfo.HasAStool = r.portableStoolHasAStool != 0;")),
+    ("portableStoolIsInUse", "bool", "u8", "byte", 1, ("r.portableStoolIsInUse = p.portableStoolInfo.IsInUse ? (byte)1 : (byte)0;", "p.portableStoolInfo.IsInUse = r.portableStoolIsInUse != 0;")),
+    ("portableStoolHeightBoost", "scalar", "i32", "int", 4, ("r.portableStoolHeightBoost = p.portableStoolInfo.HeightBoost;", "p.portableStoolInfo.HeightBoost = r.portableStoolHeightBoost;")),
+    ("portableStoolVisualYOffset", "scalar", "i32", "int", 4, ("r.portableStoolVisualYOffset = p.portableStoolInfo.VisualYOffset;", "p.portableStoolInfo.VisualYOffset = r.portableStoolVisualYOffset;")),
+    ("portableStoolMapYOffset", "scalar", "i32", "int", 4, ("r.portableStoolMapYOffset = p.portableStoolInfo.MapYOffset;", "p.portableStoolInfo.MapYOffset = r.portableStoolMapYOffset;")),
+    ("isLockedToATile", "bool", "u8", "byte", 1, ("r.isLockedToATile = p.isLockedToATile ? (byte)1 : (byte)0;", None)),
+]
+
 # Private fields the rewriter keeps private (their type is a private nested type of Player).
 PRIVATE_KEPT = {"_channelShotCache"}
 
@@ -182,6 +192,16 @@ def collect():
             k += 1
         used.add(name)
         f["rs"] = name
+    # Plan 72 10b-8 part 5 (a) stop 2 (the user's answer to question 4): members of `portableStoolInfo` (a struct field) and the
+    # derived `isLockedToATile` property, with their own pack and apply statements (`pack` / `apply` keys; no `apply` = pack-only).
+    for name, kind, rt, ct, size, expr in SYNTH:
+        f = dict(cs=name, kind=kind, rt=rt, ct=ct, size=size, src="synthetic", pack=expr[0], apply=expr[1], derived=expr[1] is None)
+        base = snake(name)
+        while base in used:
+            base += "_2"
+        used.add(base)
+        f["rs"] = base
+        fields.append(f)
     if "ext" in used:
         raise SystemExit("a managed field is named ext: the extension slot needs another name")
     return fields + [dict(EXT_FIELD)], skipped
@@ -189,6 +209,8 @@ def collect():
 
 def layout_kind(f):
     k = f["kind"]
+    if f.get("derived"):
+        return "native"  # pack-only (a property): the round-trip self-check does not compare it
     if k == "native":
         return "native"
     if k == "bool":
@@ -308,6 +330,9 @@ def csharp(fields):
     for f in fields:
         n = f["cs"]
         k = f["kind"]
+        if f.get("pack"):
+            o.append("\t\t" + f["pack"])
+            continue
         if k == "bool":
             o.append("\t\tr." + n + " = p." + n + " ? (byte)1 : (byte)0;")
         elif k == "scalar":
@@ -332,6 +357,10 @@ def csharp(fields):
     for f in fields:
         n = f["cs"]
         k = f["kind"]
+        if f.get("pack"):
+            if f.get("apply"):
+                o.append("\t\t" + f["apply"])
+            continue
         if k == "bool":
             o.append("\t\tp." + n + " = r." + n + " != 0;")
         elif k == "scalar":

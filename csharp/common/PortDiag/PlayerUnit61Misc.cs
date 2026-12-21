@@ -2,6 +2,9 @@ using System;
 using System.Reflection;
 using Terraria.Audio;
 using Terraria.DataStructures;
+using Microsoft.Xna.Framework;
+using Terraria.GameContent;
+using Terraria.Graphics.Shaders;
 using Terraria.GameInput;
 using Terraria.GameContent.UI;
 
@@ -15,6 +18,24 @@ internal static unsafe partial class PlayerBridge
 
 	static partial void PresentationUnit61(Player p, ref NativeNpcCommand c, ref bool handled)
 	{
+		if (c.Ints[0] == 261025)
+		{
+			// UpdateMinionTarget's stardust guardian dust (pristine 57834-57850), verbatim.
+			Vector2 minionRestTargetPoint = p.MinionRestTargetPoint;
+			float num = (float)p.miscCounter / 150f;
+			float num2 = MathF.PI * 2f / 3f;
+			for (int i = 0; i < 3; i++)
+			{
+				int num3 = Dust.NewDust(minionRestTargetPoint, 0, 0, 135, 0f, 0f, 100, default, 1.5f);
+				Main.dust[num3].noGravity = true;
+				Main.dust[num3].velocity = Vector2.Zero;
+				Main.dust[num3].noLight = true;
+				Main.dust[num3].position = minionRestTargetPoint + (num * (MathF.PI * 2f) + num2 * (float)i).ToRotationVector2() * 4f;
+				Main.dust[num3].shader = GameShaders.Armor.GetSecondaryShader(p.cPet, p);
+			}
+			handled = true;
+			return;
+		}
 		if (c.Ints[0] == 261020)
 		{
 			// WOFTongue: SoundEngine.PlaySound(4, (int)npc.position.X, (int)npc.position.Y, 10)
@@ -69,6 +90,25 @@ internal static unsafe partial class PlayerBridge
 				p.KillMe(PlayerDeathReason.ByOther(c.Ints[1]), 1000.0, 0);
 				handled = true;
 				break;
+			case 261140:
+			{
+				// UpdatePetLight's table tests (pristine 17434, 17436): bit 1 = neither a vanity nor a light pet, bit 2 = the collector's item.
+				int btype = c.Ints[1], itemType = c.Ints[2], bits = 0;
+				if (!Main.vanityPet[btype] && !Main.lightPet[btype]) bits |= 1;
+				if (itemType == 603 && !Main.runningCollectorsEdition) bits |= 2;
+				result->IntValue = bits;
+				handled = true;
+				break;
+			}
+			case 261150: PortalHelper.TryGoingThroughPortals(p); handled = true; break;
+			case 261160:
+			{
+				// UpdateMinionTarget: the attack target is kept when it can be chased and is within 3000 of the player (pristine 57825).
+				NPC n = Main.npc[c.Ints[1]];
+				SetBool(result, n.CanBeChasedBy(p) && !(n.Hitbox.Distance(p.Center) > 3000f));
+				handled = true;
+				break;
+			}
 			case 261130:
 			{
 				// GrabItems(i): the world-item pump runs it (ItemBridge.RunGrab). When it declines or fails, the service is left
