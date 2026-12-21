@@ -8,7 +8,7 @@ Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE
 ## Next actions (approved by the user 2026-12-21; start only when the user says so)
 
 1. DONE (commit 47244679): the GrabItems failure path. A failing or declining native entry 979 now falls back to `GrabItemsCSharp` once; the cause of the "nothing picked up" smoke result is NOT explained by reading the code; the next smoke run must check it (plan 72 "10b-8 GrabItems fixes status").
-2. NOT STARTED, waiting for the user: the world-item pump's player-inventory view (about 900 lines, past the ~600 Rust stop line). Question in plan 72 "10b-8 GrabItems fixes status": one pass, or split into (A) the view with `ItemSpace`/`CanPullItem` and (B) `PickupItem` with the effect queue.
+2. DONE (commits 37c13c3f part A, cfc68cff part B): the world-item pump's player-inventory view, `ItemSpace`/`CanPullItem` and `PickupItem` native (through the ported `GetItem`, effects queued in vanilla's order, services 10-14). Plan 72 "10b-8 GrabItems fix 2 status". Smoke check: the script and what to compare are there; the known duplicate-on-failure risk is noted there too.
 3. 10b-8 part 5 with a Sonnet subagent, then part 6; smoke test after each (scripts in `scratch-repro/visual/n10b8-*.script`), then ask.
 Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod performance) is in `PLATFORM_ARCHITECTURE.md` §13.
 

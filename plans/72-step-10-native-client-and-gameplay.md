@@ -5463,3 +5463,73 @@ run, then restored and rebuilt (both trees, 0 errors, the file equal to HEAD): `
 managed` once, and the pickups and rows equal the managed run, so a failing native grab now leaves vanilla's behaviour. Nit: the
 `[ITEM] native GrabItems failed` line prints on every failing call (1,335 lines in that run); it should print once like the
 player line. Fix 2 waits for the user (one pass, or split A/B as the agent asked).
+
+## 10b-8 GrabItems fix 2 status (2026-12-21, Sonnet agent; the user chose B, the effect queue; parts A and B committed)
+
+Commits: part A `37c13c3f` (the inventory view, ItemSpace and CanPullItem native, PickupItem still a managed service); part B `cfc68cff`
+(PickupItem native through `inventory::get_item`, the effect queue). The `[ITEM] native GrabItems failed` line now prints once (the first
+failure, with the total count from then on); the count is in `_failures`.
+
+**What is native now.** `ItemSpace` and `CanPullItem` (the old service 8) run over the view with `inventory::item_space`. `PickupItem`
+(the old service 9) runs its branch decisions natively and `GetItem` through the ported `inventory::get_item` (the `NativeDefaults`
+recorder, the same one the player pump's inventory 58 path uses; not ported again). The held slot (`inventory[selectedItem]` for
+`CanPickUp` and `HeldItem.magic`) is read live from the view. The grab flags carry `useVoidBag()` (1024), `IsVoidVaultEnabled` (2048)
+and `Main.remixWorld` (4096); bit 64 is now `itemAnimation <= 0` only; bit 128 is unused.
+
+**The view.** `inv[0..59]` = `Player.inventory`, `inv[59..99]` = `bank4.item` (40 rows), one `ItemRecord` each, packed by `ItemRecordBridge.Pack`
+(the record part of the player pump's row packer) in `ItemBridge.PackGrabView` before every grab; the grab refuses (managed) when the
+counts differ. Passed to `trs_item_grab_start` / `trs_item_grab_resume` (`pump.rs`), written in place by Rust. `ItemState` grew by a
+16-byte dirty set `grab_inv` (the last field; StateBytes 808 -> 824, the offset is in `trs_item_grab_layout`).
+
+**The queue (`grab_pickup.rs`).** `plan_pickup` makes the whole pickup at once: `GetItem` (or the branch) runs on a copy of the view;
+its effects are recorded (`PickupRecorder`) and turned into queue operations in the order they were made, followed by `ReplaceWith`
+(`PK_REPLACE`) and `SyncItem` when the stack changed (`PK_SYNC`). The heart, the mana star, the 4143 and the nebula branches are fixed
+sequences: sound 7, then `Heal(20)` / the mana block (50 or 100) / `NebulaLevelup`, `TurnToAir` (`PK_AIR`), `SyncItem`. The queue
+is a host buffer (`PickQueue`, 24 operations, the layout in `trs_item_grab_layout`), not part of the item state.
+
+**Order kept.** The pump yields one operation at a time. The air and replace operations change the world row natively where they sit in
+the queue. Each operation that reaches the managed side is a service (`ITEM_SERVICE_GRAB_PICK` 10 for one effect, `_HEAL` 11, `_MANA` 12,
+`_NEBULA` 13, `_SYNC` 14). Every service first runs `ItemBridge.FlushGrabView`: it writes the dirty world rows and the dirty view rows
+(`Player.inventory` / `bank4`, the applied record) back to the managed objects and clears the dirty set. So a managed call always sees the
+state vanilla has at that point, and the effects come out in vanilla's order (the flush is before every managed call, not only before
+the next row: the effects of one pickup are separate services). The DONE step flushes the same way. A failed grab drops the dirty view
+rows and restores the world rows from the journal (the managed fallback then runs from the managed inventory).
+
+**Services removed:** 8 (ItemSpace with CanPullItem) and 9 (PickupItem), both C# cases and the `_pickupItem` reflection. Service 7
+(CanPullItem for FindOwner) stays.
+
+**Effect replay (`ItemCalls.ReplayGrabEffect`, the same calls as `PlayerHurtCalls` 532-553):** sound (`SoundEngine.PlaySound(id)`),
+log (`Player.GetItemLogger.Add` on the void vault or the inventory), popup (`PopupText.NewText` with `p.Center`, the item from the queue),
+notify (`AchievementsHelper.NotifyItemPickup`), Lucy (`LucyAxeMessage.Create`). Heal, the mana star (`TryApplyManaHeat` by reflection,
+`ManaEffect`, the clamp, and the answer that updates the mana flag for the next row), the nebula levelup (`SendData(102)` on a client) and
+`SyncItem` are the managed bodies, as before.
+
+**Tests** (`cargo test --release -p terraria_rs --lib item`, 404 passing; `player` 774): `grab_pickup::tests`: an item into an empty
+slot (dirt is a placeable, so the first empty of the first ten; the sync and the replace), a stack merge into the occupied slot, a full
+inventory refusing a plain item (no change, no sync) while a coin still goes into the coin slot, the void vault taking a plain item when
+the inventory is full (and refusing it without the vault), a heart (sound, `Heal(20)`, air, sync; life is not read natively, so the
+test does not set it), a mana star (100) and the 4143 (50), `item_space` with a unique item held, and the layout pin (the offsets the
+host reads). `world_grab::tests`: the grab-box pull with `ItemSpace` native, the refused and filtered rows, an empty-slot pickup through
+the services in order (the sound first, the sync last, the inventory row dirty), a pickup refused for another player or an empty held
+hand, the heart's service order and the inventory left alone, the mana flag updated by the mana service's answer, the magnets and the void
+vault pull, the encumbering stone. Not tested here: a stack merge through the host (only the planner), the void bag's bank rows in the
+host, and the effect replay itself (C#, needs the run).
+
+**Gate:** `cargo build --release -p terraria_rs -p trs_client` 0 errors; `tools/build-server.sh` and `tools/build-host.sh` `errors=0` (both
+parts); `gen-player-record.py --check` and `gen-item-record.py --check` unchanged. No rewriter change (csharp/common only). No run.
+
+**Known risk, not closed by the tests:** if a grab fails after a service has already run (an effect, a heal, a sync), the managed
+fallback runs the loop again from the managed rows, which the flush has already changed: the pickup could be repeated (a second copy of
+the stack, or a second heal) in that run. Before, a managed PickupItem that ran was the same risk only if a native failure followed it
+(the old service 9 had the same shape). The failure is logged once. Failures are not expected on the normal path; the smoke run must show
+no `[ITEM] native GrabItems failed` line. If it does and the inventory shows a duplicate, that is this risk.
+
+**Smoke test (the coordinator):** the script `scratch-repro/visual/n10b8-grab.script` (coins, a heart, a mana star, dirt and wood 30-80 px
+away), plus a full inventory with a plain item (it must stay on the floor), a coin into a full inventory (it goes in), a mana star with
+mana full and with mana below max (the flag: it moves only when below), and a void bag case if the setup allows. Compare each with the
+`NATIVE_SIM=0` run (the managed body): the same items picked, the same stacks, the same life and mana per row, the same sounds and popups
+in the same order (the `client.log` lines and the popup text), no `[ITEM] native GrabItems failed` and no `[PLAYER] native entry 979
+failed` line. Check the item counters for entries 801 and the services 10-14 (they should appear; 8 and 9 should not).
+
+**Open for the user:** none blocking. Decision taken: the queue order is kept by flushing before every service (not by yielding the
+effects of GetItem from inside the native call, which the C# host cannot do inside a synchronous Rust step).
