@@ -659,3 +659,17 @@ Rules that hold throughout:
    step 14; the port follows the mod-readiness rules (§10) from now on.
 6. ~~Platforms~~ **Decided 2026-12-01:** develop and test on Linux; Windows and macOS (MoltenVK) are tested on real
    hardware later. Keep the portability rules of §6.1 from the start so that testing is cheap when it comes.
+7. **Heavy-mod performance, decided 2026-12-21** (the user's goal: vanilla already runs well on low to mid range machines; the
+   problem is heavy content mods such as Calamity or Fargo's, where frame rate and performance drop badly):
+   - **Entity AI under heavy mod load (decision 4 stands for now):** tested directly once the simulation thread and the
+     parallel phases are integrated (steps 11-12), with a heavy-mod-like load (many projectiles and NPCs, bullet-hell boss
+     scenes, the "x10 entities" scenes of §2). Whether mod entity types may opt into parallel AI is decided from those
+     measurements.
+   - **Mod drawing:** mods submit batched draw commands (sprite, blend mode, shader, layer) into the instanced pipelines of
+     §6.3; a slower immediate path exists for custom render targets and full-screen shaders, measured and reported per mod.
+   - **Mod particles:** the shared pooled, parallel, instanced particle system (dust and gore) is extensible: mods register
+     their own particle types (update rule, texture, blend mode) in the shared pool instead of keeping their own lists.
+   - **Mod backend (revises decision 5's order):** mods run in WASM by default; the user may choose to compile a mod natively
+     (baked). To be checked by measurement at step 14: whether baking gives a real speed gain over WASM for a heavy mod,
+     including the cost of loading a separate runtime into the build. Hook dispatch stays as in §10 (hook lists per type at
+     freeze, WASM hooks batched per type per tick).
