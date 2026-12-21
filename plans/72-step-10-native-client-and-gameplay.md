@@ -5289,3 +5289,11 @@ Plan 72 Q8 ("QuickBuff and QuickMount native in 10b-8") is met. Player unit 60 (
   and 0 failures; the `[CALL 181]` fallback only with a void bag holding buff items.
 * Tests: `cargo test --release -p terraria_rs --lib u60` (6): count quirk, food choice, blocked/full early-outs, the potion flow to the bother service (the buff table is host-pushed, so the test stops at
   `AddBuff`), the failed-dismount count and forced dismount, mounting from the misc slot.
+
+**QuickBuff/QuickMount smoke (coordinator, 2026-12-21):** capture-only event `pstate` (buffs, mount, stacks of slots 0-9;
+`CensusEvents.cs`, accepted by `VanillaCaptureProbe.cs`). `scratch-repro/visual/n10b8-quick.script`: two potions (292, 290) and a
+slimy saddle (2430) given, then B, R. Native default: layout ok, 0 native failures, 0 throws, 0 exceptions; **R mounts** (mount 3,
+buff 130); **B does nothing**, and the same with `NATIVE_SIM=0` (managed code), so it is not a 10b-8 regression. Cause: the link
+carries no quick-buff input: `LinkedLocal.cs` 241 sets `QuickMount`, `QuickHeal`, `QuickMana` only, and `SimInput` has no quick-buff
+bit (the status note above saying `LinkedLocal` sets `QuickBuff` is wrong). Carrying it needs a new input bit, which needs the
+user's OK. The native `QuickBuff` entry is therefore unexercised on the linked host.

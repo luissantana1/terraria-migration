@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -73,6 +73,16 @@ internal static class CensusEvents
 				int key = (int)place.Invoke(null, new object[] { x, y, id });
 				((Terraria.GameContent.Tile_Entities.TELeashedEntityAnchorWithItem)Terraria.DataStructures.TileEntity.ByID[key]).InsertItem(item);
 				Console.WriteLine("[CAP] anchor " + x + "," + y + " tile " + tile + " now " + Main.tile[x, y].type + " entity " + key + " item " + item);
+				break;
+			}
+			case "pstate":
+			{
+				// Capture-only (10b-8 smoke): the buffs, the mount and the stacks of inventory slots 0-9.
+				var sb = new System.Text.StringBuilder("[CAP] pstate buffs");
+				for (int i = 0; i < p.buffType.Length; i++) if (p.buffType[i] > 0) sb.Append(" " + p.buffType[i] + ":" + p.buffTime[i]);
+				sb.Append(" mount " + p.mount.Type + " inv");
+				for (int i = 0; i < 10; i++) sb.Append(" " + p.inventory[i].type + "x" + p.inventory[i].stack);
+				Console.WriteLine(sb.ToString());
 				break;
 			}
 			case "leashedcount":
