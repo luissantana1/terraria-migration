@@ -673,3 +673,11 @@ Rules that hold throughout:
      (baked). To be checked by measurement at step 14: whether baking gives a real speed gain over WASM for a heavy mod,
      including the cost of loading a separate runtime into the build. Hook dispatch stays as in §10 (hook lists per type at
      freeze, WASM hooks batched per type per tick).
+8. **tModLoader mods, decided 2026-12-21:** tModLoader mods cannot run on this engine (C#/.NET against vanilla's classes,
+   MonoMod IL edits and detours, immediate `SpriteBatch` drawing); to be usable they must be migrated. Not by a runtime layer
+   (per-call record copies, the .NET runtime and its collector, serial access, detours impossible), but by a **source
+   translator**, a semi-automatic C#-to-Rust tool (Roslyn front end, output against `modapi`, reviewed by hand; IL edits mapped
+   to replaceable systems or engine patches by hand; each migrated mod compared against tModLoader). It is a **separate
+   project** that depends only on the versioned `modapi` crate. It starts **after step 14 (the mod loader) is done and WASM and
+   baked mods are tested**. Until then: keep `modapi` close to tModLoader's shape (classes, hook names and order) so the
+   translation stays mechanical. Licences: each translated mod keeps its own; sharing a translation needs the authors' consent.
