@@ -5022,3 +5022,22 @@ managed caller, then re-wire them when their families move. The user asked to cl
   up coins dying, then a player walking back), the world save round trip of the pressed plates.
 
 10b-7 is closed. Next by section 5b's order: 10b-6 (dust, gore, floating text, leashed entities, particles).
+
+## 10b-6 scoping (2026-12-20, check before code)
+
+- **Dust (6a-6c, ~2,070 C#):** `Dust.UpdateDust` is ported in full on the client (`trs_present/src/dust.rs`, plan 69 7b). On a
+  server `Dust.NewDust` returns at once (`netMode == 2`, Dust.cs, `return 6000`), so the host's `UpdateDust` phase runs over an
+  empty pool (the hit-feed windows harvest and free their dust inside the window). Nothing to port.
+- **Gore (6d, ~840 C#):** `Gore.Update` ported in full on the client (`trs_present/src/gore.rs`, plan 69 "7b gore update 1-3");
+  `NewGore` returns at once on a server (Gore.cs 1362). Nothing to port.
+- **Floating text:** `UpdateWorld_FloatingText` (Main.cs 18271) skips a server (`netMode != 2`); combat text and item popups run
+  on the client in Rust since 10a. Nothing to port.
+- **World particles:** `UpdateParticleSystems_World` updates two `ParticleRenderer` lists, empty on a server. The Rust client has
+  no world particle system: effects vanilla makes through `ParticleOrchestrator` are not drawn. A client parity gap, not a 10b item.
+- **Leashed entities:** the real work and larger than 5b's bound: kites and critters tied to an anchor tile entity
+  (`TELeashedEntityAnchor`), run on the server with their own net module (`LeashedEntity.NetModule`, `netMode == 2` branches).
+  `LeashedEntity.cs` 576 lines plus 23 classes in `GameContent/LeashedEntities/` (1,887 lines with the anchor): about 2,460 C#,
+  about 6,900 Rust at x2.8. Not ported anywhere; the client does not draw them either (a second client gap).
+
+Proposed: close 6a-6d and the floating text as done (no code), make 10b-6 the leashed entities in 2-3 parts, and list the two
+client gaps (world particles, leashed entity draw) for the client parity work. Waits for the user.
