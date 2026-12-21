@@ -4,6 +4,14 @@ Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE
 (`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way; the next sub-step is
 10b-8 (parts 4-6; parts 1-3 built, see plan 72 "10b-8 status"). Stop after each sub-step and report.
 
+
+## Next actions (approved by the user 2026-12-21; start only when the user says so)
+
+1. Fix the GrabItems failure path (a failing native entry 979 must fall back to `GrabItemsCSharp`).
+2. Give the world-item pump a player-inventory view so `ItemSpace`/`CanPullItem` and `PickupItem` run natively (approved ABI change).
+3. 10b-8 part 5 with a Sonnet subagent, then part 6; smoke test after each (scripts in `scratch-repro/visual/n10b8-*.script`), then ask.
+Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod performance) is in `PLATFORM_ARCHITECTURE.md` §13.
+
 ## Where the project stands
 
 - **Goal:** Terraria ported to native Rust/Vulkan, the same input giving the same gameplay and look as vanilla

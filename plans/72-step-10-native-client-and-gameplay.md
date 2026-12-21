@@ -5414,3 +5414,13 @@ exceptions, and the rows equal the `NATIVE_SIM=0` run (dirt and wood picked up, 
 row). **Finding for the gate:** while entry 979 failed, no item was picked up at all, so the managed fallback did not run
 `GrabItemsCSharp`; the failure path should be checked (a failing native entry must leave vanilla's behaviour). Not staged: the
 full inventory, the void vault, the gold ring.
+
+**User answers (2026-12-21), not started yet (the user has no usage left; start only when they say so):**
+1. Give the world-item pump a player-inventory view (inventory rows 0-58 plus the void bank `bank4` from `chest_store`), with
+   `InventoryEnv` over it, so `ItemSpace`/`CanPullItem` and `PickupItem` (with the native `get_item`) run natively: approved
+   (an internal ABI change to the item pump, layout-checked).
+2. Fix the failure path now: while native entry 979 failed, nothing was picked up; a failing native entry must fall back to the
+   managed `GrabItemsCSharp` (vanilla behaviour): approved.
+3. 10b-8 part 5 (the 26 small calls, `SelectedItemState`, removing the native-C#-native round trips) with a Sonnet subagent:
+   approved. Then part 6 (the player helper classes) by the same flow.
+Order: 2, then 1, then part 5; the coordinator smoke-tests after each and asks before the next.
