@@ -311,4 +311,17 @@ mod tests {
         let mut fresh = UnifiedRandom::new(11);
         assert_eq!(rng.next_max(1000).unwrap(), fresh.next_max(1000).unwrap());
     }
+
+    /// Group 3 (regen): `UpdateLifeRegen` runs inside the Update stream; UpdateBuffs and UpdateEquips need the item table and stay CALLs
+    /// (`player_item_rows(16)` is 0 for the Update entry).
+    #[test]
+    fn life_regen_runs_inside_the_update_stream_and_buffs_equips_keep_their_calls() {
+        let rec = PlayerRecord { who_am_i: 0, grav_dir: 1.0, stat_life: 100, stat_life_max2: 100, width: 20, height: 42, ..PlayerRecord::default() };
+        let (seen, st, _) = drive(PLAYER_ENTRY_UPDATE_LIFE_REGEN, [0; 8], rec);
+        assert!(!seen.contains(&(PLAYER_CMD_CALL, PLAYER_CALL_UPDATE_LIFE_REGEN)), "{seen:?}");
+        assert_eq!(({ st.phase }, nonce_of(&st), live_frames()), (4242, 0, 0));
+        assert_eq!(player_item_rows(PLAYER_ENTRY_UPDATE), 0);
+        assert_eq!(player_item_rows(PLAYER_ENTRY_UPDATE_BUFFS), PLAYER_ITEM_ROWS);
+        assert_eq!(player_item_rows(PLAYER_ENTRY_UPDATE_EQUIPS), PLAYER_ITEM_ROWS);
+    }
 }

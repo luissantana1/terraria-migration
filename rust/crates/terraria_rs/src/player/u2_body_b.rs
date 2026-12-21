@@ -143,10 +143,16 @@ const P_BRAIN_ANSWER: u16 = 1091;
 enum Step {
     Next(u16),
     Yield(u16, PlayerCommand),
+    /// A command a nested entry (`nested.rs`) already left the state ready for: returned as it is, no phase set.
+    Raw(PlayerCommand),
     HandOver,
 }
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    // A state inside a nested entry (plan 72 10b-8, `nested.rs`) is not this unit's.
+    if let Some(r) = super::nested::intercept(state, host, ctx, rng) {
+        return r;
+    }
     if let Some(h) = host {
         if { h.status } != 0 {
             return Err(PLAYER_ERR_BAD_HOST);
@@ -158,6 +164,7 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
         match step(state, h, ctx, rng)? {
             Step::Next(phase) => state.phase = phase,
             Step::Yield(phase, c) => return yield_at(state, phase, c),
+            Step::Raw(c) => return Ok(c),
             Step::HandOver => return segment_next(state, SEGMENT_C),
         }
     }
@@ -634,7 +641,9 @@ fn step(state: &mut PlayerState, h: Option<&PlayerHostResult>, ctx: &PlayerConte
             }
             Step::Yield(P_LIFE_REGEN, call(PLAYER_CALL_CAP_ATTACK_SPEEDS))
         }
-        P_LIFE_REGEN => Step::Yield(P_SPORE, call(PLAYER_CALL_UPDATE_LIFE_REGEN)),
+        // Plan 72 10b-8 nested driver, group 3: `UpdateLifeRegen()` runs inside the Update pump (was CALL 70). UpdateBuffs (67) and
+        // UpdateEquips (68) stay CALLs: their entries read the 101-row item table, which the Update entry does not have.
+        P_LIFE_REGEN => Step::Raw(super::nested::begin(state, ctx, rng, PLAYER_ENTRY_UPDATE_LIFE_REGEN, [0; 8], P_SPORE, call(PLAYER_CALL_UPDATE_LIFE_REGEN))?),
         P_SPORE => {
             if b(r.chlorophyte_spore) && rng.next_max(60).map_err(|_| PLAYER_ERR_RNG)? == 0 {
                 Step::Yield(P_MANA_REGEN, presentation(P_SPORE_CLOUD))
@@ -1141,7 +1150,7 @@ mod tests {
                 super::super::u59_visuals::PV_ARMOR_LIGHTS, // inline presentation (was CALL 102)
                 PLAYER_CALL_UPDATE_ARMOR_SETS,
                 PLAYER_CALL_CAP_ATTACK_SPEEDS,
-                PLAYER_CALL_UPDATE_LIFE_REGEN,
+                PLAYER_CALL_REGEN_SCENE_READ, // UpdateLifeRegen runs as the nested entry 576: its first CALL replaces CALL 70
                 PLAYER_CALL_UPDATE_MANA_REGEN,
                 PLAYER_CALL_UPDATE_JUMP_HEIGHT,
                 S_MOVEMENT_CACHE,
