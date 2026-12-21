@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -75,6 +75,15 @@ internal static class CensusEvents
 				Console.WriteLine("[CAP] anchor " + x + "," + y + " tile " + tile + " now " + Main.tile[x, y].type + " entity " + key + " item " + item);
 				break;
 			}
+			case "drop":
+			{
+				// Capture-only (10b-8 GrabItems smoke): `drop DX DY TYPE N`, a world item at the player's center plus (DX, DY) pixels.
+				int dx = int.Parse(a[1]), dy = int.Parse(a[2]), ty = int.Parse(a[3]), n = int.Parse(a[4]);
+				int w = Item.NewItem(new Terraria.DataStructures.EntitySource_DebugCommand(), (int)p.Center.X + dx, (int)p.Center.Y + dy, 0, 0, ty, n);
+				Main.item[w].velocity = Vector2.Zero;
+				Console.WriteLine("[CAP] drop " + ty + "x" + n + " row " + w + " at " + Main.item[w].position);
+				break;
+			}
 			case "pstate":
 			{
 				// Capture-only (10b-8 smoke): the buffs, the mount and the stacks of inventory slots 0-9.
@@ -84,6 +93,8 @@ internal static class CensusEvents
 				for (int i = 0; i < 10; i++) sb.Append(" " + p.inventory[i].type + "x" + p.inventory[i].stack);
 				sb.Append(" proj");
 				for (int i = 0; i < Main.maxProjectiles; i++) if (Main.projectile[i].active && Main.projectile[i].owner == p.whoAmI) sb.Append(" " + Main.projectile[i].type + "@" + (int)Main.projectile[i].ai[0]);
+				int wi = 0; for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active) wi++;
+				sb.Append(" life " + p.statLife + "/" + p.statLifeMax + " mana " + p.statMana + "/" + p.statManaMax + " worldItems " + wi);
 				sb.Append(" grapCount " + p.grapCount + " torchLuck " + p.torchLuck.ToString("0.###"));
 				Console.WriteLine(sb.ToString());
 				break;

@@ -207,7 +207,7 @@ public static class VanillaCaptureProgram
 	{
 		switch (a.Kind)
 		{
-			case "arena": case "pocket": case "tilerow": case "tileinfo": case "tele": case "equip": case "buffs": case "kill": case "respawntimer": case "give": case "stats": case "target": case "clear": case "mount": case "hook": case "killhook": case "place": case "wire": case "time": case "anchor": case "leashedcount": case "pstate":
+			case "arena": case "pocket": case "tilerow": case "tileinfo": case "tele": case "equip": case "buffs": case "kill": case "respawntimer": case "give": case "stats": case "target": case "clear": case "mount": case "hook": case "killhook": case "place": case "wire": case "time": case "anchor": case "leashedcount": case "pstate": case "drop":
 				global::Terraria.PortDiag.CensusEvents.Run(global::Terraria.Main.LocalPlayer, new[] { a.Kind }.Concat(a.A).ToArray());
 				break;
 			case "key": { Keys k = KeyOf(a.A[0]); if (a.A[1] == "down") Held.Add(k); else Held.Remove(k); break; }

@@ -617,9 +617,9 @@ internal static unsafe class ItemBridge
 			_args->Kind = (ushort)EntryGrabItems;
 			_args->Ints[0] = i; _args->Ints[1] = p.width; _args->Ints[2] = p.height; _args->Ints[3] = flags;
 			_args->Floats[0] = p.position.X; _args->Floats[1] = p.position.Y; _args->Floats[2] = p.velocity.X;
-			_grabSpeed ??= typeof(Player).GetField("itemGrabSpeed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
-			_grabSpeedMax ??= typeof(Player).GetField("itemGrabSpeedMax", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
-			_args->Floats[3] = (float)_grabSpeed.GetValue(p); _args->Floats[4] = (float)_grabSpeedMax.GetValue(p);
+			_grabSpeed ??= typeof(Player).GetField("itemGrabSpeed", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public); // static in pristine (Player.cs 2525)
+			_grabSpeedMax ??= typeof(Player).GetField("itemGrabSpeedMax", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public); // static in pristine (Player.cs 2525)
+			_args->Floats[3] = (float)_grabSpeed.GetValue(null); _args->Floats[4] = (float)_grabSpeedMax.GetValue(null);
 			*_command = default;
 			string why = null;
 			int status;

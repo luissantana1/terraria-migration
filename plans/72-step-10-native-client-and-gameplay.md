@@ -5404,3 +5404,13 @@ Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test
 * **Smoke script:** drop items near the player on the linked host (`give` plus `drop`/spawn events) and stand still: coins (gold ring on and off), a heart with life below max (life magnet), a mana star with mana below max and above max
   (it should not move while `statMana == statManaMax2` and no magic weapon is held), a plain item inside the 42 px grab range (it slides to the player and is picked up on overlap, stack merges), a full inventory with a
   different item (it stays on the floor, `CanPullItem` false) and with a coin (coins still go in). Check the item counters for entry 801 and the `[ITEM]` failure line (`native GrabItems failed`), and that picking up is the same as before.
+
+**10b-8 GrabItems smoke (coordinator, 2026-12-21):** capture-only event `drop DX DY TYPE N` (a world item at the player's center
+plus an offset, velocity zeroed); `pstate` also prints life, mana and the active world items. `scratch-repro/visual/n10b8-grab.script`
+(life 50/100, mana 5/20; coins, a heart, a mana star, dirt and wood dropped 30-80 px away). First native run: entry 979 failed
+every call with a `NullReferenceException` in `ItemBridge.RunGrab`: `itemGrabSpeed`/`itemGrabSpeedMax` are **static** in pristine
+(Player.cs 2525-2527) but were looked up as instance fields. Fixed (static lookup, `GetValue(null)`). After the fix: 0 failures, 0
+exceptions, and the rows equal the `NATIVE_SIM=0` run (dirt and wood picked up, 3 world items left, the same life and mana per
+row). **Finding for the gate:** while entry 979 failed, no item was picked up at all, so the managed fallback did not run
+`GrabItemsCSharp`; the failure path should be checked (a failing native entry must leave vanilla's behaviour). Not staged: the
+full inventory, the void vault, the gold ring.
