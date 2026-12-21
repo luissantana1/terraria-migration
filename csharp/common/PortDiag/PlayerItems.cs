@@ -268,6 +268,8 @@ internal static unsafe partial class PlayerBridge
 		if (!ran)
 		{
 			if (entry >= 0 && entry < PlayerEntry.Slots) _managed[entry]++;
+			// The managed GrabItemsCSharp that runs next moves world items in Main.item; the world-item table must repack.
+			if (entry == PlayerEntry.GrabItems) ItemBridge.InvalidateTick();
 			return false;
 		}
 		a.Done = done;

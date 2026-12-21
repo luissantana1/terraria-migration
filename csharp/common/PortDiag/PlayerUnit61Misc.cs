@@ -12,7 +12,6 @@ namespace Terraria.PortDiag;
 internal static unsafe partial class PlayerBridge
 {
 	private static FieldInfo _quickGrappleCooldown;
-	private static MethodInfo _grabItemsManaged;
 
 	static partial void PresentationUnit61(Player p, ref NativeNpcCommand c, ref bool handled)
 	{
@@ -72,13 +71,10 @@ internal static unsafe partial class PlayerBridge
 				break;
 			case 261130:
 			{
-				// GrabItems(i): the world-item pump runs it (ItemBridge.RunGrab); when it declines, the managed body runs.
-				if (!ItemBridge.RunGrab(p, c.Ints[1]))
-				{
-					_grabItemsManaged ??= typeof(Player).GetMethod("GrabItemsCSharp", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-					_grabItemsManaged.Invoke(p, new object[] { c.Ints[1] });
-				}
-				handled = true;
+				// GrabItems(i): the world-item pump runs it (ItemBridge.RunGrab). When it declines or fails, the service is left
+				// unhandled, so this native entry fails as a whole: PlayerBridge restores the record and the hook's managed
+				// GrabItemsCSharp runs exactly once (not from inside the pump, where a later failure would run it a second time).
+				handled = ItemBridge.RunGrab(p, c.Ints[1]);
 				break;
 			}
 			case 261120:

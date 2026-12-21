@@ -654,6 +654,15 @@ internal static unsafe class ItemBridge
 			Console.WriteLine("[ITEM] native GrabItems failed (player " + i + "): " + why + " (failures=" + _failures + ")");
 			return false;
 		}
+		catch (Exception e)
+		{
+			// Outside the inner try (the grab's reflection lookups, the argument packing): nothing was pulled yet, so there is no
+			// row to restore. Reported as a failure; the player entry then runs the managed body (PlayerUnit61Misc.cs).
+			_tick = -1;
+			_failures++;
+			Console.WriteLine("[ITEM] native GrabItems failed (player " + i + "): " + e.GetType().Name + ": " + e.Message + " (failures=" + _failures + ")");
+			return false;
+		}
 		finally { _busy = false; }
 	}
 
