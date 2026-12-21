@@ -432,7 +432,11 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                 }
                 phase = 18;
             }
-            18 => return yield_at(state, 19, call(PLAYER_CALL_UPDATE_MISC_COUNTER)),
+            18 => {
+                // UpdateMiscCounter (pristine 29549), inline: the entry 980 runs the same function.
+                super::u61_misc::update_misc_counter(&mut state.record);
+                phase = 19;
+            }
             19 => {
                 let f = state.facts;
                 let r = &mut state.record;
@@ -904,7 +908,6 @@ mod tests {
                 SVC_HOST_TICKS,
                 PLAYER_CALL_TAG_EFFECT_STACK_UPDATE,
                 PLAYER_CALL_INTENTION_GUESSER_UPDATE,
-                PLAYER_CALL_UPDATE_MISC_COUNTER,
                 PLAYER_CALL_TRY_SPAWNING_FAELINGS,
                 PLAYER_CALL_CHEST_CHANGE_EVENTS,
                 PLAYER_CALL_ADJUST_TILE_TARGET_FOR_JARS,

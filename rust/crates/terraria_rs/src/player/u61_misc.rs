@@ -45,12 +45,32 @@ pub const PURGE_SVC_LOOSE: i32 = player_unit_id(PLAYER_UNIT_MISC, 120);
 const ITEM_DD2_CRYSTAL: i32 = 3822;
 
 pub fn admits(entry: i32) -> bool {
-    matches!(entry, PLAYER_ENTRY_QUICK_GRAPPLE | PLAYER_ENTRY_WOF_TONGUE | PLAYER_ENTRY_PURGE_DD2_CRYSTALS | PLAYER_ENTRY_GRAB_ITEMS)
+    matches!(
+        entry,
+        PLAYER_ENTRY_QUICK_GRAPPLE | PLAYER_ENTRY_WOF_TONGUE | PLAYER_ENTRY_PURGE_DD2_CRYSTALS | PLAYER_ENTRY_GRAB_ITEMS | PLAYER_ENTRY_UPDATE_MISC_COUNTER | PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM
+    )
+}
+
+/// `UpdateMiscCounter()` (pristine 29549): the counter runs 0..300.
+pub fn update_misc_counter(r: &mut PlayerRecord) {
+    r.misc_counter += 1;
+    if r.misc_counter >= 300 {
+        r.misc_counter = 0;
+    }
 }
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, _rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
     match state.args.kind as i32 {
         PLAYER_ENTRY_GRAB_ITEMS => grab_items(state, host),
+        PLAYER_ENTRY_UPDATE_MISC_COUNTER => {
+            if host.is_some() {
+                return Err(PLAYER_ERR_BAD_STATE);
+            }
+            update_misc_counter(&mut state.record);
+            finish(state, done())
+        }
+        // `return true;` (pristine 5488): the item argument is not read, as in vanilla.
+        PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM => finish(state, OutWriter::done().bool(true).build()?),
         PLAYER_ENTRY_QUICK_GRAPPLE => quick_grapple(state, host, ctx),
         PLAYER_ENTRY_WOF_TONGUE => wof_tongue(state, host, ctx),
         _ => purge(state, host, ctx),
@@ -750,5 +770,27 @@ mod grab_tests {
         let mut rng = UnifiedRandom::new(1);
         let c = advance(&mut state, Some(&PlayerHostResult::default()), &ctx, &mut rng).unwrap();
         assert_eq!({ c.kind }, PLAYER_CMD_DONE);
+    }
+}
+
+#[cfg(test)]
+mod misc_tests {
+    use super::*;
+
+    /// Plan 72 10b-8 part 5 (a): `UpdateMiscCounter` counts 0..300 (the entry and the inline body step are one function), and
+    /// `CanConsumeConsumableItem` answers true whatever the item row (pristine 5488).
+    #[test]
+    fn misc_counter_wraps_at_300_and_consume_answers_true() {
+        for (before, after) in [(0, 1), (298, 299), (299, 0)] {
+            let r = PlayerRecord { misc_counter: before, ..PlayerRecord::default() };
+            let (st, state, c) = crate::player::tests::run_entry(PLAYER_ENTRY_UPDATE_MISC_COUNTER, PlayerCommand::default(), r, PlayerFacts::default(), PlayerWorldInput::default());
+            assert_eq!((st, c.kind, { state.record.misc_counter }), (0, PLAYER_CMD_DONE, after));
+        }
+        for row in [-1, 0, 57] {
+            let args = PlayerCommand { kind: PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM as u16, ints: [row, 0, 0, 0, 0, 0, 0, 0], ..PlayerCommand::default() };
+            let (st, _, c) = crate::player::tests::run_entry(PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM, args, PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default());
+            assert_eq!((st, c.kind, c.ints[0]), (0, PLAYER_CMD_DONE, 1));
+        }
+        assert!(admits(PLAYER_ENTRY_UPDATE_MISC_COUNTER) && admits(PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM));
     }
 }

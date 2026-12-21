@@ -916,6 +916,12 @@ pub const PLAYER_ENTRY_WOF_TONGUE: i32 = 977;
 pub const PLAYER_ENTRY_PURGE_DD2_CRYSTALS: i32 = 978;
 /// `GrabItems(int i)` (pristine 35248): a service into the world-item pump's native entry; see `player/u61_misc.rs`. Args: ints[0] = i.
 pub const PLAYER_ENTRY_GRAB_ITEMS: i32 = 979;
+/// `UpdateMiscCounter()` (pristine 29549): `miscCounter` runs 0..300 (plan 72 10b-8 part 5 (a)). No args, no result. The Update
+/// body runs the same step inline (u1_body_a.rs). Unit 61 (`player/u61_misc.rs`).
+pub const PLAYER_ENTRY_UPDATE_MISC_COUNTER: i32 = 980;
+/// `CanConsumeConsumableItem(Item item)` (pristine 5488): `return true;` (plan 72 10b-8 part 5 (a)). Arg: the item row (unused,
+/// as in vanilla). Result: bool in DONE's int 0. Unit 61.
+pub const PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM: i32 = 981;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
