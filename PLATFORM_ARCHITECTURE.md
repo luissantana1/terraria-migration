@@ -680,4 +680,4 @@ Rules that hold throughout:
    to replaceable systems or engine patches by hand; each migrated mod compared against tModLoader). It is a **separate
    project** that depends only on the versioned `modapi` crate. It starts **after step 14 (the mod loader) is done and WASM and
    baked mods are tested**. Until then: keep `modapi` close to tModLoader's shape (classes, hook names and order) so the
-   translation stays mechanical. Licences: each translated mod keeps its own; sharing a translation needs the authors' consent.
+   translation stays mechanical. Licences: each translated mod keeps its own; sharing a translation needs the authors' consent. Tool shape (2026-12-21): the translator is a **C# project** (Roslyn gives the full semantic model; `tools/rewriter` already uses it) that emits a **Rust source crate** depending on `modapi`, not WASM directly; `cargo` then builds that crate for `wasm32-unknown-unknown` (the default) or with the `static` feature (baked), so one reviewed source serves both backends.
