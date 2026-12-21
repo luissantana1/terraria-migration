@@ -5123,3 +5123,10 @@ against the real `HalfVector2`. (3) The client draw gap (leashed entities are no
 stay as listed in the scoping.
 
 10b-6 is closed. Next by section 5b's order: 10b-8. Stop here and report.
+
+**10b-6 smoke (coordinator, 2026-12-20):** capture-only script events `anchor X Y TILE ITEM` (a kite anchor 723 or a critter anchor
+724 with an item, as `TEKiteAnchor.DebugPlace` does) and `leashedcount` (`CensusEvents.cs`, accepted by `VanillaCaptureProbe.cs`).
+`scratch-repro/visual/n10b6-leashed.script`: a blue kite and four critters (bunny, bird, frog, firefly) anchored on the arena floor
+by the player; on the linked host (native default) `[LEASHED] the leashed entities (kites, critters) run natively`, the native
+store holds 5 entities at script ticks 150, 400 and 700, 2 frames, 0 failures. The entities are not drawn by the client (the
+client draw gap). 10b-6 closed.

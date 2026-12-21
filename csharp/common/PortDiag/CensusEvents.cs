@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -61,6 +61,24 @@ internal static class CensusEvents
 				}
 				break;
 			}
+			case "anchor":
+			{
+				// `anchor X Y TILE ITEM` (capture-only, 10b-6 smoke): a kite anchor (tile 723) or a critter anchor (724) with an item in
+				// it, as TEKiteAnchor.DebugPlace does: the tile, TileEntity.Place with the anchor's entity id, InsertItem.
+				int x = int.Parse(a[1]), y = int.Parse(a[2]), tile = int.Parse(a[3]), item = int.Parse(a[4]);
+				WorldGen.PlaceTile(x, y, tile, mute: true, forced: true);
+				Type te = tile == 723 ? typeof(Terraria.GameContent.Tile_Entities.TEKiteAnchor) : typeof(Terraria.GameContent.Tile_Entities.TECritterAnchor);
+				int id = Convert.ToInt32(te.GetField("_myEntityID", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null));
+				var place = typeof(Terraria.DataStructures.TileEntity).GetMethod("Place", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static, null, new[] { typeof(int), typeof(int), typeof(int) }, null);
+				int key = (int)place.Invoke(null, new object[] { x, y, id });
+				((Terraria.GameContent.Tile_Entities.TELeashedEntityAnchorWithItem)Terraria.DataStructures.TileEntity.ByID[key]).InsertItem(item);
+				Console.WriteLine("[CAP] anchor " + x + "," + y + " tile " + tile + " now " + Main.tile[x, y].type + " entity " + key + " item " + item);
+				break;
+			}
+			case "leashedcount":
+				// Capture-only (10b-6 smoke): the native leashed entity count, or the managed one when the native path is off.
+				Console.WriteLine("[CAP] leashed entities: " + (LeashedBridge.Live ? "native " + LeashedBridge.Count() : "managed"));
+				break;
 			case "time":
 				// `time T DAY`: the world clock (capture-only, 10b-4a smoke: crossing dusk and dawn runs StartNight and StartDay).
 				Main.time = double.Parse(a[1], ci); Main.dayTime = a[2] == "1";
