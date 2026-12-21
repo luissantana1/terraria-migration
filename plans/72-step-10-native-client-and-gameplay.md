@@ -5601,3 +5601,36 @@ questions above wait for the user.
    `UpdateBootVisualEffects`, `UpdatePetLight`, `UpdateMinionTarget`, `UpdatePortableStoolUsage`, ...), smoke test after each.
 4. Model: a Haiku subagent. Order: the (a) stops, then (c) group by group, then (b); the coordinator smoke-tests after each and
    asks before the next.
+
+## 10b-8 part 5 (a) stop 1 status (2026-12-21, Haiku agent, user answers of 2026-12-21: the (a) stops first, about 6 per stop)
+
+**Result: 1 method ported, 5 not ported (3 blocked by state the native side does not have, 1 needs a service and a presentation, 1 is too big for this stop).** The user asked for about 6; the candidates named were checked against `host/Terraria/Player.cs` first (none hooked before this stop) and against pristine, and most do not fit the rule "no C# service and the state is native".
+
+### Ported (commit 2fa5bdb0)
+* **`UpdateBootVisualEffects(Item item)`** (pristine 37054; `CancelAllBootRunVisualEffects` 37014 inline): entry **982** (`PLAYER_ENTRY_UPDATE_BOOT_VISUAL_EFFECTS`, unit 61, C# `PlayerEntry.UpdateBootVisualEffects`). Statement for statement: the switch on `item.type` (128, 54, 405/898, 4874, 1862, 5000, 3200/3990, 1579, 4055, 3993) writes `vanity_rocket_boots`, `hellfire_treads`, `sail_dash`, `cold_dash`, `desert_dash`, `fairy_boots` (all record fields already). Argument: the item row (`player_item_rows(982) = PLAYER_ITEM_ROWS`, 101; an arm added at the top of `player_item_rows`). No `Main.rand` draw, no presentation, no service. Rewriter row `PlayerItemHook("UpdateBootVisualEffects", 1, ...)` in `player-unit-boundaries`, applied to both trees, second run 0 edits.
+* **Round trips removed:** none in this stop. The caller (`ApplyEquipFunctional`'s visible-accessory prologue in unit 32, `u32_equip_func_a.rs:50`, `PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS`) still CALLs the wrapper, which now runs the native entry 982 (a round trip, to remove in part 5 (c) with the other callers). The second caller is `ItemCheck` (pristine 14335, 14485), which is native already in unit 13/14 and goes through the same CALL.
+* **Tests:** `u61_misc::misc_tests::boot_visual_effects_follow_the_switch_and_cancel_the_dashes` (every case of the switch, the cancel, an item outside the switch, admission and the row count). Player tests **777 passing**.
+* **Gate:** `cargo build --release -p terraria_rs -p trs_client` 0 errors; `tools/build-server.sh` and `tools/build-host.sh` `errors=0`; rewriter idempotent on both trees; `gen-player-record.py --check` unchanged (1,053 fields, 10,161 bytes).
+
+### Not ported, with the reason
+* **`UpdateDyes()`** (pristine 9868 body, 28 lines, plus `UpdateItemDye` about 100 lines, `GetEffectiveDye`/`GetEffectiveArmor` with the loadout sharing, and the `ArmorIDs` tables for shield, hand-on/off, back, front, shoe and others): about 250 C# lines. Too big for this stop. It needs the 20 armour and vanity rows (rows 0..=100 are packed for an entry with rows), the loadout dye arrays (not in the facts), and the `ArmorIDs` tables in Rust (not checked for coverage).
+* **`UpdatePetLight(int i)`** (pristine 17425, 30 lines): blocked. It reads `hideMisc[1]` (the player's hide-visibility bits, a saved `BitsByte`); neither the record nor `PlayerFacts` has it (`PlayerFacts.hide_visible_accessory` is the accessory bitmask, a different value). It also calls `Utils.SelectRandom(Main.rand, 27, 102, 101)` (the rng is available in `advance`) and `SoundEngine.PlaySound(UseSound, position)` (a presentation). The buff-table lookups (`Main.vanityPet`, `Main.lightPet`) exist (`native_lookups`). **Needs:** `hideMisc` as a facts bit (a host packing change) or a record field.
+* **`UpdatePortableStoolUsage()`** (pristine 29447, 17 lines): blocked. It reads `portableStoolInfo.HasAStool` and writes `portableStoolInfo.IsInUse`, and `portableStoolInfo.HeightBoost`; this object is not in the record or the facts. `ResizeHitbox` is native (`u12_tiles::resize_hitbox`); `CanFitSpace` is `Collision.IsClearSpotTest` (the native `is_clear_spot` in `u12_tiles.rs` is private to that unit and would need a `pub(super)`). **Needs:** the stool's `HasAStool`, `IsInUse` and `HeightBoost` as record fields (generator change) or as facts.
+* **`UpdateMinionTarget()`** (pristine 57817, about 30 lines): needs a service, `Main.npc[MinionAttackTargetNPC].CanBeChasedBy(this)` and the `Hitbox.Distance` (NPC facts or a service), and a dust presentation with `GameShaders.Armor.GetSecondaryShader(cPet, this)` (host). Not a "no service" method; deferred to the next stop with the NPC facts.
+* **`UpdateBootVisualEffects`'s callers** and the others of the 26 (`TryPortalJumping` needs `isLockedToATile`, a property at pristine 4004 that is not in the record: blocked as well) are left for the next stops.
+* Still managed and unchanged: `Update_ReadInput`, `RemoveAllGrapplingHooks` (projectile kills), `HealEffect` (CombatText and the net send), `UpdatePettingAnimal`, `StopVanityActions`, `RotatedRelativePoint` (sleeping and sitting offset services), `ChestChangeEvents`, `DoUnbreakableWallScan`, `UpdateNearbyInteractableProjectilesList`, `UpdateReleaseUseTile`, `UpdatePet`, `TrySpawningFaelings` (needs the shimmer-zone fact and `NPC.Spawner.SpawnFaelings`), `GetHurtTile`, `GetWingStats`, `UpdateFishingBobber`, `ItemCheck_PlayInstruments`, `SpawnMinionOnCursor`, `Update_AdjustTileTargetForDisplayJars`, `UpdateMiscCounter` (done before).
+
+### Counting against the 26
+Done in part 5 (a): `UpdateMiscCounter`, `CanConsumeConsumableItem` (commit 73987c3e), `UpdateBootVisualEffects` (2fa5bdb0): **3 of 26**.
+
+### Question for the user (new, from this stop)
+4. Three of the candidates need state the native side does not have: `hideMisc` (`UpdatePetLight`), `portableStoolInfo` (`UpdatePortableStoolUsage`) and `isLockedToATile` (`TryPortalJumping`). Add them as facts bits (host packing, no snapshot change) or as record fields (generator change)? Recommendation: record fields for the stool and the locked flag (the native code writes `IsInUse`), facts for `hideMisc` (the UI writes it).
+
+### Smoke test (coordinator): what to exercise
+* **Entry 982:** equip boots in the vanity or accessory slots (`give` then `equip`): Rocket Boots 128 (`vanity_rocket_boots` 1), 405 and 898 (2), 4874 (5 plus hellfire treads), 1862 (3), 5000 (4), 3200 or 3990 (sail dash), 1579 (cold dash), 4055 (desert dash), 3993 (fairy boots and 2). Equip one, then another, to see the dashes cancel (the `pstate` line shows the boot values; check that the old flags are cleared). The visual effect: the rocket boot flames and the fairy trail, compared with vanilla as before.
+* Expect the native counter for entry 982 to rise with the equip (the caller is `ApplyEquipFunctional`'s prologue, CALL `PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS` 'wrapper'), with 0 failures and no `native ... failed` line.
+* Items 54 (unequipping by the cancel path) and an item outside the switch (any ordinary accessory) must leave the boot values unchanged.
+
+### Commits
+* `2fa5bdb0` 10b-8 part 5 (a) stop 1: UpdateBootVisualEffects native (entry 982).
+* This status section and the HANDOFF update: see the next commit.
