@@ -248,4 +248,67 @@ mod tests {
         let mut fresh = UnifiedRandom::new(5);
         assert_eq!(rng.next_max(1000).unwrap(), fresh.next_max(1000).unwrap(), "Main.rand is the snapshot's");
     }
+
+    /// Runs `entry` through the driver from an `Update` state until it hands back to the body at phase 4242 (no unit knows it, so the
+    /// body's dispatch errors there); returns the commands the nested entry yielded, each answered with a blank host result.
+    fn drive(entry: i32, ints: [i32; 8], rec: PlayerRecord) -> (Vec<(u16, i32)>, PlayerState, UnifiedRandom) {
+        let (ps, ns, js) = tables();
+        let input = PlayerWorldInput { max_tiles_x: 8400, max_tiles_y: 2400, ..Default::default() };
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
+        let mut rng = UnifiedRandom::new(7);
+        let mut st = body_state(16, rec);
+        let mut seen = Vec::new();
+        let mut cmd = begin(&mut st, &ctx, &mut rng, entry, ints, 4242, call(1));
+        for _ in 0..40 {
+            match cmd {
+                Ok(c) => {
+                    seen.push((c.kind, c.ints[0]));
+                    cmd = dispatch(&mut st, Some(&PlayerHostResult::default()), &ctx, &mut rng);
+                }
+                Err(_) => break,
+            }
+        }
+        (seen, st, rng)
+    }
+
+    /// Group 2 (movement): the entry's own commands come out of the Update stream and the CALL that used to carry it is not among them;
+    /// the driver returns to the body.
+    #[test]
+    fn movement_entries_run_inside_the_update_stream_without_their_call() {
+        let rec = PlayerRecord { who_am_i: 0, grav_dir: 1.0, grappling: [-1; 20], width: 20, height: 42, ..PlayerRecord::default() };
+        for (entry, old_call) in [
+            (PLAYER_ENTRY_HORIZONTAL_MOVEMENT, PLAYER_CALL_HORIZONTAL_MOVEMENT),
+            (PLAYER_ENTRY_JUMP_MOVEMENT, PLAYER_CALL_JUMP_MOVEMENT),
+            (PLAYER_ENTRY_DASH_MOVEMENT, PLAYER_CALL_DASH_MOVEMENT),
+            (PLAYER_ENTRY_GRAPPLE_MOVEMENT, PLAYER_CALL_GRAPPLE_MOVEMENT),
+            (PLAYER_ENTRY_STICKY_MOVEMENT, PLAYER_CALL_STICKY_MOVEMENT),
+        ] {
+            let (seen, st, _) = drive(entry, [0; 8], rec);
+            assert!(!seen.contains(&(PLAYER_CMD_CALL, old_call)), "entry {entry}: {seen:?}");
+            assert_eq!(({ st.phase }, nonce_of(&st), live_frames()), (4242, 0, 0), "entry {entry} handed back to the body");
+        }
+    }
+
+    /// A nested failure in a group that draws `Main.rand` restores the stream: UpdateBuffs-like draws are made by the nested entry
+    /// before it fails; the snapshot's stream comes back and the old CALL is yielded.
+    #[test]
+    fn a_nested_failure_after_draws_restores_the_random_stream() {
+        let (ps, ns, js) = tables();
+        let input = PlayerWorldInput::default();
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
+        let mut rng = UnifiedRandom::new(11);
+        let mut st = body_state(16, PlayerRecord { who_am_i: 0, grav_dir: 1.0, ..PlayerRecord::default() });
+        let first = begin(&mut st, &ctx, &mut rng, PLAYER_ENTRY_PLAYER_FRAME, [0; 8], 55, call(PLAYER_CALL_PLAYER_FRAME)).expect("begin");
+        assert_eq!({ first.kind }, PLAYER_CMD_SERVICE, "PlayerFrame asks for the visible accessories first");
+        for _ in 0..5 {
+            let _ = rng.next_max(1000); // draws the nested entry made
+        }
+        st.phase = 777; // the entry cannot continue
+        st.waiting = PLAYER_CMD_CALL;
+        let c = dispatch(&mut st, Some(&PlayerHostResult::default()), &ctx, &mut rng);
+        let c = c.expect("the old CALL");
+        assert_eq!(({ c.kind }, { c.ints }[0], { st.phase }), (PLAYER_CMD_CALL, PLAYER_CALL_PLAYER_FRAME, 55));
+        let mut fresh = UnifiedRandom::new(11);
+        assert_eq!(rng.next_max(1000).unwrap(), fresh.next_max(1000).unwrap());
+    }
 }

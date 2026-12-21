@@ -313,6 +313,10 @@ fn ram_rect(state: &PlayerState) -> [i32; 4] {
 }
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    // A state inside a nested entry (plan 72 10b-8, `nested.rs`) is not this unit's.
+    if let Some(r) = super::nested::intercept(state, host, ctx, rng) {
+        return r;
+    }
     if let Some(h) = host {
         if h.status != 0 {
             return Err(PLAYER_ERR_BAD_HOST);
@@ -748,9 +752,9 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
             // 27826: control timers, then the movement CALLs.
             P_TIMERS => {
                 control_timers(&mut state.record);
-                return yield_at(state, P_STICKY, call(PLAYER_CALL_GRAPPLE_MOVEMENT));
+                return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_GRAPPLE_MOVEMENT, [0; 8], P_STICKY, call(PLAYER_CALL_GRAPPLE_MOVEMENT));
             }
-            P_STICKY => return yield_at(state, P_DROWNING, call(PLAYER_CALL_STICKY_MOVEMENT)),
+            P_STICKY => return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_STICKY_MOVEMENT, [0; 8], P_DROWNING, call(PLAYER_CALL_STICKY_MOVEMENT)),
             P_DROWNING => return yield_at(state, P_TAIL, call(PLAYER_CALL_CHECK_DROWNING)),
             P_TAIL => {
                 let r = &mut state.record;

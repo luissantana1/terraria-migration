@@ -215,7 +215,8 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 r.rocket_frame = 0;
                 r.can_rocket = 0;
                 r.rocket_release = 0;
-                return yield_at(state, P_PULLEY_HOLDS, call(PLAYER_CALL_DASH_MOVEMENT));
+                // Plan 72 10b-8 nested driver, group 2: the movement entries run inside the Update pump (were CALLs 1, 6, 10).
+                return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_DASH_MOVEMENT, [0; 8], P_PULLEY_HOLDS, call(PLAYER_CALL_DASH_MOVEMENT));
             }
             P_PULLEY_HOLDS => return yield_at(state, P_HAND_AFTER, call(PLAYER_CALL_UPDATE_CONTROL_HOLDS)),
 
@@ -285,7 +286,7 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 }
                 state.phase = P_HORIZONTAL;
             }
-            P_HORIZONTAL => return yield_at(state, P_GRAVITY, call(PLAYER_CALL_HORIZONTAL_MOVEMENT)),
+            P_HORIZONTAL => return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_HORIZONTAL_MOVEMENT, [0; 8], P_GRAVITY, call(PLAYER_CALL_HORIZONTAL_MOVEMENT)),
             P_GRAVITY => {
                 let flag18 = !f.mount_active();
                 let r = &mut state.record;
@@ -313,7 +314,7 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
             }
             P_JUMP => {
                 state.record.sand_storm = 0;
-                return yield_at(state, P_AFTER_JUMP, call(PLAYER_CALL_JUMP_MOVEMENT));
+                return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_JUMP_MOVEMENT, [0; 8], P_AFTER_JUMP, call(PLAYER_CALL_JUMP_MOVEMENT));
             }
             P_AFTER_JUMP => {
                 let r = &mut state.record;
@@ -328,7 +329,7 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 }
                 state.phase = P_DASH;
             }
-            P_DASH => return yield_at(state, P_WALL, call(PLAYER_CALL_DASH_MOVEMENT)),
+            P_DASH => return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_DASH_MOVEMENT, [0; 8], P_WALL, call(PLAYER_CALL_DASH_MOVEMENT)),
             P_WALL => {
                 let id = if f.mount_active() && f.mount_type == 55 { PLAYER_CALL_WALL_CLIMB_MOVEMENT } else { PLAYER_CALL_WALLSLIDE_MOVEMENT };
                 return yield_at(state, P_CARPET, call(id));
