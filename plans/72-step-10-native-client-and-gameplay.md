@@ -5456,3 +5456,10 @@ Fix 2 is about 900 lines (Rust about 600 before the C# and tests). Do you want i
 
 * Fix 1: `47244679` (csharp/common/PortDiag: ItemBridge.cs, PlayerItems.cs, PlayerUnit61Misc.cs).
 * Fix 2: none.
+
+**GrabItems fix 1 smoke (coordinator, 2026-12-21):** `n10b8-grab.script` on the fixed native path: 0 failures, the rows equal the
+managed run. Failure path: the original bug (instance lookup of the static grab speeds) put back in the working copy only, built,
+run, then restored and rebuilt (both trees, 0 errors, the file equal to HEAD): `[PLAYER] native entry 979 failed ... running
+managed` once, and the pickups and rows equal the managed run, so a failing native grab now leaves vanilla's behaviour. Nit: the
+`[ITEM] native GrabItems failed` line prints on every failing call (1,335 lines in that run); it should print once like the
+player line. Fix 2 waits for the user (one pass, or split A/B as the agent asked).
