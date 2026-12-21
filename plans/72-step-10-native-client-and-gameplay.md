@@ -5130,3 +5130,20 @@ stay as listed in the scoping.
 by the player; on the linked host (native default) `[LEASHED] the leashed entities (kites, critters) run natively`, the native
 store holds 5 entities at script ticks 150, 400 and 700, 2 frames, 0 failures. The entities are not drawn by the client (the
 client draw gap). 10b-6 closed.
+
+## 10b-8 scoping (2026-12-21, check before code)
+
+Checked each 10b-8 method in `host/Terraria/Player.cs` (hooked to `PlayerBridge` or still a managed body) against the Rust
+player module. **Already ported in Rust** (the C# method only hands the call back to a native entry): `UpdateBuffs` (units 25-27,
+so 8a1-8a3 need nothing), `JumpMovement`, `HorizontalMovement` (8e), `DashMovement`, `StickyMovement`, `GrappleMovement`,
+`UpdateLifeRegen`, `UpdateEquips`, `UpdateDead`, `Ghost` (8g), `ItemCheck_ManageRightClickFeatures`, `FindPulley`,
+`BordersMovement`, `CheckCrackedBrickBreak`, `TryBouncingBlocks`, `TorchGodsFlavor`; the torch luck logic is native (`torch.rs`,
+CALLs 694-701 are only tile scans and sends). What is left for these is removing the native→C#→native round trip (the CALLs
+counted in the 10b-1 census), not porting.
+
+**Still managed (pristine lines):** `WingFrame` 1,105; `PlayerFrame` 894; `WingAirVisuals` 264; `QuickGrapple` 187;
+`UpdateArmorLights` 175; `Yoraiz0rEye` 133; `DoubleJumpVisuals` 130 (branch choice native); `RocketBootVisuals` 130;
+`Update_NPCCollision` 117; `TorchAttack` 98 (helpers only); `QuickBuff` 81; `PurgeDD2EnergyCrystals` 79; `GrabItems` 72;
+`WOFTongue` 65; `TryRecalculatingTorchLuck` 65 (helper); `QuickMount` 56; small ones (hair dye dust, particles, shadows, dead
+cells, visible accessories, `RelightTorches`) 142. Total about 3,790 C# (about 10,600 Rust), against plan's ~9,970. The ~40
+small CALLs of 8h2 and `SelectedItemState` not yet re-checked. Waits for the user.
