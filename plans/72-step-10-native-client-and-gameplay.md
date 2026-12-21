@@ -5351,3 +5351,11 @@ and `tools/build-host.sh` 0 errors; `player-unit-boundaries` applied to both tre
   (`place` event), stand still on the surface layer for a few seconds (the owner's torch luck pass) - expect the row scan to take the native path (no CALL 695 in the census, entry counters unchanged); the torch god event needs
   `torch_fun` state and is hard to stage (skip it, the scans are checked by the unit tests); crystals: put an Eternia Crystal (type 3822) in the inventory and open the piggy bank, trigger a DD2 start (the purge runs when
   the event starts) - optional; **WOFTongue can be skipped**: it only runs with a Wall of Flesh alive and the player in the underworld (the unit tests cover the branches).
+
+**10b-8 part 4 smoke (coordinator, 2026-12-21):** `pstate` now also prints the player's projectiles (`type@ai0`), `grapCount` and
+`torchLuck`. `scratch-repro/visual/n10b8-part4.script` (a grappling hook given, E twice, torches placed by the player). Native
+default: 0 native failures, 0 throws, 0 exceptions, 2 frames; E spawns hook 13, which latches (ai0 2, `grapCount` 1); the second E
+throws no second hook. The `NATIVE_SIM=0` run gives the same rows. Torches: not exercised. The arena is above
+`Main.worldSurface`, where `TryRecalculatingTorchLuck` skips the scan (pristine 17858), and only one of five torches placed. The
+unit tests cover the scans; an underground torch scene goes to the 10b gate. WoF tongue and the DD2 purge not staged (unit tests
+only). Open for the user: `GrabItems` (agent's options a/b/c above; recommendation c, move it to the world-item step).

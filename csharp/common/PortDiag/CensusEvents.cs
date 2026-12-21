@@ -82,6 +82,9 @@ internal static class CensusEvents
 				for (int i = 0; i < p.buffType.Length; i++) if (p.buffType[i] > 0) sb.Append(" " + p.buffType[i] + ":" + p.buffTime[i]);
 				sb.Append(" mount " + p.mount.Type + " inv");
 				for (int i = 0; i < 10; i++) sb.Append(" " + p.inventory[i].type + "x" + p.inventory[i].stack);
+				sb.Append(" proj");
+				for (int i = 0; i < Main.maxProjectiles; i++) if (Main.projectile[i].active && Main.projectile[i].owner == p.whoAmI) sb.Append(" " + Main.projectile[i].type + "@" + (int)Main.projectile[i].ai[0]);
+				sb.Append(" grapCount " + p.grapCount + " torchLuck " + p.torchLuck.ToString("0.###"));
 				Console.WriteLine(sb.ToString());
 				break;
 			}
