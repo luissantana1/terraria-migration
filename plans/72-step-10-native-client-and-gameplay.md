@@ -5634,3 +5634,7 @@ Done in part 5 (a): `UpdateMiscCounter`, `CanConsumeConsumableItem` (commit 7398
 ### Commits
 * `2fa5bdb0` 10b-8 part 5 (a) stop 1: UpdateBootVisualEffects native (entry 982).
 * This status section and the HANDOFF update: see the next commit.
+
+**Stop 1 smoke (coordinator, 2026-12-21):** `n10b8-player.script` (rocket boots 128 equipped, run, jump, fly), native and
+`NATIVE_SIM=0`: 0 failures, 0 exceptions, the client body frame Y and the position equal on every tick from 100. Question 4
+(facts or record fields for `hideMisc`, `portableStoolInfo`, `isLockedToATile`) waits for the user.
