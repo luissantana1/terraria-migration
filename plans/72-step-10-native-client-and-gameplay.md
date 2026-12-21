@@ -5256,3 +5256,10 @@ presentations in `state.locals`, phase 990) for methods that compute first and p
 * Deferred-presentation caveat (same as the existing CALL presentations): the dust and light presentations play after the tick when the sim defers effects, and read the player as it is then; the dust
   blocks read position, velocity, direction and colours only, which the frame methods do not change.
 * No gameplay difference is intended anywhere in parts 1-3. Not verified by any run.
+
+**10b-8 parts 1-3 smoke (coordinator, 2026-12-21):** `scratch-repro/visual/n10b8-player.script` (angel wings, rocket boots and a
+cloud in a bottle equipped; run, jump, double jump, wing flight, land, run back) on the linked host, native default: player layout
+ok (record 10,161 bytes, 1,053 fields), record self-check round trip and per-field mapping same, 0 native entry failures, 0
+pristine throws, 0 exceptions, 2 frames; the player flew (y 3078 to 2555) and the flight frame shows the wings and the body and leg
+frames drawn. The log has no per-entry counters, so the frame-by-frame compare against vanilla is left to the 10b gate. Parts 4-6
+wait for the user (with the part 4 question: QuickBuff and QuickMount with their helpers, about 300 more C# lines, or left managed).
