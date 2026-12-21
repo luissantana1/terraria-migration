@@ -5748,3 +5748,26 @@ do not fire), so waking is not checked. Reruns of `n10b8-player`, `n10b8-pets`, 
 **User answers (2026-12-21, after part 6):** the eye helper stays managed until the Rust client draws eyes from its own state;
 the whip tag effects move with the NPC hit code in 10b-10 (it reads their per-NPC timers). Next in 10b-8: the nested sub-entry
 driver and the round-trip groups, first group the player animation and wing frames (CALLs 89, 108), a smoke test after each.
+
+## 10b-8 nested driver, group 1 status (2026-12-21, Sonnet agent; the user's choice: the driver and the animation and wing frames only)
+
+Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test --release -p terraria_rs --lib player` 790 and `--lib item` 406 passing; `tools/build-server.sh` and `tools/build-host.sh` `errors=0`;
+`player-unit-boundaries` idempotent on both trees (no rewriter or C# change: the driver is Rust only); `gen-player-record.py --check` clean. No run.
+* **The driver (`rust/crates/terraria_rs/src/player/nested.rs`).** A body unit starts a hooked entry with `nested::begin(state, ctx, rng, entry, ints, resume_phase, fallback_call)` instead of yielding the CALL. `begin` saves a frame
+  in a thread-local table (the body's `args`, `scratch`, `scratch_f`, `extra`, `locals`, `locals_f`, the resume phase, the old CALL, and a snapshot of the record and `Main.rand`), marks the state nested (`state.entry` high 16 bits = the frame's
+  nonce; the C# side never reads `entry`), clears the working arrays, loads the entry's args and runs its first step through the same units (`dispatch_entry`). From then on `dispatch` (and the three body units' own entry points) hand each
+  step to the nested entry (`nested::intercept`); its CALLs, services and presentations go to the host in order as the pump's commands (the deferral loop of `advance` applies to them as before). The nested entry's DONE restores the body's working
+  state, sets the phase to the resume phase and runs the body at once with a blank host answer, which is what the answer of the old void CALL was. A native error of the nested entry restores the record and `Main.rand` from the snapshot
+  and the body's working state, and yields the old CALL at the resume phase: the host then runs the wrapper (the old path: the entry again natively, or the managed body), so the result equals the old path's. Frames are keyed by nonce, not by player,
+  so a pump the host starts for the same player while this one is yielded (a service that reaches a hooked wrapper) is never taken over. One level deep; the driver serves the `Update` entry (a unit run alone, as in the unit tests, keeps
+  the old CALL). The table keeps at most 64 frames (a pump that aborts while nested leaves its frame behind).
+* **CALLs removed (3 sites):** CALL 89 `PlayerFrame` in `u1_body_a` (remote and idle path, resume phase 7) and in `u5_body_e` (`FRAME`, resume `BEHEAD`), CALL 108 `WingFrame` in `u3_body_c` (`P_WING_FRAME`, resume `P_ROCKETS`, arg `flag19`).
+  Entries 928 and 929 now run inside the Update pump; the nested entries' own services and presentations (`258100-258107`, `258000-258020`) appear in the Update's command stream.
+* **Differences from the old path, stated plainly:** (1) the C# per-entry counters and route switch for 928 and 929 are no longer touched on the success path (only the fallback CALL reaches them), so their counters fall to 0 and a C#-side
+  disabling of the entry would not stop the nested run (a native error then falls back through the wrapper every tick); (2) a host-side refusal of a nested command (an unsupported service id, `StatusUnsupported`) fails the whole Update entry
+  (the managed Update body runs) instead of only the nested entry; both are not expected, and the entries ran clean in the smokes; (3) the nested entry's `Main.rand` draws (none in 928 and 929) would be part of the Update's stream.
+* **Tests (`nested::tests`, plus the sequence tests):** a nested entry yields its commands (a presentation, the dust presentation) and then the body goes on at the resume phase with its working arrays and record intact; a nested failure
+  restores the record and `Main.rand` from the snapshot and yields the old CALL at the resume phase with the frame gone; the body sequences in `u1_body_a` (out-of-range remote player) and `u5_body_e` (remote dry idle) no longer contain CALL 89 and show
+  the nested services instead. The `u3_body_c` unit tests, which drive the unit alone, still see CALL 108 (the guard).
+* **Smoke checks:** `n10b8-player.script` and the capture scenes native against `NATIVE_SIM=0`: body frame Y and leg frame, wing frames on every tick equal; no `native entry 928/929 failed` lines (a failure now shows as the entry's failure line from the
+  wrapper); the entry counters for 928 and 929 stay 0 (the driver runs them), and the Update counter holds the steps. Wing frames 4/12/22 and the set dust (head 5 body 5 legs 5) as in part 1 and 2.

@@ -192,6 +192,10 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
 
 /// Segment A's phase machine (without the admission gate of [`advance`]).
 fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    // A state inside a nested entry (plan 72 10b-8, `nested.rs`) is not this unit's.
+    if let Some(r) = super::nested::intercept(state, host, ctx, rng) {
+        return r;
+    }
     if state.phase == 0 {
         if host.is_some() {
             return Err(PLAYER_ERR_BAD_STATE);
@@ -367,7 +371,8 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                 }
                 phase = 7;
             }
-            6 => return yield_at(state, 7, call(PLAYER_CALL_PLAYER_FRAME)),
+            // Plan 72 10b-8 nested driver, group 1: `PlayerFrame()` runs as the nested entry 929 (was CALL 89 through the wrapper).
+            6 => return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_PLAYER_FRAME, [0; 8], 7, call(PLAYER_CALL_PLAYER_FRAME)),
             // ---------------------------------------------------------------------------------------------- 24736-24762
             7 => {
                 let r = &mut state.record;
@@ -1024,7 +1029,12 @@ mod tests {
         let (seen, state, status) = drive(r, PlayerFacts::default(), remote_input());
         assert_eq!(status, 0);
         let ids: Vec<i32> = seen.iter().map(|s| s.1).collect();
-        assert_eq!(ids, vec![SVC_HOST_TICKS, PLAYER_CALL_UPDATE_BUFFS, PLAYER_CALL_PLAYER_FRAME, 0]);
+        // `PlayerFrame` runs as the nested entry 929: its services and the set-dust presentation take the place of CALL 89 (plan 72 10b-8).
+        use super::super::u58_player_frame as pf;
+        assert_eq!(
+            ids,
+            vec![SVC_HOST_TICKS, PLAYER_CALL_UPDATE_BUFFS, pf::PF_SVC_VISIBLE_ACCESSORIES, pf::PF_SVC_SET_MATCH, pf::PF_SVC_SET_MATCH, pf::PF_SVC_SET_MATCH, pf::PF_SVC_ARMOR_EFFECTS, pf::PF_SVC_SOUND_DUST, pf::PF_PRESENT_SET_DUST, pf::PF_SVC_FOOTBALL, 0]
+        );
         assert_eq!(seen.last().unwrap().0, PLAYER_CMD_DONE);
         assert_eq!(({ state.record.out_of_range }, { state.waiting }), (1, PLAYER_CMD_DONE));
     }

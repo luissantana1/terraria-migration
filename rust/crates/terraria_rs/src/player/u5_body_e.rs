@@ -288,6 +288,10 @@ fn minecart_block(state: &mut PlayerState, flag32: bool, my: i32) -> Result<(), 
 }
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    // A state inside a nested entry (plan 72 10b-8, `nested.rs`) is not this unit's.
+    if let Some(r) = super::nested::intercept(state, host, ctx, rng) {
+        return r;
+    }
     let _ = rng;
     if let Some(h) = host {
         if { h.status } != 0 {
@@ -918,7 +922,7 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 }
             }
             ITEM_CHECK => return yield_at(state, FRAME, call1(PLAYER_CALL_ITEM_CHECK_WRAPPED, i)),
-            FRAME => return yield_at(state, BEHEAD, call(PLAYER_CALL_PLAYER_FRAME)),
+            FRAME => return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_PLAYER_FRAME, [0; 8], BEHEAD, call(PLAYER_CALL_PLAYER_FRAME)),
             BEHEAD => {
                 if let Some(c) = super::u59_visuals::inline_presentation(PLAYER_ENTRY_DEAD_CELLS_BEHEADED, &state.record, &state.facts, input) {
                     return yield_at(state, DRILL, c);
@@ -1073,7 +1077,15 @@ mod tests {
                 call(PLAYER_CALL_PRESSURE_PLATE_UPDATE),
                 call(PLAYER_CALL_BORDERS_MOVEMENT),
                 call(PLAYER_CALL_ITEM_CHECK_WRAPPED),
-                call(PLAYER_CALL_PLAYER_FRAME),
+                // `PlayerFrame` as the nested entry 929: its services and the set-dust presentation (was CALL 89).
+                svc(super::u58_player_frame::PF_SVC_VISIBLE_ACCESSORIES),
+                svc(super::u58_player_frame::PF_SVC_SET_MATCH),
+                svc(super::u58_player_frame::PF_SVC_SET_MATCH),
+                svc(super::u58_player_frame::PF_SVC_SET_MATCH),
+                svc(super::u58_player_frame::PF_SVC_ARMOR_EFFECTS),
+                svc(super::u58_player_frame::PF_SVC_SOUND_DUST),
+                (PLAYER_CMD_PRESENTATION, super::u58_player_frame::PF_PRESENT_SET_DUST),
+                svc(super::u58_player_frame::PF_SVC_FOOTBALL),
                 call(PLAYER_CALL_UPDATE_RELEASE_USE_TILE),
                 (PLAYER_CMD_PRESENTATION, super::super::u59_visuals::PV_ADVANCED_SHADOWS),
                 (PLAYER_CMD_DONE, 0),

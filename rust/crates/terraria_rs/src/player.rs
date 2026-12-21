@@ -3049,6 +3049,7 @@ pub(crate) mod u60_quick;
 mod u61_misc;
 mod u61_pets;
 mod u62_helpers;
+pub(crate) mod nested;
 pub mod u56_slot;
 pub mod shop_coins;
 pub mod shop_buy;
@@ -3156,7 +3157,15 @@ pub extern "C" fn trs_player_native_failed(entry: i32, who: i32) -> i32 {
     0
 }
 
+/// One step of the running entry. A nested state (plan 72 10b-8, `player/nested.rs`) belongs to the nested entry until it is done.
 fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    if let Some(r) = nested::intercept(state, host, ctx, rng) {
+        return r;
+    }
+    dispatch_entry(state, host, ctx, rng)
+}
+
+fn dispatch_entry(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
     let entry = state.args.kind as i32;
     if entry == PLAYER_ENTRY_SELFTEST {
         return selftest_advance(state, host, rng);

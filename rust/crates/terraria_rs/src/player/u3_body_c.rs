@@ -155,6 +155,10 @@ fn solid(px: f32, py: f32, w: i32, h: i32, input: &PlayerWorldInput) -> Result<b
 }
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
+    // A state inside a nested entry (plan 72 10b-8, `nested.rs`) is not this unit's.
+    if let Some(r) = super::nested::intercept(state, host, ctx, rng) {
+        return r;
+    }
     let _ = rng; // no draws in segment C
     if let Some(h) = host {
         if h.status != 0 {
@@ -407,7 +411,9 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
             P_WING_MOVEMENT => return yield_at(state, P_WING_FRAME, call(PLAYER_CALL_WING_MOVEMENT)),
             P_WING_FRAME => {
                 let flag19 = state.scratch[S_FLAG19] != 0;
-                return yield_at(state, P_ROCKETS, call_b(PLAYER_CALL_WING_FRAME, flag19));
+                let mut ints = [0i32; 8];
+                ints[0] = flag19 as i32;
+                return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_WING_FRAME, ints, P_ROCKETS, call_b(PLAYER_CALL_WING_FRAME, flag19));
             }
             P_ROCKETS => {
                 let flag19 = state.scratch[S_FLAG19] != 0;
