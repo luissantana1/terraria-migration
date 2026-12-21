@@ -914,6 +914,8 @@ pub const PLAYER_ENTRY_QUICK_MOUNT: i32 = 961;
 pub const PLAYER_ENTRY_QUICK_GRAPPLE: i32 = 976;
 pub const PLAYER_ENTRY_WOF_TONGUE: i32 = 977;
 pub const PLAYER_ENTRY_PURGE_DD2_CRYSTALS: i32 = 978;
+/// `GrabItems(int i)` (pristine 35248): a service into the world-item pump's native entry; see `player/u61_misc.rs`. Args: ints[0] = i.
+pub const PLAYER_ENTRY_GRAB_ITEMS: i32 = 979;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;

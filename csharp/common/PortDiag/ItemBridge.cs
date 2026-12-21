@@ -82,12 +82,13 @@ internal static unsafe class ItemBridge
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_start(NativeNpcCommand* args, NativeItemWorldInput* input, NativeNpcRng* rng, NativeItemWorld* items, int count, byte* state, NativeNpcCommand* command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_find_owner_start(NativeNpcCommand* args, NativeItemWorldInput* input, NativeNpcRng* rng, NativeItemWorld* items, int count, byte* state, NativeNpcCommand* command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_resume(byte* state, NativeItemHostResult* host, NativeItemWorldInput* input, NativeItemWorld* items, int count, byte* stateOut, NativeNpcCommand* command);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_grab_start(NativeNpcCommand* args, NativeItemWorld* items, int count, byte* state, NativeNpcCommand* command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_route(int entry);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_find_owner_route(int entry);
 
 	internal const int TableRows = 400, NpcRows = 200, PlayerRows = 255;
 	internal const int StateBytes = 808, StateRngOffset = 84, StateItemOffset = 312, StateSlotLockOffset = 16, StateDirtyOffset = 672, ItemRowSetBytes = 56;
-	internal const int EntryUpdateItem = 784, EntryFindOwner = 800; // item_entry(49, 0), item_entry(50, 0)
+	internal const int EntryUpdateItem = 784, EntryFindOwner = 800, EntryGrabItems = 801; // item_entry(49, 0), item_entry(50, 0), item_entry(50, 1) (plan 72 10b-8: GrabItems)
 	internal const uint ViewVersion = 1, PlayerViewVersion = 2;
 	private const int PendingWords = (TableRows + 31) / 32;
 	private const int MaxSteps = 256;
@@ -586,6 +587,80 @@ internal static unsafe class ItemBridge
 		int slot = self.whoAmI;
 		if (slot < 0 || slot >= TableRows || !ReferenceEquals(Main.item[slot], self)) return false;
 		return RunEntry(EntryFindOwner, slot, force ? 1 : 0);
+	}
+
+	/// Plan 72 10b-8: `Player.GrabItems(i)` through the world-item pump (entry 801, rust `item/world_grab.rs`). The player's
+	/// data are read live here (the call sits at its place in `Player.Update`, so the order is the managed one). True when the
+	/// pump ran it to DONE; false leaves the managed body to run (the rows pulled before a failure go back to their copies).
+	private static System.Reflection.FieldInfo _grabSpeed, _grabSpeedMax;
+
+	internal static bool RunGrab(Player p, int i)
+	{
+		if (!(_checking || Ready()) || _busy) { ItemCensus.Declined(); return false; }
+		_busy = true;
+		try
+		{
+			_journal.Clear();
+			TickPack();
+			int flags = 0;
+			if (p.goldRing) flags |= 1;
+			if (p.manaMagnet) flags |= 2;
+			if (p.lifeMagnet) flags |= 4;
+			if (p.treasureMagnet) flags |= 8;
+			if (p.difficulty == 3 && CreativePowerManager.Instance.GetPower<CreativePowers.FarPlacementRangePower>().IsEnabledForPlayer(p.whoAmI)) flags |= 16;
+			if (i == Main.myPlayer) flags |= 32;
+			if (p.inventory[p.selectedItem].type != 0 || p.itemAnimation <= 0) flags |= 64;
+			if (p.HeldItem.magic) flags |= 128;
+			if (p.statMana != p.statManaMax2) flags |= 256;
+			if (p.preventAllItemPickups) flags |= 512;
+			*_args = default;
+			_args->Kind = (ushort)EntryGrabItems;
+			_args->Ints[0] = i; _args->Ints[1] = p.width; _args->Ints[2] = p.height; _args->Ints[3] = flags;
+			_args->Floats[0] = p.position.X; _args->Floats[1] = p.position.Y; _args->Floats[2] = p.velocity.X;
+			_grabSpeed ??= typeof(Player).GetField("itemGrabSpeed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+			_grabSpeedMax ??= typeof(Player).GetField("itemGrabSpeedMax", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+			_args->Floats[3] = (float)_grabSpeed.GetValue(p); _args->Floats[4] = (float)_grabSpeedMax.GetValue(p);
+			*_command = default;
+			string why = null;
+			int status;
+			try
+			{
+				status = trs_item_grab_start(_args, _table, TableRows, _state, _command);
+				int steps = 0;
+				while (status == 0)
+				{
+					if (_command->Kind == NpcCommandKind.Done)
+					{
+						FlushDirtyRows(_state);
+						_journal.Clear();
+						return true;
+					}
+					if (++steps > 2000) { why = "too many steps"; break; }
+					*_host = default;
+					if (!ItemCalls.Execute(0, _command, _host, _state, out why)) break;
+					status = trs_item_update_resume(_state, _host, _input, _table, TableRows, _state, _command);
+				}
+				why ??= "status " + status + " at command " + _command->Kind;
+			}
+			catch (Exception e) { why = e.GetType().Name + ": " + e.Message; }
+			for (int k = _journal.Count - 1; k >= 0; k--)
+			{
+				NativeItemWorld row = _journal[k].Value;
+				ApplyRow(_journal[k].Key, &row);
+			}
+			_journal.Clear();
+			_tick = -1;
+			_failures++;
+			Console.WriteLine("[ITEM] native GrabItems failed (player " + i + "): " + why + " (failures=" + _failures + ")");
+			return false;
+		}
+		finally { _busy = false; }
+	}
+
+	/// After a managed service changed row `r` of Main.item: the table row follows.
+	internal static void RepackRow(int r)
+	{
+		if (r >= 0 && r < TableRows) PackRow(Main.item[r], ref *(_table + r));
 	}
 
 	private static bool RunEntryBody(int entry, int slot, int arg)

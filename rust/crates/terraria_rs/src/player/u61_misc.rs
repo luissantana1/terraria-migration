@@ -36,19 +36,37 @@ pub const WOF_SVC_DAMAGE: i32 = player_unit_id(PLAYER_UNIT_MISC, 111);
 pub const WOF_SVC_HURT: i32 = player_unit_id(PLAYER_UNIT_MISC, 112);
 pub const WOF_SVC_KILL: i32 = player_unit_id(PLAYER_UNIT_MISC, 113);
 pub const WOF_PRESENT_SOUND: i32 = player_unit_id(PLAYER_UNIT_MISC, 20);
+/// `GrabItems(i)`: i1 = the player index. The host runs the world-item pump's native `GrabItems` (entry 801, `item/world_grab.rs`)
+/// at this point of `Player.Update` (the player's update calls the hooked method where pristine does, so the order is unchanged)
+/// and falls back to the managed body when the pump declines.
+pub const GRAB_SVC_RUN: i32 = player_unit_id(PLAYER_UNIT_MISC, 130);
 pub const PURGE_SVC_LOOSE: i32 = player_unit_id(PLAYER_UNIT_MISC, 120);
 
 const ITEM_DD2_CRYSTAL: i32 = 3822;
 
 pub fn admits(entry: i32) -> bool {
-    matches!(entry, PLAYER_ENTRY_QUICK_GRAPPLE | PLAYER_ENTRY_WOF_TONGUE | PLAYER_ENTRY_PURGE_DD2_CRYSTALS)
+    matches!(entry, PLAYER_ENTRY_QUICK_GRAPPLE | PLAYER_ENTRY_WOF_TONGUE | PLAYER_ENTRY_PURGE_DD2_CRYSTALS | PLAYER_ENTRY_GRAB_ITEMS)
 }
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, _rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
     match state.args.kind as i32 {
+        PLAYER_ENTRY_GRAB_ITEMS => grab_items(state, host),
         PLAYER_ENTRY_QUICK_GRAPPLE => quick_grapple(state, host, ctx),
         PLAYER_ENTRY_WOF_TONGUE => wof_tongue(state, host, ctx),
         _ => purge(state, host, ctx),
+    }
+}
+
+/// Entry 979: one service. Args: ints[0] = i.
+fn grab_items(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => {
+            let mut c = service(GRAB_SVC_RUN);
+            c.ints[1] = state.args.ints[0];
+            yield_at(state, 1, c)
+        }
+        (1, Some(_)) => finish(state, done()),
+        _ => Err(PLAYER_ERR_BAD_STATE),
     }
 }
 
@@ -711,5 +729,26 @@ mod tests {
         assert_eq!(container_row(key, 0).map(|(r, _)| r.type_), Some(0));
         assert_eq!(container_row(key, 1).map(|(r, _)| r.type_), Some(2));
         crate::chest_store::test_clear_bank(250, 0);
+    }
+}
+
+#[cfg(test)]
+mod grab_tests {
+    use super::*;
+
+    #[test]
+    fn grab_items_is_one_service_into_the_world_item_pump() {
+        let rows = vec![PlayerItemRow::default(); 0];
+        let _ = rows;
+        let args = PlayerCommand { kind: PLAYER_ENTRY_GRAB_ITEMS as u16, ints: [3, 0, 0, 0, 0, 0, 0, 0], ..PlayerCommand::default() };
+        let (st, mut state, c) = crate::player::tests::run_entry(PLAYER_ENTRY_GRAB_ITEMS, args, PlayerRecord::default(), PlayerFacts::default(), PlayerWorldInput::default());
+        assert_eq!((st, c.kind, c.ints[0], c.ints[1]), (0, PLAYER_CMD_SERVICE, GRAB_SVC_RUN, 3));
+        assert_eq!(player_item_rows(PLAYER_ENTRY_GRAB_ITEMS), 0);
+        let (ps, ns, js) = crate::player::tests::tables_empty();
+        let input = PlayerWorldInput::default();
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
+        let mut rng = UnifiedRandom::new(1);
+        let c = advance(&mut state, Some(&PlayerHostResult::default()), &ctx, &mut rng).unwrap();
+        assert_eq!({ c.kind }, PLAYER_CMD_DONE);
     }
 }

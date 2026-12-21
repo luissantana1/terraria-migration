@@ -5377,3 +5377,30 @@ Each 10b-9 method checked in `host/` (hooked to native or a managed body) and in
 
 **10b-9 left: about 11,000 C# (plan 11,840 plus up to 7,240 for 9k), about 11,000-16,700 Rust, 13 sub-steps** (9a1-a3, 9b1-b3, 9c,
 9d, 9e, 9f, 9g, 9h1-h2; 9k dropped). Waits for the user.
+
+## 10b-8 GrabItems status (2026-12-21, Sonnet agent; the user's decision: option (c), GrabItems in the world-item pump)
+
+Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test --release -p terraria_rs --lib player` 774 and `--lib item` 392 passing; `tools/build-server.sh` and
+`tools/build-host.sh` 0 errors; `player-unit-boundaries` applied to both trees and idempotent; `gen-player-record.py --check`, `gen-item-record.py --check`, `gen-item-defaults.py --check`,
+`gen-item-lookups.py --check` clean. No run. No snapshot bump, typed frame, command kind, input bit or client-kept value; `ItemState` and `PLAYER_STATE` layouts unchanged (the grab entry reuses `scratch`).
+* **Native (`rust/crates/terraria_rs/src/item/world_grab.rs`, ~330 lines with 5 tests; pump entry `ITEM_ENTRY_GRAB_ITEMS` = unit 50 entry 1 = 801, `trs_item_grab_start` / `trs_item_grab_route`, resumed by the
+  existing `trs_item_update_resume`):** the whole `GrabItems` loop over the 400 rows (the filter: active, `shimmerTime`, grab delay and delay player 255, reservation, `CanAcceptItemIntoInventory` with `preventAllItemPickups` and
+  `IgnoresEncumberingStone`, the shimmered speed test with `Length() < 0.2`), the hitbox and inflated grab box tests (`GetItemGrabRange` = the shared `item_grab_range`), the pull choice (mana magnet, mana star
+  rule with the held magic item and `statMana`, life magnet, nebula pickups, void vault, gold ring and coins, far pickup, common pull), `PullItem_Pickup`, `PullItem_Common` and `PullItem_ToVoidVault`, with pristine's
+  float and double arithmetic. The rows it changes (velocity, `shimmered`, `beingGrabbed`) are marked dirty and written back at DONE. No `Main.rand` draw.
+* **Two services remain managed (new item services `ITEM_SERVICE_GRAB_SPACE` = 8 and `ITEM_SERVICE_GRAB_PICKUP` = 9, `ItemCalls.cs`):** `ItemSpace(item)` with `CanPullItem` (the inventory and the void bag `bank4`
+  have no rows in the item pump; the answer carries `status.ItemIsGoingToVoidVault`), and `PickupItem(item)` (the heart, mana star, 4143 and nebula branches and `GetItem` with `Heal`, `ManaEffect`, `NebulaLevelup`, `SyncItem`,
+  the sounds and achievements). **Deviation from the request, stated plainly:** `PickupItem` and `ItemSpace` are not ported to Rust here. `inventory::get_item` and `item_space` are `InventoryEnv` libraries that need the player's
+  inventory and `bank4` as slices; the player pump has them as item rows and the item pump does not, and the two pumps are separate native states, so a native `GetItem` from the item pump would need the inventory table
+  packed into it (an ABI change like option (a)). `PickupItem` is a leaf per picked item (one call per pickup, not per row), so keeping it one service costs little. If the user wants it native, the next step is to give the
+  item pump a player-inventory view (rows 0..58 plus the void bank from `chest_store`) and implement `InventoryEnv` over it.
+* **Order kept:** `Player.Update` still calls `GrabItems(i)` at the same statement. The hooked method is a player-module entry (`PLAYER_ENTRY_GRAB_ITEMS` = 979, unit 61, rewriter row `PlayerItemHook("GrabItems", 1, ...)`,
+  both trees, idempotent) that yields one player service (`GRAB_SVC_RUN` = 261130); the host runs `ItemBridge.RunGrab(p, i)` there, which reads the player live (position, velocity, size, grab speeds, magnets, held item,
+  mana, `preventAllItemPickups`, the creative far-pickup power) and runs the world-item pump's entry. So the grab runs at the same point of the player's update as before; the world-item pump is not moved in the tick. When
+  the item pump is not live, busy, or fails, the managed `GrabItemsCSharp` runs (rows already pulled by a failed native run go back to their copies; a failure after a pickup would re-run the loop, which cannot pick the same item
+  twice). Within the loop the services run in row order, so a pickup that fills the inventory is seen by the next row's `ItemSpace`, as in pristine.
+* **Tests:** `item::world_grab::tests` (5): space service then pull with the common pull, refused pull and the filters (other player, grab delay, unreserved), pickup only for the local player with a free hand, the life magnet's
+  `PullItem_Pickup(15, 5)` arithmetic and the void-vault pull, the encumbering stone filter; `u61_misc::grab_tests` (1): entry 979 is one service.
+* **Smoke script:** drop items near the player on the linked host (`give` plus `drop`/spawn events) and stand still: coins (gold ring on and off), a heart with life below max (life magnet), a mana star with mana below max and above max
+  (it should not move while `statMana == statManaMax2` and no magic weapon is held), a plain item inside the 42 px grab range (it slides to the player and is picked up on overlap, stack merges), a full inventory with a
+  different item (it stays on the floor, `CanPullItem` false) and with a coin (coins still go in). Check the item counters for entry 801 and the `[ITEM]` failure line (`native GrabItems failed`), and that picking up is the same as before.

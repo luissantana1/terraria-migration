@@ -2455,6 +2455,7 @@ internal static class Program
 		new PlayerItemHook("QuickGrapple", 0, "QuickGrapple"),
 		new PlayerItemHook("WOFTongue", 0, "WOFTongue"),
 		new PlayerItemHook("PurgeDD2EnergyCrystals", 0, "PurgeDD2EnergyCrystals"),
+		new PlayerItemHook("GrabItems", 1, "GrabItems"),
 	};
 
 	// The argument rule by declared type: (pack statement, read-back expression). {0} is the parameter, {1} the args local.

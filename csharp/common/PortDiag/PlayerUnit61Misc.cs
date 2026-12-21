@@ -12,6 +12,7 @@ namespace Terraria.PortDiag;
 internal static unsafe partial class PlayerBridge
 {
 	private static FieldInfo _quickGrappleCooldown;
+	private static MethodInfo _grabItemsManaged;
 
 	static partial void PresentationUnit61(Player p, ref NativeNpcCommand c, ref bool handled)
 	{
@@ -69,6 +70,17 @@ internal static unsafe partial class PlayerBridge
 				p.KillMe(PlayerDeathReason.ByOther(c.Ints[1]), 1000.0, 0);
 				handled = true;
 				break;
+			case 261130:
+			{
+				// GrabItems(i): the world-item pump runs it (ItemBridge.RunGrab); when it declines, the managed body runs.
+				if (!ItemBridge.RunGrab(p, c.Ints[1]))
+				{
+					_grabItemsManaged ??= typeof(Player).GetMethod("GrabItemsCSharp", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+					_grabItemsManaged.Invoke(p, new object[] { c.Ints[1] });
+				}
+				handled = true;
+				break;
+			}
 			case 261120:
 				// PurgeDD2EnergyCrystals' first two statements (pristine 31753-31760).
 				if (p.trashItem.type == 3822) p.trashItem.TurnToAir();

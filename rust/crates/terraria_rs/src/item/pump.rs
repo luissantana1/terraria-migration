@@ -98,6 +98,9 @@ pub const ITEM_ENTRY_UPDATE_ITEM: i32 = item_entry(ITEM_UNIT_WORLD_PHYSICS, 0);
 /// `WorldItem.FindOwner(forceAssignToServer)`: unit 50, entry 0. `ints[0]` is the slot, `ints[1]` the force flag.
 pub const ITEM_ENTRY_FIND_OWNER: i32 = item_entry(ITEM_UNIT_WORLD_OWNER, 0);
 
+/// `Player.GrabItems(i)` (plan 72 10b-8): unit 50, entry 1; see `world_grab.rs`. The player's data are the entry's arguments.
+pub const ITEM_ENTRY_GRAB_ITEMS: i32 = item_entry(ITEM_UNIT_WORLD_OWNER, 1);
+
 /// Item CALL ids own their space from 2000 (plan 59 D6). The player's CALL ids are 1..=999 (its entry base is 1000)
 /// and grow from 851; `player_and_item_call_ids_do_not_overlap` pins the two spaces apart.
 pub const ITEM_CALL_BASE: i32 = 2000;
@@ -997,6 +1000,15 @@ fn step<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut I
         return Err(ITEM_ERR_BAD_STATE);
     }
     let mut s = *st;
+    if s.entry == ITEM_ENTRY_GRAB_ITEMS {
+        // `GrabItems` takes no item out of the table and draws nothing: it reads and writes the rows in place.
+        let mut dirty = s.dirty;
+        let cmd = super::world_grab::grab_step(&mut s, host, items, &mut dirty)?;
+        s.dirty = dirty;
+        s.steps += 1;
+        *st = s;
+        return Ok(cmd);
+    }
     if let Some(h) = host {
         s.rng = h.rng;
         s.owner.answer = (h.bool_value != 0) as i32;
@@ -1117,6 +1129,16 @@ fn begin<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(
             Err(e)
         }
     }
+}
+
+/// Start `GrabItems` (`args.ints` / `args.floats` as `world_grab.rs` lists them).
+pub fn start_grab<T: ItemTable + ?Sized>(items: &mut T, args: &ItemCommand, st_out: &mut ItemState) -> Result<ItemCommand, i32> {
+    let mut st = ItemState { version: ITEM_STATE_VERSION, entry: ITEM_ENTRY_GRAB_ITEMS, ..ItemState::default() };
+    super::world_grab::init(&mut st, args);
+    let mut env = NativeItemEnv::new(ItemWorldInput::default(), NoManagedBodies);
+    let cmd = step(&mut env, &mut st, None, items)?;
+    *st_out = st;
+    Ok(cmd)
 }
 
 /// Resume after the host ran the pending command. A resume at DONE is refused.
@@ -1462,6 +1484,41 @@ pub extern "C" fn trs_item_update_resume(
             Err(e) => e,
         }
     })
+}
+
+/// `trs_item_grab_start(args, items, count, state_out, command_out)`: starts `GrabItems` (entry [`ITEM_ENTRY_GRAB_ITEMS`]).
+/// Resume with `trs_item_update_resume`.
+#[no_mangle]
+pub extern "C" fn trs_item_grab_start(args: *const ItemCommand, items: *mut WorldItemC, item_count: i32, state_out: *mut ItemState, command_out: *mut ItemCommand) -> i32 {
+    if args.is_null() || state_out.is_null() || command_out.is_null() {
+        return ITEM_ERR_BAD_ARGUMENT;
+    }
+    let Some(mut view) = (unsafe { packed_rows(items, item_count) }) else {
+        return ITEM_ERR_BAD_ARGUMENT;
+    };
+    guarded(move || {
+        let args = unsafe { std::ptr::read_unaligned(args) };
+        if args.kind as i32 != ITEM_ENTRY_GRAB_ITEMS {
+            return ITEM_ERR_BAD_ARGUMENT;
+        }
+        let mut state = ItemState::default();
+        match start_grab(&mut view, &args, &mut state) {
+            Ok(command) => {
+                unsafe {
+                    std::ptr::write_unaligned(state_out, state);
+                    std::ptr::write_unaligned(command_out, command);
+                }
+                0
+            }
+            Err(e) => e,
+        }
+    })
+}
+
+/// `trs_item_grab_route(entry)`: 1 when this build runs `GrabItems` natively.
+#[no_mangle]
+pub extern "C" fn trs_item_grab_route(entry: i32) -> i32 {
+    (entry == ITEM_ENTRY_GRAB_ITEMS) as i32
 }
 
 /// The entry route: 1 when this build runs the entry natively, else 0.
