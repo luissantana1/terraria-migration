@@ -692,6 +692,10 @@ Rules that hold throughout:
    handshake uses), so it reruns only when the set changes. It proves only what its scenes reach; the report says what was
    exercised. **In the translator's integration flow too (user, 2026-12-21):** a translated mod is not done until it passes the same
    validation, run by the translator project through the same headless engine: translate → hand or agent fixes for the `TODO`
-   markers → build (WASM and baked) → quick tier → deep tier against the original mod in tModLoader (behaviour) and against the
-   other mods of the target set (overlaps, cost) → the report and the overlap log feed the next fix. The translator calls the
+   markers → build (WASM and baked) → **headless equivalence run, the mod alone** (the same scripted scenes on a tModLoader
+   dedicated server with the original mod and on the engine headless with the translation, the world state diffed tick by
+   tick; both keep vanilla's single random stream, so draws line up; a pass means the translation behaves as the original,
+   before any other mod is involved; it covers the simulation; drawing, dust and other client-only code need a client capture
+   pair) → quick tier → deep tier against the other mods of the target set (overlaps, cost) → the report and the overlap log
+   feed the next fix. The translator calls the
    engine's validation; it does not keep a copy of it.
