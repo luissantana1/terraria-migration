@@ -5533,3 +5533,10 @@ failed` line. Check the item counters for entries 801 and the services 10-14 (th
 
 **Open for the user:** none blocking. Decision taken: the queue order is kept by flushing before every service (not by yielding the
 effects of GetItem from inside the native call, which the C# host cannot do inside a synchronous Rust step).
+
+**GrabItems fix 2 smoke (coordinator, 2026-12-21):** `pstate` also prints the used main slots and the coin slots 50-53. Both
+scripts run native and `NATIVE_SIM=0`, rows diffed: `n10b8-grab.script` equal (dirt and wood picked up); new
+`n10b8-grabfull.script` (main slots full of stone; wood, 30 copper coins and a heart dropped next to the player, life 50/100)
+equal: the wood stays on the floor, the coins go into coin slot 53, the heart heals 20 (life 50 to 71 with regeneration). 0 native
+failures, 0 exceptions in all four runs. Not checked here: sound and popup order (needs the client audio/visual compare), the
+void vault, and the repeat-pickup risk after a mid-loop failure (no failure occurred). Both fixes closed; next: 10b-8 part 5.
