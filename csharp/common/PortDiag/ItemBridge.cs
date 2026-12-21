@@ -82,7 +82,8 @@ internal static unsafe class ItemBridge
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_start(NativeNpcCommand* args, NativeItemWorldInput* input, NativeNpcRng* rng, NativeItemWorld* items, int count, byte* state, NativeNpcCommand* command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_find_owner_start(NativeNpcCommand* args, NativeItemWorldInput* input, NativeNpcRng* rng, NativeItemWorld* items, int count, byte* state, NativeNpcCommand* command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_resume(byte* state, NativeItemHostResult* host, NativeItemWorldInput* input, NativeItemWorld* items, int count, byte* stateOut, NativeNpcCommand* command);
-	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_grab_start(NativeNpcCommand* args, NativeItemWorld* items, int count, byte* state, NativeNpcCommand* command);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_grab_start(NativeNpcCommand* args, NativeItemWorld* items, int count, NativeItemRecord* inv, int invCount, byte* state, NativeNpcCommand* command);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_grab_resume(byte* state, NativeItemHostResult* host, NativeItemWorld* items, int count, NativeItemRecord* inv, int invCount, byte* stateOut, NativeNpcCommand* command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_route(int entry);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_find_owner_route(int entry);
 
@@ -593,6 +594,11 @@ internal static unsafe class ItemBridge
 	/// data are read live here (the call sits at its place in `Player.Update`, so the order is the managed one). True when the
 	/// pump ran it to DONE; false leaves the managed body to run (the rows pulled before a failure go back to their copies).
 	private static System.Reflection.FieldInfo _grabSpeed, _grabSpeedMax;
+	/// Fix 2 (part A): the player's inventory view for the grab: `inventory[0..59]` then `bank4.item[0..40]` (GRAB_VIEW_ROWS = 99),
+	/// packed by `PackGrabView` before each grab. The native `ItemSpace` reads it; the managed pickup service repacks it after.
+	internal const int GrabViewRows = 99, GrabInventoryRows = 59, GrabBankRows = 40;
+	private static NativeItemRecord* _view;
+	private static bool _grabFailureLogged;
 
 	internal static bool RunGrab(Player p, int i)
 	{
@@ -609,13 +615,19 @@ internal static unsafe class ItemBridge
 			if (p.treasureMagnet) flags |= 8;
 			if (p.difficulty == 3 && CreativePowerManager.Instance.GetPower<CreativePowers.FarPlacementRangePower>().IsEnabledForPlayer(p.whoAmI)) flags |= 16;
 			if (i == Main.myPlayer) flags |= 32;
-			if (p.inventory[p.selectedItem].type != 0 || p.itemAnimation <= 0) flags |= 64;
-			if (p.HeldItem.magic) flags |= 128;
+			// 64: `itemAnimation <= 0` (the held slot's type is read from the view). 128 is not used (the held item's magic is read from the view).
+			if (p.itemAnimation <= 0) flags |= 64;
 			if (p.statMana != p.statManaMax2) flags |= 256;
 			if (p.preventAllItemPickups) flags |= 512;
+			if (p.useVoidBag()) flags |= 1024;
+			if (p.IsVoidVaultEnabled) flags |= 2048;
+			if (Main.remixWorld) flags |= 4096;
+			if (p.inventory.Length != GrabInventoryRows || p.bank4.item.Length != GrabBankRows) { ItemCensus.Declined(); return false; }
+			if (_view == null) _view = (NativeItemRecord*)Marshal.AllocHGlobal(sizeof(NativeItemRecord) * GrabViewRows);
+			PackGrabView(p);
 			*_args = default;
 			_args->Kind = (ushort)EntryGrabItems;
-			_args->Ints[0] = i; _args->Ints[1] = p.width; _args->Ints[2] = p.height; _args->Ints[3] = flags;
+			_args->Ints[0] = i; _args->Ints[1] = p.width; _args->Ints[2] = p.height; _args->Ints[3] = flags; _args->Ints[4] = p.selectedItem;
 			_args->Floats[0] = p.position.X; _args->Floats[1] = p.position.Y; _args->Floats[2] = p.velocity.X;
 			_grabSpeed ??= typeof(Player).GetField("itemGrabSpeed", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public); // static in pristine (Player.cs 2525)
 			_grabSpeedMax ??= typeof(Player).GetField("itemGrabSpeedMax", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public); // static in pristine (Player.cs 2525)
@@ -625,7 +637,7 @@ internal static unsafe class ItemBridge
 			int status;
 			try
 			{
-				status = trs_item_grab_start(_args, _table, TableRows, _state, _command);
+				status = trs_item_grab_start(_args, _table, TableRows, _view, GrabViewRows, _state, _command);
 				int steps = 0;
 				while (status == 0)
 				{
@@ -638,7 +650,7 @@ internal static unsafe class ItemBridge
 					if (++steps > 2000) { why = "too many steps"; break; }
 					*_host = default;
 					if (!ItemCalls.Execute(0, _command, _host, _state, out why)) break;
-					status = trs_item_update_resume(_state, _host, _input, _table, TableRows, _state, _command);
+					status = trs_item_grab_resume(_state, _host, _table, TableRows, _view, GrabViewRows, _state, _command);
 				}
 				why ??= "status " + status + " at command " + _command->Kind;
 			}
@@ -651,7 +663,7 @@ internal static unsafe class ItemBridge
 			_journal.Clear();
 			_tick = -1;
 			_failures++;
-			Console.WriteLine("[ITEM] native GrabItems failed (player " + i + "): " + why + " (failures=" + _failures + ")");
+			LogGrabFailure(i, why);
 			return false;
 		}
 		catch (Exception e)
@@ -660,10 +672,25 @@ internal static unsafe class ItemBridge
 			// row to restore. Reported as a failure; the player entry then runs the managed body (PlayerUnit61Misc.cs).
 			_tick = -1;
 			_failures++;
-			Console.WriteLine("[ITEM] native GrabItems failed (player " + i + "): " + e.GetType().Name + ": " + e.Message + " (failures=" + _failures + ")");
+			LogGrabFailure(i, e.GetType().Name + ": " + e.Message);
 			return false;
 		}
 		finally { _busy = false; }
+	}
+
+	/// Fix 2 (part A): the player's inventory and bank4 rows into the grab's view (the same record packer for every row).
+	internal static void PackGrabView(Player p)
+	{
+		for (int k = 0; k < GrabInventoryRows; k++) ItemRecordBridge.Pack(p.inventory[k], ref _view[k]);
+		for (int k = 0; k < GrabBankRows; k++) ItemRecordBridge.Pack(p.bank4.item[k], ref _view[GrabInventoryRows + k]);
+	}
+
+	/// The grab failure line: logged once (the first failure), counted in `_failures` after that.
+	private static void LogGrabFailure(int player, string why)
+	{
+		if (_grabFailureLogged) return;
+		_grabFailureLogged = true;
+		Console.WriteLine("[ITEM] native GrabItems failed (player " + player + "): " + why + " (logged once; failures counted in failures=" + _failures + " from here on)");
 	}
 
 	/// After a managed service changed row `r` of Main.item: the table row follows.

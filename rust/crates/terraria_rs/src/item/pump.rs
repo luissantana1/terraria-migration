@@ -1001,13 +1001,8 @@ fn step<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(env: &mut E, st: &mut I
     }
     let mut s = *st;
     if s.entry == ITEM_ENTRY_GRAB_ITEMS {
-        // `GrabItems` takes no item out of the table and draws nothing: it reads and writes the rows in place.
-        let mut dirty = s.dirty;
-        let cmd = super::world_grab::grab_step(&mut s, host, items, &mut dirty)?;
-        s.dirty = dirty;
-        s.steps += 1;
-        *st = s;
-        return Ok(cmd);
+        // `GrabItems` needs the player's view and its pickup queue: it runs only through `trs_item_grab_start` / `_resume`.
+        return Err(ITEM_ERR_BAD_STATE);
     }
     if let Some(h) = host {
         s.rng = h.rng;
@@ -1131,14 +1126,37 @@ fn begin<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(
     }
 }
 
-/// Start `GrabItems` (`args.ints` / `args.floats` as `world_grab.rs` lists them).
-pub fn start_grab<T: ItemTable + ?Sized>(items: &mut T, args: &ItemCommand, st_out: &mut ItemState) -> Result<ItemCommand, i32> {
+/// Start `GrabItems` (`args.ints` / `args.floats` as `world_grab.rs` lists them). `inv` is the player's view
+/// ([`super::grab_pickup::GRAB_VIEW_ROWS`] rows) and `pick` the pickup queue; the host keeps both for the whole grab.
+pub fn start_grab<T: ItemTable + ?Sized>(items: &mut T, inv: &mut [ItemRecord], args: &ItemCommand, st_out: &mut ItemState) -> Result<ItemCommand, i32> {
     let mut st = ItemState { version: ITEM_STATE_VERSION, entry: ITEM_ENTRY_GRAB_ITEMS, ..ItemState::default() };
     super::world_grab::init(&mut st, args);
-    let mut env = NativeItemEnv::new(ItemWorldInput::default(), NoManagedBodies);
-    let cmd = step(&mut env, &mut st, None, items)?;
+    let cmd = grab_advance(&mut st, None, items, inv)?;
     *st_out = st;
     Ok(cmd)
+}
+
+/// One grab step: the counters and the state are committed only on success (as `step` does for the other entries).
+fn grab_advance<T: ItemTable + ?Sized>(st: &mut ItemState, host: Option<&ItemHostResult>, items: &mut T, inv: &mut [ItemRecord]) -> Result<ItemCommand, i32> {
+    if st.version != ITEM_STATE_VERSION {
+        return Err(ITEM_ERR_BAD_STATE);
+    }
+    if st.steps >= ITEM_MAX_STEPS {
+        return Err(ITEM_ERR_BAD_STATE);
+    }
+    let mut s = *st;
+    let cmd = super::world_grab::advance(&mut s, host, items, inv)?;
+    s.steps += 1;
+    *st = s;
+    Ok(cmd)
+}
+
+/// Resume `GrabItems` after the host ran the pending service. A resume at DONE is refused.
+pub fn resume_grab<T: ItemTable + ?Sized>(st: &mut ItemState, host: &ItemHostResult, items: &mut T, inv: &mut [ItemRecord]) -> Result<ItemCommand, i32> {
+    if st.waiting == ITEM_CMD_DONE {
+        return Err(ITEM_ERR_BAD_STATE);
+    }
+    grab_advance(st, Some(host), items, inv)
 }
 
 /// Resume after the host ran the pending command. A resume at DONE is refused.
@@ -1486,14 +1504,34 @@ pub extern "C" fn trs_item_update_resume(
     })
 }
 
-/// `trs_item_grab_start(args, items, count, state_out, command_out)`: starts `GrabItems` (entry [`ITEM_ENTRY_GRAB_ITEMS`]).
-/// Resume with `trs_item_update_resume`.
+/// The player's inventory view (`GRAB_VIEW_ROWS` records), as the host passes it to the grab entry. `inv_count` must be
+/// [`super::grab_pickup::GRAB_VIEW_ROWS`]; the view is written in place.
+unsafe fn grab_view<'a>(inv: *mut ItemRecord, inv_count: i32) -> Option<&'a mut [ItemRecord]> {
+    if inv.is_null() || inv_count != super::grab_pickup::GRAB_VIEW_ROWS as i32 {
+        return None;
+    }
+    Some(std::slice::from_raw_parts_mut(inv, inv_count as usize))
+}
+
+/// `trs_item_grab_start(args, items, count, inv, inv_count, state_out, command_out)`: starts `GrabItems` (entry
+/// [`ITEM_ENTRY_GRAB_ITEMS`]). Resume with `trs_item_grab_resume`.
 #[no_mangle]
-pub extern "C" fn trs_item_grab_start(args: *const ItemCommand, items: *mut WorldItemC, item_count: i32, state_out: *mut ItemState, command_out: *mut ItemCommand) -> i32 {
+pub extern "C" fn trs_item_grab_start(
+    args: *const ItemCommand,
+    items: *mut WorldItemC,
+    item_count: i32,
+    inv: *mut ItemRecord,
+    inv_count: i32,
+    state_out: *mut ItemState,
+    command_out: *mut ItemCommand,
+) -> i32 {
     if args.is_null() || state_out.is_null() || command_out.is_null() {
         return ITEM_ERR_BAD_ARGUMENT;
     }
     let Some(mut view) = (unsafe { packed_rows(items, item_count) }) else {
+        return ITEM_ERR_BAD_ARGUMENT;
+    };
+    let Some(inventory) = (unsafe { grab_view(inv, inv_count) }) else {
         return ITEM_ERR_BAD_ARGUMENT;
     };
     guarded(move || {
@@ -1501,11 +1539,50 @@ pub extern "C" fn trs_item_grab_start(args: *const ItemCommand, items: *mut Worl
         if args.kind as i32 != ITEM_ENTRY_GRAB_ITEMS {
             return ITEM_ERR_BAD_ARGUMENT;
         }
-        let mut state = ItemState::default();
-        match start_grab(&mut view, &args, &mut state) {
+        let mut st = ItemState { version: ITEM_STATE_VERSION, entry: ITEM_ENTRY_GRAB_ITEMS, ..ItemState::default() };
+        super::world_grab::init(&mut st, &args);
+        match grab_advance(&mut st, None, &mut view, inventory) {
             Ok(command) => {
                 unsafe {
-                    std::ptr::write_unaligned(state_out, state);
+                    std::ptr::write_unaligned(state_out, st);
+                    std::ptr::write_unaligned(command_out, command);
+                }
+                0
+            }
+            Err(e) => e,
+        }
+    })
+}
+
+/// `trs_item_grab_resume(state, host, items, count, inv, inv_count, state_out, command_out)`: answers the grab's
+/// service in flight and runs on to the next command (or DONE).
+#[no_mangle]
+pub extern "C" fn trs_item_grab_resume(
+    state: *const ItemState,
+    host: *const ItemHostResult,
+    items: *mut WorldItemC,
+    item_count: i32,
+    inv: *mut ItemRecord,
+    inv_count: i32,
+    state_out: *mut ItemState,
+    command_out: *mut ItemCommand,
+) -> i32 {
+    if state.is_null() || host.is_null() || state_out.is_null() || command_out.is_null() {
+        return ITEM_ERR_BAD_ARGUMENT;
+    }
+    let Some(mut view) = (unsafe { packed_rows(items, item_count) }) else {
+        return ITEM_ERR_BAD_ARGUMENT;
+    };
+    let Some(inventory) = (unsafe { grab_view(inv, inv_count) }) else {
+        return ITEM_ERR_BAD_ARGUMENT;
+    };
+    guarded(move || {
+        let mut st = unsafe { std::ptr::read_unaligned(state) };
+        let host = unsafe { std::ptr::read_unaligned(host) };
+        match resume_grab(&mut st, &host, &mut view, inventory) {
+            Ok(command) => {
+                unsafe {
+                    std::ptr::write_unaligned(state_out, st);
                     std::ptr::write_unaligned(command_out, command);
                 }
                 0

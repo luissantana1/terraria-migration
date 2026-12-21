@@ -22,7 +22,7 @@ internal static unsafe class ItemCalls
 	private const int EffectShimmerSparkle = 10, EffectShimmerLight = 11, EffectWetEnter = 12, EffectWetExit = 13, EffectDespawnDayItem = 14;
 	private const int EffectDespawnFairyItem = 15, EffectDespawnDd2 = 16, EffectHeroicSetSound = 17, EffectShimmerEffect = 18;
 	// Service ids (pump.rs ITEM_SERVICE_*).
-	private const int ServiceSpecial = 1, ServiceMoney = 2, ServiceGetShimmered = 3, ServiceVisual = 4, ServiceRegisterKill = 5, ServiceSpawnWof = 6, ServiceCanPullItem = 7, ServiceGrabSpace = 8, ServiceGrabPickup = 9;
+	private const int ServiceSpecial = 1, ServiceMoney = 2, ServiceGetShimmered = 3, ServiceVisual = 4, ServiceRegisterKill = 5, ServiceSpawnWof = 6, ServiceCanPullItem = 7, ServiceGrabPickup = 9;
 
 	private static MethodInfo _pickupItem;
 	private static readonly MethodInfo SpecialMethod = typeof(WorldItem).GetMethod("GetPickedUpByMonsters_Special", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
@@ -359,28 +359,19 @@ internal static unsafe class ItemCalls
 				host->BoolValue = Main.player[p].CanPullItem(me, Main.player[p].ItemSpace(me)) ? (byte)1 : (byte)0;
 				return true;
 			}
-			case ServiceGrabSpace:
-			{
-				// GrabItems: `ItemSpace(item)` and `CanPullItem(item, status)` (pristine 35283-35286) for row Ints[2].
-				int p = c->Ints[1], r = c->Ints[2];
-				if (p < 0 || p >= Main.player.Length || Main.player[p] == null || r < 0 || r >= Main.item.Length || Main.item[r] == null) { reason = "grab space: player " + p + " row " + r; return false; }
-				ItemBridge.FlushDirtyRows(state);
-				WorldItem w = Main.item[r];
-				Player.ItemSpaceStatus status = Main.player[p].ItemSpace(w);
-				host->BoolValue = Main.player[p].CanPullItem(w, status) ? (byte)1 : (byte)0;
-				host->Ints[0] = status.ItemIsGoingToVoidVault ? 1 : 0;
-				return true;
-			}
 			case ServiceGrabPickup:
 			{
 				// GrabItems: `PickupItem(item)` (pristine 35387-35458; heart, mana, nebula and `GetItem` branches) for row Ints[2];
-				// the row is repacked after it (the item may be gone or smaller).
+				// the row is repacked after it (the item may be gone or smaller), and so is the player's inventory view (part A:
+				// the managed pickup changes the inventory). The answer says whether statMana is below its maximum now.
 				int p = c->Ints[1], r = c->Ints[2];
 				if (p < 0 || p >= Main.player.Length || Main.player[p] == null || r < 0 || r >= Main.item.Length || Main.item[r] == null) { reason = "grab pickup: player " + p + " row " + r; return false; }
 				ItemBridge.FlushDirtyRows(state);
 				_pickupItem ??= typeof(Player).GetMethod("PickupItem", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 				_pickupItem.Invoke(Main.player[p], new object[] { Main.item[r] });
 				ItemBridge.RepackRow(r);
+				ItemBridge.PackGrabView(Main.player[p]);
+				host->IntValue = Main.player[p].statMana != Main.player[p].statManaMax2 ? 1 : 0;
 				return true;
 			}
 			default:
