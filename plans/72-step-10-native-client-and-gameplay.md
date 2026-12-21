@@ -5359,3 +5359,21 @@ throws no second hook. The `NATIVE_SIM=0` run gives the same rows. Torches: not 
 `Main.worldSurface`, where `TryRecalculatingTorchLuck` skips the scan (pristine 17858), and only one of five torches placed. The
 unit tests cover the scans; an underground torch scene goes to the 10b gate. WoF tongue and the DD2 purge not staged (unit tests
 only). Open for the user: `GrabItems` (agent's options a/b/c above; recommendation c, move it to the world-item step).
+
+## 10b-9 size check (2026-12-21, before code)
+
+Each 10b-9 method checked in `host/` (hooked to native or a managed body) and in the Rust tree.
+- **Already native (drop):** `Player.Hurt` 398 and `StatusToPlayerPvP` 95 (9e), `Projectile.NewProjectile` 241, `Player.PickTile`
+  71, `CheckMana` 42 (9g), `Projectile.Kill` (hooked, so 9k is about 0).
+- **Still managed; the Rust units reach them as services** (`u21_place_tiles.rs` 221104/221105/221108/221118, presentation 221000,
+  projectile presentation 1251): `KillTile_MakeTileDust` 2,601, `KillTile_GetItemDrops` 2,136, `PlaceTile` 954,
+  `KillTile_PlaySounds` 149, `TileObject.CanPlace`/`Place`/`GetTileData` and `IsTileReplaceable` ~943, `StatusPlayer`,
+  `SelfHurtPlayers`, `GetMeleeCollisionData` ~673, `Kill_ExplodeTiles` 383, `AI_147_Explosion` 275, `ExplodeTiles` 50,
+  `Collision.HitTiles`/`HitTilesInACircle` and the rest of 9f ~267, `NewNPC` 46, `ReleaseNPC` 65, `PlaceLiquid` 52 and the rest of
+  9g ~500; 9h1-h2 (~1,900, a bound) not re-checked. `WorldGen.KillTile` itself (406) is managed too.
+- **The tile dust is not idle on the host** (unlike 10b-6): `KillTile_MakeTileDust` draws `Main.rand` (39 sites) to pick the dust
+  type before `Dust.NewDust`, so it moves the shared stream on a server and must be ported with its draws in order. It and
+  `KillTile_GetItemDrops` are long per-tile-type switches, so their Rust may come out nearer x1 than the measured x1.52.
+
+**10b-9 left: about 11,000 C# (plan 11,840 plus up to 7,240 for 9k), about 11,000-16,700 Rust, 13 sub-steps** (9a1-a3, 9b1-b3, 9c,
+9d, 9e, 9f, 9g, 9h1-h2; 9k dropped). Waits for the user.
