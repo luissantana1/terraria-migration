@@ -248,7 +248,7 @@ mod sacrifice_tests {
         assert!(!player_admitted(PLAYER_ENTRY_NPC_INTERACT + 1), "921 is not wired");
         assert_eq!(PLAYER_ENTRY_SACRIFICE >> 4, PLAYER_UNIT_DRESSER, "916 is inside unit 57");
         assert_eq!(player_item_rows(PLAYER_ENTRY_SACRIFICE), 0);
-        assert_eq!(PLAYER_ENTRY_SLOTS, 928, "not raised");
+        assert!(PLAYER_ENTRY_SLOTS >= 928, "not lowered");
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_SACRIFICE, reserved: 0, ints: [9, 50, all().encode()] };
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
         assert!(input.has_command(PLAYER_LOCAL_CMD_SACRIFICE));

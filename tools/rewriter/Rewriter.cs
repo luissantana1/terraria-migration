@@ -2434,6 +2434,8 @@ internal static class Program
 		new PlayerItemHook("ApplyDamageToNPC", 6, "ApplyDamageToNpc"),
 		new PlayerItemHook("GiveImmuneTimeForCollisionAttack", 1, "GiveImmuneTimeForCollisionAttack"),
 		new PlayerItemHook("CanNPCBeHitByPlayerOrPlayerProjectile", 2, "CanNpcBeHitByPlayerOrPlayerProjectile"),
+		// Plan 72 10b-8 part 1 (unit 58 frame): the visual methods of the player's update.
+		new PlayerItemHook("WingFrame", 1, "WingFrame"),
 	};
 
 	// The argument rule by declared type: (pack statement, read-back expression). {0} is the parameter, {1} the args local.

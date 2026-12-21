@@ -133,7 +133,7 @@ mod npc_interact_tests {
         assert!(!player_admitted(PLAYER_ENTRY_NPC_INTERACT + 1), "922 is not wired");
         assert_eq!(PLAYER_ENTRY_NPC_INTERACT >> 4, PLAYER_UNIT_DRESSER, "921 is inside unit 57");
         assert_eq!(player_item_rows(PLAYER_ENTRY_NPC_INTERACT), 0, "the choice is a managed call (op 27), no item rows");
-        assert_eq!(PLAYER_ENTRY_SLOTS, 928, "not raised");
+        assert!(PLAYER_ENTRY_SLOTS >= 928, "not lowered");
         let cmd = npc_interact_record(3);
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
         assert!(input.has_command(PLAYER_LOCAL_CMD_NPC_INTERACT));

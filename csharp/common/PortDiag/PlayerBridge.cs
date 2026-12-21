@@ -205,8 +205,9 @@ internal static class PlayerEntry
 	internal const int SlotHide = 901; // unit 56 slot (plan 70 8d2d): the hide-icon clicks of the equipment pages, kind F
 	internal const int ChestButton = 902; // unit 56 slot (plan 70 8d2e E-a): the chest panel's buttons, kind G (button 4 native, 0-3 declined)
 	internal const int InvSort = 903; // unit 56 slot (plan 70 8d4b, decision 58): the inventory sort button, kind I (command kind 9)
+	internal const int WingFrame = 928; // unit 58 frame (plan 72 10b-8 part 1): WingFrame(bool wingFlap)
 	internal const int FirstItemEntry = 208;
-	internal const int Slots = 928; // 58 units * 16 (units 43..54 are the item pump's: never routed here); 928 = Rust PLAYER_ENTRY_SLOTS (plan 72 10a.6: was 912, entries 912+ crashed the arrays)
+	internal const int Slots = 944; // 59 units * 16 (units 43..54 are the item pump's: never routed here); 944 = Rust PLAYER_ENTRY_SLOTS (plan 72 10b-8 part 1: unit 58 added; 10a.6: was 912, entries 912+ crashed the arrays)
 }
 
 internal static unsafe partial class PlayerBridge
@@ -1129,6 +1130,8 @@ internal static unsafe partial class PlayerBridge
 	static partial void PresentationUnit40(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void PresentationUnit41(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void PresentationUnit42(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit58(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void PresentationUnit58Player(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void ServiceUnit1(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit2(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit3(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
@@ -1218,6 +1221,7 @@ internal static unsafe partial class PlayerBridge
 			case 40: PresentationUnit40(p, ref c, ref handled); break;
 			case 41: PresentationUnit41(p, ref c, ref handled); break;
 			case 42: PresentationUnit42(p, ref c, ref handled); break;
+			case 58: PresentationUnit58(p, ref c, ref handled); break;
 		}
 	}
 

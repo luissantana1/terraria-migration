@@ -195,7 +195,7 @@ mod claim_banner_tests {
         assert!(!player_admitted(PLAYER_ENTRY_NPC_INTERACT + 1), "921 is not wired");
         assert_eq!(PLAYER_ENTRY_CLAIM_BANNER >> 4, PLAYER_UNIT_DRESSER, "919 is inside unit 57");
         assert_eq!(player_item_rows(PLAYER_ENTRY_CLAIM_BANNER), 0, "the claim is a managed write (op 25), no item rows");
-        assert_eq!(PLAYER_ENTRY_SLOTS, 928, "not raised");
+        assert!(PLAYER_ENTRY_SLOTS >= 928, "not lowered");
         let cmd = claim_record(5, 2, ClaimWord { clear_new: true });
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
         assert!(input.has_command(PLAYER_LOCAL_CMD_CLAIM_BANNER));

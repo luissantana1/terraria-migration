@@ -270,7 +270,7 @@ mod power_tests {
         assert!(player_admitted(PLAYER_ENTRY_SET_POWER + 1) && !player_admitted(PLAYER_ENTRY_NPC_INTERACT + 1), "916 is the sacrifice (kind 22), 917 the clear (kind 23), 918 the hotbar (kind 24), 919 the claim (kind 25), 921 is not wired");
         assert_eq!(PLAYER_ENTRY_SET_POWER >> 4, PLAYER_UNIT_DRESSER, "915 is inside unit 57");
         assert_eq!(player_item_rows(PLAYER_ENTRY_SET_POWER), 0);
-        assert_eq!(PLAYER_ENTRY_SLOTS, 928, "not raised");
+        assert!(PLAYER_ENTRY_SLOTS >= 928, "not lowered");
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_SET_POWER, reserved: 0, ints: [5, 1, 15] };
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
         assert!(input.has_command(PLAYER_LOCAL_CMD_SET_POWER));

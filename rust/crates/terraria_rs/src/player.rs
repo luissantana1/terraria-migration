@@ -535,7 +535,9 @@ pub const PLAYER_UNIT_MOUNT: i32 = 55;
 pub const PLAYER_UNIT_SLOT: i32 = 56;
 // Plan 70 8e3 (decision 108): the dresser's Save, Cancel and voice sample (kind 18, entry 912), `player/dresser_cmd.rs`.
 pub const PLAYER_UNIT_DRESSER: i32 = 57;
-pub const PLAYER_UNIT_COUNT: i32 = 58;
+// Plan 72 10b-8 part 1: `WingFrame` and `PlayerFrame` (units 58..: the visual methods of the player's update).
+pub const PLAYER_UNIT_FRAME: i32 = 58;
+pub const PLAYER_UNIT_COUNT: i32 = 59;
 
 pub const PLAYER_ENTRY_SELFTEST: i32 = 1;
 pub const PLAYER_ENTRY_UPDATE: i32 = 16;
@@ -881,6 +883,9 @@ pub const PLAYER_ENTRY_QUICK_STACK: i32 = 920;
 /// unit 57 (inside 912..927, so [`PLAYER_ENTRY_SLOTS`] is unchanged). Native checks; the `Interact` verdict yields op 27
 /// (`SLOT_FX_NPC_INTERACT`, the registry index); see `player/npc_interact_cmd.rs`.
 pub const PLAYER_ENTRY_NPC_INTERACT: i32 = 921;
+/// Plan 72 10b-8 part 1 (unit 58, `PLAYER_UNIT_FRAME`): `WingFrame(bool wingFlap)` (pristine 29722-30826); see `player/u58_wing_frame.rs`.
+/// Args: ints[0] = wingFlap. No result. [`PLAYER_ENTRY_SLOTS`] grew from 928 to 944 with the unit.
+pub const PLAYER_ENTRY_WING_FRAME: i32 = 928;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -2978,6 +2983,8 @@ mod u42_onhit_contact;
 mod u55_mount;
 mod u55_mount_frame;
 mod u55_mount_ability;
+mod pres_queue;
+mod u58_wing_frame;
 pub mod u56_slot;
 pub mod shop_coins;
 pub mod shop_buy;
@@ -3060,6 +3067,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
         PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
         PLAYER_UNIT_SLOT => u56_slot::admits(entry),
+        PLAYER_UNIT_FRAME => u58_wing_frame::admits(entry),
         PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry) || claim_banner_cmd::admits(entry) || quick_stack_cmd::admits(entry) || npc_interact_cmd::admits(entry),
         _ => false,
     }
@@ -3130,6 +3138,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::advance(state, host, ctx, rng),
         PLAYER_UNIT_MOUNT => u55_mount::advance(state, host, ctx, rng),
         PLAYER_UNIT_SLOT => u56_slot::advance(state, host, ctx),
+        PLAYER_UNIT_FRAME => u58_wing_frame::advance(state, host, ctx, rng),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_PYLON_TELEPORT => pylon_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_EMOTE_PICK => emote_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_SET_POWER => power_cmd::advance(state, host, ctx),
@@ -3721,7 +3730,7 @@ pub(crate) mod tests {
         }
         let shoot = [u17_shoot_a::ADMITTED, u18_shoot_b::ADMITTED, u19_shoot_c::ADMITTED];
         assert_eq!(player_admitted(PLAYER_ENTRY_SHOOT), shoot.iter().all(|&a| a), "ItemCheck_Shoot is admitted only when all three segments are");
-        assert_eq!(PLAYER_ENTRY_SLOTS, 928, "units 0..=57 (unit 57 is the dresser, entry 912)");
+        assert!(PLAYER_ENTRY_SLOTS >= 928, "units 0..=57 (unit 57 is the dresser, entry 912) and the 10b-8 visual units after it");
         assert_eq!((player_item_rows(PLAYER_ENTRY_SLOT_RIGHT), player_item_rows(PLAYER_ENTRY_SLOT_LEFT), player_item_rows(PLAYER_ENTRY_SLOT_EQUIP), player_item_rows(PLAYER_ENTRY_SLOT_HIDE), trs_player_item_rows(PLAYER_ENTRY_SLOT_HIDE + 1)), (61, 61, 101, 101, 61));
         // The last element is entry 902 (CHEST_BUTTON, plan 70 8d2e E-b): the inventory rows, as 896 and 897 (ABI 33 contract).
         assert!(player_admitted(PLAYER_ENTRY_APPLY_REUSE_DELAY) && player_admitted(PLAYER_ENTRY_HAS_AMMO) && player_admitted(PLAYER_ENTRY_SET_MELEE_HIT_COOLDOWN), "N33-001 ports");

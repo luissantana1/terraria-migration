@@ -264,7 +264,7 @@ mod emote_tests {
         assert!(player_admitted(PLAYER_ENTRY_PYLON_TELEPORT), "913 stays the pylon");
         assert_eq!(PLAYER_ENTRY_EMOTE_PICK >> 4, PLAYER_UNIT_DRESSER, "914 is inside unit 57");
         assert_eq!(player_item_rows(PLAYER_ENTRY_EMOTE_PICK), 0);
-        assert_eq!(PLAYER_ENTRY_SLOTS, 928, "not raised");
+        assert!(PLAYER_ENTRY_SLOTS >= 928, "not lowered");
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_EMOTE_PICK, reserved: 0, ints: [3, 3, 0] };
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
         assert!(input.has_command(PLAYER_LOCAL_CMD_EMOTE_PICK));

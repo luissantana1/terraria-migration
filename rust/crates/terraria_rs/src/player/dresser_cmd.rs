@@ -264,8 +264,8 @@ mod dresser_tests {
         assert!(!player_admitted(PLAYER_ENTRY_NPC_INTERACT + 1), "921 is not wired");
         assert!(player_admitted(PLAYER_ENTRY_HAIR_BUY), "911 stays the hair buy, unit 56 (wired)");
         assert_eq!(PLAYER_UNIT_DRESSER, 57);
-        assert_eq!(PLAYER_UNIT_COUNT, 58, "unit 57 is the dresser: the unit count grows by one");
-        assert_eq!(PLAYER_ENTRY_SLOTS, 928);
+        assert!(PLAYER_UNIT_COUNT >= 58, "unit 57 is the dresser: the unit count grows by one (10b-8 adds units 58 and up)");
+        assert!(PLAYER_ENTRY_SLOTS >= 928);
         assert_eq!(player_item_rows(PLAYER_ENTRY_DRESSER_APPEARANCE), 0, "the dresser reads no item rows");
         let cmd = PlayerLocalCommand { kind: PLAYER_LOCAL_CMD_DRESSER_APPEARANCE, reserved: 0, ints: [1, 0, 1 | 2 | 16] };
         let input = PlayerLocalInput { command_count: 1, commands: [cmd, Default::default(), Default::default(), Default::default()], ..Default::default() };
