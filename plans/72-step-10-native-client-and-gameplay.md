@@ -5297,3 +5297,23 @@ buff 130); **B does nothing**, and the same with `NATIVE_SIM=0` (managed code), 
 carries no quick-buff input: `LinkedLocal.cs` 241 sets `QuickMount`, `QuickHeal`, `QuickMana` only, and `SimInput` has no quick-buff
 bit (the status note above saying `LinkedLocal` sets `QuickBuff` is wrong). Carrying it needs a new input bit, which needs the
 user's OK. The native `QuickBuff` entry is therefore unexercised on the linked host.
+
+**Pending check (user, 2026-12-21):** QuickBuff stays a pending check for the 10b gate (listed in `HANDOFF.md` "What the 10b gate
+must cover"): the quick-buff input bit is not added now; the native entry 960 is tested once the link carries the input.
+
+**10b-8 part 4 re-check (coordinator, 2026-12-21, before code).** `host/Terraria/Player.cs` checked again:
+- `Update_NPCCollision` is already hooked (`NpcBridge.RunPlayerContact`): drop it from part 4.
+- Still managed, with the helpers each needs (pristine spans): `QuickGrapple` 187 + `QuickGrapple_GetItemToUse` 20 +
+  `UpdateBlacklistedTilesForGrappling` 39; `GrabItems` 72 + `PullItem_Pickup` 12, `PullItem_ToVoidVault` 4, `PullItem_Common` 47,
+  `PickupItem` 72, `ItemSpace` 4, `GetItemGrabRange` 4, `CanPullItem` 8; `WOFTongue` 65; `PurgeDD2EnergyCrystals` 79; the torch
+  helpers `TryRecalculatingTorchLuck` 65, `TorchAttack` 98, `RelightTorches` 15. Total **791 C#** (about 1,200 Rust at x1.52): one
+  part, no further split.
+- `PickupItem` calls `Player.GetItem`, which is still managed in the host but already ported in Rust (`item/inventory.rs`
+  `get_item`, ABI 36-41): reuse it, do not port it again. `Heal`, `ManaEffect`, `NebulaLevelup`, `SyncItem`, sounds stay services.
+- The torch scans do not need a new `PlayerContext` accessor: the player module already reads the native tile grid
+  (`crate::tile_grid::grid()` in `minecart.rs`, `teleport_search.rs`, `u11_liquid.rs`); with the grid off they stay CALLs 694-697.
+- `PurgeDD2EnergyCrystals` (inventory, mouse item, the open chest, `TurnToAir`, send) can use the item rows the module already
+  reads; it is player code in vanilla, so it stays in part 4.
+- `WOFTongue` reads `Main.npc[Main.wofNPCIndex]` and the projectiles: NPC reads through the existing NPC facts or a service, the
+  kills (`KillMe`) and `AddBuff` through the paths existing units use.
+Ready to start on the user's go.

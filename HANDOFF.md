@@ -65,6 +65,8 @@ will be re-wired again when 10b-8/9/10 move those callers.
 - Town NPC move-in compare against vanilla.
 - A plate-and-wire capture pair, a revenge marker scenario, the world save round trip of the pressed plates.
 - 10b-6: `[LEASHED]` line in the host log, a kite and a critter anchor with items (a section waking after the player returns), the world save round trip of an anchor's item; the entities are server-side only (no client draw yet).
+- 10b-8 parts 1-3: wing, body and leg frames per tick against vanilla (`scratch-repro/visual/n10b8-player.script`: wings, rocket boots, cloud in a bottle).
+- **Pending check, 10b-8 QuickBuff:** the native `QuickBuff` (entry 960) is unexercised on the linked host because the link carries no quick-buff input (`LinkedLocal.cs` 241 sends `QuickMount`, `QuickHeal`, `QuickMana` only); B does nothing natively or managed. Needs the user's OK for a quick-buff input bit, then `scratch-repro/visual/n10b8-quick.script` (potions 292 and 290, B, `pstate`) against vanilla. Quick mount (R) is checked: mounts natively, 0 failures.
 - The full arena, census, surface, forest, cave, death, dark and hover scenes, port against vanilla.
 
 ## How to work here
