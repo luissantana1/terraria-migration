@@ -259,7 +259,10 @@ fn step(state: &mut PlayerState, h: Option<&PlayerHostResult>, ctx: &PlayerConte
                 r.mushroom_delay_time = (r.mushroom_delay_time as f32 * PSTONE_MULT) as i32;
             }
             if r.yoraiz0r_eye > 0 {
-                Step::Yield(P_RESET_EFFECTS, call(PLAYER_CALL_YORAIZ0R_EYE))
+                match super::u59_visuals::inline_presentation(PLAYER_ENTRY_YORAIZ0R_EYE, r, &f, ctx.input) {
+                    Some(c) => Step::Yield(P_RESET_EFFECTS, c),
+                    None => Step::Next(P_RESET_EFFECTS),
+                }
             } else {
                 Step::Next(P_RESET_EFFECTS)
             }
@@ -413,7 +416,8 @@ fn step(state: &mut PlayerState, h: Option<&PlayerHostResult>, ctx: &PlayerConte
             r.head = slots[0];
             r.body = slots[1];
             r.legs = slots[2];
-            Step::Yield(P_EQUIPS, call(PLAYER_CALL_RESET_VISIBLE_ACCESSORIES))
+            super::u59_visuals::reset_visible_accessories(r);
+            Step::Next(P_EQUIPS)
         }
         P_EQUIPS => {
             if r.mount_fishron_special_counter > 0.0 {
@@ -463,7 +467,10 @@ fn step(state: &mut PlayerState, h: Option<&PlayerHostResult>, ctx: &PlayerConte
                 Step::Next(P_ARMOR_LIGHTS)
             }
         }
-        P_ARMOR_LIGHTS => Step::Yield(P_ARMOR_SETS, call(PLAYER_CALL_UPDATE_ARMOR_LIGHTS)),
+        P_ARMOR_LIGHTS => match super::u59_visuals::inline_presentation(PLAYER_ENTRY_UPDATE_ARMOR_LIGHTS, r, &f, ctx.input) {
+            Some(c) => Step::Yield(P_ARMOR_SETS, c),
+            None => Step::Next(P_ARMOR_SETS),
+        },
         P_ARMOR_SETS => Step::Yield(P_ACHIEVEMENTS, call_i(PLAYER_CALL_UPDATE_ARMOR_SETS, i)),
         P_ACHIEVEMENTS => {
             if i == my {
@@ -1107,7 +1114,6 @@ mod tests {
                 PLAYER_CALL_UPDATE_DYES,
                 PLAYER_CALL_UPDATE_PROJECTILE_CACHES,
                 PLAYER_CALL_UPDATE_BUFFS,
-                PLAYER_CALL_RESET_VISIBLE_ACCESSORIES,
                 PLAYER_CALL_UPDATE_EQUIPS,
                 PLAYER_CALL_UPDATE_SUN_SCORCH,
                 PLAYER_CALL_DO_UNBREAKABLE_WALL_SCAN,
@@ -1116,7 +1122,7 @@ mod tests {
                 PLAYER_CALL_SHIMMER_UNSTUCK_HELPER_UPDATE,
                 PLAYER_CALL_UPDATE_PORTABLE_STOOL,
                 S_GEM_SCAN,
-                PLAYER_CALL_UPDATE_ARMOR_LIGHTS,
+                super::super::u59_visuals::PV_ARMOR_LIGHTS, // inline presentation (was CALL 102)
                 PLAYER_CALL_UPDATE_ARMOR_SETS,
                 PLAYER_CALL_CAP_ATTACK_SPEEDS,
                 PLAYER_CALL_UPDATE_LIFE_REGEN,
@@ -1165,7 +1171,7 @@ mod tests {
         let pos = |id: i32| ids.iter().position(|&x| x == id).unwrap();
         assert!(pos(S_SCENE) < pos(PLAYER_CALL_UPDATE_PROJECTILE_CACHES));
         assert!(pos(PLAYER_CALL_UPDATE_PET) < pos(PLAYER_CALL_UPDATE_PET_LIGHT));
-        assert!(pos(PLAYER_CALL_DEL_BUFF) < pos(PLAYER_CALL_RESET_VISIBLE_ACCESSORIES));
+        assert!(!ids.contains(&PLAYER_CALL_RESET_VISIBLE_ACCESSORIES), "ResetVisibleAccessories runs inline (no CALL)");
         assert!(ids.contains(&S_ACHIEVEMENTS));
     }
 
@@ -1182,7 +1188,8 @@ mod tests {
         // Two Next(2) draws from seed 5 decide the dust presentations; whichever came, they are in order A then B.
         let dust: Vec<i32> = seen.iter().filter(|&&(k, _)| k == PLAYER_CMD_PRESENTATION).map(|&(_, id)| id).collect();
         let mut rng = UnifiedRandom::new(5);
-        let mut expect = Vec::new();
+        // UpdateArmorLights (CALL 102 before; now an inline presentation) runs before the vortex draws.
+        let mut expect = vec![super::super::u59_visuals::PV_ARMOR_LIGHTS];
         if rng.next_max(2).unwrap() == 0 {
             expect.push(P_VORTEX_DUST_A);
         }

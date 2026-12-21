@@ -54,6 +54,15 @@ pub fn plan(entry: i32, r: &PlayerRecord, f: &PlayerFacts, input: &PlayerWorldIn
     }
 }
 
+/// Plan 72 10b-8 part 5 (piece c): an Update body runs a visual entry's plan inline and yields its presentation itself,
+/// instead of CALLing the wrapper that runs the entry (two host hops fewer per call). The inputs are the ones the entry
+/// reads at this point: the record and facts the body holds (the host's values from its last answer; no host code ran
+/// since), and the world input. `None` when the entry would return early; the body then goes on at its next phase, as it
+/// does after the entry's DONE. The entries stay admitted for the managed callers.
+pub fn inline_presentation(entry: i32, r: &PlayerRecord, f: &PlayerFacts, input: &PlayerWorldInput) -> Option<PlayerCommand> {
+    plan(entry, r, f, input).map(presentation)
+}
+
 /// `ResetVisibleAccessories()` (31425).
 pub fn reset_visible_accessories(r: &mut PlayerRecord) {
     r.handon = -1;
@@ -143,6 +152,29 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inline_presentation_is_the_entry_plan() {
+        let f = PlayerFacts::default();
+        let input = PlayerWorldInput::default();
+        let mut r = PlayerRecord::default();
+        // Wings decide WingAirVisuals; no wings, no presentation (the entry's own early-out).
+        assert_eq!(inline_presentation(PLAYER_ENTRY_WING_AIR_VISUALS, &r, &f, &input), None);
+        r.wings = 4;
+        assert_eq!(inline_presentation(PLAYER_ENTRY_WING_AIR_VISUALS, &r, &f, &input), Some(presentation(PV_WING_AIR)));
+        // Rocket boots need the vanity item; the armour lights need the vortex stealth to be off.
+        r.vanity_rocket_boots = 0;
+        assert_eq!(inline_presentation(PLAYER_ENTRY_ROCKET_BOOT_VISUALS, &r, &f, &input), None);
+        r.vanity_rocket_boots = 1;
+        assert_eq!(inline_presentation(PLAYER_ENTRY_ROCKET_BOOT_VISUALS, &r, &f, &input), Some(presentation(PV_ROCKET_BOOTS)));
+        r.vortex_stealth_active = 1;
+        assert_eq!(inline_presentation(PLAYER_ENTRY_UPDATE_ARMOR_LIGHTS, &r, &f, &input), None);
+        // The inline form and the entry's own plan agree for every visual entry.
+        for entry in PLAYER_ENTRY_ROCKET_BOOT_VISUALS..=PLAYER_ENTRY_RESET_VISIBLE_ACCESSORIES {
+            assert_eq!(inline_presentation(entry, &r, &f, &input), plan(entry, &r, &f, &input).map(presentation));
+        }
+    }
+
 
     fn run(entry: i32, r: PlayerRecord, f: PlayerFacts, input: PlayerWorldInput) -> (Vec<i32>, PlayerRecord) {
         let (ps, ns, js) = crate::player::tests::tables_empty();

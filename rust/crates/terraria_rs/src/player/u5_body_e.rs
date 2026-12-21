@@ -919,7 +919,12 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
             }
             ITEM_CHECK => return yield_at(state, FRAME, call1(PLAYER_CALL_ITEM_CHECK_WRAPPED, i)),
             FRAME => return yield_at(state, BEHEAD, call(PLAYER_CALL_PLAYER_FRAME)),
-            BEHEAD => return yield_at(state, DRILL, call(PLAYER_CALL_DEAD_CELLS_BEHEADED)),
+            BEHEAD => {
+                if let Some(c) = super::u59_visuals::inline_presentation(PLAYER_ENTRY_DEAD_CELLS_BEHEADED, &state.record, &state.facts, input) {
+                    return yield_at(state, DRILL, c);
+                }
+                state.phase = DRILL;
+            }
             DRILL => {
                 state.phase = CAPS;
                 if mount_type(&state.facts) == 8 {
@@ -938,7 +943,12 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 r.grap_count = 0;
                 return yield_at(state, SHADOWS, call(PLAYER_CALL_UPDATE_RELEASE_USE_TILE));
             }
-            SHADOWS => return yield_at(state, DEBUG, call(PLAYER_CALL_UPDATE_ADVANCED_SHADOWS)),
+            SHADOWS => {
+                if let Some(c) = super::u59_visuals::inline_presentation(PLAYER_ENTRY_UPDATE_ADVANCED_SHADOWS, &state.record, &state.facts, input) {
+                    return yield_at(state, DEBUG, c);
+                }
+                state.phase = DEBUG;
+            }
             DEBUG => {
                 if state.record.who_am_i == my {
                     return yield_at(state, END, presentation(PRES_DEBUG_SECTIONS));
@@ -1064,9 +1074,8 @@ mod tests {
                 call(PLAYER_CALL_BORDERS_MOVEMENT),
                 call(PLAYER_CALL_ITEM_CHECK_WRAPPED),
                 call(PLAYER_CALL_PLAYER_FRAME),
-                call(PLAYER_CALL_DEAD_CELLS_BEHEADED),
                 call(PLAYER_CALL_UPDATE_RELEASE_USE_TILE),
-                call(PLAYER_CALL_UPDATE_ADVANCED_SHADOWS),
+                (PLAYER_CMD_PRESENTATION, super::super::u59_visuals::PV_ADVANCED_SHADOWS),
                 (PLAYER_CMD_DONE, 0),
             ]
         );

@@ -387,7 +387,10 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                     }
                     state.phase = P_CCED;
                 } else if flag19 {
-                    return yield_at(state, P_WING_MOVEMENT, call(PLAYER_CALL_WING_AIR_VISUALS));
+                    match super::u59_visuals::inline_presentation(PLAYER_ENTRY_WING_AIR_VISUALS, &state.record, &f, ctx.input) {
+                        Some(c) => return yield_at(state, P_WING_MOVEMENT, c),
+                        None => state.phase = P_WING_MOVEMENT,
+                    }
                 } else {
                     state.phase = P_WING_FRAME;
                 }
@@ -490,7 +493,11 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 }
                 if r.rocket_delay > 0 {
                     r.rocket_frame = 1;
-                    return yield_at(state, P_ROCKET_DELAY, call(PLAYER_CALL_ROCKET_BOOT_VISUALS));
+                    if let Some(c) = super::u59_visuals::inline_presentation(PLAYER_ENTRY_ROCKET_BOOT_VISUALS, r, &f, ctx.input) {
+                        return yield_at(state, P_ROCKET_DELAY, c);
+                    }
+                    state.phase = P_ROCKET_DELAY;
+                    continue;
                 }
                 // `else if (!flag19)` (27156) is D's.
                 let (flag19, flag20) = (state.scratch[S_FLAG19], state.scratch[S_FLAG20]);
@@ -888,7 +895,8 @@ mod tests {
         let mut s = at_c(r, PlayerFacts::default());
         s.statics.jump_speed = 5.01;
         let ids = run_to_hand_over(&mut s, |_| PlayerHostResult::default());
-        assert_eq!(*ids.last().unwrap(), PLAYER_CALL_ROCKET_BOOT_VISUALS);
+        // RocketBootVisuals runs inline (no vanity boots: no presentation, no CALL); the hand-over comes after WingFrame.
+        assert_eq!(*ids.last().unwrap(), PLAYER_CALL_WING_FRAME);
         assert_eq!(({ s.phase }, { s.locals }[BODY_FLAG19]), (D_MID_BRANCH, 1));
         assert_eq!(({ s.record.rocket_delay }, { s.record.rocket_frame }), (4, 1));
         assert_eq!({ s.record.velocity_y }, 2.0f32 - 0.1 * 1.0 - 0.5);
