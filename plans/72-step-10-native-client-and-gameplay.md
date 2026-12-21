@@ -5666,3 +5666,11 @@ and `tools/build-host.sh` `errors=0`; `player-unit-boundaries` applied to both t
   stool facts); with a block overhead nothing. Minions: summon a minion, set a target (`MinionAttackTargetNPC`) and kill the NPC, the target must reset to -1; far rest point (>1000 tiles px) resets; stardust guardian (buff, item 3304
   set) shows the three dust points. Portals: a portal gun pair placed and walked into (entry 984 counter up, 0 failures); sitting or sleeping must not jump through (`isLockedToATile`).
 * **Open questions:** none blocking. `UpdateDyes` next, as its own stop, or skip it for the nested-driver groups?
+
+**Stop 2 smoke (coordinator, 2026-12-21):** capture-only event `misc SLOT TYPE` (`miscEquips[SLOT]`), `pstate` also prints
+`portableStoolInfo.IsInUse` and the height. `scratch-repro/visual/n10b8-pets.script` (Shadow Orb 115 in `miscEquips[1]`, a portable
+stool 4341 equipped, Up held while standing) and `n10b8-player.script`, native and `NATIVE_SIM=0`: rows and every tick equal. The
+light pet's buff (19) appears natively. **Entry 983 (`UpdatePortableStoolUsage`) fails natively on first use**
+(`status=-101 command=20 ... running managed`): the managed fallback runs, so the stool works as vanilla (in use, height 42 to
+68) but the native path is not exercised. Likely the entry CALL to `ResizeHitbox` from inside an entry (a nested entry), which is
+what the approved nested sub-entry driver is for; to confirm and fix. Minion target and portals not staged.

@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -84,6 +84,7 @@ internal static class CensusEvents
 				Console.WriteLine("[CAP] drop " + ty + "x" + n + " row " + w + " at " + Main.item[w].position);
 				break;
 			}
+			case "misc": { int slot = int.Parse(a[1]), ty = int.Parse(a[2]); p.miscEquips[slot] = new Item(); if (ty > 0) p.miscEquips[slot].SetDefaults(ty); break; } // capture-only: miscEquips[SLOT] = TYPE
 			case "pstate":
 			{
 				// Capture-only (10b-8 smoke): the buffs, the mount and the stacks of inventory slots 0-9.
@@ -97,6 +98,7 @@ internal static class CensusEvents
 				for (int i = 0; i < Main.maxProjectiles; i++) if (Main.projectile[i].active && Main.projectile[i].owner == p.whoAmI) sb.Append(" " + Main.projectile[i].type + "@" + (int)Main.projectile[i].ai[0]);
 				int wi = 0; for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active) wi++;
 				sb.Append(" life " + p.statLife + "/" + p.statLifeMax + " mana " + p.statMana + "/" + p.statManaMax + " worldItems " + wi);
+				sb.Append(" stool " + p.portableStoolInfo.IsInUse + " h " + p.height);
 				sb.Append(" grapCount " + p.grapCount + " torchLuck " + p.torchLuck.ToString("0.###"));
 				Console.WriteLine(sb.ToString());
 				break;
