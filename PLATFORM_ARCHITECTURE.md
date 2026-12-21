@@ -690,4 +690,8 @@ Rules that hold throughout:
    heavy-mod performance goal, decision 7). The result is a compatibility report in the mod menu (ok, warning with the logged
    reason, broken with the failing mod and scene) and is cached by the set's content fingerprint (the same one the netcode
    handshake uses), so it reruns only when the set changes. It proves only what its scenes reach; the report says what was
-   exercised.
+   exercised. **In the translator's integration flow too (user, 2026-12-21):** a translated mod is not done until it passes the same
+   validation, run by the translator project through the same headless engine: translate → hand or agent fixes for the `TODO`
+   markers → build (WASM and baked) → quick tier → deep tier against the original mod in tModLoader (behaviour) and against the
+   other mods of the target set (overlaps, cost) → the report and the overlap log feed the next fix. The translator calls the
+   engine's validation; it does not keep a copy of it.
