@@ -1118,7 +1118,7 @@ internal static class SnapUiFixture
 			Main.PylonSystem.AddForClient(new TeleportPylonInfo { PositionInTiles = new Terraria.DataStructures.Point16(500, 300), TypeOfPylon = TeleportPylonType.SurfacePurity });
 			Main.PylonSystem.AddForClient(new TeleportPylonInfo { PositionInTiles = new Terraria.DataStructures.Point16(600, 310), TypeOfPylon = TeleportPylonType.Jungle });
 		}
-		if (NPC.RevengeManager != null && MarkersField != null && ((System.Collections.IList)MarkersField.GetValue(NPC.RevengeManager)).Count == 0)
+		if (NPC.RevengeManager != null && MarkersField != null && (RevengeBridge.Live ? RevengeBridge.Count : ((System.Collections.IList)MarkersField.GetValue(NPC.RevengeManager)).Count) == 0)
 		{
 			var ms = new System.IO.MemoryStream();
 			var w = new System.IO.BinaryWriter(ms);

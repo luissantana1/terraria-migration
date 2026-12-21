@@ -1257,6 +1257,12 @@ internal static unsafe class SimHost
 	private static List<(float x, float y, int coins)> RevengeRows()
 	{
 		var rows = new List<(float x, float y, int coins)>();
+		if (RevengeBridge.Live)
+		{
+			// 10b-7: the native store owns the markers (the managed list stays empty).
+			foreach (NativeRevengeMarker m in RevengeBridge.Markers()) rows.Add((m.LocationX, m.LocationY, m.CoinsValue));
+			return rows;
+		}
 		CoinLossRevengeSystem mgr = NPC.RevengeManager;
 		if (mgr == null) return rows;
 		var list = (System.Collections.IList)RevengeMarkersField.GetValue(mgr);

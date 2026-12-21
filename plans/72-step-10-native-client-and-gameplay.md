@@ -4995,3 +4995,30 @@ Read before porting:
 Recommendation given to the user: fold 10b-7 (pressure plates with 10b-8/10b-9, the revenge system with 10b-10, the one-line
 phases when the tick driver leaves the host in 15b) and go on to 10b-6; the alternative is to move both lists now and bridge every
 managed caller, then re-wire them when their families move. The user asked to clarify before answering. Nothing is built.
+
+## 10b-7 status (2026-12-20, DONE; the user chose "port it now")
+
+- **Revenge system** (`rust/crates/terraria_rs/src/sim/revenge.rs`, `csharp/common/PortDiag/RevengeBridge.cs`, rewriter mode
+  `revenge-native`): the marker store (markers, game time, the static id counter, which `Reset` keeps) and the rules natively:
+  `CacheEnemy` (with the world-edge and value gates), the expiration math (vanilla's float lerps, the platinum branch lerping over
+  silver..gold as vanilla does), `IsInvalid`, `IsExpired`, `RemoveExpiredOrInvalidMarkers` (its "removed" lists are lazy queries read
+  after the removal in vanilla, so a server sends nothing there; kept), `CheckRespawns` (outer player box, the attempt lock, the
+  discouraged expiry, the spawn and its destroy send on a dedicated server), `Update`, the network add and destroy. Host operations:
+  `GetNPCInvasionGroup`, `WouldNPCBeDiscouraged` and `SpawnEnemy` (on a managed `RevengeMarker` built with the native id), the sends.
+  The seven public methods of `CoinLossRevengeSystem` that touch the markers call the bridge under `RevengeBridge.Live`
+  (`DrawMapIcons`, the C# client's map, is left); the v58 snapshot reader (`SimHost.RevengeRows`) and the UI fixture read the native
+  list. 5 unit tests.
+- **Pressure plates** (`sim/plates.rs`, `PlateBridge.cs`, rewriter mode `plates-native`): the pressed table natively, in a
+  `PlateTable` that keeps .NET `Dictionary` slot rules (a removed slot on a last-in-first-out free list, reused by the next new key),
+  so the order of the wiring pokes and of the world save is vanilla's; `Update` (first tick after a load), `Reset`, `ResetPlayer`,
+  `DestroyPlate`, `UpdatePlayerPosition` (`Collision.GetTilesIn` order, the XNA rectangle tests, tiles read from the native grid),
+  `WorldFile.SaveWeightedPressurePlates` and `LoadWeightedPressurePlates`. Host operation: the poke (`Wiring.HitSwitch` and send 59).
+  On under `RUST_LIVE=1` with the native grid on. 3 unit tests (the slot reuse order among them).
+- **Not ported, by design:** the one-line phase statements (`_gameUpdateCount++`, `tileSolid[379]` toggles, `WorldUpdateStepper`,
+  `DebugVisualizer`): they write managed variables and move when the tick driver leaves the host (15b).
+- Smoke: `scratch-repro/visual/n10b7-plates.script` (a plate placed at tile 2184 on the arena floor, walked across): `[PLATES]`,
+  `[REVENGE]` and `[WORLD-TIME]` native, the plate placed, the player crossed it (x 34878 to 35021), 2 frames, 0 failures.
+- For the 10b gate: identity runs (live and default), a plate-and-wire capture pair, a revenge marker scenario (an NPC that picked
+  up coins dying, then a player walking back), the world save round trip of the pressed plates.
+
+10b-7 is closed. Next by section 5b's order: 10b-6 (dust, gore, floating text, leashed entities, particles).

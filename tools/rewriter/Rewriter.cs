@@ -141,7 +141,7 @@ internal static class Program
 		if (projectileLifecycleMode) mode = "projectile-lifecycle-foundation";
 		if (projectileUpdateMode) mode = "report";
 		if (rsp == null || !File.Exists(rsp)) { Console.Error.WriteLine("--rsp <refs.rsp> is required"); return 2; }
-		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "achievements-linked" && mode != "inventory-hide-extract" && mode != "entity-struct-calls" && mode != "draw-record" && mode != "audio-trace" && mode != "ui-record" && mode != "light-record" && mode != "dark-safe" && mode != "invasion-report" && mode != "popup-feed" && mode != "hit-feed" && mode != "linked-styles" && mode != "linked-hitbox" && mode != "linked-chat" && mode != "linked-progression" && mode != "linked-tile-look" && mode != "chest-handle" && mode != "bank-handle" && mode != "chest-load-flush" && mode != "chest-close-extract" && mode != "chest-find-native" && mode != "input-raw" && mode != "dedserv-pace" && mode != "tile-census" && mode != "tile-grid-native-write" && mode != "world-time-native" && mode != "rand-census" && mode != "bestiary-dump" && mode != "save-guard") { Console.Error.WriteLine("unsupported --mode"); return 2; }
+		if (mode != "player-update-all" && mode != "sim-tick" && mode != "sim-phases" && mode != "sim-input" && mode != "report" && mode != "stageA" && mode != "stageB" && mode != "unified-random" && mode != "liquid" && mode != "liquid-complete" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "item-defaults" && mode != "recipe-live" && mode != "item-live" && mode != "loot-live" && mode != "drops-live" && mode != "shops-live" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "achievements-linked" && mode != "inventory-hide-extract" && mode != "entity-struct-calls" && mode != "draw-record" && mode != "audio-trace" && mode != "ui-record" && mode != "light-record" && mode != "dark-safe" && mode != "invasion-report" && mode != "popup-feed" && mode != "hit-feed" && mode != "linked-styles" && mode != "linked-hitbox" && mode != "linked-chat" && mode != "linked-progression" && mode != "linked-tile-look" && mode != "chest-handle" && mode != "bank-handle" && mode != "chest-load-flush" && mode != "chest-close-extract" && mode != "chest-find-native" && mode != "input-raw" && mode != "dedserv-pace" && mode != "tile-census" && mode != "tile-grid-native-write" && mode != "world-time-native" && mode != "revenge-native" && mode != "plates-native" && mode != "rand-census" && mode != "bestiary-dump" && mode != "save-guard") { Console.Error.WriteLine("unsupported --mode"); return 2; }
 		// Entity and Item have a staged path. Any other type is report-only until a decision says otherwise.
 		if (targetType != "Terraria.Entity" && targetType != "Terraria.Item" && mode != "report" && mode != "tile-grid" && mode != "tile-grid-owner" && mode != "solid-collision" && mode != "solid-tiles" && mode != "empty-tile" && mode != "world-point-solid" && mode != "worldgen-solid-tiles" && mode != "can-hit" && mode != "line-sight" && mode != "can-hit-check" && mode != "wall-substeps" && mode != "liquid-contact" && mode != "water-collision" && mode != "movement-collision" && mode != "slope-collision" && mode != "collision-search" && mode != "any-advanced-collision" && mode != "collision-pure-final" && mode != "collision-entity-final" && mode != "collision-effects-final" && mode != "collision-conveyor-final" && mode != "collision-switch-final" && mode != "projectile-lifecycle-foundation" && mode != "projectile-kill-foundation" && mode != "projectile-kill-damage-tape" && mode != "projectile-kill-player-buff-tape" && mode != "projectile-kill-achievement-tape" && mode != "projectile-kill-wiring-tape" && mode != "projectile-kill-child-tape" && mode != "projectile-kill-random-spawn-tape" && mode != "projectile-kill-random-cloud-tape" && mode != "projectile-kill-nebula-tape" && mode != "projectile-kill-rainbow-slime-tape" && mode != "projectile-kill-ai147-tape" && mode != "projectile-kill-type510-tape" && mode != "projectile-kill-world-randomization-tape" && mode != "projectile-kill-type385-tape" && mode != "projectile-kill-projectile-net-update-tape" && mode != "projectile-kill-legacy-child-group-tape" && mode != "projectile-kill-type229-child-group-tape" && mode != "projectile-kill-type117-child-group-tape" && mode != "projectile-kill-type99-network-tape" && mode != "projectile-kill-type99-item-tape" && mode != "projectile-kill-type99-world-tape" && mode != "projectile-kill-type1053-lava-tape" && mode != "projectile-kill-geode-tape" && mode != "projectile-kill-complex-legacy-tape" && mode != "projectile-kill-final-legacy-tape" && mode != "projectile-kill-k01-tape" && mode != "projectile-kill-k02-k03-tape" && mode != "projectile-kill-generic-state-tape" && mode != "projectile-kill-tile-helper-tape" && mode != "projectile-kill-helper-item-tape" && mode != "projectile-bomb-prepare" && mode != "projectile-update-boundaries" && mode != "npc-update-boundaries" && mode != "npc-unit-boundaries" && mode != "player-unit-boundaries" && mode != "player-private-fields" && mode != "mount-private-fields" && mode != "mount-unit-boundaries" && mode != "item-slot-boundaries" && mode != "achievements-server-guard" && mode != "achievements-linked" && mode != "inventory-hide-extract" && mode != "chest-handle" && mode != "bank-handle" && mode != "chest-load-flush" && mode != "chest-close-extract" && mode != "chest-find-native") { Console.Error.WriteLine("--type " + targetType + " supports --mode report only"); return 2; }
 		if (projectileLifecycleMode) mode = "projectile-lifecycle";
@@ -174,6 +174,8 @@ internal static class Program
 		if (mode == "tile-census") return RewriteTileCensus(trees, texts, apply);
 		if (mode == "tile-grid-native-write") return RewriteTileGridNativeWrite(trees, texts, apply);
 		if (mode == "world-time-native") return RewriteWorldTimeNative(trees, texts, apply);
+		if (mode == "revenge-native") return RewriteRevengeNative(trees, texts, apply);
+		if (mode == "plates-native") return RewritePlatesNative(trees, texts, apply);
 		if (mode == "hit-feed") return RewriteHitFeed(trees, texts, apply);
 		if (mode == "linked-styles") return RewriteLinkedStyles(trees, texts, apply);
 		if (mode == "linked-progression") return RewriteLinkedProgression(trees, texts, apply);
@@ -5317,6 +5319,84 @@ internal static class Program
 		}
 		if (apply) File.WriteAllText(tree.FilePath, text);
 		Console.WriteLine("tile-census " + (apply ? "applied" : "would apply") + ": " + hooks + " setter hook(s) in 1 file(s)");
+		return 0;
+	}
+
+	// plan 72, 10b-7: `--mode plates-native [--apply]` (server and host trees). The first statement of PressurePlateHelper's Update,
+	// Reset, ResetPlayer, UpdatePlayerPosition and DestroyPlate, and of WorldFile's SaveWeightedPressurePlates and
+	// LoadWeightedPressurePlates, becomes a call into `PlateBridge` under `PlateBridge.Live`; otherwise the managed bodies run
+	// unchanged. Refuses unless every signature is found exactly once in its file. A second apply changes nothing.
+	private static int RewritePlatesNative(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		const string B = "global::Terraria.PortDiag.PlateBridge";
+		var files = new (string suffix, (string sig, string stmt)[] hooks)[] {
+			("/Terraria/GameContent/PressurePlateHelper.cs", new[] {
+				("public static void Update()\n\t{\n", "if (" + B + ".Live)\n\t\t{\n\t\t\t" + B + ".Update();\n\t\t\treturn;\n\t\t}\n"),
+				("public static void Reset()\n\t{\n", "if (" + B + ".Live)\n\t\t{\n\t\t\t" + B + ".Reset();\n\t\t\treturn;\n\t\t}\n"),
+				("public static void ResetPlayer(int player)\n\t{\n", "if (" + B + ".Live)\n\t\t{\n\t\t\t" + B + ".ResetPlayer(player);\n\t\t\treturn;\n\t\t}\n"),
+				("public static void UpdatePlayerPosition(Player player)\n\t{\n", "if (" + B + ".Live)\n\t\t{\n\t\t\t" + B + ".UpdatePlayerPosition(player);\n\t\t\treturn;\n\t\t}\n"),
+				("public static void DestroyPlate(Point location)\n\t{\n", "if (" + B + ".Live)\n\t\t{\n\t\t\t" + B + ".DestroyPlate(location);\n\t\t\treturn;\n\t\t}\n"),
+			}),
+			("/Terraria/IO/WorldFile.cs", new[] {
+				("public static int SaveWeightedPressurePlates(BinaryWriter writer)\n\t{\n", "if (" + B + ".Live)\n\t\t{\n\t\t\treturn " + B + ".Save(writer);\n\t\t}\n"),
+				("public static void LoadWeightedPressurePlates(BinaryReader reader)\n\t{\n", "if (" + B + ".Live)\n\t\t{\n\t\t\t" + B + ".Load(reader);\n\t\t\treturn;\n\t\t}\n"),
+			}),
+		};
+		var outTexts = new List<(string path, string text)>();
+		int edits = 0;
+		foreach (var (suffix, hooks) in files)
+		{
+			var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
+			if (tree == null) { Console.Error.WriteLine("plates-native: " + suffix + " missing; nothing written"); return 4; }
+			string text = texts[tree.FilePath];
+			if (text.Contains("PortDiag.PlateBridge.Live")) continue;
+			foreach (var (sig, stmt) in hooks)
+			{
+				int at = text.IndexOf(sig, StringComparison.Ordinal);
+				if (at < 0 || text.IndexOf(sig, at + 1, StringComparison.Ordinal) >= 0) { Console.Error.WriteLine("plates-native: " + sig.Split('\n')[0] + " not found exactly once; nothing written"); return 4; }
+				int body = at + sig.Length;
+				text = text.Substring(0, body) + "\t\t" + stmt + text.Substring(body);
+				edits++;
+			}
+			outTexts.Add((tree.FilePath, text));
+		}
+		if (apply) foreach (var (path, text) in outTexts) File.WriteAllText(path, text);
+		Console.WriteLine("plates-native " + (apply ? "applied" : "would apply") + ": " + edits + " edit(s) in " + outTexts.Count + " file(s)" + (edits == 0 ? " (already present)" : ""));
+		return 0;
+	}
+
+	// plan 72, 10b-7: `--mode revenge-native [--apply]` (server and host trees). The first statement of each public method of
+	// `CoinLossRevengeSystem` that touches the markers becomes `if (RevengeBridge.Live) { RevengeBridge.X(...); return; }`: with
+	// RUST_LIVE=1 the native store (`sim/revenge.rs`) owns the markers; otherwise the managed bodies run unchanged. `DrawMapIcons`
+	// (the C# client's map) is left alone. Refuses unless every signature is found exactly once. A second apply changes nothing.
+	private static int RewriteRevengeNative(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply)
+	{
+		var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith("/Terraria/GameContent/CoinLossRevengeSystem.cs"));
+		if (tree == null) { Console.Error.WriteLine("revenge-native: CoinLossRevengeSystem.cs missing; nothing written"); return 4; }
+		string text = texts[tree.FilePath];
+		if (text.Contains("PortDiag.RevengeBridge.Live")) { Console.WriteLine("revenge-native " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s) (already present)"); return 0; }
+		const string B = "global::Terraria.PortDiag.RevengeBridge";
+		var hooks = new (string sig, string call)[] {
+			("public void AddMarkerFromReader(BinaryReader reader)\n\t{\n", B + ".AddFromReader(reader);"),
+			("public void DestroyMarker(int markerUniqueID)\n\t{\n", B + ".Destroy(markerUniqueID);"),
+			("public void CacheEnemy(NPC npc)\n\t{\n", B + ".CacheEnemy(npc);"),
+			("public void Reset()\n\t{\n", B + ".Reset();"),
+			("public void Update()\n\t{\n", B + ".Update();"),
+			("public void CheckRespawns()\n\t{\n", B + ".CheckRespawns();"),
+			("public void SendAllMarkersToPlayer(int plr)\n\t{\n", B + ".SendAllToPlayer(plr);"),
+		};
+		foreach (var (sig, call) in hooks)
+		{
+			int at = text.IndexOf(sig, StringComparison.Ordinal);
+			if (at < 0 || text.IndexOf(sig, at + 1, StringComparison.Ordinal) >= 0) { Console.Error.WriteLine("revenge-native: " + sig.Split('\n')[0] + " not found exactly once; nothing written"); return 4; }
+		}
+		foreach (var (sig, call) in hooks)
+		{
+			int body = text.IndexOf(sig, StringComparison.Ordinal) + sig.Length;
+			text = text.Substring(0, body) + "\t\tif (" + B + ".Live)\n\t\t{\n\t\t\t" + call + "\n\t\t\treturn;\n\t\t}\n" + text.Substring(body);
+		}
+		if (apply) File.WriteAllText(tree.FilePath, text);
+		Console.WriteLine("revenge-native " + (apply ? "applied" : "would apply") + ": " + hooks.Length + " edit(s) in 1 file(s)");
 		return 0;
 	}
 

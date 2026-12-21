@@ -1,8 +1,8 @@
 # Handoff: project state (2026-12-20, end of session)
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
-(`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way and waits on
-**one open decision from the user (10b-7, below)**. Ask the user before starting anything else.
+(`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way; the next sub-step is
+10b-6 (dust, gore, floating text, leashed entities, particles). Stop after each sub-step and report.
 
 ## Where the project stands
 
@@ -25,8 +25,8 @@ Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE
 | 10b-3b | FOLDED into 10b-9 (user) | Chest contents were already native, the live liquid pass already runs on the native grid; the liquid lists, `AddWater`/`DelWater` and the merge checks move with their callers in 10b-9. |
 | 10b-4a | DONE | `Main.UpdateTime`, `UpdateTime_StartDay`, `UpdateTime_StartNight` run in Rust (`rust/crates/terraria_rs/src/sim/world_time.rs`): the first native tick phase. C# side `csharp/common/PortDiag/WorldTimeBridge.cs`, rewriter mode `world-time-native`. The questions about players and NPCs stay calls into C# until 10b-8/10b-10 (part 3 folded). |
 | 10b-4b | DONE | `UpdateTime_SpawnTownNPCs` in Rust (same module). |
-| **10b-7** | **OPEN: waits for the user** | See below. |
-| 10b-6, 8, 9, 10, 11, 12, 13, 5, gate | not started | In that order (plan 72 "10b plan refresh", "Refreshed order and size"). |
+| 10b-7 | DONE (user: port it now) | The coin-loss revenge system (`sim/revenge.rs`, `RevengeBridge.cs`, mode `revenge-native`) and the weighted pressure plates (`sim/plates.rs`, `PlateBridge.cs`, mode `plates-native`, with .NET `Dictionary` slot order) run natively. The one-line phase statements stay host statements until 15b. |
+| 10b-6, 8, 9, 10, 11, 12, 13, 5, gate | not started (10b-6 next) | In that order (plan 72 "10b plan refresh", "Refreshed order and size"). |
 
 ### The world-phase framework (built in 10b-4, reused by later phases)
 
@@ -38,21 +38,11 @@ and back after it, so a callee that changes a world value is seen at once. `Main
 native between them are grouped into one operation, in vanilla's order. A C# exception in an operation is rethrown after
 the native call returns.
 
-### The open decision: 10b-7
+### 10b-7 (decided and done)
 
-10b-7 was "pressure plates, `CoinLossRevengeSystem`, `tileSolid`, counter, debug". Reading the code showed:
-- **Pressure plates** (`PressurePlateHelper`): the phase body only acts on the first tick after a world load. Its
-  "pressed" table is written by player movement (`UpdatePlayerPosition`, from `Player.Update`), world load and save, and
-  wiring.
-- **Revenge system** (`CoinLossRevengeSystem`, 532 lines): its marker list is written when an NPC dies (`CacheEnemy`), read
-  by NPC spawning (`CheckRespawns`) and the map, and synced over the network.
-- **The rest** (`_gameUpdateCount++`, `tileSolid[379]` toggles, `WorldUpdateStepper`/`DebugVisualizer` lines): one-line
-  writes to C# variables. A Rust version would still write the same C# variables, so it gains nothing until the host goes.
-
-The recommendation put to the user: **fold** 10b-7 (pressure plates with 10b-8/10b-9, the revenge system with 10b-10, the
-one-line phases when the tick driver leaves C# in 15b) and go on to 10b-6. The alternative is to port both lists now and
-bridge every C# caller, then re-wire them again later. **The user asked to clarify before answering; the decision is
-theirs.** Do not start 10b-7 or 10b-6 before it.
+The user chose to port 10b-7 now rather than fold it. Both lists (revenge markers, pressed plates) live in Rust; their managed
+callers (NPC death and spawn, player movement, world load and save, the network, the snapshot) reach them through the bridges, and
+will be re-wired again when 10b-8/9/10 move those callers.
 
 ## Rules for 10b (the user's decisions, 2026-12-20)
 
@@ -71,6 +61,7 @@ theirs.** Do not start 10b-7 or 10b-6 before it.
   (same hash; it held after 10b-3a and 10b-4a part 1).
 - Day/night capture pair without the pinned client clock (the captures set `TRS_TIME=12:00` and `TRS_LINKED_NOON`).
 - Town NPC move-in compare against vanilla.
+- A plate-and-wire capture pair, a revenge marker scenario, the world save round trip of the pressed plates.
 - The full arena, census, surface, forest, cave, death, dark and hover scenes, port against vanilla.
 
 ## How to work here
