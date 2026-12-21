@@ -5176,3 +5176,83 @@ to 864 (x3.31); together 2,344 to 3,555, **x1.52** (not the x2.8 used in section
 
 The whole is far above one stop's size (rule: split multi-thousand-line steps; 10b-6's bound about 1,100 C# per part), so 10b-8
 stays split; six parts, each at or under ~1,100 C#. Waits for the user.
+
+## 10b-8 status (2026-12-21, Sonnet agent, main-session rules: build, unit tests, rewriter only; parts 1-3 built, parts 4-6 not started)
+
+Gate used per part: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test --release -p terraria_rs --lib player` passing
+(748 after part 1, 755 after part 2, 759 after part 3); `tools/build-server.sh` and `tools/build-host.sh` 0 errors; rewriter mode
+`player-unit-boundaries` applied to both trees and idempotent (0 edits on the second run). No identity run, capture, oracle or window was run:
+none of the new entries has run in the host yet. The coordinator's smoke test is the first run.
+
+**The pattern used (same as the existing player module).** A hooked method becomes `PlayerBridge.RunEntry(this, PlayerEntry.X, ref args)` through a
+`PlayerItemHook` row of the rewriter mode `player-unit-boundaries` (the wrapper is generated from the parameter types; the body moves to `XCSharp`).
+Entries live in new units 58 and 59 (units 43..54 are the item pump's), so `PLAYER_ENTRY_SLOTS` / C# `PlayerEntry.Slots` grew 928 -> 944 -> 960 (the
+ten tests that asserted 928 now assert `>= 928`). The unit state machine does the state logic natively and hands every other-system step to the host as one
+SERVICE (answers read) or PRESENTATION (dust, light, sound; plays at its pristine place, `Main.rand` draws included) of the unit's id block
+`player_unit_id(58 / 59, n)`; the C# side is a `PresentationUnitNN` / `ServiceUnitNN` partial. New shared helper `player/pres_queue.rs` (a queue of up to 7
+presentations in `state.locals`, phase 990) for methods that compute first and play after.
+
+### Part 1: `WingFrame` (pristine 29722-30826, 1,105 lines) - DONE
+* Native: the whole frame logic of every wing type (`wingFrame`, `wingFrameCounter`, `rocketDelay2`; wings 4, 12, 22, 24, 28, 29, 30, 33, 34, 38, 39,
+  43-51 and the generic ladder), `ShouldDrawWingsThatAreAlwaysAnimated`, `GetWingsFunctionalityForVisuals` (the `canHoverBoostHorizontally` input is
+  CALL 134 `GetWingStats(wingsLogic)`, floats[3]). No `Main.rand` draw is native: all four draw sites (wings 29, 30, 33, 45) are inside the dust blocks.
+* Host: presentations 258000-258011 (`PlayerUnit58Frame.cs`, pristine dust blocks verbatim): sound Item13/Item24, rocket dust, wings 30/33/38/39/45/29
+  dust, the three helper dusts (`ChickenBonesWingDust`, `HeroicisWingDust`, `KazzymodusWingDust`, called by reflection) and wings 28's light.
+* Entry 928 (`PLAYER_ENTRY_WING_FRAME`, arg ints[0] = wingFlap). Files: `rust/crates/terraria_rs/src/player/u58_wing_frame.rs` (~560 lines with 7 tests),
+  `pres_queue.rs`, `csharp/common/PortDiag/PlayerUnit58Frame.cs`. Commit f6c9457.
+* The Update body still reaches it through CALL 108 -> managed wrapper -> native (the round trip part 5 was to remove).
+
+### Part 2: `PlayerFrame` (pristine 36104-36997, 894 lines) - DONE
+* Native: swim counter, effective head/body/legs (facts `armor_slot`), capes (`IncludedCapeBack`, `IncludedCapeFront`, `IncludeCapeFrontAndBack`, the
+  backpack/tail/back layers, tables written in the unit from pristine `ArmorIDs`), belt/hand flags, werewolf and merman outfits, the effect-flag resets, turtle
+  and spider armour, the face logic (`OverrideHelmet`, `DrawInFaceUnderHairLayer`, `UseAltFaceHeadDraw`, `AltFaceHead`), the paused-or-frozen return, the
+  social flags, the mount leg frames, the leg and body frame rectangles (swim, fall, walk with `legFrameCounter` doubles, sandstorm, item use styles 1-13,
+  pulley, hold styles, shield, mount body frame, grapple pose from the hook projectiles, float, jump, wings, legs 140 and 217, headgear Y offsets).
+* Host (SERVICES 258100-258107, presentation 258020, `PlayerUnit58Player.cs`): `UpdateVisibleAccessories`, `SetMatch` x3 (static armour-set table), `SetArmorEffectVisuals`,
+  hermes step sound + `ApplyArmorSoundAndDustChanges` (+ the legs-140 sound), `ShouldDrawFootball` + `SetCompositeArmBack`, the mount block
+  (`TryBeginningFlight`/`UpdateFrame`/`TryLanding` with the type-0 flying dust; answers `mount.BodyFrame`), `ChangeDir` (tile collision), `rabbitOrderFrame.Update()`;
+  the set-bonus dust and the 267/236 set dust as one presentation (the `ArmorSetDye()` draws play where pristine runs them). `Item.GetDrawHitbox(HeldItem.type, this)` is
+  not ported: it only loads the item texture on a client and its result is discarded.
+* **Record grew (decision-free, generator change):** `tools/gen-player-record.py` now carries `Rectangle` fields as four ints (`headFrame`, `bodyFrame`,
+  `legFrame`, `hairFrame` -> `*_x/_y/_w/_h`, C# self-check kind `ri`); the record is 10,089 bytes (was 10,025), 1,049 fields. New facts bit `PLAYER_HELD_NO_WET` (`HeldFlags` bit 10)
+  and world flag `PLAYER_WORLD_GAME_PAUSED` (bit 30); no struct layout change, no snapshot bump, no new command kind or input bit.
+* `can_visually_hold_style` split out of `u15_styles.rs` (shared with `ItemCheck`'s `CanVisuallyHoldItem`).
+* Entry 929 (`PLAYER_ENTRY_PLAYER_FRAME`, no args). Files: `u58_player_frame.rs` (~830 lines with 7 tests), `PlayerUnit58Player.cs`. Commit 5b19d3f.
+
+### Part 3: the visual methods (unit 59, entries 944-953) - DONE
+* Native state: `ResetVisibleAccessories` (944+9 = 953) and `UpdateSocialShadow` (951; the record now carries `shadowPos`, `shadowRotation`, `shadowOrigin`,
+  `shadowDirection`; record 10,161 bytes, 1,053 fields).
+* Native early-outs + one host presentation each (ids 259000-259007, `PlayerUnit59Visuals.cs`, pristine bodies extracted verbatim, `this` -> `p`): `RocketBootVisuals` (944),
+  `WingAirVisuals` (945), `UpdateArmorLights` (946), `Yoraiz0rEye` (947), `UpdateHairDyeDust` (948), `UpdateParticles` (949), `UpdateAdvancedShadows` (950, the managed ring of 60
+  `AdvancedPlayerShadow`s stays managed: a presentation structure), `DoDeadCellsBeheadedParticles` (952). The early-outs are the methods' own first conditions on the
+  record, facts and world flags.
+* **Found already native:** `DoubleJumpVisuals` (22070) is called only inside the Update body, whose segment C already makes the branch choice and the one state write (`sandStorm`)
+  (`double_jump_visuals_write`) and defers the dust as CALL 863; there is nothing left to port, no entry added. The presentation methods were already deferred effects (`PLAYER_PRESENTATION_CALLS`);
+  the new entries keep the same C# bodies behind a native early-out, so the real remaining work for them is the Rust client drawing its own dust (a later step), not the host.
+* Files: `u59_visuals.rs` (~290 lines with 4 tests). Commit 49d1462.
+
+### Parts 4-6: NOT started (scoping findings for the next session)
+* **Part 4.** `WOFTongue` (22447, 65 lines) needs `Main.wofNPCIndex` (not in `PlayerWorldInput`), the NPC rows, `Hurt`/`KillMe` (native entries), `AddBuff` (native) and projectile kills (CALL): tractable, about 150 lines Rust.
+  `QuickBuff` (5760) and `QuickMount` (6039) are orchestration over helpers that are not in the listed scope (`QuickBuff_PickBestFoodItem`, `QuickBuff_ShouldUseItem`,
+  `QuickBuff_UseItemForBuff`, `QuickMount_GetItemToUse`, `QuickMinecart`, `QuickMinecartSnap`, `mount.TryDismountWithResult`, `PlayerNoSpaceTeleport`): a native port is a skeleton with 8 CALL types and
+  a CALL per inventory slot; do it only together with those helpers (they are about 300 more C# lines). `PurgeDD2EnergyCrystals` (31751) walks the inventory, the trash, the mouse item and five chest stores:
+  it needs item rows 0..58 plus the chest store, so it belongs with the item/chest bridge. The torch CALLs 694-701 are tile scans (`TryRecalculatingTorchLuck`, `TorchAttack`) that need read access to the
+  native tile grid from the player module; no accessor for the tile grid exists in `PlayerContext`. `Update_NPCCollision`, `GrabItems` and `QuickGrapple` were read only by name.
+* **Part 5/6** were not started. The 26 small calls, `SelectedItemState` and the helper classes (`PlayerSittingHelper` 324, `PlayerSleepingHelper` 281, `PlayerEyeHelper` 149,
+  `PlayerIntentionGuesser` 124, `TagEffectState` 120, `ShimmerUnstuckHelper` 58) are as sized in "10b-8 measured split". The native->C#->native round trips (`WingFrame`, `PlayerFrame`, the ten
+  visual methods are CALLs 108, 89, 98-103, 106, 107, 109, 111 from the Update body) are the part-5 removal target: `WingFrame` and `PlayerFrame` are resumable state machines, so a direct call needs a
+  sub-phase range in `u3_body_c.rs` / `u1_body_a.rs` (the pump already runs `pq_drive` phases); the pure-presentation entries can be called by yielding the presentation ids directly.
+
+### What the 10b gate (and the smoke test) must check for parts 1-3
+* The host starts with `PLAYER_LIVE`/`RUST_LIVE` (the native sim default): `PlayerBridge` entries 928, 929 and 944-953 appear in the per-entry native counters, and the failure counters stay 0
+  (`PlayerBridge.Failures(entry)`); a native failure restores the record and runs the managed body, so it is a log line, not a crash.
+* The record layout check at startup (`trs_player_layout`, `RoundTripSelfCheck`) passes with the four rectangles and the shadow arrays (the `ri` kind is new in the self-check).
+* Smoke script: walk (leg frames), jump with wings and with rocket boots (Wing frames 4/12/22/etc. need the item: a few wings from `CensusEvents` `give`/`equip`), double jump, a mount (frames and
+  `P_MOUNT` service), sit on a chair and sleep in a bed (legs 217, helper facts), swing a sword and a bow (use-style poses), grapple (hook pose from the projectile rows), equip a cape body, werewolf/merman
+  buffs, a vanity set with dust (head 5/body 5/legs 5, 267/236 set), frozen/stoned (`CCed` return).
+* Compare against vanilla captures: `bodyFrame.Y` and `legFrame.Y` per tick (the snapshot already carries them), wing frame per tick, dust counts are random (compare ranges).
+* Cost to watch: `PlayerFrame` makes about 8 SERVICE round trips per call (each applies and repacks the 10 KB record); `PlayerBridge` timing counters (`PlayerTiming`) show it. If the tick time grows,
+  batch the three `SetMatch` calls into one service (all three read head/body/legs only) and fold `UpdateVisibleAccessories` into it.
+* Deferred-presentation caveat (same as the existing CALL presentations): the dust and light presentations play after the tick when the sim defers effects, and read the player as it is then; the dust
+  blocks read position, velocity, direction and colours only, which the frame methods do not change.
+* No gameplay difference is intended anywhere in parts 1-3. Not verified by any run.

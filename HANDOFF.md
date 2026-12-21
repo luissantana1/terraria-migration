@@ -2,7 +2,7 @@
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
 (`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way; the next sub-step is
-10b-8. Stop after each sub-step and report.
+10b-8 (parts 4-6; parts 1-3 built, see plan 72 "10b-8 status"). Stop after each sub-step and report.
 
 ## Where the project stands
 
@@ -27,7 +27,8 @@ Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE
 | 10b-4b | DONE | `UpdateTime_SpawnTownNPCs` in Rust (same module). |
 | 10b-7 | DONE (user: port it now) | The coin-loss revenge system (`sim/revenge.rs`, `RevengeBridge.cs`, mode `revenge-native`) and the weighted pressure plates (`sim/plates.rs`, `PlateBridge.cs`, mode `plates-native`, with .NET `Dictionary` slot order) run natively. The one-line phase statements stay host statements until 15b. |
 | 10b-6 | DONE | Dust, gore, floating text needed nothing (server no-ops). The leashed entities (kites, critters) run natively on the dedicated host: `sim/leashed.rs` (store, sections, update loop, anchor, net payloads), `leashed_critter.rs` (base, Walker, Flyer, Jumper, 18 small classes), `leashed_kite.rs`; `LeashedBridge.cs` (+`LeashedBridgeKite.cs`), rewriter mode `leashed-native`; log line `[LEASHED] the leashed entities (kites, critters) run natively`. Only netMode 2 goes native. Plan 72 "10b-6 status". |
-| 8, 9, 10, 11, 12, 13, 5, gate | not started (10b-8 next) | In that order (plan 72 "10b plan refresh", "Refreshed order and size"). |
+| 10b-8 | PARTS 1-3 BUILT, 4-6 NOT STARTED (plan 72 "10b-8 status") | `WingFrame` (entry 928), `PlayerFrame` (929), the ten visual methods (944-953) native in player units 58/59 (`u58_wing_frame.rs`, `u58_player_frame.rs`, `u59_visuals.rs`, `pres_queue.rs`; C# `PlayerUnit58Frame.cs`, `PlayerUnit58Player.cs`, `PlayerUnit59Visuals.cs`); the record carries the four frame rectangles and the social shadow history (10,161 bytes); not run yet: the coordinator's smoke test is the first run. `DoubleJumpVisuals` was already native. Left: part 4 (WOFTongue, QuickBuff/QuickMount with their helpers, PurgeDD2, torch scans, NPC collision, GrabItems, QuickGrapple), part 5 (26 small calls, `SelectedItemState`, round-trip removal), part 6 (helper classes). |
+| 9, 10, 11, 12, 13, 5, gate | not started | In that order (plan 72 "10b plan refresh", "Refreshed order and size"). |
 
 ### The world-phase framework (built in 10b-4, reused by later phases)
 
