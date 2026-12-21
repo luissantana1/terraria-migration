@@ -5629,7 +5629,7 @@ Done in part 5 (a): `UpdateMiscCounter`, `CanConsumeConsumableItem` (commit 7398
 ### Smoke test (coordinator): what to exercise
 * **Entry 982:** equip boots in the vanity or accessory slots (`give` then `equip`): Rocket Boots 128 (`vanity_rocket_boots` 1), 405 and 898 (2), 4874 (5 plus hellfire treads), 1862 (3), 5000 (4), 3200 or 3990 (sail dash), 1579 (cold dash), 4055 (desert dash), 3993 (fairy boots and 2). Equip one, then another, to see the dashes cancel (the `pstate` line shows the boot values; check that the old flags are cleared). The visual effect: the rocket boot flames and the fairy trail, compared with vanilla as before.
 * Expect the native counter for entry 982 to rise with the equip (the caller is `ApplyEquipFunctional`'s prologue, CALL `PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS` 'wrapper'), with 0 failures and no `native ... failed` line.
-* Items 54 (unequipping by the cancel path) and an item outside the switch (any ordinary accessory) must leave the boot values unchanged.
+* Item 54 (the cancel case: all dashes and treads cleared, the rocket value unchanged) and an item outside the switch (any ordinary accessory) must leave the boot values unchanged.
 
 ### Commits
 * `2fa5bdb0` 10b-8 part 5 (a) stop 1: UpdateBootVisualEffects native (entry 982).
