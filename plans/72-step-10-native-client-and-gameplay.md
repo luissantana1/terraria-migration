@@ -5147,3 +5147,12 @@ counted in the 10b-1 census), not porting.
 `WOFTongue` 65; `TryRecalculatingTorchLuck` 65 (helper); `QuickMount` 56; small ones (hair dye dust, particles, shadows, dead
 cells, visible accessories, `RelightTorches`) 142. Total about 3,790 C# (about 10,600 Rust), against plan's ~9,970. The ~40
 small CALLs of 8h2 and `SelectedItemState` not yet re-checked. Waits for the user.
+
+**8h2 re-check (2026-12-21):** the named player CALLs hit in the 10b-1 census runs, minus the ones above, classified the same
+way. Still managed in `Player.cs`: 26 methods, 585 pristine lines (`ItemCheck_PlayInstruments` 133, `UpdateBootVisualEffects` 48,
+`SpawnMinionOnCursor` 31, `UpdateFishingBobber`, `UpdateMinionTarget`, `UpdatePetLight` 30 each, `RotatedRelativePoint`,
+`UpdateDyes` 28, and 18 more under 25). Plus `SelectedItemState` 399-552 (154). The rest of the hit names live in other classes
+(the player helpers `SittingUpdate`, `SleepingUpdate`, `EyeHelperUpdate`, `ShimmerUnstuckHelperUpdate`, `TagEffectStackUpdate`,
+`IntentionGuesserUpdate`, `CloneToLastVisualized`; the mount calls `MountSetMount`, `MountUpdateEffects`, `MountHover`,
+`MountDismount`, the drill; `ItemTurnToAir`, `ItemSetDefaults`, `CutTilesForItem`, `CanNpcBeHit`), not measured here; the census
+ids without a name are getters and services. **10b-8 total left: about 4,530 C# (about 12,700 Rust) plus the other-class helpers.**
