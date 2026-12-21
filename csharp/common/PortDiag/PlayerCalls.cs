@@ -73,7 +73,7 @@ internal static unsafe partial class PlayerBridge
 		{ 124, ("Update_SnakeBand", CallKind.V0) }, { 125, ("UpdateNearbyInteractableProjectilesList", CallKind.V0) }, { 126, ("UpdateReleaseUseTile", CallKind.V0) },
 		{ 127, ("ChestChangeEvents", CallKind.V0) }, { 128, ("PurgeDD2EnergyCrystals", CallKind.V0) }, { 129, ("WOFTongue", CallKind.V0) }, { 130, ("TryPortalJumping", CallKind.V0) },
 		{ 131, ("ItemCheck_ManageRightClickFeatures", CallKind.V0) }, { 137, ("KeyDoubleTap", CallKind.VI) }, { 139, ("HasItem", CallKind.BI) }, { 142, ("QuickGrapple", CallKind.V0) },
-		{ 143, ("QuickMount", CallKind.V0) },
+		{ 143, ("QuickMount", CallKind.V0) }, { 181, ("QuickBuffCSharp", CallKind.V0) },
 	};
 
 	private static readonly Dictionary<int, Delegate> _callDelegates = new Dictionary<int, Delegate>();

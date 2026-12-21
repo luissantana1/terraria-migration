@@ -5263,3 +5263,29 @@ ok (record 10,161 bytes, 1,053 fields), record self-check round trip and per-fie
 pristine throws, 0 exceptions, 2 frames; the player flew (y 3078 to 2555) and the flight frame shows the wings and the body and leg
 frames drawn. The log has no per-entry counters, so the frame-by-frame compare against vanilla is left to the 10b gate. Parts 4-6
 wait for the user (with the part 4 question: QuickBuff and QuickMount with their helpers, about 300 more C# lines, or left managed).
+
+## 10b-8 QuickBuff/QuickMount status (2026-12-21, Sonnet agent; the user's decision: port them with their helpers, before parts 4-6)
+
+Plan 72 Q8 ("QuickBuff and QuickMount native in 10b-8") is met. Player unit 60 (`player/u60_quick.rs`, ~520 lines with 6 tests), entries 960 `QuickBuff()`
+(pristine 5760) and 961 `QuickMount()` (6039); `PLAYER_ENTRY_SLOTS` is now 976 (C# `PlayerEntry.Slots` too). Both entries read item rows 0..=100
+(`player_item_rows`). Rewriter: two `PlayerItemHook` rows in `player-unit-boundaries`, applied to both trees, idempotent.
+* **Native, QuickBuff:** the early-outs (pending inventory actions via the existing query service, cursed, CCed, dead, spectating), `CountBuffs` with pristine's
+  `buffType[num]` indexing, `QuickBuff_PickBestFoodItem` and `_FindFoodPriority`, the inventory loop, `QuickBuff_ShouldUseItem` (stack, type, buff, summon, mana cost
+  `(int)((float)mana * manaCost)`, the `Main.rand.Next(3)` pick for buff 27 in pristine's order, after the mana and filter steps), `QuickBuff_UseItemForBuff`
+  (duration 3600 default, native `AddBuff`, stack consumption, `TurnToAir` CALL), the early dismount (CALL 169) and the final sound (presentation 260020, by the last used
+  item's type, as `UseSound` of the last assignment wins). `ItemCheck_TryStartUse` and `ApplyManaRegenerationDelay` are the native entries called as entry CALLs.
+* **Service 260100** answers `QuickBuff_ShouldBotherUsingThisBuff` plus the `Main.lightPet` / `vanityPet` / collector's-edition filters (Main tables).
+* **Void bag (`bank4`) is not ported natively:** it has no item rows. When `useVoidBag()` and the bank has any item with a buff (or the store has no entry for the bank), the whole
+  method runs managed before anything is changed (CALL 181, `QuickBuffCSharp`), the same device `QuickMana` uses. A player without a void bag, or with none useful in it, never takes this path.
+* **Native, QuickMount:** the mounted branch (`FailedNoSpace` count and location, the third failure's forced dismount, the net-mode choice), the unmounted guards,
+  `QuickMount_GetItemToUse` (`miscEquips[3]` row 94, then the inventory; carts excluded through `MountID.Sets.Cart`), the choice between mounting and `QuickMinecart`, `SetMount` (native mount entry, CALL 180).
+  **Services 260101-260108:** `TryDismountWithResult`, `Dismount(ignoreEffect)`, `PlayerNoSpaceTeleport`, net message 73, `CanMount`, `QuickMinecart`, `QuickMinecartSnap`, `TryingToUseItem`
+  (tile scans, teleport search and input state belong to other systems; the two minecart methods stay managed with their tile scan). Presentations 260021 (failed-dismount sound and dust) and 260022 (mount sound).
+* **Request bits:** no new input bit, request bit, command kind, client-kept value or snapshot change. On the linked host the client's quick-buff and quick-mount words already reach
+  the managed `Update_ReadInput` (`LinkedLocal.cs` sets `QuickMount`, `QuickBuff`; the radial quickbar branch and `TriggersSet.CopyInto` call `QuickBuff()`), which calls the hooked methods; the
+  "no sim consumer" of open item 11 is that the sim's own player update does not read those words, which this port does not change (nothing blocks it, not done here).
+* **Smoke script:** give a potion and a food item (`give`), then press the quick-buff key (`TRS_INPUT_SCRIPT` key/word for QuickBuff, in a script `key B` as bound) and expect a buff and a consumed stack; with a mount item in
+  inventory or `miscEquips[3]` press the quick-mount key (`key R`), again to dismount; in a 2-tile gap press it twice mounted to see the failed-dismount count (third press forces the dismount). Check the per-entry counters for 960 and 961
+  and 0 failures; the `[CALL 181]` fallback only with a void bag holding buff items.
+* Tests: `cargo test --release -p terraria_rs --lib u60` (6): count quirk, food choice, blocked/full early-outs, the potion flow to the bother service (the buff table is host-pushed, so the test stops at
+  `AddBuff`), the failed-dismount count and forced dismount, mounting from the misc slot.

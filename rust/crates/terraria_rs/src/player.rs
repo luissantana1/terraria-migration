@@ -539,7 +539,9 @@ pub const PLAYER_UNIT_DRESSER: i32 = 57;
 pub const PLAYER_UNIT_FRAME: i32 = 58;
 // Plan 72 10b-8 part 3: the player's presentation methods and two small state methods (entries 944..).
 pub const PLAYER_UNIT_VISUALS: i32 = 59;
-pub const PLAYER_UNIT_COUNT: i32 = 60;
+// Plan 72 10b-8 (user decision 2026-12-21): QuickBuff and QuickMount with their helpers.
+pub const PLAYER_UNIT_QUICK: i32 = 60;
+pub const PLAYER_UNIT_COUNT: i32 = 61;
 
 pub const PLAYER_ENTRY_SELFTEST: i32 = 1;
 pub const PLAYER_ENTRY_UPDATE: i32 = 16;
@@ -901,6 +903,10 @@ pub const PLAYER_ENTRY_UPDATE_ADVANCED_SHADOWS: i32 = 950; // UpdateAdvancedShad
 pub const PLAYER_ENTRY_UPDATE_SOCIAL_SHADOW: i32 = 951; // UpdateSocialShadow 16697 (native state)
 pub const PLAYER_ENTRY_DEAD_CELLS_BEHEADED: i32 = 952; // DoDeadCellsBeheadedParticles 24489
 pub const PLAYER_ENTRY_RESET_VISIBLE_ACCESSORIES: i32 = 953; // ResetVisibleAccessories 31425 (native state)
+/// Plan 72 10b-8 (unit 60, `player/u60_quick.rs`): `QuickBuff()` (5760) and `QuickMount()` (6039). No args, no result; they read the item
+/// rows 0..=100 ([`player_item_rows`]). [`PLAYER_ENTRY_SLOTS`] grew to 976.
+pub const PLAYER_ENTRY_QUICK_BUFF: i32 = 960;
+pub const PLAYER_ENTRY_QUICK_MOUNT: i32 = 961;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1148,6 +1154,7 @@ pub const PLAYER_CALL_MINION_NPC_TARGET_AIM: i32 = 549; // MinionNPCTargetAim(bo
 pub const PLAYER_CALL_APPLY_MANA_REGENERATION_DELAY: i32 = 550; // ApplyManaRegenerationDelay()
 pub const PLAYER_CALL_SET_IMMUNE_TIME_FOR_ALL_TYPES: i32 = 551; // SetImmuneTimeForAllTypes(int)
 pub const PLAYER_CALL_QUICK_MANA: i32 = 552; // QuickMana()
+pub const PLAYER_CALL_QUICK_BUFF_MANAGED: i32 = 181; // V0 `QuickBuffCSharp()`: the managed body (void bag candidates, unit 60)
 pub const PLAYER_CALL_ANYONE_TO_SPECTATE: i32 = 553; // AnyoneToSpectate() -> bool
 pub const PLAYER_CALL_USE_VOID_BAG: i32 = 554; // useVoidBag() -> bool
 pub const PLAYER_CALL_TRYING_TO_USE_ITEM: i32 = 555; // TryingToUseItem() -> bool
@@ -2329,7 +2336,10 @@ pub const fn is_kill_me_item_entry(entry: i32) -> bool {
 /// for ABI 32 entries and the hot item-free ABI 34 entries, rows 0..=60 for ABI 33 entries, all 101 for the other ABI 34
 /// entries.
 pub const fn player_item_rows(entry: i32) -> usize {
-    if entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE {
+    if entry == PLAYER_ENTRY_QUICK_BUFF || entry == PLAYER_ENTRY_QUICK_MOUNT {
+        // Unit 60: the inventory rows and `miscEquips[3]` (row 94).
+        PLAYER_ITEM_ROWS
+    } else if entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE {
         // Unit 56 kind E (8d2c): the equipment rows 61..=100 too (the swap bodies write armour, dye and misc equips; the host
         // runs them as CALLs and repacks the table after each command).
         PLAYER_ITEM_ROWS
@@ -3004,6 +3014,7 @@ mod pres_queue;
 mod u58_wing_frame;
 mod u58_player_frame;
 mod u59_visuals;
+mod u60_quick;
 pub mod u56_slot;
 pub mod shop_coins;
 pub mod shop_buy;
@@ -3088,6 +3099,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_SLOT => u56_slot::admits(entry),
         PLAYER_UNIT_FRAME => u58_wing_frame::admits(entry) || u58_player_frame::admits(entry),
         PLAYER_UNIT_VISUALS => u59_visuals::admits(entry),
+        PLAYER_UNIT_QUICK => u60_quick::admits(entry),
         PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry) || claim_banner_cmd::admits(entry) || quick_stack_cmd::admits(entry) || npc_interact_cmd::admits(entry),
         _ => false,
     }
@@ -3161,6 +3173,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_FRAME if entry == PLAYER_ENTRY_PLAYER_FRAME => u58_player_frame::advance(state, host, ctx, rng),
         PLAYER_UNIT_FRAME => u58_wing_frame::advance(state, host, ctx, rng),
         PLAYER_UNIT_VISUALS => u59_visuals::advance(state, host, ctx, rng),
+        PLAYER_UNIT_QUICK => u60_quick::advance(state, host, ctx, rng),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_PYLON_TELEPORT => pylon_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_EMOTE_PICK => emote_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_SET_POWER => power_cmd::advance(state, host, ctx),

@@ -2448,6 +2448,9 @@ internal static class Program
 		new PlayerItemHook("UpdateSocialShadow", 0, "UpdateSocialShadow"),
 		new PlayerItemHook("DoDeadCellsBeheadedParticles", 0, "DeadCellsBeheaded"),
 		new PlayerItemHook("ResetVisibleAccessories", 0, "ResetVisibleAccessories"),
+		// Plan 72 10b-8 (unit 60 quick).
+		new PlayerItemHook("QuickBuff", 0, "QuickBuff"),
+		new PlayerItemHook("QuickMount", 0, "QuickMount"),
 	};
 
 	// The argument rule by declared type: (pack statement, read-back expression). {0} is the parameter, {1} the args local.
