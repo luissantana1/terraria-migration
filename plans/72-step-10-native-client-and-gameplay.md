@@ -5737,3 +5737,10 @@ Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test
   counts up, an eclipse or blood moon at night, or a boss, resets it to 0; pressing a key or swinging a sword wakes (fullRotation back to 0); `pstate` rows equal to `NATIVE_SIM=0`. Shimmer unstuck: enter shimmer (item 3 liquid, the shimmer) and leave: 120-tick
   protection then the particle (service 262004). Intention guess: chop a tree with an axe, switch to a non-axe item while using it: the guess clears (no visible effect, check the `pstate`). Eye blink and tag effects (whip on an NPC): unchanged, still managed.
 * **Open question:** none blocking; the eye helper and the tag effects wait for a decision on exposing private struct members (rewriter mode) or leaving them managed for good.
+
+**Part 6 smoke (coordinator, 2026-12-21, after 3abb3ce9):** capture-only events `sit X Y` (`sitting.SitDown`) and `sleepat X Y`
+(`sleeping.StartSleeping`); `pstate` prints sitting, sleeping with its timer, and `fullRotation`. `n10b8-sitsleep.script`, native and
+`NATIVE_SIM=0`: rows and every tick equal, 0 failures, 0 exceptions; the player sits, stands on a key, then sleeps (timer 2, 70,
+140; rotation -1.57). The wake-up row was scheduled after the scene's last grab and did not print (events after the last grab
+do not fire), so waking is not checked. Reruns of `n10b8-player`, `n10b8-pets`, `n10b8-minion` after the CALL removals: equal,
+0 failures. Shimmer unstuck and the intention guesser not staged. Eye helper and tag effects stay managed (question open).
