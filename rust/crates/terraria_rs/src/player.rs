@@ -922,6 +922,10 @@ pub const PLAYER_ENTRY_UPDATE_MISC_COUNTER: i32 = 980;
 /// `CanConsumeConsumableItem(Item item)` (pristine 5488): `return true;` (plan 72 10b-8 part 5 (a)). Arg: the item row (unused,
 /// as in vanilla). Result: bool in DONE's int 0. Unit 61.
 pub const PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM: i32 = 981;
+/// `UpdateBootVisualEffects(Item item)` (pristine 37054; plan 72 10b-8 part 5 (a) stop 1): the boots' vanity and dash flags from
+/// the item's type, with `CancelAllBootRunVisualEffects` inline. Arg: the item row (the table is packed: [`player_item_rows`]).
+/// Unit 61. Its caller, the visible-accessory prologue of `ApplyEquipFunctional` (unit 32), still CALLs the wrapper.
+pub const PLAYER_ENTRY_UPDATE_BOOT_VISUAL_EFFECTS: i32 = 982;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -2351,7 +2355,10 @@ pub const fn is_kill_me_item_entry(entry: i32) -> bool {
 /// for ABI 32 entries and the hot item-free ABI 34 entries, rows 0..=60 for ABI 33 entries, all 101 for the other ABI 34
 /// entries.
 pub const fn player_item_rows(entry: i32) -> usize {
-    if entry == PLAYER_ENTRY_QUICK_BUFF || entry == PLAYER_ENTRY_QUICK_MOUNT || entry == PLAYER_ENTRY_QUICK_GRAPPLE || entry == PLAYER_ENTRY_PURGE_DD2_CRYSTALS {
+    if entry == PLAYER_ENTRY_UPDATE_BOOT_VISUAL_EFFECTS {
+        // Unit 61 (stop 1 of part 5 (a)): the item row argument (rows 0..=100, the equipment included).
+        PLAYER_ITEM_ROWS
+    } else if entry == PLAYER_ENTRY_QUICK_BUFF || entry == PLAYER_ENTRY_QUICK_MOUNT || entry == PLAYER_ENTRY_QUICK_GRAPPLE || entry == PLAYER_ENTRY_PURGE_DD2_CRYSTALS {
         // Unit 60: the inventory rows and `miscEquips[3]` (row 94).
         PLAYER_ITEM_ROWS
     } else if entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE {

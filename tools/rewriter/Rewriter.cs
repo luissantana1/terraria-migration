@@ -2459,6 +2459,8 @@ internal static class Program
 		// Plan 72 10b-8 part 5 (a): the misc counter and the consume check (both native, no services).
 		new PlayerItemHook("UpdateMiscCounter", 0, "UpdateMiscCounter"),
 		new PlayerItemHook("CanConsumeConsumableItem", 1, "CanConsumeConsumableItem"),
+		// Plan 72 10b-8 part 5 (a) stop 1: the boots' visual flags (one Item row).
+		new PlayerItemHook("UpdateBootVisualEffects", 1, "UpdateBootVisualEffects"),
 	};
 
 	// The argument rule by declared type: (pack statement, read-back expression). {0} is the parameter, {1} the args local.

@@ -47,8 +47,60 @@ const ITEM_DD2_CRYSTAL: i32 = 3822;
 pub fn admits(entry: i32) -> bool {
     matches!(
         entry,
-        PLAYER_ENTRY_QUICK_GRAPPLE | PLAYER_ENTRY_WOF_TONGUE | PLAYER_ENTRY_PURGE_DD2_CRYSTALS | PLAYER_ENTRY_GRAB_ITEMS | PLAYER_ENTRY_UPDATE_MISC_COUNTER | PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM
+        PLAYER_ENTRY_QUICK_GRAPPLE | PLAYER_ENTRY_WOF_TONGUE | PLAYER_ENTRY_PURGE_DD2_CRYSTALS | PLAYER_ENTRY_GRAB_ITEMS | PLAYER_ENTRY_UPDATE_MISC_COUNTER | PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM | PLAYER_ENTRY_UPDATE_BOOT_VISUAL_EFFECTS
     )
+}
+
+/// `CancelAllBootRunVisualEffects()` (pristine 37014).
+fn cancel_all_boot_run_visual_effects(r: &mut PlayerRecord) {
+    r.sail_dash = 0;
+    r.cold_dash = 0;
+    r.desert_dash = 0;
+    r.fairy_boots = 0;
+    r.hellfire_treads = 0;
+}
+
+/// `UpdateBootVisualEffects(Item item)` (pristine 37054), statement for statement: the switch on `item.type`.
+pub fn update_boot_visual_effects(r: &mut PlayerRecord, item_type: i32) {
+    match item_type {
+        128 => r.vanity_rocket_boots = 1,
+        54 => cancel_all_boot_run_visual_effects(r),
+        405 | 898 => {
+            cancel_all_boot_run_visual_effects(r);
+            r.vanity_rocket_boots = 2;
+        }
+        4874 => {
+            cancel_all_boot_run_visual_effects(r);
+            r.vanity_rocket_boots = 5;
+            r.hellfire_treads = 1;
+        }
+        1862 => {
+            cancel_all_boot_run_visual_effects(r);
+            r.vanity_rocket_boots = 3;
+        }
+        5000 => {
+            cancel_all_boot_run_visual_effects(r);
+            r.vanity_rocket_boots = 4;
+        }
+        3200 | 3990 => {
+            cancel_all_boot_run_visual_effects(r);
+            r.sail_dash = 1;
+        }
+        1579 => {
+            cancel_all_boot_run_visual_effects(r);
+            r.cold_dash = 1;
+        }
+        4055 => {
+            cancel_all_boot_run_visual_effects(r);
+            r.desert_dash = 1;
+        }
+        3993 => {
+            cancel_all_boot_run_visual_effects(r);
+            r.fairy_boots = 1;
+            r.vanity_rocket_boots = 2;
+        }
+        _ => {}
+    }
 }
 
 /// `UpdateMiscCounter()` (pristine 29549): the counter runs 0..300.
@@ -71,6 +123,15 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
         }
         // `return true;` (pristine 5488): the item argument is not read, as in vanilla.
         PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM => finish(state, OutWriter::done().bool(true).build()?),
+        PLAYER_ENTRY_UPDATE_BOOT_VISUAL_EFFECTS => {
+            if host.is_some() {
+                return Err(PLAYER_ERR_BAD_STATE);
+            }
+            let row = ArgReader::args(state).item()?;
+            let item_type = item_rec(ctx, row)?.type_;
+            update_boot_visual_effects(&mut state.record, item_type);
+            finish(state, done())
+        }
         PLAYER_ENTRY_QUICK_GRAPPLE => quick_grapple(state, host, ctx),
         PLAYER_ENTRY_WOF_TONGUE => wof_tongue(state, host, ctx),
         _ => purge(state, host, ctx),
@@ -792,5 +853,37 @@ mod misc_tests {
             assert_eq!((st, c.kind, c.ints[0]), (0, PLAYER_CMD_DONE, 1));
         }
         assert!(admits(PLAYER_ENTRY_UPDATE_MISC_COUNTER) && admits(PLAYER_ENTRY_CAN_CONSUME_CONSUMABLE_ITEM));
+    }
+
+    /// Plan 72 10b-8 part 5 (a) stop 1: `UpdateBootVisualEffects` (pristine 37054), one case per item type of the switch.
+    #[test]
+    fn boot_visual_effects_follow_the_switch_and_cancel_the_dashes() {
+        let mut r = PlayerRecord { sail_dash: 1, cold_dash: 1, desert_dash: 1, fairy_boots: 1, hellfire_treads: 1, ..PlayerRecord::default() };
+        update_boot_visual_effects(&mut r, 54);
+        assert_eq!(({ r.sail_dash }, { r.cold_dash }, { r.desert_dash }, { r.fairy_boots }, { r.hellfire_treads }, { r.vanity_rocket_boots }), (0, 0, 0, 0, 0, 0));
+        update_boot_visual_effects(&mut r, 128);
+        assert_eq!({ r.vanity_rocket_boots }, 1);
+        update_boot_visual_effects(&mut r, 405);
+        assert_eq!({ r.vanity_rocket_boots }, 2);
+        update_boot_visual_effects(&mut r, 4874);
+        assert_eq!(({ r.vanity_rocket_boots }, { r.hellfire_treads }), (5, 1));
+        update_boot_visual_effects(&mut r, 1862);
+        assert_eq!(({ r.vanity_rocket_boots }, { r.hellfire_treads }), (3, 0), "the cancel clears hellfire treads");
+        update_boot_visual_effects(&mut r, 5000);
+        assert_eq!({ r.vanity_rocket_boots }, 4);
+        update_boot_visual_effects(&mut r, 3200);
+        assert_eq!(({ r.sail_dash }, { r.vanity_rocket_boots }), (1, 4), "sail dash leaves the rocket value alone");
+        update_boot_visual_effects(&mut r, 1579);
+        assert_eq!(({ r.sail_dash }, { r.cold_dash }), (0, 1));
+        update_boot_visual_effects(&mut r, 4055);
+        assert_eq!(({ r.cold_dash }, { r.desert_dash }), (0, 1));
+        update_boot_visual_effects(&mut r, 3993);
+        assert_eq!(({ r.desert_dash }, { r.fairy_boots }, { r.vanity_rocket_boots }), (0, 1, 2));
+        // An item outside the switch changes nothing.
+        let before = r;
+        update_boot_visual_effects(&mut r, 1);
+        assert_eq!(({ r.fairy_boots }, { r.vanity_rocket_boots }), (before.fairy_boots, before.vanity_rocket_boots));
+        assert!(admits(PLAYER_ENTRY_UPDATE_BOOT_VISUAL_EFFECTS));
+        assert_eq!(player_item_rows(PLAYER_ENTRY_UPDATE_BOOT_VISUAL_EFFECTS), PLAYER_ITEM_ROWS);
     }
 }
