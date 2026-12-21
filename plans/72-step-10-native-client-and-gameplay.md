@@ -5744,3 +5744,7 @@ Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test
 140; rotation -1.57). The wake-up row was scheduled after the scene's last grab and did not print (events after the last grab
 do not fire), so waking is not checked. Reruns of `n10b8-player`, `n10b8-pets`, `n10b8-minion` after the CALL removals: equal,
 0 failures. Shimmer unstuck and the intention guesser not staged. Eye helper and tag effects stay managed (question open).
+
+**User answers (2026-12-21, after part 6):** the eye helper stays managed until the Rust client draws eyes from its own state;
+the whip tag effects move with the NPC hit code in 10b-10 (it reads their per-NPC timers). Next in 10b-8: the nested sub-entry
+driver and the round-trip groups, first group the player animation and wing frames (CALLs 89, 108), a smoke test after each.
