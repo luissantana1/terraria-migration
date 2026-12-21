@@ -3,8 +3,11 @@ using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria.Audio;
 using Terraria.GameContent;
+using Terraria.GameContent.Achievements;
 using Terraria.GameContent.Drawing;
+using Terraria.GameContent.UI;
 using Terraria.ID;
+using Terraria.Chat;
 
 namespace Terraria.PortDiag;
 
@@ -22,9 +25,13 @@ internal static unsafe class ItemCalls
 	private const int EffectShimmerSparkle = 10, EffectShimmerLight = 11, EffectWetEnter = 12, EffectWetExit = 13, EffectDespawnDayItem = 14;
 	private const int EffectDespawnFairyItem = 15, EffectDespawnDd2 = 16, EffectHeroicSetSound = 17, EffectShimmerEffect = 18;
 	// Service ids (pump.rs ITEM_SERVICE_*).
-	private const int ServiceSpecial = 1, ServiceMoney = 2, ServiceGetShimmered = 3, ServiceVisual = 4, ServiceRegisterKill = 5, ServiceSpawnWof = 6, ServiceCanPullItem = 7, ServiceGrabPickup = 9;
+	private const int ServiceSpecial = 1, ServiceMoney = 2, ServiceGetShimmered = 3, ServiceVisual = 4, ServiceRegisterKill = 5, ServiceSpawnWof = 6, ServiceCanPullItem = 7;
+	// GrabItems' pickup (grab_pickup.rs / world_grab.rs ITEM_SERVICE_GRAB_*): the queued effects, Heal, the mana star, the nebula
+	// levelup and SyncItem. Every one flushes the view first (ItemBridge.FlushGrabView), so the managed call sees vanilla's rows.
+	private const int ServiceGrabPick = 10, ServiceGrabHeal = 11, ServiceGrabMana = 12, ServiceGrabNebula = 13, ServiceGrabSync = 14;
+	private const int EffectOpSound = 1, EffectOpLog = 2, EffectOpPopup = 3, EffectOpNotify = 4, EffectOpLucy = 5;
 
-	private static MethodInfo _pickupItem;
+	private static MethodInfo _tryApplyManaHeat;
 	private static readonly MethodInfo SpecialMethod = typeof(WorldItem).GetMethod("GetPickedUpByMonsters_Special", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo MoneyMethod = typeof(WorldItem).GetMethod("GetPickedUpByMonsters_Money", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 	private static readonly MethodInfo VisualMethod = typeof(WorldItem).GetMethod("UpdateItem_VisualEffects", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
@@ -359,25 +366,106 @@ internal static unsafe class ItemCalls
 				host->BoolValue = Main.player[p].CanPullItem(me, Main.player[p].ItemSpace(me)) ? (byte)1 : (byte)0;
 				return true;
 			}
-			case ServiceGrabPickup:
+			case ServiceGrabPick:
 			{
-				// GrabItems: `PickupItem(item)` (pristine 35387-35458; heart, mana, nebula and `GetItem` branches) for row Ints[2];
-				// the row is repacked after it (the item may be gone or smaller), and so is the player's inventory view (part A:
-				// the managed pickup changes the inventory). The answer says whether statMana is below its maximum now.
+				int p = c->Ints[1], k = c->Ints[2];
+				if (!GrabPlayerOk(p) || k < 0 || k >= 24) { reason = "grab effect: player " + p + " op " + k; return false; }
+				ItemBridge.FlushGrabView(state);
+				return ReplayGrabEffect(Main.player[p], ItemBridge.GrabPickOp(k), out reason);
+			}
+			case ServiceGrabHeal:
+			{
+				int p = c->Ints[1];
+				if (!GrabPlayerOk(p)) { reason = "grab heal: player " + p; return false; }
+				ItemBridge.FlushGrabView(state);
+				Main.player[p].Heal(c->Ints[2]);
+				return true;
+			}
+			case ServiceGrabMana:
+			{
+				// pristine 35387-35458, the 184 and 4143 branches: statMana += n; if (myPlayer) { TryApplyManaHeat(0.2, 2); ManaEffect(n) }; clamp.
+				// The answer says whether statMana is below its maximum now (the flag for the next row's pulls).
+				int p = c->Ints[1];
+				if (!GrabPlayerOk(p)) { reason = "grab mana: player " + p; return false; }
+				ItemBridge.FlushGrabView(state);
+				Player pl = Main.player[p];
+				pl.statMana += c->Ints[2];
+				if (Main.myPlayer == pl.whoAmI)
+				{
+					_tryApplyManaHeat ??= typeof(Player).GetMethod("TryApplyManaHeat", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+					_tryApplyManaHeat.Invoke(pl, new object[] { 0.2f, 2f });
+					pl.ManaEffect(c->Ints[2]);
+				}
+				if (pl.statMana > pl.statManaMax2) pl.statMana = pl.statManaMax2;
+				host->IntValue = pl.statMana != pl.statManaMax2 ? 1 : 0;
+				return true;
+			}
+			case ServiceGrabNebula:
+			{
+				// pristine 35387-35458, the nebula branch: SendData(102) on a client, NebulaLevelup otherwise.
+				int p = c->Ints[1], num = c->Ints[2];
+				if (!GrabPlayerOk(p)) { reason = "grab nebula: player " + p; return false; }
+				ItemBridge.FlushGrabView(state);
+				Player pl = Main.player[p];
+				if (Main.netMode == 1) NetMessage.SendData(102, -1, -1, null, pl.whoAmI, num, pl.Center.X, pl.Center.Y);
+				else pl.NebulaLevelup(num);
+				return true;
+			}
+			case ServiceGrabSync:
+			{
+				// WorldItem.SyncItem() of row Ints[2] (after its TurnToAir or ReplaceWith).
 				int p = c->Ints[1], r = c->Ints[2];
-				if (p < 0 || p >= Main.player.Length || Main.player[p] == null || r < 0 || r >= Main.item.Length || Main.item[r] == null) { reason = "grab pickup: player " + p + " row " + r; return false; }
-				ItemBridge.FlushDirtyRows(state);
-				_pickupItem ??= typeof(Player).GetMethod("PickupItem", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
-				_pickupItem.Invoke(Main.player[p], new object[] { Main.item[r] });
-				ItemBridge.RepackRow(r);
-				ItemBridge.PackGrabView(Main.player[p]);
-				host->IntValue = Main.player[p].statMana != Main.player[p].statManaMax2 ? 1 : 0;
+				if (!GrabPlayerOk(p) || r < 0 || r >= Main.item.Length || Main.item[r] == null) { reason = "grab sync: player " + p + " row " + r; return false; }
+				ItemBridge.FlushGrabView(state);
+				Main.item[r].SyncItem();
 				return true;
 			}
 			default:
 				reason = "service " + c->Ints[0] + " has no item dispatch";
 				return false;
 		}
+	}
+
+	private static bool GrabPlayerOk(int p) => p >= 0 && p < Main.player.Length && Main.player[p] != null;
+
+	/// One queued effect of a grab's pickup (pristine GetItem's side effects, in the order the native GetItem made them):
+	/// `SoundEngine.PlaySound`, `GetItemLogger.Add`, `PopupText.NewText`, `AchievementsHelper.NotifyItemPickup`, the Lucy message.
+	private static bool ReplayGrabEffect(Player p, NativePickOp* op, out string reason)
+	{
+		reason = null;
+		switch (op->Kind == 1 ? op->Ints[0] : 0)
+		{
+			case EffectOpSound:
+				SoundEngine.PlaySound(op->Ints[1]);
+				return true;
+			case EffectOpLog:
+				// GetItemLogger.Add(container, slot, context, count): the void vault or the inventory (pristine 39846, 39893).
+				Player.GetItemLogger.Add(op->Ints[1] != 0 ? p.bank4.item : p.inventory, op->Ints[2], op->Ints[3], op->Ints[4]);
+				return true;
+			case EffectOpPopup:
+			{
+				// PopupText.NewText(RegularItemPickup or ItemPickupToVoidContainer, item, Center, count, noStack: false, longText).
+				Item item = new Item();
+				ItemRecordBridge.Apply(item, ref op->Record);
+				PopupText.NewText(op->Ints[3] != 0 ? PopupTextContext.ItemPickupToVoidContainer : PopupTextContext.RegularItemPickup, item, p.Center, op->Ints[1], noStack: false, op->Ints[2] != 0);
+				return true;
+			}
+			case EffectOpNotify:
+			{
+				// AchievementsHelper.NotifyItemPickup(player, item[, count]) (pristine 39851, 39857).
+				Item item = new Item();
+				ItemRecordBridge.Apply(item, ref op->Record);
+				if (op->Ints[1] != 0) AchievementsHelper.NotifyItemPickup(p, item, op->Ints[2]);
+				else AchievementsHelper.NotifyItemPickup(p, item);
+				return true;
+			}
+			case EffectOpLucy:
+				// LucyAxeMessage.Create(PickedUp, Top, (0, -7)) (pristine 39971).
+				LucyAxeMessage.Create(LucyAxeMessage.MessageSource.PickedUp, p.Top, new Vector2(0f, -7f));
+				return true;
+		}
+		reason = "grab effect kind " + op->Kind + " is not replayed by this build";
+		return false;
 	}
 
 	private static void Invoke(MethodInfo m, string name, WorldItem me)

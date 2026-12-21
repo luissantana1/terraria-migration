@@ -41,6 +41,8 @@ use crate::npc::{NpcRng, NPC_CMD_CALL, NPC_CMD_DONE, NPC_CMD_NET_SEND, NPC_CMD_P
 pub const ITEM_STATE_VERSION: u32 = 3;
 /// The most steps one item update may take (a guard against a host that resumes forever).
 pub const ITEM_MAX_STEPS: i32 = 64;
+/// The steps of one `GrabItems` call (see `grab_advance`).
+pub const GRAB_MAX_STEPS: i32 = 4096;
 
 /// Error codes (negative). The physics' own errors are [`world_error_code`] (`-200 - k`).
 pub const ITEM_ERR_BAD_ARGUMENT: i32 = -1;
@@ -242,6 +244,9 @@ pub struct ItemState {
     pub voodoo: VoodooLoop,
     /// `FindOwner`'s scan, the locals that cross its CanPullItem yields.
     pub owner: OwnerLoop,
+    /// Fix 2 (`GrabItems`): the player-inventory view rows changed since the host last wrote them back (`grab_pickup.rs`).
+    /// Last field, so the older offsets do not move.
+    pub grab_inv: super::grab_pickup::InvDirty,
 }
 
 /// `FindOwner`'s locals: the force flag, the reservation at the start (`num`), the scan's cursor, the best player so far
@@ -294,6 +299,7 @@ impl Default for ItemState {
             dirty: ItemRowSet::default(),
             voodoo: VoodooLoop::default(),
             owner: OwnerLoop::default(),
+            grab_inv: super::grab_pickup::InvDirty::default(),
         }
     }
 }
@@ -1128,35 +1134,37 @@ fn begin<E: WorldEnv + ItemStream, T: ItemTable + ?Sized>(
 
 /// Start `GrabItems` (`args.ints` / `args.floats` as `world_grab.rs` lists them). `inv` is the player's view
 /// ([`super::grab_pickup::GRAB_VIEW_ROWS`] rows) and `pick` the pickup queue; the host keeps both for the whole grab.
-pub fn start_grab<T: ItemTable + ?Sized>(items: &mut T, inv: &mut [ItemRecord], args: &ItemCommand, st_out: &mut ItemState) -> Result<ItemCommand, i32> {
+pub fn start_grab<T: ItemTable + ?Sized>(items: &mut T, inv: &mut [ItemRecord], pick: &mut super::grab_pickup::PickQueue, args: &ItemCommand, st_out: &mut ItemState) -> Result<ItemCommand, i32> {
     let mut st = ItemState { version: ITEM_STATE_VERSION, entry: ITEM_ENTRY_GRAB_ITEMS, ..ItemState::default() };
     super::world_grab::init(&mut st, args);
-    let cmd = grab_advance(&mut st, None, items, inv)?;
+    let cmd = grab_advance(&mut st, None, items, inv, pick)?;
     *st_out = st;
     Ok(cmd)
 }
 
 /// One grab step: the counters and the state are committed only on success (as `step` does for the other entries).
-fn grab_advance<T: ItemTable + ?Sized>(st: &mut ItemState, host: Option<&ItemHostResult>, items: &mut T, inv: &mut [ItemRecord]) -> Result<ItemCommand, i32> {
+fn grab_advance<T: ItemTable + ?Sized>(st: &mut ItemState, host: Option<&ItemHostResult>, items: &mut T, inv: &mut [ItemRecord], pick: &mut super::grab_pickup::PickQueue) -> Result<ItemCommand, i32> {
     if st.version != ITEM_STATE_VERSION {
         return Err(ITEM_ERR_BAD_STATE);
     }
-    if st.steps >= ITEM_MAX_STEPS {
+    // A pickup takes up to about eight steps (its effects, Heal, ...), and several pickups can share one grab: the cap is
+    // for the whole grab (the host's own cap is 2000 steps). A cap hit after services ran would repeat them in the fallback.
+    if st.steps >= GRAB_MAX_STEPS {
         return Err(ITEM_ERR_BAD_STATE);
     }
     let mut s = *st;
-    let cmd = super::world_grab::advance(&mut s, host, items, inv)?;
+    let cmd = super::world_grab::advance(&mut s, host, items, inv, pick)?;
     s.steps += 1;
     *st = s;
     Ok(cmd)
 }
 
 /// Resume `GrabItems` after the host ran the pending service. A resume at DONE is refused.
-pub fn resume_grab<T: ItemTable + ?Sized>(st: &mut ItemState, host: &ItemHostResult, items: &mut T, inv: &mut [ItemRecord]) -> Result<ItemCommand, i32> {
+pub fn resume_grab<T: ItemTable + ?Sized>(st: &mut ItemState, host: &ItemHostResult, items: &mut T, inv: &mut [ItemRecord], pick: &mut super::grab_pickup::PickQueue) -> Result<ItemCommand, i32> {
     if st.waiting == ITEM_CMD_DONE {
         return Err(ITEM_ERR_BAD_STATE);
     }
-    grab_advance(st, Some(host), items, inv)
+    grab_advance(st, Some(host), items, inv, pick)
 }
 
 /// Resume after the host ran the pending command. A resume at DONE is refused.
@@ -1504,16 +1512,16 @@ pub extern "C" fn trs_item_update_resume(
     })
 }
 
-/// The player's inventory view (`GRAB_VIEW_ROWS` records), as the host passes it to the grab entry. `inv_count` must be
-/// [`super::grab_pickup::GRAB_VIEW_ROWS`]; the view is written in place.
-unsafe fn grab_view<'a>(inv: *mut ItemRecord, inv_count: i32) -> Option<&'a mut [ItemRecord]> {
-    if inv.is_null() || inv_count != super::grab_pickup::GRAB_VIEW_ROWS as i32 {
+/// The player's inventory view (`GRAB_VIEW_ROWS` records) and the pickup queue, as the host passes them to the grab entry.
+/// `inv_count` must be [`super::grab_pickup::GRAB_VIEW_ROWS`]; the view is written in place (the dirty rows are in the state).
+unsafe fn grab_view<'a>(inv: *mut ItemRecord, inv_count: i32, pick: *mut super::grab_pickup::PickQueue) -> Option<(&'a mut [ItemRecord], &'a mut super::grab_pickup::PickQueue)> {
+    if inv.is_null() || pick.is_null() || inv_count != super::grab_pickup::GRAB_VIEW_ROWS as i32 {
         return None;
     }
-    Some(std::slice::from_raw_parts_mut(inv, inv_count as usize))
+    Some((std::slice::from_raw_parts_mut(inv, inv_count as usize), &mut *pick))
 }
 
-/// `trs_item_grab_start(args, items, count, inv, inv_count, state_out, command_out)`: starts `GrabItems` (entry
+/// `trs_item_grab_start(args, items, count, inv, inv_count, pick, state_out, command_out)`: starts `GrabItems` (entry
 /// [`ITEM_ENTRY_GRAB_ITEMS`]). Resume with `trs_item_grab_resume`.
 #[no_mangle]
 pub extern "C" fn trs_item_grab_start(
@@ -1522,6 +1530,7 @@ pub extern "C" fn trs_item_grab_start(
     item_count: i32,
     inv: *mut ItemRecord,
     inv_count: i32,
+    pick: *mut super::grab_pickup::PickQueue,
     state_out: *mut ItemState,
     command_out: *mut ItemCommand,
 ) -> i32 {
@@ -1531,7 +1540,7 @@ pub extern "C" fn trs_item_grab_start(
     let Some(mut view) = (unsafe { packed_rows(items, item_count) }) else {
         return ITEM_ERR_BAD_ARGUMENT;
     };
-    let Some(inventory) = (unsafe { grab_view(inv, inv_count) }) else {
+    let Some((inventory, queue)) = (unsafe { grab_view(inv, inv_count, pick) }) else {
         return ITEM_ERR_BAD_ARGUMENT;
     };
     guarded(move || {
@@ -1541,7 +1550,7 @@ pub extern "C" fn trs_item_grab_start(
         }
         let mut st = ItemState { version: ITEM_STATE_VERSION, entry: ITEM_ENTRY_GRAB_ITEMS, ..ItemState::default() };
         super::world_grab::init(&mut st, &args);
-        match grab_advance(&mut st, None, &mut view, inventory) {
+        match grab_advance(&mut st, None, &mut view, inventory, queue) {
             Ok(command) => {
                 unsafe {
                     std::ptr::write_unaligned(state_out, st);
@@ -1554,7 +1563,7 @@ pub extern "C" fn trs_item_grab_start(
     })
 }
 
-/// `trs_item_grab_resume(state, host, items, count, inv, inv_count, state_out, command_out)`: answers the grab's
+/// `trs_item_grab_resume(state, host, items, count, inv, inv_count, pick, state_out, command_out)`: answers the grab's
 /// service in flight and runs on to the next command (or DONE).
 #[no_mangle]
 pub extern "C" fn trs_item_grab_resume(
@@ -1564,6 +1573,7 @@ pub extern "C" fn trs_item_grab_resume(
     item_count: i32,
     inv: *mut ItemRecord,
     inv_count: i32,
+    pick: *mut super::grab_pickup::PickQueue,
     state_out: *mut ItemState,
     command_out: *mut ItemCommand,
 ) -> i32 {
@@ -1573,13 +1583,13 @@ pub extern "C" fn trs_item_grab_resume(
     let Some(mut view) = (unsafe { packed_rows(items, item_count) }) else {
         return ITEM_ERR_BAD_ARGUMENT;
     };
-    let Some(inventory) = (unsafe { grab_view(inv, inv_count) }) else {
+    let Some((inventory, queue)) = (unsafe { grab_view(inv, inv_count, pick) }) else {
         return ITEM_ERR_BAD_ARGUMENT;
     };
     guarded(move || {
         let mut st = unsafe { std::ptr::read_unaligned(state) };
         let host = unsafe { std::ptr::read_unaligned(host) };
-        match resume_grab(&mut st, &host, &mut view, inventory) {
+        match resume_grab(&mut st, &host, &mut view, inventory, queue) {
             Ok(command) => {
                 unsafe {
                     std::ptr::write_unaligned(state_out, st);
@@ -1590,6 +1600,32 @@ pub extern "C" fn trs_item_grab_resume(
             Err(e) => e,
         }
     })
+}
+
+/// `trs_item_grab_layout(out, cap)`: the offsets and sizes the host needs to read the grab's buffers: `[0]` the size of
+/// `PickQueue`, `[1]` the offset of its `ops`, `[2]` the size of `PickOp`, `[3]` the offset of its `record`, `[4]` the offset
+/// of `ItemState.grab_inv`, `[5]` `PICK_OPS`, `[6]` `GRAB_VIEW_ROWS`, `[7]` the size of `ItemRecord`, `[8]` `sizeof(ItemState)`.
+#[no_mangle]
+pub extern "C" fn trs_item_grab_layout(out: *mut i32, cap: i32) -> i32 {
+    use super::grab_pickup::{PickOp, PickQueue, GRAB_VIEW_ROWS, PICK_OPS};
+    let values = [
+        std::mem::size_of::<PickQueue>(),
+        std::mem::offset_of!(PickQueue, ops),
+        std::mem::size_of::<PickOp>(),
+        std::mem::offset_of!(PickOp, record),
+        std::mem::offset_of!(ItemState, grab_inv),
+        PICK_OPS,
+        GRAB_VIEW_ROWS,
+        std::mem::size_of::<ItemRecord>(),
+        std::mem::size_of::<ItemState>(),
+    ];
+    if out.is_null() || cap < values.len() as i32 {
+        return ITEM_ERR_BAD_ARGUMENT;
+    }
+    for (k, v) in values.iter().enumerate() {
+        unsafe { *out.add(k) = *v as i32 };
+    }
+    values.len() as i32
 }
 
 /// `trs_item_grab_route(entry)`: 1 when this build runs `GrabItems` natively.

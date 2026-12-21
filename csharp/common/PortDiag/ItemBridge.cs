@@ -47,7 +47,18 @@ internal unsafe struct NativeItemWorld
 	public int GrabDelayPlayer, GrabDelayTime, EnemyGrabDelayTime;
 }
 
+/// One operation of the grab's pickup queue (`grab_pickup.rs` PickOp: 24 bytes of header, the record at 24; the stride is the
+/// layout's `_pickOpSize`). `Ints[0]` is the effect kind of a PK_EFFECT operation.
+[StructLayout(LayoutKind.Sequential, Pack=1)]
+internal unsafe struct NativePickOp
+{
+	internal int Kind;
+	internal fixed int Ints[5];
+	internal NativeItemRecord Record;
+}
+
 /// `ItemHostResult` (668 bytes): the host's answer to one command.
+[StructLayout(LayoutKind.Sequential, Pack=1)]
 internal unsafe struct NativeItemHostResult
 {
 	public int Status;
@@ -82,13 +93,14 @@ internal static unsafe class ItemBridge
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_start(NativeNpcCommand* args, NativeItemWorldInput* input, NativeNpcRng* rng, NativeItemWorld* items, int count, byte* state, NativeNpcCommand* command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_find_owner_start(NativeNpcCommand* args, NativeItemWorldInput* input, NativeNpcRng* rng, NativeItemWorld* items, int count, byte* state, NativeNpcCommand* command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_resume(byte* state, NativeItemHostResult* host, NativeItemWorldInput* input, NativeItemWorld* items, int count, byte* stateOut, NativeNpcCommand* command);
-	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_grab_start(NativeNpcCommand* args, NativeItemWorld* items, int count, NativeItemRecord* inv, int invCount, byte* state, NativeNpcCommand* command);
-	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_grab_resume(byte* state, NativeItemHostResult* host, NativeItemWorld* items, int count, NativeItemRecord* inv, int invCount, byte* stateOut, NativeNpcCommand* command);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_grab_start(NativeNpcCommand* args, NativeItemWorld* items, int count, NativeItemRecord* inv, int invCount, byte* pick, byte* state, NativeNpcCommand* command);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_grab_resume(byte* state, NativeItemHostResult* host, NativeItemWorld* items, int count, NativeItemRecord* inv, int invCount, byte* pick, byte* stateOut, NativeNpcCommand* command);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_grab_layout(int* outValues, int cap);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_update_route(int entry);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_item_find_owner_route(int entry);
 
 	internal const int TableRows = 400, NpcRows = 200, PlayerRows = 255;
-	internal const int StateBytes = 808, StateRngOffset = 84, StateItemOffset = 312, StateSlotLockOffset = 16, StateDirtyOffset = 672, ItemRowSetBytes = 56;
+	internal const int StateBytes = 824, StateRngOffset = 84, StateItemOffset = 312, StateSlotLockOffset = 16, StateDirtyOffset = 672, ItemRowSetBytes = 56;
 	internal const int EntryUpdateItem = 784, EntryFindOwner = 800, EntryGrabItems = 801; // item_entry(49, 0), item_entry(50, 0), item_entry(50, 1) (plan 72 10b-8: GrabItems)
 	internal const uint ViewVersion = 1, PlayerViewVersion = 2;
 	private const int PendingWords = (TableRows + 31) / 32;
@@ -182,7 +194,7 @@ internal static unsafe class ItemBridge
 				return false;
 			}
 			Allocate();
-			Console.WriteLine("[ITEM] layout ok: command=68 state=808 host=668 row=360 input=88 rowset=56 npc=12 player=28");
+			Console.WriteLine("[ITEM] layout ok: command=68 state=824 host=668 row=360 input=88 rowset=56 npc=12 player=28");
 			_checking = true;
 			bool ok;
 			try { ok = !_selfCheckRequested || SelfCheck(); }
@@ -599,6 +611,12 @@ internal static unsafe class ItemBridge
 	internal const int GrabViewRows = 99, GrabInventoryRows = 59, GrabBankRows = 40;
 	private static NativeItemRecord* _view;
 	private static bool _grabFailureLogged;
+	/// Fix 2 (part B): the pickup queue of the grab (`grab_pickup.rs` PickQueue), its layout from `trs_item_grab_layout`, and the
+	/// player of the grab in flight (the flushes write its rows back).
+	private static byte* _pick;
+	private static int _pickSize, _pickOpSize, _pickOpsOffset, _pickRecordOffset, _grabInvOffset;
+	private static bool _grabLayoutChecked, _grabLayoutOk;
+	private static Player _grabPlayer;
 
 	internal static bool RunGrab(Player p, int i)
 	{
@@ -622,8 +640,10 @@ internal static unsafe class ItemBridge
 			if (p.useVoidBag()) flags |= 1024;
 			if (p.IsVoidVaultEnabled) flags |= 2048;
 			if (Main.remixWorld) flags |= 4096;
-			if (p.inventory.Length != GrabInventoryRows || p.bank4.item.Length != GrabBankRows) { ItemCensus.Declined(); return false; }
+			if (p.inventory.Length != GrabInventoryRows || p.bank4.item.Length != GrabBankRows || !GrabLayoutOk()) { ItemCensus.Declined(); return false; }
 			if (_view == null) _view = (NativeItemRecord*)Marshal.AllocHGlobal(sizeof(NativeItemRecord) * GrabViewRows);
+			if (_pick == null) _pick = (byte*)Marshal.AllocHGlobal(_pickSize);
+			_grabPlayer = p;
 			PackGrabView(p);
 			*_args = default;
 			_args->Kind = (ushort)EntryGrabItems;
@@ -637,20 +657,20 @@ internal static unsafe class ItemBridge
 			int status;
 			try
 			{
-				status = trs_item_grab_start(_args, _table, TableRows, _view, GrabViewRows, _state, _command);
+				status = trs_item_grab_start(_args, _table, TableRows, _view, GrabViewRows, _pick, _state, _command);
 				int steps = 0;
 				while (status == 0)
 				{
 					if (_command->Kind == NpcCommandKind.Done)
 					{
-						FlushDirtyRows(_state);
+						FlushGrabView(_state);
 						_journal.Clear();
 						return true;
 					}
 					if (++steps > 2000) { why = "too many steps"; break; }
 					*_host = default;
 					if (!ItemCalls.Execute(0, _command, _host, _state, out why)) break;
-					status = trs_item_grab_resume(_state, _host, _table, TableRows, _view, GrabViewRows, _state, _command);
+					status = trs_item_grab_resume(_state, _host, _table, TableRows, _view, GrabViewRows, _pick, _state, _command);
 				}
 				why ??= "status " + status + " at command " + _command->Kind;
 			}
@@ -663,7 +683,7 @@ internal static unsafe class ItemBridge
 			_journal.Clear();
 			_tick = -1;
 			_failures++;
-			LogGrabFailure(i, why);
+			GrabFailed(i, why);
 			return false;
 		}
 		catch (Exception e)
@@ -672,7 +692,7 @@ internal static unsafe class ItemBridge
 			// row to restore. Reported as a failure; the player entry then runs the managed body (PlayerUnit61Misc.cs).
 			_tick = -1;
 			_failures++;
-			LogGrabFailure(i, e.GetType().Name + ": " + e.Message);
+			GrabFailed(i, e.GetType().Name + ": " + e.Message);
 			return false;
 		}
 		finally { _busy = false; }
@@ -685,13 +705,67 @@ internal static unsafe class ItemBridge
 		for (int k = 0; k < GrabBankRows; k++) ItemRecordBridge.Pack(p.bank4.item[k], ref _view[GrabInventoryRows + k]);
 	}
 
-	/// The grab failure line: logged once (the first failure), counted in `_failures` after that.
-	private static void LogGrabFailure(int player, string why)
+	/// The grab failure line: logged once (the first failure), counted in `_failures` after that. The view's dirty rows are dropped:
+	/// the rows the grab wrote were not yet written back, and the managed fallback runs from the managed inventory.
+	private static void GrabFailed(int player, string why)
 	{
+		ClearGrabDirty(_state);
 		if (_grabFailureLogged) return;
 		_grabFailureLogged = true;
 		Console.WriteLine("[ITEM] native GrabItems failed (player " + player + "): " + why + " (logged once; failures counted in failures=" + _failures + " from here on)");
 	}
+
+	/// The grab's layout (`trs_item_grab_layout`): the pick queue's ops at 8, a record at 24 within an op, the view's dirty
+	/// set in the state, 24 ops, 99 rows, the record size, and the state size. A mismatch keeps the grab managed.
+	internal static bool GrabLayoutOk()
+	{
+		if (_grabLayoutChecked) return _grabLayoutOk;
+		_grabLayoutChecked = true;
+		int* v = stackalloc int[9];
+		int n = trs_item_grab_layout(v, 9);
+		_grabLayoutOk = n == 9 && v[1] == 8 && v[3] == 24 && v[5] == 24 && v[6] == GrabViewRows && v[7] == sizeof(NativeItemRecord) && v[8] == StateBytes && v[2] >= 24 + sizeof(NativeItemRecord);
+		if (_grabLayoutOk)
+		{
+			_pickSize = v[0];
+			_pickOpSize = v[2];
+			_pickOpsOffset = v[1];
+			_pickRecordOffset = v[3];
+			_grabInvOffset = v[4];
+		}
+		else Console.WriteLine("[ITEM] layout mismatch for GrabItems (pick/view): the grab stays managed");
+		return _grabLayoutOk;
+	}
+
+	/// The pickup queue's operation `k` (the host reads its effects and its record).
+	internal static NativePickOp* GrabPickOp(int k) => (NativePickOp*)(_pick + _pickOpsOffset + k * _pickOpSize);
+
+	/// Clears the view's dirty rows in the state (after a failure).
+	private static void ClearGrabDirty(byte* state)
+	{
+		if (state == null || !_grabLayoutOk) return;
+		ulong* dirty = (ulong*)(state + _grabInvOffset);
+		dirty[0] = 0;
+		dirty[1] = 0;
+	}
+
+	/// Plan 72 10b-8 fix 2 (part B): before a managed call of the grab, the world rows and the view's dirty rows (the inventory
+	/// and bank4 rows a native pickup changed) are written back to the managed items, and the dirty set is cleared.
+	internal static void FlushGrabView(byte* state)
+	{
+		FlushDirtyRows(state);
+		if (!_grabLayoutOk || _grabPlayer == null) return;
+		ulong* dirty = (ulong*)(state + _grabInvOffset);
+		for (int r = 0; r < GrabViewRows; r++)
+		{
+			if ((dirty[r >> 6] & (1UL << (r & 63))) == 0) continue;
+			if (r < GrabInventoryRows) ItemRecordBridge.Apply(_grabPlayer.inventory[r], ref _view[r]);
+			else ItemRecordBridge.Apply(_grabPlayer.bank4.item[r - GrabInventoryRows], ref _view[r]);
+		}
+		dirty[0] = 0;
+		dirty[1] = 0;
+	}
+
+	/// After a managed service changed row `r` of Main.item: the table row follows.
 
 	/// After a managed service changed row `r` of Main.item: the table row follows.
 	internal static void RepackRow(int r)
