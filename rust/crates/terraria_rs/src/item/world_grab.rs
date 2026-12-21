@@ -511,6 +511,26 @@ mod tests {
         assert!((0..INVENTORY_SLOTS).all(|r| { inv[r].type_ } == 0), "the inventory is untouched");
     }
 
+    /// The host's recovery after a failure that follows a pickup service (`ItemBridge.RunGrab`, plan 72 "10b-8 fixes before the next
+    /// stop") keeps the rows done so far and does not re-run the loop: it relies on a failing step writing nothing to the state, so
+    /// the state the host flushes is the last good one, and a second grab from the top finds the item already gone.
+    #[test]
+    fn a_failed_step_leaves_the_state_as_the_last_good_step_wrote_it() {
+        let mut t = table();
+        let mut inv = air_view();
+        drop_item(&mut t, 1, 58, 1005.0, 1010.0, 0);
+        let (mut g, c) = start(&mut t, &mut inv, GRAB_MY_PLAYER | GRAB_ITEM_IDLE);
+        assert_eq!(c.ints[0], ITEM_SERVICE_GRAB_PICK);
+        let c = answer(&mut g, &mut t, &mut inv, 0, 0);
+        assert_eq!(c.ints[0], ITEM_SERVICE_GRAB_HEAL);
+        // The step cap trips on the next resume: the error leaves the state exactly as it was.
+        g.st.steps = crate::item::pump::GRAB_MAX_STEPS;
+        let before = g.st;
+        let h = ItemHostResult::default();
+        assert!(resume_grab(&mut g.st, &h, &mut t, &mut inv, &mut g.pick).is_err());
+        assert_eq!((g.st.phase, g.st.steps, g.st.scratch, g.st.waiting), (before.phase, before.steps, before.scratch, before.waiting));
+    }
+
     #[test]
     fn a_mana_star_answers_the_flag_for_the_next_row() {
         let mut t = table();

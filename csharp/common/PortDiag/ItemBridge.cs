@@ -655,6 +655,9 @@ internal static unsafe class ItemBridge
 			*_command = default;
 			string why = null;
 			int status;
+			// Set once a pickup service (ids 10-14: the effect replay, heal, mana, nebula, sync) has started: from then on the managed
+			// inventory and items carry pickups, so a failure must not re-run the loop from the top (plan 72 "10b-8 fixes before the next stop").
+			bool committed = false;
 			try
 			{
 				status = trs_item_grab_start(_args, _table, TableRows, _view, GrabViewRows, _pick, _state, _command);
@@ -669,12 +672,26 @@ internal static unsafe class ItemBridge
 					}
 					if (++steps > 2000) { why = "too many steps"; break; }
 					*_host = default;
+					if (_command->Kind == NpcCommandKind.Service && _command->Ints[0] >= 10) committed = true;
 					if (!ItemCalls.Execute(0, _command, _host, _state, out why)) break;
 					status = trs_item_grab_resume(_state, _host, _table, TableRows, _view, GrabViewRows, _pick, _state, _command);
 				}
 				why ??= "status " + status + " at command " + _command->Kind;
 			}
 			catch (Exception e) { why = e.GetType().Name + ": " + e.Message; }
+			if (committed)
+			{
+				// A pickup already reached the managed inventory and items: running the managed GrabItems now would take the same items
+				// again. The pump's state is the last good step (a failing step writes nothing), so its rows and view are written back and
+				// the rows after the cursor wait for the next tick (the grab runs every tick; nothing is lost). Reported as a normal DONE.
+				try { FlushDirtyRows(_state); FlushGrabView(_state); }
+				catch (Exception e) { why += " / flush: " + e.GetType().Name; }
+				_journal.Clear();
+				_tick = -1;
+				_failures++;
+				GrabFailed(i, why + " (after a pickup service: the rows done so far are kept, the rest waits for the next tick)");
+				return true;
+			}
 			for (int k = _journal.Count - 1; k >= 0; k--)
 			{
 				NativeItemWorld row = _journal[k].Value;

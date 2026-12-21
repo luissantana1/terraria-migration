@@ -194,7 +194,9 @@ mod tests {
 
     fn run(entry: i32, rec: PlayerRecord, facts: PlayerFacts, my: i32, ints0: i32, rows: &[PlayerItemRow], mut answer: impl FnMut(u16, i32) -> PlayerHostResult) -> (Vec<(u16, i32)>, PlayerState) {
         let (ps, ns, js) = crate::player::tests::tables_empty();
-        let input = PlayerWorldInput { my_player: my, max_tiles_x: 8400, max_tiles_y: 2400, ..Default::default() };
+        // The world size is the installed grid's when a test installed one.
+        let (mx, my_) = crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|g| (g.width as i32, g.height as i32)).unwrap_or((8400, 2400));
+        let input = PlayerWorldInput { my_player: my, max_tiles_x: mx, max_tiles_y: my_, ..Default::default() };
         let cells: Vec<std::cell::Cell<PlayerItemRow>> = rows.iter().map(|r| std::cell::Cell::new(*r)).collect();
         let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &cells };
         let mut state = PlayerState { version: PLAYER_STATE_VERSION, entry, record: rec, facts, ..PlayerState::default() };
@@ -294,5 +296,42 @@ mod tests {
         assert_eq!({ state.record.minion_attack_target_npc }, 7);
         // Another player's slot: nothing.
         assert!(run(PLAYER_ENTRY_UPDATE_MINION_TARGET, rec, PlayerFacts::default(), 3, 0, &[], |_, _| PlayerHostResult::default()).0.is_empty());
+    }
+
+    /// Installs a `w` x `h` native grid (type 0 solid) and holds the shared grid lock until the guard drops.
+    fn install(w: i32, h: i32, f: impl Fn(usize, usize) -> crate::tile_grid::TileRecord) -> std::sync::MutexGuard<'static, ()> {
+        use crate::tile_grid::TileRecord;
+        let guard = crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let mut tiles = std::ptr::null_mut();
+        assert_eq!(crate::tile_grid::trs_tile_grid_allocate(w, h, std::mem::size_of::<TileRecord>() as i32, &mut tiles), 0);
+        let mut solid = [0u8; 1024];
+        solid[1] = 1;
+        let zero = [0u8; 1024];
+        assert_eq!(crate::tile_grid::trs_tile_grid_set_solid_rules(solid.as_ptr(), zero.as_ptr(), 1024), 0);
+        assert_eq!(crate::tile_grid::trs_tile_grid_set_platform_rules(zero.as_ptr(), 1024, 18), 0);
+        assert_eq!(crate::tile_grid::trs_tile_grid_set_no_attach_rules(zero.as_ptr(), 1024), 0);
+        assert_eq!(crate::tile_grid::trs_tile_grid_set_closed_door_rules(zero.as_ptr(), 1024), 0);
+        let zero_i8 = [0i8; 1024];
+        let zero_i32 = [0i32; 1024];
+        assert_eq!(crate::tile_grid::trs_tile_grid_set_collision_completion_rules(zero_i8.as_ptr(), zero.as_ptr(), zero.as_ptr(), zero.as_ptr(), zero_i32.as_ptr(), zero.as_ptr(), 1024), 0);
+        for x in 0..w as usize {
+            for y in 0..h as usize {
+                unsafe { *tiles.add(x * h as usize + y) = f(x, y) }
+            }
+        }
+        guard
+    }
+
+    #[test]
+    fn the_stool_goes_into_use_when_the_space_is_clear_and_asks_for_the_hitbox_resize() {
+        use crate::tile_grid::TileRecord;
+        let rec = PlayerRecord { portable_stool_has_a_stool: 1, portable_stool_height_boost: 26, control_up: 1, grappling: [-1; 20], position_x: 200.0, position_y: 200.0, width: 20, height: 42, ..PlayerRecord::default() };
+        // Clear air: IsInUse and the ResizeHitbox entry CALL.
+        let g = install(40, 40, |_, _| TileRecord { present: 1, ..Default::default() });
+        let (cmds, state) = run(PLAYER_ENTRY_UPDATE_PORTABLE_STOOL_USAGE, rec, PlayerFacts::default(), 0, 0, &[], |_, _| PlayerHostResult::default());
+        assert_eq!(cmds, vec![(PLAYER_CMD_CALL, PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_RESIZE_HITBOX)]);
+        assert_eq!({ state.record.portable_stool_is_in_use }, 1);
+        *crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner()) = None;
+        drop(g);
     }
 }

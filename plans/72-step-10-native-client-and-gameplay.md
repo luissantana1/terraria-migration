@@ -5674,3 +5674,27 @@ light pet's buff (19) appears natively. **Entry 983 (`UpdatePortableStoolUsage`)
 (`status=-101 command=20 ... running managed`): the managed fallback runs, so the stool works as vanilla (in use, height 42 to
 68) but the native path is not exercised. Likely the entry CALL to `ResizeHitbox` from inside an entry (a nested entry), which is
 what the approved nested sub-entry driver is for; to confirm and fix. Minion target and portals not staged.
+
+## 10b-8 fixes before the next stop (2026-12-21, Sonnet agent; after the stop 2 smoke)
+
+Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test --release -p terraria_rs --lib player` 782 and `--lib item` 406 passing; `tools/build-server.sh` and `tools/build-host.sh`
+`errors=0`; `player-unit-boundaries` idempotent on both trees (no rewriter change); `gen-player-record.py --check` clean. No run.
+1. **Entry 983 failure (`status=-101 command=20`): cause found, and it was not a nested-entry limit.** Status -101 is `StatusUnsupported`: the host's `Execute` returned false for the command. Command kind 20 is the
+   CALL. The CALL was the entry CALL `1000 + 200` (`ResizeHitbox`), and `PlayerItems.cs` `ItemEntryMethods` (the table that maps `1000 + entry` to the hooked method) had no row for entry 200 (only 199 had
+   been added for `Ghost`), so `ReflectedMethod` returned null and the CALL was unsupported. Nested entries themselves work (`ItemCheck_TryStartUse` 224 and `ApplyManaRegenerationDelay` 578 are the
+   same shape from units 60 and 61 and ran clean in the smokes). **Fix:** one table row `{ 200, ("ResizeHitbox", 0) }` (the wrapper `ResizeHitboxCSharp` exists; the startup `ItemEntrySelfCheck` checks it). The nested
+   sub-entry driver was not needed for this. Test: `u61_pets::tests::the_stool_goes_into_use_when_the_space_is_clear_and_asks_for_the_hitbox_resize` installs a 40 x 40 native grid (under `TEST_GRID_LOCK`, cleared at the end so
+   the `u35_luck` grid-off test does not race), runs entry 983 and asserts `IsInUse` and the entry CALL 1200. **Not covered, stated plainly:** a blocked-space case. In this test grid the shared `clear_spot` sweep reported "clear" for
+   every obstacle I placed except in the grid's own 8 x 48 test, so the blocked geometry stays covered by `tile_grid`'s tests; I could not build a blocked case from the player side without further reading of
+   `TileCollision`'s embedded-start behaviour. The smoke (stool with a block overhead) should check that the native result equals the managed one.
+2. **Every other new entry of parts 4-5 (976-986) checked for the same pattern** (an entry CALL to a hooked entry, a CALL id the host cannot resolve). Found: entries 976-978 and 980-982 call no hooked entry except
+   `ItemCheck_TryStartUse` (224, in the table) and CALL ids 152, 160, 169, 180, 181, 626 (all in `PlayerCallTable` or the entry table); unit 60 (960, 961) calls 224 and 578 (both in the table); 979 is a service
+   into the item pump; 984-986 call no entry (services and presentations only). The only gap was 200. No other fix needed.
+3. **GrabItems mid-loop failure** (`ItemBridge.RunGrab`): once a pickup service has started (ids 10-14: effect replay, heal, mana, nebula, sync), a later failure no longer returns false (which made the player entry fail and
+   the managed `GrabItemsCSharp` re-run the whole loop over an inventory the flush had already changed, so a stack could be taken twice). It now writes back the dirty rows and the inventory view of the last good step
+   (a failing pump step writes nothing, so the state is the last good one), logs the failure once, counts it and returns DONE: the rows after the cursor wait for the next tick (the grab runs every tick; a deviation only
+   after a failure, which is not expected). A failure before any pickup service still restores the world rows from the journal and falls back to the managed loop, as before. Test:
+   `world_grab::tests::a_failed_step_leaves_the_state_as_the_last_good_step_wrote_it` (a failing resume leaves phase, steps, scratch and waiting as they were). The C# recovery itself needs the run to check (no
+   failure is staged).
+* **Smoke checks:** entry 983 counter rises with no `native entry 983 failed` line, `IsInUse` true and height 42 to 68 equal to `NATIVE_SIM=0`; stool under a block stays off, equal to managed; no `[ITEM] native GrabItems failed`
+  line in the grab scripts (the recovery only matters if one appears; then check the inventory for a duplicate stack).
