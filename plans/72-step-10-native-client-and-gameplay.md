@@ -5041,3 +5041,85 @@ managed caller, then re-wire them when their families move. The user asked to cl
 
 Proposed: close 6a-6d and the floating text as done (no code), make 10b-6 the leashed entities in 2-3 parts, and list the two
 client gaps (world particles, leashed entity draw) for the client parity work. Waits for the user.
+
+## 10b-6 status (2026-12-20, DONE in three parts; main session, no agents)
+
+The scoping above stands: dust, gore, floating text and world particles needed nothing. The leashed entities (kites and critters tied
+to an anchor tile entity) now run natively in the linked host. Three local commits: `1cbe42a` (part 1, the core), `9757a7d` (part 2,
+the movers), `471e984` (part 3, the kite and the small classes).
+
+**Scope decision.** The native path is for the dedicated server only (`Main.netMode == 2`, the linked host); `LeashedBridge.Live`
+checks the net mode on every call, so single-player and client runs keep the managed classes unchanged. Reasons: `VisualEffects`,
+`Draw`, `NearbySectionsMissing` and the dust of `Recall` are client branches and never run on a server; the net module's `Deserialize`
+returns false on a server, so there is no native receive (the C# client that received syncs is retired; the native client has its own
+protocol). If a later step runs these entities for a single-player or client path, the `VisualEffects` and draw code are the missing
+part (and the client draw gap listed in the 10b-6 scoping).
+
+**What is native (about 2,460 C# ported).**
+- Part 1, the core (`sim/leashed.rs`, `LeashedEntity.cs` 576 + `TELeashedEntityAnchor` 52): `LeashedStore` with vanilla's order: the
+  sections' entity lists in add order with holes and the compaction rule (`emptySlots < count / 2`), the active-section list in
+  activation order (`RecheckActiveSections` compacts and deactivates, each active section asks `ActiveSections.IsSectionActive`),
+  `ByWhoAmI` (a new entity takes the first hole, the null tail is trimmed), `AddNewEntity`, `Remove`, `Clear(keepActiveSections)`,
+  `UpdateEntities`, the stream update every 1,024 ticks per slot, the anchor's `Respawn`/`Despawn` (entity serials keep a stale
+  anchor reference harmless, as in vanilla), the section wake (`Activate`: `Spawn(false)` for every live entity) and
+  `Sync(toClient)`. The net module's payloads (remove, full and partial sync headers, 7-bit ints, XNA's `HalfVector2` packing) are
+  built in Rust; the host only wraps the bytes in a `NetPacket` and broadcasts (to the clients with the section active) or sends.
+- Part 2, `leashed_critter.rs` (`LeashedCritter` 308, Flyer 223, Jumper 304, Walker 184): vanilla's `LCG32Random`, the spawn seed
+  (`Main.rand.Next()` through the host, before the floor query as in vanilla), `Recall`, the three movers with every branch, the
+  dummy NPC's `CopyToDummy`, `FindFrame`, `CopyFromDummy` as one host operation, the critter net payload.
+- Part 3: `leashed_kite.rs` (`LeashedKite` 298: the trail arrays, the wind lerp, the calm timer and `Remap`, the kite net payload) and
+  the 18 small classes (518 C#): every constructor's values (`params_for`), the `SetDefaults` draws (`Main.rand.Next(75, 111)` for the
+  fly family, `NextFloat` for the crawling fly, `Next(80, 111)` for snail 359), the dummy fields of the butterflies, the firefly, the
+  fish and the waterfowl, the variant and the shimmer fly's trail length in the full sync.
+
+**Host operations** (`LeashedBridge.Op`, one C# function, record `LeashedRecord` of 464 bytes, layout-checked by
+`trs_leashed_layout`): `Main.rand` (`Next(n)`, `Next(a, b)`, `Next()`, `NextFloat()`), `IsSectionActive`, the three net sends, the
+critter prototype lookup (`TECritterAnchor.GetLeashedCritterPrototype`, so the 100-entry class table is not copied), the dummy NPC's
+`SetDefaults` and `FindFrame`, the tile queries (`SolidTileAllowPlatformTopFrame`, `SolidTileNoPlatforms`, `SolidTileAllowTopSlope`,
+`SolidTileAllowBottomSlope`, `AnyLiquidAt`, `Framing.GetTileSafely` probe), `InAPlaceWithWind`, and for the kite the item's `shoot`,
+the dummy projectile's `SetDefaults`, `KITE_SPAWN_PARAMS` (collision box), `KITE_STEP` (`KiteLogic`, `HandleMovement`,
+`GetCollisionParams`, `Collision.SolidFullTiles`, the kite's invisible owner `Main.player[255]`) and `KITE_FAST_FORWARD` (the settle
+loop, ported in C# because every step of it is a dummy-projectile call). The dummy NPC and dummy projectile are single shared host
+objects, so the state `CopyToDummy` does not set carries over from one entity to the next as in vanilla. Tile reads are host
+operations, not the native grid (the managed `Tile` reads the native grid when it is live anyway).
+
+**Wiring** (rewriter mode `leashed-native`, both trees, idempotent, applied): first statements of `LeashedEntity.UpdateEntities` and
+`Clear`, of the section list's `Activate` (the `SectionActivated` event) and `Sync` (the `NetSectionActivated` event), and of
+`TELeashedEntityAnchor.DespawnLeashedEntity` and `RespawnLeashedEntity`; `TELeashedEntityAnchorWithItem` gets a public accessor
+`__BridgeItemType` for the item type. `TEKiteAnchor`/`TECritterAnchor.CreateLeashedEntity` are not used while live (the native side
+builds the entity in vanilla's order). `AddGameplaySnapshotComponents` (the managed state-snapshot test component) and
+`DrawEntities` are left; no PortDiag snapshot or packer reads these entities (the only C# user outside is the place-preview's
+`TECritterAnchor.GetLeashedCritterPrototype(item).anchorStyle`, which reads the managed prototypes and is unaffected).
+
+**Files.** `rust/crates/terraria_rs/src/sim/leashed.rs` (core and FFI, 8 tests), `leashed_critter.rs` (13 tests), `leashed_kite.rs`
+(6 tests), `csharp/common/PortDiag/LeashedBridge.cs`, `LeashedBridgeKite.cs`, `tools/rewriter/Rewriter.cs` (`leashed-native`).
+Part 1 added the bridge with a class mask (`trs_leashed_classes`): the bridge stays managed unless every class is ported, so parts 1
+and 2 changed no behaviour; since part 3 it is on.
+
+**Gate per part:** `cargo build --release -p terraria_rs -p trs_client` 0 errors, 27 `leashed` unit tests passing (fake host, scripted
+rand answers, the draw order checked: spawn seed before the floor query, prototype then dummy NPC then the scale draw, the sync
+header and payload layouts, slot reuse, compaction, activation order, the 1,024-tick stream, the kite's step and fast-forward
+operation counts), `tools/build-server.sh` and `tools/build-host.sh` 0 errors, `leashed-native` idempotent on both trees. No
+identity run, capture or oracle (the coordinator's smoke test follows).
+
+**Log line when on:** `[LEASHED] the leashed entities (kites, critters) run natively` (printed once, at the first hook call).
+`[LEASHED] layout mismatch ...` or `[LEASHED] native ... failed (status N)` means the managed path is back or a native call failed.
+
+**Smoke test suggestion.** A script that places a kite anchor (tile 723) and a critter anchor (tile 724, one walker, one flyer,
+one jumper kind) with items in the arena, then ticks 600+: look for the `[LEASHED]` line, no `native ... failed`, and a nonzero
+`trs_leashed_count`. A `place` event plus `TEKiteAnchor.DebugPlace(x, y, itemType)` / `TECritterAnchor`'s `InsertItem` in
+`CensusEvents.cs` would do it (not written: no event exists today for tile entities).
+
+**What the 10b gate must check** (nothing was run here): a leashed critter and a leashed kite capture pair against vanilla (the
+entities are server-side only today, so the pair compares the host's `leashedEntity` positions and the sync bytes, or waits for the
+client draw gap); the identity runs live and default (they use netMode 0 for the oracle, where the bridge stays managed, so the
+dedicated host is the only run that exercises it); the world save round trip of an anchor with an item; a section waking after
+the player leaves and returns (`Spawn(false)` and the kite fast-forward); `[LEASHED]` in the log.
+
+**Open items, none blocking.** (1) The kite's `(byte)` of the rotation turns relies on the host's unchecked double-to-byte
+conversion (wraps); only the net payload sees it. (2) The packed vector conversion is XNA's `HalfTypeHelper` written from memory
+and unit-tested on a few values; with no remote client in the linked host nothing reads it yet, so the netcode step should compare it
+against the real `HalfVector2`. (3) The client draw gap (leashed entities are not drawn by the Rust client) and the world-particle gap
+stay as listed in the scoping.
+
+10b-6 is closed. Next by section 5b's order: 10b-8. Stop here and report.

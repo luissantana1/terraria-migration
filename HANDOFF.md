@@ -2,7 +2,7 @@
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
 (`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way; the next sub-step is
-10b-6 (dust, gore, floating text, leashed entities, particles). Stop after each sub-step and report.
+10b-8. Stop after each sub-step and report.
 
 ## Where the project stands
 
@@ -26,7 +26,8 @@ Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE
 | 10b-4a | DONE | `Main.UpdateTime`, `UpdateTime_StartDay`, `UpdateTime_StartNight` run in Rust (`rust/crates/terraria_rs/src/sim/world_time.rs`): the first native tick phase. C# side `csharp/common/PortDiag/WorldTimeBridge.cs`, rewriter mode `world-time-native`. The questions about players and NPCs stay calls into C# until 10b-8/10b-10 (part 3 folded). |
 | 10b-4b | DONE | `UpdateTime_SpawnTownNPCs` in Rust (same module). |
 | 10b-7 | DONE (user: port it now) | The coin-loss revenge system (`sim/revenge.rs`, `RevengeBridge.cs`, mode `revenge-native`) and the weighted pressure plates (`sim/plates.rs`, `PlateBridge.cs`, mode `plates-native`, with .NET `Dictionary` slot order) run natively. The one-line phase statements stay host statements until 15b. |
-| 10b-6, 8, 9, 10, 11, 12, 13, 5, gate | not started (10b-6 next) | In that order (plan 72 "10b plan refresh", "Refreshed order and size"). |
+| 10b-6 | DONE | Dust, gore, floating text needed nothing (server no-ops). The leashed entities (kites, critters) run natively on the dedicated host: `sim/leashed.rs` (store, sections, update loop, anchor, net payloads), `leashed_critter.rs` (base, Walker, Flyer, Jumper, 18 small classes), `leashed_kite.rs`; `LeashedBridge.cs` (+`LeashedBridgeKite.cs`), rewriter mode `leashed-native`; log line `[LEASHED] the leashed entities (kites, critters) run natively`. Only netMode 2 goes native. Plan 72 "10b-6 status". |
+| 8, 9, 10, 11, 12, 13, 5, gate | not started (10b-8 next) | In that order (plan 72 "10b plan refresh", "Refreshed order and size"). |
 
 ### The world-phase framework (built in 10b-4, reused by later phases)
 
@@ -62,6 +63,7 @@ will be re-wired again when 10b-8/9/10 move those callers.
 - Day/night capture pair without the pinned client clock (the captures set `TRS_TIME=12:00` and `TRS_LINKED_NOON`).
 - Town NPC move-in compare against vanilla.
 - A plate-and-wire capture pair, a revenge marker scenario, the world save round trip of the pressed plates.
+- 10b-6: `[LEASHED]` line in the host log, a kite and a critter anchor with items (a section waking after the player returns), the world save round trip of an anchor's item; the entities are server-side only (no client draw yet).
 - The full arena, census, surface, forest, cave, death, dark and hover scenes, port against vanilla.
 
 ## How to work here
