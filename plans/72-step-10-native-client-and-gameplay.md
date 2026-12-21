@@ -5584,3 +5584,10 @@ Checked in `host/Terraria/Player.cs`: none of the 26 is hooked before this part 
 * Wings (flight, wing frames and the air visuals), rocket boots (flying dust), a vortex armour with stealth (armour lights presentation, PRESENTATION 259002 on the first tick), Yoraiz0r eye (set `yoraiz0r_eye`), hair dye dust (dye equipped while moving), particles (fast movement), dead cells (head 282 with a dead player), advanced shadows (dash or fast run). Compare the dust counts against vanilla as ranges (the draws are random), the frames per tick as before.
 * Misc counter: no visible effect; `pstate` misc counter should stay in 0..299. The consume check: use a consumable item (a potion) and confirm it is consumed as before (CALL 538 callers: `u13`, `u14`).
 * Entry counters for 980 and 981 (native, 0 failures), no `native ... failed` lines, no pristine throws. The visuals themselves have no entry counters on the body path (the body yields them); check the PRESENTATION dispatch has no unhandled id (`259002`, `259006`, `259000`-`259007`).
+
+**10b-8 part 5 smoke (coordinator, 2026-12-21):** after 34d291dc and 73987c3e, `n10b8-player.script` (wings, rocket boots, cloud
+in a bottle, flight), `n10b8-grab.script` and `n10b8-grabfull.script`, each native and `NATIVE_SIM=0`: 0 native failures, 0
+exceptions, no unhandled presentation ids; `pstate` rows equal, and the client body frame Y and the position every 25 ticks
+equal native to managed in all three. Not exercised: vortex stealth, the Yoraiz0r eye, hair dye dust, dead cells, advanced
+shadows (no scene stages them yet; for the 10b gate). Pristine `CanConsumeConsumableItem` is `return true` (checked). The three
+questions above wait for the user.
