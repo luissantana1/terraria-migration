@@ -12,6 +12,9 @@
 
 pub mod effect;
 pub mod input;
+pub mod leashed;
+pub mod leashed_critter;
+pub mod leashed_kite;
 pub mod light;
 pub mod nearby;
 pub mod snapshot;
