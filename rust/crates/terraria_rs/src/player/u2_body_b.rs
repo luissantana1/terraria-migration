@@ -126,6 +126,9 @@ const P_PETTING: u16 = 1062;
 const P_SITTING: u16 = 1063;
 const P_SLEEPING: u16 = 1064;
 const P_EYE_HELPER: u16 = 1065;
+/// The resume phases of the inline sitting and sleeping updates (`u62_helpers`): base + the helper's sub-phase.
+const SIT_BASE: u16 = 1900;
+const SLP_BASE: u16 = 1920;
 const P_PULLEY: u16 = 1066;
 const P_PULLEY_DIR: u16 = 1070;
 const P_PULLEY_FORWARD: u16 = 1071;
@@ -159,6 +162,13 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
         }
     }
     Err(PLAYER_ERR_BAD_STATE)
+}
+
+fn helper_step(s: super::u62_helpers::HStep, base: u16, next: u16) -> Step {
+    match s {
+        super::u62_helpers::HStep::Done => Step::Next(next),
+        super::u62_helpers::HStep::Yield(sub, c) => Step::Yield(base + sub, c),
+    }
 }
 
 fn b(v: u8) -> bool {
@@ -442,7 +452,11 @@ fn step(state: &mut PlayerState, h: Option<&PlayerHostResult>, ctx: &PlayerConte
         }
         P_BOOSTERS => Step::Yield(P_LUCK, call(PLAYER_CALL_UPDATE_PERMANENT_BOOSTERS)),
         P_LUCK => Step::Yield(P_SHIMMER_HELPER, call(PLAYER_CALL_UPDATE_LUCK)),
-        P_SHIMMER_HELPER => Step::Yield(P_STOOL, call(PLAYER_CALL_SHIMMER_UNSTUCK_HELPER_UPDATE)),
+        // Plan 72 10b-8 part 6: `shimmerUnstuckHelper.Update(this)` inline (was CALL 176).
+        P_SHIMMER_HELPER => match super::u62_helpers::shimmer_update(r) {
+            Some(c) => Step::Yield(P_STOOL, c),
+            None => Step::Next(P_STOOL),
+        },
         P_STOOL => Step::Yield(P_PORTAL, call(PLAYER_CALL_UPDATE_PORTABLE_STOOL)),
         P_PORTAL => {
             if r.velocity_y == 0.0 || b(r.control_jump) {
@@ -754,8 +768,11 @@ fn step(state: &mut PlayerState, h: Option<&PlayerHostResult>, ctx: &PlayerConte
             }
         }
         P_PETTING => Step::Yield(P_SITTING, call(PLAYER_CALL_UPDATE_PETTING_ANIMAL)),
-        P_SITTING => Step::Yield(P_SLEEPING, call(PLAYER_CALL_SITTING_UPDATE)),
-        P_SLEEPING => Step::Yield(P_EYE_HELPER, call(PLAYER_CALL_SLEEPING_UPDATE)),
+        // Plan 72 10b-8 part 6: `sitting.UpdateSitting(this)` and `sleeping.UpdateState(this)` inline (were CALLs 171, 172).
+        P_SITTING => helper_step(super::u62_helpers::sitting(state, None, ctx, 0)?, SIT_BASE, P_SLEEPING),
+        1901..=1915 => helper_step(super::u62_helpers::sitting(state, h, ctx, { state.phase } - SIT_BASE)?, SIT_BASE, P_SLEEPING),
+        P_SLEEPING => helper_step(super::u62_helpers::sleeping(state, None, ctx, 0)?, SLP_BASE, P_EYE_HELPER),
+        1921..=1935 => helper_step(super::u62_helpers::sleeping(state, h, ctx, { state.phase } - SLP_BASE)?, SLP_BASE, P_EYE_HELPER),
         P_EYE_HELPER => Step::Yield(P_PULLEY, call(PLAYER_CALL_EYE_HELPER_UPDATE)),
         P_PULLEY => {
             if b(r.pulley) {
@@ -1119,7 +1136,6 @@ mod tests {
                 PLAYER_CALL_DO_UNBREAKABLE_WALL_SCAN,
                 PLAYER_CALL_UPDATE_PERMANENT_BOOSTERS,
                 PLAYER_CALL_UPDATE_LUCK,
-                PLAYER_CALL_SHIMMER_UNSTUCK_HELPER_UPDATE,
                 PLAYER_CALL_UPDATE_PORTABLE_STOOL,
                 S_GEM_SCAN,
                 super::super::u59_visuals::PV_ARMOR_LIGHTS, // inline presentation (was CALL 102)
@@ -1132,8 +1148,6 @@ mod tests {
                 PLAYER_CALL_REFRESH_DOUBLE_JUMPS,
                 PLAYER_CALL_FIND_PULLEY,
                 PLAYER_CALL_UPDATE_PETTING_ANIMAL,
-                PLAYER_CALL_SITTING_UPDATE,
-                PLAYER_CALL_SLEEPING_UPDATE,
                 PLAYER_CALL_EYE_HELPER_UPDATE,
                 S_BRAIN_OF_GRAVITY,
             ]

@@ -4,6 +4,7 @@
 // Pack -> Apply -> Pack is byte-identical. RecordLayout lists (name, offset, size, kind) for the self-check.
 using System;
 using Microsoft.Xna.Framework;
+using Terraria.DataStructures;
 using Terraria.ID;
 
 namespace Terraria.PortDiag;
@@ -1074,13 +1075,30 @@ internal unsafe struct NativePlayerRecord
 	internal int portableStoolHeightBoost;
 	internal int portableStoolVisualYOffset;
 	internal int portableStoolMapYOffset;
+	internal byte sittingIsSitting;
+	internal float sittingOffsetX;
+	internal float sittingOffsetY;
+	internal int sittingIndex;
+	internal byte sittingIsAToilet;
+	internal byte sleepingIsSleeping;
+	internal int sleepingIndex;
+	internal int sleepingTime;
+	internal float sleepingOffsetX;
+	internal float sleepingOffsetY;
+	internal int shimmerTimeLeftUnstuck;
+	internal byte shimmerIndefiniteProtection;
+	internal int intentionTime;
+	internal int intentionActionTimeLeft;
+	internal int intentionKind;
+	internal float intentionLastCenterX;
+	internal float intentionLastCenterY;
 	internal byte isLockedToATile;
 	internal uint ext; // extension slot: native only (not packed, not applied)
 }
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int RecordFieldCount = 1059;
+	internal const int RecordFieldCount = 1076;
 
 	internal static void Pack(Player p, ref NativePlayerRecord r)
 	{
@@ -2141,6 +2159,23 @@ internal static unsafe partial class PlayerBridge
 		r.portableStoolHeightBoost = p.portableStoolInfo.HeightBoost;
 		r.portableStoolVisualYOffset = p.portableStoolInfo.VisualYOffset;
 		r.portableStoolMapYOffset = p.portableStoolInfo.MapYOffset;
+		r.sittingIsSitting = p.sitting.isSitting ? (byte)1 : (byte)0;
+		r.sittingOffsetX = p.sitting.offsetForSeat.X;
+		r.sittingOffsetY = p.sitting.offsetForSeat.Y;
+		r.sittingIndex = p.sitting.sittingIndex;
+		r.sittingIsAToilet = p.sitting.details.IsAToilet ? (byte)1 : (byte)0;
+		r.sleepingIsSleeping = p.sleeping.isSleeping ? (byte)1 : (byte)0;
+		r.sleepingIndex = p.sleeping.sleepingIndex;
+		r.sleepingTime = p.sleeping.timeSleeping;
+		r.sleepingOffsetX = p.sleeping.visualOffsetOfBedBase.X;
+		r.sleepingOffsetY = p.sleeping.visualOffsetOfBedBase.Y;
+		r.shimmerTimeLeftUnstuck = p.shimmerUnstuckHelper.TimeLeftUnstuck;
+		r.shimmerIndefiniteProtection = p.shimmerUnstuckHelper.IndefiniteProtectionActive ? (byte)1 : (byte)0;
+		r.intentionTime = p.IntentionGuesser != null ? p.IntentionGuesser.TimeWithIntention : 0;
+		r.intentionActionTimeLeft = p.IntentionGuesser != null ? p.IntentionGuesser.PlayerActiveActionTimeLeft : 0;
+		r.intentionKind = p.IntentionGuesser != null ? (int)p.IntentionGuesser.Intention : 0;
+		r.intentionLastCenterX = p.IntentionGuesser != null ? p.IntentionGuesser.LastCenter.X : 0f;
+		r.intentionLastCenterY = p.IntentionGuesser != null ? p.IntentionGuesser.LastCenter.Y : 0f;
 		r.isLockedToATile = p.isLockedToATile ? (byte)1 : (byte)0;
 	}
 
@@ -3203,6 +3238,20 @@ internal static unsafe partial class PlayerBridge
 		p.portableStoolInfo.HeightBoost = r.portableStoolHeightBoost;
 		p.portableStoolInfo.VisualYOffset = r.portableStoolVisualYOffset;
 		p.portableStoolInfo.MapYOffset = r.portableStoolMapYOffset;
+		p.sitting.isSitting = r.sittingIsSitting != 0;
+		p.sitting.offsetForSeat = new Vector2(r.sittingOffsetX, r.sittingOffsetY);
+		p.sitting.sittingIndex = r.sittingIndex;
+		p.sitting.details.IsAToilet = r.sittingIsAToilet != 0;
+		p.sleeping.isSleeping = r.sleepingIsSleeping != 0;
+		p.sleeping.sleepingIndex = r.sleepingIndex;
+		p.sleeping.timeSleeping = r.sleepingTime;
+		p.sleeping.visualOffsetOfBedBase = new Vector2(r.sleepingOffsetX, r.sleepingOffsetY);
+		p.shimmerUnstuckHelper.TimeLeftUnstuck = r.shimmerTimeLeftUnstuck;
+		p.shimmerUnstuckHelper.IndefiniteProtectionActive = r.shimmerIndefiniteProtection != 0;
+		if (p.IntentionGuesser != null) p.IntentionGuesser.TimeWithIntention = r.intentionTime;
+		if (p.IntentionGuesser != null) p.IntentionGuesser.PlayerActiveActionTimeLeft = r.intentionActionTimeLeft;
+		if (p.IntentionGuesser != null) p.IntentionGuesser.Intention = (GuessedPlayerIntention)r.intentionKind;
+		if (p.IntentionGuesser != null) p.IntentionGuesser.LastCenter = new Vector2(r.intentionLastCenterX, r.intentionLastCenterY);
 	}
 
 	/// (managed field, byte offset, byte size, kind) in NativePlayerRecord order: the round trip names the first field that
@@ -3386,7 +3435,10 @@ internal static unsafe partial class PlayerBridge
 		("_inputMouseCoordsSmartSelect", 9281, 8, "pi"), ("_mainMouseCoordsSmartSelect", 9289, 8, "pi"), ("_tileTargetSmartSelect", 9297, 8, "pi"), ("botherWithUnaimedMinecartTracks", 9305, 1, "bool"), ("_lockTileInteractionsTimer", 9306, 4, "int4"), ("extractinateHover", 9310, 1, "bool"),
 		("hoveredChestIndex", 9311, 4, "int4"), ("hurtCooldowns", 9315, 24, "ai"), ("cannonCooldown", 9339, 2, "int2"), ("framesInMovementForPlacementPreview", 9341, 4, "int4"), ("meleeNPCHitCooldown", 9345, 800, "ai"), ("musicDist", 10145, 4, "f4"),
 		("killingCardFireType", 10149, 4, "int4"), ("CurrentLoadoutIndex", 10153, 4, "int4"), ("portableStoolHasAStool", 10157, 1, "bool"), ("portableStoolIsInUse", 10158, 1, "bool"), ("portableStoolHeightBoost", 10159, 4, "int4"), ("portableStoolVisualYOffset", 10163, 4, "int4"),
-		("portableStoolMapYOffset", 10167, 4, "int4"), ("isLockedToATile", 10171, 1, "native"), ("ext", 10172, 4, "native"),
+		("portableStoolMapYOffset", 10167, 4, "int4"), ("sittingIsSitting", 10171, 1, "bool"), ("sittingOffsetX", 10172, 4, "f4"), ("sittingOffsetY", 10176, 4, "f4"), ("sittingIndex", 10180, 4, "int4"), ("sittingIsAToilet", 10184, 1, "bool"),
+		("sleepingIsSleeping", 10185, 1, "bool"), ("sleepingIndex", 10186, 4, "int4"), ("sleepingTime", 10190, 4, "int4"), ("sleepingOffsetX", 10194, 4, "f4"), ("sleepingOffsetY", 10198, 4, "f4"), ("shimmerTimeLeftUnstuck", 10202, 4, "int4"),
+		("shimmerIndefiniteProtection", 10206, 1, "bool"), ("intentionTime", 10207, 4, "int4"), ("intentionActionTimeLeft", 10211, 4, "int4"), ("intentionKind", 10215, 4, "int4"), ("intentionLastCenterX", 10219, 4, "f4"), ("intentionLastCenterY", 10223, 4, "f4"),
+		("isLockedToATile", 10227, 1, "native"), ("ext", 10228, 4, "native"),
 	};
 
 	/// (bit-set field, flag count) for the bool[] fields kept as bits: the self-check's fill sets only flags below the count,

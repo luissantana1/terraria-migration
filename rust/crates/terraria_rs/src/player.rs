@@ -543,6 +543,8 @@ pub const PLAYER_UNIT_VISUALS: i32 = 59;
 pub const PLAYER_UNIT_QUICK: i32 = 60;
 // Plan 72 10b-8 part 4: QuickGrapple, WOFTongue, PurgeDD2EnergyCrystals (entries 976..).
 pub const PLAYER_UNIT_MISC: i32 = 61;
+// Plan 72 10b-8 part 6: the id block of the helper objects' services (`u62_helpers.rs`); no entries, so the unit count stays.
+pub const PLAYER_UNIT_HELPERS: i32 = 62;
 pub const PLAYER_UNIT_COUNT: i32 = 62;
 
 pub const PLAYER_ENTRY_SELFTEST: i32 = 1;
@@ -3046,6 +3048,7 @@ mod u59_visuals;
 pub(crate) mod u60_quick;
 mod u61_misc;
 mod u61_pets;
+mod u62_helpers;
 pub mod u56_slot;
 pub mod shop_coins;
 pub mod shop_buy;

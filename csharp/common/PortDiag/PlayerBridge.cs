@@ -1143,6 +1143,7 @@ internal static unsafe partial class PlayerBridge
 	static partial void PresentationUnit60(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void PresentationUnit61(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void ServiceUnit61(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
+	static partial void ServiceUnit62(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit60(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void PresentationUnit58Player(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void ServiceUnit58(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
@@ -1291,6 +1292,7 @@ internal static unsafe partial class PlayerBridge
 			case 58: ServiceUnit58(p, ref c, result, ref handled); break;
 			case 60: ServiceUnit60(p, ref c, result, ref handled); break;
 			case 61: ServiceUnit61(p, ref c, result, ref handled); break;
+			case 62: ServiceUnit62(p, ref c, result, ref handled); break;
 		}
 	}
 }

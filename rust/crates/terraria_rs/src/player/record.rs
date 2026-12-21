@@ -2210,6 +2210,40 @@ pub struct PlayerRecord {
     pub portable_stool_visual_y_offset: i32,
     /// `portableStoolMapYOffset (synthetic)`
     pub portable_stool_map_y_offset: i32,
+    /// `sittingIsSitting (synthetic)`
+    pub sitting_is_sitting: u8,
+    /// `sittingOffsetX (synthetic)`
+    pub sitting_offset_x: f32,
+    /// `sittingOffsetY (synthetic)`
+    pub sitting_offset_y: f32,
+    /// `sittingIndex (synthetic)`
+    pub sitting_index: i32,
+    /// `sittingIsAToilet (synthetic)`
+    pub sitting_is_a_toilet: u8,
+    /// `sleepingIsSleeping (synthetic)`
+    pub sleeping_is_sleeping: u8,
+    /// `sleepingIndex (synthetic)`
+    pub sleeping_index: i32,
+    /// `sleepingTime (synthetic)`
+    pub sleeping_time: i32,
+    /// `sleepingOffsetX (synthetic)`
+    pub sleeping_offset_x: f32,
+    /// `sleepingOffsetY (synthetic)`
+    pub sleeping_offset_y: f32,
+    /// `shimmerTimeLeftUnstuck (synthetic)`
+    pub shimmer_time_left_unstuck: i32,
+    /// `shimmerIndefiniteProtection (synthetic)`
+    pub shimmer_indefinite_protection: u8,
+    /// `intentionTime (synthetic)`
+    pub intention_time: i32,
+    /// `intentionActionTimeLeft (synthetic)`
+    pub intention_action_time_left: i32,
+    /// `intentionKind (synthetic)`
+    pub intention_kind: i32,
+    /// `intentionLastCenterX (synthetic)`
+    pub intention_last_center_x: f32,
+    /// `intentionLastCenterY (synthetic)`
+    pub intention_last_center_y: f32,
     /// `isLockedToATile (synthetic)`
     pub is_locked_to_a_tile: u8,
     /// Extension slot (platform step 0b, §10 rule 5): an index into per-mod side storage; 0 is none. Native
@@ -2218,9 +2252,9 @@ pub struct PlayerRecord {
 }
 
 /// `size_of::<PlayerRecord>()`; the C# side checks the same number through `trs_player_layout`.
-pub const PLAYER_RECORD_SIZE: usize = 10176;
+pub const PLAYER_RECORD_SIZE: usize = 10232;
 /// Number of fields in the record (a Vector2 or an array counts once; the extension slot counts).
-pub const PLAYER_RECORD_FIELDS: usize = 1059;
+pub const PLAYER_RECORD_FIELDS: usize = 1076;
 /// Number of flags in `buffImmune` (bool[401]); bits from here up to the word size are padding.
 pub const BUFF_IMMUNE_BITS: usize = 401;
 /// Number of flags in `inventoryChestStack` (bool[59]); bits from here up to the word size are padding.

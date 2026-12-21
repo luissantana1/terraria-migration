@@ -5708,3 +5708,32 @@ is gone; a rest point 300 px away is kept, 2,000 px away resets to 0,0. `n10b8-p
 bolt aimed at the floor did not make a gate), so no portal jump happened; entry 984 runs without failure but its jump path is not
 exercised (needs a better scene, e.g. the second shot at a wall). `n10b8-grab`, `n10b8-grabfull`, `n10b8-player`: equal, no
 `GrabItems failed` line. Fixes closed.
+
+## 10b-8 part 6 status (2026-12-21, Sonnet agent; the player helper objects)
+
+Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test --release -p terraria_rs --lib player` 788 and `--lib item` 406 passing; `tools/build-server.sh` and `tools/build-host.sh` `errors=0`;
+`player-unit-boundaries` idempotent on both trees (no rewriter change: these helper updates are not hooked methods of `Player`, they were CALLs 171-176 handled by `PlayerCalls.cs`; now they run inline in the body units);
+`gen-player-record.py --check` clean (1,076 fields, 10,232 bytes). No run. First check in `host/`: none of the six helpers was hooked to native.
+* **Native, inline in the body in vanilla's order (new `player/u62_helpers.rs`, ~500 lines with 6 tests; C# `PlayerUnit62Helpers.cs`, services 262000-262004):**
+  * `ShimmerUnstuckHelper.Update` (CALL 176 removed, `u2_body_b` P_SHIMMER_HELPER): fully native; the particle broadcast at the end of the countdown is service 262004.
+  * `PlayerIntentionGuesser.Update` (CALL 175 removed, `u1_body_a` phase 16): fully native (local player only; `UsingOrReusingItem`, `HeldItem.pick/axe`, the 80-pixel and 480-tick expiry).
+  * `PlayerSittingHelper.UpdateSitting` (CALL 171 removed, `u2_body_b` P_SITTING with resume phases 1901-1906): native with `GetSittingTargetInfo` (chairs and toilets 15/497, thrones 102, benches 487, 89 with its frame table) on the native grid
+    (`Framing.GetTileSafely` semantics), `SitUp` with the net message 13 for the local player; services: the managed `Main.sittingManager` (262000 next stack index, 262001 add and index), the red-hat Skeletron call (262002).
+  * `PlayerSleepingHelper.UpdateState` (CALL 172 removed, P_SLEEPING with resume phases 1921-1928): native with the bed table (`GetSleepingTargetInfo`, `SetOffsetbyBed`), the held-item break test (`ItemID.Sets.ForcesBreaksSleeping`), `StopSleeping` and the rotation reset;
+    services: `Main.sleepingManager` (same ids), `NPC.AnyDanger(true)` (262003); the blood moon, eclipse and day tests read the world flags.
+  * The helper bits of the facts (sitting, sleeping, fully asleep) follow the record after each inline update (`sync_facts`), because later body phases read the facts.
+* **Record fields added (generator `SYNTH`, packed and applied through the managed structs; the C# `using Terraria.DataStructures` added to the generated file):** `sitting_is_sitting`, `sitting_offset_x/y`, `sitting_index`, `sitting_is_a_toilet`;
+  `sleeping_is_sleeping`, `sleeping_index`, `sleeping_time`, `sleeping_offset_x/y`; `shimmer_time_left_unstuck`, `shimmer_indefinite_protection`; `intention_time`, `intention_action_time_left`, `intention_kind` (0 none, 1 trees, 2 treasure),
+  `intention_last_center_x/y`. The guesser is a class that can be null: its pack and apply are null-safe. No struct layout change besides the record, no snapshot, frame, kind or input bit.
+* **NOT ported, stated plainly (they stay CALLs 173 and 174):**
+  * `PlayerEyeHelper.Update`: its state (`_state`, `_timeInState`, `EyeFrameToShow`) is private to the managed struct and only the drawing reads the frame; a native port needs either a rewriter mode that exposes struct members (the private-fields mode only
+    handles classes) or reflection on every pack. Not worth it for a draw-only blink; recommend leaving it managed until the client draws the eyes from its own state.
+  * `TagEffectStack.Update`: the count of active effects is private, the effect states hold polymorphic `UniqueTagEffect` objects whose removal runs managed hooks, and the per-NPC timers (2 x 200 ints per effect) are read by the hit code; mirroring them would add
+    up to 8 KB to every record pack. Left managed. A zero-effects fast path needs the private count in the facts (reflection per pack); not done.
+* **Order and fallback:** each update runs at the same statement of `Player.Update` as before (the body units yield in the same sequence); a native failure (grid off, service refused) fails the whole Update entry, which runs managed as before. The mid-way
+  difference is that the three native helpers no longer cost a CALL (each used to repack the 10 KB record).
+* **Smoke script:** sit: place a chair (tile 15, item 34 Wooden Chair) on a floor and sit with the interact key; expect `sitting_is_sitting` 1, the seat offset, the player held in place; press a movement key and the player stands (net 13 on a
+  client); a second player on the same chair gets index 1, a third is refused (the manager). Toilet (frameY 40: Toilet item 4052 style) sets the toilet flag. Bench/sofa (89, e.g. the Wooden Bench) for the 89 table. Sleep: a bed (79, item 224 Wooden Bed): sleeping time
+  counts up, an eclipse or blood moon at night, or a boss, resets it to 0; pressing a key or swinging a sword wakes (fullRotation back to 0); `pstate` rows equal to `NATIVE_SIM=0`. Shimmer unstuck: enter shimmer (item 3 liquid, the shimmer) and leave: 120-tick
+  protection then the particle (service 262004). Intention guess: chop a tree with an axe, switch to a non-axe item while using it: the guess clears (no visible effect, check the `pstate`). Eye blink and tag effects (whip on an NPC): unchanged, still managed.
+* **Open question:** none blocking; the eye helper and the tag effects wait for a decision on exposing private struct members (rewriter mode) or leaving them managed for good.

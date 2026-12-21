@@ -89,6 +89,24 @@ SYNTH = [
     ("portableStoolHeightBoost", "scalar", "i32", "int", 4, ("r.portableStoolHeightBoost = p.portableStoolInfo.HeightBoost;", "p.portableStoolInfo.HeightBoost = r.portableStoolHeightBoost;")),
     ("portableStoolVisualYOffset", "scalar", "i32", "int", 4, ("r.portableStoolVisualYOffset = p.portableStoolInfo.VisualYOffset;", "p.portableStoolInfo.VisualYOffset = r.portableStoolVisualYOffset;")),
     ("portableStoolMapYOffset", "scalar", "i32", "int", 4, ("r.portableStoolMapYOffset = p.portableStoolInfo.MapYOffset;", "p.portableStoolInfo.MapYOffset = r.portableStoolMapYOffset;")),
+    # Plan 72 10b-8 part 6: the helper structs held by Player (sitting, sleeping, shimmer unstuck) and the intention guesser object.
+    ("sittingIsSitting", "bool", "u8", "byte", 1, ("r.sittingIsSitting = p.sitting.isSitting ? (byte)1 : (byte)0;", "p.sitting.isSitting = r.sittingIsSitting != 0;")),
+    ("sittingOffsetX", "scalar", "f32", "float", 4, ("r.sittingOffsetX = p.sitting.offsetForSeat.X;", "p.sitting.offsetForSeat = new Vector2(r.sittingOffsetX, r.sittingOffsetY);")),
+    ("sittingOffsetY", "scalar", "f32", "float", 4, ("r.sittingOffsetY = p.sitting.offsetForSeat.Y;", "")),
+    ("sittingIndex", "scalar", "i32", "int", 4, ("r.sittingIndex = p.sitting.sittingIndex;", "p.sitting.sittingIndex = r.sittingIndex;")),
+    ("sittingIsAToilet", "bool", "u8", "byte", 1, ("r.sittingIsAToilet = p.sitting.details.IsAToilet ? (byte)1 : (byte)0;", "p.sitting.details.IsAToilet = r.sittingIsAToilet != 0;")),
+    ("sleepingIsSleeping", "bool", "u8", "byte", 1, ("r.sleepingIsSleeping = p.sleeping.isSleeping ? (byte)1 : (byte)0;", "p.sleeping.isSleeping = r.sleepingIsSleeping != 0;")),
+    ("sleepingIndex", "scalar", "i32", "int", 4, ("r.sleepingIndex = p.sleeping.sleepingIndex;", "p.sleeping.sleepingIndex = r.sleepingIndex;")),
+    ("sleepingTime", "scalar", "i32", "int", 4, ("r.sleepingTime = p.sleeping.timeSleeping;", "p.sleeping.timeSleeping = r.sleepingTime;")),
+    ("sleepingOffsetX", "scalar", "f32", "float", 4, ("r.sleepingOffsetX = p.sleeping.visualOffsetOfBedBase.X;", "p.sleeping.visualOffsetOfBedBase = new Vector2(r.sleepingOffsetX, r.sleepingOffsetY);")),
+    ("sleepingOffsetY", "scalar", "f32", "float", 4, ("r.sleepingOffsetY = p.sleeping.visualOffsetOfBedBase.Y;", "")),
+    ("shimmerTimeLeftUnstuck", "scalar", "i32", "int", 4, ("r.shimmerTimeLeftUnstuck = p.shimmerUnstuckHelper.TimeLeftUnstuck;", "p.shimmerUnstuckHelper.TimeLeftUnstuck = r.shimmerTimeLeftUnstuck;")),
+    ("shimmerIndefiniteProtection", "bool", "u8", "byte", 1, ("r.shimmerIndefiniteProtection = p.shimmerUnstuckHelper.IndefiniteProtectionActive ? (byte)1 : (byte)0;", "p.shimmerUnstuckHelper.IndefiniteProtectionActive = r.shimmerIndefiniteProtection != 0;")),
+    ("intentionTime", "scalar", "i32", "int", 4, ("r.intentionTime = p.IntentionGuesser != null ? p.IntentionGuesser.TimeWithIntention : 0;", "if (p.IntentionGuesser != null) p.IntentionGuesser.TimeWithIntention = r.intentionTime;")),
+    ("intentionActionTimeLeft", "scalar", "i32", "int", 4, ("r.intentionActionTimeLeft = p.IntentionGuesser != null ? p.IntentionGuesser.PlayerActiveActionTimeLeft : 0;", "if (p.IntentionGuesser != null) p.IntentionGuesser.PlayerActiveActionTimeLeft = r.intentionActionTimeLeft;")),
+    ("intentionKind", "scalar", "i32", "int", 4, ("r.intentionKind = p.IntentionGuesser != null ? (int)p.IntentionGuesser.Intention : 0;", "if (p.IntentionGuesser != null) p.IntentionGuesser.Intention = (GuessedPlayerIntention)r.intentionKind;")),
+    ("intentionLastCenterX", "scalar", "f32", "float", 4, ("r.intentionLastCenterX = p.IntentionGuesser != null ? p.IntentionGuesser.LastCenter.X : 0f;", "if (p.IntentionGuesser != null) p.IntentionGuesser.LastCenter = new Vector2(r.intentionLastCenterX, r.intentionLastCenterY);")),
+    ("intentionLastCenterY", "scalar", "f32", "float", 4, ("r.intentionLastCenterY = p.IntentionGuesser != null ? p.IntentionGuesser.LastCenter.Y : 0f;", "")),
     ("isLockedToATile", "bool", "u8", "byte", 1, ("r.isLockedToATile = p.isLockedToATile ? (byte)1 : (byte)0;", None)),
 ]
 
@@ -299,7 +317,7 @@ def csharp(fields):
          "// NativePlayerRecord mirrors PlayerRecord (rust/crates/terraria_rs/src/player/record.rs) field for field. Pack reads",
          "// a Player into it, Apply writes it back; the startup round trip (PlayerBridge.RoundTripSelfCheck) checks",
          "// Pack -> Apply -> Pack is byte-identical. RecordLayout lists (name, offset, size, kind) for the self-check.",
-         "using System;", "using Microsoft.Xna.Framework;", "using Terraria.ID;", "", "namespace Terraria.PortDiag;", "",
+         "using System;", "using Microsoft.Xna.Framework;", "using Terraria.DataStructures;", "using Terraria.ID;", "", "namespace Terraria.PortDiag;", "",
          "[StructLayout(LayoutKind.Sequential, Pack=1)]".replace("[StructLayout", "[System.Runtime.InteropServices.StructLayout").replace("(LayoutKind", "(System.Runtime.InteropServices.LayoutKind"),
          "internal unsafe struct NativePlayerRecord", "{"]
     for f in fields:

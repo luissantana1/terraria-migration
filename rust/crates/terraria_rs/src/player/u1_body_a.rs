@@ -425,7 +425,11 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                 }
                 return yield_at(state, 16, call(PLAYER_CALL_TAG_EFFECT_STACK_UPDATE));
             }
-            16 => return yield_at(state, 17, call(PLAYER_CALL_INTENTION_GUESSER_UPDATE)),
+            // Plan 72 10b-8 part 6: `IntentionGuesser.Update(this)` inline (was CALL 175).
+            16 => {
+                super::u62_helpers::intention_update(&mut state.record, &state.facts, ctx.input.my_player);
+                phase = 17;
+            }
             17 => {
                 if let Some(c) = super::u59_visuals::inline_presentation(PLAYER_ENTRY_UPDATE_HAIR_DYE_DUST, &state.record, &state.facts, ctx.input) {
                     return yield_at(state, 18, c);
@@ -907,7 +911,6 @@ mod tests {
             vec![
                 SVC_HOST_TICKS,
                 PLAYER_CALL_TAG_EFFECT_STACK_UPDATE,
-                PLAYER_CALL_INTENTION_GUESSER_UPDATE,
                 PLAYER_CALL_TRY_SPAWNING_FAELINGS,
                 PLAYER_CALL_CHEST_CHANGE_EVENTS,
                 PLAYER_CALL_ADJUST_TILE_TARGET_FOR_JARS,
