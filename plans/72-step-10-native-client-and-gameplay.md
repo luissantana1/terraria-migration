@@ -5698,3 +5698,13 @@ Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test
    failure is staged).
 * **Smoke checks:** entry 983 counter rises with no `native entry 983 failed` line, `IsInUse` true and height 42 to 68 equal to `NATIVE_SIM=0`; stool under a block stays off, equal to managed; no `[ITEM] native GrabItems failed`
   line in the grab scripts (the recovery only matters if one appears; then check the inventory for a duplicate stack).
+
+**Fixes smoke (coordinator, 2026-12-21, after 2f6cd509):** capture-only events `mtarget` (the last `target` NPC as
+`MinionAttackTargetNPC`) and `mrest DX DY` (`MinionRestTargetPoint`); `pstate` prints both. Seven scripts, each native and
+`NATIVE_SIM=0`, `pstate` rows and the body frame and position on every tick from 100 diffed: all equal, 0 native failures, 0
+exceptions. `n10b8-pets.script`: entry 983 now runs natively (no failure line; in use, height 42 to 68).
+`n10b8-stoolblock.script` (stone over the head): the stool stays off. `n10b8-minion.script`: the target resets to -1 once the NPC
+is gone; a rest point 300 px away is kept, 2,000 px away resets to 0,0. `n10b8-portal.script`: only one portal formed (the second
+bolt aimed at the floor did not make a gate), so no portal jump happened; entry 984 runs without failure but its jump path is not
+exercised (needs a better scene, e.g. the second shot at a wall). `n10b8-grab`, `n10b8-grabfull`, `n10b8-player`: equal, no
+`GrabItems failed` line. Fixes closed.
