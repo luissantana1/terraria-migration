@@ -5771,3 +5771,8 @@ Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test
   the nested services instead. The `u3_body_c` unit tests, which drive the unit alone, still see CALL 108 (the guard).
 * **Smoke checks:** `n10b8-player.script` and the capture scenes native against `NATIVE_SIM=0`: body frame Y and leg frame, wing frames on every tick equal; no `native entry 928/929 failed` lines (a failure now shows as the entry's failure line from the
   wrapper); the entry counters for 928 and 929 stay 0 (the driver runs them), and the Update counter holds the steps. Wing frames 4/12/22 and the set dust (head 5 body 5 legs 5) as in part 1 and 2.
+
+**Nested driver group 1 smoke (coordinator, 2026-12-21, after 08a1fc23):** `n10b8-player` (wings, boots, flight), `n10b8-pets`,
+`n10b8-grab`, `n10b8-sitsleep`, each native and `NATIVE_SIM=0`: `pstate` rows and the client body frame Y and position on every
+tick from 100 equal; 0 native failures, 0 exceptions, no unsupported or unhandled ids. The wing frame itself is not in the tick log
+(only through the body frame and the drawn frames). Next group waits for the user.
