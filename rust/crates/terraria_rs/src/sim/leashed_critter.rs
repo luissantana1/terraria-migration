@@ -107,23 +107,79 @@ fn jumper_params() -> Params {
 pub fn params_for(k: i32) -> Params {
     match k {
         kind::WALKER => walker_params(),
-        kind::FLYER => flyer_params(),
+        kind::AQUATIC_WALKER => Params { draw_bubble: false, ..walker_params() },
+        kind::CRAWLER | kind::SNAIL => Params { anchor_style: 1, walking_pace: 0.4, ..walker_params() },
+        kind::TURTLE => Params { anchor_style: 1, walking_pace: 0.4, draw_bubble: false, ..walker_params() },
+        kind::RUNNER => Params { anchor_style: 1, walking_pace: 1.5, ..walker_params() },
+        kind::FLYER | kind::NORMAL_BUTTERFLY | kind::EMPRESS_BUTTERFLY | kind::HELL_BUTTERFLY | kind::FIREFLY | kind::SHIMMER_FLY => flyer_params(),
+        kind::DRAGONFLY => Params { min_wait_time: 10, max_fly_speed: 2.5, acceleration: 0.4, brake_duration: 10, ..flyer_params() },
+        kind::CRAWLING_FLY => Params { has_ground_bias: true, ..flyer_params() },
+        kind::BIRD => bird_params(),
+        kind::WATERFOWL => Params { has_ground_bias: true, ..bird_params() },
+        kind::FISH => Params {
+            anchor_style: 3,
+            min_wait_time: 120,
+            max_fly_speed: 0.5,
+            acceleration: 0.015,
+            hover_amplitude: 4.0,
+            hover_period: 0.003,
+            is_aquatic: true,
+            ..flyer_params()
+        },
+        kind::FAIRY => Params {
+            min_wait_time: 30,
+            max_wait_time: 90,
+            max_fly_speed: 1.1,
+            acceleration: 0.05,
+            rotation_scalar: 0.25,
+            brake_duration: 30,
+            ..flyer_params()
+        },
         kind::JUMPER => jumper_params(),
+        kind::WATER_STRIDER => Params {
+            min_wait_time: 240,
+            max_wait_time: 540,
+            straying_x: 5,
+            straying_y: 12,
+            max_jump_width: 32.0,
+            min_jump_width: 8.0,
+            max_jump_height: 0.0,
+            max_jump_duration: 7.0,
+            jump_cooldown: 120,
+            can_stand_on_water: true,
+            draw_bubble: false,
+            ..jumper_params()
+        },
         _ => panic!("leashed critter class {k} is not ported"),
     }
 }
 
-/// The groups of classes by mover.
+fn bird_params() -> Params {
+    Params {
+        anchor_style: 2,
+        min_wait_time: 120,
+        max_wait_time: 420,
+        max_fly_speed: 1.2,
+        acceleration: 0.1,
+        rotation_scalar: 0.25,
+        brake_duration: 10,
+        hover_amplitude: 3.0,
+        hover_period: 0.005,
+        ..flyer_params()
+    }
+}
+
+/// The groups of classes by mover (`WalkerLeashedCritter`, `FlyerLeashedCritter`, `JumperLeashedCritter` and their subclasses).
 pub fn is_walker(k: i32) -> bool {
-    matches!(k, kind::WALKER)
+    (kind::WALKER..=kind::RUNNER).contains(&k)
 }
 
 pub fn is_flyer(k: i32) -> bool {
-    matches!(k, kind::FLYER)
+    (kind::FLYER..=kind::FAIRY).contains(&k)
 }
 
 pub fn is_jumper(k: i32) -> bool {
-    matches!(k, kind::JUMPER)
+    matches!(k, kind::JUMPER | kind::WATER_STRIDER)
 }
 
 #[derive(Clone, Debug, Default)]
@@ -139,18 +195,24 @@ pub struct Critter {
     pub target: (i16, i16),
     pub net_offset: V2,
     pub scale: f32,
+    /// `NormalButterflyLeashedCritter.variant` (the item's place style).
+    pub variant: u8,
+    /// `ShimmerFlyLeashedCritter.oldPositionsLength`.
+    pub old_positions_len: u8,
+    /// `EmpressButterflyLeashedCritter.fadeAmount` (moves only in `VisualEffects`, so stays 0 on a server).
+    pub fade_amount: f32,
 }
 
 pub fn init(e: &mut Entity) {
     e.c = Critter { scale: 1.0, ..Default::default() };
-    if (kind::WALKER..=kind::LAST).contains(&e.kind) && ported(e.kind) {
+    if ported(e.kind) {
         e.c.p = params_for(e.kind);
     }
 }
 
 /// Classes whose behaviour is ported in this build.
 pub fn ported(k: i32) -> bool {
-    is_walker(k) || is_flyer(k) || is_jumper(k)
+    (kind::WALKER..=kind::LAST).contains(&k)
 }
 
 /// `TECritterAnchor.CreateLeashedEntity`: the prototype's class, `NewInstance`, `SetDefaults(itemType)`.
@@ -166,11 +228,51 @@ pub fn create(item_type: i32, c: &mut Ctx) -> Option<Entity> {
 }
 
 /// `LeashedCritter.SetDefaults(Item)` and the subclass overrides that follow it.
-fn set_defaults(e: &mut Entity, make_npc: i32, _place_style: i32, c: &mut Ctx) {
+fn set_defaults(e: &mut Entity, make_npc: i32, place_style: i32, c: &mut Ctx) {
     e.c.npc_type = make_npc;
     c.op(op::NPC_DEFAULTS, make_npc, 0);
     e.width = c.rec.i[0];
     e.height = c.rec.i[1];
+    let old_pos_len = c.rec.i[2];
+    // The overrides that follow the base, innermost class first (`FlyLeashedCritter`, then the class itself).
+    let k = e.kind;
+    if matches!(k, kind::NORMAL_BUTTERFLY | kind::EMPRESS_BUTTERFLY | kind::HELL_BUTTERFLY | kind::FIREFLY | kind::SHIMMER_FLY) {
+        // `scale = (float)Main.rand.Next(75, 111) * 0.01f;`
+        e.c.scale = c.rand_range(75, 111) as f32 * 0.01;
+    }
+    match k {
+        kind::NORMAL_BUTTERFLY => e.c.variant = place_style as u8,
+        kind::SHIMMER_FLY => e.c.old_positions_len = old_pos_len as u8,
+        kind::CRAWLING_FLY => e.c.scale = c.rand_float() * 0.2 + 0.7,
+        kind::SNAIL => {
+            if e.c.npc_type == 359 {
+                e.c.scale = c.rand_range(80, 111) as f32 * 0.01;
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `Utils.GetLerpValue(from, to, t, clamped)`.
+fn get_lerp_value(from: f32, to: f32, t: f32, clamped: bool) -> f32 {
+    if clamped {
+        if from < to {
+            if t < from {
+                return 0.0;
+            }
+            if t > to {
+                return 1.0;
+            }
+        } else {
+            if t < to {
+                return 1.0;
+            }
+            if t > from {
+                return 0.0;
+            }
+        }
+    }
+    (t - from) / (to - from)
 }
 
 fn tile16(v: V2) -> (i32, i32) {
@@ -253,10 +355,29 @@ fn dummy_find_frame(e: &mut Entity, c: &mut Ctx) {
     let pos = v_sub(v_add(center, (0.0, 8.0)), (size.0 / 2.0, size.1));
     let mut rotation = 0.0f32;
     let mut opacity: Option<f32> = None;
+    let mut dummy_type = e.c.npc_type;
+    let mut wet = false;
+    let mut ai2: Option<f32> = None;
+    let mut local_ai2: Option<f32> = None;
     let k = e.kind;
     if is_flyer(k) {
         if e.velocity.1 != 0.0 {
             rotation = e.velocity.0 * e.c.p.rotation_scalar;
+        }
+        match k {
+            kind::NORMAL_BUTTERFLY => ai2 = Some(e.c.variant as i32 as f32),
+            kind::EMPRESS_BUTTERFLY => {
+                ai2 = Some(e.c.fade_amount);
+                opacity = Some(get_lerp_value(60.0, 25.0, e.c.fade_amount, true));
+            }
+            kind::FIREFLY => local_ai2 = Some(0.0), // `lightOn` only changes in VisualEffects
+            kind::FISH => wet = true,
+            kind::WATERFOWL => {
+                if e.velocity.1 != 0.0 {
+                    dummy_type += 1;
+                }
+            }
+            _ => {}
         }
     } else if is_walker(k) {
         if e.c.state == 4 {
@@ -266,7 +387,7 @@ fn dummy_find_frame(e: &mut Entity, c: &mut Ctx) {
         opacity = Some(e.c.wait_time as f32 / 20.0);
     }
     let r = &mut *c.rec;
-    r.i[0] = e.c.npc_type;
+    r.i[0] = dummy_type;
     r.i[1] = e.width;
     r.i[2] = e.height;
     r.i[3] = e.c.frame.0;
@@ -275,10 +396,12 @@ fn dummy_find_frame(e: &mut Entity, c: &mut Ctx) {
     r.i[6] = e.c.frame.3;
     r.i[7] = e.direction;
     r.i[8] = e.c.sprite_direction;
-    r.i[9] = 0;
-    r.i[10] = 0;
-    r.i[11] = 0;
+    r.i[9] = wet as i32;
+    r.i[10] = ai2.is_some() as i32;
+    r.i[11] = local_ai2.is_some() as i32;
     r.i[12] = opacity.is_some() as i32;
+    r.f[6] = ai2.unwrap_or(0.0);
+    r.f[7] = local_ai2.unwrap_or(0.0);
     r.d[0] = e.c.frame_counter;
     r.f[0] = pos.0;
     r.f[1] = pos.1;
@@ -744,6 +867,11 @@ pub fn net_send(e: &Entity, full: bool, out: &mut Vec<u8>) {
     out.push(e.c.state);
     out.push((e.c.target.0 as i32 - e.anchor.0 as i32) as i8 as u8);
     out.push((e.c.target.1 as i32 - e.anchor.1 as i32) as i8 as u8);
+    match e.kind {
+        kind::NORMAL_BUTTERFLY if full => out.push(e.c.variant),
+        kind::SHIMMER_FLY if full => out.push(e.c.old_positions_len),
+        _ => {}
+    }
 }
 
 
@@ -781,6 +909,11 @@ mod tests {
                 op::NPC_DEFAULTS => {
                     r.i[0] = self.size.0;
                     r.i[1] = self.size.1;
+                    r.i[2] = 10;
+                    0
+                }
+                op::RAND_FLOAT => {
+                    r.f[0] = 0.5;
                     0
                 }
                 op::SOLID_PLATFORM_TOP_FRAME | op::SOLID_NO_PLATFORMS | op::SOLID_TOP_SLOPE | op::SOLID_BOTTOM_SLOPE => (b >= self.floor) as i32,
@@ -948,5 +1081,103 @@ mod tests {
         assert_eq!(&part[9..11], &40i16.to_le_bytes());
         assert_eq!(part[11], 2);
         assert_eq!((part[12], part[13]), (2, 255));
+    }
+
+    fn created(proto: (i32, i32, i32), rands: Vec<i32>) -> (Entity, Vec<(i32, i32, i32)>) {
+        let mut h = Fake::new(100);
+        h.proto = proto;
+        h.rands = rands;
+        let mut r = rec();
+        let mut c = Ctx { host: &mut h, rec: &mut r };
+        let e = create(1, &mut c).unwrap();
+        (e, h.log)
+    }
+
+    #[test]
+    fn the_fly_classes_draw_their_scale_after_the_dummy_npc() {
+        let (e, log) = created((kind::NORMAL_BUTTERFLY, 356, 3), vec![100]);
+        assert_eq!(log, vec![(op::CRITTER_PROTOTYPE, 1, 0), (op::NPC_DEFAULTS, 356, 0), (op::RAND_RANGE, 75, 111)]);
+        assert!((e.c.scale - 1.0).abs() < 1e-6);
+        assert_eq!(e.c.variant, 3);
+        let (e, log) = created((kind::CRAWLING_FLY, 604, 0), vec![]);
+        assert_eq!(log.last().unwrap().0, op::RAND_FLOAT);
+        assert!((e.c.scale - 0.8).abs() < 1e-6);
+        let (e, log) = created((kind::SNAIL, 359, 0), vec![90]);
+        assert_eq!(log.last().unwrap(), &(op::RAND_RANGE, 80, 111));
+        assert!((e.c.scale - 0.9).abs() < 1e-6);
+        let (_, log) = created((kind::SNAIL, 360, 0), vec![]);
+        assert_eq!(log.len(), 2, "only npc 359 draws a scale");
+        let (e, _) = created((kind::SHIMMER_FLY, 677, 0), vec![80]);
+        assert_eq!(e.c.old_positions_len, 10);
+    }
+
+    #[test]
+    fn every_class_has_its_constructor_values() {
+        for k in kind::WALKER..=kind::LAST {
+            assert!(ported(k));
+            let _ = params_for(k);
+        }
+        assert!(params_for(kind::FISH).is_aquatic);
+        assert_eq!(params_for(kind::FISH).anchor_style, 3);
+        assert!(params_for(kind::WATERFOWL).has_ground_bias);
+        assert_eq!(params_for(kind::WATERFOWL).max_fly_speed, 1.2);
+        assert_eq!(params_for(kind::RUNNER).walking_pace, 1.5);
+        assert_eq!(params_for(kind::TURTLE).walking_pace, 0.4);
+        assert!(!params_for(kind::TURTLE).draw_bubble);
+        assert!(params_for(kind::WATER_STRIDER).can_stand_on_water);
+        assert_eq!(params_for(kind::WATER_STRIDER).straying_x, 5);
+        assert_eq!(params_for(kind::WATER_STRIDER).max_jump_height, 0.0);
+        assert_eq!(params_for(kind::FAIRY).brake_duration, 30);
+        assert_eq!(params_for(kind::DRAGONFLY).min_wait_time, 10);
+        assert_eq!(params_for(kind::DRAGONFLY).max_wait_time, 300);
+    }
+
+    #[test]
+    fn the_variant_and_shimmer_length_ride_on_the_full_sync_only() {
+        let mut e = make(kind::NORMAL_BUTTERFLY, (5, 5));
+        e.c.variant = 7;
+        let (mut full, mut part) = (Vec::new(), Vec::new());
+        net_send(&e, true, &mut full);
+        net_send(&e, false, &mut part);
+        assert_eq!(*full.last().unwrap(), 7);
+        assert_eq!(part.len(), 14, "partial: packed 4, bool 1, rand 4, wait 2, state 1, offsets 2");
+        let mut s = make(kind::SHIMMER_FLY, (5, 5));
+        s.c.old_positions_len = 10;
+        let mut full = Vec::new();
+        net_send(&s, true, &mut full);
+        assert_eq!(*full.last().unwrap(), 10);
+    }
+
+    #[test]
+    fn a_waterfowl_in_the_air_asks_the_dummy_for_the_next_npc_type() {
+        let mut h = Fake::new(1000);
+        let mut r = rec();
+        let mut e = make(kind::WATERFOWL, (50, 99));
+        e.c.p = params_for(kind::WATERFOWL);
+        e.c.npc_type = 362;
+        e.velocity = (0.0, 0.5);
+        let mut c = Ctx { host: &mut h, rec: &mut r };
+        dummy_find_frame(&mut e, &mut c);
+        // The fake leaves the record as the entity wrote it: the type sent to FindFrame was 363.
+        assert_eq!(c.rec.i[0], 363);
+        e.velocity = (0.0, 0.0);
+        dummy_find_frame(&mut e, &mut c);
+        assert_eq!(c.rec.i[0], 362);
+    }
+
+    #[test]
+    fn the_empress_butterfly_is_opaque_on_a_server_and_the_fish_is_wet() {
+        let mut h = Fake::new(1000);
+        let mut r = rec();
+        let mut e = make(kind::EMPRESS_BUTTERFLY, (50, 99));
+        e.c.p = params_for(kind::EMPRESS_BUTTERFLY);
+        let mut c = Ctx { host: &mut h, rec: &mut r };
+        dummy_find_frame(&mut e, &mut c);
+        assert_eq!((c.rec.i[10], c.rec.i[12]), (1, 1));
+        assert_eq!(c.rec.f[8], 1.0, "GetLerpValue(60, 25, 0) clamps to 1");
+        let mut f = make(kind::FISH, (50, 99));
+        f.c.p = params_for(kind::FISH);
+        dummy_find_frame(&mut f, &mut c);
+        assert_eq!(c.rec.i[9], 1);
     }
 }
