@@ -5591,3 +5591,13 @@ exceptions, no unhandled presentation ids; `pstate` rows equal, and the client b
 equal native to managed in all three. Not exercised: vortex stealth, the Yoraiz0r eye, hair dye dust, dead cells, advanced
 shadows (no scene stages them yet; for the 10b gate). Pristine `CanConsumeConsumableItem` is `return true` (checked). The three
 questions above wait for the user.
+
+**User answers on part 5 (2026-12-21):**
+1. (c) Approved: the nested sub-entry driver in the player pump, then the remaining round trips one group per sub-step
+   (animation and wings: CALLs 89, 108; movement; buffs, equips, regen; dead and ghost), smoke test after each.
+2. (b) Approved: `SelectedItemState` ported with four new client-kept player record fields (`selected`, `hotbar`, `buffered`,
+   `overridden`).
+3. (a) The 24 small calls in stops of about 6 methods, starting with those that need no C# service (`UpdateDyes`,
+   `UpdateBootVisualEffects`, `UpdatePetLight`, `UpdateMinionTarget`, `UpdatePortableStoolUsage`, ...), smoke test after each.
+4. Model: a Haiku subagent. Order: the (a) stops, then (c) group by group, then (b); the coordinator smoke-tests after each and
+   asks before the next.
