@@ -67,6 +67,11 @@ ARRAYS = {
     "npcTypeNoAggro": ("bits", 697, "NPCID.Count"),
     "meleeNPCHitCooldown": ("int", 200, "Main.maxNPCs"),
     "builderAccStatus": ("int", 12, "Player.BuilderAccToggleIDs.Count"),
+    # Plan 72 10b-8 part 3: the social shadow's history (UpdateSocialShadow).
+    "shadowPos": ("Vector2", 3, None),
+    "shadowRotation": ("float", 3, None),
+    "shadowOrigin": ("Vector2", 3, None),
+    "shadowDirection": ("int", 3, None),
     "solarShieldPos": ("Vector2", 3, None),
     "solarShieldVel": ("Vector2", 3, None),
     "beetlePos": ("Vector2", 3, None),

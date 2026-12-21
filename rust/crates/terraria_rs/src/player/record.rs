@@ -1030,6 +1030,18 @@ pub struct PlayerRecord {
     pub run_sound_delay: i32,
     /// `opacityForAnimation (float)`
     pub opacity_for_animation: f32,
+    /// `shadowPos[k].X`, 3 entries
+    pub shadow_pos_x: [f32; 3],
+    /// `shadowPos[k].Y`
+    pub shadow_pos_y: [f32; 3],
+    /// `shadowRotation (float[])`, 3 entries
+    pub shadow_rotation: [f32; 3],
+    /// `shadowOrigin[k].X`, 3 entries
+    pub shadow_origin_x: [f32; 3],
+    /// `shadowOrigin[k].Y`
+    pub shadow_origin_y: [f32; 3],
+    /// `shadowDirection (int[])`, 3 entries
+    pub shadow_direction: [i32; 3],
     /// `shadowCount (int)`
     pub shadow_count: i32,
     /// `manaCost (float)`
@@ -2194,9 +2206,9 @@ pub struct PlayerRecord {
 }
 
 /// `size_of::<PlayerRecord>()`; the C# side checks the same number through `trs_player_layout`.
-pub const PLAYER_RECORD_SIZE: usize = 10089;
+pub const PLAYER_RECORD_SIZE: usize = 10161;
 /// Number of fields in the record (a Vector2 or an array counts once; the extension slot counts).
-pub const PLAYER_RECORD_FIELDS: usize = 1049;
+pub const PLAYER_RECORD_FIELDS: usize = 1053;
 /// Number of flags in `buffImmune` (bool[401]); bits from here up to the word size are padding.
 pub const BUFF_IMMUNE_BITS: usize = 401;
 /// Number of flags in `inventoryChestStack` (bool[59]); bits from here up to the word size are padding.

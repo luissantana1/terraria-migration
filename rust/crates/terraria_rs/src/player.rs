@@ -537,7 +537,9 @@ pub const PLAYER_UNIT_SLOT: i32 = 56;
 pub const PLAYER_UNIT_DRESSER: i32 = 57;
 // Plan 72 10b-8 part 1: `WingFrame` and `PlayerFrame` (units 58..: the visual methods of the player's update).
 pub const PLAYER_UNIT_FRAME: i32 = 58;
-pub const PLAYER_UNIT_COUNT: i32 = 59;
+// Plan 72 10b-8 part 3: the player's presentation methods and two small state methods (entries 944..).
+pub const PLAYER_UNIT_VISUALS: i32 = 59;
+pub const PLAYER_UNIT_COUNT: i32 = 60;
 
 pub const PLAYER_ENTRY_SELFTEST: i32 = 1;
 pub const PLAYER_ENTRY_UPDATE: i32 = 16;
@@ -888,6 +890,17 @@ pub const PLAYER_ENTRY_NPC_INTERACT: i32 = 921;
 pub const PLAYER_ENTRY_WING_FRAME: i32 = 928;
 /// Plan 72 10b-8 part 2 (unit 58): `PlayerFrame()` (pristine 36104-36997); see `player/u58_player_frame.rs`. No args, no result.
 pub const PLAYER_ENTRY_PLAYER_FRAME: i32 = 929;
+/// Plan 72 10b-8 part 3 (unit 59, `PLAYER_UNIT_VISUALS`, `player/u59_visuals.rs`): no args, no result. [`PLAYER_ENTRY_SLOTS`] grew to 960.
+pub const PLAYER_ENTRY_ROCKET_BOOT_VISUALS: i32 = 944; // RocketBootVisuals 29584
+pub const PLAYER_ENTRY_WING_AIR_VISUALS: i32 = 945; // WingAirVisuals 31049
+pub const PLAYER_ENTRY_UPDATE_ARMOR_LIGHTS: i32 = 946; // UpdateArmorLights 31448
+pub const PLAYER_ENTRY_YORAIZ0R_EYE: i32 = 947; // Yoraiz0rEye 12534
+pub const PLAYER_ENTRY_UPDATE_HAIR_DYE_DUST: i32 = 948; // UpdateHairDyeDust 24458
+pub const PLAYER_ENTRY_UPDATE_PARTICLES: i32 = 949; // UpdateParticles 28805
+pub const PLAYER_ENTRY_UPDATE_ADVANCED_SHADOWS: i32 = 950; // UpdateAdvancedShadows 4313
+pub const PLAYER_ENTRY_UPDATE_SOCIAL_SHADOW: i32 = 951; // UpdateSocialShadow 16697 (native state)
+pub const PLAYER_ENTRY_DEAD_CELLS_BEHEADED: i32 = 952; // DoDeadCellsBeheadedParticles 24489
+pub const PLAYER_ENTRY_RESET_VISIBLE_ACCESSORIES: i32 = 953; // ResetVisibleAccessories 31425 (native state)
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -2990,6 +3003,7 @@ mod u55_mount_ability;
 mod pres_queue;
 mod u58_wing_frame;
 mod u58_player_frame;
+mod u59_visuals;
 pub mod u56_slot;
 pub mod shop_coins;
 pub mod shop_buy;
@@ -3073,6 +3087,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
         PLAYER_UNIT_SLOT => u56_slot::admits(entry),
         PLAYER_UNIT_FRAME => u58_wing_frame::admits(entry) || u58_player_frame::admits(entry),
+        PLAYER_UNIT_VISUALS => u59_visuals::admits(entry),
         PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry) || claim_banner_cmd::admits(entry) || quick_stack_cmd::admits(entry) || npc_interact_cmd::admits(entry),
         _ => false,
     }
@@ -3145,6 +3160,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_SLOT => u56_slot::advance(state, host, ctx),
         PLAYER_UNIT_FRAME if entry == PLAYER_ENTRY_PLAYER_FRAME => u58_player_frame::advance(state, host, ctx, rng),
         PLAYER_UNIT_FRAME => u58_wing_frame::advance(state, host, ctx, rng),
+        PLAYER_UNIT_VISUALS => u59_visuals::advance(state, host, ctx, rng),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_PYLON_TELEPORT => pylon_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_EMOTE_PICK => emote_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_SET_POWER => power_cmd::advance(state, host, ctx),

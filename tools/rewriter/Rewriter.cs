@@ -2437,6 +2437,17 @@ internal static class Program
 		// Plan 72 10b-8 part 1 (unit 58 frame): the visual methods of the player's update.
 		new PlayerItemHook("WingFrame", 1, "WingFrame"),
 		new PlayerItemHook("PlayerFrame", 0, "PlayerFrame"),
+		// Plan 72 10b-8 part 3 (unit 59 visuals).
+		new PlayerItemHook("RocketBootVisuals", 0, "RocketBootVisuals"),
+		new PlayerItemHook("WingAirVisuals", 0, "WingAirVisuals"),
+		new PlayerItemHook("UpdateArmorLights", 0, "UpdateArmorLights"),
+		new PlayerItemHook("Yoraiz0rEye", 0, "Yoraiz0rEye"),
+		new PlayerItemHook("UpdateHairDyeDust", 0, "UpdateHairDyeDust"),
+		new PlayerItemHook("UpdateParticles", 0, "UpdateParticles"),
+		new PlayerItemHook("UpdateAdvancedShadows", 0, "UpdateAdvancedShadows"),
+		new PlayerItemHook("UpdateSocialShadow", 0, "UpdateSocialShadow"),
+		new PlayerItemHook("DoDeadCellsBeheadedParticles", 0, "DeadCellsBeheaded"),
+		new PlayerItemHook("ResetVisibleAccessories", 0, "ResetVisibleAccessories"),
 	};
 
 	// The argument rule by declared type: (pack statement, read-back expression). {0} is the parameter, {1} the args local.
