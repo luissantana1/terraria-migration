@@ -73,7 +73,11 @@ fn finish_torch(state: &mut PlayerState) {
 
 /// Runs the torch phases; `Ok(Some(c))` yields, `Ok(None)` when the phase left the torch part (the caller continues).
 pub fn torch_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<Option<PlayerCommand>, i32> {
+    let outer = host;
+    // Plan 72 10b-8 part 4: a scan the native tile grid answers is a synthetic answer for the phase that follows it.
+    let mut synth: Option<PlayerHostResult> = None;
     loop {
+        let host = if synth.is_some() { synth.as_ref() } else { outer };
         let ph = state.phase;
         if !(100..400).contains(&ph) {
             return Ok(None);
@@ -115,6 +119,15 @@ pub fn torch_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx:
                     state.phase = 105;
                 } else {
                     state.phase = 104;
+                    if let Some((count, mask, dry, null)) = grid_row_scan(num4, value, value2) {
+                        let mut h = PlayerHostResult::default();
+                        h.int_value = count;
+                        h.ints[1] = mask as i32;
+                        h.ints[2] = dry;
+                        h.bool_value = null as u8;
+                        synth = Some(h);
+                        continue;
+                    }
                     return Ok(Some(OutWriter::call(CALL_TORCH_ROW_SCAN).int(num4).int(value).int(value2).build()?));
                 }
             }
@@ -191,6 +204,12 @@ pub fn torch_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx:
                 }
                 state.record.torch_fun_timer = 0;
                 state.phase = 116;
+                if let Some(count) = grid_attack_scan(&state.record, &state.input, None) {
+                    let mut h = PlayerHostResult::default();
+                    h.int_value = count;
+                    synth = Some(h);
+                    continue;
+                }
                 return Ok(Some(call(CALL_TORCH_ATTACK_SCAN)));
             }
             116 => {
@@ -205,6 +224,17 @@ pub fn torch_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx:
                 let k = rng.next_max(num).map_err(|_| PLAYER_ERR_RNG)?;
                 state.extra[4] = k;
                 state.phase = 123;
+                // The scan is repeated for the k-th candidate (the tiles do not change between the two steps).
+                let mut picked = None;
+                if grid_attack_scan(&state.record, &state.input, Some((k, &mut picked))).is_some() {
+                    let mut h = PlayerHostResult::default();
+                    h.int_value = match picked {
+                        Some((x, y)) => (x << 16) | y,
+                        None => -1,
+                    };
+                    synth = Some(h);
+                    continue;
+                }
                 return Ok(Some(OutWriter::call(CALL_TORCH_CANDIDATE).int(k).build()?));
             }
             117 => {
@@ -262,6 +292,9 @@ pub fn torch_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx:
                 let x = state.record.unlit_torch_x[i as usize];
                 let y = state.record.unlit_torch_y[i as usize];
                 state.phase = 132;
+                if grid_torch_needs_relight(x, y) == Some(false) {
+                    continue;
+                }
                 return Ok(Some(OutWriter::call(CALL_TORCH_RELIGHT).int(x).int(y).build()?));
             }
             132 => {
@@ -572,5 +605,147 @@ mod flavor_tests {
     fn normalize_has_unit_length() {
         let (x, y) = normalize(3.0, 4.0);
         assert!((x - 0.6).abs() < 1e-6 && (y - 0.8).abs() < 1e-6);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Plan 72 10b-8 part 4: the tile scans of CALLs 695-697 and the test of 699 on the native tile grid (`tile_grid::grid()`, as
+// `minecart.rs` and `u11_liquid.rs` read it). `None` when the grid is off: the CALLs stay the fallback.
+
+/// `Tile.active()` of a record (`active` and not `inActive`).
+fn grid_active(t: &crate::tile_grid::TileRecord) -> bool {
+    t.s_header & 0x60 == 0x20
+}
+
+/// CALL 695 on the grid (pristine 17874-17893): `(torch count, torch frame mask, dry coral, hit a null tile)` for row `y`, columns
+/// `x0..=x1`; a null tile stops the row (the count before it stays).
+pub fn grid_row_scan(y: i32, x0: i32, x1: i32) -> Option<(i32, u32, i32, bool)> {
+    let lock = crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner());
+    let grid = lock.as_ref()?;
+    let (mut count, mut mask, mut dry) = (0, 0u32, 0);
+    for j in x0..=x1 {
+        if j < 0 || y < 0 || j as usize >= grid.width || y as usize >= grid.height {
+            return Some((count, mask, dry, true));
+        }
+        let t = grid.records[j as usize * grid.height + y as usize];
+        if t.present == 0 {
+            return Some((count, mask, dry, true));
+        }
+        if !grid_active(&t) || t.tile_type != 4 || t.frame_x < 0 || t.frame_y < 0 {
+            continue;
+        }
+        if t.frame_x < 66 {
+            count += 1;
+        }
+        let num5 = t.frame_y as i32 / 22;
+        if num5 < 24 {
+            mask |= 1 << num5;
+            if num5 == 17 && (t.liquid == 0 || (t.b_header >> 5) & 3 != 0) {
+                dry = 1;
+            }
+        }
+    }
+    Some((count, mask, dry, false))
+}
+
+/// CALLs 696 and 697 on the grid (pristine 17937-17968): the unlit torches (`frameX < 66`) in the 201 x 201 box around the
+/// player's centre, clamped to 10 tiles from the border, at most 400, scanned column by column. Returns their count; with
+/// `pick = Some((k, out))` also the k-th one.
+pub fn grid_attack_scan(r: &PlayerRecord, input: &PlayerWorldInput, mut pick: Option<(i32, &mut Option<(i32, i32)>)>) -> Option<i32> {
+    let lock = crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner());
+    let grid = lock.as_ref()?;
+    let cx = ((r.position_x + r.width as f32 / 2.0) as i32) / 16;
+    let cy = ((r.position_y + r.height as f32 / 2.0) as i32) / 16;
+    let (lo, max_x, max_y) = (10, input.max_tiles_x - 10, input.max_tiles_y - 10);
+    let (x0, x1) = (clamp_pristine(cx - 100, lo, max_x), clamp_pristine(cx + 100, lo, max_x));
+    let (y0, y1) = (clamp_pristine(cy - 100, lo, max_y), clamp_pristine(cy + 100, lo, max_y));
+    let mut num = 0;
+    'scan: for i in x0..=x1 {
+        for j in y0..=y1 {
+            if i < 0 || j < 0 || i as usize >= grid.width || j as usize >= grid.height {
+                continue;
+            }
+            let t = grid.records[i as usize * grid.height + j as usize];
+            if t.present != 0 && grid_active(&t) && t.tile_type == 4 && t.frame_x < 66 {
+                if let Some((k, out)) = pick.as_mut() {
+                    if *k == num {
+                        **out = Some((i, j));
+                    }
+                }
+                num += 1;
+                if num >= 400 {
+                    break 'scan;
+                }
+            }
+        }
+    }
+    Some(num)
+}
+
+/// CALL 699's condition (pristine 17915-17921): the tile at `(x, y)` is an active torch with `frameX >= 66`.
+pub fn grid_torch_needs_relight(x: i32, y: i32) -> Option<bool> {
+    let lock = crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner());
+    let grid = lock.as_ref()?;
+    if x < 0 || y < 0 || x as usize >= grid.width || y as usize >= grid.height {
+        return Some(false);
+    }
+    let t = grid.records[x as usize * grid.height + y as usize];
+    Some(t.present != 0 && grid_active(&t) && crate::content_sets::tile::TORCHES.get(t.tile_type as i32) != 0 && t.frame_x >= 66)
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+    use crate::tile_grid::TileRecord;
+
+    fn install(w: i32, h: i32, f: impl Fn(usize, usize) -> TileRecord) -> std::sync::MutexGuard<'static, ()> {
+        let guard = crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let mut tiles = std::ptr::null_mut();
+        assert_eq!(crate::tile_grid::trs_tile_grid_allocate(w, h, std::mem::size_of::<TileRecord>() as i32, &mut tiles), 0);
+        for x in 0..w as usize {
+            for y in 0..h as usize {
+                unsafe { *tiles.add(x * h as usize + y) = f(x, y) }
+            }
+        }
+        guard
+    }
+
+    fn torch(frame_x: i16, frame_y: i16) -> TileRecord {
+        TileRecord { present: 1, s_header: 0x20, tile_type: 4, frame_x, frame_y, ..Default::default() }
+    }
+
+    #[test]
+    fn the_row_scan_counts_lit_torches_and_stops_at_a_null_tile() {
+        let _g = install(40, 40, |x, y| match (x, y) {
+            (5, 7) => torch(0, 22 * 3),
+            (6, 7) => torch(66, 22 * 5),
+            (8, 7) => TileRecord::default(),
+            (9, 7) => torch(0, 0),
+            _ => TileRecord { present: 1, ..Default::default() },
+        });
+        // Row 7: an unlit-frame torch (frameX 0) is counted, a frameX 66 one is in the mask only; the null tile at x = 8 stops the row.
+        assert_eq!(grid_row_scan(7, 4, 10), Some((1, (1 << 3) | (1 << 5), 0, true)));
+        assert_eq!(grid_row_scan(7, 4, 7), Some((1, (1 << 3) | (1 << 5), 0, false)));
+        *crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+
+    #[test]
+    fn the_attack_scan_lists_unlit_torches_in_column_order_and_relight_reads_the_frame() {
+        let _g = install(60, 60, |x, y| match (x, y) {
+            (20, 30) => torch(0, 0),
+            (20, 12) => torch(0, 22),
+            (25, 11) => torch(66, 0),
+            _ => TileRecord { present: 1, ..Default::default() },
+        });
+        let r = PlayerRecord { position_x: 20.0 * 16.0, position_y: 20.0 * 16.0, width: 20, height: 42, ..PlayerRecord::default() };
+        let input = PlayerWorldInput { max_tiles_x: 60, max_tiles_y: 60, ..Default::default() };
+        assert_eq!(grid_attack_scan(&r, &input, None), Some(2));
+        let mut picked = None;
+        grid_attack_scan(&r, &input, Some((1, &mut picked)));
+        assert_eq!(picked, Some((20, 30)));
+        assert_eq!(grid_torch_needs_relight(25, 11), Some(true));
+        assert_eq!(grid_torch_needs_relight(20, 30), Some(false));
+        assert_eq!(grid_torch_needs_relight(-1, 0), Some(false));
+        *crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 }

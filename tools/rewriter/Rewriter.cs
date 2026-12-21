@@ -2451,6 +2451,10 @@ internal static class Program
 		// Plan 72 10b-8 (unit 60 quick).
 		new PlayerItemHook("QuickBuff", 0, "QuickBuff"),
 		new PlayerItemHook("QuickMount", 0, "QuickMount"),
+		// Plan 72 10b-8 part 4 (unit 61 misc).
+		new PlayerItemHook("QuickGrapple", 0, "QuickGrapple"),
+		new PlayerItemHook("WOFTongue", 0, "WOFTongue"),
+		new PlayerItemHook("PurgeDD2EnergyCrystals", 0, "PurgeDD2EnergyCrystals"),
 	};
 
 	// The argument rule by declared type: (pack statement, read-back expression). {0} is the parameter, {1} the args local.

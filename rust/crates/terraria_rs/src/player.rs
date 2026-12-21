@@ -541,7 +541,9 @@ pub const PLAYER_UNIT_FRAME: i32 = 58;
 pub const PLAYER_UNIT_VISUALS: i32 = 59;
 // Plan 72 10b-8 (user decision 2026-12-21): QuickBuff and QuickMount with their helpers.
 pub const PLAYER_UNIT_QUICK: i32 = 60;
-pub const PLAYER_UNIT_COUNT: i32 = 61;
+// Plan 72 10b-8 part 4: QuickGrapple, WOFTongue, PurgeDD2EnergyCrystals (entries 976..).
+pub const PLAYER_UNIT_MISC: i32 = 61;
+pub const PLAYER_UNIT_COUNT: i32 = 62;
 
 pub const PLAYER_ENTRY_SELFTEST: i32 = 1;
 pub const PLAYER_ENTRY_UPDATE: i32 = 16;
@@ -907,6 +909,11 @@ pub const PLAYER_ENTRY_RESET_VISIBLE_ACCESSORIES: i32 = 953; // ResetVisibleAcce
 /// rows 0..=100 ([`player_item_rows`]). [`PLAYER_ENTRY_SLOTS`] grew to 976.
 pub const PLAYER_ENTRY_QUICK_BUFF: i32 = 960;
 pub const PLAYER_ENTRY_QUICK_MOUNT: i32 = 961;
+/// Plan 72 10b-8 part 4 (unit 61, `player/u61_misc.rs`): `QuickGrapple()`, `WOFTongue()`, `PurgeDD2EnergyCrystals()`. No args, no result.
+/// [`PLAYER_ENTRY_SLOTS`] grew to 992.
+pub const PLAYER_ENTRY_QUICK_GRAPPLE: i32 = 976;
+pub const PLAYER_ENTRY_WOF_TONGUE: i32 = 977;
+pub const PLAYER_ENTRY_PURGE_DD2_CRYSTALS: i32 = 978;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -2336,7 +2343,7 @@ pub const fn is_kill_me_item_entry(entry: i32) -> bool {
 /// for ABI 32 entries and the hot item-free ABI 34 entries, rows 0..=60 for ABI 33 entries, all 101 for the other ABI 34
 /// entries.
 pub const fn player_item_rows(entry: i32) -> usize {
-    if entry == PLAYER_ENTRY_QUICK_BUFF || entry == PLAYER_ENTRY_QUICK_MOUNT {
+    if entry == PLAYER_ENTRY_QUICK_BUFF || entry == PLAYER_ENTRY_QUICK_MOUNT || entry == PLAYER_ENTRY_QUICK_GRAPPLE || entry == PLAYER_ENTRY_PURGE_DD2_CRYSTALS {
         // Unit 60: the inventory rows and `miscEquips[3]` (row 94).
         PLAYER_ITEM_ROWS
     } else if entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE {
@@ -3014,7 +3021,8 @@ mod pres_queue;
 mod u58_wing_frame;
 mod u58_player_frame;
 mod u59_visuals;
-mod u60_quick;
+pub(crate) mod u60_quick;
+mod u61_misc;
 pub mod u56_slot;
 pub mod shop_coins;
 pub mod shop_buy;
@@ -3100,6 +3108,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_FRAME => u58_wing_frame::admits(entry) || u58_player_frame::admits(entry),
         PLAYER_UNIT_VISUALS => u59_visuals::admits(entry),
         PLAYER_UNIT_QUICK => u60_quick::admits(entry),
+        PLAYER_UNIT_MISC => u61_misc::admits(entry),
         PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry) || claim_banner_cmd::admits(entry) || quick_stack_cmd::admits(entry) || npc_interact_cmd::admits(entry),
         _ => false,
     }
@@ -3174,6 +3183,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_FRAME => u58_wing_frame::advance(state, host, ctx, rng),
         PLAYER_UNIT_VISUALS => u59_visuals::advance(state, host, ctx, rng),
         PLAYER_UNIT_QUICK => u60_quick::advance(state, host, ctx, rng),
+        PLAYER_UNIT_MISC => u61_misc::advance(state, host, ctx, rng),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_PYLON_TELEPORT => pylon_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_EMOTE_PICK => emote_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_SET_POWER => power_cmd::advance(state, host, ctx),

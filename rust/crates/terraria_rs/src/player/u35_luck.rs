@@ -524,6 +524,9 @@ mod tests {
     /// machine returned its command without setting `waiting`, and waiting 0 is DONE).
     #[test]
     fn the_owners_luck_chain_resumes_after_the_torch_scan() {
+        // The torch scans read the native grid when one is installed (10b-8 part 4); this test is the grid-off path.
+        let _g = crate::tile_grid::tests::TEST_GRID_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        *crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner()) = None;
         let record = PlayerRecord { who_am_i: 0, next_torch_luck_check_center_y: 1600.0 * 16.0, ..PlayerRecord::default() };
         let input = PlayerWorldInput { my_player: 0, world_surface: 0.0, max_tiles_x: 4200, max_tiles_y: 2400, ..PlayerWorldInput::default() };
         let (status, mut state, c) = crate::player::tests::run_entry(PLAYER_ENTRY_UPDATE_LUCK, PlayerCommand::default(), record, PlayerFacts::default(), input);

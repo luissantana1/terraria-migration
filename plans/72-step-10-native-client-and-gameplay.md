@@ -5317,3 +5317,37 @@ must cover"): the quick-buff input bit is not added now; the native entry 960 is
 - `WOFTongue` reads `Main.npc[Main.wofNPCIndex]` and the projectiles: NPC reads through the existing NPC facts or a service, the
   kills (`KillMe`) and `AddBuff` through the paths existing units use.
 Ready to start on the user's go.
+
+## 10b-8 part 4 status (2026-12-21, Sonnet agent; QuickGrapple, WOFTongue, PurgeDD2EnergyCrystals and the torch scans built; GrabItems NOT ported: question below)
+
+Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `cargo test --release -p terraria_rs --lib player` 772 passing (run three times); `tools/build-server.sh`
+and `tools/build-host.sh` 0 errors; `player-unit-boundaries` applied to both trees and idempotent; `gen-player-record.py --check` clean (the record is unchanged). No run.
+* **Unit 61** (`player/u61_misc.rs`, ~640 lines with 5 tests; C# `PlayerUnit61Misc.cs`): entries 976 `QuickGrapple`, 977 `WOFTongue`, 978 `PurgeDD2EnergyCrystals`
+  (`PLAYER_ENTRY_SLOTS` and C# `PlayerEntry.Slots` now 992); rewriter hook rows added; 976 and 978 read item rows 0..=100.
+* **QuickGrapple** (6291, with `QuickGrapple_GetItemToUse` 6479): native early-outs, the `NoQuickGrapple` test on the tile grid, the hook item choice (`Main.projHook` through
+  `native_lookups`, row 95 then the inventory), `noItems`/mount tests, `ItemCheck_TryStartUse` (entry CALL), the scan of the player's hook projectiles on the projectile rows, the hook
+  count table (`hook_limits`), the oldest-hook kill (CALL 626), the 73 -> 74 and 3572 hook-type picks, the aim and the spawn (`PLAYER_CMD_SPAWN_PROJECTILE`, item source), the net message 51, the use
+  sound (unit 60's presentation 260020). Services: 261100 (the shared-input gate: `GrappleAndInteractAreShared`, pan mode, hover, smart interact, `_quickGrappleCooldown`, wire tool UI), 261101
+  (`DismountOnItemUse && CanDismount`), 261102 `UpdateBlacklistedTilesForGrappling` (**kept as a service**: it fills `_blackListedTileCoordsForGrappling`, a managed list the hook projectile's AI reads;
+  porting it needs that list in Rust first, with the hook AI).
+* **WOFTongue** (22447): native range tests, `AddBuff` 37 and 38, the tongue pull (projectile kills as CALL 626, the 3000-distance and border deaths). Services 261110 (`Main.wofNPCIndex`,
+  `UnderworldLayer`, `MaxWorldViewSize.X`), 261111 (`GetAttackDamage_ScaledByDifficulty(50)`), 261112 `Hurt(LegacyDefault, damage, direction)`, 261113 `KillMe(ByOther(n), 1000, 0)` (both hooked native
+  entries, reason objects built in C#); presentation 261020 (the sound).
+* **PurgeDD2EnergyCrystals** (31751): native on the inventory rows (`TurnToAir` CALL), the four bank stores (piggy -2, safe -3, forge -4, void -5; `container_set` with an air record) and the open world chest
+  with its net send 32; service 261120 does the first two statements (trash item, `Main.mouseItem`: no item rows for them in this entry).
+* **Torch helpers** (`torch.rs`, no new entry): CALLs 695 (row scan), 696/697 (attack scan and k-th candidate) and the test of 699 (relight) now read the native tile grid (`grid_row_scan`,
+  `grid_attack_scan`, `grid_torch_needs_relight`); the CALLs stay the fallback when the grid is off, and the tile writes (698, 699's frame change and send), 694, 700, 701 stay CALLs. The candidate list of CALL 697
+  (`_torchAttackPos`) is recomputed by repeating the scan at the pick (the tiles do not change between the two steps). A `u35_luck` test now clears the grid (it asserts the grid-off CALL path).
+* **Already native / dropped:** `Update_NPCCollision` (hooked, `NpcBridge.RunPlayerContact`).
+* **NOT done, question for the user: `GrabItems` and its helpers (`PullItem_Pickup`, `PullItem_ToVoidVault`, `PullItem_Common`, `PickupItem`, `ItemSpace`, `GetItemGrabRange`, `CanPullItem`; ~230 C#).**
+  The loop reads the 400 `WorldItem` objects (`Main.item[j]`: active, shimmerTime, grab delay, reservation, hitbox, velocity, type), calls `CanAcceptItemIntoInventory`/`ItemSpace` (the inventory plus `bank4`, which has no item
+  rows in the player pump) and writes the items' velocity, `shimmered`, `beingGrabbed` and (in `PickupItem`) `TurnToAir`/`ReplaceWith`/`SyncItem`. The player pump has no world-item table (the world-item module takes its rows per call from
+  the host, `item/world_ffi.rs`), so a faithful native `GrabItems` needs one of: (a) a 400-row world-item table packed into every player pump start (an ABI change to `trs_player_update_start`, packing cost every tick for every player);
+  (b) a per-candidate service round trip (the C# side runs the cheap filter and returns candidate indices, the pull math and `PickupItem` native; more services than logic); (c) moving `GrabItems` to the world-item module
+  (it already owns the reservation, `FindOwner`, and gets a `PlayerPickupView` per player), where the 400 rows are at hand. Recommended: (c), as part of the next world-item step, because the loop is a world-item
+  loop in vanilla's data flow. Left managed until the user picks.
+* **Smoke script:** hook: give a Grappling Hook (type 84, `give`), aim and press the grapple key (`mouse`/key bound to Grapple, the "quick grapple" input word) - expect a hook projectile (type 13) spawned at the
+  player's centre toward the cursor, counters for entry 976 and 0 failures, a second press while the hook is out throws no second hook for single-hook items; torches: place 5-10 torches within 40 tiles
+  (`place` event), stand still on the surface layer for a few seconds (the owner's torch luck pass) - expect the row scan to take the native path (no CALL 695 in the census, entry counters unchanged); the torch god event needs
+  `torch_fun` state and is hard to stage (skip it, the scans are checked by the unit tests); crystals: put an Eternia Crystal (type 3822) in the inventory and open the piggy bank, trigger a DD2 start (the purge runs when
+  the event starts) - optional; **WOFTongue can be skipped**: it only runs with a Wall of Flesh alive and the player in the underworld (the unit tests cover the branches).
