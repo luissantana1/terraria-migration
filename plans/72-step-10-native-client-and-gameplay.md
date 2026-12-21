@@ -5156,3 +5156,23 @@ way. Still managed in `Player.cs`: 26 methods, 585 pristine lines (`ItemCheck_Pl
 `IntentionGuesserUpdate`, `CloneToLastVisualized`; the mount calls `MountSetMount`, `MountUpdateEffects`, `MountHover`,
 `MountDismount`, the drill; `ItemTurnToAir`, `ItemSetDefaults`, `CutTilesForItem`, `CanNpcBeHit`), not measured here; the census
 ids without a name are getters and services. **10b-8 total left: about 4,530 C# (about 12,700 Rust) plus the other-class helpers.**
+
+**10b-8 measured split (2026-12-21).** Measured Rust-to-C# ratio on five player units already ported (code only, no tests):
+horizontal 428 C# to 763 Rust (x1.78), jump 517 to 557 (x1.08), dash 508 to 803 (x1.58), regen 630 to 568 (x0.90), equips 261
+to 864 (x3.31); together 2,344 to 3,555, **x1.52** (not the x2.8 used in section 5b). Mounts (`Mount.SetMount`, `UpdateEffects`,
+`Hover`, `Dismount`, `UseDrill`, `UpdateDrill`) are already hooked to native (ABI 42). The player helper classes are still managed:
+`PlayerSittingHelper` 324, `PlayerSleepingHelper` 281, `PlayerEyeHelper` 149, `PlayerIntentionGuesser` 124, `TagEffectState` 120,
+`ShimmerUnstuckHelper` 58 (whole files, an upper bound: 1,056).
+
+| Part | Contents | C# | Rust at x1.52 |
+|---|---|---|---|
+| 8-1 | `WingFrame` | 1,105 | ~1,680 |
+| 8-2 | `PlayerFrame` | 894 | ~1,360 |
+| 8-3 | `WingAirVisuals`, `DoubleJumpVisuals`, `RocketBootVisuals`, `UpdateArmorLights`, `Yoraiz0rEye`, hair dye dust, particles, shadows, dead cells, visible accessories | ~960 | ~1,460 |
+| 8-4 | `QuickGrapple`, `QuickBuff`, `QuickMount`, `Update_NPCCollision`, `GrabItems`, `WOFTongue`, `PurgeDD2EnergyCrystals`, torch helpers | ~835 | ~1,270 |
+| 8-5 | the 26 small calls, `SelectedItemState`, removing the native-C#-native round trips | ~740 | ~1,120 |
+| 8-6 | the player helper classes | up to 1,056 | up to ~1,600 |
+| | **Total** | **up to ~5,590** | **up to ~8,500** |
+
+The whole is far above one stop's size (rule: split multi-thousand-line steps; 10b-6's bound about 1,100 C# per part), so 10b-8
+stays split; six parts, each at or under ~1,100 C#. Waits for the user.
