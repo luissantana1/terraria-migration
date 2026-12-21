@@ -205,7 +205,7 @@ internal static class PlayerEntry
 	internal const int SlotHide = 901; // unit 56 slot (plan 70 8d2d): the hide-icon clicks of the equipment pages, kind F
 	internal const int ChestButton = 902; // unit 56 slot (plan 70 8d2e E-a): the chest panel's buttons, kind G (button 4 native, 0-3 declined)
 	internal const int InvSort = 903; // unit 56 slot (plan 70 8d4b, decision 58): the inventory sort button, kind I (command kind 9)
-	internal const int WingFrame = 928; // unit 58 frame (plan 72 10b-8 part 1): WingFrame(bool wingFlap)
+	internal const int WingFrame = 928, PlayerFrame = 929; // unit 58 frame (plan 72 10b-8 part 1-2): WingFrame(bool wingFlap), PlayerFrame()
 	internal const int FirstItemEntry = 208;
 	internal const int Slots = 944; // 59 units * 16 (units 43..54 are the item pump's: never routed here); 944 = Rust PLAYER_ENTRY_SLOTS (plan 72 10b-8 part 1: unit 58 added; 10a.6: was 912, entries 912+ crashed the arrays)
 }
@@ -546,6 +546,7 @@ internal static unsafe partial class PlayerBridge
 				case "f8": *(double*)at = k * 0.25 + 0.125; break;
 				case "pf": ((float*)at)[0] = k * 1.5f; ((float*)at)[1] = -k * 0.75f; break;
 				case "pi": ((int*)at)[0] = k * 13; ((int*)at)[1] = -k * 5; break;
+				case "ri": ((int*)at)[0] = k * 13; ((int*)at)[1] = -k * 5; ((int*)at)[2] = k * 3 + 1; ((int*)at)[3] = k + 7; break;
 				case "ai": for (int j = 0; j < f.Size / 4; j++) ((int*)at)[j] = k * 1000 + j; break;
 				case "av": for (int j = 0; j < f.Size / 4; j++) ((float*)at)[j] = k + j * 0.5f; break;
 				case "bits":
@@ -676,6 +677,7 @@ internal static unsafe partial class PlayerBridge
 		if (BirthdayParty.PartyIsUp) w |= 1UL << 27;
 		if (Main.tenthAnniversaryWorld) w |= 1UL << 28; // PLAYER_WORLD_TENTH_ANNIVERSARY
 		if (LinkedLocal.Active) w |= 1UL << 29; // PLAYER_WORLD_LINKED_LOCAL (plan 72 10b): the linked host's local scope
+		if (Main.gamePaused) w |= 1UL << 30; // PLAYER_WORLD_GAME_PAUSED (plan 72 10b-8 part 2)
 		input.WorldFlags = w;
 		input.DebuffTimeMultiplier = GameDifficultyData.DebuffTimeMultiplier.Sample(Main.Difficulty);
 		input.DayRate = Main.dayRate;
@@ -751,6 +753,7 @@ internal static unsafe partial class PlayerBridge
 			if (held.magic) h |= 1u << 7;
 			if (held.ranged) h |= 1u << 8;
 			if (held.summon) h |= 1u << 9;
+			if (held.noWet) h |= 1u << 10; // PLAYER_HELD_NO_WET (plan 72 10b-8 part 2)
 			f.HeldFlags = h;
 		}
 		else f.HeldFlags = 1u << 2;
@@ -1132,6 +1135,7 @@ internal static unsafe partial class PlayerBridge
 	static partial void PresentationUnit42(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void PresentationUnit58(Player p, ref NativeNpcCommand c, ref bool handled);
 	static partial void PresentationUnit58Player(Player p, ref NativeNpcCommand c, ref bool handled);
+	static partial void ServiceUnit58(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit1(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit2(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
 	static partial void ServiceUnit3(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled);
@@ -1271,6 +1275,7 @@ internal static unsafe partial class PlayerBridge
 			case 40: ServiceUnit40(p, ref c, result, ref handled); break;
 			case 41: ServiceUnit41(p, ref c, result, ref handled); break;
 			case 42: ServiceUnit42(p, ref c, result, ref handled); break;
+			case 58: ServiceUnit58(p, ref c, result, ref handled); break;
 		}
 	}
 }

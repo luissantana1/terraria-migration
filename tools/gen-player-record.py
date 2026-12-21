@@ -146,6 +146,9 @@ def collect():
             if cs_type in SCALARS:
                 rt, ct, size = SCALARS[cs_type]
                 fields.append(dict(cs=name, kind="bool" if cs_type == "bool" else "scalar", rt=rt, ct=ct, size=size, src=cs_type))
+            elif cs_type == "Rectangle":
+                # Plan 72 10b-8 part 2: the four frame rectangles (headFrame, bodyFrame, legFrame, hairFrame) as four ints.
+                fields.append(dict(cs=name, kind="rect", rt="i32", ct="int", size=16, src=cs_type))
             elif cs_type in PAIRS:
                 rt, ct, size, a, b, ctor = PAIRS[cs_type]
                 fields.append(dict(cs=name, kind="pair", rt=rt, ct=ct, size=size * 2, src=cs_type, a=a, b=b, ctor=ctor))
@@ -189,6 +192,8 @@ def layout_kind(f):
         return {"f32": "f4", "f64": "f8"}.get(f["rt"], "int" + str(f["size"]))
     if k == "pair":
         return "pf" if f["rt"] == "f32" else "pi"
+    if k == "rect":
+        return "ri"
     if k == "array":
         return "ai"
     if k == "vecarray":
@@ -218,6 +223,10 @@ def rust(fields):
             out.append("    pub " + f["rs"] + "_x: " + f["rt"] + ",")
             out.append("    /// `" + f["cs"] + "." + f["b"] + "`")
             out.append("    pub " + f["rs"] + "_y: " + f["rt"] + ",")
+        elif f["kind"] == "rect":
+            for suffix, comp in (("x", "X"), ("y", "Y"), ("w", "Width"), ("h", "Height")):
+                out.append("    /// `" + f["cs"] + "." + comp + "` (Rectangle)")
+                out.append("    pub " + f["rs"] + "_" + suffix + ": i32,")
         elif f["kind"] == "array":
             out.append("    /// `" + doc + "`, " + str(f["length"]) + " entries")
             out.append("    pub " + f["rs"] + ": [" + f["rt"] + "; " + str(f["length"]) + "],")
@@ -272,6 +281,8 @@ def csharp(fields):
             o.append("\tinternal " + f["ct"] + " " + n + ";")
         elif f["kind"] == "pair":
             o.append("\tinternal " + f["ct"] + " " + n + "_X, " + n + "_Y;")
+        elif f["kind"] == "rect":
+            o.append("\tinternal int " + n + "_X, " + n + "_Y, " + n + "_W, " + n + "_H;")
         elif f["kind"] == "array":
             o.append("\tinternal fixed " + f["ct"] + " " + n + "[" + str(f["length"]) + "];")
         elif f["kind"] == "vecarray":
@@ -298,6 +309,8 @@ def csharp(fields):
             o.append("\t\tr." + n + " = p." + n + ";")
         elif k == "pair":
             o.append("\t\tr." + n + "_X = p." + n + "." + f["a"] + "; r." + n + "_Y = p." + n + "." + f["b"] + ";")
+        elif k == "rect":
+            o.append("\t\tr." + n + "_X = p." + n + ".X; r." + n + "_Y = p." + n + ".Y; r." + n + "_W = p." + n + ".Width; r." + n + "_H = p." + n + ".Height;")
         elif k == "array":
             L = str(f["length"])
             o.append("\t\t{ " + f["ct"] + "[] a = p." + n + "; for (int k = 0; k < " + L + "; k++) r." + n + "[k] = a != null && k < a.Length ? a[k] : default; }")
@@ -320,6 +333,8 @@ def csharp(fields):
             o.append("\t\tp." + n + " = r." + n + ";")
         elif k == "pair":
             o.append("\t\tp." + n + " = " + f["ctor"].format(x="r." + n + "_X", y="r." + n + "_Y") + ";")
+        elif k == "rect":
+            o.append("\t\tp." + n + " = new Rectangle(r." + n + "_X, r." + n + "_Y, r." + n + "_W, r." + n + "_H);")
         elif k == "array":
             L = str(f["length"])
             o.append("\t\t{ " + f["ct"] + "[] a = p." + n + "; if (a != null) for (int k = 0; k < " + L + " && k < a.Length; k++) a[k] = r." + n + "[k]; }")
@@ -332,7 +347,7 @@ def csharp(fields):
     o.append("")
     o.append("\t/// (managed field, byte offset, byte size, kind) in NativePlayerRecord order: the round trip names the first field that")
     o.append("\t/// differs, and the self-check fills each field with a value of its kind (bool, int1/int2/int4/int8 = an integer of that")
-    o.append("\t/// many bytes, f4 / f8 = float / double, pf / pi = a float / int pair, ai = int array, av = Vector2 array, bits).")
+    o.append("\t/// many bytes, f4 / f8 = float / double, pf / pi = a float / int pair, ri = a Rectangle as four ints, ai = int array, av = Vector2 array, bits).")
     o.append("\tinternal static readonly (string Name, int Offset, int Size, string Kind)[] RecordLayout =")
     o.append("\t{")
     off = 0

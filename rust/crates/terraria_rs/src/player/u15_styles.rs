@@ -403,12 +403,18 @@ fn range_compensation(rc: f32, start: (f32, f32), target: (f32, f32)) -> (f32, f
 
 /// `CanVisuallyHoldItem(item)`.
 fn can_visually_hold_item(r: &PlayerRecord, f: &PlayerFacts, item: &ItemRecord) -> bool {
+    can_visually_hold_style(r, f, item.hold_style)
+}
+
+/// `CanVisuallyHoldItem` for an item with this `holdStyle` (the method reads nothing else of the item); `PlayerFrame` (unit 58)
+/// asks it with the held item's fact.
+pub(super) fn can_visually_hold_style(r: &PlayerRecord, f: &PlayerFacts, hold_style: i32) -> bool {
     let mount_active = f.mount_active();
     if mount_active && f.mount_type >= 0 && mount_dont_hold_items(f.mount_type) {
         return false;
     }
     let petting = f.helper(PLAYER_HELPER_PETTING);
-    let hold = item.hold_style;
+    let hold = hold_style;
     if hold == 4 && (petting || r.pulley != 0 || r.grav_dir == -1.0 || r.velocity_y != 0.0 || mount_active) {
         return false;
     }

@@ -862,6 +862,38 @@ pub struct PlayerRecord {
     pub beard: i8,
     /// `voiceOverride (sbyte)`
     pub voice_override: i8,
+    /// `headFrame.X` (Rectangle)
+    pub head_frame_x: i32,
+    /// `headFrame.Y` (Rectangle)
+    pub head_frame_y: i32,
+    /// `headFrame.Width` (Rectangle)
+    pub head_frame_w: i32,
+    /// `headFrame.Height` (Rectangle)
+    pub head_frame_h: i32,
+    /// `bodyFrame.X` (Rectangle)
+    pub body_frame_x: i32,
+    /// `bodyFrame.Y` (Rectangle)
+    pub body_frame_y: i32,
+    /// `bodyFrame.Width` (Rectangle)
+    pub body_frame_w: i32,
+    /// `bodyFrame.Height` (Rectangle)
+    pub body_frame_h: i32,
+    /// `legFrame.X` (Rectangle)
+    pub leg_frame_x: i32,
+    /// `legFrame.Y` (Rectangle)
+    pub leg_frame_y: i32,
+    /// `legFrame.Width` (Rectangle)
+    pub leg_frame_w: i32,
+    /// `legFrame.Height` (Rectangle)
+    pub leg_frame_h: i32,
+    /// `hairFrame.X` (Rectangle)
+    pub hair_frame_x: i32,
+    /// `hairFrame.Y` (Rectangle)
+    pub hair_frame_y: i32,
+    /// `hairFrame.Width` (Rectangle)
+    pub hair_frame_w: i32,
+    /// `hairFrame.Height` (Rectangle)
+    pub hair_frame_h: i32,
     /// `controlLeft (bool)`
     pub control_left: u8,
     /// `controlRight (bool)`
@@ -2162,9 +2194,9 @@ pub struct PlayerRecord {
 }
 
 /// `size_of::<PlayerRecord>()`; the C# side checks the same number through `trs_player_layout`.
-pub const PLAYER_RECORD_SIZE: usize = 10025;
+pub const PLAYER_RECORD_SIZE: usize = 10089;
 /// Number of fields in the record (a Vector2 or an array counts once; the extension slot counts).
-pub const PLAYER_RECORD_FIELDS: usize = 1045;
+pub const PLAYER_RECORD_FIELDS: usize = 1049;
 /// Number of flags in `buffImmune` (bool[401]); bits from here up to the word size are padding.
 pub const BUFF_IMMUNE_BITS: usize = 401;
 /// Number of flags in `inventoryChestStack` (bool[59]); bits from here up to the word size are padding.

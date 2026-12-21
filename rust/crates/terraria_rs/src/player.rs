@@ -886,6 +886,8 @@ pub const PLAYER_ENTRY_NPC_INTERACT: i32 = 921;
 /// Plan 72 10b-8 part 1 (unit 58, `PLAYER_UNIT_FRAME`): `WingFrame(bool wingFlap)` (pristine 29722-30826); see `player/u58_wing_frame.rs`.
 /// Args: ints[0] = wingFlap. No result. [`PLAYER_ENTRY_SLOTS`] grew from 928 to 944 with the unit.
 pub const PLAYER_ENTRY_WING_FRAME: i32 = 928;
+/// Plan 72 10b-8 part 2 (unit 58): `PlayerFrame()` (pristine 36104-36997); see `player/u58_player_frame.rs`. No args, no result.
+pub const PLAYER_ENTRY_PLAYER_FRAME: i32 = 929;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -1838,6 +1840,7 @@ pub const PLAYER_WORLD_TENTH_ANNIVERSARY: u64 = 1 << 28; // Main.tenthAnniversar
 /// player for the tick (`LinkedLocal.cs`, `PlayerBridge.BuildInput`). Set only while that local scope is active; netMode itself is
 /// unchanged, so a real multiplayer run (netMode != 0 without this bit) still declines the local-only kinds.
 pub const PLAYER_WORLD_LINKED_LOCAL: u64 = 1 << 29;
+pub const PLAYER_WORLD_GAME_PAUSED: u64 = 1 << 30; // Main.gamePaused (10b-8 part 2: PlayerFrame)
 
 impl PlayerWorldInput {
     pub fn has(&self, bit: u64) -> bool {
@@ -2153,6 +2156,7 @@ pub const PLAYER_HELD_MELEE: u32 = 1 << 6;
 pub const PLAYER_HELD_MAGIC: u32 = 1 << 7;
 pub const PLAYER_HELD_RANGED: u32 = 1 << 8;
 pub const PLAYER_HELD_SUMMON: u32 = 1 << 9;
+pub const PLAYER_HELD_NO_WET: u32 = 1 << 10; // HeldItem.noWet (10b-8 part 2: PlayerFrame)
 
 pub const PLAYER_MOUNT_ACTIVE: u32 = 1 << 0;
 pub const PLAYER_MOUNT_CART: u32 = 1 << 1;
@@ -2985,6 +2989,7 @@ mod u55_mount_frame;
 mod u55_mount_ability;
 mod pres_queue;
 mod u58_wing_frame;
+mod u58_player_frame;
 pub mod u56_slot;
 pub mod shop_coins;
 pub mod shop_buy;
@@ -3067,7 +3072,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::admits(entry),
         PLAYER_UNIT_MOUNT => u55_mount::admits(entry),
         PLAYER_UNIT_SLOT => u56_slot::admits(entry),
-        PLAYER_UNIT_FRAME => u58_wing_frame::admits(entry),
+        PLAYER_UNIT_FRAME => u58_wing_frame::admits(entry) || u58_player_frame::admits(entry),
         PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry) || claim_banner_cmd::admits(entry) || quick_stack_cmd::admits(entry) || npc_interact_cmd::admits(entry),
         _ => false,
     }
@@ -3138,6 +3143,7 @@ fn dispatch(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Play
         PLAYER_UNIT_ONHIT_CONTACT => u42_onhit_contact::advance(state, host, ctx, rng),
         PLAYER_UNIT_MOUNT => u55_mount::advance(state, host, ctx, rng),
         PLAYER_UNIT_SLOT => u56_slot::advance(state, host, ctx),
+        PLAYER_UNIT_FRAME if entry == PLAYER_ENTRY_PLAYER_FRAME => u58_player_frame::advance(state, host, ctx, rng),
         PLAYER_UNIT_FRAME => u58_wing_frame::advance(state, host, ctx, rng),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_PYLON_TELEPORT => pylon_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_EMOTE_PICK => emote_cmd::advance(state, host, ctx),
