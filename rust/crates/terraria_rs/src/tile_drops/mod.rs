@@ -17,6 +17,7 @@
 )]
 
 pub mod part1;
+pub mod part2;
 
 pub use crate::tile_dust::DustTile;
 
@@ -145,6 +146,7 @@ impl Default for Drops {
 pub fn run(cx: &Ctx, env: &mut dyn DropEnv) -> Drops {
     let mut c = Drops::default();
     part1::run(&mut c, env, cx);
+    part2::run(&mut c, env, cx);
     c
 }
 
