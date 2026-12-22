@@ -64,8 +64,31 @@ pub mod op {
     pub const TYPE_ZERO_INACTIVE: i32 = 223;
     /// `WorldGen.CheckExploitDestroyQueue()`.
     pub const DESTROY_QUEUE: i32 = 224;
-    /// A content set beyond 9c's: [id, index] (1 `TileID.Sets.IsShakeable`, 2 `TileID.Sets.Ices`).
+    /// A content set beyond 9c's: [id, index] (1 `TileID.Sets.IsShakeable`, 2 `TileID.Sets.Ices`, 3 `TileID.Sets.Boulders`).
     pub const SET2: i32 = 225;
+    // 10b-9h2c: CanKillTile, the wire tools and Wiring.Actuate.
+    /// `WorldGen.CheckBoulderChest(i, j)`: [i, j].
+    pub const BOULDER_CHEST: i32 = 226;
+    /// `WorldGen.IsLockedDoor(Main.tile[i, j])`: [i, j].
+    pub const LOCKED_DOOR: i32 = 227;
+    /// `WorldGen.CheckTileBreakability_HasReasonToReturnEarly(type, Main.tile[x, y], scanForContainer: true)`: [type, x, y].
+    pub const REASON_EARLY: i32 = 228;
+    /// `Chest.CanDestroyChest(x, y)`: [x, y].
+    pub const CAN_DESTROY_CHEST: i32 = 229;
+    /// `Main.tile[i, j].wire()` / `wire2()` / `wire3()` / `wire4()` / `actuator()`: [i, j, kind 0..4].
+    pub const WIRE_GET: i32 = 230;
+    /// The setter of the same flag: [i, j, kind, value].
+    pub const WIRE_SET: i32 = 231;
+    /// `SoundEngine.PlaySound(0, i * 16, j * 16)`: [i, j].
+    pub const SOUND_DIG: i32 = 232;
+    /// `Dust.NewDust(new Vector2(i * 16, j * 16), 16, 16, 50)`: [i, j].
+    pub const DUST50: i32 = 233;
+    /// `Main.tile[i, j].inActive()`: [i, j].
+    pub const INACTIVE: i32 = 234;
+    /// `Wiring.ReActive(i, j)`: [i, j].
+    pub const REACTIVE: i32 = 235;
+    /// `Wiring.DeActive(i, j)`: [i, j].
+    pub const DEACTIVE: i32 = 236;
 }
 
 /// World values for [`op::VALUE`].
@@ -93,6 +116,7 @@ const F_FRAME_Y: i32 = 7;
 const S_TILE_MOSS_BRICK: i32 = 12;
 const S_TRUNCATES_WALLS: i32 = 14;
 const S_TILE_MOSS: i32 = 16;
+const S_IS_A_TREE_TRUNK: i32 = 20;
 
 struct K<'a>(&'a dyn PlaceEnv);
 
@@ -121,6 +145,140 @@ impl K<'_> {
     fn b(&self, o: i32, a: &[i32]) -> bool {
         self.c(o, a) != 0
     }
+}
+
+/// `WorldGen.CanKillTile(i, j, out blockDamaged)` (pristine WorldGen.cs 62836-62943): (result, blockDamaged).
+pub fn can_kill_tile(env: &dyn PlaceEnv, i: i32, j: i32) -> (bool, bool) {
+    let k = K(env);
+    if i < 0 || j < 0 || i >= k.flag(flag::MAX_TILES_X) || j >= k.flag(flag::MAX_TILES_Y) {
+        return (false, false);
+    }
+    if k.c(pop::TILE_EXISTS, &[i, j]) == 0 {
+        return (false, false);
+    }
+    if !k.active(i, j) {
+        return (false, false);
+    }
+    if k.get(i, j, F_WALL) == 350 {
+        return (false, false);
+    }
+    let t = k.ty(i, j);
+    let above = j >= 1 && k.c(pop::TILE_EXISTS, &[i, j - 1]) != 0;
+    if above && k.active(i, j - 1) {
+        let ty2 = k.ty(i, j - 1);
+        let (fx2, fy2) = (k.get(i, j - 1, F_FRAME_X), k.get(i, j - 1, F_FRAME_Y));
+        if k.set_has(S_IS_A_TREE_TRUNK, ty2) && t != ty2 && (fx2 != 66 || fy2 < 0 || fy2 > 44) && (fx2 != 88 || fy2 < 66 || fy2 > 110) && fy2 < 198 {
+            return (false, false);
+        }
+        match ty2 {
+            323 => {
+                if t != ty2 && (fx2 == 66 || fx2 == 220) {
+                    return (false, false);
+                }
+            }
+            21 | 26 | 72 | 77 | 88 | 467 | 488 => {
+                if t != ty2 {
+                    return (false, false);
+                }
+            }
+            80 => {
+                if t != ty2 {
+                    let num = fx2 / 18;
+                    if (num as u32) <= 1 || ((num - 4) as u32) <= 1 {
+                        return (false, false);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if k.b(op::SET2, &[3, t]) && k.b(op::BOULDER_CHEST, &[i, j]) {
+        return (false, true);
+    }
+    let (fx, fy) = (k.get(i, j, F_FRAME_X), k.get(i, j, F_FRAME_Y));
+    match t {
+        10 => {
+            if k.b(op::LOCKED_DOOR, &[i, j]) {
+                return (false, true);
+            }
+        }
+        235 => {
+            let num2 = i - fx % 54 / 18;
+            for kk in 0..3 {
+                if k.active(num2 + kk, j - 1) && k.b(op::REASON_EARLY, &[t, num2 + kk, j - 1]) {
+                    return (false, true);
+                }
+            }
+        }
+        21 | 467 => {
+            if !k.b(op::CAN_DESTROY_CHEST, &[i - fx / 18 % 2, j - fy / 18]) {
+                return (false, false);
+            }
+        }
+        88 => {
+            if !k.b(op::CAN_DESTROY_CHEST, &[i - fx / 18 % 3, j - fy / 18]) {
+                return (false, false);
+            }
+        }
+        _ => {}
+    }
+    (true, false)
+}
+
+/// `WorldGen.CanKillTile(i, j, context)` (62813-62828); `mowing` is `context == SpecialKillTileContext.MowingTheGrass`.
+pub fn can_kill_tile_ctx(env: &dyn PlaceEnv, i: i32, j: i32, mowing: bool) -> bool {
+    let k = K(env);
+    if mowing {
+        if k.c(pop::TILE_EXISTS, &[i, j]) == 0 {
+            return false;
+        }
+        let t = k.ty(i, j);
+        if t == 2 || t == 109 {
+            return true;
+        }
+    }
+    can_kill_tile(env, i, j).0
+}
+
+/// The wire tools (pristine WorldGen.cs 58614-58832): `kind` 0..3 `wire()`..`wire4()`, 4 `actuator()`; `place` for `PlaceWire*`/`PlaceActuator`,
+/// else `KillWire*`/`KillActuator`.
+pub fn wire_tool(env: &dyn PlaceEnv, i: i32, j: i32, kind: i32, place: bool) -> bool {
+    let k = K(env);
+    let has = k.b(op::WIRE_GET, &[i, j, kind]);
+    if place {
+        if !has {
+            k.c(op::SOUND_DIG, &[i, j]);
+            k.c(op::WIRE_SET, &[i, j, kind, 1]);
+            return true;
+        }
+        return false;
+    }
+    if has {
+        k.c(op::SOUND_DIG, &[i, j]);
+        k.c(op::WIRE_SET, &[i, j, kind, 0]);
+        if k.flag(flag::NET_MODE) != 1 {
+            k.c(op::NEW_ITEM, &[i, j, if kind == 4 { 849 } else { 530 }, 1, 0]);
+        }
+        for _ in 0..5 {
+            k.c(op::DUST50, &[i, j]);
+        }
+        return true;
+    }
+    false
+}
+
+/// `Wiring.Actuate(i, j)` (pristine Wiring.cs 389-404).
+pub fn actuate(env: &dyn PlaceEnv, i: i32, j: i32) -> bool {
+    let k = K(env);
+    if !k.b(op::WIRE_GET, &[i, j, 4]) {
+        return false;
+    }
+    if k.b(op::INACTIVE, &[i, j]) {
+        k.c(op::REACTIVE, &[i, j]);
+    } else {
+        k.c(op::DEACTIVE, &[i, j]);
+    }
+    true
 }
 
 /// `WorldGen.KillTile(i, j, fail, effectOnly, noItem)`.

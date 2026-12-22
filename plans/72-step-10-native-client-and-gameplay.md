@@ -6394,3 +6394,28 @@ wall-87 failure rule and the dust count each gave mismatches; regenerated (`--ch
 **Smoke** (`n10b9-explode.script`; `tilesum` prints the `KillWall` count): 41 native `KillWall` calls (dust, sound and drops inside it), 0
 failures, 0 exceptions; rows byte-identical to the native run before 9h2b (the wood-wall drops included); the differences against
 `NATIVE_SIM=0` are the five pre-existing lines. Next: 9h2c (waits for the user).
+
+## 10b-9h2c status (main session, 2026-12-22)
+
+**Code.** `rust/crates/terraria_rs/src/hit_tile/` (`HitTile`: `TryFinding`, `TryClearingAndPruning`, `HitObject`, `UpdatePosition`, `AddDamage` with
+`SortSlots`, `Clear`, `Prune` with the per-entry decay, `ClearThisTile` (with vanilla's index quirk), and `HitTileObject.Clear`/`AddDamage`).
+The objects stay managed (the client draws the cracks from them): `csharp/common/PortDiag/HitTileBridge.cs` pins `data` and `order` per call and
+passes `bufferLocation` by reference, so the native methods work on the managed buffer in place; `order`, `bufferLocation`, the class's own
+static `rand` and `lastCrack` through cached reflection; a host exception stops the native side at once (an unwinding panic) and is rethrown;
+vanilla's `IndexOutOfRangeException` of `SortSlots` (a slot missing from `order`) is raised the same way. The constructor stays managed.
+`tile_kill` gains `CanKillTile` (the three overloads), the ten wire tools (`PlaceWire`..`PlaceWire4`, `PlaceActuator`, `KillWire`..`KillWire4`,
+`KillActuator`, one native function over the flag kind) and `Wiring.Actuate`; `TileKillBridge` ops 226-236 (the private
+`CheckTileBreakability_HasReasonToReturnEarly`, `Wiring.ReActive` and `DeActive` through reflection delegates). Rewriter: new mode
+`hit-tile-native` (eight `HitTile` methods), `tile-kill-native` gains 13 hooks (WorldGen.cs, Wiring.cs). Log line `[HIT-TILE] HitTile runs natively`.
+
+**Harnesses.** `tools/hit-tile-diff.sh` (new, on the game's Mono with the real FNA.dll: random operation sequences on two identical buffers,
+compared after every step: return values, both random streams, the buffers, `order`, `bufferLocation`, `lastCrack`): 1,500 sequences (581k
+native calls; prune-heavy and hit-with-damage rounds so every decay band is reached), 0 mismatches; it found the `SortSlots` index exception
+first. `tools/tile-kill-diff.sh` (extended with the tools, targeted tile-above cases): 57,892 cases, 0 mismatches. Sensitivity: a decay
+threshold and a decay step, the crack re-roll, the cactus frame rule, the actuator item and the `Actuate` branch each gave mismatches (the
+threshold, the re-roll and the cactus rule only after the harness was made to reach them); restored, 0.
+
+**Smoke** (`scratch-repro/visual/n10b9-mining.script`; `tilesum` hashes wires and actuators too and prints the 9h2c counters). An iron pickaxe
+mining the floor, a red wrench placing wire, a wire cutter cutting it: 17 native `HitTile` calls, 3 `CanKillTile`, 3 tiles broken, 7 wire
+tool calls; 0 failures, 0 exceptions; every row (tile hash with wires, rand probes, world items, player rows) equal to the `NATIVE_SIM=0` run.
+Next: 9h2d (waits for the user).

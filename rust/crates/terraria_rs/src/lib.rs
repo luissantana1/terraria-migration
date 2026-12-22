@@ -34,6 +34,7 @@ pub mod npc;
 pub mod player;
 pub mod projectile;
 pub mod golf_tee;
+pub mod hit_tile;
 pub mod liquid_place;
 pub mod npc_new;
 pub mod proj_burst;

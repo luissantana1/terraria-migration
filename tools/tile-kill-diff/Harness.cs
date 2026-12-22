@@ -86,7 +86,7 @@ namespace Terraria.ID
 		public static readonly ushort Count = 754;
 		public static class Sets
 		{
-			public static bool[] IsShakeable = Mk(5, 1, 6), Ices = Mk(161, 3, 9);
+			public static bool[] IsShakeable = Mk(5, 1, 6), Ices = Mk(161, 3, 9), Boulders = Mk(138, 2, 10);
 			public static bool[] IsADripTile = Mk(5, 7, 4), Torches = Mk(4, 13, 93), ResetsHalfBrickPlacementAttempt = Mk(3, 5, 8), BreakableWhenPlacing = Mk(2, 6, 9), NotReallySolid = Mk(7, 9, 5), IsBeam = Mk(11, 7, 3), Platforms = Mk(19, 3, 5),
 				tileMossBrick = Mk(13, 5, 7), BasicChest = Mk(21, 6, 11), TruncatesWalls = Mk(17, 4, 6), IsATreeTrunk = Mk(5, 3, 9), PreventsTileReplaceIfOnTopOfIt = Mk(7, 2, 8);
 			static bool[] Mk(int a, int b, int c) { var r = new bool[800]; for (int i = 0; i < 800; i++) r[i] = (i * a + b) % (c + 7) < 2 || i == a || i == a * 3; return r; }
@@ -110,6 +110,13 @@ namespace Terraria
 	public class Tile
 	{
 		public ushort type, wall; public short frameX, frameY; public byte liquid, slp, col, lt, fnum; public bool act, half, checking, inact, paintCleared;
+		public bool w1, w2, w3, w4, act2;
+		public bool wire() => w1; public void wire(bool wire) { w1 = wire; }
+		public bool wire2() => w2; public void wire2(bool wire2) { w2 = wire2; }
+		public bool wire3() => w3; public void wire3(bool wire3) { w3 = wire3; }
+		public bool wire4() => w4; public void wire4(bool wire4) { w4 = wire4; }
+		public bool actuator() => act2; public void actuator(bool actuator) { act2 = actuator; }
+		public bool inActive() => inact;
 		public void lava(bool lava) { if (lava) lt = 1; else if (lt == 1) lt = 0; }
 		public void liquidType(int liquidType) { lt = (byte)liquidType; }
 		public void inActive(bool inActive) { inact = inActive; }
@@ -133,7 +140,7 @@ namespace Terraria
 			if ((t & TileDataType.TilePaint) != 0) col = 0;
 			if ((t & TileDataType.Slope) != 0) { slp = 0; half = false; }
 		}
-		public string Dump() => type + "/" + wall + "/" + frameX + "/" + frameY + "/" + liquid + "/" + slp + "/" + col + "/" + act + "/" + half + "/" + checking + "/" + lt + "/" + fnum + "/" + inact + "/" + paintCleared;
+		public string Dump() => type + "/" + wall + "/" + frameX + "/" + frameY + "/" + liquid + "/" + slp + "/" + col + "/" + act + "/" + half + "/" + checking + "/" + lt + "/" + fnum + "/" + inact + "/" + paintCleared + "/" + w1 + w2 + w3 + w4 + act2;
 	}
 	public class UnifiedRandom
 	{
@@ -179,6 +186,11 @@ namespace Terraria
 #include_helpers
 #include_method
 #include_killtile
+#include_cankill
+		public enum SpecialKillTileContext { None, MowingTheGrass }
+		public static bool CheckBoulderChest(int i, int j) { Program.Log("BoulderChest(" + i + "," + j + ")"); return (i * j + Program.Salt) % 4 == 0; }
+		public static bool IsLockedDoor(Tile t) { Program.Log("LockedDoor(" + t.frameY + ")"); return t.frameY >= 594 || t.frameY % 54 == 0; }
+		private static bool CheckTileBreakability_HasReasonToReturnEarly(int ignoreType, Tile target, bool scanForContainer) { Program.Log("ReasonEarly(" + ignoreType + "," + target.type + "," + scanForContainer + ")"); return target.type % 5 == 0; }
 		private static bool stopDrops;
 		public static bool StopDrops { set { stopDrops = value; } }
 		public static int CheckTileBreakability(int x, int y) { Program.Log("Breakability(" + x + "," + y + ")"); int h = (x * 7 + y * 13 + Program.Salt) % 23; return h == 0 ? 1 : h == 1 ? 2 : 0; }
@@ -217,7 +229,14 @@ namespace Terraria
 		public static bool TrySendData(int msgType, int remoteClient = -1, int ignoreClient = -1, Terraria.Localization.NetworkText text = null, int number = 0, float number2 = 0f, float number3 = 0f, float number4 = 0f, int number5 = 0, int number6 = 0, int number7 = 0)
 		{ Program.Log("Send(" + msgType + "," + number + "," + number2 + "," + number3 + ")"); return true; }
 	}
-	public static class Wiring { public static void PokeLogicGate(int lampX, int lampY) { Program.Log("PokeLogicGate(" + lampX + "," + lampY + ")"); } }
+	public static class Wiring
+	{
+		public static void PokeLogicGate(int lampX, int lampY) { Program.Log("PokeLogicGate(" + lampX + "," + lampY + ")"); }
+		private static void ReActive(int i, int j) { Program.Log("ReActive(" + i + "," + j + ")"); M.tile[i, j].inact = false; }
+		private static void DeActive(int i, int j) { Program.Log("DeActive(" + i + "," + j + ")"); M.tile[i, j].inact = true; }
+#include_actuate
+	}
+	public static class Chest { public static bool CanDestroyChest(int X, int Y) { Program.Log("CanDestroyChest(" + X + "," + Y + ")"); return (X + Y + Program.Salt) % 3 != 0; } }
 }
 
 namespace Terraria
@@ -234,7 +253,7 @@ namespace Terraria
 			if (((x * 7 + y * 3 + salt) & 3) != 0) { M.tile[x, y].act = true; M.tile[x, y].type = (ushort)((x + salt) % 700); }
 		}
 		static ulong Hash(ulong a) { a ^= a >> 33; a *= 0xff51afd7ed558ccdUL; a ^= a >> 33; a *= 0xc4ceb9fe1a85ec53UL; a ^= a >> 33; return a; }
-		static readonly int[] Interesting = { 0, 1, 2, 5, 23, 109, 199, 477, 492, 633, 60, 661, 662, 70, 179, 381, 57, 481, 482, 483, 51, 58, 230, 147, 224, 161, 200, 419, 128, 269, 334, 395, 698, 471, 520, 723, 724, 470, 475, 404, 38, 13, 17, 4 };
+		static readonly int[] Interesting = { 323, 26, 72, 77, 88, 467, 488, 80, 10, 235, 21, 138, 0, 1, 2, 5, 23, 109, 199, 477, 492, 633, 60, 661, 662, 70, 179, 381, 57, 481, 482, 483, 51, 58, 230, 147, 224, 161, 200, 419, 128, 269, 334, 395, 698, 471, 520, 723, 724, 470, 475, 404, 38, 13, 17, 4 };
 		static void BuildMap(int ci, int cj, ulong seed, int centerType)
 		{
 			for (int x = ci - 5; x <= ci + 5; x++) for (int y = cj - 5; y <= cj + 5; y++) if (x >= 0 && x < 4300 && y >= 0 && y < 1300) M.tile[x, y] = null;
@@ -302,6 +321,45 @@ namespace Terraria
 				if (bad <= 12) Console.WriteLine("MISMATCH KillTile i=" + i + " j=" + j + " fail=" + fail + " eff=" + effectOnly + " noItem=" + noItem + " mode=" + mode + " map=" + map + " flags=" + flags + " center=" + centerType + "\n  vanilla: " + (a.Length > 900 ? a.Substring(0, 900) : a) + "\n  native : " + (b.Length > 900 ? b.Substring(0, 900) : b));
 			}
 		}
+		static int AboveType = -1, AboveFrameX;
+		static string RunTool(bool native, int op, int i, int j, ulong seed, int map, int centerType, bool frames)
+		{
+			int ci = Math.Max(0, Math.Min(4290, i)), cj = Math.Max(0, Math.Min(1290, j));
+			BuildMap(ci, cj, (ulong)map, centerType);
+			if (AboveType >= 0) { M.tile[ci, cj] = new Tile { type = (ushort)centerType, act = true }; M.tile[ci, cj - 1] = new Tile { type = (ushort)AboveType, act = true, frameX = (short)AboveFrameX, frameY = (short)(AboveFrameX % 7 * 18) }; }
+			for (int x = ci - 4; x <= ci + 4; x++) for (int y = cj - 4; y <= cj + 4; y++) { Tile t = (x >= 0 && y >= 0 && x < 4300 && y < 1300) ? M.tile[x, y] : null; if (t == null || AboveType >= 0) continue; ulong hh = Hash((ulong)(x * 31 + y) ^ seed); t.w1 = (hh & 1) != 0; t.w2 = (hh & 2) != 0; t.w3 = (hh & 4) != 0; t.w4 = (hh & 8) != 0; t.act2 = (hh & 16) != 0; t.inact = (hh & 32) != 0; if (frames) { t.frameX = (short)((hh >> 8) % 300); t.frameY = (short)((hh >> 16) % 700); } }
+			Events.Clear(); NextProj = 0; M.rand = new UnifiedRandom(2, seed);
+			string r;
+			try
+			{
+				bool v; bool d = false;
+				string[] names = { "PlaceWire", "PlaceWire2", "PlaceWire3", "PlaceWire4", "PlaceActuator", "KillWire", "KillWire2", "KillWire3", "KillWire4", "KillActuator" };
+				if (op < 10)
+				{
+					int kind = op % 5; bool place = op < 5;
+					if (native) { if (!Terraria.PortDiag.TileKillBridge.TryWireTool(kind, place, i, j, out v)) return "FALLBACK"; }
+					else v = (bool)typeof(WorldGen).GetMethod(names[op]).Invoke(null, new object[] { i, j });
+				}
+				else if (op == 10) { if (native) { if (!Terraria.PortDiag.TileKillBridge.TryActuate(i, j, out v)) return "FALLBACK"; } else v = Wiring.Actuate(i, j); }
+				else if (op == 11) { if (native) { if (!Terraria.PortDiag.TileKillBridge.TryCanKillTile(i, j, out v, out d)) return "FALLBACK"; } else v = WorldGen.CanKillTile(i, j, out d); }
+				else { var ctx = op == 12 ? WorldGen.SpecialKillTileContext.MowingTheGrass : WorldGen.SpecialKillTileContext.None; if (native) { if (!Terraria.PortDiag.TileKillBridge.TryCanKillTileCtx(i, j, ctx, out v)) return "FALLBACK"; } else v = WorldGen.CanKillTile(i, j, ctx); }
+				r = v + "/" + d;
+			}
+			catch (Exception e) { while (e.InnerException != null) e = e.InnerException; r = "THREW " + e.GetType().Name; }
+			return r + " " + string.Join(";", Events) + " " + Snap(ci, cj) + " draws=" + string.Join(";", M.rand.Draws);
+		}
+		static void CheckTool(int op, int i, int j, ulong seed, int map, int flags, int centerType, bool frames)
+		{
+			cases++;
+			Salt = map; M.netMode = (flags >> 5) % 3;
+			string a = RunTool(false, op, i, j, seed, map, centerType, frames), b = RunTool(true, op, i, j, seed, map, centerType, frames);
+			if (a.StartsWith("THREW")) threw++;
+			if (a != b)
+			{
+				bad++;
+				if (bad <= 12) Console.WriteLine("MISMATCH tool op=" + op + " i=" + i + " j=" + j + " center=" + centerType + " map=" + map + "\n  vanilla: " + (a.Length > 700 ? a.Substring(0, 700) : a) + "\n  native : " + (b.Length > 700 ? b.Substring(0, 700) : b));
+			}
+		}
 		public static int Main(string[] args)
 		{
 			if (!Terraria.PortDiag.TileKillBridge.Live) { Console.WriteLine("bridge not live"); return 2; }
@@ -324,6 +382,17 @@ namespace Terraria
 			foreach (int jj in new[] { M.UnderworldLayer - 1, M.UnderworldLayer, M.UnderworldLayer + 1 })
 				foreach (int center in new[] { 58, 230, 57, 481 })
 					for (int f = 0; f < 512; f += 7) Check(500, jj, false, false, false, 2, (ulong)(f + center), f % 13 + 1, f, center);
+			// 10b-9h2c: CanKillTile (three overloads), the ten wire tools, Wiring.Actuate.
+			foreach (int center in Interesting)
+				for (int k = 0; k < 40; k++)
+					for (int op = 0; op < 14; op++) CheckTool(op, 500, 600 + (k == 39 ? -599 : 0), (ulong)(center * 13 + k), k * 3 + 1, (k * 37 + op) % 512, center, k % 2 == 0);
+			foreach (var pos in new[] { (-1, 600), (500, -1), (4200, 600), (500, 1200), (0, 0), (500, 0) })
+				for (int op = 0; op < 14; op++) CheckTool(op, pos.Item1, pos.Item2, 7, 3, 5, 21, false);
+			// The tile above decides: every above type of the rule with every frame column (cactus 80, the tree rows, 323 palms), centre types around.
+			foreach (int above in new[] { 80, 323, 5, 21, 26, 72, 77, 88, 467, 488 })
+				for (int col = 0; col < 12; col++)
+					foreach (int center in new[] { 0, 1, 80, 323, 5, 21 })
+						for (int op = 11; op < 14; op++) { AboveType = above; AboveFrameX = col * 18 + (col > 9 ? 200 : 0); CheckTool(op, 500, 600, (ulong)(above + col), col + 1, 0, center, false); AboveType = -1; }
 			Console.WriteLine("DONE cases " + cases + " mismatches " + bad + " (vanilla threw: " + threw + ")");
 			return bad == 0 ? 0 : 1;
 		}

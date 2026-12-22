@@ -21,6 +21,10 @@ internal static unsafe class TileKillBridge
 	private delegate int HostOp(int op, int* a, int n);
 
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_kill_tile(int i, int j, int fail, int effectOnly, int noItem, IntPtr host);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_can_kill_tile(int i, int j, IntPtr host);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_can_kill_tile_ctx(int i, int j, int mowing, IntPtr host);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_wire_tool(int i, int j, int kind, int place, IntPtr host);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_actuate(int i, int j, IntPtr host);
 
 	private static int _ready = -1;
 	private static HostOp _op;
@@ -33,6 +37,9 @@ internal static unsafe class TileKillBridge
 	private static Action<int, int, Tile> _dropBait;
 	private static Func<int, int, EntitySource_TileBreak> _projSource;
 	private static FieldInfo _stopDrops;
+	private static Func<int, Tile, bool, bool> _reasonEarly;
+	private static Action<int, int> _reActive, _deActive;
+	internal static long CallsCanKill, CallsWire;
 
 	public static bool Live
 	{
@@ -49,6 +56,9 @@ internal static unsafe class TileKillBridge
 				_dropBait = (Action<int, int, Tile>)Delegate.CreateDelegate(typeof(Action<int, int, Tile>), typeof(WorldGen).GetMethod("KillTile_DropBait", S));
 				_projSource = (Func<int, int, EntitySource_TileBreak>)Delegate.CreateDelegate(typeof(Func<int, int, EntitySource_TileBreak>), typeof(WorldGen).GetMethod("GetProjectileSource_TileBreak", S));
 				_stopDrops = typeof(WorldGen).GetField("stopDrops", S);
+				_reasonEarly = (Func<int, Tile, bool, bool>)Delegate.CreateDelegate(typeof(Func<int, Tile, bool, bool>), typeof(WorldGen).GetMethod("CheckTileBreakability_HasReasonToReturnEarly", S));
+				_reActive = (Action<int, int>)Delegate.CreateDelegate(typeof(Action<int, int>), typeof(Wiring).GetMethod("ReActive", S));
+				_deActive = (Action<int, int>)Delegate.CreateDelegate(typeof(Action<int, int>), typeof(Wiring).GetMethod("DeActive", S));
 				if (_stopDrops == null) throw new MissingFieldException("WorldGen.stopDrops");
 				_op = Op;
 				_opPtr = Marshal.GetFunctionPointerForDelegate(_op);
@@ -166,9 +176,89 @@ internal static unsafe class TileKillBridge
 		case 222: WorldGen.SquareWallFrame(a[0], a[1]); return 0;
 		case 223: { Tile t = Main.tile[a[0], a[1]]; t.type = 0; t.inActive(inActive: false); return 0; }
 		case 224: WorldGen.CheckExploitDestroyQueue(); return 0;
-		case 225: return (a[0] == 1 ? TileID.Sets.IsShakeable[a[1]] : TileID.Sets.Ices[a[1]]) ? 1 : 0;
+		case 225: return (a[0] == 1 ? TileID.Sets.IsShakeable[a[1]] : a[0] == 2 ? TileID.Sets.Ices[a[1]] : TileID.Sets.Boulders[a[1]]) ? 1 : 0;
+		case 226: return WorldGen.CheckBoulderChest(a[0], a[1]) ? 1 : 0;
+		case 227: return WorldGen.IsLockedDoor(Main.tile[a[0], a[1]]) ? 1 : 0;
+		case 228: return _reasonEarly(a[0], Main.tile[a[1], a[2]], true) ? 1 : 0;
+		case 229: return Chest.CanDestroyChest(a[0], a[1]) ? 1 : 0;
+		case 230:
+		{
+			Tile t = Main.tile[a[0], a[1]];
+			return (a[2] switch { 0 => t.wire(), 1 => t.wire2(), 2 => t.wire3(), 3 => t.wire4(), _ => t.actuator() }) ? 1 : 0;
+		}
+		case 231:
+		{
+			Tile t = Main.tile[a[0], a[1]]; bool v = a[3] != 0;
+			switch (a[2]) { case 0: t.wire(wire: v); break; case 1: t.wire2(wire2: v); break; case 2: t.wire3(wire3: v); break; case 3: t.wire4(wire4: v); break; default: t.actuator(actuator: v); break; }
+			return 0;
+		}
+		case 232: Terraria.Audio.SoundEngine.PlaySound(0, a[0] * 16, a[1] * 16); return 0;
+		case 233: Dust.NewDust(new Microsoft.Xna.Framework.Vector2(a[0] * 16, a[1] * 16), 16, 16, 50); return 0;
+		case 234: return Main.tile[a[0], a[1]].inActive() ? 1 : 0;
+		case 235: _reActive(a[0], a[1]); return 0;
+		case 236: _deActive(a[0], a[1]); return 0;
 		default: throw new InvalidOperationException("unknown KillTile op " + op);
 		}
+	}
+
+	private delegate int Call(IntPtr host);
+
+	// One native call that returns a value (-2 refused, -3 failed); rethrows a host exception.
+	private static int RunValue(Call call)
+	{
+		Exception saved = _pending;
+		_pending = null;
+		int r;
+		Exception e;
+		try
+		{
+			r = call(_opPtr);
+			e = _pending;
+		}
+		finally
+		{
+			_pending = saved;
+		}
+		if (e != null) throw new InvalidOperationException("native tile tool: a host operation threw", e);
+		if (r == -3) { Console.WriteLine("[TILE-KILL] a native tile tool failed; the tile tools stay managed from now on"); _ready = 0; }
+		return r;
+	}
+
+	/// The `CanKillTile(i, j, out blockDamaged)` hook.
+	public static bool TryCanKillTile(int i, int j, out bool result, out bool blockDamaged)
+	{
+		CallsCanKill++;
+		int r = RunValue(h => trs_can_kill_tile(i, j, h));
+		result = r >= 0 && (r & 1) != 0;
+		blockDamaged = r >= 0 && (r & 2) != 0;
+		return r >= 0;
+	}
+
+	/// The `CanKillTile(i, j, context)` hook.
+	public static bool TryCanKillTileCtx(int i, int j, WorldGen.SpecialKillTileContext context, out bool result)
+	{
+		CallsCanKill++;
+		int r = RunValue(h => trs_can_kill_tile_ctx(i, j, context == WorldGen.SpecialKillTileContext.MowingTheGrass ? 1 : 0, h));
+		result = r == 1;
+		return r >= 0;
+	}
+
+	/// The wire tool hooks: `kind` 0..3 the wires, 4 the actuator; `place` for Place*.
+	public static bool TryWireTool(int kind, bool place, int i, int j, out bool result)
+	{
+		CallsWire++;
+		int r = RunValue(h => trs_wire_tool(i, j, kind, place ? 1 : 0, h));
+		result = r == 1;
+		return r >= 0;
+	}
+
+	/// The `Wiring.Actuate` hook.
+	public static bool TryActuate(int i, int j, out bool result)
+	{
+		CallsWire++;
+		int r = RunValue(h => trs_actuate(i, j, h));
+		result = r == 1;
+		return r >= 0;
 	}
 
 	/// The `KillTile` hook: true when the native body ran.

@@ -62,7 +62,24 @@ for n in names:
     elif ret == 'byte': body += 'return (byte)((%s + %s) %% 31); ' % (a0, a1)
     else: raise Exception(ret + n)
     stubs.append('\t%s static %s %s(%s) { %s}' % (vis, ret, n, params, body))
-open(out + '/Harness_full.cs', 'w').write(h.replace('#include_method', method).replace('#include_helpers', '\n'.join(stubs)).replace('#include_killtile', kt))
+def span(L, head):
+    idx = [i for i, l in enumerate(L) if l.strip() == head]
+    assert len(idx) == 1, head
+    i, d, seen = idx[0], 0, False
+    while True:
+        d += L[i].count('{') - L[i].count('}')
+        seen = seen or '{' in L[i]
+        if seen and d == 0:
+            return L[idx[0]:i + 1]
+        i += 1
+ck = []
+for head in ('public static bool CanKillTile(int i, int j, SpecialKillTileContext context)', 'public static bool CanKillTile(int i, int j)', 'public static bool CanKillTile(int i, int j, out bool blockDamaged)'):
+    ck += span(lines, head)
+for n in ('PlaceWire', 'PlaceWire2', 'PlaceWire3', 'PlaceWire4', 'PlaceActuator', 'KillWire', 'KillWire2', 'KillWire3', 'KillWire4', 'KillActuator'):
+    ck += span(lines, 'public static bool %s(int i, int j)' % n)
+wl = open(root + '/pristine/Terraria/Wiring.cs', encoding='utf-8-sig').read().split('\n')
+ac = span(wl, 'public static bool Actuate(int i, int j)')
+open(out + '/Harness_full.cs', 'w').write(h.replace('#include_method', method).replace('#include_helpers', '\n'.join(stubs)).replace('#include_killtile', kt).replace('#include_cankill', '\n'.join(ck)).replace('#include_actuate', '\n'.join(ac)))
 PY
 {
   echo "-nologo"; echo "-target:exe"; echo "-langversion:latest"; echo "-nullable-"; echo "-unsafe"
