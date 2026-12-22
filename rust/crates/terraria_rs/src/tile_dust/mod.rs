@@ -9,6 +9,7 @@
 #![allow(unused_variables, unused_assignments, unused_mut, unused_parens, clippy::all)]
 
 pub mod part1;
+pub mod part2;
 
 /// `WorldGen.beachDistance`.
 pub const BEACH_DISTANCE: i32 = 380;
