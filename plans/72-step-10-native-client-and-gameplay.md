@@ -6256,3 +6256,32 @@ gave mismatches; restored, 0.
 to the `NATIVE_SIM=0` run. The rainbow crystal staff's burst needs a sentry with targets; harness only.
 
 **10b-9f is closed** (part 1 bc7dd52f, part 2 this commit). Next: 10b-9g (waits for the user).
+
+## 10b-9g1 status (main session, 2026-12-22)
+
+**Scope check of 10b-9g.** Already native: `NewProjectile`, `PickTile`, `CheckMana` (10b-9 size check). Still managed and reached by native
+code through services: `NPC.NewNPC` (dozens of service handlers: NPC AI styles, kills, strikes, player tools, projectiles, world time),
+`NPC.ReleaseNPC`, `WorldGen.PlaceLiquid`, the body of `Liquid.AddWater` (its admission gate is already native in the liquid module), and golf
+(`GolfHelper` ~300 non-draw lines plus `Physics/BallCollision.cs` 385). Not in 9g: the smart-cursor pickaxe and axe steps (the smart cursor's
+switch to Rust is paused by the user) and `Lighting.AddLight` (presentation; a no-op on the dedicated host; the client lights natively).
+Split per the big-steps rule: **9g1** (NewNPC, ReleaseNPC, PlaceLiquid, AddWater; this status) and **9g2** (golf, ~700, waits for the user).
+
+**Code.** `rust/crates/terraria_rs/src/npc_new/` (`NewNPC` with `GetAvailableNPCSlot`, `IsSpawnSlotInUse`, `GiveTownUniqueDataToNPCsThatNeedIt`,
+and `ReleaseNPC`; 3 tests) with `csharp/common/PortDiag/NpcNewBridge.cs` (36 host ops; the entity source stays on the host, saved and restored
+around nested spawns from `OnSpawn`; the private `needsUniqueInfoUpdate` and `activeTime` through cached reflection). `rust/crates/terraria_rs/src/liquid_place/`
+(`PlaceLiquid` with `GetLiquidMergeTypes` and `GetLiquidChangeType`, the `AddWater` body; 1 test) with `csharp/common/PortDiag/LiquidPlaceBridge.cs`
+(the liquid module's `RecordReferenceAddWater` is kept at its place in the body). Rewriter modes `npc-new-native` (NPC.cs) and
+`liquid-place-native` (WorldGen.cs `PlaceLiquid`, Liquid.cs `AddWaterCSharp`), both trees, applied, idempotent, through one shared helper
+`RewriteFirstStatements`. Log lines `[NPC-NEW]`, `[LIQUID-PLACE]`.
+
+**Harness** `tools/spawn-liquid-diff.sh` (`tools/spawn-liquid-diff/Harness.cs`, on the game's Mono like 9f part 2): the pristine bodies with the
+hooks against recording stubs (NPC slots busy, protected and replaceable; town NPCs with name and variation draws; the liquid list near its
+cap; null tiles): 100,000 cases, 0 mismatches. Sensitivity: the reverse slot search off by one, the 614 statue style rule and the liquid
+amount clamp each gave mismatches; restored, 0. (A first clamp break, `> 254`, was equivalent to vanilla and not caught, correctly.)
+
+**Smoke** (`scratch-repro/visual/n10b9-spawnliquid.script`; `tilesum` now hashes liquid amount and type too and prints the 9g1 counters).
+Slimes, zombies and two town NPCs spawned and killed (`npckill`), two caught bunnies released, a bottomless water bucket poured twice: 27
+native `NewNPC`, 2 `ReleaseNPC`, 36 `AddWater`, 0 failures, 0 exceptions; every `npckill` row, rand probe, tile and liquid hash and the
+player rows equal to the `NATIVE_SIM=0` run. `PlaceLiquid` was not reached (harness only).
+
+Next: 10b-9g2 (golf) waits for the user.
