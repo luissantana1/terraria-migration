@@ -5897,3 +5897,64 @@ Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `--lib play
 selected slot, the item animation, the body frame Y and the position equal; 0 failures, 0 exceptions, no unsupported ids. The
 selection follows vanilla: 1, 2, 0; the mid-swing switch to slot 3 is held (0 during the swing) and applied when the use ends (3).
 Scroll, quick-swap to the mouse item and the radial hotbar not staged (10b gate). **10b-8 closed.**
+
+## 10b-9a status (2026-12-21, Sonnet agent): `WorldGen.KillTile_MakeTileDust` native, hook ON
+
+**Done in three parts** (commits 6d01dd94 part 1, 2ebbb470 part 2, 85b8ac2a part 3). Pristine `WorldGen.cs` 67340-69940 (2,601 C# lines) ported
+statement for statement; Rust about 2,500 lines with 7 unit tests; no snapshot bump, typed frame, command kind, input bit or client-kept value.
+
+**Design.** The method is a long per-tile-type chain that sets `num` (the dust type; negative = none), then one `Dust.NewDust` call chosen by the
+tile type. The native side (`rust/crates/terraria_rs/src/tile_dust/`) does the whole chain and the choice of the call and returns a `DustSpawn`
+(variant, dust type, x/y offsets, the two velocity draws of the wiring dust); the C# side makes the call and the writes on `Main.dust[n]`
+(`csharp/common/PortDiag/TileDustSpawn.cs`, one case per vanilla statement block) and returns the same index, so the hit-feed windows still see
+real dust and `Dust.NewDust` still draws `Main.rand` where it did.
+* `mod.rs`: `DustEnv` (the random stream, `Main.tile[x, y]`, `WorldGen.SolidTile`, `Main.maxTilesX`), `Ctx` (i, j and the fields of `tileCache`
+  the method reads: type, frameX, frameY, liquid), the sets `tileStone`, `tileMoss`, `tileAlch` (from `Main.cs`), `finish` (the `flag2` switch and
+  the 14 `NewDust` variants, pristine 69828-69940, written by hand), `choose` (parts 1-3 then `finish`).
+* `part1.rs` (pristine 67340-68232), `part2.rs` (68233-69107), `part3.rs` (69108-69827 plus `TORCH_DUST`): the chain, translated mechanically from
+  the pristine text by a script (not kept) and then checked by the differential harness below. Two places needed a hand fix (a `switch` arm that
+  starts with an `if`, and a `default:` that is not the last arm).
+* `ffi.rs`: `trs_tile_dust_layout`, `trs_tile_dust_choose(i, j, type, frameX, frameY, liquid, host, out)`; one host callback with five operations.
+
+**Where `Main.rand` comes from.** `WorldGen.genRand` is `Main.rand` (pristine `WorldGen.cs` 4362), so all 37 `genRand` and 2 `Main.rand` sites are
+draws on the one shared stream. Native draws through the host callback (`TileDustBridge.Op` ops 1 and 2 call `Main.rand.Next(a)` and
+`Next(a, b)` on the live stream), the pattern of `world_time.rs` (`RAND_NEXT`), so vanilla's order and count hold. One draw stays in C# on purpose:
+the wiring dust 314's `fadeIn = scale + 1 + 0.01 * genRand.Next(0, 51)` is made by `TileDustSpawn.Run` right after `Dust.NewDust` returns, because in
+the hit-feed windows `NewDust` draws itself and vanilla's order is NewDust draws first, then this one. The two draws in that call's arguments
+(`Next(-2, 3)` twice) are made natively just before. Tiles are read through the same callback (op 3, `Main.tile[x, y]`, with `Main.tileSolid`; op 4
+`WorldGen.SolidTile`): `Main.tile` is the native grid when it is live, so the host's read is the native tile, and the harness needs no grid. Only
+types 5, 323, 518, 529 and 530 read other tiles.
+
+**Rewriter mode `tile-dust-native`** (idempotent, both trees; applied to `server/` and `host/`, builds 0 errors): the first statement of
+`WorldGen.KillTile_MakeTileDust` becomes `if (TileDustBridge.Live && TileDustBridge.TryNative(i, j, tileCache, out int r)) return r;`. `Live` is true
+with `RUST_LIVE=1` when the library loads and the layout check (24 bytes) agrees; it prints once `[TILE-DUST] KillTile_MakeTileDust picks its dust
+natively`. Otherwise (or after a native failure, which prints `[TILE-DUST] native choice failed`) the managed body runs. The switch is ON now
+(hook applied in part 3), as the user's rule for the hook (off until all three parts are ported).
+
+**Callers.** The native player units (presentation 221000, `u21_place_tiles.rs`) and the projectile presentation 1251 still call the managed method
+(`WorldGen.KillTile_MakeTileDust`), which is now native inside; the `WorldGen.KillTile` and `KillTile_PlaySounds` paths and the managed callers in
+`Projectile.cs`, `NPC.cs`, `Mount.cs` and `Player.cs` reach it the same way. Replacing those presentations by direct native calls is not trivial
+(they call the managed method to also spawn the dust), so it is not done.
+
+**Tests.** `cargo test --release -p terraria_rs --lib tile_dust` 7 passing (part 1, 2 and 3 tables with fixed random answers checking the dust type, the
+list of draws and the leftover answers; tree and palm trunk ground walks; every `NewDust` variant; no-dust results that still made draws), `--lib
+player` 807 passing. **Differential harness `tools/tile-dust-diff.sh`** (about 2 minutes): compiles the pristine method text with stubs for `Tile`,
+`Dust`, `Main`, `Vector2` and `Color`, plus the real `TileDustSpawn.cs` and `TileDustBridge.cs`, and runs vanilla and the native path (through the real
+`libterraria_rs.so`) on 35,130,880 cases (every tile type 0-799; frameX and frameY sweeps of 330 values each; liquid 0-255 with `SolidTile` true and
+false; tree, palm and 529/530/705/137 tile maps with 15 ground types, 4 positions including the world edge; 5 random streams: all-low, all-high, 3 pseudo
+random): the `NewDust` argument list, the writes on `Main.dust[n]`, the return value and the list of every draw `(min, max, value)` are equal in all of
+them, 0 mismatches. 1,038,060 further cases were skipped because vanilla itself throws (a null tile read in types 529, 530 and 705 on a hand-made
+map with holes); the native side reads a null tile as type 0 there (vanilla would crash).
+Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `tools/build-server.sh` and `tools/build-host.sh` `errors=0`; the rewriter mode applied twice
+(second apply: 0 edits).
+
+**What the 10b gate and the coordinator's smoke test should check.** Log: `[TILE-DUST] KillTile_MakeTileDust picks its dust natively` once in the host log,
+no `native choice failed`, no exceptions. Script (native default vs `NATIVE_SIM=0`, `pstate` rows and the tile grid after each break; the dust itself is
+not drawn by the dedicated host, so compare the `Main.rand` stream through its consequences): the player digs or breaks dirt, stone, grass (draws
+`Next(2)`), a wood block, a tree trunk and a palm trunk, copper, iron, gold ore, a torch, a pot or alchemy plant (herbs), an ebonstone or crimstone, a
+gemspark block (255-261), a chest, a platform and a workbench; and a projectile (bomb or the pickaxe-like) breaking tiles. Compare the tile edits, the
+drops and then the next random-driven results (item drop quantities and prefixes, the next NPC spawn) equal in both runs on every tick, which proves the
+stream moves the same way. Dust types are checked by the harness, not by captures. A tile type that picks its dust by a draw and then drops something
+random: type 2 or 477 (grass, `Next(2)`), 583-589 (gem stone blocks, `Next(10)`), 633 and 634, 37 (meteorite), 23/24/661, 25/31/26 (`Next(2)` and the
+frame test), 204 and 478, 231 (larva), the wiring dust tile 314.
+No open questions.
