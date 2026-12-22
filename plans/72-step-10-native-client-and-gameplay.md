@@ -6081,3 +6081,11 @@ on clay pot, and a placement that fails (grass on stone, a sapling in water). Br
 glass (21 mapping), a chest (21), ice, pots, a tile 147 (random pick), 231, 485, 13 (bottle: second sound), and with `fail` set (a hit that does not break) to see the two
 rules. Compare the writes, the sounds queue and the next random results.
 No open questions.
+
+**10b-9c smoke (coordinator, 2026-12-21, after 82a33821):** new `scratch-repro/visual/n10b9-place.script` (24 placements next to
+the player with a rand probe after each: dirt, stone, wood, sand, grass, weeds, flowers, torches styles 0 and 8, rope, platform,
+work bench, chair, table, bed, door, chest, pot, herb, jungle plant, bamboo, track, sand, snow; world items; then each broken with a
+rand probe for the sounds) plus reruns of `n10b9-drops` and `n10b9-killtile`. Native default: `[TILE-PLACE] PlaceTile and
+KillTile_PlaySounds run natively`, 0 failures, 0 exceptions; all three scenes equal native to `NATIVE_SIM=0` in every place, kill,
+rand probe, world item and `pstate` row (14 of 24 placements succeed, the same ones on both sides; 13 broken). The sound queue itself
+is not compared (the host plays no sound); multi-tile objects that need support or `TileObject` did not place (10b gate).
