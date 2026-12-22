@@ -64,6 +64,11 @@ pub trait BurstEnv {
     fn tile_dust_amount(&mut self, i: i32, j: i32) -> i32;
     /// `WorldGen.KillTile_MakeTileDust(i, j, Framing.GetTileSafely(i, j))`: the dust index.
     fn make_tile_dust(&mut self, i: i32, j: i32) -> i32;
+    /// `SoundEngine.PlaySound(SoundID.Item129, new Vector2(x, y))`.
+    fn sound_item129(&mut self, x: f32, y: f32);
+    /// The hole-in-cup chat line: `ChatHelper.DisplayMessage(NetworkText.FromKey("Game.BallBounceResultGolf_Single" or "_Plural",
+    /// Main.player[plr].name, NetworkText.FromKey(Lang.GetProjectileName(projid).Key)[, hits]), ChatColors.ServerMessage, 255)`.
+    fn cup_text(&mut self, plr: i32, hits: i32, projid: i32);
 }
 
 /// What the bursts read from the projectile and the world.
@@ -153,6 +158,121 @@ fn cs_int(f: f32) -> i32 {
         i32::MIN
     } else {
         f as i32
+    }
+}
+
+/// [`cs_int`] for the other modules.
+pub fn cs_int_pub(f: f32) -> i32 {
+    cs_int(f)
+}
+
+/// `Utils.ToRotationVector2(f)`.
+fn rotation_vector(f: f32) -> (f32, f32) {
+    ((f as f64).cos() as f32, (f as f64).sin() as f32)
+}
+
+/// `GolfHelper.ContactListener.EmitGolfballExplosion(Center)` (pristine GolfHelper.cs 166-226).
+pub fn golf_explosion(env: &mut impl BurstEnv, cx: f32, cy: f32) {
+    env.sound_item129(cx, cy);
+    let mut num = 0.0f32;
+    while num < 1.0 {
+        let r = rotation_vector(num * PI2);
+        let d = new_dust_perfect(env, cx, cy, 278, Some((r.0 * 2.0, r.1 * 0.5)), 0, DEFAULT, 1.0);
+        env.dust_set(d, field::FADE_IN, 1.2);
+        env.dust_no_gravity(d, true);
+        let vx = env.dust_get(d, field::VEL_X) * 0.7;
+        env.dust_set(d, field::VEL_X, vx);
+        let vy = env.dust_get(d, field::VEL_Y) - 1.5;
+        env.dust_set(d, field::VEL_Y, vy);
+        let py = env.dust_get(d, field::POS_Y) + 8.0;
+        env.dust_set(d, field::POS_Y, py);
+        let vx = env.dust_get(d, field::VEL_X) * 2.0;
+        env.dust_set(d, field::VEL_X, vx);
+        let h = next_float(env);
+        env.dust_color(d, hsl_to_rgb(h, 1.0, 0.5, 255));
+        num += 0.085;
+    }
+    let num2 = next_float(env);
+    let num3 = env.rand_range(5, 10) as f32;
+    let mut i = 0;
+    while (i as f32) < num3 {
+        let num4 = env.rand_range(5, 22);
+        let r = rotation_vector((i as f32 - num3 / 2.0) * PI2 / 256.0 - std::f32::consts::PI / 2.0);
+        let k = 0.25 + next_float(env) * 0.05;
+        let value = (r.0 * 5.0 * k, r.1 * 1.0 * k);
+        let mut color = hsl_to_rgb((num2 + i as f32 / num3) % 1.0, 0.7, 0.7, 255);
+        color = (color & 0x00ff_ffff) | (127 << 24);
+        let at = (cx + (i as f32 - num3 / 2.0) * 2.0, cy + 0.0 * 2.0);
+        for j in 0..num4 {
+            let d = new_dust_perfect(env, at.0, at.1, 278, Some(value), 0, DEFAULT, 1.0);
+            env.dust_set(d, field::FADE_IN, 0.7);
+            env.dust_set(d, field::SCALE, 0.7);
+            env.dust_no_gravity(d, true);
+            let py = env.dust_get(d, field::POS_Y) + -1.0;
+            env.dust_set(d, field::POS_Y, py);
+            scale_dust_vel(env, d, j as f32);
+            let s = env.dust_get(d, field::SCALE) + (0.2 - j as f32 * 0.03);
+            env.dust_set(d, field::SCALE, s);
+            let u = rotation_vector(0.0 + PI2 * next_float(env));
+            let f = next_float(env);
+            let add = (u.0 * 0.05 * f, u.1 * 0.05 * f);
+            let v = dust_vel(env, d);
+            set_dust_vel(env, d, (v.0 + add.0, v.1 + add.1));
+            env.dust_color(d, color);
+        }
+        i += 1;
+    }
+    let mut num5 = 0.0f32;
+    while num5 < 1.0 {
+        let r = rotation_vector(num5 * PI2);
+        let d = new_dust_perfect(env, cx, cy, 278, Some((r.0 * 1.0, r.1 * 0.5)), 0, DEFAULT, 1.0);
+        env.dust_set(d, field::FADE_IN, 1.2);
+        env.dust_no_gravity(d, true);
+        let vx = env.dust_get(d, field::VEL_X) * 0.7;
+        env.dust_set(d, field::VEL_X, vx);
+        let vy = env.dust_get(d, field::VEL_Y) - 0.5;
+        env.dust_set(d, field::VEL_Y, vy);
+        let py = env.dust_get(d, field::POS_Y) + 8.0;
+        env.dust_set(d, field::POS_Y, py);
+        let vx = env.dust_get(d, field::VEL_X) * 2.0;
+        env.dust_set(d, field::VEL_X, vx);
+        let h = next_float(env);
+        env.dust_color(d, hsl_to_rgb(h, 1.0, 0.3, 255));
+        num5 += 0.2;
+    }
+    let num6 = next_float_direction(env);
+    let mut num7 = 0.0f32;
+    while num7 < 1.0 {
+        let r = rotation_vector(num6 + num7 * PI2);
+        let d = new_dust_perfect(env, cx, cy, 278, Some((r.0 * 4.0, r.1 * 4.0)), 0, DEFAULT, 1.0);
+        env.dust_set(d, field::FADE_IN, 1.5);
+        scale_dust_vel(env, d, 0.5 + num7 * 0.8);
+        env.dust_no_gravity(d, true);
+        let vx = env.dust_get(d, field::VEL_X) * 0.35;
+        env.dust_set(d, field::VEL_X, vx);
+        let vy = env.dust_get(d, field::VEL_Y) * 2.0;
+        env.dust_set(d, field::VEL_Y, vy);
+        let vy = env.dust_get(d, field::VEL_Y) - 1.0;
+        env.dust_set(d, field::VEL_Y, vy);
+        let vy = env.dust_get(d, field::VEL_Y);
+        env.dust_set(d, field::VEL_Y, 0.0 - vy.abs());
+        let v = dust_vel(env, d);
+        let px = env.dust_get(d, field::POS_X) + v.0 * 3.0;
+        let py = env.dust_get(d, field::POS_Y) + v.1 * 3.0;
+        env.dust_set(d, field::POS_X, px);
+        env.dust_set(d, field::POS_Y, py);
+        let h = next_float(env);
+        let l = 0.6 + next_float(env) * 0.2;
+        env.dust_color(d, hsl_to_rgb(h, 1.0, l, 255));
+        num7 += 0.15;
+    }
+}
+
+/// `GolfHelper.ContactListener.PutBallInCup_TextAndEffects(hitLocation, plr, numberOfHits, projid)` (pristine GolfHelper.cs 117-135).
+pub fn put_ball_in_cup_text_and_effects(env: &mut impl BurstEnv, hx: i32, hy: i32, plr: i32, hits: i32, projid: i32) {
+    if hits != 0 {
+        golf_explosion(env, (hx as f32) * 16.0 + 8.0, (hy as f32) * 16.0 + 0.0);
+        env.cup_text(plr, hits, projid);
     }
 }
 

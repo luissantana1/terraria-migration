@@ -29,6 +29,8 @@ internal static unsafe class ProjBurstBridge
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_proj_ai_147_explosion(ProjBurstCtx* ctx, IntPtr host);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_proj_ground_explosion(ProjBurstCtx* ctx, float maxSpread, int fluff, int distFluff, int layerStart, int layerEnd, int layerJump, IntPtr host);
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_proj_rainbow_explosion(ProjBurstCtx* ctx, int maxDustToDraw, IntPtr host);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_golf_explosion(float cx, float cy, IntPtr host);
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_golf_cup_text_and_effects(int hx, int hy, int plr, int hits, int projid, IntPtr host);
 
 	private static int _ready = -1; // -1 not checked, 0 off, 1 on
 	private static HostOp _op; // kept alive for the native side
@@ -120,6 +122,25 @@ internal static unsafe class ProjBurstBridge
 		case 31: return (Main.tileSolid[a] ? 1 : 0) | (Main.tileSolidTop[a] ? 2 : 0) | (Main.tileFrameImportant[a] ? 4 : 0);
 		case 32: return WorldGen.KillTile_GetTileDustAmount(fail: true, Framing.GetTileSafely(a, b));
 		case 33: return WorldGen.KillTile_MakeTileDust(a, b, Framing.GetTileSafely(a, b));
+		case 40: Terraria.Audio.SoundEngine.PlaySound(Terraria.ID.SoundID.Item129, new Vector2(F(args[0]), F(args[1]))); return 0;
+		case 41:
+		{
+			// GolfHelper.ContactListener.PutBallInCup_TextAndEffects' chat line (pristine GolfHelper.cs 122-133).
+			int projid = args[0];
+			string key = "Game.BallBounceResultGolf_Single";
+			Terraria.Localization.NetworkText text;
+			if (b != 1)
+			{
+				key = "Game.BallBounceResultGolf_Plural";
+				text = Terraria.Localization.NetworkText.FromKey(key, Main.player[a].name, Terraria.Localization.NetworkText.FromKey(Lang.GetProjectileName(projid).Key), b);
+			}
+			else
+			{
+				text = Terraria.Localization.NetworkText.FromKey(key, Main.player[a].name, Terraria.Localization.NetworkText.FromKey(Lang.GetProjectileName(projid).Key));
+			}
+			Terraria.Chat.ChatHelper.DisplayMessage(text, Terraria.Chat.ChatColors.ServerMessage, byte.MaxValue);
+			return 0;
+		}
 		default: return 0;
 		}
 	}
@@ -154,6 +175,37 @@ internal static unsafe class ProjBurstBridge
 		if (status != 0) { Console.WriteLine("[PROJ-BURST] native call failed (status " + status + "); stays managed from now on"); _ready = 0; }
 		return true;
 	}
+
+	private delegate int PlainCall(IntPtr host);
+
+	// A call without a projectile (the golf cup effects).
+	private static bool RunPlain(PlainCall call)
+	{
+		Exception se = _pending;
+		_pending = null;
+		int status;
+		Exception pending;
+		try
+		{
+			status = call(_opPtr);
+			pending = _pending;
+		}
+		finally
+		{
+			_pending = se;
+		}
+		Calls++;
+		if (pending != null) throw new InvalidOperationException("native golf burst: a managed call threw", pending);
+		if (status == 1) { Console.WriteLine("[PROJ-BURST] native call refused; managed body runs"); return false; }
+		if (status != 0) { Console.WriteLine("[PROJ-BURST] native call failed (status " + status + "); stays managed from now on"); _ready = 0; }
+		return true;
+	}
+
+	internal static long GolfCalls;
+
+	public static bool GolfExplosion(Vector2 center) { GolfCalls++; return RunPlain(h => trs_golf_explosion(center.X, center.Y, h)); }
+
+	public static bool CupTextAndEffects(Point hit, int plr, int hits, int projid) { GolfCalls++; return RunPlain(h => trs_golf_cup_text_and_effects(hit.X, hit.Y, plr, hits, projid, h)); }
 
 	public static bool Ai147Explosion(Projectile p) => Run(p, c => trs_proj_ai_147_explosion(c, _opPtr));
 

@@ -37,6 +37,10 @@ pub mod op {
     pub const TILE_DUST_AMOUNT: i32 = 32;
     /// `WorldGen.KillTile_MakeTileDust(a, b, Framing.GetTileSafely(a, b))`.
     pub const MAKE_TILE_DUST: i32 = 33;
+    /// `SoundEngine.PlaySound(SoundID.Item129, new Vector2(args[0], args[1]))`.
+    pub const SOUND_ITEM129: i32 = 40;
+    /// The hole-in-cup chat line for player `a`, `b` hits, projectile type `args[0]`.
+    pub const CUP_TEXT: i32 = 41;
 }
 
 /// The host's operation, as the C ABI passes it.
@@ -116,6 +120,15 @@ impl BurstEnv for HostEnv {
     fn make_tile_dust(&mut self, i: i32, j: i32) -> i32 {
         self.call(op::MAKE_TILE_DUST, i, j)
     }
+    fn sound_item129(&mut self, x: f32, y: f32) {
+        self.args[0] = bits(x);
+        self.args[1] = bits(y);
+        self.call(op::SOUND_ITEM129, 0, 0);
+    }
+    fn cup_text(&mut self, plr: i32, hits: i32, projid: i32) {
+        self.args[0] = projid;
+        self.call(op::CUP_TEXT, plr, hits);
+    }
 }
 
 /// `size_of::<BurstCtx>()`, for the host's layout check.
@@ -151,4 +164,18 @@ pub extern "C" fn trs_proj_ground_explosion(ctx: *const BurstCtx, max_spread: f3
 #[no_mangle]
 pub extern "C" fn trs_proj_rainbow_explosion(ctx: *const BurstCtx, max_dust_to_draw: i32, host: Option<HostOp>) -> i32 {
     run(ctx, host, |c, e| rainbow_crystal_explosion(c, e, max_dust_to_draw))
+}
+
+/// `GolfHelper.ContactListener.EmitGolfballExplosion(new Vector2(cx, cy))`.
+#[no_mangle]
+pub extern "C" fn trs_golf_explosion(cx: f32, cy: f32, host: Option<HostOp>) -> i32 {
+    let ctx = BurstCtx::default();
+    run(&ctx, host, |_, e| golf_explosion(e, cx, cy))
+}
+
+/// `GolfHelper.ContactListener.PutBallInCup_TextAndEffects(new Point(hx, hy), plr, hits, projid)`.
+#[no_mangle]
+pub extern "C" fn trs_golf_cup_text_and_effects(hx: i32, hy: i32, plr: i32, hits: i32, projid: i32, host: Option<HostOp>) -> i32 {
+    let ctx = BurstCtx::default();
+    run(&ctx, host, |_, e| put_ball_in_cup_text_and_effects(e, hx, hy, plr, hits, projid))
 }

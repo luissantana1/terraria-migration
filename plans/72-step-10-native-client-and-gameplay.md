@@ -6285,3 +6285,27 @@ native `NewNPC`, 2 `ReleaseNPC`, 36 `AddWater`, 0 failures, 0 exceptions; every 
 player rows equal to the `NATIVE_SIM=0` run. `PlaceLiquid` was not reached (harness only).
 
 Next: 10b-9g2 (golf) waits for the user.
+
+## 10b-9g2 status (main session, 2026-12-22): 10b-9g DONE
+
+**Scope check.** Golf was already native: projectile ABI 27 (P27-006, `projectile/golf.rs`) ported `GolfHelper.StepGolfBall` with
+`BallCollision` and the swing's ball search, `ValidateShot`, `CalculateShotStrength` and `HitGolfBall` arithmetic; the managed commands 26 and
+46 are no longer issued (the ~700 estimate of the 9g split counted them). Left managed and ported here: `Player.TryPlacingAGolfBallNearANearbyTee`
+(60, command 45 and player entry 304) with `GetPreferredGolfBallToUse` (31), `GolfHelper.IsPlayerHoldingClub` (13, a player-unit gate fact),
+and `GolfHelper.ContactListener.PutBallInCup_TextAndEffects` (19) with `EmitGolfballExplosion` (61, visual, draws `Main.rand`). Stays
+managed: `Main.LocalGolfState` (the local player's score tracker, client state) and the bridge's own golf presentations 1151-1153.
+
+**Code.** `rust/crates/terraria_rs/src/golf_tee/` (tee placement, preferred ball, club check; `Utils.Clamp` tests the max first, as vanilla;
+1 test) with `csharp/common/PortDiag/GolfTeeBridge.cs`; `proj_burst` gains `golf_explosion` and `put_ball_in_cup_text_and_effects` (ops 40
+sound Item129, 41 the chat line) with `ProjBurstBridge.GolfExplosion`/`CupTextAndEffects`. Rewriter mode `golf-native` (Player.cs and
+GolfHelper.cs, both trees, applied, idempotent; through `RewriteFirstStatements`). Log line `[GOLF] ... run natively`.
+
+**Harness** `tools/golf-diff.sh` (`tools/golf-diff/Harness.cs`, the game's Mono with the real FNA.dll): 32,000 cases (1,450 placements or
+true club checks, ties between two tees included), 0 mismatches. Sensitivity: the clamp order, the nearest-tee tie (`<=`), the club range
+and one explosion step each gave mismatches (the tie needed equal-distance cases, added); restored, 0.
+
+**Smoke** (`scratch-repro/visual/n10b9-golf.script`; `tilesum` prints the golf counters). A tee beside the player, the iron club swung
+twice: 2 native tee placements (ball 721 on the tee, the club helper 722), 1,588 native club checks, 0 failures, 0 exceptions; rand probes,
+tile sums and player rows equal to the `NATIVE_SIM=0` run. The hole-in-cup effects need a cup: harness only.
+
+**10b-9g is closed** (9g1 b19e9b33, 9g2 this commit). Next: 10b-9h1-h2 (waits for the user).
