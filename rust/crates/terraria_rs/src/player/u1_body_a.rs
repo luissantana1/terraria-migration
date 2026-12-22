@@ -603,10 +603,11 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
             }
             31 => {
                 if state.record.ghost != 0 {
-                    return yield_at(state, 32, call(PLAYER_CALL_GHOST));
+                    // Plan 72 10b-8 nested driver, group 4: Ghost and UpdateDead run inside the Update pump (were CALLs 87, 86).
+                    return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_GHOST, [0; 8], 32, call(PLAYER_CALL_GHOST));
                 }
                 if state.record.dead != 0 {
-                    return yield_at(state, 33, call(PLAYER_CALL_UPDATE_DEAD));
+                    return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_UPDATE_DEAD, [0; 8], 33, call(PLAYER_CALL_UPDATE_DEAD));
                 }
                 return yield_at(state, 36, call(PLAYER_CALL_TRY_SPAWNING_FAELINGS));
             }
@@ -1047,7 +1048,7 @@ mod tests {
         let (seen, _, status) = drive(r, PlayerFacts::default(), remote_input());
         assert_eq!(status, 0);
         let tail: Vec<i32> = seen.iter().rev().take(4).map(|s| s.1).collect();
-        assert_eq!(tail, vec![0, PLAYER_CALL_UPDATE_PROJECTILE_CACHES, PLAYER_CALL_RESET_PROJECTILE_CACHES, PLAYER_CALL_UPDATE_DEAD]);
+        assert_eq!(tail, vec![0, PLAYER_CALL_UPDATE_PROJECTILE_CACHES, PLAYER_CALL_RESET_PROJECTILE_CACHES, PLAYER_CALL_DEAD_SUN_SCORCH_SOUND]); // UpdateDead runs as the nested entry 611: its last CALL stands where CALL 86 was
     }
 
     /// Step 1d part 7: UpdateTeleportVisuals' writes happen natively; the dust is the deferred payload.

@@ -406,14 +406,8 @@ fn quick_mana_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx
             quick_mana_life(state)
         }
         QM_POTION => quick_mana_life(state),
-        QM_LIFE => {
-            let row = state.extra[QM_ROW];
-            yield_at(state, QM_CONSUME, OutWriter::call(PLAYER_CALL_CAN_CONSUME_CONSUMABLE_ITEM).item(row).build()?)
-        }
-        QM_CONSUME => {
-            if h?.bool_value == 0 {
-                return quick_mana_end(state, ctx);
-            }
+        // `CanConsumeConsumableItem(item)` is `return true` (entry 981): inline, no CALL 538 (plan 72 10b-8 nested driver, group 4).
+        QM_LIFE | QM_CONSUME => {
             // `item.stack--; if (item.stack <= 0) item.TurnToAir();`
             let row = state.extra[QM_ROW];
             let mut rec = item_rec(ctx, row)?;
@@ -1897,7 +1891,7 @@ mod tests {
         let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), mana_flower_record(), PlayerFacts::default(), PlayerWorldInput::default(), &mut items);
         let (trace, state, c) = quick_trace(first, &mut items, &quick_answers());
         let nested = |e: i32| PLAYER_CALL_ENTRY_BASE + e;
-        assert_eq!(trace, vec![U13_S_QUERY, nested(PLAYER_ENTRY_TRY_START_USE), P_QUICK_MANA_SOUND, nested(PLAYER_ENTRY_APPLY_POTION_DELAY), nested(PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA), PLAYER_CALL_CAN_CONSUME_CONSUMABLE_ITEM]);
+        assert_eq!(trace, vec![U13_S_QUERY, nested(PLAYER_ENTRY_TRY_START_USE), P_QUICK_MANA_SOUND, nested(PLAYER_ENTRY_APPLY_POTION_DELAY), nested(PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA)]); // no CALL 538: CanConsumeConsumableItem is inline
         // The stack went 3 -> 2 (no TurnToAir) and the row is dirty; CheckMana then finished with the ManaV2 empty bar.
         assert_eq!({ state.item_dirty } & (1 << 4), 1 << 4);
         assert_eq!(({ c.kind }, { c.ints }[0], { state.record.stat_mana }, { state.record.slow_magic_use }), (PLAYER_CMD_DONE, 1, 0, 1));
@@ -2017,7 +2011,7 @@ mod tests {
         let first = run_item_entry(PLAYER_ENTRY_CHECK_MANA, OutWriter::done().int(50).bool(true).bool(false).build().unwrap(), mana_flower_record(), facts, PlayerWorldInput::default(), &mut items);
         let (trace, _, _) = quick_trace(first, &mut items, &quick_answers());
         let nested = |e: i32| PLAYER_CALL_ENTRY_BASE + e;
-        assert_eq!(trace, vec![U13_S_QUERY, nested(PLAYER_ENTRY_TRY_START_USE), PLAYER_CALL_MOUNT_TRY_EARLY_DISMOUNT, P_QUICK_MANA_SOUND, nested(PLAYER_ENTRY_APPLY_POTION_DELAY), nested(PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA), PLAYER_CALL_CAN_CONSUME_CONSUMABLE_ITEM]);
+        assert_eq!(trace, vec![U13_S_QUERY, nested(PLAYER_ENTRY_TRY_START_USE), PLAYER_CALL_MOUNT_TRY_EARLY_DISMOUNT, P_QUICK_MANA_SOUND, nested(PLAYER_ENTRY_APPLY_POTION_DELAY), nested(PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA)]); // no CALL 538: CanConsumeConsumableItem is inline
     }
 
 }

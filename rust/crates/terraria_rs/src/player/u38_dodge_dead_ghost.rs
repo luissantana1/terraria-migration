@@ -235,8 +235,9 @@ fn update_dead(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 return yield_at(state, 1, call(PLAYER_CALL_DEAD_CLEAR));
             }
             1 => {
+                // ResetVisibleAccessories is a record function (unit 59): inline, no CALL 104 (plan 72 10b-8 nested driver, group 4).
+                super::u59_visuals::reset_visible_accessories(&mut state.record);
                 state.phase = 2;
-                return yield_at(state, 2, call(PLAYER_CALL_RESET_VISIBLE_ACCESSORIES));
             }
             2 => {
                 dead_debuffs_and_buffs(state)?;
@@ -460,8 +461,9 @@ fn ghost(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerC
                 return yield_at(state, 1, call(PLAYER_CALL_RESET_EFFECTS));
             }
             1 => {
+                // ResetVisibleAccessories is a record function (unit 59): inline, no CALL 104 (plan 72 10b-8 nested driver, group 4).
+                super::u59_visuals::reset_visible_accessories(&mut state.record);
                 state.phase = 2;
-                return yield_at(state, 2, call(PLAYER_CALL_RESET_VISIBLE_ACCESSORIES));
             }
             2 => {
                 state.phase = 3;

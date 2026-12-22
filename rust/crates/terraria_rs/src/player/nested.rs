@@ -324,4 +324,18 @@ mod tests {
         assert_eq!(player_item_rows(PLAYER_ENTRY_UPDATE_BUFFS), PLAYER_ITEM_ROWS);
         assert_eq!(player_item_rows(PLAYER_ENTRY_UPDATE_EQUIPS), PLAYER_ITEM_ROWS);
     }
+
+    /// Group 4 (dead and ghost): both entries run inside the Update stream without their CALLs; the entries' own `ResetVisibleAccessories`
+    /// is the inline record function (no CALL 104) and `CanConsumeConsumableItem` is no CALL either.
+    #[test]
+    fn dead_and_ghost_run_inside_the_update_stream_without_calls_86_87_104() {
+        let rec = PlayerRecord { who_am_i: 0, grav_dir: 1.0, dead: 1, back: 5, shield: 2, width: 20, height: 42, grappling: [-1; 20], ..PlayerRecord::default() };
+        for (entry, old_call) in [(PLAYER_ENTRY_UPDATE_DEAD, PLAYER_CALL_UPDATE_DEAD), (PLAYER_ENTRY_GHOST, PLAYER_CALL_GHOST)] {
+            let (seen, st, _) = drive(entry, [0; 8], rec);
+            assert!(!seen.contains(&(PLAYER_CMD_CALL, old_call)), "entry {entry}: {seen:?}");
+            assert!(!seen.contains(&(PLAYER_CMD_CALL, PLAYER_CALL_RESET_VISIBLE_ACCESSORIES)), "entry {entry}: {seen:?}");
+            assert_eq!(({ st.phase }, nonce_of(&st), live_frames()), (4242, 0, 0), "entry {entry}");
+            assert_eq!(({ st.record.back }, { st.record.shield }), (-1, -1), "the visible accessories were reset inline");
+        }
+    }
 }

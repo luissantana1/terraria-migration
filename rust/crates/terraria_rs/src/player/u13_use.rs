@@ -1879,13 +1879,16 @@ fn item_check(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &Pl
                         flag7 = true;
                     }
                     state.scratch[3] = flag7 as i32;
-                    return yield_at(state, IC_CONSUME_DONE, OutWriter::call(PLAYER_CALL_CAN_CONSUME_CONSUMABLE_ITEM).item(row).build()?);
+                    // `CanConsumeConsumableItem(item)` is `return true` (entry 981): inline, no CALL 538 (plan 72 10b-8 nested driver, group 4).
+                    state.phase = IC_CONSUME_DONE;
+                    continue;
                 }
                 state.phase = IC_MOUSE;
             }
             IC_CONSUME_DONE => {
                 let mut flag7 = state.scratch[3] != 0;
-                if need(h)?.bool_value == 0 {
+                // The answer of CanConsumeConsumableItem is true; a host answer (the old CALL) is still honoured when present.
+                if h.is_some_and(|x| x.bool_value == 0) {
                     flag7 = false;
                 }
                 let item = row_item(ctx, row)?;
