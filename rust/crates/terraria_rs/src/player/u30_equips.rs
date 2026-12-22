@@ -109,7 +109,7 @@ fn rec_or_air(ctx: &PlayerContext, row: i32) -> (ItemRecord, u64) {
 }
 
 /// `IsItemSlotUnlockedAndUsable(int slot)` (pristine 12668).
-fn slot_unlocked(r: &PlayerRecord, input: &PlayerWorldInput, slot: i32) -> bool {
+pub(super) fn slot_unlocked(r: &PlayerRecord, input: &PlayerWorldInput, slot: i32) -> bool {
     match slot {
         8 | 18 => {
             if r.extra_accessory != 0 {

@@ -107,11 +107,11 @@ pub fn included_cape_front_and_back(body: i32) -> (i32, i32) {
     }
 }
 
-fn back_in_backpack_layer(b: i32) -> bool {
+pub(super) fn back_in_backpack_layer(b: i32) -> bool {
     matches!(b, 7 | 8 | 9 | 10 | 15 | 16 | 32 | 33)
 }
 
-fn back_in_tail_layer(b: i32) -> bool {
+pub(super) fn back_in_tail_layer(b: i32) -> bool {
     matches!(b, 18 | 19 | 21 | 25 | 26 | 27 | 28)
 }
 
