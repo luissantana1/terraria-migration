@@ -6162,3 +6162,37 @@ skeletons, mimics, jellyfish, bunnies, Eye of Cthulhu x2, King Slime, Skeletron,
 434 p16, 1132 p71 among them) and every rand probe equals the `NATIVE_SIM=0` run. ABI 40 is closed on the live path as well.
 Still server-only (not part of this check): `recipe-live`, `loot-live` and `shops-live` would apply to the host tree too; `item-live`'s
 anchor is not in the host tree.
+
+## 10b-9e status (main session, 2026-12-22)
+
+**Scope after the check.** `Player.Hurt` (398) and `StatusToPlayerPvP` (95) were already native (10b-9 size check). `NPC.GetMeleeCollisionData`
+is native too (`npc/update/u8_contact.rs` `melee_collision_data`); the managed copy is only called from C# fallback bodies (`DashMovementCSharp`,
+`Update_NPCCollisionCSharp`, `GetHurtByOtherNPCsCSharp`). Ported: `Projectile.StatusPlayer` (pristine 12124-12405, 282), `StatusPvP` (11762-12020,
+259), `ApplyBuffTo` (12407-12414), `SelfHurtPlayers` (15106-15146, 41) with `Main.DamageVar` (Main.cs 67622-67649) and `IsDamageDodgeable`
+(15148-15156): about 610 C#, 470 Rust lines plus tests.
+
+**Code.** `rust/crates/terraria_rs/src/proj_status/` (`mod.rs` the three bodies, the buff tables and the damage roll, 10 unit tests;
+`ffi.rs` `trs_proj_status_layout`, `trs_proj_status_player`, `trs_proj_status_pvp`, `trs_proj_self_hurt`, one host callback with 14 ops).
+`csharp/common/PortDiag/ProjStatusBridge.cs` (packs the context; the host ops are `Main.rand.Next`/`NextFloat` (the shared stream), the target's
+`frozen` and `AddBuff`, `CanHitWithMeleeWeapon`, `Colliding`, the `direction` write, `Hurt` with `PlayerDeathReason.ByProjectile`, `dead`,
+`StatusPlayer` (nested, through the hook again), `trapDebuffSource`, the achievement; the per-call state is saved and restored since the calls
+nest; a managed exception is rethrown after the native call). Rewriter mode `proj-status-native` (idempotent, both trees, applied; accepts
+`SelfHurtPlayers` as `internal` or `private`): the first statement of each method is `if (ProjStatusBridge.Live && ProjStatusBridge.<M>(...))
+return;`. Log line `[PROJ-STATUS] Projectile.StatusPlayer, StatusPvP and SelfHurtPlayers run natively`.
+
+**Differential harness** `tools/proj-status-diff.sh` (`tools/proj-status-diff/Harness.cs`): the pristine method text with the hook pasted
+in, recording stubs, the real bridge; every projectile type 0-1199, 120 rounds of random flags, player state and random streams, the three
+methods: 432,000 cases (102,941 with a buff or a hurt; 24,360 nested native `StatusPlayer` calls), 0 mismatches. Sensitivity: `rand_next(10)`
+to 11 for type 177 and a rounded sweater halving gave mismatches; reverted, 0 again.
+
+**Gates.** `cargo test -p terraria_rs --lib`: 2,172 passed. Server and host builds errors=0.
+
+**Smoke** (`scratch-repro/visual/n10b9-projstatus.script`, new capture event `projstatus`: the native call counters, life, buffs). A bomb and a
+dynamite thrown at the player's feet. Native: the bomb's `SelfHurtPlayers` ran natively (selfhurt 1, nested StatusPlayer 1), life 100 to 3 as in
+the `NATIVE_SIM=0` run; the dynamite does not reach the player (both runs); 0 failures, 0 exceptions; rand probes, life, position and ticks equal.
+`StatusPvP` and the enemy-projectile `StatusPlayer` (Damage_EVP) do not run on the dedicated linked host (`net_mode == 2`; PvP not staged): unit
+tests and the harness only.
+
+**Found, pre-existing (not 9e):** after the bomb blast the managed run picks up 6 wood-wall drops (item 93), the native run 1 and leaves a world
+item. A native run with only the 9e hook switched off (temporary switch, reverted) shows the same 1, so it predates 9e (the native grab or the
+blast's wall drops). Added to the 10b gate list.

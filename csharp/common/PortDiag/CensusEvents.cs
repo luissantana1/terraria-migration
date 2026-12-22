@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -107,6 +107,7 @@ internal static class CensusEvents
 				for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && !before[i]) { sb3.Append(" " + Main.item[i].type + "x" + Main.item[i].stack + "p" + Main.item[i].prefix); Main.item[i].TurnToAir(); }
 				for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && !nbefore[i]) { sb3.Append(" npc" + Main.npc[i].type); Main.npc[i].active = false; }
 				Console.WriteLine(sb3.ToString()); DropBridge.Report(); break; }
+			case "projstatus": Console.WriteLine("[CAP] projstatus native player " + ProjStatusBridge.CallsPlayer + " pvp " + ProjStatusBridge.CallsPvP + " selfhurt " + ProjStatusBridge.CallsSelfHurt + " life " + p.statLife + " buffs " + string.Join(",", System.Linq.Enumerable.Where(p.buffType, b => b > 0))); break; // capture-only: the 10b-9e native call counters
 			case "placeobj": { int x = int.Parse(a[1]), y = int.Parse(a[2]), t = int.Parse(a[3]), st = int.Parse(a[4]), dir = int.Parse(a[5]); bool ok = WorldGen.PlaceObject(x, y, t, false, st, 0, -1, dir); Tile tl = Main.tile[x, y]; Console.WriteLine("[CAP] placeobj " + x + "," + y + " type " + t + " style " + st + " dir " + dir + " ok " + ok + " now " + tl.type + " active " + tl.active() + " frame " + tl.frameX + "," + tl.frameY); break; } // capture-only: WorldGen.PlaceObject (TileObject.CanPlace and Place)
 			case "pstate":
 			{

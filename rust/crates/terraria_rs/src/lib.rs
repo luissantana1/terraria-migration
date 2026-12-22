@@ -33,6 +33,7 @@ pub mod liquid_scheduler;
 pub mod npc;
 pub mod player;
 pub mod projectile;
+pub mod proj_status;
 pub mod sim;
 pub mod snapshot;
 pub mod tile_dust;
