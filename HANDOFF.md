@@ -26,7 +26,8 @@ Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE
 17. 10b-9f part 1 DONE (plan 72 "10b-9f part 1 status", bc7dd52f): the blast on tiles and walls native; harness `tools/proj-explode-diff.sh` 320,000 cases equal; smoke: the native blast equals the managed blast in place. Pre-existing differences against `NATIVE_SIM=0` found (tile frames after a blast, world-item stacking): gate list. 
 18. 10b-9f part 2 DONE (plan 72 "10b-9f part 2 status"): `AI_147_Explosion`, `CreateGroundExplosion`, `DoRainbowCrystalStaffExplosion` native; `tools/proj-burst-diff.sh` runs on the game's own Mono with the real FNA.dll, 60,000 cases equal; smoke clean (Celebration Mk2, 60 native bursts). 10b-9f CLOSED. 
 19. 10b-9g1 DONE (plan 72 "10b-9g1 status"): NewNPC, ReleaseNPC, PlaceLiquid, AddWater native; `tools/spawn-liquid-diff.sh` 100,000 cases equal; smoke clean. 
-20. 10b-9g2 DONE (plan 72 "10b-9g2 status"): tee placement, club check, hole-in-cup effects native; `tools/golf-diff.sh` 32,000 cases equal; smoke clean. 10b-9g CLOSED. NEXT (waits for the user): 10b-9h1-h2.
+20. 10b-9g2 DONE (plan 72 "10b-9g2 status"): tee placement, club check, hole-in-cup effects native; `tools/golf-diff.sh` 32,000 cases equal; smoke clean. 10b-9g CLOSED. 
+21. 10b-9h1 DONE (plan 72 "10b-9h1 status"): `WorldGen.KillTile` native; `tools/tile-kill-diff.sh` 20,088 cases equal; smoke clean. Census rerun (plan 72 "10b-9h census"). NEXT (waits for the user): 10b-9h2 (the managed service callees the census lists).
 Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod performance) is in `PLATFORM_ARCHITECTURE.md` §13.
 
 ## Where the project stands
@@ -61,6 +62,7 @@ Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod
 | 10b-9f | DONE (smoke clean) | blast on tiles and walls native: `Kill_ExplodeTiles`, `ExplodeTiles`, `ShouldWallExplode`, `CanExplodeTile`, `ExplodeCrackedTiles` (`proj_explode/`, `ProjExplodeBridge.cs`, mode `proj-explode-native`, `[PROJ-EXPLODE]`); part 2: the visual bursts native (`proj_burst/`, `ProjBurstBridge.cs`, mode `proj-burst-native`, `[PROJ-BURST]`; harness on the game's Mono with the real FNA.dll); plan 72 "10b-9f part 1 status" and "part 2 status". |
 | 10b-9g1 | DONE (smoke clean) | `NPC.NewNPC`, `ReleaseNPC`, `WorldGen.PlaceLiquid`, the `Liquid.AddWater` body native (`npc_new/`, `liquid_place/`, `NpcNewBridge.cs`, `LiquidPlaceBridge.cs`, modes `npc-new-native`, `liquid-place-native`); 9g2 (golf, ~700) waits; plan 72 "10b-9g1 status". |
 | 10b-9g2 | DONE (smoke clean) | golf leftovers native (`golf_tee/`, `GolfTeeBridge.cs`, `proj_burst` golf burst, mode `golf-native`, `[GOLF]`); the ball physics was already native (ABI 27); plan 72 "10b-9g2 status". 10b-9g CLOSED. |
+| 10b-9h1 | DONE (smoke clean) | `WorldGen.KillTile` native (`tile_kill/`, `TileKillBridge.cs`, mode `tile-kill-native`, `[TILE-KILL]`); census rerun gives the 9h2 list; plan 72 "10b-9h1 status" and "10b-9h census". |
 | 9e-9h, 10, 11, 12, 13, 5, gate | not started | In that order (plan 72 "10b plan refresh", "Refreshed order and size"). |
 
 ### The world-phase framework (built in 10b-4, reused by later phases)

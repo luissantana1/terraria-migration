@@ -44,6 +44,7 @@ pub mod snapshot;
 pub mod tile_dust;
 pub mod tile_drops;
 pub mod tile_object;
+pub mod tile_kill;
 pub mod tile_place;
 pub mod tile_grid;
 pub mod unified_random;

@@ -6309,3 +6309,39 @@ twice: 2 native tee placements (ball 721 on the tee, the club helper 722), 1,588
 tile sums and player rows equal to the `NATIVE_SIM=0` run. The hole-in-cup effects need a cup: harness only.
 
 **10b-9g is closed** (9g1 b19e9b33, 9g2 this commit). Next: 10b-9h1-h2 (waits for the user).
+
+## 10b-9h1 status (main session, 2026-12-22): WorldGen.KillTile native
+
+**Scope.** 10b-9h was a bound ("the remaining service callees, each under 50 lines, ~1,900"). Measured: `WorldGen.KillTile` itself (406, managed,
+unassigned in the 10b-9 size check) is the large piece, so it is 9h1; the census below gives 9h2's list.
+
+**Code.** `rust/crates/terraria_rs/src/tile_kill/` (the whole body: the mannequin and hat-rack frames, the weapon rack, the tile-entity drop cases,
+the fail conversions, the For-the-Worthy sand and the cracked-brick chain reactions with their `genRand` draws and native recursion, the liquid
+left behind; the break sound is 9c's native `KillTile_PlaySounds`). Host operations: 9c's protocol (`TilePlaceBridge.Op2`) plus ops 200-225 in
+`csharp/common/PortDiag/TileKillBridge.cs` (the private `AttemptFossilShattering`, `ShakeTree`, `KillTile_DropBait`, `GetProjectileSource_TileBreak`
+and `stopDrops` through delegates made once by reflection; after a managed exception every later op is a no-op and it is rethrown). Rewriter
+mode `tile-kill-native` (both trees, applied; managed while a world is generated or loaded). Log line `[TILE-KILL] WorldGen.KillTile runs natively`.
+
+**Harness** `tools/tile-kill-diff.sh` (`tools/tile-kill-diff/Harness.cs`, built on 9c's harness so `TilePlaceBridge` compiles): random
+neighbourhoods with tile entities around 44 interesting types and every type 0-759, world flags, net modes, fail/effectOnly/noItem, border
+positions, the underworld boundary, five random streams: 20,088 cases (357 where vanilla throws, at the same point), 0 mismatches.
+Sensitivity: the cracked-brick odds, the mannequin frame test, a fail conversion and the hellstone boundary (`>` vs `>=`, which needed the
+boundary cases and a varied `SpotProtected` salt) each gave mismatches; restored, 0.
+
+**Smoke.** The 9a (`n10b9-killtile`), 9b (`n10b9-drops`) and 9f (`n10b9-explode`) scenes rerun natively and with `NATIVE_SIM=0`: the first two
+equal (0 failures, 0 exceptions); the explode scene (146 native `KillTile` calls) still shows the pre-existing tile-frame and item-stacking
+differences, and a native run with only this hook off (temporary switch, reverted) gives byte-identical rows, so native `KillTile` equals the
+managed one in place.
+
+## 10b-9h census (2026-12-22, current build) and the 9h2 list
+
+`TRS_CENSUS=1 PLAYER_CENSUS=1` scripted run on slot 3 (live switches as the 10b-1 rerun, `ORACLE_WAIT_CAP=1500`; the 180 s default cap cut
+the first attempt before the census printed), 9,118 ticks, log `reports/run-server-67715.log`, summary `reports/10b9h-census-summary.md`
+(gitignored; `tools/census-summary.py S=<log>`). Player CALL ids hit: 210 (was 241 at the 10b-1 rerun; the rest are the CALLs 10b-8 kept, e.g.
+`UpdateBuffs`, `UpdateEquips`, `RecalculateLuck`). NPC CALLs: 36 of 43 (10b-10's). Player services hit: 83 ids. Most are fact reads and glue
+(tile and set facts, query bits, list edits, the host tick, the touched-tiles list). The ones that run managed game logic, **the 9h2 candidates**:
+the visual leftovers of unit 58 (`UpdateVisibleAccessories` 258100, `SetMatch` 258101, `SetArmorEffectVisuals` 258102,
+`ApplyArmorSoundAndDustChanges` 258103, the mount frame block 258104, `ShouldDrawFootball` 258105), the chest events (`BigMimicSummonCheck`
+263002, `Projectile.GasTrapCheck` 263003), grapple and mount helpers (`RemoveAllGrapplingHooks` 210001, `mount.TryDismountWithResult`/`Dismount`/
+`PlayerNoSpaceTeleport` 260101-260103, `CanMount` 260105, `QuickMinecart`/`QuickMinecartSnap` 260106-260107), `WorldGen.IsRope` 202005 and
+203100; about 30 hit ids are named only by Rust constants and still need their handlers read.
