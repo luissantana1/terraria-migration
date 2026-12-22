@@ -722,44 +722,47 @@ mod tests {
     #[test]
     fn part1_table() {
         let cases: &[(i32, i32, i32, &[i32], i32, &[(i32, i32)])] = &[
-            (0, 0, 0, &[], 0, &[]),                          // dirt
-            (1, 0, 0, &[], 1, &[]),                          // stone
-            (3, 0, 0, &[], 0, &[]),                          // plant: part 3 sets it, part 1 leaves 0
-            (16, 0, 0, &[], 1, &[]),                         // anvil
-            (16, 36, 0, &[], 82, &[]),                       // anvil, second frame
-            (324, 0, 0, &[], 280, &[]),                      // starfish row 0
-            (324, 36, 18, &[], 283, &[]),                    // 281 + 36/18
-            (583, 0, 0, &[0], 87, &[(0, 10)]),               // gem stone block: rare dust
+            (0, 0, 0, &[], 0, &[]),            // dirt
+            (1, 0, 0, &[], 1, &[]),            // stone
+            (3, 0, 0, &[], 0, &[]),            // plant: part 3 sets it, part 1 leaves 0
+            (16, 0, 0, &[], 1, &[]),           // anvil
+            (16, 36, 0, &[], 82, &[]),         // anvil, second frame
+            (324, 0, 0, &[], 280, &[]),        // starfish row 0
+            (324, 36, 18, &[], 283, &[]),      // 281 + 36/18
+            (583, 0, 0, &[0], 87, &[(0, 10)]), // gem stone block: rare dust
             (583, 0, 0, &[7], 1, &[(0, 10)]),
             (633, 0, 0, &[0], 36, &[(0, 6)]),
             (633, 0, 0, &[1], 237, &[(0, 6)]),
-            (634, 0, 0, &[0, 0], 6, &[(0, 10), (0, 12)]),    // two draws, the second may override
+            (634, 0, 0, &[0, 0], 6, &[(0, 10), (0, 12)]), // two draws, the second may override
             (634, 0, 0, &[0, 5], 31, &[(0, 10), (0, 12)]),
             (634, 0, 0, &[4, 5], 36, &[(0, 10), (0, 12)]),
             (184, 22 * 5, 0, &[], 258, &[]),
-            (184, 22 * 2, 0, &[], 95, &[]),                  // 93 + 2
+            (184, 22 * 2, 0, &[], 95, &[]), // 93 + 2
             (184, 22 * 10, 0, &[], 267, &[]),
-            (381, 0, 0, &[], 258, &[]),                      // moss
+            (381, 0, 0, &[], 258, &[]), // moss
             (183, 0, 0, &[], 93 + 183 - 179, &[]),
             (627, 0, 0, &[], 267, &[]),
-            (240, 54 * 16, 0, &[], 26, &[]),                 // painting 16
+            (240, 54 * 16, 0, &[], 26, &[]), // painting 16
             (240, 54 * 46, 0, &[], -1, &[]),
-            (19, 0, 18 * 30, &[2], 70, &[(0, 3)]),           // platform 30: 68 + Next(3)
+            (19, 0, 18 * 30, &[2], 70, &[(0, 3)]), // platform 30: 68 + Next(3)
             (19, 0, 18 * 7, &[], 277, &[]),
-            (79, 0, 36 * 2, &[], 78, &[]),                   // bed
-            (18, 36 * 14, 0, &[], 109, &[]),                 // workbench
-            (255, 0, 0, &[], 86, &[]),                       // gemspark
+            (79, 0, 36 * 2, &[], 78, &[]),   // bed
+            (18, 36 * 14, 0, &[], 109, &[]), // workbench
+            (255, 0, 0, &[], 86, &[]),       // gemspark
             (261, 0, 0, &[], 138, &[]),
-            (178, 18 * 6, 0, &[], 138, &[]),                 // gem: 86 + 6 then 138
+            (178, 18 * 6, 0, &[], 138, &[]), // gem: 86 + 6 then 138
             (440, 54 * 1, 54, &[], 88, &[]),
-            (440, 54 * 1, 0, &[], -1, &[]),                  // frameY < 54
+            (440, 54 * 1, 0, &[], -1, &[]), // frameY < 54
         ];
         for &(ty, fx, fy, answers, want, draws) in cases {
             let mut env = Fake::new(answers);
             let got = run(&ctx(ty, fx, fy), &mut env);
             assert_eq!(got, want, "type {ty} fx {fx} fy {fy}");
             assert_eq!(env.draws, draws, "draws of type {ty}");
-            assert!(env.answers.is_empty(), "type {ty}: queued answers left over");
+            assert!(
+                env.answers.is_empty(),
+                "type {ty}: queued answers left over"
+            );
         }
     }
 
@@ -770,10 +773,24 @@ mod tests {
         assert_eq!(run(&ctx(216, 0, 0), &mut env), -1);
         // Type 529 asks the tile below: sand-like 116 gives 47, an unknown type uses the beach test.
         let mut env = Fake::new(&[]);
-        env.tiles.insert((100, 201), DustTile { active: true, ty: 116, solid: true });
+        env.tiles.insert(
+            (100, 201),
+            DustTile {
+                active: true,
+                ty: 116,
+                solid: true,
+            },
+        );
         assert_eq!(run(&ctx(529, 0, 0), &mut env), 47);
         let mut env = Fake::new(&[]);
-        env.tiles.insert((100, 201), DustTile { active: true, ty: 2, solid: true });
+        env.tiles.insert(
+            (100, 201),
+            DustTile {
+                active: true,
+                ty: 2,
+                solid: true,
+            },
+        );
         assert_eq!(run(&ctx(529, 0, 0), &mut env), 290); // i = 100 is inside the beach strip (100 < 380)
     }
 }

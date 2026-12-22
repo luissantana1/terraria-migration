@@ -1,44 +1,74 @@
 //! Part 2 of `KillTile_MakeTileDust` (pristine `WorldGen.cs` 68233-69107): the middle third of the per-tile-type chain, from
 //! the `switch` on the gem and banner types (426..) through the chest chain (`tileCache.type == 21`). Generated from the
 //! pristine statements by a mechanical translation (see `part1`).
-#![allow(unused_variables, unused_assignments, unused_mut, unused_parens, clippy::all)]
+#![allow(
+    unused_variables,
+    unused_assignments,
+    unused_mut,
+    unused_parens,
+    clippy::all
+)]
 use super::*;
 
 /// Takes the `num` part 1 left and returns the `num` after this part's statements.
 pub fn run(c: &Ctx, env: &mut dyn DustEnv, mut num: i32) -> i32 {
     let (i, j, ty, fx, fy) = (c.i, c.j, c.ty, c.fx, c.fy);
     match ty {
-    426 | 427 | 727 => {
+        426 | 427 | 727 => {
             num = 90;
         }
-    430 | 435 | 728 => {
+        430 | 435 | 728 => {
             num = 89;
         }
-    431 | 436 | 729 => {
+        431 | 436 | 729 => {
             num = 88;
         }
-    432 | 437 | 730 => {
+        432 | 437 | 730 => {
             num = 87;
         }
-    433 | 438 | 731 => {
+        433 | 438 | 731 => {
             num = 86;
         }
-    434 | 439 | 732 => {
+        434 | 439 | 732 => {
             num = 91;
         }
-    496 => {
+        496 => {
             num = 109;
         }
-    549 => {
+        549 => {
             num = 3;
         }
-    552 => {
+        552 => {
             num = 32;
         }
-    _ => {}
+        _ => {}
     }
     if ty == 186 {
-        num = ((if fx <= 360 { 26 } else { ((if fx <= 846 { 1 } else { ((if fx <= 954 { 9 } else { ((if fx <= 1062 { 11 } else { ((if fx <= 1170 { 10 } else { ((if fx > 1332 { ((if fx > 1386 { 80 } else { 10 })) } else { 0 })) })) })) })) })) }));
+        num = (if fx <= 360 {
+            26
+        } else {
+            (if fx <= 846 {
+                1
+            } else {
+                (if fx <= 954 {
+                    9
+                } else {
+                    (if fx <= 1062 {
+                        11
+                    } else {
+                        (if fx <= 1170 {
+                            10
+                        } else {
+                            (if fx > 1332 {
+                                (if fx > 1386 { 80 } else { 10 })
+                            } else {
+                                0
+                            })
+                        })
+                    })
+                })
+            })
+        });
     }
     if ty == 187 {
         if fx <= 144 {
@@ -352,7 +382,7 @@ pub fn run(c: &Ctx, env: &mut dyn DustEnv, mut num: i32) -> i32 {
             num = 0;
         } else {
             match num14 {
-            73 | 74 | 76 | 78 | 79 | 80 | 81 => {
+                73 | 74 | 76 | 78 | 79 | 80 | 81 => {
                     num = 32;
                 }
                 _ => {
@@ -407,7 +437,9 @@ pub fn run(c: &Ctx, env: &mut dyn DustEnv, mut num: i32) -> i32 {
             if fx == 66 && fy >= 198 {
                 num15 -= 1;
             }
-            while matches!(env.tile(num15, k), Some(t) if !t.active || !t.solid) { k += 1; }
+            while matches!(env.tile(num15, k), Some(t) if !t.active || !t.solid) {
+                k += 1;
+            }
             if let Some(t) = env.tile(num15, k) {
                 if t.active && t.ty == 23 {
                     num = 77;
@@ -441,7 +473,9 @@ pub fn run(c: &Ctx, env: &mut dyn DustEnv, mut num: i32) -> i32 {
         if i > 5 && i < env.max_tiles_x() - 5 {
             let mut l: i32 = 0;
             l = j;
-            while matches!(env.tile(i, l), Some(t) if !t.active || !t.solid) { l += 1; }
+            while matches!(env.tile(i, l), Some(t) if !t.active || !t.solid) {
+                l += 1;
+            }
             if let Some(t) = env.tile(i, l) {
                 if t.active && t.ty == 234 {
                     num = 121;
@@ -457,13 +491,13 @@ pub fn run(c: &Ctx, env: &mut dyn DustEnv, mut num: i32) -> i32 {
     }
     if ty == 137 {
         match fy / 18 {
-        1 | 2 | 3 | 4 => {
+            1 | 2 | 3 | 4 => {
                 num = 148;
             }
-        5 => {
+            5 => {
                 num = 1;
             }
-        _ => {
+            _ => {
                 num = 1;
             }
         }
@@ -545,7 +579,23 @@ pub fn run(c: &Ctx, env: &mut dyn DustEnv, mut num: i32) -> i32 {
         } else if fx >= 288 {
             num = 78;
         } else {
-            num = ((if fx >= 252 { 77 } else { ((if fx >= 216 { 1 } else { ((if fx >= 180 { 7 } else { ((if fx >= 108 { 37 } else { ((if fx < 36 { 7 } else { 10 })) })) })) })) }));
+            num = (if fx >= 252 {
+                77
+            } else {
+                (if fx >= 216 {
+                    1
+                } else {
+                    (if fx >= 180 {
+                        7
+                    } else {
+                        (if fx >= 108 {
+                            37
+                        } else {
+                            (if fx < 36 { 7 } else { 10 })
+                        })
+                    })
+                })
+            });
         }
     }
     num
@@ -560,11 +610,11 @@ mod tests {
     #[test]
     fn part2_table() {
         let cases: &[(i32, i32, i32, &[i32], i32, &[(i32, i32)])] = &[
-            (426, 0, 0, &[], 90, &[]),                      // gem lock
+            (426, 0, 0, &[], 90, &[]), // gem lock
             (439, 0, 0, &[], 91, &[]),
             (438, 0, 0, &[], 86, &[]),
             (496, 0, 0, &[], 109, &[]),
-            (186, 100, 0, &[], 26, &[]),                    // frameX <= 360
+            (186, 100, 0, &[], 26, &[]), // frameX <= 360
             (186, 400, 0, &[], 1, &[]),
             (186, 1350, 0, &[], 10, &[]),
             (186, 900, 0, &[], 9, &[]),
@@ -573,7 +623,7 @@ mod tests {
             (187, 200, 0, &[], 38, &[]),
             (187, 2000, 0, &[], 240, &[]),
             (647, 54 * 3, 0, &[], 26, &[]),
-            (648, 54 * 4, 36, &[], 30, &[]),                // 4 + 35 = 39 -> 240? (see below)
+            (648, 54 * 4, 36, &[], 30, &[]), // 4 + 35 = 39 -> 240? (see below)
             (105, 100, 0, &[], 1, &[]),
             (105, 1600, 0, &[], 148, &[]),
             (239, 18 * 22, 0, &[], 265, &[]),
@@ -600,7 +650,7 @@ mod tests {
             (254, 108, 0, &[0], 189, &[(0, 2)]),
             (254, 144, 0, &[0], 3, &[(0, 4)]),
             (254, 144, 0, &[2], 189, &[(0, 4)]),
-            (21, 0, 0, &[], 7, &[]),                         // wooden chest
+            (21, 0, 0, &[], 7, &[]), // wooden chest
             (21, 36, 0, &[], 10, &[]),
             (21, 2000, 0, &[], -1, &[]),
         ];
@@ -611,19 +661,44 @@ mod tests {
             let want = if ty == 648 { 240 } else { want };
             assert_eq!(got, want, "type {ty} fx {fx} fy {fy}");
             assert_eq!(env.draws, draws, "draws of type {ty}");
-            assert!(env.answers.is_empty(), "type {ty}: queued answers left over");
+            assert!(
+                env.answers.is_empty(),
+                "type {ty}: queued answers left over"
+            );
         }
     }
 
     #[test]
     fn trunk_dust_follows_the_ground_below() {
         // A tree trunk (type 5) at frame 0 looks down for the first solid active tile and picks the dust by its type.
-        for (ground, want) in [(23, 77), (60, 78), (70, 26), (109, 79), (199, 121), (147, 122), (2, 7)] {
+        for (ground, want) in [
+            (23, 77),
+            (60, 78),
+            (70, 26),
+            (109, 79),
+            (199, 121),
+            (147, 122),
+            (2, 7),
+        ] {
             let mut env = Fake::new(&[]);
-            env.tiles.insert((100, 203), DustTile { active: true, ty: ground, solid: true });
+            env.tiles.insert(
+                (100, 203),
+                DustTile {
+                    active: true,
+                    ty: ground,
+                    solid: true,
+                },
+            );
             // two empty cells above the ground
             env.tiles.insert((100, 200), DustTile::default());
-            env.tiles.insert((100, 201), DustTile { active: true, ty: 5, solid: false });
+            env.tiles.insert(
+                (100, 201),
+                DustTile {
+                    active: true,
+                    ty: 5,
+                    solid: false,
+                },
+            );
             env.tiles.insert((100, 202), DustTile::default());
             assert_eq!(run(&ctx(5, 0, 0), &mut env, 0), want, "ground {ground}");
         }
@@ -632,7 +707,14 @@ mod tests {
         assert_eq!(run(&ctx(5, 0, 0), &mut env, 0), 7);
         // frameX 66 with frameY <= 45 looks one column to the right.
         let mut env = Fake::new(&[]);
-        env.tiles.insert((101, 200), DustTile { active: true, ty: 60, solid: true });
+        env.tiles.insert(
+            (101, 200),
+            DustTile {
+                active: true,
+                ty: 60,
+                solid: true,
+            },
+        );
         assert_eq!(run(&ctx(5, 66, 0), &mut env, 0), 78);
         // Too close to the world edge: the column test is skipped.
         let mut env = Fake::new(&[]);
@@ -643,7 +725,14 @@ mod tests {
         let mut env = Fake::new(&[]);
         env.tiles.insert((100, 200), DustTile::default());
         env.tiles.insert((100, 201), DustTile::default());
-        env.tiles.insert((100, 202), DustTile { active: true, ty: 234, solid: true });
+        env.tiles.insert(
+            (100, 202),
+            DustTile {
+                active: true,
+                ty: 234,
+                solid: true,
+            },
+        );
         assert_eq!(run(&ctx(323, 0, 0), &mut env, 0), 121);
     }
 }
