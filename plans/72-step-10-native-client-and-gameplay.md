@@ -6089,3 +6089,50 @@ rand probe for the sounds) plus reruns of `n10b9-drops` and `n10b9-killtile`. Na
 KillTile_PlaySounds run natively`, 0 failures, 0 exceptions; all three scenes equal native to `NATIVE_SIM=0` in every place, kill,
 rand probe, world item and `pstate` row (14 of 24 placements succeed, the same ones on both sides; 13 broken). The sound queue itself
 is not compared (the host plays no sound); multi-tile objects that need support or `TileObject` did not place (10b gate).
+
+## 10b-9d status (2026-12-22, Sonnet agent): `TileObject.CanPlace`, `TileObject.Place`, `WorldGen.IsTileReplaceable` native, hook ON
+
+**Done** (two commits: the Rust module; the bridge, rewriter mode and harness). Pristine `TileObject.cs` 29-172 (`Place`), 174-858 (`CanPlace`) and `WorldGen.cs` 62945-62993
+(`IsTileReplaceable`), about 880 C# lines, one part (under the 1,200 limit); `TileObjectData.GetTileData` stays managed (it is the table lookup). Rust 1,000 lines
+(`rust/crates/terraria_rs/src/tile_object/`: `can_place.rs`, `place.rs`, `replaceable.rs`, `mod.rs`, `ffi.rs`), 5 unit tests. Hand-ported statement for statement (the code is
+structure-specific: floats, rectangles, the preview structures), checked by the harness; no generator. No snapshot bump, typed frame, command kind, input bit or client-kept value.
+
+**The `TileObjectData` table: read through the host, not copied.** It is a large managed static table with mod-added rows, so a native copy would drift. One operation (`DATA`) takes a
+snapshot of the 34 fields these methods read for `GetTileData(type, style, alternate)` (size, origin, alternates, direction, the four anchors, wall anchor, flatten, style wrapping,
+coordinates, heights, random style range and specific styles, whether the two placement hooks exist), and the data class's methods are one operation each: `LiquidPlace`,
+`isValidTileAnchor`, `isValidWallAnchor`, `isValidAlternateAnchor`, `CalculatePlacementStyle`, `HookPlaceOverride` and `HookCheckIfCanPlace` (the hook delegates run managed, in order).
+It stays in step with pristine and with mods by construction. Each `CanPlace` costs one `DATA` per alternate plus the tile reads (about 30-100 host calls).
+
+**Native vs helper.** Native: every statement of the three methods: the alternate loop with its direction skip, the rectangle bookkeeping, the per-cell validity, the four anchor
+scans (all `AnchorType` rules including tables, platforms, planter boxes, tree trunks, flat heights), the valid and anchor fractions and the best-alternate choice, the random-style
+cache logic with its `Main.rand.Next` draws and `forcedRandom`, the `Place` frame arithmetic with style wrapping, the cut and breakable tile kills, anchor flattening, and the replaceable
+rules. Managed through host operations: the tile reads and writes (below), `Framing.GetTileSafely` creation, `KillTile`, `SlopeTile`, `NetMessage.SendData(17)`,
+`PlatformProperTopFrame`, the hooks, and the preview data (`TileObject.objectPreview`, `placementCache`, `randomCache`: client UI state mutated by operations in vanilla's order).
+
+**Tile write path.** The same as 9c: `TILE_SET_SAFE` sets the field on the managed `Tile` returned by `Framing.GetTileSafely` semantics (a null tile is created, a tile outside the world is a
+temporary one so the write is lost, as in vanilla); under `RUST_LIVE` the bound `Tile` writes the native record. New fields in the shared 9c operations: `blockType` (13) and `topSlope` (14),
+and content sets `tileNoAttach`, `tileTable`, `IsATreeTrunk`, `PreventsTileReplaceIfOnTopOfIt`.
+
+**Random stream.** Op 1 (`Main.rand.Next`), as before; the only draws are the random style and specific style choices.
+
+**One vanilla edge handled.** When every alternate is skipped by its direction and `onlyCheck` is false, vanilla dereferences a null `tileObjectData` (a `NullReferenceException`). The native
+body reports status 3 and the bridge runs the managed body for that call (which throws as vanilla does) without turning the native path off.
+
+**Rewriter mode `tile-object-native`** (idempotent, both trees, applied; server and host builds `errors=0`): the first statement of `TileObject.Place`, `TileObject.CanPlace` and `WorldGen.IsTileReplaceable`
+becomes `if (TileObjectBridge.Live && TileObjectBridge.TryX(...)) return ...;`. `Live` needs `RUST_LIVE=1`, the library and the 24-byte `TileObject` layout; log line `[TILE-OBJECT] TileObject.CanPlace,
+TileObject.Place and IsTileReplaceable run natively` once; a native failure prints `[TILE-OBJECT] native ... failed (status N); tile objects stay managed from now on`. Hook ON now.
+
+**Callers.** Player services 221104/221105 (`u21_place_tiles.rs`), 9c's `PlaceObject` and the multi-tile `Place*` helpers, the UI preview and every managed caller still call the managed methods, native inside.
+
+**Tests and gate.** `cargo test --release -p terraria_rs --lib tile_` 133 passing (tile_object 5), `--lib player` 807; `cargo build --release -p terraria_rs -p trs_client` 0 errors. **Differential harness
+`tools/tile-object-diff.sh`** (about 2 minutes): the pristine method texts, the real `TileObjectPreviewData`, `AnchorData`, `PlacementHook`, `Point16` and enums, a procedural `TileObjectData` stub (sizes, origins,
+alternates with directions, every anchor flag, wall anchors, random and specific random styles, hooks that log, style wrapping), the real bridges and library: 255,699 cases (every tile type 0-753 x 4 styles x 2
+directions x onlyCheck x forcedRandom x 6 neighbour maps x 5 random streams, each run twice in a row to exercise the random cache; world borders; `Place` over every type with alternates, randoms, net modes and
+borders; `IsTileReplaceable` over 400 maps): result, `TileObject` out data, the three preview structures, hook, kill, slope and net calls in order, tile writes and every draw equal, 0 mismatches (about 37,000 cases
+skipped where vanilla itself throws: the null `tileObjectData` and preview index cases). Sensitivity check: changing `num35 > num4` to `>=` in `can_place.rs` gave 62 mismatches; reverted. The 9c harness still passes (328,000 cases).
+
+**What the smoke test should place** (native vs `NATIVE_SIM=0`; compare the tile grid, frames and the rand probe after each placement): chairs and benches (alternates by direction, facing left and right), tables and
+workbenches (table anchors, platforms), beds, doors (10) and open/close frames, chests (21) and dressers, banners and hanging lamps from ceilings (top anchors), torches on walls and on floors (wall anchors),
+paintings on walls (anchor wall), a pot (28) and a statue with a random style (random style range, repeated placements at the same spot to use the random cache), candles and lanterns, platforms, trees
+saplings next to trunks (tree anchors), and failing placements: no anchor, an occupied cell, a cell with liquid, near the world edge, and a placement over a cuttable plant (it is killed first). Compare the
+`onlyCheck` previews by placing with the smart cursor hovering. No open questions.
