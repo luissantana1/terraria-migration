@@ -6027,7 +6027,7 @@ drops are not exercised; nor are herbs at bloom, gem trees, trees with acorns or
 ## 10b-9c status (2026-12-21, Sonnet agent): `WorldGen.PlaceTile` and `KillTile_PlaySounds` native, hook ON
 
 **Done** (commits 18c75959 Rust and generator, 4f868411 bridge, rewriter mode and harness). Pristine `WorldGen.cs` 59953-60906 (`PlaceTile`, 954 C# lines) and 67079-67227
-(`KillTile_PlaySounds`, 149 lines) ported statement for statement; Rust 2,008 lines (`rust/crates/terraria_rs/src/tile_place/`: `place.rs`, `sounds.rs` generated,
+(`KillTile_PlaySounds`, 149 lines) ported statement for statement; Rust 1,168 lines (`rust/crates/terraria_rs/src/tile_place/`: `place.rs`, `sounds.rs` generated,
 `mod.rs` ops and tests, `h.rs` helper ids, `ffi.rs`), 5 unit tests. No snapshot bump, typed frame, command kind, input bit or client-kept value. One part
 (954 lines is under the 1,200 limit).
 
