@@ -167,7 +167,7 @@ are the survey's grouping and can reorder after the census.
 | 10b-7 Pressure plates, RevengeManager, `tileSolid` toggles, counter/debug | remaining phase bodies | 10b-3 | S |
 | 10b-8 Player CALLs | movement, buffs, equips, `ItemCheck` parts, biomes (653/654), `StartRoomCheck`/`StartImpendingDoom`/`spawnEye`, QuickBuff/QuickMount (Q8), `SelectedItemState` production port and the hotbar/radial compare (item 1), request-bit consumers (item 11); torch CALLs 695-703 kept here (answer (a), sized statically in 5b row `10b-8t`); CALL 694 (torch god event, measured 1,322 owner calls) in the owner batch | 10b-3 | L (split by unit family) |
 | 10b-9 Player and projectile side-effect services | the services that write world/NPC/projectile state | 10b-3 | L |
-| 10b-10 NPC CALLs | 42 CALLs, `NewNPC` kit, spawn 64-69, `NPCLoot` drop DB part 2 (ABI 40 open: prefix roll 1,478 mismatches), chat, achievements, RevengeManager | 10b-3 | L (split) |
+| 10b-10 NPC CALLs | 42 CALLs, `NewNPC` kit, spawn 64-69, `NPCLoot` drop DB part 2 (ABI 40 closed 2026-12-02, plan 59; live path re-checked 2026-12-22, "ABI 40 live check"), chat, achievements, RevengeManager | 10b-3 | L (split) |
 | 10b-11 Item services, quick craft, reforge click | 6 item services, kind 11 bit 27 native (item 5), reforge click | 10b-3 | M |
 | 10b-12 Chest handle layer and house-banner state | chest writers (Wiring, NPC, Projectile, DD2Event), track services, `TownRoomManager`/NPC home state for the banners (Q11) | 10b-10, 10b-11 | M |
 | 10b gate | plan 63 `Host` table empty except 13 and 15; the plan 64 gameplay test passes (user runs play tests) | all | - |
@@ -266,7 +266,7 @@ step 13), `NPC.AI` 21,728 (ported). `Projectile.Kill` 7,242 is held as 10b-9k: R
 | 10b-10b1-b4 | `NPC.SpawnAnNPC` 1284-5251, four parts of ~1,000; with `SetSpawnFlagsForChosenTile`, `PostCheckChosenSpawnTile` | 4,227 | measured | 11,800 |
 | 10b-10c1 | `BuffApplyVFX` 92444-92847, `DoDeathEvents` 80164-80481 | 731 | measured | 2,000 |
 | 10b-10c2 | water collision, buff set flags, DOTs, lava, soul drain, blood moon, buff reset/clear | ~700 | measured | 2,000 |
-| 10b-10d | idle and critter sounds, trails, lights, gravity, `NPCLoot` and the drop DB part 2 (ABI 40 prefix roll), teleport visuals, the small CALLs | ~700 | measured | 2,000 |
+| 10b-10d | idle and critter sounds, trails, lights, gravity, `NPCLoot` (the drop DB is native since ABI 40; only the managed `NPCLoot` wrapper is left), teleport visuals, the small CALLs | ~700 | measured | 2,000 |
 | 10b-11 | item services (`UpdateItem_VisualEffects` 1217-1677, money and special pick-up, `SpawnWOF`, `RegisterKill`) 705; quick craft (kind 11 bit 27, answer (c)): the two entries `ItemSlot.GetQuickCraftGamepadInstructions` 4590-4611 (22, `CraftItem(..., quickCraft: true)` at 4607) and `UILinksInitializer.TryQuickCrafting` 2205-2233 (29, at 2228), plus the craft chain they share: `CraftingRequests.CraftItem` 97-120, `CreateResult` 122-131, `CraftLocally` 133-140, `CraftViaRequest` 142-173, `IsLocallyAccessible` 175-182, `CanCraftLocally` 184-197, `CountMatches` 199-207 and 209-221, `Consume` 223-238, `ConsumeItemsFrom` 240-243 and 245-292, `CanCraftFromChest` 294-306, `Main.CraftItem_GrantItem` 43509-43530, `HandleWeirdCrafts` 43532-43542, `CraftingEffects.OnCraft` 16-25 and `OnCraftItemGranted` 27-31 (quick craft 51 + chain 247 = 298; `HandleResponse` 323-336 is the remote approval, step 13, not counted); reforge click: `ReforgeItemInReforgeSlot` 42796-42827 (32) and the click branch in `DrawInventory` (`if (num63)`, 42539-42552, 14; the 907-line method's draw is 10a.6) = 46 | 1,049 (705 + 298 + 46) | measured (static spans; the counter gap is not needed) | 2,900 |
 | 10b-12a1-a2 | `Player.TileInteractionsUse` (chest writes), two parts of ~600 | 1,196 | measured | 3,300 |
 | 10b-12b | the other chest writers (`SpawnTravelNPC`, `Place3x2`, initialisation, Wiring, DD2Event), track services 205105/220012 | ~950 | measured | 2,700 |
@@ -6146,3 +6146,19 @@ for the random cache; an occupied cell and a cell in the air; a rand probe after
 type, frame), rand probe, world item and `pstate` row. Succeeded: both chairs, the table, the work bench, the bed, the pot twice;
 the others failed the same way on both sides (support or overlap in this spot). Wall-anchored paintings, ceiling banners and the
 smart-cursor preview (`onlyCheck`) not staged (10b gate).
+
+## ABI 40 live check (coordinator, 2026-12-22)
+
+The 10b-10 rows still called ABI 40 open ("prefix roll 1,478 mismatches"); that number is the first sweep of part 2c. ABI 40 closed on
+2026-12-02 (plan 59, 3bc57bb5: sweep 0 of 27,432, gate G1-G6). The rows are corrected above. Rewriter mode `drops-live` was applied to the
+server tree only; it is now applied to the host tree too (1 edit, idempotent; host build errors=0), like the 10b modes. The linked capture
+host is the server build, so the native drops already ran there.
+
+**Smoke** (`scratch-repro/visual/abi40-npcloot.script`, new capture event `npckill TYPE COUNT`: spawns COUNT NPCs beside the player, kills
+each through `checkDead` (so `NPCLoot`), prints the new world items with stack and prefix, then removes them and any NPC it spawned).
+Twenty kinds, 188 kills: slimes, zombies, demon eyes, skeletons, eaters, imps, mother slimes, blood zombies, werewolves, armored
+skeletons, mimics, jellyfish, bunnies, Eye of Cthulhu x2, King Slime, Skeletron, Wall of Flesh, Queen Bee, Brain of Cthulhu. Native:
+`[DROPS] native=188 managed=0 failures=0 spawns=96`, 0 exceptions. Every `npckill` row (items, stacks, prefixes: 5011 p54, 53 p64,
+434 p16, 1132 p71 among them) and every rand probe equals the `NATIVE_SIM=0` run. ABI 40 is closed on the live path as well.
+Still server-only (not part of this check): `recipe-live`, `loot-live` and `shops-live` would apply to the host tree too; `item-live`'s
+anchor is not in the host tree.
