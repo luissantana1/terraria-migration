@@ -940,6 +940,9 @@ pub const PLAYER_ENTRY_UPDATE_DYES: i32 = 987;
 /// `RemoveAllGrapplingHooks()` (33893).
 pub const PLAYER_ENTRY_UPDATE_PET: i32 = 988;
 pub const PLAYER_ENTRY_REMOVE_ALL_GRAPPLING_HOOKS: i32 = 989;
+/// Plan 72 10b-8 part 5 (b) (unit 61, `player/u61_selected.rs`): `SelectedItemState.Update()` and `Select(int)` (Player.cs 487, 463).
+pub const PLAYER_ENTRY_SELECTED_UPDATE: i32 = 990;
+pub const PLAYER_ENTRY_SELECTED_SELECT: i32 = 991;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -2373,7 +2376,7 @@ pub const fn player_item_rows(entry: i32) -> usize {
     if entry == PLAYER_ENTRY_UPDATE_BOOT_VISUAL_EFFECTS {
         // Unit 61 (stop 1 of part 5 (a)): the item row argument (rows 0..=100, the equipment included).
         PLAYER_ITEM_ROWS
-    } else if entry == PLAYER_ENTRY_QUICK_BUFF || entry == PLAYER_ENTRY_QUICK_MOUNT || entry == PLAYER_ENTRY_QUICK_GRAPPLE || entry == PLAYER_ENTRY_PURGE_DD2_CRYSTALS || entry == PLAYER_ENTRY_UPDATE_PET_LIGHT || entry == PLAYER_ENTRY_UPDATE_DYES || entry == PLAYER_ENTRY_UPDATE_PET {
+    } else if entry == PLAYER_ENTRY_QUICK_BUFF || entry == PLAYER_ENTRY_QUICK_MOUNT || entry == PLAYER_ENTRY_QUICK_GRAPPLE || entry == PLAYER_ENTRY_PURGE_DD2_CRYSTALS || entry == PLAYER_ENTRY_UPDATE_PET_LIGHT || entry == PLAYER_ENTRY_UPDATE_DYES || entry == PLAYER_ENTRY_UPDATE_PET || entry == PLAYER_ENTRY_SELECTED_UPDATE || entry == PLAYER_ENTRY_SELECTED_SELECT {
         // Unit 60: the inventory rows and `miscEquips[3]` (row 94).
         PLAYER_ITEM_ROWS
     } else if entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE {
@@ -3055,6 +3058,7 @@ pub(crate) mod u60_quick;
 mod u61_misc;
 mod u61_pets;
 mod u61_dyes;
+mod u61_selected;
 mod u62_helpers;
 mod u63_small;
 pub(crate) mod nested;
@@ -3143,7 +3147,7 @@ pub fn player_admitted(entry: i32) -> bool {
         PLAYER_UNIT_FRAME => u58_wing_frame::admits(entry) || u58_player_frame::admits(entry),
         PLAYER_UNIT_VISUALS => u59_visuals::admits(entry),
         PLAYER_UNIT_QUICK => u60_quick::admits(entry),
-        PLAYER_UNIT_MISC => u61_misc::admits(entry) || u61_pets::admits(entry) || u61_dyes::admits(entry),
+        PLAYER_UNIT_MISC => u61_misc::admits(entry) || u61_pets::admits(entry) || u61_dyes::admits(entry) || u61_selected::admits(entry),
         PLAYER_UNIT_DRESSER => dresser_cmd::admits(entry) || pylon_cmd::admits(entry) || emote_cmd::admits(entry) || power_cmd::admits(entry) || sacrifice_cmd::admits(entry) || clear_new_cmd::admits(entry) || hotbar_cmd::admits(entry) || claim_banner_cmd::admits(entry) || quick_stack_cmd::admits(entry) || npc_interact_cmd::admits(entry),
         _ => false,
     }
@@ -3228,6 +3232,7 @@ fn dispatch_entry(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx:
         PLAYER_UNIT_QUICK => u60_quick::advance(state, host, ctx, rng),
         PLAYER_UNIT_MISC if u61_pets::admits(entry) => u61_pets::advance(state, host, ctx, rng),
         PLAYER_UNIT_MISC if u61_dyes::admits(entry) => u61_dyes::advance(state, host, ctx, rng),
+        PLAYER_UNIT_MISC if u61_selected::admits(entry) => u61_selected::advance(state, host, ctx, rng),
         PLAYER_UNIT_MISC => u61_misc::advance(state, host, ctx, rng),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_PYLON_TELEPORT => pylon_cmd::advance(state, host, ctx),
         PLAYER_UNIT_DRESSER if entry == PLAYER_ENTRY_EMOTE_PICK => emote_cmd::advance(state, host, ctx),

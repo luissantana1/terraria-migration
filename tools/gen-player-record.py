@@ -108,6 +108,12 @@ SYNTH = [
     ("intentionLastCenterX", "scalar", "f32", "float", 4, ("r.intentionLastCenterX = p.IntentionGuesser != null ? p.IntentionGuesser.LastCenter.X : 0f;", "if (p.IntentionGuesser != null) p.IntentionGuesser.LastCenter = new Vector2(r.intentionLastCenterX, r.intentionLastCenterY);")),
     ("intentionLastCenterY", "scalar", "f32", "float", 4, ("r.intentionLastCenterY = p.IntentionGuesser != null ? p.IntentionGuesser.LastCenter.Y : 0f;", "")),
     ("isLockedToATile", "bool", "u8", "byte", 1, ("r.isLockedToATile = p.isLockedToATile ? (byte)1 : (byte)0;", None)),
+    # Plan 72 10b-8 part 5 (b) (user-approved 2026-12-21): the four client-kept ints of `Player.SelectedItemState` (the struct's fields are made
+    # internal by the rewriter, player-unit-boundaries).
+    ("selItemSelected", "scalar", "i32", "int", 4, ("r.selItemSelected = p.selectedItemState.selected;", "p.selectedItemState.selected = r.selItemSelected;")),
+    ("selItemHotbar", "scalar", "i32", "int", 4, ("r.selItemHotbar = p.selectedItemState.hotbar;", "p.selectedItemState.hotbar = r.selItemHotbar;")),
+    ("selItemBuffered", "scalar", "i32", "int", 4, ("r.selItemBuffered = p.selectedItemState.buffered;", "p.selectedItemState.buffered = r.selItemBuffered;")),
+    ("selItemOverridden", "scalar", "i32", "int", 4, ("r.selItemOverridden = p.selectedItemState.overridden;", "p.selectedItemState.overridden = r.selItemOverridden;")),
 ]
 
 # Private fields the rewriter keeps private (their type is a private nested type of Player).

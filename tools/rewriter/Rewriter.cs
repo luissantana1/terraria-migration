@@ -2619,10 +2619,46 @@ internal static class Program
 			var body = MakePrivate(current[0].WithIdentifier(SyntaxFactory.Identifier(current[0].Identifier.LeadingTrivia, h.Name + "CSharp", current[0].Identifier.TrailingTrivia)));
 			replacements[current[0]] = new[] { wrapper, body };
 		}
-		if (replacements.Count > 0)
+		// 4. Plan 72 10b-8 part 5 (b): the nested struct SelectedItemState. Its four int fields become internal (the record packs them) and
+		// Update() / Select(int) become wrappers over the native entries (PlayerBridge.TrySelected); the pristine bodies move, private, to
+		// UpdateCSharp / SelectCSharp. Fixed point on rerun.
+		StructDeclarationSyntax oldSel = cls.Members.OfType<StructDeclarationSyntax>().SingleOrDefault(st => st.Identifier.ValueText == "SelectedItemState");
+		StructDeclarationSyntax newSel = null;
+		if (oldSel != null)
+		{
+			var selMembers = new List<MemberDeclarationSyntax>();
+			bool selChanged = false;
+			foreach (var member in oldSel.Members)
+			{
+				if (member is FieldDeclarationSyntax fd && fd.Declaration.Variables.Count == 1 && new[] { "selected", "hotbar", "buffered", "overridden" }.Contains(fd.Declaration.Variables[0].Identifier.ValueText) && fd.Modifiers.Any(t => t.IsKind(SyntaxKind.PrivateKeyword)))
+				{
+					var tok = fd.Modifiers.First(t => t.IsKind(SyntaxKind.PrivateKeyword));
+					selMembers.Add(fd.WithModifiers(fd.Modifiers.Replace(tok, SyntaxFactory.Token(tok.LeadingTrivia, SyntaxKind.InternalKeyword, tok.TrailingTrivia))));
+					selChanged = true; continue;
+				}
+				if (member is MethodDeclarationSyntax md && md.Body != null && ((md.Identifier.ValueText == "Update" && md.ParameterList.Parameters.Count == 0) || (md.Identifier.ValueText == "Select" && md.ParameterList.Parameters.Count == 1)) && !md.Body.ToFullString().Contains("PlayerBridge.TrySelected"))
+				{
+					bool isUpdate = md.Identifier.ValueText == "Update";
+					string text = isUpdate
+						? "{\n\t\t\tif (!global::Terraria.PortDiag.PlayerBridge.TrySelected(player, global::Terraria.PortDiag.PlayerEntry.SelectedUpdate, 0))\n\t\t\t{\n\t\t\t\tUpdateCSharp();\n\t\t\t}\n\t\t}"
+						: "{\n\t\t\tif (!global::Terraria.PortDiag.PlayerBridge.TrySelected(player, global::Terraria.PortDiag.PlayerEntry.SelectedSelect, item))\n\t\t\t{\n\t\t\t\tSelectCSharp(item);\n\t\t\t}\n\t\t}";
+					var block = (BlockSyntax)SyntaxFactory.ParseStatement(text);
+					var wrapper = md.WithBody(block.WithOpenBraceToken(block.OpenBraceToken.WithLeadingTrivia(md.Body.OpenBraceToken.LeadingTrivia)).WithCloseBraceToken(block.CloseBraceToken.WithTrailingTrivia(md.Body.CloseBraceToken.TrailingTrivia)));
+					var renamedBody = md.WithIdentifier(SyntaxFactory.Identifier(md.Identifier.LeadingTrivia, md.Identifier.ValueText + "CSharp", md.Identifier.TrailingTrivia));
+					var mods = renamedBody.Modifiers.Where(t => !t.IsKind(SyntaxKind.PublicKeyword)).ToList();
+					renamedBody = renamedBody.WithModifiers(SyntaxFactory.TokenList(mods.Count > 0 ? mods : new List<SyntaxToken>()));
+					if (renamedBody.Modifiers.Count == 0) renamedBody = renamedBody.WithReturnType(renamedBody.ReturnType.WithLeadingTrivia(md.Modifiers.First().LeadingTrivia));
+					selMembers.Add(wrapper); selMembers.Add(renamedBody);
+					selChanged = true; continue;
+				}
+				selMembers.Add(member);
+			}
+			if (selChanged) { newSel = oldSel.WithMembers(SyntaxFactory.List(selMembers)); edits++; }
+		}
+		if (replacements.Count > 0 || newSel != null)
 		{
 			var rebuilt = new List<MemberDeclarationSyntax>();
-			foreach (var member in cls.Members) { if (member is MethodDeclarationSyntax m && replacements.TryGetValue(m, out var with)) rebuilt.AddRange(with); else rebuilt.Add(member); }
+			foreach (var member in cls.Members) { if (member is MethodDeclarationSyntax m && replacements.TryGetValue(m, out var with)) rebuilt.AddRange(with); else if (newSel != null && member == oldSel) rebuilt.Add(newSel); else rebuilt.Add(member); }
 			root = root.ReplaceNode(cls, cls.WithMembers(SyntaxFactory.List(rebuilt)));
 			edits += replacements.Count;
 		}

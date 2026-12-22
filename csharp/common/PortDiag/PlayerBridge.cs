@@ -206,7 +206,7 @@ internal static class PlayerEntry
 	internal const int ChestButton = 902; // unit 56 slot (plan 70 8d2e E-a): the chest panel's buttons, kind G (button 4 native, 0-3 declined)
 	internal const int InvSort = 903; // unit 56 slot (plan 70 8d4b, decision 58): the inventory sort button, kind I (command kind 9)
 	internal const int RocketBootVisuals = 944, WingAirVisuals = 945, UpdateArmorLights = 946, Yoraiz0rEye = 947, UpdateHairDyeDust = 948, UpdateParticles = 949, UpdateAdvancedShadows = 950, UpdateSocialShadow = 951, DeadCellsBeheaded = 952, ResetVisibleAccessories = 953; // unit 59 visuals (plan 72 10b-8 part 3)
-	internal const int QuickGrapple = 976, WOFTongue = 977, PurgeDD2EnergyCrystals = 978, GrabItems = 979, UpdatePortableStoolUsage = 983, TryPortalJumping = 984, UpdatePetLight = 985, UpdateMinionTarget = 986, UpdateDyes = 987, UpdatePet = 988, RemoveAllGrapplingHooks = 989; // unit 61 misc (plan 72 10b-8 part 4)
+	internal const int QuickGrapple = 976, WOFTongue = 977, PurgeDD2EnergyCrystals = 978, GrabItems = 979, UpdatePortableStoolUsage = 983, TryPortalJumping = 984, UpdatePetLight = 985, UpdateMinionTarget = 986, UpdateDyes = 987, UpdatePet = 988, RemoveAllGrapplingHooks = 989, SelectedUpdate = 990, SelectedSelect = 991; // unit 61 misc (plan 72 10b-8 part 4)
 	internal const int UpdateMiscCounter = 980, CanConsumeConsumableItem = 981, UpdateBootVisualEffects = 982; // unit 61 (plan 72 10b-8 part 5 (a))
 	internal const int QuickBuff = 960, QuickMount = 961; // unit 60 quick (plan 72 10b-8)
 	internal const int WingFrame = 928, PlayerFrame = 929; // unit 58 frame (plan 72 10b-8 part 1-2): WingFrame(bool wingFlap), PlayerFrame()

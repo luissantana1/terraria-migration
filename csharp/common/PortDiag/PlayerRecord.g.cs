@@ -1093,12 +1093,16 @@ internal unsafe struct NativePlayerRecord
 	internal float intentionLastCenterX;
 	internal float intentionLastCenterY;
 	internal byte isLockedToATile;
+	internal int selItemSelected;
+	internal int selItemHotbar;
+	internal int selItemBuffered;
+	internal int selItemOverridden;
 	internal uint ext; // extension slot: native only (not packed, not applied)
 }
 
 internal static unsafe partial class PlayerBridge
 {
-	internal const int RecordFieldCount = 1076;
+	internal const int RecordFieldCount = 1080;
 
 	internal static void Pack(Player p, ref NativePlayerRecord r)
 	{
@@ -2177,6 +2181,10 @@ internal static unsafe partial class PlayerBridge
 		r.intentionLastCenterX = p.IntentionGuesser != null ? p.IntentionGuesser.LastCenter.X : 0f;
 		r.intentionLastCenterY = p.IntentionGuesser != null ? p.IntentionGuesser.LastCenter.Y : 0f;
 		r.isLockedToATile = p.isLockedToATile ? (byte)1 : (byte)0;
+		r.selItemSelected = p.selectedItemState.selected;
+		r.selItemHotbar = p.selectedItemState.hotbar;
+		r.selItemBuffered = p.selectedItemState.buffered;
+		r.selItemOverridden = p.selectedItemState.overridden;
 	}
 
 	internal static void Apply(Player p, ref NativePlayerRecord r)
@@ -3252,6 +3260,10 @@ internal static unsafe partial class PlayerBridge
 		if (p.IntentionGuesser != null) p.IntentionGuesser.PlayerActiveActionTimeLeft = r.intentionActionTimeLeft;
 		if (p.IntentionGuesser != null) p.IntentionGuesser.Intention = (GuessedPlayerIntention)r.intentionKind;
 		if (p.IntentionGuesser != null) p.IntentionGuesser.LastCenter = new Vector2(r.intentionLastCenterX, r.intentionLastCenterY);
+		p.selectedItemState.selected = r.selItemSelected;
+		p.selectedItemState.hotbar = r.selItemHotbar;
+		p.selectedItemState.buffered = r.selItemBuffered;
+		p.selectedItemState.overridden = r.selItemOverridden;
 	}
 
 	/// (managed field, byte offset, byte size, kind) in NativePlayerRecord order: the round trip names the first field that
@@ -3438,7 +3450,7 @@ internal static unsafe partial class PlayerBridge
 		("portableStoolMapYOffset", 10167, 4, "int4"), ("sittingIsSitting", 10171, 1, "bool"), ("sittingOffsetX", 10172, 4, "f4"), ("sittingOffsetY", 10176, 4, "f4"), ("sittingIndex", 10180, 4, "int4"), ("sittingIsAToilet", 10184, 1, "bool"),
 		("sleepingIsSleeping", 10185, 1, "bool"), ("sleepingIndex", 10186, 4, "int4"), ("sleepingTime", 10190, 4, "int4"), ("sleepingOffsetX", 10194, 4, "f4"), ("sleepingOffsetY", 10198, 4, "f4"), ("shimmerTimeLeftUnstuck", 10202, 4, "int4"),
 		("shimmerIndefiniteProtection", 10206, 1, "bool"), ("intentionTime", 10207, 4, "int4"), ("intentionActionTimeLeft", 10211, 4, "int4"), ("intentionKind", 10215, 4, "int4"), ("intentionLastCenterX", 10219, 4, "f4"), ("intentionLastCenterY", 10223, 4, "f4"),
-		("isLockedToATile", 10227, 1, "native"), ("ext", 10228, 4, "native"),
+		("isLockedToATile", 10227, 1, "native"), ("selItemSelected", 10228, 4, "int4"), ("selItemHotbar", 10232, 4, "int4"), ("selItemBuffered", 10236, 4, "int4"), ("selItemOverridden", 10240, 4, "int4"), ("ext", 10244, 4, "native"),
 	};
 
 	/// (bit-set field, flag count) for the bool[] fields kept as bits: the self-check's fill sets only flags below the count,

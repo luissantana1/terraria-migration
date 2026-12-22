@@ -2246,15 +2246,23 @@ pub struct PlayerRecord {
     pub intention_last_center_y: f32,
     /// `isLockedToATile (synthetic)`
     pub is_locked_to_a_tile: u8,
+    /// `selItemSelected (synthetic)`
+    pub sel_item_selected: i32,
+    /// `selItemHotbar (synthetic)`
+    pub sel_item_hotbar: i32,
+    /// `selItemBuffered (synthetic)`
+    pub sel_item_buffered: i32,
+    /// `selItemOverridden (synthetic)`
+    pub sel_item_overridden: i32,
     /// Extension slot (platform step 0b, §10 rule 5): an index into per-mod side storage; 0 is none. Native
     /// only: no managed field, Pack and Apply leave it alone.
     pub ext: u32,
 }
 
 /// `size_of::<PlayerRecord>()`; the C# side checks the same number through `trs_player_layout`.
-pub const PLAYER_RECORD_SIZE: usize = 10232;
+pub const PLAYER_RECORD_SIZE: usize = 10248;
 /// Number of fields in the record (a Vector2 or an array counts once; the extension slot counts).
-pub const PLAYER_RECORD_FIELDS: usize = 1076;
+pub const PLAYER_RECORD_FIELDS: usize = 1080;
 /// Number of flags in `buffImmune` (bool[401]); bits from here up to the word size are padding.
 pub const BUFF_IMMUNE_BITS: usize = 401;
 /// Number of flags in `inventoryChestStack` (bool[59]); bits from here up to the word size are padding.

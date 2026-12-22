@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Terraria.GameContent.Drawing;
 using Terraria.GameContent;
+using Terraria.Audio;
 
 namespace Terraria.PortDiag;
 
@@ -9,6 +10,18 @@ namespace Terraria.PortDiag;
 // small Player methods that now run in the body. Services 263000..., presentations 263500...
 internal static unsafe partial class PlayerBridge
 {
+	/// Plan 72 10b-8 part 5 (b): `SelectedItemState.Update()` (entry 990) and `Select(item)` (entry 991), called from the rewritten struct. True when
+	/// the native entry ran to its end (the managed body must not run); false: not routed or failed (the record was restored), run the managed body.
+	internal static bool TrySelected(Player p, int entry, int a)
+	{
+		// Update() does nothing for a remote player (`player == Main.LocalPlayer` is its guard): the managed body returns at once, no pump.
+		if (entry == PlayerEntry.SelectedUpdate && p.whoAmI != Main.myPlayer) return false;
+		if (!PortDiagEnv.PlayerLive) { CountOff(entry); return false; }
+		NativeNpcCommand args = default;
+		args.Ints[0] = a;
+		return TryEntry(p, entry, ref args, out _);
+	}
+
 	static partial void ServiceUnit63(Player p, ref NativeNpcCommand c, NativePlayerHostResult* result, ref bool handled)
 	{
 		switch (c.Ints[0])
@@ -44,6 +57,14 @@ internal static unsafe partial class PlayerBridge
 				p.ClearGrapplingBlacklist();
 				handled = true;
 				break;
+			case 263010: // SelectedItemState.Update: PickItemSelectionOverride's SmartSelectLookup (pristine 17531): bool + the slot
+			{
+				bool found = p.SmartSelectLookup(out int slot);
+				result->BoolValue = (byte)(found ? 1 : 0);
+				result->IntValue = slot;
+				handled = true;
+				break;
+			}
 			case 263004: // DoUnbreakableWallScan: the guard and the scan (pristine 28848-28855)
 				if (!Main.dualDungeonsSeed) { result->IntValue = 0; handled = true; break; }
 				result->IntValue = 1;
@@ -59,6 +80,20 @@ internal static unsafe partial class PlayerBridge
 
 	static partial void PresentationUnit63(Player p, ref NativeNpcCommand c, ref bool handled)
 	{
+		if (c.Ints[0] == 263501)
+		{
+			// SelectedItemState.Select: SoundEngine.PlaySound(12)
+			SoundEngine.PlaySound(12);
+			handled = true;
+			return;
+		}
+		if (c.Ints[0] == 263502)
+		{
+			// SelectedItemState.OnSelectionChanged: Main.blockMouse = true
+			Main.blockMouse = true;
+			handled = true;
+			return;
+		}
 		if (c.Ints[0] == 263500)
 		{
 			// HealEffect(amount, broadcast: true) (pristine 4508)
