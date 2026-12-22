@@ -5806,3 +5806,7 @@ claws 953, Band of Regeneration 49; life 40/100; a double-tap dash, a jump, then
 and the body frame Y and position on every tick from 100 equal; 0 native failures, 0 exceptions, no unsupported ids. The dash
 happened (up to ~28 px a tick at tick 130), life regenerated (41 to 44), the player died (0/100) and respawned (100/100). Wall slide
 and sticky tiles not staged. The two questions above wait for the user.
+
+**User answers (2026-12-21, after groups 2-4):** `UpdateBuffs` and `UpdateEquips` stay C# calls (CALLs 67, 68; revisit when
+performance is measured at steps 11-12). Approved: a counter hook in the nested driver (each nested entry's runs and failures
+reported to the host's per-entry counters, and the C# disable switch honoured). Then `UpdateDyes` as its own stop.
