@@ -936,6 +936,10 @@ pub const PLAYER_ENTRY_UPDATE_PET_LIGHT: i32 = 985;
 pub const PLAYER_ENTRY_UPDATE_MINION_TARGET: i32 = 986;
 /// Plan 72 10b-8 part 5 (a) stop 3 (unit 61, `player/u61_dyes.rs`): `UpdateDyes()` (pristine 9868); reads the item rows 61..=100.
 pub const PLAYER_ENTRY_UPDATE_DYES: i32 = 987;
+/// Plan 72 10b-8 last stop (unit 61, `player/u61_pets.rs`): `UpdatePet(int i)` (pristine 17412; reads `miscEquips[0]`, row 91) and
+/// `RemoveAllGrapplingHooks()` (33893).
+pub const PLAYER_ENTRY_UPDATE_PET: i32 = 988;
+pub const PLAYER_ENTRY_REMOVE_ALL_GRAPPLING_HOOKS: i32 = 989;
 /// The first ItemCheck (ABI 33) entry and the first ABI 34 entry: item-table sizes change there ([`player_item_rows`]).
 pub const PLAYER_ENTRY_FIRST_ITEM: i32 = 208;
 pub const PLAYER_ENTRY_FIRST_ABI34: i32 = 400;
@@ -2369,7 +2373,7 @@ pub const fn player_item_rows(entry: i32) -> usize {
     if entry == PLAYER_ENTRY_UPDATE_BOOT_VISUAL_EFFECTS {
         // Unit 61 (stop 1 of part 5 (a)): the item row argument (rows 0..=100, the equipment included).
         PLAYER_ITEM_ROWS
-    } else if entry == PLAYER_ENTRY_QUICK_BUFF || entry == PLAYER_ENTRY_QUICK_MOUNT || entry == PLAYER_ENTRY_QUICK_GRAPPLE || entry == PLAYER_ENTRY_PURGE_DD2_CRYSTALS || entry == PLAYER_ENTRY_UPDATE_PET_LIGHT || entry == PLAYER_ENTRY_UPDATE_DYES {
+    } else if entry == PLAYER_ENTRY_QUICK_BUFF || entry == PLAYER_ENTRY_QUICK_MOUNT || entry == PLAYER_ENTRY_QUICK_GRAPPLE || entry == PLAYER_ENTRY_PURGE_DD2_CRYSTALS || entry == PLAYER_ENTRY_UPDATE_PET_LIGHT || entry == PLAYER_ENTRY_UPDATE_DYES || entry == PLAYER_ENTRY_UPDATE_PET {
         // Unit 60: the inventory rows and `miscEquips[3]` (row 94).
         PLAYER_ITEM_ROWS
     } else if entry == PLAYER_ENTRY_SLOT_EQUIP || entry == PLAYER_ENTRY_SLOT_HIDE {
@@ -3052,6 +3056,7 @@ mod u61_misc;
 mod u61_pets;
 mod u61_dyes;
 mod u62_helpers;
+mod u63_small;
 pub(crate) mod nested;
 pub mod u56_slot;
 pub mod shop_coins;

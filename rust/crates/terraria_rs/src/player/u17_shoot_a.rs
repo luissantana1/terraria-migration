@@ -697,7 +697,7 @@ pub fn shoot_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
         }
         (P_KNOCKBACK, Some(h)) => {
             l.kb = ArgReader::outputs(h).float()?;
-            after_knockback(state, ctx, &a, l)
+            after_knockback(state, ctx, rng, &a, l)
         }
         (P_ROTATED, Some(h)) => {
             let p = ArgReader::outputs(h).vec2()?;
@@ -909,7 +909,7 @@ fn after_ammo(state: &mut PlayerState, ctx: &PlayerContext, rng: &mut UnifiedRan
 }
 
 /// 47632-47690: projectile overrides, the item time, then `RotatedRelativePoint(MountedCenter)`.
-fn after_knockback(state: &mut PlayerState, ctx: &PlayerContext, a: &A, l: &mut L) -> Result<PlayerCommand, i32> {
+fn after_knockback(state: &mut PlayerState, ctx: &PlayerContext, rng: &mut UnifiedRandom, a: &A, l: &mut L) -> Result<PlayerCommand, i32> {
     let s = item_row(ctx, a.row)?.record;
     if l.proj == 228 {
         l.kb = 0.0;
@@ -937,6 +937,12 @@ fn after_knockback(state: &mut PlayerState, ctx: &PlayerContext, a: &A, l: &mut 
         }
     }
     let mc = mounted_center(&state.record, &state.facts);
+    // Plan 72 10b-8 last stop: RotatedRelativePoint native unless sitting or sleeping (was always the CALL 519).
+    if let Some(p) = super::u63_small::rotated_relative_point(&state.record, &state.facts, mc, false, true, 0) {
+        l.px = p.0;
+        l.py = p.1;
+        return after_rotated(state, ctx, rng, a, l);
+    }
     let c = OutWriter::call(PLAYER_CALL_ROTATED_RELATIVE_POINT).vec2(mc).bool(false).bool(true).int(0).build()?;
     y(state, l, P_ROTATED, c)
 }
@@ -1746,7 +1752,6 @@ mod tests {
             vec![
                 (PLAYER_CMD_SERVICE, SVC_PROJ_SETS),
                 (PLAYER_CMD_CALL, PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_GET_WEAPON_KNOCKBACK),
-                (PLAYER_CMD_CALL, PLAYER_CALL_ROTATED_RELATIVE_POINT),
                 (PLAYER_CMD_CALL, PLAYER_CALL_ENTRY_BASE + PLAYER_ENTRY_CHANGE_DIR),
                 (PLAYER_CMD_NET_SEND, 13),
                 (PLAYER_CMD_NET_SEND, 41),
@@ -1754,8 +1759,7 @@ mod tests {
                 (shoot::SEGMENT_NEXT, 0),
             ]
         );
-        assert_eq!({ cs[2].floats }[..2], [110.0, 121.0], "RotatedRelativePoint(MountedCenter)");
-        assert_eq!({ cs[3].ints }[1], 1, "the mouse is to the right");
+        assert_eq!({ cs[2].ints }[1], 1, "the mouse is to the right (RotatedRelativePoint(MountedCenter) is native: the point is the plain one)");
         let lo = { state.locals };
         let lf = { state.locals_f };
         assert_eq!((lo[shoot::SHOOT_PROJ_TO_SHOOT], lo[shoot::SHOOT_ITEM_DAMAGE], lo[shoot::SHOOT_DAMAGE], lo[shoot::SHOOT_TYPE]), (14, 7, 9, 4000));

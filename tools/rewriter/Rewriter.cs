@@ -2462,6 +2462,8 @@ internal static class Program
 		new PlayerItemHook("UpdatePetLight", 1, "UpdatePetLight"),
 		new PlayerItemHook("UpdateMinionTarget", 0, "UpdateMinionTarget"),
 		new PlayerItemHook("UpdateDyes", 0, "UpdateDyes"),
+		new PlayerItemHook("UpdatePet", 1, "UpdatePet"),
+		new PlayerItemHook("RemoveAllGrapplingHooks", 0, "RemoveAllGrapplingHooks"),
 		// Plan 72 10b-8 part 5 (a): the misc counter and the consume check (both native, no services).
 		new PlayerItemHook("UpdateMiscCounter", 0, "UpdateMiscCounter"),
 		new PlayerItemHook("CanConsumeConsumableItem", 1, "CanConsumeConsumableItem"),

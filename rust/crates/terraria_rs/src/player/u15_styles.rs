@@ -667,6 +667,10 @@ fn get_arm_position(state: &mut PlayerState, host: Option<&PlayerHostResult>, ct
                 pos = (pos.0 + (12 * r.direction) as f32, pos.1 + -12.0);
             }
             let pos = item_position_offset_from_mount(r, f, ctx, held_row(state), frame, pos)?;
+            // Plan 72 10b-8 last stop: RotatedRelativePoint native unless sitting or sleeping (the CALL then; was always the CALL 519).
+            if let Some(ret) = super::u63_small::rotated_relative_point(&state.record, &state.facts, pos, false, true, 0) {
+                return finish(state, OutWriter::done().vec2(ret).build()?);
+            }
             let c = OutWriter::call(PLAYER_CALL_ROTATED_RELATIVE_POINT).vec2(pos).bool(false).bool(true).int(0).build()?;
             yield_at(state, PH_ROTATED, c)
         }
@@ -1716,10 +1720,8 @@ mod tests {
         assert_eq!(({ c.kind }, { c.ints }[0]), (PLAYER_CMD_SERVICE, U15_FACTS));
         let (_, state, c) = resume_items(&state, facts_answer(0, [0, 0, 40, 56], 0), &mut items);
         // Onhand[0] * 2 = (12, 38) - ((40 - 20) / 2, (56 - 42) / 2) = (2, 31); MountedCenter (110, 221) - (10, 21).
-        assert_eq!(({ c.kind }, { c.ints }[0], { c.floats }[0], { c.floats }[1], { c.ints }[1], { c.ints }[2]), (PLAYER_CMD_CALL, PLAYER_CALL_ROTATED_RELATIVE_POINT, 102.0, 231.0, 0, 1));
-        let answer = PlayerHostResult { floats: [5.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], ..PlayerHostResult::default() };
-        let (_, _, c) = resume_items(&state, answer, &mut items);
-        assert_eq!(({ c.kind }, { c.floats }[0], { c.floats }[1]), (PLAYER_CMD_DONE, 5.0, 6.0));
+        // RotatedRelativePoint is native now (no rotation, no sitting): the point itself.
+        assert_eq!(({ c.kind }, { c.floats }[0], { c.floats }[1]), (PLAYER_CMD_DONE, 102.0, 231.0));
         // Mount offsets: none without a mount; a mount 54 with a swinging use style 2 item.
         let args = OutWriter::done().vec2((1.0, 2.0)).build().unwrap();
         let (_, _, c) = run_item_entry(PLAYER_ENTRY_APPLY_ITEM_POSITION_OFFSET_FROM_MOUNT, args, player(), facts, input, &mut items);

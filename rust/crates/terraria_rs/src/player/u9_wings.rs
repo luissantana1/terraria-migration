@@ -207,13 +207,9 @@ pub fn wing_movement(r: &mut PlayerRecord, jump_speed: f32) {
 fn wing_air_logic_tweaks(state: &mut PlayerState, host: Option<&PlayerHostResult>) -> Result<PlayerCommand, i32> {
     match (state.phase, host) {
         (0, None) => {
-            let mut c = call(PLAYER_CALL_GET_WING_STATS);
-            c.ints[1] = state.record.wings_logic;
-            yield_at(state, 1, c)
-        }
-        (1, Some(h)) => {
-            let f = h.floats;
-            let stats = WingStats { acc_run_speed_override: f[0], acc_run_acceleration_mult: f[1], has_down_hover_stats: f[2] != 0.0, down_hover_speed_override: f[3], down_hover_acceleration_mult: f[4] };
+            // Plan 72 10b-8 last stop: GetWingStats native (the table is `u63_small::get_wing_stats`; was CALL 134).
+            let s = super::u63_small::get_wing_stats(state.record.wings_logic);
+            let stats = WingStats { acc_run_speed_override: s.1, acc_run_acceleration_mult: s.2, has_down_hover_stats: s.3, down_hover_speed_override: s.4, down_hover_acceleration_mult: s.5 };
             apply_wing_stats(&mut state.record, &stats);
             state.phase = 2;
             finish(state, done())
@@ -633,12 +629,22 @@ mod tests {
     fn wing_tweaks_call_get_wing_stats_then_apply() {
         let r = PlayerRecord { wings_logic: 45, acc_run_speed: 3.0, run_acceleration: 0.08, run_slowdown: 0.2, time_since_last_dash_started: 60, ..PlayerRecord::default() };
         let (status, s, c) = start(PLAYER_ENTRY_WING_AIR_LOGIC_TWEAKS, r, PlayerFacts::default());
-        assert_eq!((status, { c.kind }, { c.ints }[0], { c.ints }[1]), (0, PLAYER_CMD_CALL, PLAYER_CALL_GET_WING_STATS, 45));
-        let mut h = PlayerHostResult { record: s.record, record_changed: 1, ..PlayerHostResult::default() };
-        h.floats = [6.0, 2.0, 0.0, -1.0, 1.0, 0.0, 0.0, 0.0];
-        let (status, s, c) = resume(&s, h);
+        // GetWingStats(45) is native: (180, 8.0, 4.5, hover 16 / 16); the rest is the unchanged apply.
         assert_eq!((status, { c.kind }), (0, PLAYER_CMD_DONE));
-        assert_eq!(({ s.record.acc_run_speed }, { s.record.run_acceleration }, { s.record.run_slowdown }), (6.0, 0.16, 0.2f32 * 6.0));
+        let _ = s;
+        let w = super::super::u63_small::get_wing_stats(45);
+        assert_eq!(w, (180, 8.0, 4.5, true, 16.0, 16.0));
+        let w = super::super::u63_small::get_wing_stats(46);
+        assert_eq!(w, (25, 3.0, 1.0, false, -1.0, 1.0));
+        assert_eq!(super::super::u63_small::get_wing_stats(0).0, 0);
+    }
+    #[test]
+    fn wing_stats_apply_the_table_values() {
+        let r = PlayerRecord { wings_logic: 45, acc_run_speed: 3.0, run_acceleration: 0.08, run_slowdown: 0.2, time_since_last_dash_started: 60, ..PlayerRecord::default() };
+        let (status, s, c) = start(PLAYER_ENTRY_WING_AIR_LOGIC_TWEAKS, r, PlayerFacts::default());
+        assert_eq!((status, { c.kind }), (0, PLAYER_CMD_DONE));
+        let _ = s;
+        assert_eq!(({ s.record.acc_run_speed }, { s.record.run_acceleration }, { s.record.run_slowdown }), (8.0, 0.08 * 4.5, 0.2f32 * 6.0));
     }
 
     #[test]

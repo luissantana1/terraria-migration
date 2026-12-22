@@ -554,9 +554,9 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, _ctx: &
             pq_clear(state);
             let flap = state.args.ints[0] != 0;
             if needs_wing_stats(state.record.wings) {
-                let mut c = call(PLAYER_CALL_GET_WING_STATS);
-                c.ints[1] = state.record.wings_logic;
-                return yield_at(state, P_STATS, c);
+                // Plan 72 10b-8 last stop: GetWingStats native (was CALL 134).
+                let hbh = super::u63_small::get_wing_stats(state.record.wings_logic).4 != -1.0;
+                return run(state, flap, hbh);
             }
             run(state, flap, false)
         }
@@ -684,15 +684,12 @@ mod tests {
         let args = PlayerCommand { ints: [1, 0, 0, 0, 0, 0, 0, 0], ..PlayerCommand::default() };
         let r = PlayerRecord { velocity_y: -1.0, wing_frame: 4, wing_frame_counter: 5, ..rec(47) };
         let (st, mut state, c) = crate::player::tests::run_entry(PLAYER_ENTRY_WING_FRAME, args, r, PlayerFacts::default(), PlayerWorldInput::default());
-        assert_eq!((st, { c.kind }, { c.ints }[0], { c.ints }[1]), (0, PLAYER_CMD_CALL, PLAYER_CALL_GET_WING_STATS, 47));
+        // GetWingStats(47) is native (hoverDown -1 = no hold-down hover): the first command is the chicken dust.
+        assert_eq!((st, { c.kind }, { c.ints }[0], { c.ints }[1], { c.ints }[2]), (0, PLAYER_CMD_PRESENTATION, WF_CHICKEN_DUST, 0, 1));
         let (ps, ns, js) = crate::player::tests::tables_empty();
         let input = PlayerWorldInput::default();
         let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
         let mut rng = UnifiedRandom::new(1);
-        let mut h = PlayerHostResult::default();
-        h.floats[3] = -1.0;
-        let c = advance(&mut state, Some(&h), &ctx, &mut rng).unwrap();
-        assert_eq!(({ c.kind }, { c.ints }[0], { c.ints }[1], { c.ints }[2]), (PLAYER_CMD_PRESENTATION, WF_CHICKEN_DUST, 0, 1));
         let c = advance(&mut state, Some(&PlayerHostResult::default()), &ctx, &mut rng).unwrap();
         assert_eq!({ c.kind }, PLAYER_CMD_DONE);
     }

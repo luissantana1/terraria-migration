@@ -82,6 +82,8 @@ const L_NUM10: usize = 9;
 const L_NUM11: usize = 10;
 const L_K: usize = 11;
 const L_STONED: usize = 12;
+/// Plan 72 10b-8 last stop: the zone answer carried from service 263000 to the `_wasInShimmerZone` write.
+const L_ZONE: usize = 20;
 const LF_NUM6: usize = 0;
 const LF_NUM4: usize = 1;
 
@@ -123,6 +125,11 @@ fn tile_at(x: i32, y: i32) -> Result<Option<crate::tile_grid::TileRecord>, i32> 
     }
     let t = grid.records[x as usize * grid.height + y as usize];
     Ok(if t.present == 0 { None } else { Some(t) })
+}
+
+/// `(x, y)` of the world chest at `index` (`Main.chest[index] != null`).
+fn chest_xy(index: i32) -> Option<(i32, i32)> {
+    crate::chest_store::with_store(|st| st.get(index).ok().map(|c| (c.x, c.y)))
 }
 
 fn tile_active(t: &crate::tile_grid::TileRecord) -> bool {
@@ -395,15 +402,35 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                     if r.snow_ball_launcher_interaction_cooldown > 0 {
                         r.snow_ball_launcher_interaction_cooldown -= 1;
                     }
-                    return yield_at(state, 9, call(PLAYER_CALL_UPDATE_SNAPPING_STONE));
+                    // Plan 72 10b-8 last stop: Update_SnappingStone native; the recharge tick (sound, particles) is the managed one.
+                    if super::u63_small::snapping_stone(&mut state.record) {
+                        return yield_at(state, 9, call(PLAYER_CALL_UPDATE_SNAPPING_STONE));
+                    }
+                    phase = 9;
+                } else {
+                    phase = 14;
+                }
+            }
+            // Plan 72 10b-8 last stop: Update_HarpyCharm (the spent-cooldown tick, HarpyCharmEffect, is the managed CALL), Update_AmmoCycler, Update_SnakeBand,
+            // Update_SentryBackpack and Update_TimerCrit run natively (were CALLs 120, 122, 124, 123, 118).
+            9 => {
+                if super::u63_small::harpy_charm(&mut state.record) {
+                    return yield_at(state, 10, call(PLAYER_CALL_UPDATE_HARPY_CHARM));
+                }
+                phase = 10;
+            }
+            10 => {
+                super::u63_small::ammo_cycler(&mut state.record);
+                super::u63_small::snake_band(&mut state.record);
+                super::u63_small::sentry_backpack(&mut state.record);
+                phase = 13;
+            }
+            13 => {
+                if super::u63_small::timer_crit(&mut state.record) {
+                    return yield_at(state, 14, call(PLAYER_CALL_UPDATE_TIMER_CRIT));
                 }
                 phase = 14;
             }
-            9 => return yield_at(state, 10, call(PLAYER_CALL_UPDATE_HARPY_CHARM)),
-            10 => return yield_at(state, 11, call(PLAYER_CALL_UPDATE_AMMO_CYCLER)),
-            11 => return yield_at(state, 12, call(PLAYER_CALL_UPDATE_SNAKE_BAND)),
-            12 => return yield_at(state, 13, call(PLAYER_CALL_UPDATE_SENTRY_BACKPACK)),
-            13 => return yield_at(state, 14, call(PLAYER_CALL_UPDATE_TIMER_CRIT)),
             // ---------------------------------------------------------------------------------------------- 24763-24873
             14 => {
                 let r = &state.record;
@@ -609,7 +636,8 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                 if state.record.dead != 0 {
                     return super::nested::begin(state, ctx, rng, PLAYER_ENTRY_UPDATE_DEAD, [0; 8], 33, call(PLAYER_CALL_UPDATE_DEAD));
                 }
-                return yield_at(state, 36, call(PLAYER_CALL_TRY_SPAWNING_FAELINGS));
+                // Plan 72 10b-8 last stop: TrySpawningFaelings native (ZoneShimmer is host state: a service; was CALL 114).
+                return yield_at(state, 70, service(super::u63_small::S63_ZONE_SHIMMER));
             }
             32 | 35 => {
                 state.phase = 999;
@@ -618,6 +646,18 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
             33 => return yield_at(state, 34, call(PLAYER_CALL_RESET_PROJECTILE_CACHES)),
             34 => return yield_at(state, 35, call_i(PLAYER_CALL_UPDATE_PROJECTILE_CACHES, i)),
             // ---------------------------------------------------------------------------------------------- 24941-24957
+            70 => {
+                let zone = host.is_some_and(|h| h.bool_value != 0);
+                state.locals[L_ZONE] = zone as i32;
+                if state.record.was_in_shimmer_zone == 0 && zone && input.net_mode != 1 {
+                    return yield_at(state, 71, service(super::u63_small::S63_SPAWN_FAELINGS));
+                }
+                phase = 71;
+            }
+            71 => {
+                state.record.was_in_shimmer_zone = (state.locals[L_ZONE] != 0) as u8;
+                phase = 36;
+            }
             36 => {
                 if me && state.record.has_lucy_the_axe != 0 {
                     return yield_at(state, 37, service(SVC_LUCY_IDLE));
@@ -760,7 +800,37 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                 if super::u56_slot::chest_change_clears_glows(r.last_chest, r.chest, exists) {
                     super::u56_slot::queue_clear_chest_glows_fx(r.who_am_i as i32);
                 }
-                return yield_at(state, 50, call(PLAYER_CALL_CHEST_CHANGE_EVENTS));
+                // Plan 72 10b-8 last stop: the rest of ChestChangeEvents native (was CALL 127): the two checks are services.
+                if input.net_mode == 1 {
+                    phase = 50;
+                } else {
+                    let (chest, last) = (state.record.chest, state.record.last_chest);
+                    if chest == -1 && last >= 0 {
+                        if let Some((x, y)) = chest_xy(last) {
+                            let mut c = service(super::u63_small::S63_BIG_MIMIC);
+                            c.ints[1] = x;
+                            c.ints[2] = y;
+                            return yield_at(state, 72, c);
+                        }
+                    }
+                    phase = 72;
+                }
+            }
+            72 => {
+                let (chest, last) = (state.record.chest, state.record.last_chest);
+                if last != chest && chest >= 0 {
+                    if let Some((x, y)) = chest_xy(chest) {
+                        let mut c = service(super::u63_small::S63_GAS_TRAP);
+                        c.ints[1] = x;
+                        c.ints[2] = y;
+                        return yield_at(state, 73, c);
+                    }
+                }
+                phase = 73;
+            }
+            73 => {
+                state.record.last_chest = state.record.chest;
+                phase = 50;
             }
             50 => {
                 let r = &mut state.record;
@@ -811,7 +881,23 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
                         }
                     }
                 }
-                return yield_at(state, 52, call_i(PLAYER_CALL_ADJUST_TILE_TARGET_FOR_JARS, i));
+                // Plan 72 10b-8 last stop: Update_AdjustTileTargetForDisplayJars native (was CALL 121).
+                let (tx, ty) = (state.statics.tile_target_x, state.statics.tile_target_y); // after the tree adjustment above
+                if me && f.held_stack > 0 && state.record.control_use_tile != 0 && !tile_at(tx, ty)?.is_some_and(|t| tile_active(&t)) {
+                    'jars: for j in -1..=1 {
+                        for k in -1..=1 {
+                            let (x, y) = (tx + j, ty + k);
+                            let t = tile_at(x, y)?.ok_or(PLAYER_ERR_BAD_STATE)?; // a null tile throws in pristine: the managed run
+                            let (dx, dy) = ((tx - x) as f32, (ty - y) as f32);
+                            if tile_active(&t) && t.tile_type == 698 && { t.frame_y } % 36 != 0 && (dx * dx + dy * dy).sqrt() <= 1.2 {
+                                state.statics.tile_target_x = x;
+                                state.statics.tile_target_y = y;
+                                break 'jars;
+                            }
+                        }
+                    }
+                }
+                phase = 52;
             }
             52 => {
                 if me {
@@ -917,9 +1003,7 @@ mod tests {
             vec![
                 SVC_HOST_TICKS,
                 PLAYER_CALL_TAG_EFFECT_STACK_UPDATE,
-                PLAYER_CALL_TRY_SPAWNING_FAELINGS,
-                PLAYER_CALL_CHEST_CHANGE_EVENTS,
-                PLAYER_CALL_ADJUST_TILE_TARGET_FOR_JARS,
+                super::u63_small::S63_ZONE_SHIMMER, // TrySpawningFaelings native; ChestChangeEvents and the jars adjust need no host here
                 PLAYER_CALL_UPDATE_IMMUNITY,
                 0, // SEGMENT_NEXT carries no id
             ]

@@ -945,7 +945,9 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                 }
                 r.grappling[0] = -1;
                 r.grap_count = 0;
-                return yield_at(state, SHADOWS, call(PLAYER_CALL_UPDATE_RELEASE_USE_TILE));
+                // Plan 72 10b-8 last stop: UpdateReleaseUseTile native (was CALL 126).
+                super::u63_small::release_use_tile(&mut state.record);
+                state.phase = SHADOWS;
             }
             SHADOWS => {
                 if let Some(c) = super::u59_visuals::inline_presentation(PLAYER_ENTRY_UPDATE_ADVANCED_SHADOWS, &state.record, &state.facts, input) {
@@ -1086,7 +1088,6 @@ mod tests {
                 svc(super::u58_player_frame::PF_SVC_SOUND_DUST),
                 (PLAYER_CMD_PRESENTATION, super::u58_player_frame::PF_PRESENT_SET_DUST),
                 svc(super::u58_player_frame::PF_SVC_FOOTBALL),
-                call(PLAYER_CALL_UPDATE_RELEASE_USE_TILE),
                 (PLAYER_CMD_PRESENTATION, super::super::u59_visuals::PV_ADVANCED_SHADOWS),
                 (PLAYER_CMD_DONE, 0),
             ]

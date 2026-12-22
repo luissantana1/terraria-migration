@@ -35,9 +35,11 @@ const P_SOUND: u16 = 4;
 const P_PORTALS: u16 = 5;
 const P_TARGET: u16 = 6;
 const P_DUST: u16 = 7;
+const P_BLACKLIST: u16 = 8;
+const P_KILL: u16 = 9;
 
 pub fn admits(entry: i32) -> bool {
-    matches!(entry, PLAYER_ENTRY_UPDATE_PORTABLE_STOOL_USAGE | PLAYER_ENTRY_TRY_PORTAL_JUMPING | PLAYER_ENTRY_UPDATE_PET_LIGHT | PLAYER_ENTRY_UPDATE_MINION_TARGET)
+    matches!(entry, PLAYER_ENTRY_UPDATE_PORTABLE_STOOL_USAGE | PLAYER_ENTRY_TRY_PORTAL_JUMPING | PLAYER_ENTRY_UPDATE_PET_LIGHT | PLAYER_ENTRY_UPDATE_MINION_TARGET | PLAYER_ENTRY_UPDATE_PET | PLAYER_ENTRY_REMOVE_ALL_GRAPPLING_HOOKS)
 }
 
 pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext, rng: &mut UnifiedRandom) -> Result<PlayerCommand, i32> {
@@ -53,6 +55,8 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
         (PLAYER_ENTRY_TRY_PORTAL_JUMPING, P_PORTALS, Some(_)) => finish(state, done()),
         (PLAYER_ENTRY_UPDATE_PET_LIGHT, _, _) => pet_light(state, host, ctx, rng),
         (PLAYER_ENTRY_UPDATE_MINION_TARGET, _, _) => minion_target(state, host, ctx),
+        (PLAYER_ENTRY_UPDATE_PET, _, _) => update_pet(state, host, ctx),
+        (PLAYER_ENTRY_REMOVE_ALL_GRAPPLING_HOOKS, _, _) => remove_hooks(state, host, ctx),
         _ => Err(PLAYER_ERR_BAD_STATE),
     }
 }
@@ -143,6 +147,80 @@ fn pet_sound(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComma
     let mut c = presentation(QB_PRESENT_SOUND);
     c.ints[1] = item_rec(ctx, PLAYER_ITEM_ROW_MISC_EQUIP + 1)?.type_;
     yield_at(state, P_SOUND, c)
+}
+
+/// `UpdatePet(int i)` (pristine 17412): `miscEquips[0]` (row 91), the filter service (bits 1 neither a vanity nor a light pet, 2 the collector's
+/// edition item test, 4 `hideMisc[0]`), `FindBuffIndex(num) == -1`, `AddBuff(num, 3600)` and the use sound.
+fn update_pet(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    const ROW: i32 = PLAYER_ITEM_ROW_MISC_EQUIP;
+    match (state.phase, host) {
+        (0, None) => {
+            let i = state.args.ints[0];
+            let s = item_rec(ctx, ROW)?;
+            if i != ctx.input.my_player || s.buff_type < 1 || s.stack < 1 {
+                return finish(state, done());
+            }
+            let mut c = service(super::u63_small::S63_PET_FILTER);
+            c.ints[1] = s.buff_type;
+            c.ints[2] = s.type_;
+            yield_at(state, P_FILTER, c)
+        }
+        (P_FILTER, Some(h)) => {
+            if h.int_value != 0 {
+                return finish(state, done());
+            }
+            let num = item_rec(ctx, ROW)?.buff_type;
+            if buffs::find_buff_index(&state.record, num)? == -1 {
+                if let Some(c) = buffs::add_buff(&mut state.record, ctx.input, num, 3600, false)? {
+                    return yield_at(state, P_ADD, c);
+                }
+                return pet_sound_row(state, ctx, ROW);
+            }
+            finish(state, done())
+        }
+        (P_ADD, Some(_)) => pet_sound_row(state, ctx, ROW),
+        (P_SOUND, Some(_)) => finish(state, done()),
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+fn pet_sound_row(state: &mut PlayerState, ctx: &PlayerContext, row: i32) -> Result<PlayerCommand, i32> {
+    let mut c = presentation(QB_PRESENT_SOUND);
+    c.ints[1] = item_rec(ctx, row)?.type_;
+    yield_at(state, P_SOUND, c)
+}
+
+/// `RemoveAllGrapplingHooks()` (pristine 33893): `ClearGrapplingBlacklist()` (a host set: service), `grappling[0] = -1`, `grapCount = 0`, then
+/// `Kill()` of every active projectile of this owner with `aiStyle == 7` in index order (the projectile CALL).
+fn remove_hooks(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    match (state.phase, host) {
+        (0, None) => yield_at(state, P_BLACKLIST, service(super::u63_small::S63_CLEAR_BLACKLIST)),
+        (P_BLACKLIST, Some(_)) => {
+            state.record.grappling[0] = -1;
+            state.record.grap_count = 0;
+            state.locals[0] = 0;
+            hook_scan(state, ctx)
+        }
+        (P_KILL, Some(_)) => {
+            state.locals[0] += 1;
+            hook_scan(state, ctx)
+        }
+        _ => Err(PLAYER_ERR_BAD_STATE),
+    }
+}
+
+fn hook_scan(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerCommand, i32> {
+    let owner = state.record.who_am_i as i32;
+    let mut j = state.locals[0];
+    while j < 1000 {
+        let row = ctx.projectile(j).ok_or(PLAYER_ERR_TABLE)?;
+        if row.active != 0 && { row.owner } == owner && { row.ai_style } == 7 {
+            state.locals[0] = j;
+            return yield_at(state, P_KILL, OutWriter::call(PLAYER_CALL_PROJECTILE_KILL).int(j).build()?);
+        }
+        j += 1;
+    }
+    finish(state, done())
 }
 
 /// `UpdateMinionTarget()` (pristine 57817).
@@ -333,5 +411,54 @@ mod tests {
         assert_eq!({ state.record.portable_stool_is_in_use }, 1);
         *crate::tile_grid::grid().lock().unwrap_or_else(|e| e.into_inner()) = None;
         drop(g);
+    }
+
+    #[test]
+    fn update_pet_asks_the_filter_then_adds_the_buff_and_only_for_the_local_player() {
+        assert!(admits(PLAYER_ENTRY_UPDATE_PET) && admits(PLAYER_ENTRY_REMOVE_ALL_GRAPPLING_HOOKS) && player_admitted(PLAYER_ENTRY_UPDATE_PET));
+        assert_eq!(player_item_rows(PLAYER_ENTRY_UPDATE_PET), PLAYER_ITEM_ROWS);
+        let mut rows = rows_with_pet(0, 0, 0);
+        rows[91].record.buff_type = 8;
+        rows[91].record.stack = 1;
+        rows[91].record.type_ = 603;
+        // Another player's slot: nothing.
+        let (cmds, _) = run(PLAYER_ENTRY_UPDATE_PET, PlayerRecord::default(), PlayerFacts::default(), 1, 0, &rows, |_, _| PlayerHostResult::default());
+        assert!(cmds.is_empty());
+        // The local player: the filter, refused (bits 4: hidden) -> done.
+        let refuse = |_: u16, _: i32| PlayerHostResult { int_value: 4, ..PlayerHostResult::default() };
+        let (cmds, _) = run(PLAYER_ENTRY_UPDATE_PET, PlayerRecord::default(), PlayerFacts::default(), 0, 0, &rows, refuse);
+        assert_eq!(cmds, vec![(PLAYER_CMD_SERVICE, super::super::u63_small::S63_PET_FILTER)]);
+        // Accepted: the filter, then AddBuff (the unit test has no buff table: the run ends at the table error).
+        let (cmds, _) = run(PLAYER_ENTRY_UPDATE_PET, PlayerRecord::default(), PlayerFacts::default(), 0, 0, &rows, |_, _| PlayerHostResult::default());
+        assert_eq!(cmds[0], (PLAYER_CMD_SERVICE, super::super::u63_small::S63_PET_FILTER));
+        // No pet item (no buff): nothing.
+        rows[91].record.buff_type = 0;
+        assert!(run(PLAYER_ENTRY_UPDATE_PET, PlayerRecord::default(), PlayerFacts::default(), 0, 0, &rows, |_, _| PlayerHostResult::default()).0.is_empty());
+    }
+
+    #[test]
+    fn remove_all_grappling_hooks_clears_the_blacklist_then_kills_its_owners_hooks_in_order() {
+        let mut js = vec![PlayerProjectilePeer::default(); 1000];
+        for (k, (owner, style, active)) in [(3usize, (0, 7, 1)), (5, (1, 7, 1)), (9, (0, 7, 1)), (12, (0, 6, 1)), (20, (0, 7, 0))] {
+            js[k] = PlayerProjectilePeer { active, owner, ai_style: style, index: k as i32, ..PlayerProjectilePeer::default() };
+        }
+        let (ps, ns, _) = crate::player::tests::tables_empty();
+        let input = PlayerWorldInput::default();
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
+        let rec = PlayerRecord { who_am_i: 0, grap_count: 2, grappling: [4; 20], ..PlayerRecord::default() };
+        let mut state = PlayerState { version: PLAYER_STATE_VERSION, entry: PLAYER_ENTRY_REMOVE_ALL_GRAPPLING_HOOKS, record: rec, ..PlayerState::default() };
+        state.args = PlayerCommand { kind: PLAYER_ENTRY_REMOVE_ALL_GRAPPLING_HOOKS as u16, ..PlayerCommand::default() };
+        let mut rng = UnifiedRandom::new(1);
+        let (mut seen, mut host) = (Vec::new(), None);
+        for _ in 0..12 {
+            let c = advance(&mut state, host.as_ref(), &ctx, &mut rng).unwrap();
+            if c.kind == PLAYER_CMD_DONE {
+                break;
+            }
+            seen.push((c.kind, c.ints[0], c.ints[1]));
+            host = Some(PlayerHostResult::default());
+        }
+        assert_eq!(seen, vec![(PLAYER_CMD_SERVICE, super::super::u63_small::S63_CLEAR_BLACKLIST, 0), (PLAYER_CMD_CALL, PLAYER_CALL_PROJECTILE_KILL, 3), (PLAYER_CMD_CALL, PLAYER_CALL_PROJECTILE_KILL, 9)]);
+        assert_eq!(({ state.record.grap_count }, { state.record.grappling }[0]), (0, -1));
     }
 }

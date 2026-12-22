@@ -392,12 +392,12 @@ pub fn advance(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &P
                             num45 /= 1.5;
                         }
                         if f.mount_type == 54 && r.wings_logic > 0 {
-                            let wl = r.wings_logic;
-                            state.scratch_f[SF_NUM44] = num44;
-                            state.scratch_f[SF_NUM45] = num45;
-                            return yield_at(state, P_FLIGHT_WING_STATS, call1(PLAYER_CALL_GET_WING_STATS, wl));
+                            // Plan 72 10b-8 last stop: GetWingStats native (was CALL 134).
+                            let ws = super::u63_small::get_wing_stats(r.wings_logic);
+                            mount_flight(r, num44 * ws.2, ws.1 / 1.5);
+                        } else {
+                            mount_flight(r, num44, num45);
                         }
-                        mount_flight(r, num44, num45);
                     }
                 }
             }
@@ -869,18 +869,13 @@ mod tests {
         s.record.control_jump = 1;
         s.record.velocity_y = -1.0;
         let input = s.input;
-        // ABI 42: Flight() is native: with fly time left it counts down and goes on to the wing stats CALL.
+        // ABI 42: Flight() is native: with fly time left it counts down; GetWingStats(3) is native too (6.5 speed, 1.0 mult: plan 72 10b-8).
         s.statics.mount.fly_time = 5;
         let c = ctx_run(&mut s, None, &input).unwrap();
-        assert_eq!(({ c.ints }[0], { c.ints }[1]), (PLAYER_CALL_GET_WING_STATS, 3));
-        assert_eq!({ s.statics.mount.fly_time }, 4);
-        let mut h = PlayerHostResult { record: s.record, record_changed: 1, ..PlayerHostResult::default() };
-        h.floats[0] = 6.0;
-        h.floats[1] = 2.0;
-        let c = ctx_run(&mut s, Some(&h), &input).unwrap();
         assert_eq!({ c.ints }[0], PLAYER_CALL_GRAB_ITEMS);
-        // velocity.Y = -1 > -(6 / 1.5) * 1.5 = -6: minus num44 = 0.1 * 2.
-        assert_eq!({ s.record.velocity_y }, -1.0 - 0.2);
+        assert_eq!({ s.statics.mount.fly_time }, 4);
+        // wings 3: (150, 7.0, 1.0): velocity.Y = -1 > -(7 / 1.5) * 1.5 = -7: minus num44 = 0.1 * 1.
+        assert_eq!({ s.record.velocity_y }, -1.0 - 0.1);
     }
 
     #[test]

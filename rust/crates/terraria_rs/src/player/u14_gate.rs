@@ -1037,7 +1037,7 @@ fn life_mana_apply(state: &mut PlayerState, ctx: &PlayerContext) -> Result<Playe
         r.stat_mana = r.stat_mana_max2;
     }
     if num > 0 && my_player(state, ctx) {
-        return yield_at(state, 2, OutWriter::call(PLAYER_CALL_HEAL_EFFECT).int(num).bool(true).build()?);
+        return yield_at(state, 2, super::u63_small::heal_effect(num));
     }
     life_mana_after_heal(state)
 }
@@ -1614,7 +1614,7 @@ mod tests {
         assert_eq!({ c.kind }, PLAYER_CMD_DONE);
         // Healing: HealEffect for the local player, no mana part.
         let (_, state, c) = run_item_entry(PLAYER_ENTRY_APPLY_LIFE_AND_OR_MANA, OutWriter::done().item(3).build().unwrap(), record, PlayerFacts::default(), input, &mut items);
-        assert_eq!(({ c.kind }, { c.ints }[0], { c.ints }[1], { state.record.stat_life }), (PLAYER_CMD_CALL, PLAYER_CALL_HEAL_EFFECT, 50, 90));
+        assert_eq!(({ c.kind }, { c.ints }[0], { c.ints }[1], { state.record.stat_life }), (PLAYER_CMD_PRESENTATION, super::u63_small::PRES_HEAL_EFFECT, 50, 90));
         let (_, _, c) = resume_items(&state, PlayerHostResult::default(), &mut items);
         assert_eq!({ c.kind }, PLAYER_CMD_DONE);
         // Mana: capped, then mana sickness and ManaEffect.

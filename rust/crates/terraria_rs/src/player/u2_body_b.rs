@@ -138,6 +138,9 @@ const P_PULLEY_RELEASE: u16 = 1074;
 const P_PULLEY_TAIL: u16 = 1075;
 const P_GRAVITY: u16 = 1090;
 const P_BRAIN_ANSWER: u16 = 1091;
+/// Plan 72 10b-8 last stop: DoUnbreakableWallScan(force) native (was CALL 80): the scan's answer, the broadcast.
+const P_WALL_ANSWER: u16 = 1095;
+const P_WALL_BROADCAST: u16 = 1096;
 
 /// One step of the segment: continue at a phase, yield a command (resume at a phase) or hand over.
 enum Step {
@@ -446,7 +449,37 @@ fn step(state: &mut PlayerState, h: Option<&PlayerHostResult>, ctx: &PlayerConte
             Step::Yield(P_SUN_SCORCH, call_i(PLAYER_CALL_UPDATE_EQUIPS, i))
         }
         P_SUN_SCORCH => Step::Yield(P_WALL_SCAN, call(PLAYER_CALL_UPDATE_SUN_SCORCH)),
-        P_WALL_SCAN => Step::Yield(P_DISCOUNT, call_i(PLAYER_CALL_DO_UNBREAKABLE_WALL_SCAN, 1)),
+        // DoUnbreakableWallScan(force: true) (28848): the scan and the broadcast are services; the guard (Main.dualDungeonsSeed,
+        // netMode != 1) is the first service's `int_value` 0.
+        P_WALL_SCAN => {
+            if ctx.input.net_mode == 1 {
+                Step::Next(P_DISCOUNT)
+            } else {
+                let c = r.center();
+                let mut cmd = service(super::u63_small::S63_WALL_SCAN);
+                cmd.ints[1] = (c.0 as i32) >> 4;
+                cmd.ints[2] = (c.1 as i32) >> 4;
+                Step::Yield(P_WALL_ANSWER, cmd)
+            }
+        }
+        P_WALL_ANSWER => {
+            let h = h.ok_or(PLAYER_ERR_BAD_STATE)?;
+            if h.int_value == 0 {
+                Step::Next(P_DISCOUNT) // Main.dualDungeonsSeed is off
+            } else {
+                let center = r.center();
+                let was = r.inside_unbreakable_walls;
+                r.inside_unbreakable_walls = (h.bool_value != 0) as u8;
+                r.unbreakable_wall_scan_cooldown = 20;
+                r.unbreakable_wall_scan_last_position_x = center.0;
+                r.unbreakable_wall_scan_last_position_y = center.1;
+                if r.inside_unbreakable_walls != was && ctx.input.net_mode == 2 {
+                    Step::Yield(P_DISCOUNT, service(super::u63_small::S63_WALL_BROADCAST))
+                } else {
+                    Step::Next(P_DISCOUNT)
+                }
+            }
+        }
         P_DISCOUNT => {
             if ctx.input.npc_shop <= 0 {
                 r.discount_available = r.discount_equipped;
@@ -1142,7 +1175,7 @@ mod tests {
                 PLAYER_CALL_UPDATE_BUFFS,
                 PLAYER_CALL_UPDATE_EQUIPS,
                 PLAYER_CALL_UPDATE_SUN_SCORCH,
-                PLAYER_CALL_DO_UNBREAKABLE_WALL_SCAN,
+                super::u63_small::S63_WALL_SCAN,
                 PLAYER_CALL_UPDATE_PERMANENT_BOOSTERS,
                 PLAYER_CALL_UPDATE_LUCK,
                 PLAYER_CALL_UPDATE_PORTABLE_STOOL,

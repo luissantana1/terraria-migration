@@ -318,7 +318,7 @@ mod tests {
         fallback.ints[1] = 1;
         // Wings 47 ask for GetWingStats first: a CALL. Answer it with a host result the unit refuses: a resume at the wrong state.
         let c = begin(&mut st, &ctx, &mut rng, PLAYER_ENTRY_WING_FRAME, [1, 0, 0, 0, 0, 0, 0, 0], 100, fallback).expect("begin");
-        assert_eq!({ c.ints }[0], PLAYER_CALL_GET_WING_STATS);
+        assert_eq!({ c.kind }, PLAYER_CMD_PRESENTATION); // GetWingStats is native now: the first command is the chicken dust
         // Damage the shared record and the rng as a half-run entry would, then break the nested state so the unit errors.
         st.record.wing_frame = 9;
         let _ = rng.next_max(100);

@@ -393,13 +393,8 @@ pub fn equip_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
             }
             if !(((cur_item(ctx, row)?.wing_slot as i32) != (-1))) { p = 1024; continue; }
             let t41: i32 = (cur_item(ctx, row)?.wing_slot as i32);
-            let t42 = OutWriter::call(PLAYER_CALL_GET_WING_STATS).int(t41).build()?;
-            return yield_at(state, 1025, t42);
-            }
-            1025 => {
-            let r = &mut state.record;
-            let h = host.ok_or(PLAYER_ERR_BAD_STATE)?;
-            r.wing_time_max = h.ints[0];
+            // Plan 72 10b-8 last stop: GetWingStats native (was CALL 134).
+            r.wing_time_max = super::u63_small::get_wing_stats(t41).0;
             p = 1024; continue;
             }
             1024 => {
@@ -2090,7 +2085,7 @@ mod tests {
         state.record.velocity_y = 1.0;
         let (c, calls) = run(1, 1, &mut state);
         assert_eq!({ c.unwrap().kind }, { done().kind });
-        assert_eq!(calls.first().map(|x| x.0), Some(PLAYER_CALL_GET_WING_STATS));
+        assert_eq!({ state.record.wing_time_max }, 100, "GetWingStats(1).FlyTime, native");
         assert_eq!({ state.record.wings }, 1);
         assert_eq!({ state.record.has_wings }, 1);
     }

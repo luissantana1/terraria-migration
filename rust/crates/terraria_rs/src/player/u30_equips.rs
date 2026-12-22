@@ -685,8 +685,11 @@ fn apply_equip_vanity(state: &mut PlayerState, _host: Option<&PlayerHostResult>,
                 return yield_at(state, 4, OutWriter::call(PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS).item(row).build()?);
             }
             4 => {
+                // Plan 72 10b-8 last stop: UpdateFishingBobber(item) native (was CALL 572).
                 let row = state.scratch[0];
-                return yield_at(state, 5, OutWriter::call(PLAYER_CALL_UPDATE_FISHING_BOBBER).item(row).build()?);
+                let t = rec_or_air(ctx, row).0.type_;
+                super::u63_small::fishing_bobber(&mut state.record, t);
+                state.phase = 5;
             }
             5 => {
                 let row = state.scratch[0];

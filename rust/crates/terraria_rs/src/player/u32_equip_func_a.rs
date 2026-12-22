@@ -52,9 +52,9 @@ pub fn equip_segment(state: &mut PlayerState, host: Option<&PlayerHostResult>, c
             }
             2 => {
             let r = &mut state.record;
-            let t3: i32 = row;
-            let t4 = OutWriter::call(PLAYER_CALL_UPDATE_FISHING_BOBBER).item(t3).build()?;
-            return yield_at(state, 3, t4);
+            // Plan 72 10b-8 last stop: UpdateFishingBobber(item) native (was CALL 572).
+            super::u63_small::fishing_bobber(r, cur_item(ctx, row)?.type_);
+            p = 3; continue;
             }
             3 => {
             let r = &mut state.record;
@@ -1039,7 +1039,7 @@ mod tests {
         let (c, calls) = run(3990, 0, &mut state);
         assert_eq!({ c.unwrap().kind }, equip::SEGMENT_NEXT);
         // The visible-accessory prologue (UpdateBootVisualEffects, UpdateFishingBobber) and ApplyShader run for every item.
-        assert_eq!(ids(&calls), vec![PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS, PLAYER_CALL_UPDATE_FISHING_BOBBER, PLAYER_CALL_APPLY_SHADER]);
+        assert_eq!(ids(&calls), vec![PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS, PLAYER_CALL_APPLY_SHADER]);
         assert_eq!({ state.record.acc_run_speed }, 6.0);
         assert_eq!({ state.record.auto_jump }, 1);
         assert_eq!({ state.record.extra_fall }, 10);
@@ -1051,8 +1051,8 @@ mod tests {
         let mut state = state_for(0);
         let (c, calls) = run(6168, 0, &mut state);
         assert_eq!({ c.unwrap().kind }, equip::SEGMENT_NEXT);
-        assert_eq!(ids(&calls), vec![PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS, PLAYER_CALL_UPDATE_FISHING_BOBBER, PLAYER_CALL_SET_AMMO_CYCLING_MODE, PLAYER_CALL_APPLY_SHADER]);
-        assert_eq!(calls[2].1, 1); // AmmoSlots
+        assert_eq!(ids(&calls), vec![PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS, PLAYER_CALL_SET_AMMO_CYCLING_MODE, PLAYER_CALL_APPLY_SHADER]);
+        assert_eq!(calls[1].1, 1); // AmmoSlots
         assert_eq!({ state.record.acc_ammo_cycler_damage }, 1);
     }
 
@@ -1061,7 +1061,7 @@ mod tests {
         let mut state = state_for(0);
         let (c, calls) = run(5107, 0, &mut state);
         assert_eq!({ c.unwrap().kind }, equip::SEGMENT_NEXT);
-        assert_eq!(ids(&calls), vec![PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS, PLAYER_CALL_UPDATE_FISHING_BOBBER, PLAYER_CALL_LIGHT_ALONG_MOUNT, PLAYER_CALL_APPLY_SHADER]);
+        assert_eq!(ids(&calls), vec![PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS, PLAYER_CALL_LIGHT_ALONG_MOUNT, PLAYER_CALL_APPLY_SHADER]);
         assert_eq!({ state.record.has_magiluminescence }, 1);
     }
 
@@ -1070,6 +1070,6 @@ mod tests {
         let mut state = state_for(0);
         let (c, calls) = run(4341, 0, &mut state);
         assert_eq!({ c.unwrap().kind }, equip::SEGMENT_NEXT);
-        assert_eq!(ids(&calls), vec![PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS, PLAYER_CALL_UPDATE_FISHING_BOBBER, PLAYER_CALL_SET_STOOL_STATS, PLAYER_CALL_APPLY_SHADER]);
+        assert_eq!(ids(&calls), vec![PLAYER_CALL_UPDATE_BOOT_VISUAL_EFFECTS, PLAYER_CALL_SET_STOOL_STATS, PLAYER_CALL_APPLY_SHADER]);
     }
 }

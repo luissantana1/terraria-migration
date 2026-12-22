@@ -609,6 +609,7 @@ fn melee_hit_npcs(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx:
     let original = a.int()?;
     let kb = a.float()?;
     let mut host = host;
+    let mut fast_loc2: Option<(f32, f32)> = None; // the native RotatedRelativePoint answer of arm 13, read by arm 14
     loop {
         let h = host.take();
         match state.phase {
@@ -678,6 +679,7 @@ fn process_hit_against_npc(state: &mut PlayerState, host: Option<&PlayerHostResu
     let kb = a.float()?;
     let npc = a.int()?;
     let mut host = host;
+    let mut fast_loc2: Option<(f32, f32)> = None; // the native RotatedRelativePoint answer of arm 13, read by arm 14
     loop {
         let h = host.take();
         let phase = state.phase;
@@ -731,6 +733,12 @@ fn process_hit_against_npc(state: &mut PlayerState, host: Option<&PlayerHostResu
             }
             11 => {
                 let p = swung_item_path_point(&state.record, 0.0, need(h)?.float_value);
+                // Plan 72 10b-8 last stop: RotatedRelativePoint native unless sitting or sleeping (was always the CALL 519).
+                if let Some(loc) = super::u63_small::rotated_relative_point(&state.record, &state.facts, p, false, true, 0) {
+                    state.locals_f[LF_LOC1_X] = loc.0;
+                    state.locals_f[LF_LOC1_Y] = loc.1;
+                    return yield_at(state, 13, OutWriter::call_entry(PLAYER_ENTRY_GET_ADJUSTED_ITEM_SCALE).item(row).build()?);
+                }
                 return yield_at(state, 12, OutWriter::call(PLAYER_CALL_ROTATED_RELATIVE_POINT).vec2(p).bool(false).bool(true).int(0).build()?);
             }
             12 => {
@@ -741,10 +749,18 @@ fn process_hit_against_npc(state: &mut PlayerState, host: Option<&PlayerHostResu
             }
             13 => {
                 let p = swung_item_path_point(&state.record, 0.9, need(h)?.float_value);
+                if let Some(loc2) = super::u63_small::rotated_relative_point(&state.record, &state.facts, p, false, true, 0) {
+                    fast_loc2 = Some(loc2);
+                    state.phase = 14;
+                    continue;
+                }
                 return yield_at(state, 14, OutWriter::call(PLAYER_CALL_ROTATED_RELATIVE_POINT).vec2(p).bool(false).bool(true).int(0).build()?);
             }
             14 => {
-                let loc2 = ArgReader::outputs(need(h)?).vec2()?;
+                let loc2 = match fast_loc2.take() {
+                    Some(v) => v,
+                    None => ArgReader::outputs(need(h)?).vec2()?,
+                };
                 let loc = (state.locals_f[LF_LOC1_X], state.locals_f[LF_LOC1_Y]);
                 let n = Npc::load(state);
                 let flag2 = line_rectangle_distance(n.hitbox(), loc, loc2) <= 16.0;
@@ -1072,7 +1088,7 @@ fn process_hit_against_npc(state: &mut PlayerState, host: Option<&PlayerHostResu
                     r.batbat_can_heal = 0;
                     heal_life(r, 1);
                     if ctx.input.my_player == r.who_am_i {
-                        return yield_at(state, 114, OutWriter::call(PLAYER_CALL_HEAL_EFFECT).int(1).bool(true).build()?);
+                        return yield_at(state, 114, super::u63_small::heal_effect(1));
                     }
                 }
                 state.phase = 114;
@@ -1361,7 +1377,7 @@ fn melee_hit_pvp(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: 
                     r.batbat_can_heal = 0;
                     heal_life(r, 1);
                     if ctx.input.my_player == r.who_am_i {
-                        return yield_at(state, 7, OutWriter::call(PLAYER_CALL_HEAL_EFFECT).int(1).bool(true).build()?);
+                        return yield_at(state, 7, super::u63_small::heal_effect(1));
                     }
                 }
                 state.phase = 7;

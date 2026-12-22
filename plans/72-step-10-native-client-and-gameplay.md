@@ -5836,3 +5836,34 @@ Hermes boots dyed; the wings dye removed at 150), plus `n10b8-player` and `n10b8
 rows and every tick equal, 0 failures, 0 exceptions, no unsupported ids. The dye values follow (1,33,59,1,33 then the wings dye 0).
 The nested counters are not printed in a capture's log (the per-entry summary is a census output), so the hook is checked only by
 its unit test here; for the 10b gate census.
+
+## 10b-8 part 5 (a) last stop status (2026-12-21, Sonnet agent; the user: all remaining small calls in one stop, SelectedItemState after)
+
+Gate: `cargo build --release -p terraria_rs -p trs_client` 0 errors; `--lib player` 803 and `--lib item` 407 passing; `tools/build-server.sh` / `tools/build-host.sh` `errors=0`; `player-unit-boundaries` idempotent on both trees; `gen-player-record.py --check` clean. No run, no capture. New Rust about 700 lines (`player/u63_small.rs` plus edits); new C#: `PlayerUnit63Small.cs` (unit 63 id block: services 263000-263007, presentation 263500; no entries in unit 63).
+Pattern used: **inline** = a Rust function run in the caller's phase (the managed method stays for managed callers); **fast path** = native for the common ticks, and the old CALL runs with the state untouched on the rare presentation tick (so the managed body gives exactly pristine's result); **entry** = a hooked entry (rewriter row), reached through the old CALL (the Update entry has no item rows).
+| Call | Result |
+|---|---|
+| `Update_SnakeBand`, `Update_AmmoCycler`, `Update_SentryBackpack` (CALLs 124, 122, 123) | inline, native (`u1_body_a` phases 9-13) |
+| `Update_HarpyCharm` (120) | inline cooldown tick; the spent tick (`HarpyCharmEffect`) is the old CALL |
+| `Update_SnappingStone` (119), `Update_TimerCrit` (118) | fast path: native except the recharge tick / the tick that reaches full charge with the accessory (sound, dust) |
+| `UpdateReleaseUseTile` (126) | inline (`u5_body_e`) |
+| `UpdateFishingBobber` (572) | inline in `u30_equips` and `u32_equip_func_a` (item type from the row) |
+| `Update_AdjustTileTargetForDisplayJars` (121) | inline in `u1_body_a` (tile reads native; `held_stack` for `FitsJar`; a null tile is the managed run, as pristine throws) |
+| `TrySpawningFaelings` (114) | native; `ZoneShimmer` (zone bits are not in the record) and `SpawnFaelings` are services 263000/263001 |
+| `ChestChangeEvents` (127) | native; chest x/y from the chest store, `BigMimicSummonCheck` / `GasTrapCheck` are services 263002/263003 |
+| `DoUnbreakableWallScan(force)` (80) | native; the scan (guard `dualDungeonsSeed`) and the broadcast are services 263004/263005; tile coordinates by `>> 4` |
+| `GetWingStats` (134) | native table `get_wing_stats` (`WingStatsInitializer`, all 51 wings), inline in `u9_wings`, `u58_wing_frame`, `u33_equip_func_b`, `u4_body_d` |
+| `RotatedRelativePoint` (519) | inline for the plain case (not sitting, not sleeping; `fullRotation`, `gfxOffY`, `mount.PlayerOffset`, `pushFromOriginHack`); the sitting/sleeping offsets stay the CALL. Sites: `u15_styles`, `u16_melee` (2), `u17_shoot_a` |
+| `HealEffect` (526) | presentation 263500 (`CombatText.NewText` + `NetMessage.SendData(35)` when netMode 1 and local): 4 sites; all pass `broadcast: true` |
+| `UpdatePet(i)` (83) | entry 988 (item row 91, `PlayerItemHook`), filter service 263006, `AddBuff`, use sound |
+| `RemoveAllGrapplingHooks` (530) | entry 989: service 263007 (`ClearGrapplingBlacklist`), `grappling[0] = -1`, `grapCount = 0`, then `Projectile.Kill` CALL 626 per own hook in index order |
+| `ItemCheck_PlayInstruments` (517) | **still CALL**: needs the mouse buttons and release flags, `Main.Camera.SmallerScaledAxis` (zoom), `Main.musicPitch` and `PlayGuitarChord`/`PlayDrums`: not in the world input (a new input field is a hard stop) |
+| `SpawnMinionOnCursor` (149) | **still CALL**: `Main.MaxWorldViewSize` + world-border clamp (client camera) and the `IEntitySource` projectile creation |
+| `GetHurtTile` (132) | **still CALL**: `Collision.HurtTiles` and the `TouchedTiles` list are host state outside the record |
+| `UpdatePettingAnimal` (116) | **still CALL**: the `petting` struct and its target reference are not in the record |
+| `UpdateNearbyInteractableProjectilesList` (125) | **still CALL**: its result is the `_projectilesToInteractWith` list, state outside the record |
+| `StopVanityActions` (113) | **still CALL**: `StopPettingAnimal`, `sitting.SitUp`, `sleeping.StopSleeping` are managed helpers with net sends; nothing of its own |
+Final count: of the 26 small calls, 20 are native (inline, fast path, entry or presentation) and 6 stay CALLs (PlayInstruments, SpawnMinionOnCursor, GetHurtTile, UpdatePettingAnimal, UpdateNearbyInteractableProjectilesList, StopVanityActions); `Update_ReadInput`, `UpdateBuffs`, `UpdateEquips` stay by the user's decision.
+Tests: `u63_small` (4: cooldowns, rare ticks, release/bobber, rotated point), `u61_pets` (2: UpdatePet, RemoveAllGrapplingHooks), and the existing sequence/segment tests updated for the removed CALLs (u1, u2, u4, u9, u15, u17, u24, u32, u33, u58, nested, u14).
+Smoke: a healing potion and a life crystal (HealEffect text, the same amount; in multiplayer the send), a display jar next to the cursor with an item in hand (tile target snaps to the jar), a chest opened and closed (mimic and gas trap checks), a pet or light-pet item in the pet slot (buff added once, sound) and hidden toggle, Faelings in the Shimmer zone (spawn on entering), a grappling hook thrown then removed by dismount or death (`RemoveAllGrapplingHooks`), wing flight with wings 22/45/46 (fly time and hover), a mount 54 flight, a pointer rod swing, a sitting player firing a ranged weapon (RotatedRelativePoint CALL branch) and a standing one (native), the snapping stone and timer-crit accessories recharging, the nearby interactable projectile (still CALL).
+Open questions: none blocking. Reminder: unit 63 has no entries; entries 990-991 of unit 61 are free.

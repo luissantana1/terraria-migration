@@ -459,7 +459,7 @@ fn owner_only_code(state: &mut PlayerState, h: Option<&PlayerHostResult>, ctx: &
                 r.stat_life_max2 += 20;
                 r.stat_life += 20;
                 if me {
-                    return Ok(Step::Yield(21, OutWriter::call(PLAYER_CALL_HEAL_EFFECT).int(20).bool(true).build()?));
+                    return Ok(Step::Yield(21, super::u63_small::heal_effect(20)));
                 }
                 return Ok(Step::Go(21));
             }
@@ -476,7 +476,7 @@ fn owner_only_code(state: &mut PlayerState, h: Option<&PlayerHostResult>, ctx: &
                 r.stat_life_max2 += 5;
                 r.stat_life += 5;
                 if me {
-                    return Ok(Step::Yield(24, OutWriter::call(PLAYER_CALL_HEAL_EFFECT).int(5).bool(true).build()?));
+                    return Ok(Step::Yield(24, super::u63_small::heal_effect(5)));
                 }
                 return Ok(Step::Go(24));
             }
@@ -1399,8 +1399,10 @@ mod tests {
         assert_eq!(&calls[..2], &[entry(PLAYER_ENTRY_TURRET_ALT_FEATURE_USE), entry(PLAYER_ENTRY_MINION_ALT_FEATURE_USE)]);
         let pos = |id: i32| calls.iter().position(|&c| c == id).unwrap_or_else(|| panic!("CALL {id} missing"));
         assert!(pos(entry(PLAYER_ENTRY_USE_WIRING_TOOLS)) < pos(PLAYER_CALL_PLAY_INSTRUMENTS));
-        assert!(pos(entry(PLAYER_ENTRY_USE_TELEPORT_ROD)) < pos(PLAYER_CALL_HEAL_EFFECT));
-        assert!(pos(PLAYER_CALL_HEAL_EFFECT) < pos(entry(PLAYER_ENTRY_USE_EVENT_ITEMS)));
+        let spos = |k: (u16, i32)| seen.iter().position(|x| *x == k).unwrap_or_else(|| panic!("{k:?} missing"));
+        let heal = spos((PLAYER_CMD_PRESENTATION, super::super::u63_small::PRES_HEAL_EFFECT));
+        assert!(spos((PLAYER_CMD_CALL, entry(PLAYER_ENTRY_USE_TELEPORT_ROD))) < heal);
+        assert!(heal < spos((PLAYER_CMD_CALL, entry(PLAYER_ENTRY_USE_EVENT_ITEMS))));
         assert!(pos(entry(PLAYER_ENTRY_USE_BOSS_SPAWNERS)) < pos(entry(PLAYER_ENTRY_PLACE_THING)));
         assert!(seen.contains(&(PLAYER_CMD_SERVICE, SVC_ACHIEVEMENT_SPECIAL)));
         // Damage 0 and not noMelee: the hitbox and use visuals run, the hits do not (damage is not > 0).
