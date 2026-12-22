@@ -370,14 +370,14 @@ internal static unsafe partial class PlayerBridge
 		for (int u = 0; u < UnitNames.Length; u++)
 		{
 			long n = 0, m = 0, f = 0;
-			for (int e = u * 16; e < u * 16 + 16 && e < PlayerEntry.Slots; e++) { n += _native[e]; m += _managed[e]; f += _failures[e]; }
+			for (int e = u * 16; e < u * 16 + 16 && e < PlayerEntry.Slots; e++) { n += _native[e] + NestedRuns(e); m += _managed[e]; f += _failures[e] + NestedFailures(e); }
 			native += n; managed += m; failures += f;
 			if (n > 0 || m > 0 || f > 0) units.Add(u + "-" + UnitNames[u] + ":" + n + "/" + m + "/" + f);
 		}
 		string segments = "";
 		for (int k = 0; k < 5; k++) if (_bodySegmentRuns[k] > 0 || _bodySegmentFailures[k] > 0) segments += (segments.Length == 0 ? "" : " ") + (k + 1) + ":" + _bodySegmentRuns[k] + "/" + _bodySegmentFailures[k];
 		List<string> entries = new List<string>();
-		for (int e = 0; e < PlayerEntry.Slots; e++) if (_native[e] > 0) entries.Add(e + ":" + _native[e]);
+		for (int e = 0; e < PlayerEntry.Slots; e++) if (_native[e] + NestedRuns(e) > 0) entries.Add(e + ":" + (_native[e] + NestedRuns(e)));
 		return "[PLAYER] update: native=" + native + " managed=" + managed + " failures=" + failures + (_updateOff ? " (PLAYER_UPDATE_OFF)" : "") + " ready=" + _ready
 			+ " units(native/managed/failures)=" + (units.Count == 0 ? "none" : string.Join(" ", units))
 			+ " nativeEntries=" + (entries.Count == 0 ? "none" : string.Join(",", entries))
@@ -392,9 +392,9 @@ internal static unsafe partial class PlayerBridge
 		"item43", "item44", "item45", "item46", "item47", "item48", "item49", "item50", "item51", "item52", "item53", "item54", "mount", "slot" };
 	internal static int UnitCount => UnitNames.Length;
 
-	internal static long NativeCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _native[entry] : 0;
+	internal static long NativeCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _native[entry] + NestedRuns(entry) : 0;
 	internal static long ManagedCalls(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _managed[entry] : 0;
-	internal static long Failures(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _failures[entry] : 0;
+	internal static long Failures(int entry) => entry >= 0 && entry < PlayerEntry.Slots ? _failures[entry] + NestedFailures(entry) : 0;
 	internal static long BodySegmentRuns(int segment) => segment >= 0 && segment < 5 ? _bodySegmentRuns[segment] : 0;
 	internal static long BodySegmentFailures(int segment) => segment >= 0 && segment < 5 ? _bodySegmentFailures[segment] : 0;
 	internal static string UnitName(int unit) => unit >= 0 && unit < UnitNames.Length ? UnitNames[unit] : "?";
@@ -405,7 +405,7 @@ internal static unsafe partial class PlayerBridge
 	{
 		done = default;
 		if (MinecartSweep.Pending && _depth == 0) MinecartSweep.RunWhenReady();
-		if (_updateOff || p == null || !Routed(entry) || !Ready() || !RunNative(p, entry, ref args, out done))
+		if (_updateOff || p == null || !Routed(entry) || !Ready() || (entry == PlayerEntry.Update && SyncNestedThen()) || !RunNative(p, entry, ref args, out done))
 		{
 			if (entry >= 0 && entry < PlayerEntry.Slots) _managed[entry]++;
 			return false;
@@ -413,6 +413,9 @@ internal static unsafe partial class PlayerBridge
 		_native[entry]++;
 		return true;
 	}
+
+	/// Plan 72 10b-8 counter hook: the nested driver's switches and counters are synced before every Update (always false: the Update goes on).
+	private static bool SyncNestedThen() { SyncNested(); return false; }
 
 	private static bool Routed(int entry)
 	{

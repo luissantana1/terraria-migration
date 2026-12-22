@@ -24,11 +24,86 @@
 
 use super::*;
 use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::Mutex;
 
 const MAX_FRAMES: usize = 64;
+const ENTRY_TABLE: usize = 1024;
+
+// The host's say and the host's books (plan 72 10b-8 counter hook). `ALLOWED[e]`: the C# side pushes whether it would take entry `e`
+// natively now (PLAYER_LIVE, the per-entry route, the global switch, startup ready); an entry that is not allowed takes the old CALL path
+// at once, so the host's wrapper counts it and honours its switches. In production nothing is allowed until the host says so; the unit tests
+// run with every entry allowed. `RUNS` / `FAILS`: what the driver completed natively and what failed back to the old CALL, per nested entry,
+// read by the host's per-entry counters; `FAIL_LOG` the entries that failed since the host last looked (its once-per-entry log line).
+static ALLOWED: [AtomicBool; ENTRY_TABLE] = [const { AtomicBool::new(cfg!(test)) }; ENTRY_TABLE];
+static RUNS: [AtomicI64; ENTRY_TABLE] = [const { AtomicI64::new(0) }; ENTRY_TABLE];
+static FAILS: [AtomicI64; ENTRY_TABLE] = [const { AtomicI64::new(0) }; ENTRY_TABLE];
+static FAIL_LOG: Mutex<Vec<i32>> = Mutex::new(Vec::new());
+
+fn slot(entry: i32) -> Option<usize> {
+    usize::try_from(entry).ok().filter(|k| *k < ENTRY_TABLE)
+}
+
+/// Whether the host lets the driver run `entry`.
+pub fn allowed(entry: i32) -> bool {
+    slot(entry).is_some_and(|k| ALLOWED[k].load(Ordering::Relaxed))
+}
+
+/// `trs_player_nested_allow(entry, allowed)`: the host's switch for one nested entry (1 allowed, 0 take the old CALL path). 0 on success.
+#[no_mangle]
+pub extern "C" fn trs_player_nested_allow(entry: i32, allowed: i32) -> i32 {
+    match slot(entry) {
+        Some(k) => {
+            ALLOWED[k].store(allowed != 0, Ordering::Relaxed);
+            0
+        }
+        None => -1,
+    }
+}
+
+/// `trs_player_nested_counts(entry, runs, fails)`: the driver's native completions and failures of `entry`. 0 on success.
+#[no_mangle]
+pub extern "C" fn trs_player_nested_counts(entry: i32, runs: *mut i64, fails: *mut i64) -> i32 {
+    let Some(k) = slot(entry) else { return -1 };
+    if runs.is_null() || fails.is_null() {
+        return -1;
+    }
+    unsafe {
+        *runs = RUNS[k].load(Ordering::Relaxed);
+        *fails = FAILS[k].load(Ordering::Relaxed);
+    }
+    0
+}
+
+/// `trs_player_nested_take_failure()`: the next nested entry that failed since the host last asked, or -1.
+#[no_mangle]
+pub extern "C" fn trs_player_nested_take_failure() -> i32 {
+    let mut log = FAIL_LOG.lock().unwrap_or_else(|e| e.into_inner());
+    if log.is_empty() {
+        -1
+    } else {
+        log.remove(0)
+    }
+}
+
+fn count_run(entry: i32) {
+    if let Some(k) = slot(entry) {
+        RUNS[k].fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+fn count_failure(entry: i32) {
+    if let Some(k) = slot(entry) {
+        if FAILS[k].fetch_add(1, Ordering::Relaxed) == 0 {
+            FAIL_LOG.lock().unwrap_or_else(|e| e.into_inner()).push(entry);
+        }
+    }
+}
 
 struct Frame {
     nonce: u16,
+    /// The nested entry (the host's counters are per entry).
+    entry: i32,
     record: Box<PlayerRecord>,
     rng: PlayerRng,
     args: PlayerCommand,
@@ -97,6 +172,11 @@ pub fn begin(
     if state.args.kind as i32 != PLAYER_ENTRY_UPDATE {
         return yield_at(state, resume_phase, fallback);
     }
+    // An entry the host does not let run (its route, PLAYER_LIVE, its global switch): the old CALL, which the host's wrapper counts and
+    // routes as before.
+    if !allowed(entry) {
+        return yield_at(state, resume_phase, fallback);
+    }
     let nonce = NONCE.with(|n| {
         let mut v = n.get().wrapping_add(1);
         if v == 0 {
@@ -107,6 +187,7 @@ pub fn begin(
     });
     let frame = Frame {
         nonce,
+        entry,
         record: Box::new(state.record),
         rng: PlayerRng::from_rng(rng),
         args: state.args,
@@ -145,12 +226,14 @@ fn run(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx: &PlayerCon
         Ok(c) if c.kind != PLAYER_CMD_DONE => Ok(c),
         Ok(_) => {
             let f = take(nonce).ok_or(PLAYER_ERR_BAD_STATE)?;
+            count_run(f.entry);
             restore_work(state, &f);
             // The body goes on as after the void CALL: a blank answer.
             dispatch(state, Some(&PlayerHostResult::default()), ctx, rng)
         }
         Err(_) => {
             let f = take(nonce).ok_or(PLAYER_ERR_BAD_STATE)?;
+            count_failure(f.entry);
             state.record = *f.record;
             if let Ok(r) = f.rng.to_rng() {
                 *rng = r;
@@ -275,6 +358,7 @@ mod tests {
     /// the driver returns to the body.
     #[test]
     fn movement_entries_run_inside_the_update_stream_without_their_call() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner()); // the counter-hook test switches one of these entries off for a moment
         let rec = PlayerRecord { who_am_i: 0, grav_dir: 1.0, grappling: [-1; 20], width: 20, height: 42, ..PlayerRecord::default() };
         for (entry, old_call) in [
             (PLAYER_ENTRY_HORIZONTAL_MOVEMENT, PLAYER_CALL_HORIZONTAL_MOVEMENT),
@@ -337,5 +421,61 @@ mod tests {
             assert_eq!(({ st.phase }, nonce_of(&st), live_frames()), (4242, 0, 0), "entry {entry}");
             assert_eq!(({ st.record.back }, { st.record.shield }), (-1, -1), "the visible accessories were reset inline");
         }
+    }
+
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    /// The counter hook: a completed nested run and a failure are counted per entry, a disabled entry takes the old CALL at once and
+    /// counts nothing (the host's wrapper counts it), and the first failure of an entry reaches the host's log queue once.
+    #[test]
+    fn the_host_counts_completions_and_failures_and_a_disabled_entry_takes_the_old_call() {
+        let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let entry = PLAYER_ENTRY_STICKY_MOVEMENT;
+        let counts = || {
+            let (mut r, mut f) = (0i64, 0i64);
+            assert_eq!(trs_player_nested_counts(entry, &mut r, &mut f), 0);
+            (r, f)
+        };
+        let (ps, ns, js) = tables();
+        let input = PlayerWorldInput::default();
+        let ctx = PlayerContext { input: &input, players: &ps, npcs: &ns, projectiles: &js, items: &[] };
+        let mut rng = UnifiedRandom::new(3);
+        let rec = PlayerRecord { who_am_i: 0, grav_dir: 1.0, grappling: [-1; 20], width: 20, height: 42, ..PlayerRecord::default() };
+        let (r0, f0) = counts();
+        // Allowed: runs to the hand-back and counts one completion.
+        let mut st = body_state(16, rec);
+        let mut cmd = begin(&mut st, &ctx, &mut rng, entry, [0; 8], 4242, call(PLAYER_CALL_STICKY_MOVEMENT));
+        for _ in 0..20 {
+            match cmd {
+                Ok(_) => cmd = dispatch(&mut st, Some(&PlayerHostResult::default()), &ctx, &mut rng),
+                Err(_) => break,
+            }
+        }
+        assert_eq!(counts(), (r0 + 1, f0));
+        // Disabled: the old CALL at once, nothing counted, no frame.
+        assert_eq!(trs_player_nested_allow(entry, 0), 0);
+        let mut st = body_state(16, rec);
+        let c = begin(&mut st, &ctx, &mut rng, entry, [0; 8], 4242, call(PLAYER_CALL_STICKY_MOVEMENT)).expect("old call");
+        assert_eq!(({ c.kind }, { c.ints }[0], { st.phase }, live_frames()), (PLAYER_CMD_CALL, PLAYER_CALL_STICKY_MOVEMENT, 4242, 0));
+        assert_eq!(counts(), (r0 + 1, f0));
+        assert_eq!(trs_player_nested_allow(entry, 1), 0);
+        // A failure: counted, queued for the host's log once.
+        let _ = FAIL_LOG.lock().map(|mut l| l.clear());
+        let mut st = body_state(16, rec);
+        let _ = begin(&mut st, &ctx, &mut rng, PLAYER_ENTRY_PLAYER_FRAME, [0; 8], 55, call(PLAYER_CALL_PLAYER_FRAME));
+        let (pr, pf) = {
+            let (mut r, mut f) = (0i64, 0i64);
+            trs_player_nested_counts(PLAYER_ENTRY_PLAYER_FRAME, &mut r, &mut f);
+            (r, f)
+        };
+        st.phase = 777;
+        let _ = dispatch(&mut st, Some(&PlayerHostResult::default()), &ctx, &mut rng);
+        let (mut r, mut f) = (0i64, 0i64);
+        trs_player_nested_counts(PLAYER_ENTRY_PLAYER_FRAME, &mut r, &mut f);
+        assert_eq!((r, f), (pr, pf + 1));
+        if pf == 0 {
+            assert_eq!(trs_player_nested_take_failure(), PLAYER_ENTRY_PLAYER_FRAME);
+        }
+        assert_eq!(trs_player_nested_counts(-1, &mut r, &mut f), -1);
     }
 }
