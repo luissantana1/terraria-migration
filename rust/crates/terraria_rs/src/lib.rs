@@ -36,6 +36,7 @@ pub mod projectile;
 pub mod sim;
 pub mod snapshot;
 pub mod tile_dust;
+pub mod tile_drops;
 pub mod tile_grid;
 pub mod unified_random;
 
