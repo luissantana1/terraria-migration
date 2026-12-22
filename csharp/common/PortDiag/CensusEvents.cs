@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -90,6 +90,8 @@ internal static class CensusEvents
 			case "sit": p.sitting.SitDown(p, int.Parse(a[1]), int.Parse(a[2])); break; // capture-only: as the interact on a seat tile does
 			case "sleepat": p.sleeping.StartSleeping(p, int.Parse(a[1]), int.Parse(a[2])); break; // capture-only: as the interact on a bed does
 			case "dye": { int slot = int.Parse(a[1]), ty = int.Parse(a[2]); p.dye[slot] = new Item(); if (ty > 0) p.dye[slot].SetDefaults(ty); break; } // capture-only: dye[SLOT] = TYPE
+			case "killtile": { int x = int.Parse(a[1]), y = int.Parse(a[2]); int before = Main.tile[x, y].type; bool act = Main.tile[x, y].active(); WorldGen.KillTile(x, y); Console.WriteLine("[CAP] killtile " + x + "," + y + " type " + before + " active " + act + " now " + Main.tile[x, y].active()); break; } // capture-only
+			case "randprobe": Console.WriteLine("[CAP] randprobe " + Main.rand.Next(1 << 30)); break; // capture-only: one draw, shows the shared stream's position
 			case "pstate":
 			{
 				// Capture-only (10b-8 smoke): the buffs, the mount and the stacks of inventory slots 0-9.

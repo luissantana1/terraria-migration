@@ -5958,3 +5958,12 @@ stream moves the same way. Dust types are checked by the harness, not by capture
 random: type 2 or 477 (grass, `Next(2)`), 583-589 (gem stone blocks, `Next(10)`), 633 and 634, 37 (meteorite), 23/24/661, 25/31/26 (`Next(2)` and the
 frame test), 204 and 478, 231 (larva), the wiring dust tile 314.
 No open questions.
+
+**10b-9a smoke (coordinator, 2026-12-21, after ac47d1f5):** capture-only events `killtile X Y` (`WorldGen.KillTile`, logs the type
+and the result) and `randprobe` (one `Main.rand.Next(1 << 30)`, showing the shared stream's position). `scratch-repro/visual/
+n10b9-killtile.script`: 17 tiles placed next to the player (dirt, stone, grass, copper, iron, gold, torch, gemspark 255 and 258,
+wood, platform, snow, ebonstone, demonite, grass again, 477, meteorite) and each broken, a rand probe after each. Native default:
+`[TILE-DUST] KillTile_MakeTileDust picks its dust natively`, 0 failures, 0 exceptions; `NATIVE_SIM=0` runs the managed body. The
+place, kill, rand-probe and `pstate` rows are equal native to managed: 14 tiles placed and broken, and every rand probe the same,
+so the dust choice consumed the shared stream exactly as vanilla. Not staged: bombs (presentation 1251), trees and palms, the wiring
+dust, mining with a pickaxe (presentation 221000).
