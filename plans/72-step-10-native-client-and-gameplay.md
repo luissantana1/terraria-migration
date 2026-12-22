@@ -6196,3 +6196,35 @@ tests and the harness only.
 **Found, pre-existing (not 9e):** after the bomb blast the managed run picks up 6 wood-wall drops (item 93), the native run 1 and leaves a world
 item. A native run with only the 9e hook switched off (temporary switch, reverted) shows the same 1, so it predates 9e (the native grab or the
 blast's wall drops). Added to the 10b gate list.
+
+## 10b-9f part 1 status (main session, 2026-12-22)
+
+**Scope check.** `Collision.HitTiles`, `HitTilesInACircle` and `SwitchTiles` are already native (`trs_hit_tiles`, `trs_switch_tiles` through
+`CollisionEffectsBridge`: the C# body only records a reference list, the Rust commands are what execute while the grid is live). Left for 9f:
+`Kill_ExplodeTiles` 383 with `ExplodeTiles` 50, `ShouldWallExplode` 17, `CanExplodeTile` 71, `ExplodeCrackedTiles` 21 (part 1, the tile and
+wall blast, done here), and `AI_147_Explosion` 275, `CreateGroundExplosion` ~60, `DoRainbowCrystalStaffExplosion` 41 (part 2: visual bursts
+that still draw `Main.rand` on a server, so their draws must stay in order).
+
+**Code.** `rust/crates/terraria_rs/src/proj_explode/` (`mod.rs` the five bodies, the per-type radii and the falling-block table, `cs_int` =
+Mono x64's `(int)f`; `ffi.rs` five exports and the layout check, one host callback `op(code, a, b, c, d)`; `tests.rs` 7 tests).
+`csharp/common/PortDiag/ProjExplodeBridge.cs`: the host ops are the tile reads (checked, and strict ones where vanilla dereferences without a
+null check, so a null tile throws at the same read), the tile sets, `Main.rand`, `KillTile`, `KillWall`, `PlaceTile(forced)`, `SlopeTile`,
+`BlockBelowMakesSandFall`, `SolidTile3`, the type-109 closest-player distance, `Item.RequestNewItem` (offset, ownership, zero velocity),
+`Convert`, `SendData(17)`, `CurrentlyMining`, the 736-738 sound and dust. After a managed exception every later op is a no-op and the
+exception is rethrown when the native call returns (nothing after vanilla's throwing read takes effect). Rewriter mode `proj-explode-native`
+(both trees, applied, idempotent; `Kill_ExplodeTiles` accepted as `internal` or `private`). Log line `[PROJ-EXPLODE] ... run natively`.
+
+**Harness** `tools/proj-explode-diff.sh` (`tools/proj-explode-diff/Harness.cs`): pristine method text with the hooks, a random 48x48 world
+(null entries, walls incl. 350, dungeon and chest and cracked sets, kill and place stubs that sometimes fail), random projectiles over the
+70 relevant types and others, all five entries: 320,000 cases (49,787 with a world write, 15,880 throwing where vanilla throws), 0
+mismatches; it first found the null-tile reads (fixed with the strict reads). Sensitivity: the wall blast ungated by `flag` gave 7,227
+mismatches; reverted. `(int)NaN` is not generated: .NET 10 (the harness) gives 0, the game's Mono gives `int.MinValue` (`cs_int`).
+
+**Smoke** (`scratch-repro/visual/n10b9-explode.script`, new capture event `tilesum X0 Y0 X1 Y1`: active tiles, walls, a hash of type, wall,
+frames and slope, and the native call count). A bomb, a dynamite and a sticky bomb at the player, a sand block dropped from the air. Native:
+3 native blasts, 0 failures, 0 exceptions; rand probes, tile and wall counts, the sand ball's dropped item (169) and the player's life equal
+to the `NATIVE_SIM=0` run. Two differences against `NATIVE_SIM=0`: the tile hash after the blast (counts equal, frames differ) and the
+world-item stacking (native merges 21 gray bricks into one item, managed leaves 21). A native run with only this hook switched off
+(temporary switch, reverted) gives byte-identical rows to the hooked run, so both differences predate 9f (tile framing after a kill on the
+native grid, the native world-item merge). They go to the 10b gate list with the 9e wood-wall pickup note (that scene now picks up 93 x6
+on both sides).

@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -108,6 +108,10 @@ internal static class CensusEvents
 				for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && !nbefore[i]) { sb3.Append(" npc" + Main.npc[i].type); Main.npc[i].active = false; }
 				Console.WriteLine(sb3.ToString()); DropBridge.Report(); break; }
 			case "projstatus": Console.WriteLine("[CAP] projstatus native player " + ProjStatusBridge.CallsPlayer + " pvp " + ProjStatusBridge.CallsPvP + " selfhurt " + ProjStatusBridge.CallsSelfHurt + " life " + p.statLife + " buffs " + string.Join(",", System.Linq.Enumerable.Where(p.buffType, b => b > 0))); break; // capture-only: the 10b-9e native call counters
+			case "tilesum": { // capture-only: active tiles, walls and an FNV hash of (type, active, wall, frames, slope) over a box
+				int x0 = int.Parse(a[1]), y0 = int.Parse(a[2]), x1 = int.Parse(a[3]), y1 = int.Parse(a[4]); int act = 0, walls = 0; uint h = 2166136261;
+				for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) { Tile t = Main.tile[x, y]; if (t.active()) act++; if (t.wall != 0) walls++; foreach (int v in new[] { t.active() ? t.type : -1, t.wall, t.frameX, t.frameY, t.slope() }) { h ^= (uint)v; h *= 16777619; } }
+				Console.WriteLine("[CAP] tilesum " + x0 + "," + y0 + ".." + x1 + "," + y1 + " active " + act + " walls " + walls + " hash " + h.ToString("x8") + " explode " + ProjExplodeBridge.Calls); break; }
 			case "placeobj": { int x = int.Parse(a[1]), y = int.Parse(a[2]), t = int.Parse(a[3]), st = int.Parse(a[4]), dir = int.Parse(a[5]); bool ok = WorldGen.PlaceObject(x, y, t, false, st, 0, -1, dir); Tile tl = Main.tile[x, y]; Console.WriteLine("[CAP] placeobj " + x + "," + y + " type " + t + " style " + st + " dir " + dir + " ok " + ok + " now " + tl.type + " active " + tl.active() + " frame " + tl.frameX + "," + tl.frameY); break; } // capture-only: WorldGen.PlaceObject (TileObject.CanPlace and Place)
 			case "pstate":
 			{
