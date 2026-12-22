@@ -5867,3 +5867,10 @@ Final count: of the 26 small calls, 20 are native (inline, fast path, entry or p
 Tests: `u63_small` (4: cooldowns, rare ticks, release/bobber, rotated point), `u61_pets` (2: UpdatePet, RemoveAllGrapplingHooks), and the existing sequence/segment tests updated for the removed CALLs (u1, u2, u4, u9, u15, u17, u24, u32, u33, u58, nested, u14).
 Smoke: a healing potion and a life crystal (HealEffect text, the same amount; in multiplayer the send), a display jar next to the cursor with an item in hand (tile target snaps to the jar), a chest opened and closed (mimic and gas trap checks), a pet or light-pet item in the pet slot (buff added once, sound) and hidden toggle, Faelings in the Shimmer zone (spawn on entering), a grappling hook thrown then removed by dismount or death (`RemoveAllGrapplingHooks`), wing flight with wings 22/45/46 (fly time and hover), a mount 54 flight, a pointer rod swing, a sitting player firing a ranged weapon (RotatedRelativePoint CALL branch) and a standing one (native), the snapping stone and timer-crit accessories recharging, the nearby interactable projectile (still CALL).
 Open questions: none blocking. Reminder: unit 63 has no entries; entries 990-991 of unit 61 are free.
+
+**Small-calls stop smoke (coordinator, 2026-12-21, after 8e76afc2):** eight scenes (`n10b8-player`, `-part4`, `-dashregen`,
+`-grabfull`, `-pets`, `-sitsleep`, `-dyes`, `-minion`), each native and `NATIVE_SIM=0`: `pstate` rows and the body frame Y and
+position on every tick from 100 equal; 0 native failures, 0 exceptions, no unsupported ids. Covered through these: wing stats
+(flight), the heart's `HealEffect` (full-inventory scene), pets, grapple removal, death. Not staged: display jars, chest change
+events, faelings, the snapping stone and timer-crit recharge (for the 10b gate). 10b-8 part 5 (a) is closed; `SelectedItemState`
+is the last piece of 10b-8.
