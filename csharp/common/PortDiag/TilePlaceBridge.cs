@@ -69,7 +69,7 @@ internal static unsafe class TilePlaceBridge
 		}
 	}
 
-	private static bool SetLookup(int id, int idx)
+	internal static bool SetLookup(int id, int idx)
 	{
 		switch (id)
 		{
@@ -90,11 +90,16 @@ internal static unsafe class TilePlaceBridge
 		case 15: return WallID.Sets.AllowsPlantsToGrow[idx];
 		case 16: return Main.tileMoss[idx];
 		case 17: return Main.tileAlch[idx];
+		case 18: return Main.tileNoAttach[idx];
+		case 19: return Main.tileTable[idx];
+		case 20: return TileID.Sets.IsATreeTrunk[idx];
+		case 21: return TileID.Sets.PreventsTileReplaceIfOnTopOfIt[idx];
 		default: throw new InvalidOperationException("unknown set " + id);
 		}
 	}
 
-	private static int Op2(int op, int* a, int n)
+	/// The 9c host operations (also used by `TileObjectBridge` for the tile reads and sets).
+	internal static int Op2(int op, int* a, int n)
 	{
 		switch (op)
 		{
@@ -116,6 +121,8 @@ internal static unsafe class TilePlaceBridge
 			case 9: return t.slope();
 			case 10: return t.bottomSlope() ? 1 : 0;
 			case 11: return t.checkingLiquid() ? 1 : 0;
+			case 13: return t.blockType();
+			case 14: return t.topSlope() ? 1 : 0;
 			default: throw new InvalidOperationException("unknown tile field " + a[2]);
 			}
 		}

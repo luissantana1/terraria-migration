@@ -56,7 +56,7 @@ namespace Terraria.ID
 		public static class Sets
 		{
 			public static bool[] IsADripTile = Mk(5, 7, 4), Torches = Mk(4, 13, 93), ResetsHalfBrickPlacementAttempt = Mk(3, 5, 8), BreakableWhenPlacing = Mk(2, 6, 9), NotReallySolid = Mk(7, 9, 5), IsBeam = Mk(11, 7, 3), Platforms = Mk(19, 3, 5),
-				tileMossBrick = Mk(13, 5, 7), BasicChest = Mk(21, 6, 11), TruncatesWalls = Mk(17, 4, 6);
+				tileMossBrick = Mk(13, 5, 7), BasicChest = Mk(21, 6, 11), TruncatesWalls = Mk(17, 4, 6), IsATreeTrunk = Mk(5, 3, 9), PreventsTileReplaceIfOnTopOfIt = Mk(7, 2, 8);
 			static bool[] Mk(int a, int b, int c) { var r = new bool[800]; for (int i = 0; i < 800; i++) r[i] = (i * a + b) % (c + 7) < 2 || i == a || i == a * 3; return r; }
 		}
 	}
@@ -86,6 +86,8 @@ namespace Terraria
 		public byte slope() => slp;
 		public void slope(byte s) { slp = s; }
 		public bool bottomSlope() => slp == 3 || slp == 4;
+		public bool topSlope() => slp == 1 || slp == 2;
+		public int blockType() { if (half) return 1; int n = slp; if (n > 0) n++; return n; }
 		public bool checkingLiquid() => checking;
 		public void color(byte c) { col = c; }
 		public void Clear(TileDataType t)
@@ -118,7 +120,7 @@ namespace Terraria
 		public static double rockLayer = 700, worldSurface = 500;
 		public static bool remixWorld, notTheBeesWorld, dontStarveWorld, tenthAnniversaryWorld;
 		public static Tile[,] tile = new Tile[4300, 1300];
-		public static bool[] tileSolid = new bool[800], tileCut = new bool[800], tileFrameImportant = new bool[800], tileSolidTop = new bool[800], tileMoss = new bool[800], tileAlch = new bool[800];
+		public static bool[] tileNoAttach = new bool[800], tileTable = new bool[800], tileSolid = new bool[800], tileCut = new bool[800], tileFrameImportant = new bool[800], tileSolidTop = new bool[800], tileMoss = new bool[800], tileAlch = new bool[800];
 		public static Player[] player = { new Player { direction = 1 }, new Player { direction = -1 } };
 		public static UnifiedRandom rand;
 		static Main()
