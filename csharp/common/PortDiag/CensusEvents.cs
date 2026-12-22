@@ -105,6 +105,7 @@ internal static class CensusEvents
 				sb.Append(" life " + p.statLife + "/" + p.statLifeMax + " mana " + p.statMana + "/" + p.statManaMax + " worldItems " + wi);
 				sb.Append(" mt " + p.MinionAttackTargetNPC + " mr " + (int)p.MinionRestTargetPoint.X + "," + (int)p.MinionRestTargetPoint.Y);
 				sb.Append(" sit " + p.sitting.isSitting + " sleep " + p.sleeping.isSleeping + ":" + p.sleeping.timeSleeping + " rot " + p.fullRotation.ToString("0.##"));
+				sb.Append(" sel " + p.selectedItem);
 				sb.Append(" dyes " + p.cHead + "," + p.cBody + "," + p.cLegs + "," + p.cWings + "," + p.cShoe + "," + p.cBack + "," + p.cShield);
 				sb.Append(" stool " + p.portableStoolInfo.IsInUse + " h " + p.height);
 				sb.Append(" grapCount " + p.grapCount + " torchLuck " + p.torchLuck.ToString("0.###"));
