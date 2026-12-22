@@ -6228,3 +6228,31 @@ world-item stacking (native merges 21 gray bricks into one item, managed leaves 
 (temporary switch, reverted) gives byte-identical rows to the hooked run, so both differences predate 9f (tile framing after a kill on the
 native grid, the native world-item merge). They go to the 10b gate list with the 9e wood-wall pickup note (that scene now picks up 93 x6
 on both sides).
+
+## 10b-9f part 2 status (main session, 2026-12-22): 10b-9f DONE
+
+The user chose to port the visual bursts now (menu answer "Port it all now", after the size estimate).
+
+**Code.** `rust/crates/terraria_rs/src/proj_burst/` (`mod.rs`: `AI_147_Explosion` all seven styles, `CreateGroundExplosion`,
+`DoRainbowCrystalStaffExplosion`, `GetCeleb2Color`, `Dust.NewDustPerfect`, `Main.hslToRgb`/`hue2rgb` with Mono's `(byte)` conversion, FNA's
+`Color.Lerp`, `Vector2.Lerp`/`Distance`/`Length`, `SafeNormalize`; the rotation and normalize helpers are the NPC module's `rotated_by` and
+`xna_normalize`; 3 unit tests. `ffi.rs`: three exports and the layout check; one host callback `op(code, a, b, args)` with a 12-slot argument
+block). `csharp/common/PortDiag/ProjBurstBridge.cs`: host ops `Main.rand.Next`/`NextDouble`, `Dust.NewDust`, `CloneDust`, the dust fields
+(velocity, scale, fadeIn, position, noGravity, color), `Gore.NewGore` and its velocity and position, `Framing.GetTileSafely`, `tileSolid`,
+`tileSolidTop`, `tileFrameImportant`, `KillTile_GetTileDustAmount`, `KillTile_MakeTileDust` (native since 9a, through its hook). Rewriter mode
+`proj-burst-native` (both trees, applied, idempotent). Log line `[PROJ-BURST] ... run natively`.
+
+**Harness on the game's own runtime.** `tools/proj-burst-diff.sh` builds the pristine text (the three methods with the hooks, the Utils
+helpers, hslToRgb, NewDustPerfect, CloneDust, NewGoreDirect, GetTileSafely, InWorld) against `terraria-reference/work`'s Mono BCL and the
+game's compiled FNA.dll, and runs it with a copy of the game's Mono loader (`reports/proj-burst-diff/rt/Harness.bin.x86_64` runs
+`Harness.exe`; the reference runtime is only read). So `Vector2`, `Color.Lerp`, `PackedValue` and the float conversions are the game's (it
+also confirmed Mono's `(int)NaN == int.MinValue`, which `cs_int` implements). The dust and gore stubs behave like a client (slots, offsets
+and velocities drawn from `Main.rand`) in two thirds of the cases and like the server (slot 6000/600, a dirty spare dust) in the rest.
+60,000 cases, 0 mismatches. Sensitivity: a one-ulp change of style 2's `0.05f`, a rounding `Color.Lerp` and a `1/3` hue offset of 0.3333 each
+gave mismatches; restored, 0.
+
+**Smoke** (`scratch-repro/visual/n10b9-burst.script`; `tilesum` now also prints the burst count). Celebration Mk2 (3930) with Rocket I
+(771), three volleys: 60 native bursts and 3 native blast calls, 0 failures, 0 exceptions; rand probes, tile sums and the player rows equal
+to the `NATIVE_SIM=0` run. The rainbow crystal staff's burst needs a sentry with targets; harness only.
+
+**10b-9f is closed** (part 1 bc7dd52f, part 2 this commit). Next: 10b-9g (waits for the user).
