@@ -5967,3 +5967,50 @@ wood, platform, snow, ebonstone, demonite, grass again, 477, meteorite) and each
 place, kill, rand-probe and `pstate` rows are equal native to managed: 14 tiles placed and broken, and every rand probe the same,
 so the dust choice consumed the shared stream exactly as vanilla. Not staged: bombs (presentation 1251), trees and palms, the wiring
 dust, mining with a pickaxe (presentation 221000).
+
+## 10b-9b status (2026-12-21, Sonnet agent): `WorldGen.KillTile_GetItemDrops` native, hook ON
+
+**Done in three parts** (commits 9598cbfd, 8a81a1b7, 1d717063). Pristine `WorldGen.cs` 64608-66743 (one method, 2,136 C# lines) ported statement for
+statement; Rust 2,227 lines (`rust/crates/terraria_rs/src/tile_drops/`: `mod.rs`, `part1-3.rs` by source range 64608-65317, 65318-66027, 66028-66743,
+`ffi.rs`), 6 unit tests; no snapshot bump, typed frame, command kind, input bit or client-kept value.
+
+**Design.** The method is one switch on the tile type; the arms are exclusive, so each part is its own `match ty` (an arm's `break` out of vanilla's
+switch is a `return`). The arms were translated mechanically from the pristine text by a script (not kept) and checked by the harness. Everything the
+method asks of the rest of the game is one host operation (`DropEnv::call4`, ops listed in `tile_drops/mod.rs` `op`), run in place on the live world
+and in vanilla's order: the table helpers `GetItemDrop_Chests/Dressers/Platforms/Bottles/Candles`, `GetCampfireItemDrop`, `GetStalactiteEchoDrop`,
+`Minecart.GetTrackItem`; `KillTile_GetTreeDrops` (ref outputs fetched with op 90); `IsHarvestableHerbWithSeed`; the closest player's `cordage`,
+`staffOfRegrowthBonus` and `HasItem` (via the private `GetPlayerForTile`); `netMode`, `tenthAnniversaryWorld`, `SpecialSeedFeatures.ShouldDropExtraWood`;
+and the side effects `dropXmasTree`, `TELogicSensor.Kill`, `PressurePlateHelper.DestroyPlate`, the honey write on `tileCache` and the hive's bee
+`NPC.NewNPC` with its velocity write (the two velocity draws are made natively between the `NewNPC` and the write, as vanilla does).
+`KillTile_ShouldDropSeeds` and `SetGemTreeDrops` are ported natively (they are a draw and a player item test). The helpers stay managed on purpose:
+they are table lookups or world services owned by other rows; running in place on the same `Main.rand` keeps the order exact. **Deviation from "all
+native" stated plainly:** the table helpers and `GetTreeDrops` are not ported here.
+
+**Random stream.** `WorldGen.genRand` is `Main.rand`; native draws through the host callback (`TileDropsBridge.Op` ops 1 and 2 call `Main.rand.Next(a)` and
+`Next(a, b)` on the live stream), as `world_time.rs` and 9a do. Draws inside managed helpers are on the same stream, in place. Tile reads (the palm
+trunk's walk down to the ground) are op 3, `Main.tile` with `Main.tileSolid`.
+
+**Rewriter mode `tile-drops-native`** (idempotent, both trees, applied; server and host builds `errors=0`): the first statement of
+`KillTile_GetItemDrops` becomes `if (TileDropsBridge.Live && TileDropsBridge.TryNative(x, y, tileCache, includeLargeObjectDrops, out ...)) return;`.
+`Live` needs `RUST_LIVE=1`, the library, a 20-byte layout match and every helper found by reflection (the helpers are private); log line
+`[TILE-DROPS] KillTile_GetItemDrops runs natively` once, `[TILE-DROPS] native drops failed (status N)...` on a failure (then managed). The switch is ON
+now (off until part 3, as asked).
+
+**Callers.** Native player service 221118 (`u21_place_tiles.rs`), `WorldGen.KillTile_DropItems`, `KillTile` and `Player.cs` 40436 still call the managed
+method, which is native inside. Direct native calls were not done.
+
+**Tests.** `cargo test --release -p terraria_rs --lib tile_` 124 passing (tile_drops 6: plain arms, 571/700/314, large objects only with the flag, trees,
+palm trunk with the tile map, Christmas tree, plates, seeds helper order, honey and bee order with draws, herbs, gem trees, jungle plants), `--lib player`
+807 passing. **Differential harness `tools/tile-drops-diff.sh`** (about 2 minutes): pristine method text with logging stubs for the helpers (they draw
+like the real ones) plus the real `TileDropsBridge.cs` and the real `libterraria_rs.so`: 31,964,000 cases (every tile type 0-799, frame sweeps, large
+object flag on and off, net modes 0-2, tenth anniversary, extra wood, the four player flag combinations, 5 random streams, the palm ground walk with
+holes); out values, helper calls in order, tile writes, bee NPC state and every draw equal: 0 mismatches. About 165,000 cases were skipped because
+vanilla itself throws on a null tile in the palm walk of a hand-made map.
+
+**What the smoke test should break** (native vs `NATIVE_SIM=0`, compare drops and the next random results): herbs at bloom (83 and 84 frames 0-6, both with
+and without the regrowth staff), pots (28; it drops through `Item` code elsewhere, the tile only types), gems and gem trees (583-589 with frames of an
+older tree, which draw), jungle plants (61, 74), hive blocks 225 (several, so both outcomes and the bees show: server `netMode` 2), life crystals (12,
+fixed item), trees with acorns (5, 596, 616, 634 via the tree helper: the draw count matters), palm (323) over sand and coral, vines (52, 62, 382) with
+and without cordage, grass plants (3, 73), ores and stone (the list of fixed drops), chests with `includeLargeObjectDrops` (21, 467, 88, 215, from
+`KillTile` with the large flag), a Christmas tree (171), a pressure plate (428) and a logic sensor (423). Compare the drops and the rand probe.
+No open questions.
