@@ -6023,3 +6023,61 @@ natively`, 0 failures, 0 exceptions. Both scenes equal native to `NATIVE_SIM=0` 
 item row: 12 tiles broke in the drops scene and the same 9 drops lay on the floor (dirt, stone, iron, copper, 4 hive blocks, a
 torch, gold, wood...). Most multi-tile objects (chest, dresser, campfire, Christmas tree) did not place through `place`, so their
 drops are not exercised; nor are herbs at bloom, gem trees, trees with acorns or palms (10b gate).
+
+## 10b-9c status (2026-12-21, Sonnet agent): `WorldGen.PlaceTile` and `KillTile_PlaySounds` native, hook ON
+
+**Done** (commits 18c75959 Rust and generator, 4f868411 bridge, rewriter mode and harness). Pristine `WorldGen.cs` 59953-60906 (`PlaceTile`, 954 C# lines) and 67079-67227
+(`KillTile_PlaySounds`, 149 lines) ported statement for statement; Rust 2,008 lines (`rust/crates/terraria_rs/src/tile_place/`: `place.rs`, `sounds.rs` generated,
+`mod.rs` ops and tests, `h.rs` helper ids, `ffi.rs`), 5 unit tests. No snapshot bump, typed frame, command kind, input bit or client-kept value. One part
+(954 lines is under the 1,200 limit).
+
+**Native vs helper.** Native: every condition and branch of both methods (the tile-type decision chain, the water and torch rules, the moss switch, the flower and
+herb placing rules with their `genRand` draws and `NextFromList`, the 71/129/178/184/136/442/4/10/20 neighbour checks, the default tile write with the sand paint
+rule, the after-placing frame, wall truncation and sounds, and all of the break-sound table). Managed, called in place through one host operation each (`h::*`, 59
+call sites, dispatched by `TilePlaceHelpers.Call`): `SquareTileFrame`, `SquareWallFrame`, `SolidTile`, `IsTreeType`, `TopEdgeCanBeAttachedTo`,
+`IsFitToPlaceFlowerIn`, `InWorld`, `HasValidGroundFor...`, `CheckAndAdjustMultiDirectionalTile`, `GetRainbowPaintIDForPosition`, `GrowCatTail`, `PlaceCatTail`
+(its `Point` comes back through `OUT`), `PlaceLilyPad`, `PlantSeaOat`, `PlaceBamboo`, `PlaceUnderwaterPlant`, `PlaceObject`, `PlaceChest`, `PlaceDoor`,
+`PlaceJunglePlant` and all the `Place1x1..Place6x4Wall`, `PlaceSign`, `PlaceAlch`, `PlacePot`, ... (the multi-tile helpers; `TileObject` is reached through them),
+`Collision.EmptyTile`, `TileObjectData.GetTileData` (water placement), `Minecart.PlaceTrack`, the sound engine and `Dust.NewDust(14)`. They run on the same `Main.rand`
+in vanilla's order, so draws inside them stay exact; the managed `NewDust` and sound calls keep the hit-feed windows seeing real dust and sounds.
+
+**Tile write path.** The same path the managed setters use today: native calls the host operation `TILE_SET`, which sets the field on the managed `Tile`
+(`tile.type = ..`, `active(..)`, `frameX`, `frameY`, `halfBrick`, `slope`, `color`, `Clear`); under `RUST_LIVE` a bound `Tile` writes only its own field into the
+native record (rewriter mode `tile-grid-native-write`), so the native grid stays the single store and no second write path exists. Tile reads (`TILE_GET`) and
+the content sets (`SET`: `tileSolid`, `tileCut`, `tileMoss`, `tileAlch`, `TileID.Sets.*`, `WallID.Sets.AllowsPlantsToGrow`) go through the host too, so a
+mod's table rows are seen. Each placed tile costs about 5-20 host calls; during world generation or loading the managed body runs instead
+(`TryPlaceTile` returns false when `isGeneratingOrLoadingWorld`, same result, no call overhead on millions of generated tiles).
+
+**Random stream.** Host ops 1 and 2 call `Main.rand.Next(a)` and `Next(a, b)` (`genRand` is `Main.rand`); `genRand.NextFromList<int>` is one `Next(len)` draw (`nfl`).
+
+**Rewriter mode `tile-place-native`** (idempotent, both trees, applied; server and host builds `errors=0`): the first statement of `PlaceTile` becomes
+`if (TilePlaceBridge.Live && TilePlaceBridge.TryPlaceTile(i, j, Type, mute, forced, plr, style, out bool r)) return r;` and the first statement of
+`KillTile_PlaySounds` becomes `if (TilePlaceBridge.Live && TilePlaceBridge.TryPlaySounds(i, j, fail, tileCache)) return;`. `Live` needs `RUST_LIVE=1` and the library
+(a probe call answers "bad argument"); log line `[TILE-PLACE] PlaceTile and KillTile_PlaySounds run natively` once; a native failure prints `[TILE-PLACE] native
+PlaceTile failed (status N); it stays managed from now on`. Hook ON now. A managed exception inside a host operation is held and rethrown after the native call
+returns (it cannot cross the native frames).
+
+**Callers.** The native player service 221108 (`u21_place_tiles.rs`) and every managed caller of `PlaceTile(` still call the managed method, native inside; `KillTile`
+calls `KillTile_PlaySounds` the same way. Direct native calls are not done.
+
+**Generator.** `tools/gen-tile-place.py` (`--check` compares) translates the two pristine methods into `place.rs`, `sounds.rs`, `h.rs` and `csharp/common/PortDiag/
+TilePlaceHelpers.cs` (one `case` per helper call site, the vanilla call with the vanilla arguments). Hand patches inside it: the `TileObjectData` water test, the `PlaceCatTail`
+`Point`, the `bool` and `inheritPaint` arguments, and the `type` local rename. It prints two `UNHANDLED` lines for exactly those statements.
+
+**Tests and gate.** `cargo test --release -p terraria_rs --lib tile_place` 5 passing, `--lib player` 807 passing; `cargo build --release -p terraria_rs -p trs_client` 0
+errors. **Differential harness `tools/tile-place-diff.sh`** (about 2 minutes): the two pristine method texts with stubs for `Tile`, `Main`, the sound engine, the content
+sets and every helper (stubs generated from the pristine signatures: they log their arguments, `PlaceCatTail` draws, `Place*` touch the tile), the real `TilePlaceBridge.cs`
+and the generated `TilePlaceHelpers.cs`, and the real library: 328,000 cases (every tile type 0-799 with 9 styles, mute/forced/plr, four random neighbour maps with null
+cells, halfbrick, slopes, liquid and walls, 64 world flag combinations, border and out-of-range positions, five random streams, break sounds for every type with `fail` and
+`isGeneratingOrLoadingWorld`): the return value, the helper and sound calls in order, the tile writes in the neighbourhood and every draw are equal, 0 mismatches
+(148 cases skipped where vanilla itself throws). A deliberate one-constant mutation of `place.rs` was caught (368 mismatches), then reverted.
+
+**What the smoke test should do** (native vs `NATIVE_SIM=0`; compare the tile grid after each placement and the rand probe): place single tiles (dirt, stone, wood, sand) in
+air and next to others; plants on grass (weeds 3, flowers 24 and 201, the jungle plants 61, 236, 238), grass seeds on dirt (2, 23, 199), moss on stone (381 and the
+others), torches on a wall, on a solid tile, in water (type 4 with styles 0, 8, 11, 17), ropes (213) and platforms (19), a tile placed with a random style (a pot 28 and a
+chest 21 through the player item, banners, statues, a door 10), multi-tile objects through `PlaceTile` (type 14 table, 15 chair, 16 anvil, 17 furnace, 18 workbench,
+34 chandelier, 79 bed, 91 banner, 101 bookcase, 104 grandfather clock), lily pad 518 and cattails 519 on water, bamboo 571, a minecart track 314, an alchemy herb 82-84
+on clay pot, and a placement that fails (grass on stone, a sapling in water). Break (`killtile`) a tile of each sound family: dirt (0), stone ore (6), plant (3), gem (63-68),
+glass (21 mapping), a chest (21), ice, pots, a tile 147 (random pick), 231, 485, 13 (bottle: second sound), and with `fail` set (a hit that does not break) to see the two
+rules. Compare the writes, the sounds queue and the next random results.
+No open questions.
