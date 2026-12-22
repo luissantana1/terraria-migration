@@ -37,6 +37,8 @@ pub mod golf_tee;
 pub mod hit_tile;
 pub mod liquid_place;
 pub mod npc_new;
+pub mod player_misc;
+pub mod player_visuals;
 pub mod proj_burst;
 pub mod proj_explode;
 pub mod proj_status;

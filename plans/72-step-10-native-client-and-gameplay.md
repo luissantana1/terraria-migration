@@ -6419,3 +6419,50 @@ threshold, the re-roll and the cactus rule only after the harness was made to re
 mining the floor, a red wrench placing wire, a wire cutter cutting it: 17 native `HitTile` calls, 3 `CanKillTile`, 3 tiles broken, 7 wire
 tool calls; 0 failures, 0 exceptions; every row (tile hash with wires, rand probes, world items, player rows) equal to the `NATIVE_SIM=0` run.
 Next: 9h2d (waits for the user).
+
+## 10b-9h2d status (main session, 2026-12-22)
+
+**Code.** `rust/crates/terraria_rs/src/player_visuals/` (`UpdateVisibleAccessories` with `ItemIsVisuallyIncompatible` and
+`UpdateVisibleAccessory`, `SetArmorEffectVisuals`, `ApplyArmorSoundAndDustChanges`, `ShouldDrawFootball`, the pure `SetMatch`, and unit 58's glue:
+the hermes step-sound defaults 258103, the PlayerFrame mount block 258104, the football arm 258105). The player stays managed: every field read
+and write is one host operation by field id; the ids and the C# switch `csharp/common/PortDiag/PlayerVisualFields.g.cs` are generated with the
+Rust constants (`player_visuals/fields.rs`) by `tools/gen-player-visuals.py [--check]` (151 fields after 9h2e; setters cast to the declared
+type, floats as bits; `position` is a property in the server tree, so its setter assigns the vector). The mount's methods, the dust and
+`SetCompositeArmBack` are managed calls in place. `csharp/common/PortDiag/PlayerVisualsBridge.cs`; unit 58's handlers 258103-258105 call it
+when `Live` (the managed code stays the fallback). Rewriter mode `player-visuals-native` (5 hooks on Player.cs). Log line `[PLAYER-VISUALS]`.
+
+**Harness.** `tools/player-visuals-diff.sh` (new, on the game's Mono with the real FNA.dll; pristine methods pasted into a stub Player, unit
+58's managed glue as the reference of the glue entries; every field randomized by reflection, every field, the call trace and every draw
+compared): 48,000 cases, 0 mismatches. Sensitivity: a SetMatch entry, an armour-set triple, the accessory slot order, the mount dust offset
+(caught after the harness was biased toward the flight-dust path), the football item and a leg slot each gave mismatches; restored, 0.
+
+**Smoke** (`n10b8-player.script`, `n10b8-dyes.script`, native against `NATIVE_SIM=0`): tick logs equal; the landed and dye grabs differ by 3
+pixels, the flight grab only in random dust and sparkle positions (judged at 2x crops).
+
+## 10b-9h2e status (main session, 2026-12-22): 10b-9 DONE
+
+**Code.** `rust/crates/terraria_rs/src/player_misc/`: `Player.ChangeDir`, `RemoveAllGrapplingHooks`, `PlayerNoSpaceTeleport`, `QuickMinecart`
+and `QuickMinecartSnap` (with `Collision.GetTilesIn`), `WorldGen.IsRope` (both overloads, with `GetRopeEnds`), `Mount.CanMount`,
+`Mount.TryDismountWithResult`, `NPC.BigMimicSummonCheck`, `Projectile.GasTrapCheck`. `Mount.Dismount` was already native (the player module's
+MountDismount entry). `ChangeDir` and `RemoveAllGrapplingHooks` already enter the player module through `PlayerBridge.Wants`; their managed
+fallback bodies (`ChangeDirCSharp`, `RemoveAllGrapplingHooksCSharp`) are the ones hooked. Field access reuses the 9h2d accessor table (32 more
+fields); tiles, chests, collision, teleport, spawns, network sends and the private members (`FailedNoSpaceCount`, `Mount.mounts`,
+`LaunchMinecartHook`, by reflection) are host operations. `csharp/common/PortDiag/PlayerMiscBridge.cs` rethrows a host exception as it was
+(`ExceptionDispatchInfo`), so vanilla's index and null exceptions keep their type. Rewriter mode `player-misc-native` (10 hooks: Player.cs,
+WorldGen.cs, Mount.cs, NPC.cs, Projectile.cs). Log line `[PLAYER-MISC]`; `tilesum` prints the `visuals` and `misc` counters.
+
+**Stay managed (decided here, by the 10b-8 rule for code that only touches managed objects):** the three glue services, the gem scan 202001
+(`Item.TurnToAir` over the inventory), `movementAbilitiesCache` 202004 (a struct with private fields) and `doorHelper` 208106 (a private
+field). Porting them would add fields to the player record for about 35 lines.
+
+**Harness.** `tools/player-misc-diff.sh` (new, on the game's Mono with the real FNA.dll; pristine methods pasted into stubs; per case a random
+world with null tiles, chests, 1,000 projectiles and mount data; result, thrown exception, call trace, every player field and the whole world
+compared): 25,000 cases (195 vanilla throws), 0 mismatches. Sensitivity: 13 breaks (the pulley snap, the hook count, the teleport net
+mode, the `GetTilesIn` clamp, the snap's parkour rule, the rope range and the rope tile types, the mount-56 wet rule, the dismount result, the
+mimic chest frame band, the mimic's 467 kind, the gas offsets) each gave mismatches; the two mimic breaks only after the stub's `ClearTile` was
+made vanilla's (type and frames stay) and the cases were biased toward single-key chests; restored, 0.
+
+**Smoke** (`scratch-repro/visual/n10b9-misc.script`: quick mount and dismount, a hook released by a jump, a rope column climbed, direction
+changes), native against `NATIVE_SIM=0`: every `pstate` row and the `tilesum` hash equal, tick logs equal; 38 native `player_misc` calls.
+
+10b-9 is closed. Next: 10b-10 (waits for the user).

@@ -44,6 +44,7 @@ internal static unsafe partial class PlayerBridge
 				break;
 			case 258103:
 				// 36296-36316 without the two armour flags (native): the hermes defaults, ApplyArmorSoundAndDustChanges, the legs-140 sound.
+				if (PlayerVisualsBridge.Live && PlayerVisualsBridge.HermesAndArmorSound(p)) { handled = true; break; }
 				p.hermesStepSound.SoundType = 17;
 				p.hermesStepSound.SoundStyle = -1;
 				p.hermesStepSound.IntendedCooldown = 9;
@@ -57,11 +58,12 @@ internal static unsafe partial class PlayerBridge
 				handled = true;
 				break;
 			case 258104:
-				PlayerFrameMountBlock(p);
+				if (!(PlayerVisualsBridge.Live && PlayerVisualsBridge.MountBlock(p))) PlayerFrameMountBlock(p);
 				result->IntValue = p.mount.BodyFrame;
 				handled = true;
 				break;
 			case 258105:
+				if (PlayerVisualsBridge.Live && PlayerVisualsBridge.Football(p)) { handled = true; break; }
 				p.drawingFootball = false;
 				if (p.ShouldDrawFootball())
 				{
