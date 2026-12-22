@@ -5799,3 +5799,10 @@ The driver is the one of "10b-8 nested driver, group 1 status" (`player/nested.r
   campfire and heart lantern; buffs ticking unchanged (CALL 67 stays); death: die and respawn (dead branch, `dead_time`, the respawn timer, the minions reset), and the ghost on a hardcore death or a revenge-less ghost; the sit and sleep scenes again. `[PLAYER] native entry ... failed` lines show only entries 400, 480 (still wrapper) or the Update itself now; the
   entries moved here report their failures as a fallback CALL.
 * **Open questions:** (1) UpdateBuffs and UpdateEquips need the item table inside the Update pump: give the Update entry a lazy row view in the host, or keep them as CALLs for good? (2) The per-entry C# counters of the nested entries: add a counter hook in the driver (a service-free way to count) if the census needs them.
+
+**Groups 2-4 smoke (coordinator, 2026-12-21, after d0b0e430):** new `n10b8-dashregen.script` (Shield of Cthulhu 3097, climbing
+claws 953, Band of Regeneration 49; life 40/100; a double-tap dash, a jump, then death and a 30-tick respawn) plus `n10b8-part4`
+(grapple), `n10b8-player` (wings, boots, flight), `n10b8-sitsleep`, `n10b8-grab`, each native and `NATIVE_SIM=0`: `pstate` rows
+and the body frame Y and position on every tick from 100 equal; 0 native failures, 0 exceptions, no unsupported ids. The dash
+happened (up to ~28 px a tick at tick 130), life regenerated (41 to 44), the player died (0/100) and respawned (100/100). Wall slide
+and sticky tiles not staged. The two questions above wait for the user.
