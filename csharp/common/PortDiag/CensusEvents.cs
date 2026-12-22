@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -93,6 +93,7 @@ internal static class CensusEvents
 			case "killtile": { int x = int.Parse(a[1]), y = int.Parse(a[2]); int before = Main.tile[x, y].type; bool act = Main.tile[x, y].active(); WorldGen.KillTile(x, y); Console.WriteLine("[CAP] killtile " + x + "," + y + " type " + before + " active " + act + " now " + Main.tile[x, y].active()); break; } // capture-only
 			case "randprobe": Console.WriteLine("[CAP] randprobe " + Main.rand.Next(1 << 30)); break; // capture-only: one draw, shows the shared stream's position
 			case "witems": { var sb2 = new System.Text.StringBuilder("[CAP] witems"); for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active) sb2.Append(" " + Main.item[i].type + "x" + Main.item[i].stack); Console.WriteLine(sb2.ToString()); break; } // capture-only: the active world items
+			case "placeobj": { int x = int.Parse(a[1]), y = int.Parse(a[2]), t = int.Parse(a[3]), st = int.Parse(a[4]), dir = int.Parse(a[5]); bool ok = WorldGen.PlaceObject(x, y, t, false, st, 0, -1, dir); Tile tl = Main.tile[x, y]; Console.WriteLine("[CAP] placeobj " + x + "," + y + " type " + t + " style " + st + " dir " + dir + " ok " + ok + " now " + tl.type + " active " + tl.active() + " frame " + tl.frameX + "," + tl.frameY); break; } // capture-only: WorldGen.PlaceObject (TileObject.CanPlace and Place)
 			case "pstate":
 			{
 				// Capture-only (10b-8 smoke): the buffs, the mount and the stacks of inventory slots 0-9.

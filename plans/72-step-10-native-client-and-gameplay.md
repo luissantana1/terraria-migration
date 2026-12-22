@@ -6136,3 +6136,13 @@ workbenches (table anchors, platforms), beds, doors (10) and open/close frames, 
 paintings on walls (anchor wall), a pot (28) and a statue with a random style (random style range, repeated placements at the same spot to use the random cache), candles and lanterns, platforms, trees
 saplings next to trunks (tree anchors), and failing placements: no anchor, an occupied cell, a cell with liquid, near the world edge, and a placement over a cuttable plant (it is killed first). Compare the
 `onlyCheck` previews by placing with the smart cursor hovering. No open questions.
+
+**10b-9d smoke (coordinator, 2026-12-22, after e28a9f2a):** capture-only event `placeobj X Y TYPE STYLE DIR`
+(`WorldGen.PlaceObject`, i.e. `TileObject.CanPlace` then `Place`; logs the result and the base tile's frame). New
+`scratch-repro/visual/n10b9-tileobj.script` (chairs facing left and right, a table, a work bench, a bed, a door, a chest, a dresser, a
+torch, a pot and a statue with random styles, a lamp, a hanging lantern, a bottle; a pot placed, broken and placed again at one spot
+for the random cache; an occupied cell and a cell in the air; a rand probe after each) plus a rerun of `n10b9-place`. Native default:
+`[TILE-OBJECT] ... run natively`, 0 failures, 0 exceptions; both scenes equal native to `NATIVE_SIM=0` in every placement (result,
+type, frame), rand probe, world item and `pstate` row. Succeeded: both chairs, the table, the work bench, the bed, the pot twice;
+the others failed the same way on both sides (support or overlap in this spot). Wall-anchored paintings, ceiling banners and the
+smart-cursor preview (`onlyCheck`) not staged (10b gate).
