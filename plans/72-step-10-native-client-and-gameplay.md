@@ -5829,3 +5829,10 @@ Gate (both commits): `cargo build --release -p terraria_rs -p trs_client` 0 erro
 * **Smoke checks:** equip dyes in the dye slots under armour (head, body, legs: item ids of dyes such as Red Dye 1007, Blue Dye 1015, Black Dye 1032; `give` then `equip` in dye slots 0-9 and the misc dye slots under the pet and light slots) and a wing, a cape (back item), balloon, shield and boots in accessory slots: `pstate` (the `c*` rows) native against `NATIVE_SIM=0`, with the accessory hide toggles on and off,
   a robe set (wearsRobe), the vanity slots (rows 10-19), and the extra accessory slot (8) locked (no extra slot) and unlocked; entry 987 counter rises with 0 failures; the nested entries' counters (928, 929, 96, ...) now rise with the nested runs, and `PLAYER_UPDATE_OFF=1` or a disabled route must show the old CALL path (managed counts).
 * **Open questions:** none blocking.
+
+**Counter hook and UpdateDyes smoke (coordinator, 2026-12-21, after 627969a2):** capture-only event `dye SLOT TYPE`; `pstate`
+prints `cHead, cBody, cLegs, cWings, cShoe, cBack, cShield`. `n10b8-dyes.script` (armour with dyes 1007, 1015, 1032; angel wings and
+Hermes boots dyed; the wings dye removed at 150), plus `n10b8-player` and `n10b8-dashregen` reruns, each native and `NATIVE_SIM=0`:
+rows and every tick equal, 0 failures, 0 exceptions, no unsupported ids. The dye values follow (1,33,59,1,33 then the wings dye 0).
+The nested counters are not printed in a capture's log (the per-entry summary is a census output), so the hook is checked only by
+its unit test here; for the 10b gate census.

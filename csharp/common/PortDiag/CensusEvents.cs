@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -89,6 +89,7 @@ internal static class CensusEvents
 			case "mrest": p.MinionRestTargetPoint = p.Center + new Vector2(float.Parse(a[1]), float.Parse(a[2])); break; // capture-only
 			case "sit": p.sitting.SitDown(p, int.Parse(a[1]), int.Parse(a[2])); break; // capture-only: as the interact on a seat tile does
 			case "sleepat": p.sleeping.StartSleeping(p, int.Parse(a[1]), int.Parse(a[2])); break; // capture-only: as the interact on a bed does
+			case "dye": { int slot = int.Parse(a[1]), ty = int.Parse(a[2]); p.dye[slot] = new Item(); if (ty > 0) p.dye[slot].SetDefaults(ty); break; } // capture-only: dye[SLOT] = TYPE
 			case "pstate":
 			{
 				// Capture-only (10b-8 smoke): the buffs, the mount and the stacks of inventory slots 0-9.
@@ -104,6 +105,7 @@ internal static class CensusEvents
 				sb.Append(" life " + p.statLife + "/" + p.statLifeMax + " mana " + p.statMana + "/" + p.statManaMax + " worldItems " + wi);
 				sb.Append(" mt " + p.MinionAttackTargetNPC + " mr " + (int)p.MinionRestTargetPoint.X + "," + (int)p.MinionRestTargetPoint.Y);
 				sb.Append(" sit " + p.sitting.isSitting + " sleep " + p.sleeping.isSleeping + ":" + p.sleeping.timeSleeping + " rot " + p.fullRotation.ToString("0.##"));
+				sb.Append(" dyes " + p.cHead + "," + p.cBody + "," + p.cLegs + "," + p.cWings + "," + p.cShoe + "," + p.cBack + "," + p.cShield);
 				sb.Append(" stool " + p.portableStoolInfo.IsInUse + " h " + p.height);
 				sb.Append(" grapCount " + p.grapCount + " torchLuck " + p.torchLuck.ToString("0.###"));
 				Console.WriteLine(sb.ToString());
