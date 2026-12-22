@@ -32,7 +32,8 @@ Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE
 23. 10b-9h2b DONE (plan 72 "10b-9h2b status"): wall drops and `KillWall` native; harness 43,200 cases equal; smoke clean. 
 24. 10b-9h2c DONE (plan 72 "10b-9h2c status"): HitTile, CanKillTile, wire tools, Actuate native; harnesses `tools/hit-tile-diff.sh` (Mono) and `tools/tile-kill-diff.sh` equal; smoke clean (mining and wiring).
 25. 10b-9h2d DONE (plan 72 "10b-9h2d status"): armour and accessory visuals native (`player_visuals/`, generated field table `tools/gen-player-visuals.py [--check]`, `PlayerVisualsBridge.cs`, mode `player-visuals-native`, unit 58 glue 258103-258105); harness `tools/player-visuals-diff.sh` (Mono) 48k equal; smoke clean.
-26. 10b-9h2e DONE (plan 72 "10b-9h2e status"): ChangeDir, RemoveAllGrapplingHooks, PlayerNoSpaceTeleport, QuickMinecart(Snap), IsRope, CanMount, TryDismountWithResult, BigMimicSummonCheck, GasTrapCheck native (`player_misc/`, `PlayerMiscBridge.cs`, mode `player-misc-native`); the gem scan, `movementAbilitiesCache` and `doorHelper` glue stay managed services (decided there); harness `tools/player-misc-diff.sh` (Mono) 25k equal; smoke clean. 10b-9 CLOSED. NEXT (waits for the user): 10b-10.
+26. 10b-9h2e DONE (plan 72 "10b-9h2e status"): ChangeDir, RemoveAllGrapplingHooks, PlayerNoSpaceTeleport, QuickMinecart(Snap), IsRope, CanMount, TryDismountWithResult, BigMimicSummonCheck, GasTrapCheck native (`player_misc/`, `PlayerMiscBridge.cs`, mode `player-misc-native`); the gem scan, `movementAbilitiesCache` and `doorHelper` glue stay managed services (decided there); harness `tools/player-misc-diff.sh` (Mono) 25k equal; smoke clean. 10b-9 CLOSED.
+27. 10b-10a1 DONE (plan 72 "10b-10a1 status"): part a1 of `NPC.HitEffect` native with the frame for a2-a8 (`npc_hit/`, coverage table `tools/gen-npc-hit.py [--check]`, `NpcHitBridge.cs`, mode `npc-hit-native`, `[NPC-HIT]`, capture event `npchit`); harness `tools/npc-hit-diff.sh` (Mono) 60k equal, 22 breaks caught; smoke clean. NEXT (waits for the user): 10b-10a2.
 Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod performance) is in `PLATFORM_ARCHITECTURE.md` §13.
 
 ## Where the project stands
@@ -73,6 +74,7 @@ Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod
 | 10b-9h2c | DONE (smoke clean) | `HitTile` native on the pinned managed buffer (`hit_tile/`, `HitTileBridge.cs`, mode `hit-tile-native`), `CanKillTile`, the wire tools and `Wiring.Actuate` native (`tile_kill`, mode `tile-kill-native`); plan 72 "10b-9h2c status". |
 | 10b-9h2d | DONE (smoke clean) | armour and accessory visuals native (`player_visuals/`, generated `fields.rs` and `PlayerVisualFields.g.cs` by `tools/gen-player-visuals.py`, `PlayerVisualsBridge.cs`, mode `player-visuals-native`, `[PLAYER-VISUALS]`); plan 72 "10b-9h2d status". |
 | 10b-9h2e | DONE (smoke clean) | the small player, mount and chest methods native (`player_misc/`, `PlayerMiscBridge.cs`, mode `player-misc-native`, `[PLAYER-MISC]`); three glue services stay managed; 10b-9 CLOSED; plan 72 "10b-9h2e status". |
+| 10b-10a1 | DONE (smoke clean) | `NPC.HitEffect` part a1 native (`npc_hit/`, generated coverage table, `NpcHitBridge.cs`, mode `npc-hit-native`, `[NPC-HIT]`); 77 NPC types native; plan 72 "10b-10a1 status". |
 | 10, 11, 12, 13, 5, gate | not started | In that order (plan 72 "10b plan refresh", "Refreshed order and size"). |
 
 ### The world-phase framework (built in 10b-4, reused by later phases)

@@ -1,0 +1,284 @@
+// Plan 72, 10b-10a: differential harness for the native NPC.HitEffect. tools/npc-hit-diff.sh pastes the pristine text into the stubs below:
+// HitEffect cut after the last ported part (with the rewriter's hook guarded by H.Native), AI_113_WindyBalloon_GetSlaveNPC,
+// AI_121_QueenSlime_GetDustColor, the Entity getters, the Utils helpers, Main.hslToRgb/hue2rgb, Dust.NewDustDirect/NewDustPerfect/CloneDust and
+// Gore.NewGorePerfect/NewGoreDirect. It compiles that with the real csharp/common/PortDiag/NpcHitBridge.cs against the game's Mono BCL and
+// FNA.dll and runs it on the game's own Mono runtime. Each case runs the managed body and the native one from the same state and compares every
+// Main.rand draw, every dust and gore spawn, every managed call (AddBuff, Transform, SendData, ...) and the final dust, gore, NPC and static state.
+using System;
+using System.Collections.Generic;
+using System.Text;
+using Microsoft.Xna.Framework;
+using ReLogic.Utilities;
+using Terraria;
+using Terraria.Audio;
+using Terraria.GameContent.Events;
+
+namespace Terraria.PortDiag
+{
+	internal static class PortDiagEnv { public static readonly bool RustLive = true; }
+}
+
+namespace ReLogic.Utilities
+{
+	public struct SlotId
+	{
+		public float F;
+		public static SlotId FromFloat(float f) { return new SlotId { F = f }; }
+	}
+}
+
+namespace Terraria.Audio
+{
+	public class ActiveSound
+	{
+		public float F;
+		public void Stop() { Terraria.H.T("soundstop " + Terraria.H.F(F)); }
+	}
+
+	public static class SoundEngine
+	{
+		public static ActiveSound GetActiveSound(SlotId id)
+		{
+			Terraria.H.T("getsound " + Terraria.H.F(id.F));
+			return ((int)id.F & 1) == 0 ? new ActiveSound { F = id.F } : null;
+		}
+	}
+}
+
+namespace Terraria.GameContent.Events
+{
+	public static class DD2Event
+	{
+		public static void CheckProgress(int slainMonsterID) { Terraria.H.T("dd2progress " + slainMonsterID); }
+	}
+}
+
+namespace Terraria
+{
+	public static class H
+	{
+		public static bool Native, Client, Full;
+		public static List<string> Trace = new List<string>();
+		public static void T(string s) { Trace.Add(s); }
+		public static string F(float f) { return BitConverter.ToInt32(BitConverter.GetBytes(f), 0).ToString("x"); }
+	}
+
+	internal static class MathF { public const float PI = 3.1415927f; }
+
+	public enum PartyHatColor { None, Blue, Pink, Cyan, Purple, White, Count = 5 }
+
+	public class UnifiedRandom
+	{
+		public ulong State;
+		public UnifiedRandom(ulong seed) { State = seed * 6364136223846793005UL + 1442695040888963407UL; }
+		private ulong Step() { State = State * 6364136223846793005UL + 1442695040888963407UL; return State >> 11; }
+		public int Next(int max) { int v = max <= 0 ? 0 : (int)(Step() % (ulong)max); H.T("rand " + max + "=" + v); return v; }
+		public int Next(int min, int max) { int v = max <= min ? min : min + (int)(Step() % (ulong)(max - min)); H.T("rand " + min + "," + max + "=" + v); return v; }
+		public double NextDouble() { double d = (Step() & ((1UL << 53) - 1)) / (double)(1UL << 53); H.T("double " + BitConverter.DoubleToInt64Bits(d).ToString("x")); return d; }
+	}
+
+	public static class Utils
+	{
+#include_utils
+	}
+
+	public static class NetMessage
+	{
+		public static void SendData(int msgType, int remoteClient = -1, int ignoreClient = -1, object text = null, int number = 0, float number2 = 0f, float number3 = 0f, float number4 = 0f, int number5 = 0, int number6 = 0, int number7 = 0)
+		{
+			H.T("senddata " + msgType + " " + remoteClient + " " + ignoreClient + " " + number);
+		}
+	}
+
+	public class Dust
+	{
+		public Vector2 position, velocity; public float fadeIn, scale, rotation; public bool noGravity, noLight, active; public Color color;
+		public int type, alpha, dustIndex; public Rectangle frame; public object shader, customData;
+		static int _next;
+		public static void Reset() { _next = 0; for (int i = 0; i <= 6000; i++) Main.dust[i] = new Dust { dustIndex = i }; }
+		public static int NewDust(Vector2 Position, int Width, int Height, int Type, float SpeedX = 0f, float SpeedY = 0f, int Alpha = 0, Color newColor = default(Color), float Scale = 1f)
+		{
+			H.T("newdust " + H.F(Position.X) + "," + H.F(Position.Y) + " " + Width + "x" + Height + " t" + Type + " s" + H.F(SpeedX) + "," + H.F(SpeedY) + " a" + Alpha + " c" + newColor.PackedValue.ToString("x") + " sc" + H.F(Scale));
+			if (!H.Client || _next >= 5990) return 6000;
+			// A client-like spawn: the slot, a random offset and velocity drawn from Main.rand (as vanilla's NewDust does on a client).
+			int i = _next++;
+			Dust d = Main.dust[i];
+			d.active = true; d.type = Type; d.alpha = Alpha; d.color = newColor; d.noGravity = false; d.fadeIn = 0f; d.rotation = 0f; d.noLight = false;
+			d.position = new Vector2(Position.X + Main.rand.Next(Math.Max(1, Width - 4 + 1)) + 4f, Position.Y + Main.rand.Next(Math.Max(1, Height - 4 + 1)) + 4f);
+			d.velocity = new Vector2((float)Main.rand.Next(-20, 21) * 0.1f + SpeedX, (float)Main.rand.Next(-20, 21) * 0.1f + SpeedY);
+			if ((Type == 5 || Type == 228) && Main.rand.Next(7) == 0) d.velocity = new Vector2(float.NaN, 0f);
+			d.scale = 1f + (float)Main.rand.Next(-20, 21) * 0.01f; d.scale *= Scale;
+			return i;
+		}
+#include_dust
+	}
+
+	public class Gore
+	{
+		public Vector2 position, velocity; public float scale, rotation; public int type, alpha, timeLeft; public bool active;
+		static int _next;
+		public static void Reset() { _next = 0; for (int i = 0; i <= 600; i++) Main.gore[i] = new Gore(); }
+		public static int NewGore(Vector2 Position, Vector2 Velocity, int Type, float Scale = 1f)
+		{
+			H.T("newgore " + H.F(Position.X) + "," + H.F(Position.Y) + " v" + H.F(Velocity.X) + "," + H.F(Velocity.Y) + " t" + Type + " sc" + H.F(Scale));
+			if (!H.Client || _next >= 590) return 600;
+			int i = _next++;
+			Gore g = Main.gore[i];
+			g.active = true; g.type = Type; g.scale = Scale; g.position = Position; g.rotation = 0f; g.alpha = 0; g.timeLeft = 600;
+			g.velocity = new Vector2(Velocity.X + (float)Main.rand.Next(-10, 11) * 0.1f, Velocity.Y + (float)Main.rand.Next(-10, 11) * 0.1f);
+			return i;
+		}
+#include_gore
+	}
+
+	public class Main
+	{
+		public static UnifiedRandom rand;
+		public static Dust[] dust = new Dust[6001];
+		public static Gore[] gore = new Gore[601];
+		public static NPC[] npc = new NPC[201];
+		public static int maxDustToDraw = 5999, maxNPCs = 200, netMode;
+#include_hsl
+	}
+
+	public class NPC
+	{
+		public Vector2 position, velocity;
+		public int width, height, type, life, lifeMax, whoAmI, spriteDirection, direction, alpha;
+		public float rotation, scale = 1f;
+		public float[] ai = new float[4], localAI = new float[4];
+		public bool active, townNPC, daybreak, netUpdate, dontTakeDamage, friendly, shimmerVariant, usesHat;
+		public bool[] buffImmune = new bool[400];
+		public PartyHatColor hatColor;
+		public static bool unlockedSlimePurpleSpawn;
+		public bool IsShimmerVariant { get { return shimmerVariant; } }
+		public bool UsesPartyHat() { H.T("usespartyhat " + whoAmI); return usesHat; }
+		public PartyHatColor GetPartyHatColor() { H.T("hatcolor " + whoAmI); return hatColor; }
+		public void Transform(int newType, float ai0 = 0f, float ai1 = 0f, float ai2 = 0f, float ai3 = 0f, bool withReposition = true)
+		{
+			H.T("transform " + whoAmI + " " + newType);
+			type = newType; lifeMax = 250; life = 250; width = 30; height = 26; townNPC = true; velocity = new Vector2(velocity.X * 0.5f, 0f);
+		}
+		public void AddBuff(int type, int time, bool quiet = false) { H.T("addbuff " + whoAmI + " " + type + " " + time); }
+#include_entity
+#include_npc
+	}
+
+	public static class Program
+	{
+		static ulong _s = 88172645463325252UL;
+		static ulong R() { _s ^= _s << 13; _s ^= _s >> 7; _s ^= _s << 17; return _s; }
+		static int N(int n) { return (int)(R() % (ulong)n); }
+		static float Fl(int range) { return (N(range * 64) - range * 32) / 32f; }
+
+		// The types of part a1, the party-hat town NPCs, 686's 680 and some others.
+		static readonly int[] Types = {
+			686, 690, 594, 661, 521, 668, 636, 657, 658, 659, 660, 667, 676, 552, 553, 554, 561, 562, 563, 555, 556, 557, 551, 572, 573,
+			574, 575, 570, 571, 568, 569, 558, 559, 560, 566, 567, 576, 577, 564, 565, 578, 620, 619, 618, 541, 546,
+			38, 207, 17, 18, 227, 229, 142, 453, 178, 353, 368, 108, 588, 22, 680, 0, 1, 70, 579, 612, 664,
+		};
+
+		static string Snapshot()
+		{
+			var sb = new StringBuilder();
+			for (int i = 0; i <= 6000; i++)
+			{
+				Dust d = Main.dust[i];
+				if (!d.active && i != 6000 && i != 5999) continue;
+				sb.Append(i).Append(':').Append(H.F(d.position.X)).Append(',').Append(H.F(d.position.Y)).Append(' ').Append(H.F(d.velocity.X)).Append(',').Append(H.F(d.velocity.Y))
+					.Append(' ').Append(H.F(d.scale)).Append(' ').Append(H.F(d.fadeIn)).Append(' ').Append(H.F(d.rotation)).Append(' ').Append(d.noGravity ? 'g' : '-').Append(d.noLight ? 'l' : '-')
+					.Append(' ').Append(d.color.PackedValue.ToString("x")).Append(" a").Append(d.alpha).Append(" t").Append(d.type).Append(';');
+			}
+			for (int i = 0; i <= 600; i++)
+			{
+				Gore g = Main.gore[i];
+				if (!g.active && i != 600) continue;
+				sb.Append('G').Append(i).Append(':').Append(H.F(g.position.X)).Append(',').Append(H.F(g.position.Y)).Append(' ').Append(H.F(g.velocity.X)).Append(',').Append(H.F(g.velocity.Y))
+					.Append(' ').Append(H.F(g.rotation)).Append(' ').Append(H.F(g.scale)).Append(" t").Append(g.type).Append(';');
+			}
+			for (int i = 0; i < 201; i++)
+			{
+				NPC n = Main.npc[i];
+				sb.Append('N').Append(i).Append(':').Append(n.type).Append(' ').Append(n.life).Append('/').Append(n.lifeMax).Append(' ').Append(H.F(n.position.X)).Append(',').Append(H.F(n.position.Y))
+					.Append(' ').Append(H.F(n.ai[0])).Append(',').Append(H.F(n.ai[3])).Append(' ').Append(n.netUpdate ? 'u' : '-').Append(';');
+			}
+			sb.Append(" slime ").Append(NPC.unlockedSlimePurpleSpawn);
+			return sb.ToString();
+		}
+
+		static string Run(ulong seed, bool native, out int type)
+		{
+			ulong keep = _s; _s = seed | 1;
+			H.Native = native; H.Client = N(3) != 0; H.Full = N(2) == 0;
+			Main.rand = new UnifiedRandom(R());
+			Main.netMode = N(3);
+			NPC.unlockedSlimePurpleSpawn = N(2) == 0;
+			Main.maxDustToDraw = N(3) == 0 ? N(20) : 5999;
+			Dust.Reset(); Gore.Reset();
+			if (N(4) == 0) { Main.dust[6000].velocity = new Vector2(N(9) - 4, N(9) - 4); Main.dust[6000].scale = N(5); }
+			int me = N(200);
+			for (int i = 0; i < 201; i++)
+			{
+				var o = new NPC { whoAmI = i, active = N(3) != 0, type = N(5) == 0 ? 1 : N(690), lifeMax = N(12), dontTakeDamage = N(9) == 0, friendly = N(9) == 0, townNPC = N(9) == 0 };
+				o.buffImmune[189] = N(6) == 0;
+				o.width = 8 + N(60); o.height = 8 + N(60);
+				o.position = new Vector2(1000f + Fl(150), 1000f + Fl(150));
+				o.ai[0] = N(3) == 0 ? -999f : N(4); o.ai[3] = N(3);
+				Main.npc[i] = o;
+			}
+			NPC n = Main.npc[me];
+			type = n.type = N(5) == 0 ? N(697) : Types[N(Types.Length)];
+			n.active = N(20) != 0;
+			n.lifeMax = N(8) == 0 ? 1 + N(5) : 1 + N(3000);
+			n.life = N(2) == 0 ? -N(40) : 1 + N(n.lifeMax + 5);
+			n.width = 4 + N(200); n.height = 4 + N(200);
+			n.position = new Vector2(1000f + Fl(120), 1000f + Fl(120));
+			n.velocity = new Vector2(Fl(8), Fl(8));
+			n.rotation = N(4) == 0 ? 0f : Fl(4); n.scale = N(3) == 0 ? 1f : 0.5f + N(100) / 50f;
+			n.spriteDirection = N(3) - 1; n.direction = N(2) * 2 - 1; n.alpha = N(256);
+			n.townNPC = N(3) == 0; n.shimmerVariant = N(2) == 0; n.daybreak = N(5) == 0; n.usesHat = N(3) != 0; n.hatColor = (PartyHatColor)N(6);
+			n.ai[2] = N(4) == 0 ? Fl(4) : N(4); n.ai[3] = N(3) == 0 ? -1f : N(4) == 0 ? 250f : N(201);
+			for (int k = 0; k < 4; k++) n.localAI[k] = N(4) == 0 ? Fl(40) : N(9);
+			if (N(3) == 0 && n.ai[3] >= 0 && n.ai[3] < 200) { NPC s = Main.npc[(int)n.ai[3]]; s.active = true; s.type = 1; s.ai[0] = -999f; }
+			int hd = N(5) == 0 ? 0 : N(2) * 2 - 1;
+			double dmg = N(4) == 0 ? N(400) + N(100) / 7.0 : N(60);
+			_s = keep;
+			H.Trace.Clear();
+			string ret = "";
+			try
+			{
+				n.HitEffect(hd, dmg);
+			}
+			catch (Exception e)
+			{
+				while (e.InnerException != null) e = e.InnerException;
+				ret = "threw " + e.GetType().Name;
+			}
+			return ret + " | " + string.Join(" | ", H.Trace.ToArray()) + " || " + Snapshot();
+		}
+
+		public static int Go()
+		{
+			if (!Terraria.PortDiag.NpcHitBridge.Live) { Console.WriteLine("native path not live"); return 2; }
+			long cases = 0, mismatches = 0;
+			int rounds = int.Parse(Environment.GetEnvironmentVariable("NPC_HIT_ROUNDS") ?? "30000");
+			for (int round = 0; round < rounds; round++)
+			{
+				ulong seed = R();
+				string a = Run(seed, false, out int type), b = Run(seed, true, out _);
+				cases++;
+				if (a != b && mismatches++ < 6)
+				{
+					int at = 0; while (at < a.Length && at < b.Length && a[at] == b[at]) at++;
+					int from = Math.Max(0, at - 300);
+					Console.WriteLine("MISMATCH type " + type + " round " + round + " at " + at + "\n  managed ..." + a.Substring(from, Math.Min(600, a.Length - from)) + "\n  native  ..." + b.Substring(from, Math.Min(600, b.Length - from)));
+				}
+			}
+			Console.WriteLine("native calls " + Terraria.PortDiag.NpcHitBridge.Calls + " declined " + Terraria.PortDiag.NpcHitBridge.Declined);
+			Console.WriteLine("DONE cases " + cases + " mismatches " + mismatches);
+			return mismatches == 0 ? 0 : 1;
+		}
+	}
+
+	public static class EntryPoint { public static int Main() { return Program.Go(); } }
+}

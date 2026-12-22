@@ -6512,3 +6512,36 @@ counter; random dust positions are not differences). Gate as for 10b: build, tes
 
 **Estimate.** About 23,700 lines of Rust over the eight parts (most of it straight dust and gore calls); a1 is the largest (the frame and
 the table generator).
+
+## 10b-10a1 status (main session, 2026-12-22)
+
+Part a1 of `NPC.HitEffect` (pristine NPC.cs 82662-83705) is native, with the frame the later parts reuse.
+
+- **Rust:** `terraria_rs/src/npc_hit/`: `mod.rs` (the frame: `HitNpc` snapshot, `HitEnv` host trait with typed helpers in vanilla's spelling,
+  `hit_effect`, `PARTS_DONE = 1`, `covered(type)`, `AI_121_QueenSlime_GetDustColor` and `AI_113_WindyBalloon_GetSlaveNPC` ported), `a1.rs` (the 32
+  branches in vanilla's order), `ffi.rs` (`trs_npc_hit_effect(ctx, hitDirection, dmg, flags, host)`: 0 ran, 2 a host op threw, 3 panic, 4 type
+  not covered; op codes 1-3 rand, 10-15 dust, 20-23 gore, 30 snapshot refresh, 31-33 other NPCs and `AddBuff`, 40 the rare calls), `coverage.rs`
+  (generated). The snapshot is refilled after every operation that can change the NPC (`Transform`, NPC writes, `AddBuff`, the rare calls).
+- **Coverage:** `tools/gen-npc-hit.py [--check] [--list]` parses `HitEffect`'s chains, reads each condition as a three-valued test on `type`
+  (`IsGoldCritter`/`IsTownPet` from NPCID.cs), follows `Transform(N)` and the long chain's default `else` (`if (type != 156) return;`). No chain
+  condition outside a1 tests anything but the type, so the parts go native cleanly: 77 types after a1, then 120, 190, 273, 403, 497, 611, 697.
+  686 stays managed until a7 (it turns into 680, a town pet); the town NPCs reach the long chain (a4-a8).
+- **C#:** `csharp/common/PortDiag/NpcHitBridge.cs` (log line `[NPC-HIT]`, counters `Calls`, `Declined`); rewriter mode `npc-hit-native` (table
+  `NpcHitHooks`, one hook after `if (!active) return;`, so on the dedicated host it sits inside the hit-feed wrapper), applied to both trees;
+  both builds 0 errors. Capture-only event `npchit TYPE COUNT DMG` in `CensusEvents.cs` (spawn, `StrikeNPC` with DMG, then to death; prints the
+  lives, the native counters and one `Main.rand` draw); `tilesum` prints `npchit`.
+- **Harness:** `tools/npc-hit-diff.sh` (Mono with FNA.dll, `NPC_HIT_ROUNDS`): pristine `HitEffect` cut after part `PARTS_DONE`, with the hook
+  taking the normal entry (coverage) or the harness entry (`HitEffectUpTo`, every a1 branch whatever the type, so the party hats and 686 are
+  tested too). 60,000 cases, 0 mismatches (46k native, 11k declined). Sensitivity: 22 breaks (gore ids, the daybreak radius, the balloon
+  rotation, the 594 gore offset, the prism hue, 521's speed, 668's box, the queen slime alpha and lerp order, 667's gore velocity, 551's progress
+  test, the 576 rotation, 618's `Right`, 541's color, 572's sound slot, the clone test, 618's death scale, 566's gores, 661's death velocity, the
+  windy slave's position and test, `NextVector2Circular`'s product order), all caught; source restored (cmp).
+- **Smoke:** `scratch-repro/visual/n10b10a1-hit.script` (`npchit` over the 46 a1 types and 70, 72), native against `NATIVE_SIM=0`: every
+  `npchit` line equal (lives and the `Main.rand` position after each type), `pstate`, `ticks.csv` and the tilesum hash equal, the hit feed equal
+  (3,530 dust, 447 gore, 178 texts); the grabs differ only in the top pixel row. 180 native calls. (Script note: host events start at the first
+  key, and the client ends at its last grab.)
+- **Size:** a1 came to about 1,350 lines of Rust (675 for the branches): the helpers keep the branches near the C# length, so the 23,700 estimate
+  for 10b-10a is high; a2-a8 should be nearer 700-1,000 lines each.
+- **Not yet checked:** that types the table calls covered really reach nothing after a1 in the full method (the harness compiles the method only
+  up to the ported part; the generator's walk is the claim, the smoke the check). The harness grows with each part, and with a8 it runs the whole
+  method.

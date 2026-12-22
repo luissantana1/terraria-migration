@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum";
+		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -107,11 +107,31 @@ internal static class CensusEvents
 				for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && !before[i]) { sb3.Append(" " + Main.item[i].type + "x" + Main.item[i].stack + "p" + Main.item[i].prefix); Main.item[i].TurnToAir(); }
 				for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && !nbefore[i]) { sb3.Append(" npc" + Main.npc[i].type); Main.npc[i].active = false; }
 				Console.WriteLine(sb3.ToString()); DropBridge.Report(); break; }
+			case "npchit": { // capture-only (10b-10a): spawn COUNT NPCs of TYPE beside the player, StrikeNPC each once with DMG and once to death (HitEffect
+				// both times); prints the native HitEffect counters and one Main.rand draw (the stream's position), then removes the drops and leftovers
+				int ty = int.Parse(a[1]), cnt = int.Parse(a[2]), dmg = int.Parse(a[3]);
+				var before = new bool[Main.maxItems]; for (int i = 0; i < Main.maxItems; i++) before[i] = Main.item[i].active;
+				var nbefore = new bool[Main.maxNPCs]; for (int i = 0; i < Main.maxNPCs; i++) nbefore[i] = Main.npc[i].active;
+				long c0 = NpcHitBridge.Calls, d0 = NpcHitBridge.Declined;
+				var lives = new System.Text.StringBuilder();
+				for (int k = 0; k < cnt; k++) {
+					int n = NPC.NewNPC(new EntitySource_DebugCommand(), (int)p.Center.X + 64 + 24 * k, (int)p.Center.Y, ty);
+					if (n < 0 || n >= Main.maxNPCs) continue;
+					NPC nn = Main.npc[n];
+					nn.StrikeNPC(dmg, 0f, k % 2 == 0 ? 1 : -1);
+					lives.Append(" " + nn.life + "/" + nn.lifeMax);
+					if (nn.active) nn.StrikeNPC(nn.life + nn.defense * 2 + 9999, 0f, k % 2 == 0 ? -1 : 1);
+					if (nn.active) nn.active = false;
+				}
+				for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && !before[i]) Main.item[i].TurnToAir();
+				for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && !nbefore[i]) Main.npc[i].active = false;
+				Console.WriteLine("[CAP] npchit " + ty + " x" + cnt + " dmg " + dmg + " lives" + lives + " native " + (NpcHitBridge.Calls - c0) + " declined " + (NpcHitBridge.Declined - d0) + " rand " + Main.rand.Next(1 << 30));
+				break; }
 			case "projstatus": Console.WriteLine("[CAP] projstatus native player " + ProjStatusBridge.CallsPlayer + " pvp " + ProjStatusBridge.CallsPvP + " selfhurt " + ProjStatusBridge.CallsSelfHurt + " life " + p.statLife + " buffs " + string.Join(",", System.Linq.Enumerable.Where(p.buffType, b => b > 0))); break; // capture-only: the 10b-9e native call counters
 			case "tilesum": { // capture-only: active tiles, walls and an FNV hash of (type, active, wall, frames, slope) over a box
 				int x0 = int.Parse(a[1]), y0 = int.Parse(a[2]), x1 = int.Parse(a[3]), y1 = int.Parse(a[4]); int act = 0, walls = 0; uint h = 2166136261;
 				for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) { Tile t = Main.tile[x, y]; if (t.active()) act++; if (t.wall != 0) walls++; foreach (int v in new[] { t.active() ? t.type : -1, t.wall, t.frameX, t.frameY, t.slope(), t.liquid, t.liquidType(), (t.wire() ? 1 : 0) | (t.wire2() ? 2 : 0) | (t.actuator() ? 4 : 0) }) { h ^= (uint)v; h *= 16777619; } }
-				Console.WriteLine("[CAP] tilesum " + x0 + "," + y0 + ".." + x1 + "," + y1 + " active " + act + " walls " + walls + " hash " + h.ToString("x8") + " explode " + ProjExplodeBridge.Calls + " burst " + ProjBurstBridge.Calls + " newnpc " + NpcNewBridge.CallsNew + " release " + NpcNewBridge.CallsRelease + " placeliquid " + LiquidPlaceBridge.CallsPlace + " addwater " + LiquidPlaceBridge.CallsAdd + " tee " + GolfTeeBridge.CallsTee + " club " + GolfTeeBridge.CallsClub + " golfburst " + ProjBurstBridge.GolfCalls + " killtile " + TileKillBridge.Calls + " walldust " + WallKillBridge.CallsDust + " wallsound " + WallKillBridge.CallsSound + " killwall " + WallKillBridge.CallsKill + " hittile " + HitTileBridge.Calls + " cankill " + TileKillBridge.CallsCanKill + " wire " + TileKillBridge.CallsWire + " visuals " + PlayerVisualsBridge.Calls + " misc " + PlayerMiscBridge.Calls); break; }
+				Console.WriteLine("[CAP] tilesum " + x0 + "," + y0 + ".." + x1 + "," + y1 + " active " + act + " walls " + walls + " hash " + h.ToString("x8") + " explode " + ProjExplodeBridge.Calls + " burst " + ProjBurstBridge.Calls + " newnpc " + NpcNewBridge.CallsNew + " release " + NpcNewBridge.CallsRelease + " placeliquid " + LiquidPlaceBridge.CallsPlace + " addwater " + LiquidPlaceBridge.CallsAdd + " tee " + GolfTeeBridge.CallsTee + " club " + GolfTeeBridge.CallsClub + " golfburst " + ProjBurstBridge.GolfCalls + " killtile " + TileKillBridge.Calls + " walldust " + WallKillBridge.CallsDust + " wallsound " + WallKillBridge.CallsSound + " killwall " + WallKillBridge.CallsKill + " hittile " + HitTileBridge.Calls + " cankill " + TileKillBridge.CallsCanKill + " wire " + TileKillBridge.CallsWire + " visuals " + PlayerVisualsBridge.Calls + " misc " + PlayerMiscBridge.Calls + " npchit " + NpcHitBridge.Calls); break; }
 			case "placeobj": { int x = int.Parse(a[1]), y = int.Parse(a[2]), t = int.Parse(a[3]), st = int.Parse(a[4]), dir = int.Parse(a[5]); bool ok = WorldGen.PlaceObject(x, y, t, false, st, 0, -1, dir); Tile tl = Main.tile[x, y]; Console.WriteLine("[CAP] placeobj " + x + "," + y + " type " + t + " style " + st + " dir " + dir + " ok " + ok + " now " + tl.type + " active " + tl.active() + " frame " + tl.frameX + "," + tl.frameY); break; } // capture-only: WorldGen.PlaceObject (TileObject.CanPlace and Place)
 			case "pstate":
 			{
