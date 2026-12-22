@@ -6466,3 +6466,49 @@ made vanilla's (type and frames stay) and the cases were biased toward single-ke
 changes), native against `NATIVE_SIM=0`: every `pstate` row and the `tilesum` hash equal, tick logs equal; 38 native `player_misc` calls.
 
 10b-9 is closed. Next: 10b-10 (waits for the user).
+
+## 10b-10a measure and split (2026-12-22): `NPC.HitEffect`
+
+**Shape.** `NPC.HitEffect(int hitDirection, double dmg)`, pristine NPC.cs 82657-91104 (8,448 lines), is 72 independent top-level `if`
+blocks; the last one (86676-91103) is `if (type is 63/64/103) {...} else {...}`, and the `else` holds one `else if` chain of 152 branches
+ending in a default `else` (type 156, otherwise `return`). The three large top-level blocks (552-554: 593 lines, 583-585: 310, 522: 1,235)
+are `else if` chains too. So the method splits at branch boundaries everywhere: 299 units, the largest 204 lines. Four conditions are not
+plain type tests: the town-NPC party hat (82666) and `daybreak` (82736) at the top, `NPCID.Sets.IsGoldCritter` (85758) and
+`NPCID.Sets.IsTownPet` (89202, inside the chain). Calls: `Gore.NewGore` 1,299 sites, `Dust.NewDust` 619, `Dust.NewDustDirect` 10,
+`Main.rand` 261, dust field writes (`noGravity` 95, `scale` 49, `position` 17, `noLight` 7, `velocity` 5, `alpha` 4, `fadeIn` 3, `color` 1);
+rare ones: `SoundEngine.PlaySound`/`GetActiveSound` 5/3, `NetMessage.SendData` 6, `NewNPC`, `Projectile.NewProjectile` 2,
+`WorldGen.SolidTile`/`SquareTileFrame` 4/4, `Collision.SolidTiles`/`CanHitLine`, `Utils.PoofOfSmoke` 2, `Dust.CloneDust` 2,
+`Gore.NewGorePerfect`/`NewGoreDirect`, `ParticleOrchestrator.RequestParticleSpawn`, `DD2Event.CheckProgress`,
+`MoonlordDeathDrama.ThrowPieces`, `CountNPCS`, the queen slime and windy balloon helpers.
+
+**Split** (source order, about 1,050 lines each):
+
+| Part | Lines | Branches | Types (first ids) |
+|---|---|---|---|
+| a1 | 82662-83705 (1,044) | 32 | the party hat, `daybreak`, 686, 690, 594, 661, 521, 668, 636, 657, 658-660, 667, 676, 552-554 (45 ids) |
+| a2 | 83706-84733 (1,028) | 31 | 378, 437, 398, 488, 583-585, the first part of the 522 chain (513, 515, 510, 512, 621, 623, 518, ...; 40 ids) |
+| a3 | 84734-85774 (1,041) | 41 | the rest of the 522 chain (411, 491, 492, 524-533, 460, 477, 479, ...), 372/373, 371, 370, 387, 520, 392-395, `IsGoldCritter` (52 ids) |
+| a4 | 85775-86847 (1,073) | 45 | 653, 333-336, 537, the slimes (1, 16, 71, 244, 535), 352, 305-314, ... 75, 63/64/103, the chain head 59/60/151, 50 (70 ids) |
+| a5 | 86848-87931 (1,084) | 38 | chain: 153, 177, 494-498, 506, 49, 51, 93, 150, 152, 226, ... (109 ids) |
+| a6 | 87932-88948 (1,017) | 34 | chain: 195, 196, 198, 199, 206, 342, 338, 340, 343, 691, 430-436, 590, 591, ... (87 ids) |
+| a7 | 88949-89988 (1,040) | 39 | chain: 239-242, 236, 237, 105, 108, 123, 124, 22, 550, 588, 589, `IsTownPet`, ... (82 ids) |
+| a8 | 89989-91102 (1,114) | 39 | chain: 169-171, 180, 290, 87, 92, 78-80, 630, 82, 158, 159, ..., the default `else` (75 ids) |
+
+**How the parts go native one at a time.** a1 builds the frame: `terraria_rs/src/npc_hit/` with one native `hit_effect` in vanilla's
+order, the host-op set above (dust and gore spawns returning their index, dust field writes, `Main.rand` through the host, the rare calls
+as ops), `NpcHitBridge.cs`, the rewriter mode `npc-hit-native` (one hook, first statement of `HitEffect`, inside the hit-feed window so the
+client still gets the dust and gore), log line `[NPC-HIT]`. The hook runs natively only for an NPC type whose every branch that can match it
+is ported: a coverage table, generated from the branch conditions (`tools/gen-npc-hit.py [--check]`, the two set conditions read from the
+NPCID set data), says per type which parts it needs; other types run the managed body unchanged. The town-NPC party hat and `daybreak`
+come with a1; `IsGoldCritter` with a3; `IsTownPet` with a7; types that only reach the default `else` go native with a8. Each part adds its
+branches and widens the table; nothing else changes.
+
+**Checks per part.** A differential harness `tools/npc-hit-diff.sh` (on the game's Mono with FNA.dll, as 9f-9h2): the pristine `HitEffect`
+pasted into a stub NPC, every type of the part (and every covered type again) with random life, `lifeMax`, `dmg`, hit direction, `daybreak`,
+town-NPC and netMode, both paths compared on the call trace (every dust and gore with its arguments, every dust field write), the random
+stream and the NPC's fields; sensitivity breaks per part. Smoke: a new capture-only event `npchit TYPE COUNT DMG` (spawn beside the player,
+`StrikeNPC` once alive, once to death) over the part's types, native against `NATIVE_SIM=0` (hit-feed counts, `pstate`, a dust/gore
+counter; random dust positions are not differences). Gate as for 10b: build, tests, smoke; stop and ask after each part.
+
+**Estimate.** About 23,700 lines of Rust over the eight parts (most of it straight dust and gore calls); a1 is the largest (the frame and
+the table generator).
