@@ -6014,3 +6014,12 @@ fixed item), trees with acorns (5, 596, 616, 634 via the tree helper: the draw c
 and without cordage, grass plants (3, 73), ores and stone (the list of fixed drops), chests with `includeLargeObjectDrops` (21, 467, 88, 215, from
 `KillTile` with the large flag), a Christmas tree (171), a pressure plate (428) and a logic sensor (423). Compare the drops and the rand probe.
 No open questions.
+
+**10b-9b smoke (coordinator, 2026-12-21, after 145546d1):** capture-only event `witems` (the active world items, type and
+stack). New `scratch-repro/visual/n10b9-drops.script` (22 tiles placed next to the player and broken: dirt, stone, copper, iron,
+four hive blocks, grass plants, vines, herbs 82-84, a chest, a dresser, a campfire, a Christmas tree, a logic sensor, ores, a torch,
+wood; a rand probe after each) and a rerun of `n10b9-killtile.script`. Native default: `[TILE-DROPS] KillTile_GetItemDrops runs
+natively`, 0 failures, 0 exceptions. Both scenes equal native to `NATIVE_SIM=0` in every place, kill, rand probe, `pstate` and world
+item row: 12 tiles broke in the drops scene and the same 9 drops lay on the floor (dirt, stone, iron, copper, 4 hive blocks, a
+torch, gold, wood...). Most multi-tile objects (chest, dresser, campfire, Christmas tree) did not place through `place`, so their
+drops are not exercised; nor are herbs at bloom, gem trees, trees with acorns or palms (10b gate).
