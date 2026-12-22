@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Plan 72, 10b-9h2: generate rust/crates/terraria_rs/src/wall_kill/gen.rs from pristine WorldGen.cs.
 
-Translates the decision part of `WorldGen.KillWall_MakeWallDust` (the dust type chosen from `tileCache.wall`, with its `genRand` draws) statement for
-statement into Rust. The C# subset is small and the decompiled text is regular (one statement per line, braces on their own lines): `int num = 0;`,
-`switch (tileCache.wall)` with `case N:` sections ending in `break;` (nested switches and ifs inside), `if (...)` / `else if (...)` / `else`,
-`num = EXPR;` with ternaries over `genRand.Next(...)`. Anything else stops the generator with an error, so a pristine change cannot slip through.
-The spawn tail (the `Dust.NewDust` calls) is hand-ported in `wall_kill/mod.rs`.
+Translates two per-wall tables statement for statement into Rust: the decision part of `WorldGen.KillWall_MakeWallDust` (9h2a: the dust type chosen
+from `tileCache.wall`, with its `genRand` draws) and `WorldGen.KillWall_GetItemDrops` (9h2b: the item a broken wall drops). The C# subset is small
+and the decompiled text is regular (one statement per line, braces on their own lines): `int VAR = N;`, `switch (tileCache.wall)` with `case N:` /
+`default:` sections ending in `break;` or `return N;` (nested switches and ifs inside), `if (...)` / `else if (...)` / `else`, `VAR = EXPR;` with
+ternaries over `genRand.Next(...)`, `return N;` / `return VAR;`. Anything else stops the generator with an error, so a pristine change cannot slip
+through. The dust spawn tail (the `Dust.NewDust` calls) is hand-ported in `wall_kill/mod.rs`.
 
-usage: tools/gen-wall-dust.py [--check]
+usage: tools/gen-wall-kill.py [--check]
 """
 import re
 import sys
@@ -42,17 +43,28 @@ def expr(e):
     return e
 
 
-def translate(body):
-    """body: the method's lines between its outer braces (exclusive). Returns Rust lines."""
+def translate(body, var):
+    """body: the method's lines between its outer braces (exclusive); var: its result variable. Returns Rust lines."""
     out = []
     stack = []  # per open C# block: 'switch', 'case', 'block'
     pending_cases = []
+    ended = False  # the open case section's last statement was a return (it needs no break)
+    has_default = []  # per open switch: a `default:` section was emitted
     for raw in body:
         s = raw.strip()
         ind = '    ' * (len(stack) + 1)
         if s == '':
             continue
-        if s.startswith('case ') and s.endswith(':'):
+        if (s.startswith('case ') and s.endswith(':')) or s == 'default:':
+            # C# guarantees no section falls through: an open section ends at the next label (after `return`, or a block whose end is unreachable).
+            if stack and stack[-1] == 'case':
+                stack.pop()
+                out.append('    ' * (len(stack) + 1) + '}')
+                ended = False
+            if s == 'default:':
+                pending_cases.append('_')
+                has_default[-1] = True
+                continue
             v = s[5:-1].strip()
             if not re.fullmatch(r'-?\d+', v):
                 raise SystemExit('unsupported case label: ' + s)
@@ -68,27 +80,38 @@ def translate(body):
                 raise SystemExit('break outside a case')
             stack.pop()
             out.append('    ' * (len(stack) + 1) + '}')
+            ended = False
             continue
+        m = re.fullmatch(r'return (-?\d+|' + var + r');', s)
+        if m:
+            out.append(ind + 'return ' + m.group(1) + ';')
+            ended = stack and stack[-1] == 'case'
+            continue
+        ended = False
         if s == '{':
             # the brace that opens a switch, if or else (the header was emitted without it)
             if out and out[-1].rstrip().endswith('match w'):
                 out[-1] += ' {'
                 stack.append('switch')
+                has_default.append(False)
             else:
                 out[-1] += ' {'
                 stack.append('block')
             continue
         if s == '}':
+            if stack and stack[-1] == 'case':
+                stack.pop()
+                out.append('    ' * (len(stack) + 1) + '}')
+                ended = False
             kind = stack.pop()
             if kind == 'switch':
-                out.append('    ' * (len(stack) + 2) + '_ => {}')
-            elif kind == 'case':
-                raise SystemExit('case section without break')
+                if not has_default.pop():
+                    out.append('    ' * (len(stack) + 2) + '_ => {}')
             out.append('    ' * (len(stack) + 1) + '}')
             continue
-        m = re.fullmatch(r'int num = (-?\d+);', s)
+        m = re.fullmatch(r'int ' + var + r' = (-?\d+);', s)
         if m:
-            out.append(ind + 'let mut num: i32 = %s;' % m.group(1))
+            out.append(ind + 'let mut %s: i32 = %s;' % (var, m.group(1)))
             continue
         if s == 'switch (tileCache.wall)':
             out.append(ind + 'match w')
@@ -100,9 +123,9 @@ def translate(body):
         if s == 'else':
             out.append(ind + 'else')
             continue
-        m = re.fullmatch(r'num = (.+);', s)
+        m = re.fullmatch(var + r' = (.+);', s)
         if m:
-            out.append(ind + 'num = %s;' % expr(m.group(1)))
+            out.append(ind + '%s = %s;' % (var, expr(m.group(1))))
             continue
         raise SystemExit('unsupported statement: ' + s)
     if stack or pending_cases:
@@ -125,30 +148,38 @@ def generate():
     # The spawn tail starts at `if (tileCache.wall == 348)` whose block spawns the dust.
     tail = [k for k, l in enumerate(body) if l.strip() == 'if (tileCache.wall == 348)' and 'Dust.NewDust' in body[k + 2]]
     assert len(tail) == 1, 'spawn tail not found'
-    rust = translate(body[:tail[0]])
+    rust = translate(body[:tail[0]], 'num')
+    start2, m2 = method(lines, 'private static int KillWall_GetItemDrops(Tile tileCache)')
+    assert m2[1].strip() == '{'
+    drops = translate(m2[2:-1], 'result')
     head = [
-        '//! Generated by tools/gen-wall-dust.py from pristine WorldGen.cs (KillWall_MakeWallDust, line %d): the dust type chosen from' % start,
-        '//! `tileCache.wall` with its `genRand` draws, statement for statement. Do not edit; regenerate.',
-        '#![allow(unused_parens, unused_mut, clippy::all)]',
+        '//! Generated by tools/gen-wall-kill.py from pristine WorldGen.cs: the per-wall tables of breaking a wall, statement for statement.',
+        '//! Do not edit; regenerate.',
+        '#![allow(unused_parens, unused_mut, unused_assignments, unreachable_code, clippy::all)]',
         'use super::WallDustEnv;',
         '',
-        '/// The `num` of `KillWall_MakeWallDust` before its spawn tail.',
+        '/// The `num` of `KillWall_MakeWallDust` (line %d) before its spawn tail.' % start,
         'pub fn dust_type(w: i32, env: &mut impl WallDustEnv) -> i32 {',
     ]
-    return '\n'.join(head + rust + ['    num', '}', ''])
+    second = [
+        '',
+        '/// `KillWall_GetItemDrops(tileCache)` (line %d): the item type a broken wall drops (0 for none).' % start2,
+        'pub fn item_drop(w: i32) -> i32 {',
+    ]
+    return '\n'.join(head + rust + ['    num', '}'] + second + drops + ['}', ''])
 
 
 def main():
     text = generate()
     if '--check' in sys.argv:
         if not OUT.exists() or OUT.read_text() != text:
-            print('gen-wall-dust: ' + str(OUT) + ' is out of date (run tools/gen-wall-dust.py)')
+            print('gen-wall-kill: ' + str(OUT) + ' is out of date (run tools/gen-wall-kill.py)')
             return 1
-        print('gen-wall-dust: up to date')
+        print('gen-wall-kill: up to date')
         return 0
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(text)
-    print('gen-wall-dust: wrote ' + str(OUT) + ' (' + str(text.count('\n')) + ' lines)')
+    print('gen-wall-kill: wrote ' + str(OUT) + ' (' + str(text.count('\n')) + ' lines)')
     return 0
 
 

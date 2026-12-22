@@ -5687,6 +5687,14 @@ internal static class Program
 			"if (global::Terraria.PortDiag.WallKillBridge.Live && global::Terraria.PortDiag.WallKillBridge.TryMakeWallDust(i, j, tileCache)) return;\n"),
 		("/Terraria/WorldGen.cs", "private static void KillWall_PlaySounds(int i, int j, Tile tileCache)\n\t{\n",
 			"if (global::Terraria.PortDiag.WallKillBridge.Live && global::Terraria.PortDiag.WallKillBridge.TryPlaySounds(i, j, tileCache)) return;\n"),
+		("/Terraria/WorldGen.cs", "public static void KillWall(int i, int j, bool fail = false)\n\t{\n",
+			"if (global::Terraria.PortDiag.WallKillBridge.Live && global::Terraria.PortDiag.WallKillBridge.TryKillWall(i, j, fail)) return;\n"),
+		("/Terraria/WorldGen.cs", "private static bool KillWall_CheckFailure(bool fail, Tile tileCache)\n\t{\n",
+			"if (global::Terraria.PortDiag.WallKillBridge.Live && global::Terraria.PortDiag.WallKillBridge.TryCheckFailure(fail, tileCache, out bool __wallFail)) return __wallFail;\n"),
+		("/Terraria/WorldGen.cs", "private static void KillWall_DropItems(int i, int j, Tile tileCache)\n\t{\n",
+			"if (global::Terraria.PortDiag.WallKillBridge.Live && global::Terraria.PortDiag.WallKillBridge.TryDropItems(i, j, tileCache)) return;\n"),
+		("/Terraria/WorldGen.cs", "private static int KillWall_GetItemDrops(Tile tileCache)\n\t{\n",
+			"if (global::Terraria.PortDiag.WallKillBridge.Live && global::Terraria.PortDiag.WallKillBridge.TryGetItemDrops(tileCache, out int __wallDrop)) return __wallDrop;\n"),
 	};
 
 	private static int RewriteFirstStatements(List<SyntaxTree> trees, Dictionary<string, string> texts, bool apply, string mode, string marker, (string suffix, string sig, string stmt)[] hooks)
@@ -5698,7 +5706,9 @@ internal static class Program
 			var tree = trees.SingleOrDefault(t => t.FilePath.Replace('\\', '/').EndsWith(suffix));
 			if (tree == null) { Console.Error.WriteLine(mode + ": " + suffix + " missing; nothing written"); return 4; }
 			string text = outTexts.TryGetValue(tree.FilePath, out string t0) ? t0 : texts[tree.FilePath];
-			if (texts[tree.FilePath].Contains(marker)) continue;
+			// Per hook: a statement already in place is left alone (a mode can gain hooks later, e.g. 9h2b on top of 9h2a). `marker` names the
+			// bridge for the messages.
+			if (text.Contains(stmt.Trim())) continue;
 			int at = text.IndexOf(sig, StringComparison.Ordinal);
 			if (at < 0 || text.IndexOf(sig, at + 1, StringComparison.Ordinal) >= 0) { Console.Error.WriteLine(mode + ": " + sig.Split('\n')[0] + " not found exactly once; nothing written"); return 4; }
 			int body = at + sig.Length;

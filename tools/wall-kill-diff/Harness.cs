@@ -24,7 +24,12 @@ namespace Terraria.Audio
 		public static void PlaySound(LegacySoundStyle type, int x = -1, int y = -1) { H.T("sound " + type.N + " " + x + "," + y); }
 	}
 }
-namespace Terraria.ID { public static class SoundID { public static readonly LegacySoundStyle NPCHit25 = new LegacySoundStyle { N = "NPCHit25" }; } }
+namespace Terraria.ID
+{
+	public static class SoundID { public static readonly LegacySoundStyle NPCHit25 = new LegacySoundStyle { N = "NPCHit25" }; }
+	public static class TileID { public static readonly ushort Count = 754; public static class Sets { public static bool[] FramesOnKillWall = new bool[754]; } }
+}
+namespace Terraria.DataStructures { public interface IEntitySource { } }
 namespace Terraria
 {
 	public static class H { public static List<string> Trace = new List<string>(); public static void T(string s) { Trace.Add(s); } }
@@ -36,7 +41,18 @@ namespace Terraria
 		public int Next(int max) => Pick(0, max);
 		public int Next(int min, int max) => Pick(min, max);
 	}
-	public class Tile { public ushort wall; }
+	public class Tile
+	{
+		public ushort wall, type; public bool painted = true;
+		public void ClearWallPaintAndCoating() { painted = false; H.T("clearpaint"); }
+	}
+	public class WallSrc : Terraria.DataStructures.IEntitySource { public int X, Y; }
+	public class NPC { public static bool downedBoss3, downedGolemBoss; }
+	public class Item
+	{
+		public static int NewItem(Terraria.DataStructures.IEntitySource source, int X, int Y, int Width, int Height, int Type, int Stack = 1, bool noBroadcast = false, int pfix = 0, bool noGrabDelay = false, bool reverseLookup = false)
+		{ var w = (WallSrc)source; H.T("item " + w.X + "," + w.Y + " " + X + "," + Y + " " + Width + "x" + Height + " t" + Type + " " + Stack); return 0; }
+	}
 	public class Dust
 	{
 		public Vector2 velocity = new Vector2(1.5f, -2.25f); public bool noGravity;
@@ -52,12 +68,21 @@ namespace Terraria
 	public static class Main
 	{
 		public static UnifiedRandom rand; public static Dust[] dust = new Dust[20]; public static int DiscoR = 11, DiscoG = 22, DiscoB = 33;
+		public static int maxTilesX = 300, maxTilesY = 300;
+		public static Tile[,] tile = new Tile[302, 302];
+		public static bool[] wallDungeon = new bool[400];
 	}
 	public static class WorldGen
 	{
 		public static UnifiedRandom genRand => Main.rand;
 		public static bool Native;
 #include_methods
+		public static Terraria.DataStructures.IEntitySource GetItemSource_FromWallBreak(int x, int y) => new WallSrc { X = x, Y = y };
+		public static void SquareWallFrame(int i, int j, bool resetFrame = true) { H.T("squarewall " + i + "," + j); }
+		public static void TileFrame(int i, int j, bool resetFrame = false, bool noBreak = false) { H.T("tileframe " + i + "," + j); }
+		public static int RunDrops(Tile t) => KillWall_GetItemDrops(t);
+		public static bool RunFail(bool f, Tile t) => KillWall_CheckFailure(f, t);
+		public static void RunDropItems(int i, int j, Tile t) => KillWall_DropItems(i, j, t);
 		public static void RunDust(int i, int j, Tile t) => KillWall_MakeWallDust(i, j, t);
 		public static void RunSound(int i, int j, Tile t) => KillWall_PlaySounds(i, j, t);
 	}
@@ -85,7 +110,38 @@ namespace Terraria
 							if (r[0].Contains("rand 0,2") || r[0].Contains("rand 68") || r[0].Contains("rand 88")) draws++;
 							if (r[0] != r[1] && bad++ < 10) Console.WriteLine("MISMATCH wall " + w + " mode " + mode + " seed " + s + " method " + m + "\n  vanilla " + r[0] + "\n  native  " + r[1]);
 						}
-			Console.WriteLine("native calls dust " + Terraria.PortDiag.WallKillBridge.CallsDust + " sound " + Terraria.PortDiag.WallKillBridge.CallsSound);
+			// 9h2b: KillWall at random positions (border and null tiles included), the drop table, CheckFailure, DropItems.
+			for (int w = 0; w < 400; w++)
+				for (int k = 0; k < 24; k++)
+				{
+					string[] r = new string[2];
+					int i = k == 0 ? -1 : k == 1 ? 300 : k == 2 ? 0 : k == 3 ? 299 : 5 + (w * 7 + k * 13) % 280, j = k == 4 ? 300 : 5 + (w * 3 + k * 11) % 280;
+					for (int nat = 0; nat < 2; nat++)
+					{
+						WorldGen.Native = nat == 1; Terraria.Main.rand = new UnifiedRandom(k % 3, (ulong)(w * 31 + k)); Terraria.Dust.Reset(); H.Trace.Clear();
+						for (int t = 0; t < 400; t++) Terraria.Main.wallDungeon[t] = t % 9 == 0 || t == 7 || t == 8 || t == 9;
+						for (int t = 0; t < 754; t++) Terraria.ID.TileID.Sets.FramesOnKillWall[t] = t % 5 == 0;
+						NPC.downedBoss3 = (k & 1) != 0; NPC.downedGolemBoss = (k & 2) != 0;
+						for (int x = 0; x < 302; x++) for (int y = 0; y < 302; y++) Terraria.Main.tile[x, y] = null;
+						if (i >= 0 && i < 302 && j >= 0 && j < 302 && k % 7 != 6) Terraria.Main.tile[i, j] = new Tile { wall = (ushort)w, type = (ushort)((w * 11 + k) % 800) };
+						string ret = "";
+						try
+						{
+							switch (k % 4)
+							{
+							case 0: case 1: WorldGen.KillWall(i, j, k % 5 == 0); break;
+							case 2: ret = WorldGen.RunDrops(new Tile { wall = (ushort)w }) + " " + WorldGen.RunFail(k % 3 == 0, new Tile { wall = (ushort)w }); break;
+							case 3: WorldGen.RunDropItems(i, j, new Tile { wall = (ushort)w }); break;
+							}
+						}
+						catch (Exception e) { while (e.InnerException != null) e = e.InnerException; ret = "threw " + e.GetType().Name; }
+						Tile tt = i >= 0 && i < 302 && j >= 0 && j < 302 ? Terraria.Main.tile[i, j] : null;
+						r[nat] = ret + " | " + string.Join(" | ", H.Trace) + " || " + (tt == null ? "null" : tt.wall + "/" + tt.painted);
+					}
+					cases++;
+					if (r[0] != r[1] && bad++ < 10) Console.WriteLine("MISMATCH 9h2b wall " + w + " k " + k + "\n  vanilla " + r[0] + "\n  native  " + r[1]);
+				}
+			Console.WriteLine("native calls dust " + Terraria.PortDiag.WallKillBridge.CallsDust + " sound " + Terraria.PortDiag.WallKillBridge.CallsSound + " kill " + Terraria.PortDiag.WallKillBridge.CallsKill);
 			Console.WriteLine("DONE cases " + cases + " with a draw " + draws + " mismatches " + bad);
 			return bad == 0 ? 0 : 1;
 		}

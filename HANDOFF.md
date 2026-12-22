@@ -28,7 +28,8 @@ Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE
 19. 10b-9g1 DONE (plan 72 "10b-9g1 status"): NewNPC, ReleaseNPC, PlaceLiquid, AddWater native; `tools/spawn-liquid-diff.sh` 100,000 cases equal; smoke clean. 
 20. 10b-9g2 DONE (plan 72 "10b-9g2 status"): tee placement, club check, hole-in-cup effects native; `tools/golf-diff.sh` 32,000 cases equal; smoke clean. 10b-9g CLOSED. 
 21. 10b-9h1 DONE (plan 72 "10b-9h1 status"): `WorldGen.KillTile` native; `tools/tile-kill-diff.sh` 20,088 cases equal; smoke clean. Census rerun (plan 72 "10b-9h census"). 
-22. 10b-9h2a DONE (plan 72 "10b-9h2a status"): wall dust and sound native; `tools/wall-kill-diff.sh` 33,600 cases equal; smoke clean. NEXT (waits for the user): 10b-9h2b (wall drops and KillWall), then 9h2c-e.
+22. 10b-9h2a DONE (plan 72 "10b-9h2a status"): wall dust and sound native; `tools/wall-kill-diff.sh` 33,600 cases equal; smoke clean. 
+23. 10b-9h2b DONE (plan 72 "10b-9h2b status"): wall drops and `KillWall` native; harness 43,200 cases equal; smoke clean. NEXT (waits for the user): 10b-9h2c (HitTile, CanKillTile, the wire tools), then 9h2d-e.
 Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod performance) is in `PLATFORM_ARCHITECTURE.md` §13.
 
 ## Where the project stands
@@ -64,7 +65,8 @@ Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod
 | 10b-9g1 | DONE (smoke clean) | `NPC.NewNPC`, `ReleaseNPC`, `WorldGen.PlaceLiquid`, the `Liquid.AddWater` body native (`npc_new/`, `liquid_place/`, `NpcNewBridge.cs`, `LiquidPlaceBridge.cs`, modes `npc-new-native`, `liquid-place-native`); 9g2 (golf, ~700) waits; plan 72 "10b-9g1 status". |
 | 10b-9g2 | DONE (smoke clean) | golf leftovers native (`golf_tee/`, `GolfTeeBridge.cs`, `proj_burst` golf burst, mode `golf-native`, `[GOLF]`); the ball physics was already native (ABI 27); plan 72 "10b-9g2 status". 10b-9g CLOSED. |
 | 10b-9h1 | DONE (smoke clean) | `WorldGen.KillTile` native (`tile_kill/`, `TileKillBridge.cs`, mode `tile-kill-native`, `[TILE-KILL]`); census rerun gives the 9h2 list; plan 72 "10b-9h1 status" and "10b-9h census". |
-| 10b-9h2a | DONE (smoke clean) | wall dust and sound native (`wall_kill/`, generated `gen.rs` by `tools/gen-wall-dust.py`, `WallKillBridge.cs`, mode `wall-kill-native`, `[WALL-KILL]`); 9h2b-e wait; plan 72 "10b-9h2 measure and split" and "10b-9h2a status". |
+| 10b-9h2a | DONE (smoke clean) | wall dust and sound native (`wall_kill/`, generated `gen.rs` by `tools/gen-wall-kill.py`, `WallKillBridge.cs`, mode `wall-kill-native`, `[WALL-KILL]`); 9h2b-e wait; plan 72 "10b-9h2 measure and split" and "10b-9h2a status". |
+| 10b-9h2b | DONE (smoke clean) | wall drops and `KillWall` native (generated drop table, `KillWall`/`CheckFailure`/`DropItems`, same mode and bridge); plan 72 "10b-9h2b status". |
 | 9e-9h, 10, 11, 12, 13, 5, gate | not started | In that order (plan 72 "10b plan refresh", "Refreshed order and size"). |
 
 ### The world-phase framework (built in 10b-4, reused by later phases)

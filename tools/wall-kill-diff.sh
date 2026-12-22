@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Plan 72, 10b-9h2: differential check of the native WorldGen.KillWall_MakeWallDust and KillWall_PlaySounds against the pristine C#. Builds
+# Plan 72, 10b-9h2: differential check of the native WorldGen.KillWall_MakeWallDust and KillWall_PlaySounds (9h2a), KillWall, KillWall_CheckFailure,
+# KillWall_DropItems and KillWall_GetItemDrops (9h2b) against the pristine C#. Builds
 # tools/wall-kill-diff/Harness.cs with the pristine method text pasted in (the hooks guarded by WorldGen.Native) and the real WallKillBridge.cs,
 # runs every wall type 0-399 over many random streams. Needs `cargo build --release -p terraria_rs`. Prints MISMATCH lines and
 # "DONE cases N ... mismatches M". Output goes to reports/wall-kill-diff/ (gitignored).
@@ -33,6 +34,12 @@ def hook(b, stmt):
     return [b[0], b[1], '\t\tif (Native && ' + B + '.Live && ' + stmt + ') return;'] + b[2:]
 m = hook(method('private static void KillWall_MakeWallDust(int i, int j, Tile tileCache)'), B + '.TryMakeWallDust(i, j, tileCache)')
 m += hook(method('private static void KillWall_PlaySounds(int i, int j, Tile tileCache)'), B + '.TryPlaySounds(i, j, tileCache)')
+m += hook(method('public static void KillWall(int i, int j, bool fail = false)'), B + '.TryKillWall(i, j, fail)')
+cf = method('private static bool KillWall_CheckFailure(bool fail, Tile tileCache)')
+m += [cf[0], cf[1], '\t\tif (Native && ' + B + '.Live && ' + B + '.TryCheckFailure(fail, tileCache, out bool __f)) return __f;'] + cf[2:]
+m += hook(method('private static void KillWall_DropItems(int i, int j, Tile tileCache)'), B + '.TryDropItems(i, j, tileCache)')
+gd = method('private static int KillWall_GetItemDrops(Tile tileCache)')
+m += [gd[0], gd[1], '\t\tif (Native && ' + B + '.Live && ' + B + '.TryGetItemDrops(tileCache, out int __d)) return __d;'] + gd[2:]
 assert h.count('#include_methods') == 1
 open(out + '/Harness_full.cs', 'w').write(h.replace('#include_methods', '\n'.join(m)))
 PY
