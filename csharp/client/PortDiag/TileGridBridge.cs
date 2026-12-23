@@ -74,6 +74,13 @@ public static unsafe class TileGridBridge
 		return value;
 	}
 
+	/// The live record of a bound tile, in place (no copy: a tile property reads one field of it).
+	internal static ref NativeTileRecord At(int index)
+	{
+		if (_records == null) Ensure();
+		return ref _records[index];
+	}
+
 	internal static NativeTileRecord ReadRecord(int index, bool count = true)
 	{
 		Ensure();

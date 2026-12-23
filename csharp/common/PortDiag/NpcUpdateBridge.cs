@@ -275,7 +275,7 @@ internal static unsafe partial class NpcBridge
 			{
 				lastKind = command.Kind;
 				WriteRng(ref state.Rng);
-				if (npc != null) { NativeNpcRecord staged = state.Record; Apply(npc, ref staged); }
+				if (npc != null) Apply(npc, ref state.Record);
 				if (command.Kind == NpcCommandKind.Done) { done = command; return 0; }
 				if (++steps > MaxSteps) return StatusTooManySteps;
 				NativeNpcHostResult host = default;
@@ -283,8 +283,7 @@ internal static unsafe partial class NpcBridge
 				executed++;
 				if (npc != null) { Pack(npc, ref host.Record); host.RecordChanged = 1; }
 				host.Rng = ReadRng();
-				status = trs_npc_update_resume(&state, &host, players, PlayerSlots, peers, NpcSlots, out NativeNpcAiState next, out command);
-				state = next;
+				status = trs_npc_update_resume(&state, &host, players, PlayerSlots, peers, NpcSlots, out state, out command); // in place: Rust reads the whole state before it writes
 			}
 			return status;
 		}

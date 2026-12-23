@@ -1434,7 +1434,7 @@ internal static unsafe partial class PlayerBridge
 		r.ghostDir = p.ghostDir;
 		{ int[] a = p.buffType; for (int k = 0; k < 44; k++) r.buffType[k] = a != null && k < a.Length ? a[k] : default; }
 		{ int[] a = p.buffTime; for (int k = 0; k < 44; k++) r.buffTime[k] = a != null && k < a.Length ? a[k] : default; }
-		{ bool[] a = p.buffImmune; for (int w = 0; w < 13; w++) r.buffImmune[w] = 0; if (a != null) for (int b = 0; b < a.Length && b < 416; b++) if (a[b]) r.buffImmune[b >> 5] |= 1u << (b & 31); }
+		{ bool[] a = p.buffImmune; for (int w = 0; w < 13; w++) r.buffImmune[w] = 0; if (a != null) fixed (bool* s = a) { int len = Math.Min(a.Length, 416); for (int b = 0; b < len; b++) { if ((b & 7) == 0 && b + 8 <= len && *(ulong*)(s + b) == 0) { b += 7; continue; } if (s[b]) r.buffImmune[b >> 5] |= 1u << (b & 31); } } }
 		r.heldProj = p.heldProj;
 		r.breathCD = p.breathCD;
 		r.breathMax = p.breathMax;
@@ -1465,7 +1465,7 @@ internal static unsafe partial class PlayerBridge
 		r.isHatRackDoll = p.isHatRackDoll ? (byte)1 : (byte)0;
 		r.isFirstFractalAfterImage = p.isFirstFractalAfterImage ? (byte)1 : (byte)0;
 		r.firstFractalAfterImageOpacity = p.firstFractalAfterImageOpacity;
-		{ bool[] a = p.inventoryChestStack; for (int w = 0; w < 2; w++) r.inventoryChestStack[w] = 0; if (a != null) for (int b = 0; b < a.Length && b < 64; b++) if (a[b]) r.inventoryChestStack[b >> 5] |= 1u << (b & 31); }
+		{ bool[] a = p.inventoryChestStack; for (int w = 0; w < 2; w++) r.inventoryChestStack[w] = 0; if (a != null) fixed (bool* s = a) { int len = Math.Min(a.Length, 64); for (int b = 0; b < len; b++) { if ((b & 7) == 0 && b + 8 <= len && *(ulong*)(s + b) == 0) { b += 7; continue; } if (s[b]) r.inventoryChestStack[b >> 5] |= 1u << (b & 31); } } }
 		r.headRotation = p.headRotation;
 		r.bodyRotation = p.bodyRotation;
 		r.legRotation = p.legRotation;
@@ -2088,8 +2088,8 @@ internal static unsafe partial class PlayerBridge
 		r.cLeinShampoo = p.cLeinShampoo;
 		r.cFlameWaker = p.cFlameWaker;
 		r.cCoat = p.cCoat;
-		{ int[] a = p.ownedProjectileCounts; for (int k = 0; k < 1136; k++) r.ownedProjectileCounts[k] = a != null && k < a.Length ? a[k] : default; }
-		{ bool[] a = p.npcTypeNoAggro; for (int w = 0; w < 22; w++) r.npcTypeNoAggro[w] = 0; if (a != null) for (int b = 0; b < a.Length && b < 704; b++) if (a[b]) r.npcTypeNoAggro[b >> 5] |= 1u << (b & 31); }
+		{ int[] a = p.ownedProjectileCounts; if (a != null && a.Length >= 1136) { fixed (int* s = a) fixed (int* d = r.ownedProjectileCounts) trs_mem_copy((byte*)d, (byte*)s, (UIntPtr)4544); } else for (int k = 0; k < 1136; k++) r.ownedProjectileCounts[k] = a != null && k < a.Length ? a[k] : default; }
+		{ bool[] a = p.npcTypeNoAggro; for (int w = 0; w < 22; w++) r.npcTypeNoAggro[w] = 0; if (a != null) fixed (bool* s = a) { int len = Math.Min(a.Length, 704); for (int b = 0; b < len; b++) { if ((b & 7) == 0 && b + 8 <= len && *(ulong*)(s + b) == 0) { b += 7; continue; } if (s[b]) r.npcTypeNoAggro[b >> 5] |= 1u << (b & 31); } } }
 		r.lastPortalColorIndex = p.lastPortalColorIndex;
 		r._portalPhysicsTime = p._portalPhysicsTime;
 		r.portalPhysicsFlag = p.portalPhysicsFlag ? (byte)1 : (byte)0;
@@ -2111,7 +2111,7 @@ internal static unsafe partial class PlayerBridge
 		r.behindBackWall = p.behindBackWall ? (byte)1 : (byte)0;
 		r._funkytownAchievementCheckCooldown = p._funkytownAchievementCheckCooldown;
 		r._lastSmartCursorToolStrategy = p._lastSmartCursorToolStrategy;
-		{ bool[] a = p.nearbyTorch; for (int w = 0; w < 1; w++) r.nearbyTorch[w] = 0; if (a != null) for (int b = 0; b < a.Length && b < 32; b++) if (a[b]) r.nearbyTorch[b >> 5] |= 1u << (b & 31); }
+		{ bool[] a = p.nearbyTorch; for (int w = 0; w < 1; w++) r.nearbyTorch[w] = 0; if (a != null) fixed (bool* s = a) { int len = Math.Min(a.Length, 32); for (int b = 0; b < len; b++) { if ((b & 7) == 0 && b + 8 <= len && *(ulong*)(s + b) == 0) { b += 7; continue; } if (s[b]) r.nearbyTorch[b >> 5] |= 1u << (b & 31); } } }
 		r.dryCoralTorch = p.dryCoralTorch ? (byte)1 : (byte)0;
 		r.luckyTorchCounter = p.luckyTorchCounter;
 		r.nearbyTorches = p.nearbyTorches;
@@ -2121,8 +2121,8 @@ internal static unsafe partial class PlayerBridge
 		r.torchFunTimer = p.torchFunTimer;
 		r.torchGodCooldown = p.torchGodCooldown;
 		r.numberOfTorchAttacksMade = p.numberOfTorchAttacksMade;
-		{ int[] a = p.unlitTorchX; for (int k = 0; k < 200; k++) r.unlitTorchX[k] = a != null && k < a.Length ? a[k] : default; }
-		{ int[] a = p.unlitTorchY; for (int k = 0; k < 200; k++) r.unlitTorchY[k] = a != null && k < a.Length ? a[k] : default; }
+		{ int[] a = p.unlitTorchX; if (a != null && a.Length >= 200) { fixed (int* s = a) fixed (int* d = r.unlitTorchX) trs_mem_copy((byte*)d, (byte*)s, (UIntPtr)800); } else for (int k = 0; k < 200; k++) r.unlitTorchX[k] = a != null && k < a.Length ? a[k] : default; }
+		{ int[] a = p.unlitTorchY; if (a != null && a.Length >= 200) { fixed (int* s = a) fixed (int* d = r.unlitTorchY) trs_mem_copy((byte*)d, (byte*)s, (UIntPtr)800); } else for (int k = 0; k < 200; k++) r.unlitTorchY[k] = a != null && k < a.Length ? a[k] : default; }
 		r.ladyBugLuckTimeLeft = p.ladyBugLuckTimeLeft;
 		r.luck = p.luck;
 		r.luckMinimumCap = p.luckMinimumCap;
@@ -2154,7 +2154,7 @@ internal static unsafe partial class PlayerBridge
 		{ int[] a = p.hurtCooldowns; for (int k = 0; k < 6; k++) r.hurtCooldowns[k] = a != null && k < a.Length ? a[k] : default; }
 		r.cannonCooldown = p.cannonCooldown;
 		r.framesInMovementForPlacementPreview = p.framesInMovementForPlacementPreview;
-		{ int[] a = p.meleeNPCHitCooldown; for (int k = 0; k < 200; k++) r.meleeNPCHitCooldown[k] = a != null && k < a.Length ? a[k] : default; }
+		{ int[] a = p.meleeNPCHitCooldown; if (a != null && a.Length >= 200) { fixed (int* s = a) fixed (int* d = r.meleeNPCHitCooldown) trs_mem_copy((byte*)d, (byte*)s, (UIntPtr)800); } else for (int k = 0; k < 200; k++) r.meleeNPCHitCooldown[k] = a != null && k < a.Length ? a[k] : default; }
 		r.musicDist = p.musicDist;
 		r.killingCardFireType = p.killingCardFireType;
 		r.CurrentLoadoutIndex = p.CurrentLoadoutIndex;
@@ -2187,8 +2187,16 @@ internal static unsafe partial class PlayerBridge
 		r.selItemOverridden = p.selectedItemState.overridden;
 	}
 
-	internal static void Apply(Player p, ref NativePlayerRecord r)
+	internal static void Apply(Player p, ref NativePlayerRecord r) => ApplyChanged(p, ref r, null);
+
+	/// Apply, skipping each group of fields whose bytes equal `was` (the record last packed from this player; null = write all).
+	internal static void ApplyChanged(Player p, ref NativePlayerRecord r, NativePlayerRecord* was)
 	{
+		fixed (NativePlayerRecord* at = &r)
+		{
+		byte* now = (byte*)at, old = (byte*)was;
+		if (old == null || !SameBytes(now + 0, old + 0, 126))
+		{
 		p.whoAmI = r.whoAmI;
 		p.position = new Vector2(r.position_X, r.position_Y);
 		p.velocity = new Vector2(r.velocity_X, r.velocity_Y);
@@ -2212,6 +2220,9 @@ internal static unsafe partial class PlayerBridge
 		{ int[] a = p.builderAccStatus; if (a != null) for (int k = 0; k < 12 && k < a.Length; k++) a[k] = r.builderAccStatus[k]; }
 		p.lostCoins = r.lostCoins;
 		p.soulDrain = r.soulDrain;
+		}
+		if (old == null || !SameBytes(now + 126, old + 126, 124))
+		{
 		p.drainBoost = r.drainBoost;
 		p.dd2Accessory = r.dd2Accessory != 0;
 		p.taxMoney = r.taxMoney;
@@ -2252,6 +2263,9 @@ internal static unsafe partial class PlayerBridge
 		p.solarShields = r.solarShields;
 		p.solarCounter = r.solarCounter;
 		{ Vector2[] a = p.solarShieldPos; if (a != null) for (int k = 0; k < 3 && k < a.Length; k++) a[k] = new Vector2(r.solarShieldPos_X[k], r.solarShieldPos_Y[k]); }
+		}
+		if (old == null || !SameBytes(now + 250, old + 250, 126))
+		{
 		{ Vector2[] a = p.solarShieldVel; if (a != null) for (int k = 0; k < 3 && k < a.Length; k++) a[k] = new Vector2(r.solarShieldVel_X[k], r.solarShieldVel_Y[k]); }
 		p.solarDashing = r.solarDashing != 0;
 		p.solarDashConsumedFlare = r.solarDashConsumedFlare != 0;
@@ -2279,6 +2293,9 @@ internal static unsafe partial class PlayerBridge
 		{ Vector2[] a = p.beetleVel; if (a != null) for (int k = 0; k < 3 && k < a.Length; k++) a[k] = new Vector2(r.beetleVel_X[k], r.beetleVel_Y[k]); }
 		p.beetleFrame = r.beetleFrame;
 		p.beetleFrameCounter = r.beetleFrameCounter;
+		}
+		if (old == null || !SameBytes(now + 376, old + 376, 127))
+		{
 		p.manaSickReduction = r.manaSickReduction;
 		p.manaSick = r.manaSick != 0;
 		p.slowMagicUse = r.slowMagicUse != 0;
@@ -2325,6 +2342,9 @@ internal static unsafe partial class PlayerBridge
 		p.pulleyDir = r.pulleyDir;
 		p.pulley = r.pulley != 0;
 		p.pulleyFrame = r.pulleyFrame;
+		}
+		if (old == null || !SameBytes(now + 503, old + 503, 128))
+		{
 		p.pulleyFrameCounter = r.pulleyFrameCounter;
 		p.blackBelt = r.blackBelt != 0;
 		p.mysticSashDodge = r.mysticSashDodge != 0;
@@ -2387,6 +2407,9 @@ internal static unsafe partial class PlayerBridge
 		p.accFishingLine = r.accFishingLine != 0;
 		p.accFishingBobber = r.accFishingBobber != 0;
 		p.accTackleBox = r.accTackleBox != 0;
+		}
+		if (old == null || !SameBytes(now + 631, old + 631, 127))
+		{
 		p.accLavaFishing = r.accLavaFishing != 0;
 		p.maxTagEffects = r.maxTagEffects;
 		p.tagEffectDuration = r.tagEffectDuration;
@@ -2454,6 +2477,9 @@ internal static unsafe partial class PlayerBridge
 		p.wings = r.wings;
 		p.wingsLogic = r.wingsLogic;
 		p.hasWings = r.hasWings != 0;
+		}
+		if (old == null || !SameBytes(now + 758, old + 758, 126))
+		{
 		p.wingTimeMax = r.wingTimeMax;
 		p.wingFrame = r.wingFrame;
 		p.wingFrameCounter = r.wingFrameCounter;
@@ -2490,6 +2516,9 @@ internal static unsafe partial class PlayerBridge
 		p.legFrameCounter = r.legFrameCounter;
 		p.immune = r.immune != 0;
 		p.immuneNoBlink = r.immuneNoBlink != 0;
+		}
+		if (old == null || !SameBytes(now + 884, old + 884, 83))
+		{
 		p.immuneTime = r.immuneTime;
 		p.immuneAlphaDirection = r.immuneAlphaDirection;
 		p.immuneAlpha = r.immuneAlpha;
@@ -2515,8 +2544,17 @@ internal static unsafe partial class PlayerBridge
 		p.poundRelease = r.poundRelease != 0;
 		p.ghostFade = r.ghostFade;
 		p.ghostDir = r.ghostDir;
+		}
+		if (old == null || !SameBytes(now + 967, old + 967, 176))
+		{
 		{ int[] a = p.buffType; if (a != null) for (int k = 0; k < 44 && k < a.Length; k++) a[k] = r.buffType[k]; }
+		}
+		if (old == null || !SameBytes(now + 1143, old + 1143, 176))
+		{
 		{ int[] a = p.buffTime; if (a != null) for (int k = 0; k < 44 && k < a.Length; k++) a[k] = r.buffTime[k]; }
+		}
+		if (old == null || !SameBytes(now + 1319, old + 1319, 126))
+		{
 		{ bool[] a = p.buffImmune; if (a != null) for (int b = 0; b < a.Length && b < 416; b++) a[b] = (r.buffImmune[b >> 5] & (1u << (b & 31))) != 0; }
 		p.heldProj = r.heldProj;
 		p.breathCD = r.breathCD;
@@ -2549,6 +2587,9 @@ internal static unsafe partial class PlayerBridge
 		p.isFirstFractalAfterImage = r.isFirstFractalAfterImage != 0;
 		p.firstFractalAfterImageOpacity = r.firstFractalAfterImageOpacity;
 		{ bool[] a = p.inventoryChestStack; if (a != null) for (int b = 0; b < a.Length && b < 64; b++) a[b] = (r.inventoryChestStack[b >> 5] & (1u << (b & 31))) != 0; }
+		}
+		if (old == null || !SameBytes(now + 1445, old + 1445, 127))
+		{
 		p.headRotation = r.headRotation;
 		p.bodyRotation = r.bodyRotation;
 		p.legRotation = r.legRotation;
@@ -2574,6 +2615,9 @@ internal static unsafe partial class PlayerBridge
 		p.manaPotionDelay = r.manaPotionDelay;
 		p.difficulty = r.difficulty;
 		p.wetSlime = r.wetSlime;
+		}
+		if (old == null || !SameBytes(now + 1572, old + 1572, 128))
+		{
 		p.jump = r.jump;
 		p.head = r.head;
 		p.body = r.body;
@@ -2627,6 +2671,9 @@ internal static unsafe partial class PlayerBridge
 		p.releaseQuickMana = r.releaseQuickMana != 0;
 		p.releaseQuickHeal = r.releaseQuickHeal != 0;
 		p.releaseLeft = r.releaseLeft != 0;
+		}
+		if (old == null || !SameBytes(now + 1700, old + 1700, 123))
+		{
 		p.releaseRight = r.releaseRight != 0;
 		p.releaseSmart = r.releaseSmart != 0;
 		p.releaseMount = r.releaseMount != 0;
@@ -2672,6 +2719,9 @@ internal static unsafe partial class PlayerBridge
 		{ Vector2[] a = p.shadowPos; if (a != null) for (int k = 0; k < 3 && k < a.Length; k++) a[k] = new Vector2(r.shadowPos_X[k], r.shadowPos_Y[k]); }
 		{ float[] a = p.shadowRotation; if (a != null) for (int k = 0; k < 3 && k < a.Length; k++) a[k] = r.shadowRotation[k]; }
 		{ Vector2[] a = p.shadowOrigin; if (a != null) for (int k = 0; k < 3 && k < a.Length; k++) a[k] = new Vector2(r.shadowOrigin_X[k], r.shadowOrigin_Y[k]); }
+		}
+		if (old == null || !SameBytes(now + 1823, old + 1823, 128))
+		{
 		{ int[] a = p.shadowDirection; if (a != null) for (int k = 0; k < 3 && k < a.Length; k++) a[k] = r.shadowDirection[k]; }
 		p.shadowCount = r.shadowCount;
 		p.manaCost = r.manaCost;
@@ -2714,6 +2764,9 @@ internal static unsafe partial class PlayerBridge
 		p.magicQuiver = r.magicQuiver != 0;
 		p.magmaStone = r.magmaStone != 0;
 		p.lavaRose = r.lavaRose != 0;
+		}
+		if (old == null || !SameBytes(now + 1951, old + 1951, 128))
+		{
 		p.hasMoltenQuiver = r.hasMoltenQuiver != 0;
 		p.hasPhoenixQuiver = r.hasPhoenixQuiver != 0;
 		p.catalystBand = r.catalystBand != 0;
@@ -2811,6 +2864,9 @@ internal static unsafe partial class PlayerBridge
 		p.petFlagVoltBunny = r.petFlagVoltBunny != 0;
 		p.petFlagKingSlimePet = r.petFlagKingSlimePet != 0;
 		p.petFlagEyeOfCthulhuPet = r.petFlagEyeOfCthulhuPet != 0;
+		}
+		if (old == null || !SameBytes(now + 2079, old + 2079, 128))
+		{
 		p.petFlagEaterOfWorldsPet = r.petFlagEaterOfWorldsPet != 0;
 		p.petFlagBrainOfCthulhuPet = r.petFlagBrainOfCthulhuPet != 0;
 		p.petFlagSkeletronPet = r.petFlagSkeletronPet != 0;
@@ -2930,6 +2986,9 @@ internal static unsafe partial class PlayerBridge
 		p.witheredArmor = r.witheredArmor != 0;
 		p.witheredWeapon = r.witheredWeapon != 0;
 		p.slowOgreSpit = r.slowOgreSpit != 0;
+		}
+		if (old == null || !SameBytes(now + 2207, old + 2207, 128))
+		{
 		p.parryDamageBuff = r.parryDamageBuff != 0;
 		p.ballistaPanic = r.ballistaPanic != 0;
 		p.JustDroppedAnItem = r.JustDroppedAnItem != 0;
@@ -2968,6 +3027,9 @@ internal static unsafe partial class PlayerBridge
 		p.runSlowdown = r.runSlowdown;
 		p.adjWaterSource = r.adjWaterSource != 0;
 		p.adjHoney = r.adjHoney != 0;
+		}
+		if (old == null || !SameBytes(now + 2335, old + 2335, 128))
+		{
 		p.adjLava = r.adjLava != 0;
 		p.oldAdjWaterSource = r.oldAdjWaterSource != 0;
 		p.oldAdjHoney = r.oldAdjHoney != 0;
@@ -3049,6 +3111,9 @@ internal static unsafe partial class PlayerBridge
 		p.justJumped = r.justJumped != 0;
 		p.jumpSpeedBoost = r.jumpSpeedBoost;
 		p.extraFall = r.extraFall;
+		}
+		if (old == null || !SameBytes(now + 2463, old + 2463, 126))
+		{
 		p.canFloatInWater = r.canFloatInWater != 0;
 		p.hasFloatingTube = r.hasFloatingTube != 0;
 		p.frogLegJumpBoost = r.frogLegJumpBoost != 0;
@@ -3069,6 +3134,9 @@ internal static unsafe partial class PlayerBridge
 		p.canRocket = r.canRocket != 0;
 		p.jumpBoost = r.jumpBoost != 0;
 		p.noFallDmg = r.noFallDmg != 0;
+		}
+		if (old == null || !SameBytes(now + 2589, old + 2589, 126))
+		{
 		p.swimTime = r.swimTime;
 		p.killGuide = r.killGuide != 0;
 		p.killClothier = r.killClothier != 0;
@@ -3135,6 +3203,9 @@ internal static unsafe partial class PlayerBridge
 		p._spawnVolcanoExplosion = r._spawnVolcanoExplosion != 0;
 		p._spawnMuramasaCut = r._spawnMuramasaCut != 0;
 		p.cHead = r.cHead;
+		}
+		if (old == null || !SameBytes(now + 2715, old + 2715, 128))
+		{
 		p.cBody = r.cBody;
 		p.cLegs = r.cLegs;
 		p.cHandOn = r.cHandOn;
@@ -3167,11 +3238,20 @@ internal static unsafe partial class PlayerBridge
 		p.cUnicornHorn = r.cUnicornHorn;
 		p.cAngelHalo = r.cAngelHalo;
 		p.cBeard = r.cBeard;
+		}
+		if (old == null || !SameBytes(now + 2843, old + 2843, 16))
+		{
 		p.cMinion = r.cMinion;
 		p.cLeinShampoo = r.cLeinShampoo;
 		p.cFlameWaker = r.cFlameWaker;
 		p.cCoat = r.cCoat;
+		}
+		if (old == null || !SameBytes(now + 2859, old + 2859, 4544))
+		{
 		{ int[] a = p.ownedProjectileCounts; if (a != null) for (int k = 0; k < 1136 && k < a.Length; k++) a[k] = r.ownedProjectileCounts[k]; }
+		}
+		if (old == null || !SameBytes(now + 7403, old + 7403, 125))
+		{
 		{ bool[] a = p.npcTypeNoAggro; if (a != null) for (int b = 0; b < a.Length && b < 704; b++) a[b] = (r.npcTypeNoAggro[b >> 5] & (1u << (b & 31))) != 0; }
 		p.lastPortalColorIndex = r.lastPortalColorIndex;
 		p._portalPhysicsTime = r._portalPhysicsTime;
@@ -3182,6 +3262,9 @@ internal static unsafe partial class PlayerBridge
 		p.MinionAttackTargetNPC = r.MinionAttackTargetNPC;
 		p.itemAnimation = r.itemAnimation;
 		p.itemAnimationMax = r.itemAnimationMax;
+		}
+		if (old == null || !SameBytes(now + 7528, old + 7528, 75))
+		{
 		p.itemTime = r.itemTime;
 		p.itemTimeMax = r.itemTimeMax;
 		p.toolTime = r.toolTime;
@@ -3204,8 +3287,17 @@ internal static unsafe partial class PlayerBridge
 		p.torchFunTimer = r.torchFunTimer;
 		p.torchGodCooldown = r.torchGodCooldown;
 		p.numberOfTorchAttacksMade = r.numberOfTorchAttacksMade;
+		}
+		if (old == null || !SameBytes(now + 7603, old + 7603, 800))
+		{
 		{ int[] a = p.unlitTorchX; if (a != null) for (int k = 0; k < 200 && k < a.Length; k++) a[k] = r.unlitTorchX[k]; }
+		}
+		if (old == null || !SameBytes(now + 8403, old + 8403, 800))
+		{
 		{ int[] a = p.unlitTorchY; if (a != null) for (int k = 0; k < 200 && k < a.Length; k++) a[k] = r.unlitTorchY[k]; }
+		}
+		if (old == null || !SameBytes(now + 9203, old + 9203, 112))
+		{
 		p.ladyBugLuckTimeLeft = r.ladyBugLuckTimeLeft;
 		p.luck = r.luck;
 		p.luckMinimumCap = r.luckMinimumCap;
@@ -3234,10 +3326,19 @@ internal static unsafe partial class PlayerBridge
 		p._lockTileInteractionsTimer = r._lockTileInteractionsTimer;
 		p.extractinateHover = r.extractinateHover != 0;
 		p.hoveredChestIndex = r.hoveredChestIndex;
+		}
+		if (old == null || !SameBytes(now + 9315, old + 9315, 30))
+		{
 		{ int[] a = p.hurtCooldowns; if (a != null) for (int k = 0; k < 6 && k < a.Length; k++) a[k] = r.hurtCooldowns[k]; }
 		p.cannonCooldown = r.cannonCooldown;
 		p.framesInMovementForPlacementPreview = r.framesInMovementForPlacementPreview;
+		}
+		if (old == null || !SameBytes(now + 9345, old + 9345, 800))
+		{
 		{ int[] a = p.meleeNPCHitCooldown; if (a != null) for (int k = 0; k < 200 && k < a.Length; k++) a[k] = r.meleeNPCHitCooldown[k]; }
+		}
+		if (old == null || !SameBytes(now + 10145, old + 10145, 103))
+		{
 		p.musicDist = r.musicDist;
 		p.killingCardFireType = r.killingCardFireType;
 		p.CurrentLoadoutIndex = r.CurrentLoadoutIndex;
@@ -3264,6 +3365,8 @@ internal static unsafe partial class PlayerBridge
 		p.selectedItemState.hotbar = r.selItemHotbar;
 		p.selectedItemState.buffered = r.selItemBuffered;
 		p.selectedItemState.overridden = r.selItemOverridden;
+		}
+		}
 	}
 
 	/// (managed field, byte offset, byte size, kind) in NativePlayerRecord order: the round trip names the first field that

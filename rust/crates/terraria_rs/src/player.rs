@@ -2509,6 +2509,7 @@ pub const PLAYER_ITEM_SET_NET_USE_SOUND_SYNC_HAS_VALUE: u64 = 1 << 31; // NetUse
 /// and at DONE. Fails with `PLAYER_ERR_TABLE` when the entry has no item table or the row maps no item.
 pub fn set_item(state: &mut PlayerState, ctx: &PlayerContext, row: i32, record: ItemRecord) -> Result<(), i32> {
     let r = usize::try_from(row).map_err(|_| PLAYER_ERR_TABLE)?;
+    fresh(LAZY_ITEMS);
     let cell = ctx.items.get(r).ok_or(PLAYER_ERR_TABLE)?;
     let mut value = cell.get();
     if value.present == 0 {
@@ -2636,7 +2637,11 @@ impl OutWriter {
     }
 }
 
-/// The host's answer to a command. The host always repacks `Main.rand` into `rng`, the player into `record`
+/// `record_changed` of a command that changed nothing the native side holds: the state keeps its record, facts, statics, dirty
+/// item rows and random stream (PlayerBridge.cs `Quiet`; the host packed nothing).
+pub const PLAYER_RECORD_QUIET: u8 = 2;
+
+/// The host's answer to a command. The host otherwise always repacks `Main.rand` into `rng`, the player into `record`
 /// (`record_changed` = 1) and the facts. Multi-valued answers (special CALLs, services) use `ints` / `floats`.
 #[repr(C, packed)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -2728,9 +2733,55 @@ impl Default for PlayerState {
     }
 }
 
+/// Plan step 11-0: the host's tables are refilled on demand. Packing every player, NPC and projectile after each command cost more
+/// than the simulation, and most steps never read them. The host raises a bit of [`LAZY_STALE`] before a start or resume; the first
+/// read of that table in the call has the host refill it in place ([`fresh`]), so the step sees the same rows as before.
+pub const LAZY_ENTITIES: u32 = 1;
+pub const LAZY_ITEMS: u32 = 2;
+static LAZY_STALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static LAZY_REFILL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Registers the host's refill function and returns the address of the stale bits (the host writes them between calls only).
+#[no_mangle]
+pub extern "C" fn trs_player_set_lazy(refill: Option<extern "C" fn(u32)>) -> *mut u32 {
+    LAZY_REFILL.store(refill.map_or(0, |f| f as usize), std::sync::atomic::Ordering::Release);
+    LAZY_STALE.as_ptr()
+}
+
+/// Makes the table(s) of `bit` current. Called before every read of a host table.
+#[inline]
+pub fn fresh(bit: u32) {
+    use std::sync::atomic::Ordering::{Acquire, Relaxed};
+    if LAZY_STALE.load(Relaxed) & bit == 0 {
+        return;
+    }
+    LAZY_STALE.fetch_and(!bit, Relaxed);
+    let f = LAZY_REFILL.load(Acquire);
+    if f != 0 {
+        // SAFETY: only `trs_player_set_lazy` stores here, always a function of this type.
+        let f: extern "C" fn(u32) = unsafe { std::mem::transmute(f) };
+        f(bit);
+    }
+}
+
+/// `memcpy`, `memcmp` and `memset` for the host's record buffers (Mono's own versions of these are slow byte loops).
+#[no_mangle]
+pub unsafe extern "C" fn trs_mem_copy(to: *mut u8, from: *const u8, n: usize) {
+    std::ptr::copy_nonoverlapping(from, to, n)
+}
+#[no_mangle]
+pub unsafe extern "C" fn trs_mem_same(a: *const u8, b: *const u8, n: usize) -> i32 {
+    (std::slice::from_raw_parts(a, n) == std::slice::from_raw_parts(b, n)) as i32
+}
+#[no_mangle]
+pub unsafe extern "C" fn trs_mem_zero(to: *mut u8, n: usize) {
+    std::ptr::write_bytes(to, 0, n)
+}
+
 /// The read-only world an entry step sees. Index lookups are bounds-checked (`None` past the table).
 pub struct PlayerContext<'a> {
     pub input: &'a PlayerWorldInput,
+    /// The three entity tables: call [`fresh`] with [`LAZY_ENTITIES`] before reading one directly.
     pub players: &'a [NpcPlayer],
     pub npcs: &'a [NpcPeer],
     pub projectiles: &'a [PlayerProjectilePeer],
@@ -2742,6 +2793,7 @@ pub struct PlayerContext<'a> {
 impl<'a> PlayerContext<'a> {
     /// Item row `row` (`None` past the table, for an entry without a table, or for a row that maps no item).
     pub fn item(&self, row: i32) -> Option<PlayerItemRow> {
+        fresh(LAZY_ITEMS);
         let row = usize::try_from(row).ok().and_then(|i| self.items.get(i))?.get();
         if row.present == 0 { None } else { Some(row) }
     }
@@ -2750,12 +2802,15 @@ impl<'a> PlayerContext<'a> {
         self.item(row).map(|r| r.record)
     }
     pub fn player(&self, index: i32) -> Option<&'a NpcPlayer> {
+        fresh(LAZY_ENTITIES);
         usize::try_from(index).ok().and_then(|i| self.players.get(i))
     }
     pub fn npc(&self, index: i32) -> Option<&'a NpcPeer> {
+        fresh(LAZY_ENTITIES);
         usize::try_from(index).ok().and_then(|i| self.npcs.get(i))
     }
     pub fn projectile(&self, index: i32) -> Option<&'a PlayerProjectilePeer> {
+        fresh(LAZY_ENTITIES);
         usize::try_from(index).ok().and_then(|i| self.projectiles.get(i))
     }
 }
@@ -3687,13 +3742,15 @@ pub extern "C" fn trs_player_update_resume(
         if state.waiting == PLAYER_CMD_DONE {
             return PLAYER_ERR_BAD_STATE;
         }
-        state.rng = host.rng;
-        state.facts = host.facts;
-        state.statics = host.statics;
-        // The host applied the dirty item rows before it ran the command (and repacked the table after it).
-        state.item_dirty = 0;
-        if host.record_changed != 0 {
-            state.record = host.record;
+        if host.record_changed != PLAYER_RECORD_QUIET {
+            state.rng = host.rng;
+            state.facts = host.facts;
+            state.statics = host.statics;
+            // The host applied the dirty item rows before it ran the command (and repacked the table after it).
+            state.item_dirty = 0;
+            if host.record_changed != 0 {
+                state.record = host.record;
+            }
         }
         let input = state.input;
         let ctx = PlayerContext { input: &input, players: ps, npcs: ns, projectiles: js, items };

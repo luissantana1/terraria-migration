@@ -6812,7 +6812,8 @@ native against `NATIVE_SIM=0`: same rooms, homes, smart cursor and interact targ
 
 **Not covered:** the save on death was only seen to be called (a capture has no character file, so it was refused); a full-map pylon teleport by click.
 **Left as is:** housing validity (`MoveTownNPC`, room scoring) stays managed until step 15; its particles (`RichRoomCheckFeedback`) and the text over the
-player's head for chat are not drawn. The native host needs about 45 ms a tick in captures against 4 ms with `NATIVE_SIM=0`, as it did for 10b-12b.
+player's head for chat are not drawn. The native host needs about 45 ms a tick in captures against 4 ms with `NATIVE_SIM=0`, as it did for 10b-12b
+(fixed in step 11-0, plan 73).
 
 ## Where 10b stands (2026-12-23)
 

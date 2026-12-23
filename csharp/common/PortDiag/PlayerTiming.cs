@@ -39,6 +39,19 @@ internal static class PlayerTiming
 		_calls[category]++;
 	}
 
+	private static readonly Dictionary<string, long> _commands = new Dictionary<string, long>();
+	/// Counts one command by the entry that yielded it (kind and first argument): each one costs a record apply and pack.
+	internal static void Command(int entry, int kind, int id)
+	{
+		if (!On) return;
+		string key = "entry " + entry + " kind " + kind + " id " + id;
+		_commands[key] = _commands.TryGetValue(key, out long n) ? n + 1 : 1;
+	}
+
+	private static long _repacks;
+	/// Counts one repack of the context tables (all players, NPCs and projectiles).
+	internal static void Repack() { if (On) _repacks++; }
+
 	internal static void Entry(int entry, long start)
 	{
 		if (!On || entry < 0 || entry >= _entryTicks.Length) return;
@@ -77,13 +90,15 @@ internal static class PlayerTiming
 			sb.AppendLine("[PLAYER-TIMING] " + Names[c] + " calls=" + _calls[c] + " ms=" + ms.ToString("F1", CultureInfo.InvariantCulture)
 				+ " [" + (updates > 0 ? (ms / updates).ToString("F4", CultureInfo.InvariantCulture) : "n/a") + "]");
 		}
-		var top = Enumerable.Range(0, _entryTicks.Length).Where(e => _entryCalls[e] > 0).OrderByDescending(e => _entryTicks[e]).Take(16);
+		var top = Enumerable.Range(0, _entryTicks.Length).Where(e => _entryCalls[e] > 0).OrderByDescending(e => _entryTicks[e]).Take(30);
 		foreach (int e in top)
 		{
 			double ms = _entryTicks[e] * 1000.0 / freq;
 			sb.AppendLine("[PLAYER-TIMING] entry " + e + " (" + PlayerBridge.PlaytestUnitName(e) + ") calls=" + _entryCalls[e] + " inclusiveMs=" + ms.ToString("F1", CultureInfo.InvariantCulture)
 				+ " usPerCall=" + (_entryCalls[e] > 0 ? (ms * 1000.0 / _entryCalls[e]).ToString("F2", CultureInfo.InvariantCulture) : "n/a"));
 		}
+		sb.AppendLine("[PLAYER-TIMING] context repacks=" + _repacks);
+		foreach (var kv in _commands.OrderByDescending(kv => kv.Value).Take(40)) sb.AppendLine("[PLAYER-TIMING] command " + kv.Key + " count=" + kv.Value);
 		foreach (var kv in _callers.OrderByDescending(kv => kv.Value).Take(24))
 			sb.AppendLine("[PLAYER-TIMING] caller " + kv.Key + " count=" + kv.Value);
 		return sb.ToString();

@@ -334,6 +334,7 @@ fn run_set_effect(state: &mut PlayerState, ctx: &PlayerContext, b: usize, step: 
             state.record.set_forbidden = 1;
             // UpdateForbiddenSetLock (pristine 57604), native: more than one of this player's type-656 projectiles.
             let who = state.record.who_am_i;
+            crate::player::fresh(crate::player::LAZY_ENTITIES);
             let count = ctx.projectiles.iter().filter(|p| p.active != 0 && p.projectile_type == 656 && p.owner == who).count();
             state.record.set_forbidden_cooldown_locked = (count > 1) as u8;
             // Lighting.AddLight(Center, 0.8, 0.7, 0.2) stays managed (CALL 659).

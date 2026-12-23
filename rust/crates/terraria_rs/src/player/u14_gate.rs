@@ -685,6 +685,7 @@ fn gate_turret_b(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerC
 
 /// `Main.projectile[k].active && owner == whoAmI && type == t` count over the projectile rows.
 fn owned_active_of_type(ctx: &PlayerContext, who: i32, t: i32) -> i32 {
+    crate::player::fresh(crate::player::LAZY_ENTITIES);
     ctx.projectiles.iter().take(PROJECTILE_SLOTS).filter(|p| p.active != 0 && { p.owner } == who && { p.projectile_type } == t).count() as i32
 }
 
@@ -804,6 +805,7 @@ fn gate_rest(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComma
     }
     if row.set(PLAYER_ITEM_SET_HAS_PROJECTILE_USABILITY_CHECK) {
         // ItemCheck_CheckUsabilityOfProjectiles: Projectile.CheckUsability clears it for aiStyle 160.
+        crate::player::fresh(crate::player::LAZY_ENTITIES);
         for p in ctx.projectiles.iter().take(PROJECTILE_SLOTS) {
             if p.active != 0 && { p.owner } == who && { p.ai_style } == 160 {
                 flag = false;
@@ -1091,6 +1093,7 @@ fn try_apply_mana_heat(state: &mut PlayerState, host: Option<&PlayerHostResult>)
 
 /// `SummonItemCheck(Item item)` (pristine 42572) over the NPC rows.
 fn summon_item_check(ctx: &PlayerContext, t: i32) -> bool {
+    crate::player::fresh(crate::player::LAZY_ENTITIES);
     for n in ctx.npcs.iter().take(200) {
         let nt = n.npc_type;
         if n.active != 0

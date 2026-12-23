@@ -856,6 +856,25 @@ internal static class HostTransport
 		ulong h = 14695981039346656037UL;
 		int x0 = cx * TileChunk, y0 = cy * TileChunk;
 		int x1 = Math.Min(x0 + TileChunk, maxX), y1 = Math.Min(y0 + TileChunk, maxY);
+		if (TileGridBridge.On && TileGridBridge.Live)
+		{
+			// The native record holds the same nine fields: hash it in place (step 11-0; the hashes are only compared with each other).
+			TileGridBridge.EnsureForReader();
+			int height = Main.tile.GetLength(1);
+			for (int tx = x0; tx < x1; tx++)
+			{
+				for (int ty = y0; ty < y1; ty++)
+				{
+					ref NativeTileRecord r = ref TileGridBridge.At(tx * height + ty);
+					if (r.Present == 0) { h = (h ^ 0xFFUL) * Prime; continue; }
+					ulong a = (ulong)r.Type | ((ulong)r.Wall << 16) | ((ulong)r.Liquid << 32) | ((ulong)r.BHeader << 40) | ((ulong)r.BHeader2 << 48) | ((ulong)r.BHeader3 << 56);
+					ulong b = (ulong)r.SHeader | ((ulong)(ushort)r.FrameX << 16) | ((ulong)(ushort)r.FrameY << 32) | (1UL << 48);
+					h = (h ^ a) * Prime;
+					h = (h ^ b) * Prime;
+				}
+			}
+			return h;
+		}
 		for (int tx = x0; tx < x1; tx++)
 		{
 			for (int ty = y0; ty < y1; ty++)
@@ -1009,6 +1028,7 @@ internal static class HostTransport
 	private static void Report(string when)
 	{
 		if (_sent == 0) return;
+		if (PlayerTiming.On && when.Length > 0 && _sent % 500 == 0) Console.Error.WriteLine(PlayerTiming.Report(_sent));
 		Console.Error.WriteLine("[HOST] timing (" + when + ") ticks " + _sent
 			+ ": sim tick mean " + (_simMs.Count > 0 ? _simSum / _simMs.Count : 0).ToString("F3") + " ms max " + _simMax.ToString("F3")
 			+ " ms p99 " + P99().ToString("F3") + " ms (" + _simMs.Count + " spans)"

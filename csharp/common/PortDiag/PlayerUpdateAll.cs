@@ -109,7 +109,10 @@ internal static unsafe partial class PlayerBridge
 		// Plan 70 8d2e part B: the native store must hold the banks as the managed side has them before the walk reads them (the
 		// bank rows are read natively by units 30, 14 and 37): bind the occupied slots, flush the borrowed chests.
 		ChestBridge.BeforeNative();
+		uint outerStale = *_stale; // the walk packs its tables before each call
+		*_stale = 0;
 		int status = trs_player_update_all(walk, result, active, input, players, PlayerSlots, peers, NpcSlots, projectiles, ProjectileSlots, command);
+		*_stale = outerStale;
 		if (!WalkCanaryOk(depth)) return StatusCanary;
 		return status;
 	}

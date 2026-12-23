@@ -141,8 +141,7 @@ internal static unsafe partial class NpcBridge
 					case NpcCommandKind.WalkCommit:
 					{
 						WriteRng(ref st->Inner.Rng);
-						NativeNpcRecord committed = st->Inner.Record;
-						Apply(cur, ref committed);
+						Apply(cur, ref st->Inner.Record);
 						_updNative[NpcEntry.UpdateNpc]++;
 						WalkBossCheck(slot, ref anyActiveBossNPC);
 						lastDone = slot;
@@ -162,8 +161,7 @@ internal static unsafe partial class NpcBridge
 					{
 						// One command of the slot's pump: the per-NPC loop's contract (RunUpdatePump).
 						WriteRng(ref st->Inner.Rng);
-						NativeNpcRecord staged = st->Inner.Record;
-						Apply(cur, ref staged);
+						Apply(cur, ref st->Inner.Record);
 						bool ok;
 						string why = "command=" + command.Kind;
 						if (++slotSteps > MaxSteps) { ok = false; why = "too many steps"; }

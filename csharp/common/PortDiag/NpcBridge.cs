@@ -155,7 +155,6 @@ internal static unsafe partial class NpcBridge
 	private static NativeNpcPlayer[] _players;
 	private static NativeNpcPeer[] _peers;
 	private static long _contextTick = -1;
-	private static readonly int[] _rngScratch = new int[56];
 
 	internal static long NativeCalls => _nativeCalls;
 	internal static long ManagedCalls => _managedCalls;
@@ -495,16 +494,15 @@ internal static unsafe partial class NpcBridge
 	internal static NativeNpcRng ReadRng()
 	{
 		NativeNpcRng rng = default;
-		if (!UnifiedRandomBridge.ReadManagedState(Main.rand, out uint inext, _rngScratch)) throw new InvalidOperationException("Main.rand state unreadable");
-		rng.Inext = inext;
-		for (int i = 0; i < 56; i++) rng.SeedArray[i] = _rngScratch[i];
+		if (!UnifiedRandomBridge.ReadManagedState(Main.rand, out rng.Inext, rng.SeedArray)) throw new InvalidOperationException("Main.rand state unreadable");
 		return rng;
 	}
 
 	internal static void WriteRng(ref NativeNpcRng rng)
 	{
-		for (int i = 0; i < 56; i++) _rngScratch[i] = rng.SeedArray[i];
-		if (!UnifiedRandomBridge.WriteManagedState(Main.rand, rng.Inext, _rngScratch)) throw new InvalidOperationException("Main.rand state not writable");
+		bool ok;
+		fixed (int* seeds = rng.SeedArray) ok = UnifiedRandomBridge.WriteManagedState(Main.rand, rng.Inext, seeds);
+		if (!ok) throw new InvalidOperationException("Main.rand state not writable");
 	}
 
 	// Run the native AI for one NPC. On failure the NPC and Main.rand are restored to their state before the call and
@@ -557,8 +555,7 @@ internal static unsafe partial class NpcBridge
 			{
 				lastKind = command.Kind;
 				WriteRng(ref state.Rng);
-				NativeNpcRecord staged = state.Record;
-				Apply(npc, ref staged);
+				Apply(npc, ref state.Record);
 				if (command.Kind == NpcCommandKind.Done) return 0;
 				if (++steps > MaxSteps) return StatusTooManySteps;
 				NativeNpcHostResult host = default;
@@ -567,8 +564,7 @@ internal static unsafe partial class NpcBridge
 				Pack(npc, ref host.Record);
 				host.RecordChanged = 1;
 				host.Rng = ReadRng();
-				status = trs_npc_ai_resume(&state, &host, players, PlayerSlots, peers, NpcSlots, out NativeNpcAiState next, out command);
-				state = next;
+				status = trs_npc_ai_resume(&state, &host, players, PlayerSlots, peers, NpcSlots, out state, out command); // in place: Rust reads the whole state before it writes
 			}
 			return status;
 		}

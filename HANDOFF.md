@@ -2,7 +2,7 @@
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
 (`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way: 10b-0, 3, 4, 6, 7, 8 and 9 are
-closed, and so are 10b-10, 10b-11, 10b-12, 10b-13 and 10b-5: **every sub-step of 10b is done. The 10b gate is pending until the user has a quiet machine; step 11 is split below and waits for the user's go**
+closed, and so are 10b-10, 10b-11, 10b-12, 10b-13 and 10b-5: **every sub-step of 10b is done. The 10b gate is pending until the user has a quiet machine; step 11 is split below: 11-0 is done (plan 73), 11a waits for the user's go**
 (below, "What the 10b gate must cover"; plan 72 "10b-12c, 10b-13, 10b-5 and the drop table status"). Stop after it and report.
 
 
@@ -93,16 +93,16 @@ Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod
 | 10b-12a2 | DONE | Tile clicks fully native: signs to the minecart track (plan 72 "10b-12a2 status"). |
 | 10b-12b | DONE | Chest writers, merchant arrival, track switches native (plan 72 "10b-12b status"). |
 | 10b-12c, 13, 5, drop table | DONE | Town rooms and banners, chat, smart cursor and interact, extractinator drops (plan 72 "10b-12c, 10b-13, 10b-5 and the drop table status"). |
-| 10b gate | PENDING (user, 2026-12-23: no quiet machine now) | The list below. State to test: commit 0c22f2e5. |
+| 10b gate | PENDING (user, 2026-12-23: no quiet machine now) | The list below. State to test: commit 0c22f2e5 plus 11-0 (plan 73; it changed every bridge's copying, not the rules). |
 
-### Step 11, proposed split (2026-12-23; not started, waits for the user)
+### Step 11, proposed split (2026-12-23; 11-0 done, 11a next, each part waits for the user)
 
 The sim already runs outside the client (the C# host process), but in lock-step: `SimLink::tick_with` (`trs_client/src/frame.rs`) blocks the draw
 loop for the host's whole tick. Step 11 moves the link to its own thread. Estimates, hand-written lines:
 
 | Part | What | Lines |
 |---|---|---|
-| 11-0 | The slow native tick: mean 34 ms against 3.1-3.5 ms with `NATIVE_SIM=0` (clothes, town, chests scenes, `[HOST] timing`); cause unknown; the preview has the same switches | 200-800 |
+| 11-0 | **DONE 2026-12-23** (plan 73): the slow native tick, 34 ms to 13-15 ms in the same scenes (town alone 10.7 ms; `NATIVE_SIM=0` about 3 ms). The cost was record copying in the C# bridges | done |
 | 11a | The link on a sim thread; `TripleBuffer` (`sim/snapshot.rs`) made atomic; one-time data (effects, sounds, chat, tile changes) in ordered queues | 500-700 |
 | 11b | The 60 Hz tick clock on that thread, at most 8 catch-up ticks, dropped ticks counted; clicks kept until a tick takes them | 300-500 |
 | 11c | The draw loop reads the newest tick and handles every tick's events once | 500-900 |
@@ -159,7 +159,7 @@ will be re-wired again when 10b-8/9/10 move those callers.
 - DONE 2026-12-23: the particles placed tiles give off (`DrawTiles_EmitParticles`, herbs, living-tree and tree leaves, liquid drips, ceiling rubble): `trs_client/src/tile_particles.rs`, run once per effect tick from `effects.rs` into the client's dust and gore pools (at most 0.24 ms a tick). Scene `tools/capture/particles.script`, judged against vanilla: campfire smoke, torch, candle and lantern sparks, rubble. Not captured: herbs, leaves, drips, ores' glints, altars, furnaces, fog machines. Not ported: the `ParticleOrchestrator` spawns (flies over poo blocks and flowers, the rainbow boulder's glints); tile 718's rolls use luck 0.
 - OPEN (found 2026-12-23): animated tiles stand still: nothing in the client steps `Main.tileFrame` and `tileFrameCounter` (`DrawEnv::tile_frame`; vanilla: `Main.AnimateTiles`), seen on the campfire, whose flame keeps one frame, and true of every tile that animates that way; the graveyard flame of tombstones (85) and the ready glow of the sundial and moondial (356, 663) are not drawn; the liquid sheets stay on their first animation frame (`ANIMATION_FRAME` in `trs_world/src/draw/liquid.rs`); the glow of tile 717 (`LavaLightA`) is plain white.
 - (Not open, for reference) `Main.rand` parts between the native sim and `NATIVE_SIM=0` because deferred effects draw from their own stream (approved 2026-12-03). Compare with `SIM_EFFECTS=0`: then the 10b-10 smokes are equal draw for draw (plan 72 "10b-10c and 10b-10d status").
-- 10b-12c/13/5: the housing page, banners, chat box and full map against vanilla pictures; a save on death with a real character file; a pylon teleport by a click on the full map; the native host's tick time (about 45 ms in captures against 4 ms managed).
+- 10b-12c/13/5: the housing page, banners, chat box and full map against vanilla pictures; a save on death with a real character file; a pylon teleport by a click on the full map; the native host's tick time in a loaded world (13-15 ms in captures since 11-0, plan 73; about 3 ms managed).
 - The full arena, census, surface, forest, cave, death, dark and hover scenes, port against vanilla.
 
 ## How to work here

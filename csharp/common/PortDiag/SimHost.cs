@@ -1824,6 +1824,14 @@ internal static unsafe class SimHost
 	// u32 point count, the packed trail rows and the packed trail points. Terraria_rs::sim::snapshot::decode_dump reads
 	// a dump with or without the table.
 	// Version 10: then the player side table (a u32 count and the packed NativePlayerSnap rows).
+	private static void CopyInto(byte[] dst, int at, byte* src, int n)
+	{
+		if (at < 0 || n < 0 || at + n > dst.Length) throw new ArgumentOutOfRangeException(nameof(at));
+		fixed (byte* d = dst) trs_mem_copy(d + at, src, (UIntPtr)n);
+	}
+
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern void trs_mem_copy(byte* dst, byte* src, UIntPtr n);
+
 	private static void WriteDump(NativeWorldSnap world, int n, int nt, int np, int npl)
 	{
 		HostTransport.BuildBegin(); // Plan 72, 10a.0 live test: the dump build time is measured from here to the send.
@@ -1855,13 +1863,13 @@ internal static unsafe class SimHost
 		WriteU32(bytes, 8, SnapVersion);
 		WriteU32(bytes, 12, (uint)n);
 		byte* pw = (byte*)&world;
-		for (int i = 0; i < ws; i++) bytes[16 + i] = pw[i];
+		CopyInto(bytes, 16, pw, ws);
 		for (int k = 0; k < n; k++)
 		{
 			NativeEntitySnap row = _rows[k];
 			byte* pr = (byte*)&row;
 			int at = 16 + ws + k * rs;
-			for (int i = 0; i < rs; i++) bytes[at + i] = pr[i];
+			CopyInto(bytes, at, pr, rs);
 		}
 		WriteU32(bytes, trailAt, (uint)nt);
 		WriteU32(bytes, trailAt + 4, (uint)np);
@@ -1870,14 +1878,14 @@ internal static unsafe class SimHost
 		{
 			NativeTrailRow trow = _trailRows[k];
 			byte* pt = (byte*)&trow;
-			for (int i = 0; i < trs; i++) bytes[tat + i] = pt[i];
+			CopyInto(bytes, tat, pt, trs);
 			tat += trs;
 		}
 		for (int k = 0; k < np; k++)
 		{
 			NativeTrailPoint tp = _trailPoints[k];
 			byte* pp = (byte*)&tp;
-			for (int i = 0; i < tps; i++) bytes[tat + i] = pp[i];
+			CopyInto(bytes, tat, pp, tps);
 			tat += tps;
 		}
 		WriteU32(bytes, tat, (uint)npl);
@@ -1886,7 +1894,7 @@ internal static unsafe class SimHost
 		{
 			NativePlayerSnap prow = _playerRows[k];
 			byte* pq = (byte*)&prow;
-			for (int i = 0; i < pls; i++) bytes[tat + i] = pq[i];
+			CopyInto(bytes, tat, pq, pls);
 			tat += pls;
 		}
 		// Version 36: the light list (a u32 count and the packed rows).
@@ -1896,7 +1904,7 @@ internal static unsafe class SimHost
 		{
 			LightRecorder.Row lrow = LightRecorder.TickLights[k];
 			byte* pl = (byte*)&lrow;
-			for (int i = 0; i < ls; i++) bytes[tat + i] = pl[i];
+			CopyInto(bytes, tat, pl, ls);
 			tat += ls;
 		}
 		// Version 44 (decision 27): the item table (a u32 row count, the u8 owner, the packed rows).
@@ -1908,30 +1916,30 @@ internal static unsafe class SimHost
 		{
 			NativeItemRow irow = _itemRows[k];
 			byte* pi = (byte*)&irow;
-			for (int i = 0; i < irs; i++) bytes[tat + i] = pi[i];
+			CopyInto(bytes, tat, pi, irs);
 			tat += irs;
 		}
 		// Version 49 (decision 40), header version 52 (decision 65): the container section (the 11-byte header, the rows, the scalars when present).
 		byte* phd = (byte*)&chd;
-		for (int i = 0; i < chs; i++) bytes[tat + i] = phd[i];
+		CopyInto(bytes, tat, phd, chs);
 		tat += chs;
 		for (int k = 0; k < nc; k++)
 		{
 			NativeItemRow crow = _containerDump[k];
 			byte* pc = (byte*)&crow;
-			for (int i = 0; i < irs; i++) bytes[tat + i] = pc[i];
+			CopyInto(bytes, tat, pc, irs);
 			tat += irs;
 		}
 		if (chas != 0)
 		{
 			byte* pk = (byte*)&csc;
-			for (int i = 0; i < cs; i++) bytes[tat + i] = pk[i];
+			CopyInto(bytes, tat, pk, cs);
 			tat += cs;
 		}
 		if (chc != 0)
 		{
 			byte* pcu = (byte*)&ccu;
-			for (int i = 0; i < sizeof(NativeShopCustom); i++) bytes[tat + i] = pcu[i];
+			CopyInto(bytes, tat, pcu, sizeof(NativeShopCustom));
 			tat += sizeof(NativeShopCustom);
 		}
 		// Version 54: the crafting stations (owner, flags, then the u64 tile bits little-endian).
@@ -1939,13 +1947,13 @@ internal static unsafe class SimHost
 		bytes[tat + 1] = stFlags;
 		for (int i = 0; i < 8; i++) bytes[tat + 2 + i] = (byte)(stTiles >> (8 * i));
 		tat += StationsSize;
-		for (int i = 0; i < uiRead.Length; i++) bytes[tat + i] = uiRead[i];
+		Array.Copy(uiRead, 0, bytes, tat, uiRead.Length);
 		tat += uiRead.Length;
 		bytes[tat] = pulseOn;
 		tat += 1;
 		if (pulseOn != 0)
 		{
-			for (int i = 0; i < PulseSlots; i++) bytes[tat + i] = pulseDump[i];
+			Array.Copy(pulseDump, 0, bytes, tat, PulseSlots);
 			tat += PulseSlots;
 		}
 		// Version 51 (decision 56): the client-effect section after the pulse.
@@ -1956,7 +1964,7 @@ internal static unsafe class SimHost
 		{
 			NativeEffect frow = fxDump[k];
 			byte* pf = (byte*)&frow;
-			for (int i = 0; i < sizeof(NativeEffect); i++) bytes[tat + i] = pf[i];
+			CopyInto(bytes, tat, pf, sizeof(NativeEffect));
 			tat += sizeof(NativeEffect);
 		}
 		HostTransport.SendDump(bytes, _tick); // Plan 72, 10a.0: the same bytes go down the transport when TRS_HOST_PORT is set (10a.1: with the sim tick header).

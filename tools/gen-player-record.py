@@ -367,20 +367,44 @@ def csharp(fields):
             o.append("\t\tr." + n + "_X = p." + n + ".X; r." + n + "_Y = p." + n + ".Y; r." + n + "_W = p." + n + ".Width; r." + n + "_H = p." + n + ".Height;")
         elif k == "array":
             L = str(f["length"])
-            o.append("\t\t{ " + f["ct"] + "[] a = p." + n + "; for (int k = 0; k < " + L + "; k++) r." + n + "[k] = a != null && k < a.Length ? a[k] : default; }")
+            slow = "for (int k = 0; k < " + L + "; k++) r." + n + "[k] = a != null && k < a.Length ? a[k] : default;"
+            if f["length"] >= 64:
+                o.append("\t\t{ " + f["ct"] + "[] a = p." + n + "; if (a != null && a.Length >= " + L + ") { fixed (" + f["ct"] + "* s = a) fixed (" + f["ct"] + "* d = r." + n + ") trs_mem_copy((byte*)d, (byte*)s, (UIntPtr)" + str(f["size"]) + "); } else " + slow + " }")
+            else:
+                o.append("\t\t{ " + f["ct"] + "[] a = p." + n + "; " + slow + " }")
         elif k == "vecarray":
             L = str(f["length"])
             o.append("\t\t{ Vector2[] a = p." + n + "; for (int k = 0; k < " + L + "; k++) { bool has = a != null && k < a.Length; r." + n + "_X[k] = has ? a[k].X : 0f; r." + n + "_Y[k] = has ? a[k].Y : 0f; } }")
         elif k == "bits":
             W = str(f["words"])
-            o.append("\t\t{ bool[] a = p." + n + "; for (int w = 0; w < " + W + "; w++) r." + n + "[w] = 0; if (a != null) for (int b = 0; b < a.Length && b < " + str(f["words"] * 32) + "; b++) if (a[b]) r." + n + "[b >> 5] |= 1u << (b & 31); }")
+            o.append("\t\t{ bool[] a = p." + n + "; for (int w = 0; w < " + W + "; w++) r." + n + "[w] = 0; if (a != null) fixed (bool* s = a) { int len = Math.Min(a.Length, " + str(f["words"] * 32) + "); for (int b = 0; b < len; b++) { if ((b & 7) == 0 && b + 8 <= len && *(ulong*)(s + b) == 0) { b += 7; continue; } if (s[b]) r." + n + "[b >> 5] |= 1u << (b & 31); } } }")
     o.append("\t}")
     o.append("")
-    o.append("\tinternal static void Apply(Player p, ref NativePlayerRecord r)")
+    o.append("\tinternal static void Apply(Player p, ref NativePlayerRecord r) => ApplyChanged(p, ref r, null);")
+    o.append("")
+    o.append("\t/// Apply, skipping each group of fields whose bytes equal `was` (the record last packed from this player; null = write all).")
+    o.append("\tinternal static void ApplyChanged(Player p, ref NativePlayerRecord r, NativePlayerRecord* was)")
     o.append("\t{")
-    for f in fields:
+    o.append("\t\tfixed (NativePlayerRecord* at = &r)")
+    o.append("\t\t{")
+    o.append("\t\tbyte* now = (byte*)at, old = (byte*)was;")
+    offset, group_end = 0, 0
+    for index, f in enumerate(fields):
         n = f["cs"]
         k = f["kind"]
+        if offset >= group_end:
+            # A group: fields up to 128 bytes, or one larger field alone.
+            if offset:
+                o.append("\t\t}")
+            end = offset + f["size"]
+            for g in fields[index + 1:]:
+                if end + g["size"] - offset > 128:
+                    break
+                end += g["size"]
+            o.append("\t\tif (old == null || !SameBytes(now + " + str(offset) + ", old + " + str(offset) + ", " + str(end - offset) + "))")
+            o.append("\t\t{")
+            group_end = end
+        offset += f["size"]
         if f.get("pack"):
             if f.get("apply"):
                 o.append("\t\t" + f["apply"])
@@ -401,6 +425,8 @@ def csharp(fields):
             o.append("\t\t{ Vector2[] a = p." + n + "; if (a != null) for (int k = 0; k < " + L + " && k < a.Length; k++) a[k] = new Vector2(r." + n + "_X[k], r." + n + "_Y[k]); }")
         elif k == "bits":
             o.append("\t\t{ bool[] a = p." + n + "; if (a != null) for (int b = 0; b < a.Length && b < " + str(f["words"] * 32) + "; b++) a[b] = (r." + n + "[b >> 5] & (1u << (b & 31))) != 0; }")
+    o.append("\t\t}")
+    o.append("\t\t}")
     o.append("\t}")
     o.append("")
     o.append("\t/// (managed field, byte offset, byte size, kind) in NativePlayerRecord order: the round trip names the first field that")

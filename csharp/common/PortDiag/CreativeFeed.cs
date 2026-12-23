@@ -38,6 +38,8 @@ internal static class CreativeFeed
 	internal const int SacrificeCap = 8192;
 
 	private static byte[] _lastSacrifice;
+	private static Terraria.GameContent.Creative.ItemsSacrificedUnlocksTracker _lastTracker;
+	private static int _lastTrackerEdit, _sacrificeSkips;
 
 	internal static byte[] Build()
 	{
@@ -203,8 +205,19 @@ internal static class CreativeFeed
 	// The research counts of every item with a catalog cap (the sacrifice tracker, `TryGetSacrificeNumbers`), in item id order.
 	private static byte[] BuildSacrifice(out bool changed)
 	{
-		var rows = new List<byte>();
 		var tracker = Main.LocalPlayerCreativeTracker;
+		var sacrifices = tracker == null ? null : tracker.ItemSacrifices;
+		// Step 11-0: the tracker counts its edits, so an unedited one is not walked again (it asks two dictionaries per item type). A load
+		// does not count as an edit, so the walk still runs once a second.
+		if (_lastSacrifice != null && ReferenceEquals(sacrifices, _lastTracker) && (sacrifices == null || sacrifices.LastEditId == _lastTrackerEdit) && ++_sacrificeSkips < 60)
+		{
+			changed = false;
+			return Array.Empty<byte>();
+		}
+		_sacrificeSkips = 0;
+		_lastTracker = sacrifices;
+		_lastTrackerEdit = sacrifices == null ? 0 : sacrifices.LastEditId;
+		var rows = new List<byte>();
 		int count = 0;
 		if (tracker != null)
 		{

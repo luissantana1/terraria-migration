@@ -87,6 +87,7 @@ internal static unsafe partial class PlayerBridge
 	private const int InventoryRows = 59;
 	private static readonly Item[] _looseItems = new Item[64 * 2];
 	private static readonly int[] _itemCounts = new int[64]; // rows packed per nesting depth
+	private static readonly bool[] _itemsPacked = new bool[64]; // whether the entry at that depth packed its table (and its restore copy)
 	private static readonly short[] _itemRowCount = NewRowCounts();
 
 	private static short[] NewRowCounts() { short[] a = new short[PlayerEntry.Slots]; for (int k = 0; k < a.Length; k++) a[k] = -1; return a; }
@@ -155,9 +156,18 @@ internal static unsafe partial class PlayerBridge
 		_looseItems[depth * 2] = loose0;
 		_looseItems[depth * 2 + 1] = loose1;
 		_itemCounts[depth] = count;
+		_itemsPacked[depth] = false; // step 11-0: packed at the first native read (Refill), many entries read no row
+	}
+
+	/// Packs the table of the pump at `depth`. The first pack of an entry is also its restore copy: native code writes a row only after
+	/// it read the table, so the copy precedes every native write.
+	private static void RefillItems(Player p, int depth, int count)
+	{
 		NativePlayerItemRow* table = ItemTable(depth);
 		PackItems(p, depth, table, count);
-		System.Buffer.MemoryCopy(table, Buffer<NativePlayerItemRow>(4, depth), ItemRows * sizeof(NativePlayerItemRow), count * sizeof(NativePlayerItemRow));
+		if (_itemsPacked[depth]) return;
+		_itemsPacked[depth] = true;
+		trs_mem_copy((byte*)Buffer<NativePlayerItemRow>(4, depth), (byte*)table, (UIntPtr)(count * sizeof(NativePlayerItemRow)));
 	}
 
 	private static void PackItems(Player p, int depth, NativePlayerItemRow* table, int count)
@@ -179,6 +189,7 @@ internal static unsafe partial class PlayerBridge
 
 	private static void RestoreItems(Player p, int depth)
 	{
+		if (!_itemsPacked[depth]) return; // the table was never read, so nothing was written
 		NativePlayerItemRow* copy = Buffer<NativePlayerItemRow>(4, depth);
 		int count = _itemCounts[depth];
 		for (int row = 0; row < count; row++)
@@ -200,8 +211,27 @@ internal static unsafe partial class PlayerBridge
 		row->Present = 1;
 		ItemRecordBridge.Pack(item, ref row->Record);
 		int t = item.type;
-		ulong s = 0;
+		bool inRange = t >= 0 && t < ItemID.Count;
+		ulong s = inRange ? (_typeSets[t] != 0 ? _typeSets[t] : _typeSets[t] = TypeSets(item, t) | TypeSetsKnown) & ~TypeSetsKnown : TypeSets(item, t);
 		if (item.IsAir) s |= 1UL << 0;
+		if (item.CanBeQuickUsed) s |= 1UL << 30;
+		row->Sets = s;
+		if (inRange)
+		{
+			row->ExtractinatorMode = ItemID.Sets.ExtractinatorMode[t];
+			row->StaffMinionSlots = ItemID.Sets.StaffMinionSlotsRequired[t];
+			row->SortingPriorityRopes = ItemID.Sets.SortingPriorityRopes[t];
+		}
+	}
+
+	/// The set bits that depend on the item type alone, kept per type (the ItemID sets and the currencies are fixed after content load).
+	private const ulong TypeSetsKnown = 1UL << 63;
+	private static readonly ulong[] _typeSets = new ulong[ItemID.Count];
+
+	private static ulong TypeSets(Item item, int t)
+	{
+		ulong s = 0;
+		bool inRange = t >= 0 && t < ItemID.Count;
 		if (item.IsACoin) s |= 1UL << 1;
 		if (item.IsCurrency) s |= 1UL << 2;
 		if (item.GetFlexibleTileWand() != null) s |= 1UL << 3;
@@ -216,7 +246,6 @@ internal static unsafe partial class PlayerBridge
 		if (SetAt(ItemID.Sets.Yoyo, t)) s |= 1UL << 12;
 		if (SetAt(ItemID.Sets.UsesHandPositionForItemLocationOnDisplayDolls, t)) s |= 1UL << 13;
 		if (SetAt(ItemID.Sets.UsesBetterMeleeItemLocation, t)) s |= 1UL << 14;
-		bool inRange = t >= 0 && t < ItemID.Count;
 		if (inRange && ItemID.Sets.UniqueTagEffects[t] != null) s |= 1UL << 15;
 		if (SetAt(ItemID.Sets.SkipsInitialUseSound, t)) s |= 1UL << 16;
 		if (SetAt(ItemID.Sets.SingleUseInGamepad, t)) s |= 1UL << 17;
@@ -231,14 +260,7 @@ internal static unsafe partial class PlayerBridge
 		if (inRange && ItemID.Sets.ForceConsumption[t].HasValue) { s |= 1UL << 26; if (ItemID.Sets.ForceConsumption[t].Value) s |= 1UL << 27; }
 		if (inRange && ItemID.Sets.FoodParticleColors[t] != null) s |= 1UL << 28;
 		if (inRange && ItemID.Sets.DrinkParticleColors[t] != null) s |= 1UL << 29;
-		if (item.CanBeQuickUsed) s |= 1UL << 30;
-		row->Sets = s;
-		if (inRange)
-		{
-			row->ExtractinatorMode = ItemID.Sets.ExtractinatorMode[t];
-			row->StaffMinionSlots = ItemID.Sets.StaffMinionSlotsRequired[t];
-			row->SortingPriorityRopes = ItemID.Sets.SortingPriorityRopes[t];
-		}
+		return s;
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------

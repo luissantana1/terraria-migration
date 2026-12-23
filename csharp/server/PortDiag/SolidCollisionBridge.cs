@@ -90,7 +90,7 @@ public static unsafe class SolidCollisionBridge
 	// (plan 70 8c1 part 8: a CanHitLine mismatch on tile 484 in the player census).
 	private static byte[] _ruleSolid, _ruleTop, _rulePlatforms, _ruleNoAttach, _ruleClosedDoors, _ruleIgnoredStep, _ruleBleeding, _ruleSuffocate, _ruleHot;
 	private static sbyte[] _ruleConveyor;
-	private static int[] _ruleImmediate;
+	private static int[] _ruleImmediate, _ruleConveyorSource;
 
 	private static bool Put(byte[] table, int index, byte value)
 	{
@@ -113,9 +113,25 @@ public static unsafe class SolidCollisionBridge
 		return true;
 	}
 
+	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)]
+	private static extern int trs_mem_same(byte* a, byte* b, UIntPtr n);
+
+	private static bool Same(bool[] now, byte[] sent) { fixed (bool* a = now) fixed (byte* b = sent) return trs_mem_same((byte*)a, b, (UIntPtr)sent.Length) != 0; }
+	private static bool Same(int[] now, int[] sent) { fixed (int* a = now) fixed (int* b = sent) return trs_mem_same((byte*)a, (byte*)b, (UIntPtr)(sent.Length * 4)) != 0; }
+
+	/// Step 11-0: whether every table equals the copy last sent (block compares: this runs before each native collision query).
+	/// The tables keep their length, so the first `_ruleSolid.Length` entries are the ones that were sent.
+	private static bool RulesUnchanged() =>
+		Same(Main.tileSolid, _ruleSolid) && Same(Main.tileSolidTop, _ruleTop) && Same(Terraria.ID.TileID.Sets.Platforms, _rulePlatforms)
+		&& Same(Main.tileNoAttach, _ruleNoAttach) && Same(Terraria.ID.TileID.Sets.ForAdvancedCollision.ClosedDoors, _ruleClosedDoors)
+		&& Same(Terraria.ID.TileID.Sets.ConveyorDirection, _ruleConveyorSource) && Same(Terraria.ID.TileID.Sets.IgnoredByNpcStepUp, _ruleIgnoredStep)
+		&& Same(Terraria.ID.TileID.Sets.TouchDamageBleeding, _ruleBleeding) && Same(Terraria.ID.TileID.Sets.Suffocate, _ruleSuffocate)
+		&& Same(Terraria.ID.TileID.Sets.TouchDamageImmediate, _ruleImmediate) && Same(Terraria.ID.TileID.Sets.TouchDamageHot, _ruleHot);
+
 	internal static void EnsureRules()
 	{
 		TileGridBridge.EnsureForReader();
+		if (_rulesReady && RulesUnchanged()) return;
 		int len = new[]{Main.tileSolid.Length,Main.tileSolidTop.Length,Terraria.ID.TileID.Sets.Platforms.Length,Main.tileNoAttach.Length,Terraria.ID.TileID.Sets.ForAdvancedCollision.ClosedDoors.Length,Terraria.ID.TileID.Sets.ConveyorDirection.Length,Terraria.ID.TileID.Sets.IgnoredByNpcStepUp.Length,Terraria.ID.TileID.Sets.TouchDamageBleeding.Length,Terraria.ID.TileID.Sets.Suffocate.Length,Terraria.ID.TileID.Sets.TouchDamageImmediate.Length,Terraria.ID.TileID.Sets.TouchDamageHot.Length}.Min();
 		bool changed = !_rulesReady || _ruleSolid == null || _ruleSolid.Length != len;
 		if (changed)
@@ -140,6 +156,8 @@ public static unsafe class SolidCollisionBridge
 			changed |= Put(immediate, i, Terraria.ID.TileID.Sets.TouchDamageImmediate[i]);
 			changed |= Put(hot, i, Terraria.ID.TileID.Sets.TouchDamageHot[i] ? (byte)1 : (byte)0);
 		}
+		_ruleConveyorSource = new int[len];
+		Array.Copy(Terraria.ID.TileID.Sets.ConveyorDirection, _ruleConveyorSource, len);
 		if (!changed) return;
 		fixed (byte* pSolid = solid)
 		fixed (byte* pTop = top)

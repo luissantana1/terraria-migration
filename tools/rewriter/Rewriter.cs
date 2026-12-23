@@ -3996,9 +3996,9 @@ internal static class Program
 			members = members.Replace(property, SyntaxFactory.ParseMemberDeclaration(source).WithTriviaFrom(property));
 		}
 		string helpers = @"
-	private global::Terraria.PortDiag.NativeTileRecord __TileGridReadNative()
+	private ref global::Terraria.PortDiag.NativeTileRecord __TileGridReadNative()
 	{
-		return global::Terraria.PortDiag.TileGridBridge.ReadRecord(__tileGridBinding);
+		return ref global::Terraria.PortDiag.TileGridBridge.At(__tileGridBinding);
 	}
 
 	internal global::Terraria.PortDiag.NativeTileRecord __TileGridExportBacking()
@@ -6048,6 +6048,20 @@ internal static class Program
 		if (tree == null) { Console.Error.WriteLine("tile-grid-native-write: Terraria/Tile.cs missing; nothing written"); return 4; }
 		string text = texts[tree.FilePath];
 		if (!text.Contains("__TileGridChanged()") || !text.Contains("__TileGridReadNative()")) { Console.Error.WriteLine("tile-grid-native-write: tile-grid-owner has not run; nothing written"); return 4; }
+		// Step 11-0: the getters read their field in place. Returning the record by value copied 16 bytes per property read through Mono's
+		// byte-wise struct copy, a third of the host's tick.
+		const string byValue = "private global::Terraria.PortDiag.NativeTileRecord __TileGridReadNative()", valueRead = "return global::Terraria.PortDiag.TileGridBridge.ReadRecord(__tileGridBinding);";
+		if (text.Contains(byValue))
+		{
+			if (!text.Contains(valueRead)) { Console.Error.WriteLine("tile-grid-native-write: __TileGridReadNative has an unknown body; nothing written"); return 4; }
+			text = text.Replace(byValue, "private ref global::Terraria.PortDiag.NativeTileRecord __TileGridReadNative()").Replace(valueRead, "return ref global::Terraria.PortDiag.TileGridBridge.At(__tileGridBinding);");
+			if (text.Contains("__TileGridSetNative("))
+			{
+				if (apply) File.WriteAllText(tree.FilePath, text);
+				Console.WriteLine("tile-grid-native-write " + (apply ? "applied" : "would apply") + ": 1 edit(s) in 1 file(s) (getters read in place)");
+				return 0;
+			}
+		}
 		if (text.Contains("__TileGridSetNative(")) { Console.WriteLine("tile-grid-native-write " + (apply ? "applied" : "would apply") + ": 0 edit(s) in 0 file(s) (already present)"); return 0; }
 		string[] names = { "type", "wall", "liquid", "sTileHeader", "bTileHeader", "bTileHeader2", "bTileHeader3", "frameX", "frameY" };
 		int edits = 0;

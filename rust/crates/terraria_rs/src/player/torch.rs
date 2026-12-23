@@ -487,6 +487,7 @@ pub fn flavor_step(state: &mut PlayerState, host: Option<&PlayerHostResult>, ctx
             }
             2001 => {
                 let who = state.record.who_am_i;
+                crate::player::fresh(crate::player::LAZY_ENTITIES);
                 let exists = ctx.projectiles.iter().take(1000).any(|p| p.active != 0 && p.projectile_type == 1084 && p.owner == who);
                 if exists {
                     state.phase = state.extra[9] as u16;

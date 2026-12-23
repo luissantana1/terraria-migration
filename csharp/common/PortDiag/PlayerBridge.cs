@@ -218,6 +218,10 @@ internal static unsafe partial class PlayerBridge
 {
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_layout(out int recordSize, out int inputSize, out int factsSize, out int stateSize, out int hostSize, out int projectileSize, out int staticsSize, out int recordFields, out int itemRowSize);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_update_route(int entry);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern uint* trs_player_set_lazy(IntPtr refill);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern void trs_mem_copy(byte* to, byte* from, UIntPtr n);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_mem_same(byte* a, byte* b, UIntPtr n);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern void trs_mem_zero(byte* to, UIntPtr n);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_native_failed(int entry, int who);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_item_rows(int entry);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_player_armor_family_type(int index); // ABI 34 apparatus, counting only
@@ -455,6 +459,7 @@ internal static unsafe partial class PlayerBridge
 			_players = new NativeNpcPlayer[PlayerSlots];
 			_peers = new NativeNpcPeer[NpcSlots];
 			_projectiles = new NativePlayerProjectilePeer[ProjectileSlots];
+			if (_stale == null) { _refill = Refill; _stale = trs_player_set_lazy(Marshal.GetFunctionPointerForDelegate(_refill)); }
 			if (!RecordSelfCheck() || !ItemRecordBridge.SelfCheck() || !MountRecordBridge.SelfCheck() || !ItemEntrySelfCheck() || !PushBuffTable() || !ArmorSetBenefitsCheck() || !PumpSelfCheck()) return false;
 			_ready = 1;
 			return true;
@@ -621,9 +626,48 @@ internal static unsafe partial class PlayerBridge
 		long tick = Main.GameUpdateCount;
 		if (tick == _contextTick) return;
 		_contextTick = tick;
+		PlayerTiming.Repack();
 		for (int i = 0; i < PlayerSlots; i++) NpcBridge.PackPlayer(i, ref _players[i]);
 		for (int i = 0; i < NpcSlots; i++) NpcBridge.PackPeer(Main.npc[i], i, ref _peers[i]);
 		for (int i = 0; i < ProjectileSlots; i++) PackProjectile(i, ref _projectiles[i]);
+	}
+
+	// Plan step 11-0: the entity tables and the item table are packed only when native code reads them. Before a start or resume the
+	// pump raises the stale bits (LazyEntities, LazyItems); the first native read calls Refill, which packs in place. The managed objects
+	// do not change between the resume and that read except through host operations, which vanilla would see live too.
+	private const uint LazyEntities = 1, LazyItems = 2;
+	[UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void RefillFn(uint what);
+	private static RefillFn _refill; // held: native code keeps its pointer
+	private static uint* _stale;
+	private static Player _lazyPlayer; private static int _lazyDepth, _lazyCount;
+	private static Exception _lazyError; // an exception must not cross native frames: RunPumpAt rethrows it after the call
+
+	private static void Refill(uint what)
+	{
+		try
+		{
+			long t0 = PlayerTiming.Now();
+			if ((what & LazyEntities) != 0 && _quietState != null)
+			{
+				// The command before this read was skipped with its write-back: do that now, so the player's own row is current.
+				ApplyStatics(_lazyPlayer, ref _quietState->Statics); ApplyChanged(_lazyPlayer, ref _quietState->Record, &_quietHost->Record);
+				trs_mem_copy((byte*)&_quietHost->Record, (byte*)&_quietState->Record, (UIntPtr)sizeof(NativePlayerRecord));
+				_quietState = null;
+			}
+			if ((what & LazyEntities) != 0) { EnsureContext(); PlayerTiming.Add(PlayerTiming.Context, t0); }
+			else { RefillItems(_lazyPlayer, _lazyDepth, _lazyCount); PlayerTiming.Add(PlayerTiming.ItemsPack, t0); }
+		}
+		catch (Exception e) { _lazyError ??= e; }
+	}
+
+	/// Whether `n` bytes are equal (short runs inline: a native call costs more than the compare).
+	private static bool SameBytes(byte* a, byte* b, int n)
+	{
+		if (n > 256) return trs_mem_same(a, b, (UIntPtr)n) != 0;
+		int k = 0;
+		for (; k + 8 <= n; k += 8) if (*(ulong*)(a + k) != *(ulong*)(b + k)) return false;
+		for (; k < n; k++) if (a[k] != b[k]) return false;
+		return true;
 	}
 
 	private static void PackProjectile(int i, ref NativePlayerProjectilePeer r)
@@ -865,6 +909,7 @@ internal static unsafe partial class PlayerBridge
 		done = default;
 		bool body = entry == PlayerEntry.Update;
 		if (body) { _bodySegmentsSeen = 0; _bodyLastPhase = -1; }
+		_packed = before; // nothing changed the player since: the pump copies it instead of packing again
 		try { status = RunPump(p, entry, ref args, out done, out kind, out executed); }
 		catch (PlayerPristineThrow t)
 		{
@@ -921,9 +966,12 @@ internal static unsafe partial class PlayerBridge
 		finally { _depth--; }
 	}
 
+	private static NativePlayerRecord* _packed;
+
 	private static int RunPumpAt(int depth, Player p, int entry, ref NativeNpcCommand args, out NativeNpcCommand done, out ushort lastKind, out int executed)
 	{
-		{ long t0 = PlayerTiming.Now(); EnsureContext(); PlayerTiming.Add(PlayerTiming.Context, t0); }
+		NativePlayerRecord* packed = _packed;
+		_packed = null;
 		executed = 0;
 		lastKind = 0;
 		done = default;
@@ -931,8 +979,8 @@ internal static unsafe partial class PlayerBridge
 		NativePlayerState* state = Buffer<NativePlayerState>(0, depth);
 		NativePlayerHostResult* host = Buffer<NativePlayerHostResult>(1, depth);
 		NativePlayerRecord* record = &host->Record;
-		*host = default;
-		{ long t0 = PlayerTiming.Now(); Pack(p, ref *record); PlayerTiming.Add(PlayerTiming.RecordPack, t0); }
+		trs_mem_zero((byte*)host, (UIntPtr)sizeof(NativePlayerHostResult));
+		{ long t0 = PlayerTiming.Now(); if (packed != null) trs_mem_copy((byte*)record, (byte*)packed, (UIntPtr)sizeof(NativePlayerRecord)); else Pack(p, ref *record); PlayerTiming.Add(PlayerTiming.RecordPack, t0); }
 		NativePlayerFacts facts = default;
 		{ long t0 = PlayerTiming.Now(); PackFacts(p, ref facts); PlayerTiming.Add(PlayerTiming.Facts, t0); }
 		NativePlayerStatics statics = default;
@@ -950,46 +998,130 @@ internal static unsafe partial class PlayerBridge
 		fixed (NativePlayerProjectilePeer* projectiles = _projectiles)
 		fixed (NativeNpcCommand* a = &args)
 		{
+			bool itemsStale = items != null; // packed at the first native read
+			Lazy outer = EnterNative(p, depth, itemCount, itemsStale);
 			long startNative = PlayerTiming.Now();
 			int status = trs_player_update_start(a, record, &facts, &statics, &input, &rng, players, PlayerSlots, peers, NpcSlots, projectiles, ProjectileSlots, items, itemCount, state, &command);
 			PlayerTiming.Add(PlayerTiming.NativeStart, startNative);
+			itemsStale = LeaveNative(ref outer);
 			int steps = 0;
 			while (status == 0)
 			{
 				lastKind = command.Kind;
 				if (entry == PlayerEntry.Update && depth == 0) { _bodyLastPhase = state->Phase; _bodySegmentsSeen |= 1 << BodySegment(state->Phase); }
+				if (Quiet(p, ref command, depth, items, itemCount, itemsStale))
+				{
+					// Nothing the native side holds changed: no write-back and no repack. host->Record stays the last packed record, which is
+					// what the next write-back compares with; the rest of the answer is cleared.
+					if (++steps > MaxSteps) return StatusTooManySteps;
+					executed++;
+					trs_mem_zero((byte*)host, (UIntPtr)((byte*)&host->Record - (byte*)host));
+					host->RecordChanged = RecordQuiet;
+					outer = EnterNative(p, depth, itemCount, itemsStale);
+					_quietState = state; _quietHost = host; // a table refill inside this call writes the player back first
+					status = trs_player_update_resume(state, host, players, PlayerSlots, peers, NpcSlots, projectiles, ProjectileSlots, items, itemCount, state, &command);
+					_quietState = null; _quietHost = null;
+					itemsStale = LeaveNative(ref outer);
+					continue;
+				}
 				NpcBridge.WriteRng(ref state->Rng);
-				{ long t0 = PlayerTiming.Now(); ApplyStatics(p, ref state->Statics); Apply(p, ref state->Record); PlayerTiming.Add(PlayerTiming.ApplyState, t0); }
+				{ long t0 = PlayerTiming.Now(); ApplyStatics(p, ref state->Statics); ApplyChanged(p, ref state->Record, &host->Record); PlayerTiming.Add(PlayerTiming.ApplyState, t0); }
 				if (items != null && (state->ItemDirty != 0 || state->ItemDirtyHi != 0)) { long t0 = PlayerTiming.Now(); ApplyDirtyItems(p, depth, items, state->ItemDirty, state->ItemDirtyHi); state->ItemDirty = 0; state->ItemDirtyHi = 0; PlayerTiming.Add(PlayerTiming.ItemsApply, t0); }
 				if (command.Kind == NpcCommandKind.Done) { done = command; return 0; }
 				if (++steps > MaxSteps) return StatusTooManySteps;
-				*host = default;
+				trs_mem_zero((byte*)host, (UIntPtr)sizeof(NativePlayerHostResult));
 				if (CensusCounter.On) CensusCounter.Site = (long)entry * 1000 + state->Phase; // 10b-1 census: the entry and phase that yielded the command
+				PlayerTiming.Command(entry, command.Kind, command.Ints[0]);
 				long callStart = PlayerTiming.Now();
 				bool executedOk = Execute(p, ref command, host);
 				PlayerTiming.Add(PlayerTiming.ManagedCall, callStart);
 				if (!executedOk) return StatusUnsupported;
 				executed++;
 				// A CALL may change managed items (ItemSetDefaults, ApplyMusicBox, ...). Dirty rows were flushed above, so the managed
-				// items are now the truth; repack the table so later reads in this pump see the CALL's effect.
-				if (items != null) { long t0 = PlayerTiming.Now(); PackItems(p, depth, items, _itemCounts[depth]); PlayerTiming.Add(PlayerTiming.ItemsPack, t0); }
+				// items are now the truth; the table is repacked at its next native read, so later reads see the CALL's effect.
+				if (items != null) itemsStale = true;
 				// Update_ReadInput moves the mouse and the screen the body reads next (tile target): refresh the world input.
 				if (command.Kind == NpcCommandKind.Call && command.Ints[0] == PlayerCall.ReadInput) { long t0 = PlayerTiming.Now(); state->Input = BuildInput(); PlayerTiming.Add(PlayerTiming.Input, t0); }
-				// A command that changed other entities invalidated the context: repack the player, NPC and projectile rows
-				// before resuming, so native code reads them live (as pristine reads the objects).
-				{ long t0 = PlayerTiming.Now(); if (_contextTick != Main.GameUpdateCount) EnsureContext(); PlayerTiming.Add(PlayerTiming.Context, t0); }
+				// A command that changed other entities invalidated the context: EnterNative marks the player, NPC and projectile
+				// rows stale and the first read repacks them, so native code reads them live (as pristine reads the objects).
 				{ long t0 = PlayerTiming.Now(); Pack(p, ref host->Record); PlayerTiming.Add(PlayerTiming.RecordPack, t0); }
 				host->RecordChanged = 1;
-				if (items != null) { long t0 = PlayerTiming.Now(); PackItems(p, depth, items, itemCount); PlayerTiming.Add(PlayerTiming.ItemsPack, t0); }
 				{ long t0 = PlayerTiming.Now(); PackFacts(p, ref host->Facts); PlayerTiming.Add(PlayerTiming.Facts, t0); }
 				{ long t0 = PlayerTiming.Now(); PackStatics(p, ref host->Statics); PlayerTiming.Add(PlayerTiming.StaticsPack, t0); }
 				host->Rng = NpcBridge.ReadRng();
+				outer = EnterNative(p, depth, itemCount, itemsStale);
 				long resumeStart = PlayerTiming.Now();
 				status = trs_player_update_resume(state, host, players, PlayerSlots, peers, NpcSlots, projectiles, ProjectileSlots, items, itemCount, state, &command);
 				PlayerTiming.Add(PlayerTiming.NativeResume, resumeStart);
+				itemsStale = LeaveNative(ref outer);
 			}
 			return status;
 		}
+	}
+
+	private const byte RecordQuiet = 2; // player.rs PLAYER_RECORD_QUIET: the native state keeps its record, facts, statics, items and stream
+
+	/// Runs a command that cannot change anything the native side holds, or reports false (step 11-0; about 40 of the 190 commands of a
+	/// player's tick). Either the callee has no case for the item (ApplyMusicBox, ApplyShader and UpdateBootVisualEffects are called for
+	/// every equipment slot), or it writes a field that is not in the record and that only managed code reads.
+	private static bool Quiet(Player p, ref NativeNpcCommand c, int depth, NativePlayerItemRow* items, int itemCount, bool itemsStale)
+	{
+		if (c.Kind != NpcCommandKind.Call || CensusCounter.On) return false;
+		int a1 = c.Ints[1];
+		switch (c.Ints[0])
+		{
+			case ArmorCallSetItemReference when c.Ints[2] < 0 && a1 >= 0 && a1 <= 7:
+				ItemReferenceField(p, a1, -1, null);
+				InvalidateContext();
+				return true;
+			case ArmorCallAmmoCyclingMode when a1 >= 0 && a1 <= 3:
+				p.ammoCyclingMode = (Terraria.GameContent.Items.PlayerAmmoCyclingMode)a1;
+				return true;
+			case CallApplyShader:
+				return !(a1 >= 3536 && a1 <= 3539 || a1 == 4054 || a1 == 4318 || a1 == 5113 || a1 == 5347 || a1 == 5598 || a1 == 5599 || a1 == 5655) && Invalidated();
+			case CallApplyMusicBox:
+			case CallUpdateBootVisualEffects:
+			{
+				if (items == null || a1 < 0 || a1 >= itemCount) return false;
+				int t;
+				if (itemsStale) { Item item = ItemAtRow(p, a1, depth); if (item == null) return false; t = item.type; }
+				else { if (items[a1].Present == 0) return false; t = items[a1].Record.type; }
+				if (c.Ints[0] == CallApplyMusicBox) return (t < 562 || t > 574 && t < 1596) && Invalidated(); // the types above mix music boxes and other items
+				switch (t)
+				{
+					case 54: case 57: case 58: case 59: case 60: case 128: case 405: case 898: case 1579: case 1862: case 3200: case 3990: case 3993: case 4055: case 4874: case 5000: return false;
+					default: return Invalidated();
+				}
+			}
+			default: return false;
+		}
+	}
+
+	private static NativePlayerState* _quietState; private static NativePlayerHostResult* _quietHost;
+
+	/// The tables count as stale after a skipped reflected call, as they do after one that ran.
+	private static bool Invalidated() { InvalidateContext(); NpcBridge.InvalidateContext(); return true; }
+
+	private const int CallApplyMusicBox = 561, CallApplyShader = 562, CallUpdateBootVisualEffects = 571; // player.rs PLAYER_CALL_*
+
+	/// The lazy-table state around one native call. A host operation inside the call can start another pump, so the outer one is kept.
+	private struct Lazy { internal uint Stale; internal Player Player; internal int Depth, Count; }
+
+	private static Lazy EnterNative(Player p, int depth, int itemCount, bool itemsStale)
+	{
+		Lazy outer = new Lazy { Stale = *_stale, Player = _lazyPlayer, Depth = _lazyDepth, Count = _lazyCount };
+		_lazyPlayer = p; _lazyDepth = depth; _lazyCount = itemCount;
+		*_stale = (_contextTick != Main.GameUpdateCount ? LazyEntities : 0) | (itemsStale ? LazyItems : 0);
+		return outer;
+	}
+
+	/// Restores the outer call's state; true when the item table is still stale (native code did not read it).
+	private static bool LeaveNative(ref Lazy outer)
+	{
+		bool items = (*_stale & LazyItems) != 0;
+		*_stale = outer.Stale; _lazyPlayer = outer.Player; _lazyDepth = outer.Depth; _lazyCount = outer.Count;
+		if (_lazyError != null) { Exception e = _lazyError; _lazyError = null; throw new InvalidOperationException("packing a table failed", e); }
+		return items;
 	}
 
 	/// `mount.CanFly(p)` as a packed fact. Inside `SetMount` (after `_type = 54`, before its `SelectiveFlyingMountData` is
