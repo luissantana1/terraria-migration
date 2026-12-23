@@ -35,6 +35,36 @@ internal static unsafe class SmartCursorOracle
 
 	internal static bool On => SimSnapshotSweep.On;
 
+	// Plan 72, 10b-5: the native lookup is the active one (`SmartCursorHelper.SmartCursorLookup`'s first statement, rewriter mode `town-smart-native`).
+	// While a compare sweep runs the managed lookup stays active, as before.
+	internal static long LiveCalls, LiveShowing;
+	private static bool _liveOff;
+
+	/// Runs the lookup natively and writes what the managed one writes. False: the managed body runs.
+	internal static bool TryNative(Player p)
+	{
+		if (_liveOff || !PortDiagEnv.RustLive || On || !TileGridBridge.On) return false;
+		Before(p);
+		if (_inputs == null) { _liveOff = true; Console.WriteLine("[SMART] native smart cursor unavailable; stays managed from now on"); return false; }
+		LiveCalls++;
+		if (_out[0] != 0) LiveShowing++;
+		Main.SmartCursorShowing = _out[0] != 0;
+		Main.SmartCursorX = _out[1]; Main.SmartCursorY = _out[2];
+		Player.tileTargetX = _out[3]; Player.tileTargetY = _out[4];
+		p.poundRelease = _out[5] != 0;
+		SetPoint(LockedDirField, _out[6], _out[7], _out[8], SmartCursorHelper.LockedDesiredDirection);
+		SetPoint(LockedCont, _out[9], _out[10], _out[11], (Point?)LockedCont.GetValue(null));
+		// The caller catches it and turns the smart cursor off, as it does for the managed lookup's exceptions.
+		if (_out[12] != 0) throw new InvalidOperationException("smart cursor lookup: " + _out[12]);
+		return true;
+	}
+
+	private static void SetPoint(FieldInfo f, int has, int x, int y, Point? now)
+	{
+		Point? v = has != 0 ? new Point(x, y) : (Point?)null;
+		if (v != now) f.SetValue(null, v);
+	}
+
 	/// Packs the inputs and runs the native lookup. Call right before the managed `SmartCursorLookup(p)`.
 	internal static void Before(Player p)
 	{

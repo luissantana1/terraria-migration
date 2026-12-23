@@ -40,11 +40,79 @@ pub struct ChatFrame {
     /// `Main.drawingPlayerChat`: the chat box is open and takes text (client-kept). Plan 72, 10a.9 item 6. Nothing opens it
     /// yet (the Enter path is chat send, 8e2m); Escape closes it first (`escape_rule`, Main.cs 18503-18505).
     pub drawing_player_chat: bool,
+    /// The typing state (`chat_input::step`, plan 72 10b-13); `drawing_player_chat` above is the box's flag and is copied in and out.
+    pub typing: trs_ui::chat_input::ChatInputState,
+    /// The keys held, from the window's events.
+    pub keys: trs_ui::chat_input::ChatKeys,
+    ctrl: bool,
 }
 
 impl ChatFrame {
     pub fn new() -> Self {
         Self { monitor: ChatMonitor::new(), ..Self::default() }
+    }
+
+    /// One frame of `DoUpdate_HandleChat` and `DoUpdate_Enter_ToggleChat` on the window's events. `clipboard` is read for Ctrl+V. Returns the
+    /// machine's events (the caller sends the text and plays the sounds; the monitor's scroll is applied here).
+    pub fn type_frame(&mut self, events: &[trs_platform::Event], gates: trs_ui::chat_input::ChatGates, limit: i32, fonts: &TextFonts, clipboard: &dyn Fn() -> String) -> Vec<trs_ui::chat_input::ChatInputEvent> {
+        use trs_platform::Event;
+        use trs_ui::chat_input::{ChatInputEvent, TextEdit};
+        let edits: Vec<Event> = events.to_vec();
+        let mut enter = false;
+        for e in events {
+            if let Event::Key { scancode, pressed, repeat, .. } = e {
+                match scancode {
+                    40 | 88 => {
+                        self.keys.enter = *pressed;
+                        enter |= *pressed && !*repeat;
+                    }
+                    41 => self.keys.escape = *pressed,
+                    82 => self.keys.up = *pressed,
+                    81 => self.keys.down = *pressed,
+                    226 => self.keys.left_alt = *pressed,
+                    230 => self.keys.right_alt = *pressed,
+                    224 | 228 => self.ctrl = *pressed,
+                    _ => {}
+                }
+            }
+        }
+        let ctrl = self.ctrl;
+        // `Main.GetInputText`: the committed text, Backspace (with the keyboard's repeat), Ctrl+V and Ctrl+Z. The control characters are dropped.
+        let edit = |old: &[u16]| {
+            let mut t = old.to_vec();
+            for e in &edits {
+                match e {
+                    Event::Text { utf8 } => t.extend(utf8.chars().filter(|c| !c.is_control()).collect::<String>().encode_utf16()),
+                    Event::Key { scancode: 42, pressed: true, .. } => {
+                        if t.pop().is_some_and(|u| (0xDC00..0xE000).contains(&u)) && t.last().is_some_and(|u| (0xD800..0xDC00).contains(u)) {
+                            t.pop();
+                        }
+                    }
+                    Event::Key { scancode: 25, pressed: true, .. } if ctrl => t.extend(clipboard().chars().filter(|c| !c.is_control()).collect::<String>().encode_utf16()),
+                    Event::Key { scancode: 29, pressed: true, repeat: false, .. } if ctrl => t.clear(),
+                    _ => {}
+                }
+            }
+            Some(TextEdit { text: t, enter, escape: false, composing: false })
+        };
+        self.typing.drawing_player_chat = self.drawing_player_chat;
+        let input = trs_ui::chat_input::InputEvents {
+            gates,
+            keys: self.keys,
+            chat_line_width_limit: limit,
+            text_width: &|s| trs_ui::textdraw::measure(fonts, trs_ui::textdraw::FontId::MouseText, s)[0],
+            get_input_text: &edit,
+        };
+        let out = trs_ui::chat_input::step(&mut self.typing, &input).events;
+        self.drawing_player_chat = self.typing.drawing_player_chat;
+        for e in &out {
+            match e {
+                ChatInputEvent::ScrollMonitor(n) if *n != 0 => self.monitor.offset(*n),
+                ChatInputEvent::ResetMonitorScroll => self.monitor.reset_offset(),
+                _ => {}
+            }
+        }
+        out
     }
 
     /// `Main.OpenPlayerChat` (Main.cs 18481-18488): opens the box when no text taker overrides it.
@@ -150,11 +218,12 @@ pub fn draw_death(batch: &mut UiBatch, fonts: &TextFonts, state: &mut YouDiedSta
 /// The player chat (layer 34, `DrawInterface_34_PlayerChat`). The box draws while `drawing_player_chat` is set (the open path
 /// is chat send, 8e2m; Escape closes it), and the monitor has no lines (the snapshot carries no chat lines). Draws nothing today.
 pub fn draw_player_chat(batch: &mut UiBatch, fonts: &TextFonts, assets: &Assets, frame: &mut ChatFrame, screen: [i32; 2], text: TextInput, mouse_left: bool, mouse_left_release: bool) -> Result<PlayerChatLayerOut, trs_ui::chat_box::ChatBoxError> {
+    let chat_text = frame.typing.chat_text.clone();
     let input = PlayerChatLayerIn {
         drawing_player_chat: frame.drawing_player_chat,
         screen_width: screen[0],
         screen_height: screen[1],
-        chat_text: &[],
+        chat_text: &chat_text,
         composition: &[],
         text,
         ignore_mouse_interface: false,

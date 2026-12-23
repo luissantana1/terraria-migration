@@ -21,7 +21,7 @@ tables. Cites in older plans are partly stale (section 9): every sub-step starts
 - **Q7:** the census 10b-1 runs right after 10a.0, before the rest of 10b; its live counts replace the "bound" rows.
 - **Q8:** QuickBuff and QuickMount native in 10b-8.
 - **Q9:** quick craft (kind 11 bit 27) and the reforge click native in 10b-11.
-- **Q10:** the paused smart-cursor switch resumes in 10b-5.
+- **Q10:** the paused smart-cursor switch resumes in 10b-5 (DONE 2026-12-23).
 - **Q11:** house banners drawn from an empty stand-in in 10a.5; real state in 10b-12; housing validity stays with step 15.
 - **Q12:** `SceneMetrics` inputs not in the snapshot go as a small side block over the transport; no bump (ask again if one is unavoidable).
 - **Q14:** 10a first, census alongside.
@@ -6780,10 +6780,44 @@ extractinator, and on a locked chest; chests and a dresser placed and broken; th
 chests, tiles, merchant, shop and `randprobe` as `NATIVE_SIM=0` before the hopper fix; after it only the hopper differs. Harness only: gas traps,
 Old One's Army crystals, track switches, `Lock`. Tests: 2,208 sim, 596 client.
 
+## 10b-12c, 10b-13, 10b-5 and the drop table status (2026-12-23, main session, one go on the user's request): DONE
+
+**Native now** (rewriter mode `town-smart-native`, 17 hooks on both trees; the drop table's hook is in `chest-use-native`):
+- **10b-12c:** `TownRoomManager` whole: `terraria_rs/src/town_rooms.rs`, `TownRoomsBridge.cs`, log line `[TOWN-ROOMS]`; the native store is the only copy
+  while live, save and load go through it.
+- **10b-5:** the sim owns the smart cursor: `SmartCursorHelper.SmartCursorLookup` calls the Rust lookup (`player/smart_cursor.rs`, equal over 3,692
+  states before) through `SmartCursorOracle.TryNative`. `Player.SmartInteractLookup` with the smart interact system (about 700 C# lines that no row
+  listed): `terraria_rs/src/smart_interact.rs`, `SmartInteractBridge.cs`. A failure falls back to the managed code and says so in the log.
+- **Drop table:** `ExtractinatorHelper.RollExtractinatorDrop` (525 lines): `chest_use/extract.rs`, for the wired and the player's extractinator.
+- **10b-13:** chat commands run on the linked host as in single player (`ClientActions.Say`, `ChatHelper` output to the player); a mediumcore or
+  hardcore death saves the character (`KillMeSaveToon` to `ProfileActions.SaveOnDeath`), under the write guard, on the main thread.
+
+**Link additions (user, 2026-12-23; no snapshot bump):** down-frame 0x95 every tick (`TownFeed.cs`: town NPCs, rooms, accepted count, the "open the
+map" flag with the map's place and scale); up-frame 0x93 (`ClientActions.cs`: action 1 chat text, action 2 clothes window colours, style, voice);
+command kinds 28 `HOUSE_EVICT` and 29 `HOUSE_ASSIGN`, run by the host itself (`LinkedLocal.ApplyHousing`, no entry). Next free: down 0x96, up 0x94, kind 30.
+
+**Client** (`trs_client/src/town_client.rs`, `chat_frame.rs`, `dresser_window_layer.rs`): house banners with real data, hover text and right-click
+eviction; the housing page and the NPC on the cursor; Enter opens the chat box, typed text, history, Ctrl+V; the clothes window changes the player;
+a pylon's right click and the map key open the full map. The equipment column now sits below the minimap (`mH`).
+
+**Full map, faults found when it first opened:** it was drawn outside a batch (nothing showed), the map tiles took the rectangle of the parchment sheet
+`Images/Map`, and the backdrop was tinted black. Fixed; with the map open only the map, chat, mouse text and cursor draw, WASD pans, the wheel zooms, M or
+Escape closes, and the world gets no clicks. Still a stand-in: the backdrop's biome choice and blood moon tint.
+
+**Checks:** `tools/town-smart-diff.sh [cases] [seed]` (new; Mono, real FNA, pristine sources): 500,000 room calls and 500,000 lookups, 0 mismatches.
+`tools/chest-use-diff.sh [cases] [seed] [entry]` with the real drop table: 280,000 mixed cases and 400,000 drops, 0 mismatches. 73 deliberate errors, 72
+noticed; the other changes nothing (a fake highlight always has coordinates). Tests: 2,217 sim, 2,000 client and UI. Smoke `tools/capture/town.script`,
+native against `NATIVE_SIM=0`: same rooms, homes, smart cursor and interact targets, chat; `tools/capture/clothes.script` the same both ways (events and pictures);
+`chests.script` again: only the known hopper difference. New events `say`, `townnpc`, `towns`, `house`, `smart`; script acts `text`, keys `enter`, `ctrl`.
+
+**Not covered:** the save on death was only seen to be called (a capture has no character file, so it was refused); a full-map pylon teleport by click.
+**Left as is:** housing validity (`MoveTownNPC`, room scoring) stays managed until step 15; its particles (`RichRoomCheckFeedback`) and the text over the
+player's head for chat are not drawn. The native host needs about 45 ms a tick in captures against 4 ms with `NATIVE_SIM=0`, as it did for 10b-12b.
+
 ## Where 10b stands (2026-12-23)
 
-Left: 10b-12 c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 3 stops and the gate, if none of the
-later rows splits further. How a `HitEffect` part was done (history; the harness and translator ideas carry over):
+Every sub-step of 10b is done. Left: the 10b gate (`HANDOFF.md`, "What the 10b gate must cover"), when the user says so. How a `HitEffect` part was
+done (history; the harness and translator ideas carry over):
 
 1. List its branches: `tools/gen-npc-hit.py --list | grep "^a3"`; read them in pristine NPC.cs.
 2. Port them in `npc_hit/aN.rs`, in vanilla's order (order of `Main.rand` draws, of the arguments, and of the `else if` chain), call `aN::run`

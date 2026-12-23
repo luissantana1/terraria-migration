@@ -26,6 +26,10 @@ pub struct DresserClient {
     pub state: DresserState,
     pub picker: PickerState,
     pub was_open: bool,
+    /// The colours and the voice pitch as edited here (plan 72 10b-13): the host has them one or two frames later.
+    edited: Option<(trs_ui::dresser_window::ClothesColors, f32)>,
+    /// This frame's client action frame for the host (`town_client::clothes_action`).
+    pub action: Option<Vec<u8>>,
 }
 
 /// The snapshot's local player facts the dresser reads (the colours and the skin variant; the snapshot carries them).
@@ -63,6 +67,10 @@ pub fn draw_frame(
     if !feed.window_open {
         return Ok(None);
     }
+    let (cols, pitch) = *match (&mut client.edited, opening) {
+        (Some(e), false) => e,
+        (e, _) => e.insert(([player.shirt, player.under_shirt, player.pants, player.shoe, player.eye, player.skin], feed.voice_pitch)),
+    };
     let mouse = HairMouse { x: screen.mouse[0], y: screen.mouse[1], left: screen.mouse_left, left_release: screen.mouse_left_release };
     let input = DresserIn {
         mouse,
@@ -81,15 +89,15 @@ pub fn draw_frame(
         screen_w: screen.width,
         screen_h: screen.height,
         player: DresserAppearance {
-            shirt: player.shirt,
-            under_shirt: player.under_shirt,
-            pants: player.pants,
-            shoe: player.shoe,
-            eye: player.eye,
-            skin: player.skin,
+            shirt: cols[0],
+            under_shirt: cols[1],
+            pants: cols[2],
+            shoe: cols[3],
+            eye: cols[4],
+            skin: cols[5],
             skin_variant: player.skin_variant,
             voice_variant: feed.voice_variant,
-            voice_pitch: feed.voice_pitch,
+            voice_pitch: pitch,
             male: feed.male,
             hair: player.hair,
             hair_color: player.hair_color,
@@ -112,8 +120,24 @@ pub fn draw_frame(
     let mut out = DresserOut::default();
     let voice = trs_ui::creation_voice::voice_color(feed.voice_variant);
     draw_dresser_layer(batch, assets, fonts, &input, &mut client.state, &mut client.picker, voice, &mut body, &mut out)?;
+    client.action = crate::town_client::clothes_action(&out, &cols, pitch);
+    let edited = client.edited.as_mut().expect("set above");
+    let mut voice_variant = feed.voice_variant;
+    for e in &out.events {
+        match e {
+            DresserEvent::SetClothesColor { index, color } => edited.0[usize::from(*index)] = *color,
+            DresserEvent::SetVoicePitch(p) => edited.1 = *p,
+            // `Main.CycleVoiceStyle(player, 1)`: the host cycles before it plays the sample, which names the new voice.
+            DresserEvent::CycleVoiceStyle { step } => {
+                let order = trs_ui::creation_voice::VOICE_VARIANT_ORDER;
+                let at = order.iter().position(|v| *v == voice_variant).unwrap_or(0) as i32;
+                voice_variant = order[(at + step).rem_euclid(order.len() as i32) as usize];
+            }
+            _ => {}
+        }
+    }
     let word = commit_word(&out);
-    Ok(trs_client_dresser_record(&out, feed.voice_variant, word))
+    Ok(trs_client_dresser_record(&out, voice_variant, word))
 }
 
 /// The facts word of this frame's commit: the entry declines a Change or a voice sample without its click bit.

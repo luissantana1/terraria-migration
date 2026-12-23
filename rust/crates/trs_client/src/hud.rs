@@ -14,7 +14,6 @@ use trs_render::ui::{UiBatch, UiError};
 use trs_render::{Blend, SpriteSampler};
 use trs_ui::cursor::{cursor_layer, CursorColor, CursorEnv, CursorOut, GamepadCursor};
 use trs_ui::draw::Assets;
-use trs_ui::house_banners::{house_banners, BannerInput, TileProbe};
 use trs_ui::invasion_bar::{invasion_progress, InvasionBarState, InvasionInput, InvasionStrings};
 use crate::host_link::{HostBossFeed, HostSpawnKey};
 use trs_ui::layer_draws::draw_layer_records;
@@ -464,38 +463,6 @@ pub fn draw_boss_bars_layer(state: &mut HudState, batch: &mut UiBatch, assets: &
 /// The host's spawn key as the bar system's (the same three values, bit for bit).
 fn host_spawn_key(k: trs_ui::big_progress_bar::SpawnKey) -> HostSpawnKey {
     HostSpawnKey { scale: k.scale, players: k.players, difficulty: k.difficulty }
-}
-
-/// Layer 7 "Town NPC House Banners" (`DrawInterface_7_TownNPCHouseBanners` = `DrawNPCHousesInWorld`) from an EMPTY stand-in: no NPC
-/// rows (user decision Q11: the real state is 10b-12). The gate of `house_banners` returns at once for the default keyboard, equip
-/// page 0 state anyway. Any banner draw would need the world batch, which is not wired: that is an error, not a silent skip.
-pub fn draw_house_banners_layer(screen: &HudScreen, grav_dir: f32) -> Result<(), String> {
-    let npcs: &[trs_ui::house_banners::BannerNpc] = &[];
-    let occupants = |_x: i32, _y: i32| Vec::<i32>::new();
-    let tile = |_x: i32, _y: i32| TileProbe { exists: false, solid: false, is_platform: false };
-    let light = |_x: i32, _y: i32| [0u8; 4];
-    let input = BannerInput {
-        equip_page: 0,
-        npcs_icons_display: false,
-        using_gamepad: false,
-        screen_position: screen.camera,
-        screen_height: screen.height,
-        grav_dir,
-        mouse: [screen.mouse[0] as i32, screen.mouse[1] as i32],
-        mouse_right: false,
-        mouse_right_release: false,
-        housing_cursor: None,
-        banner_size: [0, 0],
-        npcs,
-        occupants: &occupants,
-        tile: &tile,
-        light: &light,
-    };
-    let out = house_banners(&input);
-    if !out.draws.is_empty() {
-        return Err(format!("house banner draws ({}) need the world batch: not wired", out.draws.len()));
-    }
-    Ok(())
 }
 
 /// `HealthBarReads` over the client's light engine (`Lighting.Brightness`, `Lighting.GetColor`) and the native tile grid

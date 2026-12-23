@@ -19,7 +19,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "spawndiff" || kind == "itemdiff" || kind == "tileuse" || kind == "chestput" || kind == "chests" || kind == "travel" || kind == "cmd" || kind == "pylon" || kind == "craft" || kind == "reforge" || kind == "itemfx" || kind == "npc" || kind == "projkill" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
+		|| kind == "spawndiff" || kind == "itemdiff" || kind == "tileuse" || kind == "chestput" || kind == "chests" || kind == "travel" || kind == "cmd" || kind == "say" || kind == "townnpc" || kind == "towns" || kind == "house" || kind == "smart" || kind == "pylon" || kind == "craft" || kind == "reforge" || kind == "itemfx" || kind == "npc" || kind == "projkill" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -138,6 +138,25 @@ internal static class CensusEvents
 				WorldGen.SpawnTravelNPC();
 				foreach (NPC q in Main.npc) if (q.active && q.type == 368) Console.WriteLine("[CAP] travel " + q.position + " home " + q.homeTileX + "," + q.homeTileY + " dir " + q.direction + " shop " + string.Join(",", Main.travelShop.Where(v => v != 0)));
 				Main.npc[n].active = false; break; }
+			case "say": { // capture-only (10b-13): `say WORD...`, the chat text as the client sends it; prints the newest lines of the monitor
+				ClientActions.Say(string.Join(" ", a, 1, a.Length - 1));
+				Console.WriteLine("[CAP] say " + LinkedLocal.ChatLines(4)); break; }
+			case "house": { // capture-only (10b-12c): `house X FLOOR`, a valid room 12 wide with its floor's top row at FLOOR (the last free row), a door on the left
+				int hx = int.Parse(a[1]), fy = int.Parse(a[2]);
+				for (int x = hx; x < hx + 12; x++) for (int y = fy - 7; y <= fy; y++)
+				{
+					bool side = x == hx || x == hx + 11;
+					if (y == fy - 7 || side && !(x == hx && y > fy - 3)) WorldGen.PlaceTile(x, y, 30, mute: true, forced: true);
+					else if (!side) WorldGen.PlaceWall(x, y, 4, true);
+				}
+				WorldGen.PlaceTile(hx, fy, 10, mute: true, forced: true); WorldGen.PlaceTile(hx + 4, fy, 14, mute: true, forced: true); WorldGen.PlaceTile(hx + 7, fy, 15, mute: true, forced: true); WorldGen.PlaceTile(hx + 5, fy - 4, 4, mute: true, forced: true);
+				WorldGen.RangeFrame(hx - 1, fy - 8, hx + 12, fy + 1);
+				Console.WriteLine("[CAP] house " + WorldGen.StartRoomCheck(hx + 5, fy - 2) + " needs " + WorldGen.RoomNeeds()); break; }
+			case "townnpc": { int n = NPC.NewNPC(new EntitySource_WorldGen(), (int)p.position.X + int.Parse(a[2]) * 16, (int)p.position.Y, int.Parse(a[1])); Main.npc[n].homeless = true; Console.WriteLine("[CAP] townnpc " + a[1] + " slot " + n); break; } // capture-only (10b-12c): `townnpc TYPE DX`
+			case "towns": { var sb3 = new System.Text.StringBuilder("[CAP] towns accepted " + TownFeed.Accepted + " calls " + TownRoomsBridge.Calls); // capture-only (10b-12c): the town NPCs and rooms
+				for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && Main.npc[i].townNPC) { NPC n = Main.npc[i]; bool has = WorldGen.TownManager.HasRoom(n.type, out Point rp); sb3.Append(" | " + n.type + (n.homeless ? " homeless" : " home " + n.homeTileX + "," + n.homeTileY) + (has ? " room " + rp.X + "," + rp.Y : "") + " status " + WorldGen.TownManager.GetHouseholdStatus(n)); }
+				Console.WriteLine(sb3); break; }
+			case "smart": Console.WriteLine("[CAP] smart cursor " + Main.SmartCursorShowing + " " + Main.SmartCursorX + "," + Main.SmartCursorY + " target " + Player.tileTargetX + "," + Player.tileTargetY + " interact " + Main.SmartInteractShowingGenuine + " " + Main.SmartInteractShowingFake + " " + Main.SmartInteractX + "," + Main.SmartInteractY + " npc " + Main.SmartInteractNPC + " proj " + Main.SmartInteractProj + " tiles " + Main.SmartInteractTileCoords.Count + "/" + Main.SmartInteractTileCoordsSelected.Count + " native " + SmartCursorOracle.LiveCalls + " " + SmartInteractBridge.Calls); break; // capture-only (10b-5)
 			case "cmd": LinkedLocal.SlotCommand(p, int.Parse(a[1]), int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4])); break; // capture-only (10b-12a): `cmd KIND I0 I1 I2`, one command record
 			case "pylon": { // capture-only (10b-12a): `pylon X Y`, a universal pylon with its foot at (X, Y) in the system's list
 				int x = int.Parse(a[1]), y = int.Parse(a[2]); bool ok = WorldGen.PlaceObject(x, y, 597, false, 8);

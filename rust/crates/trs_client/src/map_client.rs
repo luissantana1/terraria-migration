@@ -394,6 +394,8 @@ pub fn draw_minimap_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Asse
 /// The caller's values of one frame of the full-map layers (plan 72, 10a.9 item 2): the screen, the mouse, the view's zoom and the
 /// rows the icons read (the NPC icons, the revenge markers, the misc positions and the v58 pylon list).
 pub struct FullFrameIn<'a> {
+    /// `Main.ColorOfTheSkies`, the background's tint.
+    pub sky_colour: [u8; 4],
     pub screen: [i32; 2],
     /// `Main.screenPosition`.
     pub screen_position: [f32; 2],
@@ -552,7 +554,7 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
         max_tiles_y: max[1],
         world_surface,
         blood_moon: false,
-        sky_colour: [0, 0, 0, 255],
+        sky_colour: f.sky_colour,
     };
     let mouse_i = [f.mouse[0] as i32, f.mouse[1] as i32];
     let view_in = MapViewIn {
@@ -578,6 +580,8 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
     };
     let mut sounds = Vec::new();
     let mut view_out = MapViewOut::default();
+    // The map's batch: unscaled, clamped points (Main.cs 63520-63523); each part draws into it.
+    batch.begin(Blend::Alpha, SpriteSampler::Point, None)?;
     draw_map_view(batch, assets, &view_in, &mut mc.view, &mut view_out)?;
     sounds.extend(view_out.sounds.iter().copied());
     if let Some(pos) = view_out.ping {
@@ -652,6 +656,7 @@ pub fn draw_full_layer(mc: &mut MapClient, batch: &mut UiBatch, assets: &Assets,
         in_game_ui_visible: false,
     };
     let out = draw_full_map(batch, assets, &full_in, &data, &mut mc.view, &mut mc.full, Some(&mut overlay))?;
+    batch.end()?;
     if let Some(v) = out.overlay_scale {
         mc.overlay_scale = v;
     }

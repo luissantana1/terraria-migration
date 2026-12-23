@@ -44,7 +44,9 @@ namespace Terraria.ObjectData { public static class TileObjectData { public stat
 namespace Terraria.UI { public static class ItemSorting { public static void SortInventory(Chest c, bool withSync, bool withFeedback) { H.T("sort " + c.index + withSync + withFeedback); } } }
 namespace Terraria.GameContent
 {
-	public static class ExtractinatorHelper { public static void RollExtractinatorDrop(int mode, int block, out int type, out int stack) { int k = Main.rand.Next(3); type = k == 0 || mode < 0 ? 0 : 100 + mode; stack = k + block % 7; H.T("roll " + mode + " " + block); } }
+	public static class ExtractinatorHelper {
+#include_extract
+	}
 }
 namespace Terraria.GameContent.Achievements { public static class AchievementsHelper { public static void NotifyProgressionEvent(int e) { H.T("progress " + e); } } }
 namespace Terraria.GameContent.Events
@@ -74,7 +76,7 @@ namespace Terraria
 	public class Rng
 	{
 		ulong s; public Rng(ulong seed) { s = seed | 1; }
-		public int Next(int n) { s ^= s << 13; s ^= s >> 7; s ^= s << 17; int r = (int)(s % (ulong)n); H.T("rand " + n + "=" + r); return r; }
+		public int Next(int n) { s ^= s << 13; s ^= s >> 7; s ^= s << 17; int r = Program.Rare && s >> 62 != 0 ? 0 : (int)((s >> 8) % (ulong)n); H.T("rand " + n + "=" + r); return r; }
 		public int Next(int a, int b) { return a + Next(b - a); }
 	}
 	public class Tile
@@ -131,7 +133,7 @@ namespace Terraria
 	}
 	public static class Main
 	{
-		public static Rng rand; public static int myPlayer = 2, netMode, invasionType, invasionDelay, invasionSize, maxTilesX = 400, maxTilesY = 240; public static readonly int maxNPCs = 20; public static double worldSurface; public static bool eclipse, dayTime;
+		public static Rng rand; public static int myPlayer = 2, netMode, invasionType, invasionDelay, invasionSize, maxTilesX = 400, maxTilesY = 240; public static readonly int maxNPCs = 20; public static double worldSurface; public static bool hardMode; public static bool eclipse, dayTime;
 		public static Tile[,] tile = new Tile[400, 240]; public static Chest[] chest = new Chest[8000]; public static Player[] player = new Player[256]; public static NPC[] npc = new NPC[20]; public static WorldItem[] item = new WorldItem[401];
 		public static bool[] tileSolid = new bool[760], tileSolidTop = new bool[760];
 	}
@@ -183,11 +185,13 @@ namespace Terraria
 
 	public static class Program
 	{
+		/// The drop table's draws: 0 three times out of four, so the rare rows run.
+		public static bool Rare { get { return _entry == 17 && _a[2] == 0; } }
 		static ulong _s = 88172645463325252UL;
 		static ulong R() { _s ^= _s << 13; _s ^= _s >> 7; _s ^= _s << 17; return _s; }
 		static int N(int n) { return (int)(R() % (ulong)n); }
 		const int X = 200, Y = 100;
-		static int[] _entries = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 2, 5, 15, 16, 18, 18, 18, 1 };
+		static int[] _entries = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 17, 18, 19, 20, 2, 5, 15, 16, 18, 18, 18, 1 };
 		static int[] _solid = { 1, 2, 3, 19, 0 };
 		static Item It(int t, int n) { var i = new Item(); i.SetDefaults(t); i.stack = t == 0 ? 0 : n; i.newAndShiny = N(2) == 0; return i; }
 		static void Terrain()
@@ -259,6 +263,7 @@ namespace Terraria
 			case 15: { var list = new List<Chest>(Chest.All.Values); _trap = list.Count == 0 ? new Chest(5, X, Y, false, 4) : list[N(Math.Min(list.Count, 9))]; if (list.Count == 0) _trap.FillWithEmptyInstances(); int s = N(_trap.maxItems); _trap.item[s] = It(5346, 1 + N(2)); if (N(3) == 0) for (int i = 0; i < _trap.maxItems; i++) if (i != s) _trap.item[i] = It(N(2) == 0 ? 5356 : 9, 3); _a[0] = _trap.index; _a[1] = s; _a[2] = N(32); _a[3] = N(32); break; }
 			case 16: { _a[0] += 3 + N(3); _a[1] += N(3); Tile t = Main.tile[_a[0], _a[1]]; t.type = (ushort)(N(2) == 0 ? 219 : 642); t.frameX = (short)(N(9) * 18); t.frameY = (short)(N(3) * 18); break; }
 			case 18: { int dx = N(2), dy = N(2); _a[0] += dx; _a[1] += dy; if (N(3) != 0) { Main.tile[X, Y].type = 21; Main.tile[X, Y].frameX = 36; } Tile t = Main.tile[_a[0], _a[1]]; t.frameX = (short)(36 + dx * 18); t.frameY = (short)(dy * 18); foreach (Player p in Main.player) if (N(4) != 0 && p.chest > -1) p.chest = -1; break; }
+			case 17: _a[0] = N(10) - 1; _a[2] = N(3); _a[1] = N(2) == 0 ? 642 : 219; Main.hardMode = N(2) == 0; break;
 			case 19: _a[0] = N(6000); _a[1] = N(3000); _a[2] = 20 + N(3); _a[3] = 42 + N(20); _a[4] = N(8); break;
 			case 20: { Tile t = Main.tile[X, Y]; t.type = 314; t.frameX = (short)(N(9) == 0 ? -1 : N(36)); t.frameY = (short)(N(3) == 0 ? -1 : N(36)); break; }
 			}
@@ -286,6 +291,7 @@ namespace Terraria
 			case 14: DD2Event.ClearAllDD2EnergyCrystalsInChests(); break;
 			case 15: Projectile.UseGasTrapInChest(a[0], _trap, a[1], a[2], a[3]); break;
 			case 16: Call(typeof(Wiring), "Extractinator", a[0], a[1]); break;
+			case 17: { int t, k; ExtractinatorHelper.RollExtractinatorDrop(a[0], a[1], out t, out k); r = t + " x" + k; break; }
 			case 18: Call(typeof(Wiring), "Hopper", a[0], a[1]); break;
 			case 19: Minecart.HitTrackSwitch(new Vector2(a[0] + a[4] / 8f, a[1] + a[4] / 16f), a[2], a[3], new Minecart.Customization { MinecartTextureWidth = 50f + a[4], MagnetOffset = new Vector2(25f, 26f - a[4] / 2f) }); break;
 			case 20: Minecart.FlipSwitchTrack(a[0], a[1]); break;
@@ -313,9 +319,10 @@ namespace Terraria
 			Minecart.SetTypes();
 			foreach (int i in new[] { 1, 2, 3, 19, 26, 138, 0 }) Main.tileSolid[i] = i != 26; Main.tileSolidTop[19] = true; Main.tileSolidTop[14] = true; Main.tileSolid[21] = false;
 			TileID.Sets.Campfires[215] = TileID.Sets.Boulders[138] = TileID.Sets.BasicChest[21] = TileID.Sets.BasicChest[467] = true; ItemID.Sets.ItemsThatShouldNotBeInInventory[58] = true;
-			for (int i = 0; i < 6000; i++) ItemID.Sets.ExtractinatorMode[i] = i % 3 - 1; for (int i = 71; i < 75; i++) { var it = new Item(); it.SetDefaults(i); ContentSamples.ItemsByType[i] = it; }
+			for (int i = 0; i < 6000; i++) ItemID.Sets.ExtractinatorMode[i] = i % 9 - 1; for (int i = 71; i < 75; i++) { var it = new Item(); it.SetDefaults(i); ContentSamples.ItemsByType[i] = it; }
 			if (!ChestUseBridge.Live) { Console.WriteLine("native path not live"); return 2; }
 			int rounds = args.Length > 0 ? int.Parse(args[0]) : 40000; if (args.Length > 1) { _s ^= ulong.Parse(args[1]) * 0x9E3779B97F4A7C15UL; R(); }
+			if (args.Length > 2) _entries = new[] { int.Parse(args[2]) };
 			long bad = 0, threw = 0; var did = new SortedDictionary<int, int>();
 			for (int i = 0; i < rounds; i++)
 			{

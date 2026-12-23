@@ -51,6 +51,8 @@ pub trait TickSource {
     fn set_tile_delta(&mut self, _on: bool) {}
     /// Plan 72, 10a.12: a profile action for the host (character select, favourite, rename, delete, save). A source with no host ignores it.
     fn queue_profile(&mut self, _a: crate::profile_actions::ProfileAction) {}
+    /// Plan 72, 10b-13: a client action frame for the host (chat text, clothes window). A source with no host ignores it.
+    fn queue_action(&mut self, _f: Vec<u8>) {}
 }
 
 impl TickSource for HostLink {
@@ -68,6 +70,10 @@ impl TickSource for HostLink {
 
     fn queue_profile(&mut self, a: crate::profile_actions::ProfileAction) {
         HostLink::queue_profile(self, a)
+    }
+
+    fn queue_action(&mut self, f: Vec<u8>) {
+        HostLink::queue_action(self, f)
     }
 }
 
@@ -116,6 +122,16 @@ impl<S: TickSource> SimLink<S> {
     /// Plan 72, 10a.12: see [`TickSource::queue_profile`].
     pub fn queue_profile(&mut self, a: crate::profile_actions::ProfileAction) {
         self.source.queue_profile(a);
+    }
+
+    /// Plan 72, 10b-13: see [`TickSource::queue_action`].
+    pub fn queue_action(&mut self, f: Vec<u8>) {
+        self.source.queue_action(f);
+    }
+
+    /// Plan 72, 10b-12c: the town feed (kind 0x95) of the latest tick.
+    pub fn town(&self) -> Option<&crate::town_client::HostTownFeed> {
+        self.latest.as_ref().and_then(|f| f.town.as_ref())
     }
 
     /// Plan 72, 10a.11 follow-up 7d: see [`TickSource::set_tile_delta`].
@@ -316,7 +332,7 @@ mod tests {
                 self.rects.push(rect);
                 TileBlock { rect, world_w: 100, world_h: 50, records: vec![Default::default(); rect.tiles()], delta: None }
             });
-            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None, hover: None, hits: None, interact: None }, block))
+            Ok((SnapshotFrame { tick: self.tick, version: SNAP_VERSION, rows: 2, snapshot: Snapshot::default(), side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None, hover: None, hits: None, interact: None, town: None }, block))
         }
     }
 

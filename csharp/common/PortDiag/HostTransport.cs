@@ -315,6 +315,9 @@ internal static class HostTransport
 			// Plan 72, 10a visual follow-up round 9 (no bump): the interact feed (kind 0x94), every tick: the cursor item icon and the tile cracks.
 			byte[] interact = InteractFeed.Build();
 			_stream.Write(interact, 0, interact.Length);
+			// Plan 72, 10b-12c and 10b-13 (no bump): the town feed (kind 0x95), every tick: the houses, the rooms and the map signal.
+			byte[] town = TownFeed.Build();
+			_stream.Write(town, 0, town.Length);
 			// Plan 72, 10a.8b/c (menu lists, no bump): the saved characters and worlds, every tick (read once, see MenuListFeed).
 			byte[] menuLists = MenuListFeed.Build();
 			_stream.Write(menuLists, 0, menuLists.Length);
@@ -752,6 +755,7 @@ internal static class HostTransport
 			{
 				byte[] pf = ReadExact(ProfileActions.FrameBytes);
 				if (pf[0] == ProfileActions.Kind) ProfileActions.Enqueue(pf);
+				else if (pf[0] == ClientActions.Kind) ClientActions.Enqueue(pf);
 				continue;
 			}
 			if (n != UpPayloadBytes || n > MaxFrameBytes)

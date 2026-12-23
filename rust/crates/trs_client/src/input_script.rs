@@ -4,10 +4,11 @@
 //! hotbar record -> input frame -> host exactly as the user's key does. Nothing here talks to the host.
 //!
 //! One line per entry, `#` comments; the first number is the script tick (frames since the first held host snapshot):
-//! - `T key NAME down|up`  NAME: `a`..`z`, `0`..`9`, `space`
+//! - `T key NAME down|up`  NAME: `a`..`z`, `0`..`9`, `space`, `enter`, `escape`, `ctrl`
 //! - `T mouse left|right down|up`
 //! - `T move X Y`          the pointer at window pixel X, Y
 //! - `T aim DX DY`         the pointer over the world at DX, DY world pixels from the local player's centre (a mouse move event)
+//! - `T text WORDS...`     committed text, as the keyboard's text input gives it
 //! - `T grab NAME`         a frame grab, written to `<TRS_GRAB_DIR>/NAME.png`
 //! - `T end`               exit after this tick's grabs
 use trs_platform::{Event, MouseButton};
@@ -18,6 +19,7 @@ enum Act {
     Mouse(MouseButton, bool),
     Move(f32, f32),
     Aim(f32, f32),
+    Text(String),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -34,6 +36,12 @@ pub fn key_codes(name: &str) -> Option<(u32, u32)> {
     let b = name.as_bytes();
     if name == "space" {
         return Some((44, 0x20));
+    }
+    if name == "ctrl" {
+        return Some((224, 0x4000_00E0));
+    }
+    if name == "enter" {
+        return Some((40, 0x0D));
     }
     if name == "escape" {
         return Some((41, 0x1B)); // the inventory key
@@ -81,6 +89,7 @@ impl InputScript {
                         s.acts.push((tick, Act::Aim(x, y)));
                     }
                 }
+                Some("text") => s.acts.push((tick, Act::Text(w[2..].join(" ")))),
                 Some("grab") => {
                     if let Some(n) = w.get(2) {
                         s.grabs.push((tick, (*n).to_string()));
@@ -119,6 +128,7 @@ impl InputScript {
                     out.push(Event::MouseMove { x, y, dx: x - self.mouse.0, dy: y - self.mouse.1 });
                     self.mouse = (x, y);
                 }
+                Act::Text(utf8) => out.push(Event::Text { utf8 }),
                 Act::Aim(dx, dy) => {
                     if let Some((x, y)) = aim_to_pixel(dx, dy) {
                         out.push(Event::MouseMove { x, y, dx: x - self.mouse.0, dy: y - self.mouse.1 });

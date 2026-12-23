@@ -178,6 +178,13 @@ internal static class ProfileActions
 		}
 	}
 
+	/// The save on death (`WorldGen.saveToonWhilePlaying` in `Player.KillMe`).
+	internal static void SaveOnDeath()
+	{
+		try { if (GuardPasses(new Act { Action = SaveCharacter, Path = "", Text = "" })) SaveActive(); else Refuse("save on death (write guard)"); }
+		catch (Exception e) { Console.WriteLine("[PROFILE] save on death failed: " + e.GetType().Name + " " + e.Message); }
+	}
+
 	/// Saves the linked character (the active file) as vanilla's autosave does: `Player.SavePlayer(ActivePlayerFileData)`.
 	internal static bool SaveActive()
 	{

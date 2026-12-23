@@ -47,16 +47,20 @@ impl<E: Env> Do<'_, E> {
                 continue;
             }
             let mut a = [0; ARGS];
-            let drop = self.0.op(op::ROLL_EXTRACT, s.ty, t.ty, &mut a);
+            let mode = self.0.op(op::EXTRACT_MODE, s.ty, 0, &mut a);
+            let (drop, stack) = self.roll_extract(mode, t.ty, a[0] != 0);
             if drop > 0 {
                 self.ab(op::SET_STACK, i, s.stack - 1);
                 if s.stack - 1 <= 0 {
                     self.ab(op::TURN_TO_AIR, i, 0);
                 }
-                self.with(op::WIRED_ITEM, x, y, &[drop, a[0]]);
+                self.with(op::WIRED_ITEM, x, y, &[drop, stack]);
                 return;
             }
         }
+    }
+    pub(super) fn roll_extract(&mut self, mode: i32, block: i32, hard_mode: bool) -> (i32, i32) {
+        super::extract::roll_drop(mode, block, hard_mode, &mut |lo, hi| self.ab(op::RAND, lo, hi))
     }
     fn extractinator_chest(&mut self, x: i32, y: i32) -> Option<i32> {
         for i in x - 2..=x + 5 {

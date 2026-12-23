@@ -1,0 +1,77 @@
+# 10b-12c, 10b-13, 10b-5: a room, two town NPCs; the housing page and the NPC on the cursor by real clicks, the assignment, the banners, the eviction by a
+# right click; chat typed at the keyboard; the smart cursor and smart interact. Compare with NATIVE_SIM=0.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 give 0 1 1
+100 give 1 3509 1
+100 stats 200 200 20 20
+100 clear
+110 house 2184 194
+112 townnpc 18 -3
+112 townnpc 17 -5
+120 towns
+130 key enter down
+132 key enter up
+135 text hello from the port
+140 grab a_typing
+142 key enter down
+144 key enter up
+150 key enter down
+152 key enter up
+155 text /roll
+158 key enter down
+160 key enter up
+170 say /help
+185 grab b_chat
+190 key escape down
+191 key escape up
+200 move 1802 411
+203 mouse left down
+205 mouse left up
+212 grab c_page
+215 move 1118 445
+218 grab d_hover
+220 mouse right down
+222 mouse right up
+224 towns
+226 move 1850 547
+229 mouse left down
+231 mouse left up
+236 aim 150 -20
+240 grab d_carried
+242 mouse left down
+244 mouse left up
+255 towns
+260 grab e_banner
+264 move 1850 499
+267 mouse left down
+269 mouse left up
+272 aim 150 -20
+275 mouse left down
+277 mouse left up
+280 towns
+282 mouse right down
+284 mouse right up
+288 cmd 29 2190 192 -1
+290 grab f_query
+295 cmd 28 0 0 0
+300 towns
+301 cmd 28 1 0 0
+301 cmd 28 6 0 0
+301 cmd 29 2190 192 7
+302 towns
+305 key escape down
+306 key escape up
+310 key 2 down
+312 key 2 up
+315 aim 60 30
+320 key ctrl down
+335 smart
+340 aim -40 0
+350 smart
+355 grab g_smart
+360 key ctrl up
+370 randprobe
+375 end

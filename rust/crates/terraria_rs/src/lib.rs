@@ -55,6 +55,8 @@ pub mod wall_kill;
 pub mod tile_place;
 pub mod tile_use;
 pub mod chest_use;
+pub mod smart_interact;
+pub mod town_rooms;
 pub mod tile_grid;
 pub mod unified_random;
 

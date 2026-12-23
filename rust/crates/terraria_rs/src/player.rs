@@ -2008,6 +2008,11 @@ pub const PLAYER_LOCAL_CMD_QUICK_STACK: u16 = 26;
 /// Kind 27 `NPC_INTERACT` (plan 72 10a.7 item 4, decision 8e3e), run as entry [`PLAYER_ENTRY_NPC_INTERACT`]. `ints[0]` the registry
 /// index of the chosen `NPCInteraction` (the choice's `kind`), `ints[1]` and `ints[2]` reserved (0). No input bit.
 pub const PLAYER_LOCAL_CMD_NPC_INTERACT: u16 = 27;
+/// Kind 28 `HOUSE_EVICT` (plan 72 10b-12c, user decision 2026-12-23): the right click on a house banner, `WorldGen.kickOut(ints[0])`. Run by the
+/// linked host itself (`LinkedLocal.ApplyHousing`); no entry.
+pub const PLAYER_LOCAL_CMD_HOUSE_EVICT: u16 = 28;
+/// Kind 29 `HOUSE_ASSIGN` (as kind 28): a click with an NPC on the cursor, tile `ints[0]`, `ints[1]`, NPC slot `ints[2]` (-1: the housing query).
+pub const PLAYER_LOCAL_CMD_HOUSE_ASSIGN: u16 = 29;
 /// Command slots in [`PlayerLocalInput`].
 pub const PLAYER_LOCAL_COMMAND_SLOTS: usize = 4;
 

@@ -139,7 +139,7 @@ internal static unsafe class ChestUseBridge
 			case 29: return Chest.IsLocked(a, b) ? 1 : 0;
 			case 30: return Chest.FindChest(a, b);
 			case 31: return Chest.UsingChest(a);
-			case 32: { ExtractinatorHelper.RollExtractinatorDrop(ItemID.Sets.ExtractinatorMode[a], b, out int type, out int stack); args[0] = stack; return type; }
+			case 32: args[0] = Main.hardMode ? 1 : 0; return ItemID.Sets.ExtractinatorMode[a];
 			case 33: Item.NewItem(new EntitySource_Wiring(a, b), a * 16, b * 16, 32, 32, args[0], args[1], noBroadcast: false, -1); return 0;
 			case 34:
 			{
@@ -240,6 +240,14 @@ internal static unsafe class ChestUseBridge
 		_chest = chest;
 		try { Run(15, index, trap, dx, dy); }
 		finally { _chest = saved; }
+	}
+
+	/// `ExtractinatorHelper.RollExtractinatorDrop` (the wired one rolls inside its own entry).
+	internal static void RollDrop(int mode, int block, out int itemType, out int stack)
+	{
+		int r = Run(17, mode, block, Main.hardMode ? 1 : 0);
+		itemType = (r >> 12) - 1;
+		stack = r & 4095;
 	}
 
 	/// `Chest.DestroyChestDirect` swallows every exception.

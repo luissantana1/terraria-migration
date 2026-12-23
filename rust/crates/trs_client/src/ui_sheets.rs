@@ -35,7 +35,7 @@ pub const NOT_VANILLA_LITERALS: [&str; 14] = [
 ];
 
 /// The static UI sheets (376 names).
-pub const UI_SHEETS: [&str; 376] = [
+pub const UI_SHEETS: [&str; 377] = [
     "Images/Black_Tile",
     "Images/Bubble",
     "Images/Chat",
@@ -132,6 +132,7 @@ pub const UI_SHEETS: [&str; 376] = [
     "Images/Logo6",
     "Images/MagicPixel",
     "Images/Mana",
+    "Images/Map",
     "Images/MapBG1",
     "Images/MapDeath",
     "Images/NPC_Head_17",

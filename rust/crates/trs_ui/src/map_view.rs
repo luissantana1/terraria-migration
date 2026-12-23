@@ -23,12 +23,13 @@
 //!
 //! Float rules: C# `float` arithmetic in `f32`, `(int)` through `cs_int`, `(float)(screenWidth / 2)` is an integer division.
 
-use trs_render::ui::{UiBatch, UiError};
+use trs_render::ui::{Dst, UiBatch, UiError};
+use trs_render::{Blend, SpriteSampler};
 
 use crate::draw::{Assets, Tex};
 use crate::map_background::{draw_map_fullscreen_background, BgIn};
 use crate::map_overlay::{cs_int, WHITE};
-use crate::minimap::{TEXTURE_MAX_HEIGHT, TEXTURE_MAX_WIDTH};
+use crate::minimap::{map_pieces, TEXTURE_MAX_HEIGHT, TEXTURE_MAX_WIDTH};
 
 /// `PlaySound(10)`: the fullscreen open.
 pub const SOUND_OPEN: u16 = 10;
@@ -397,30 +398,31 @@ fn draw_fullscreen(batch: &mut UiBatch, assets: &Assets, input: &MapViewIn, st: 
     }
     st.fullscreen_pos = pos;
     let origin = map_origin(pos, scale, input.screen_width, input.screen_height);
-    // `TextureAssets.Map.Width()` and `Height()` are the world's tile counts (the map target is one texel per tile).
-    let map_size = [input.max_tiles_x as u32, input.max_tiles_y as u32];
     draw_map_fullscreen_background(batch, assets, &input.background, input.screen_position, input.screen_width, input.screen_height)?;
-    if let Some(pieces) = input.map {
-        // vanilla: one `spriteBatch.Draw(TextureAssets.Map, destinationRectangle)`. The rectangle is split over the pieces at
-        // the same scale: piece (i, j) starts at its texel offset times the rectangle's scale per tile.
-        let dst = map_dst(origin, scale, input.max_tiles_x, map_size);
-        let sx = dst[2] as f32 / input.max_tiles_x as f32;
-        let sy = dst[3] as f32 / input.max_tiles_y as f32;
-        for j in 0..pieces.rows {
-            for i in 0..pieces.cols {
-                if let Some(tex) = pieces.get(i, j) {
-                    let pos = [dst[0] as f32 + (i * TEXTURE_MAX_WIDTH) as f32 * sx, dst[1] as f32 + (j * TEXTURE_MAX_HEIGHT) as f32 * sy];
-                    batch.draw_at(tex.id, tex.size, None, pos, WHITE, 0.0, [0.0, 0.0], [sx, sy], 0, 0.0)?;
-                }
-            }
-        }
-    }
+    // `TextureAssets.Map` is the parchment sheet behind the map (`Images\\Map`), in the world size's own rectangle.
+    let sheet = assets.get("Images/Map");
+    batch.draw(sheet.id, sheet.size, None, Dst::Rect(map_dst(origin, scale, input.max_tiles_x, sheet.size)), WHITE, 0.0, [0.0, 0.0], [1.0, 1.0], 0, 0.0)?;
     if input.mouse_left && input.mouse_left_release {
         out.ping = ping_press(st, input, origin, scale);
     }
     out.scale = scale;
     if scale < 1.0 {
+        // `spriteBatch.Begin()`: the default sampler from here.
         out.batch_default = true;
+        batch.end()?;
+        batch.begin(Blend::Alpha, SpriteSampler::Linear, None)?;
+    }
+    // `MapRenderer.DrawMap`: the discovered map, one texel per tile, its pieces between the 10-tile border and the far edges.
+    if let Some(pieces) = input.map {
+        let max = [input.max_tiles_x, input.max_tiles_y];
+        let far = crate::map_full::far_edges(max);
+        for p in map_pieces(origin[0], origin[1], 10.0, far[0], 10.0, far[1], 0.0, 0.0, scale, max) {
+            let (i, j) = (p.src[0] / TEXTURE_MAX_WIDTH, p.src[1] / TEXTURE_MAX_HEIGHT);
+            if let Some(tex) = pieces.get(i, j) {
+                let local = [p.src[0] - i * TEXTURE_MAX_WIDTH, p.src[1] - j * TEXTURE_MAX_HEIGHT, p.src[2], p.src[3]];
+                batch.draw_at(tex.id, tex.size, Some(local), p.pos, WHITE, 0.0, [0.0, 0.0], [scale, scale], 0, 0.0)?;
+            }
+        }
     }
     Ok(())
 }
@@ -512,6 +514,7 @@ mod tests {
             a.add(&icon_asset(i), 30, 30);
         }
         a.add("Map", 2000, 1800);
+        a.add("Images/Map", 840, 240);
         a
     }
 
@@ -773,9 +776,10 @@ mod tests {
         let mut b = begun();
         let mut out = MapViewOut::default();
         draw_map_view(&mut b, &a, &input, &mut st, &mut out).unwrap();
-        assert_eq!(b.sprites().len(), 2, "the background, then the map");
+        assert!(b.sprites().len() >= 3, "the background, the sheet, then the map's pieces");
         assert_eq!(b.sprites()[0].texture, a.get("Images/MapBG1").id);
-        assert_eq!(b.sprites()[1].texture, a.get("Map").id);
+        assert_eq!(b.sprites()[1].texture, a.get("Images/Map").id);
+        assert_eq!(b.sprites()[2].texture, a.get("Map").id);
         assert_eq!(out.scale, 4.0);
         assert!(!out.batch_default);
     }

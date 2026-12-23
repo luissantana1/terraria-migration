@@ -2,8 +2,8 @@
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
 (`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way: 10b-0, 3, 4, 6, 7, 8 and 9 are
-closed, 10b-10 (a to d), 10b-11, 10b-12a and 10b-12b are closed too. **The next sub-step is 10b-12c and waits for the user's go** (plan 72 "10b-12b status" and "Where
-10b stands (2026-12-23)", which has the recipe for a further part). Stop after each sub-step and report.
+closed, and so are 10b-10, 10b-11, 10b-12, 10b-13 and 10b-5: **every sub-step of 10b is done. Next is the 10b gate, and it waits for the user's go**
+(below, "What the 10b gate must cover"; plan 72 "10b-12c, 10b-13, 10b-5 and the drop table status"). Stop after it and report.
 
 
 ## Next actions (approved by the user 2026-12-21; start only when the user says so)
@@ -43,6 +43,7 @@ closed, 10b-10 (a to d), 10b-11, 10b-12a and 10b-12b are closed too. **The next 
 33. 10b-12a1 DONE (plan 72 "10b-12a1 status"): `Player.TileInteractionsUse` native up to the beds: `terraria_rs/src/tile_use/`, `TileUseBridge.cs`, mode `tile-use-native`, harness `tools/tile-use-diff.sh` 320k equal, smoke `tools/capture/tileuse.script`. Open: a pylon click does not open the client's map; pylon teleport and clothes window commands decline on the linked host. NEXT (waits for the user): 10b-12a2.
 34. 10b-12a2 DONE (plan 72 "10b-12a2 status"): the rest of `Player.TileInteractionsUse` native (`tile_use/more.rs`), harness 380k equal, smoke `tools/capture/tileuse2.script`. Signs, the clothes and hair windows, and command kinds 18 and 19 now work on the linked host. Open: the clothes window's colours do not reach the host, and a pylon click does not open the client's map (both need a link addition: ask the user).
 35. 10b-12b DONE (plan 72 "10b-12b status"): the world's chest writers, the hopper and chest-fed extractinator, the Travelling Merchant's arrival and the track switches native (`terraria_rs/src/chest_use/`, `ChestUseBridge.cs`, mode `chest-use-native`), harness `tools/chest-use-diff.sh`, smoke `tools/capture/chests.script`. Hoppers now work on the linked host. The extractinator drop table is still managed and has no plan row.
+36. 10b-12c, 10b-13, 10b-5 and the extractinator drop table DONE (plan 72 "10b-12c, 10b-13, 10b-5 and the drop table status"): `town_rooms.rs`, `smart_interact.rs`, `chest_use/extract.rs`, mode `town-smart-native`, harness `tools/town-smart-diff.sh`, scenes `tools/capture/town.script`, `clothes.script`. Link frames down 0x95 and up 0x93, command kinds 28 and 29. The client has the housing page, banners, chat typing, clothes colours and the full map. NEXT (waits for the user): the 10b gate.
 Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod performance) is in `PLATFORM_ARCHITECTURE.md` §13.
 
 ## Where the project stands
@@ -51,8 +52,7 @@ Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod
   (`VALIDATION_RULES.md`). 1.0 needs every step through 15b ("No C# left"). Order of work: `PLATFORM_ARCHITECTURE.md` §11.
 - **Done:** steps 0b, 1-9, 10a (the native Rust client plays against the headless C# host over loopback; FNA and the C#
   client are gone), the 10a visual rounds 1-10, and 10b-0, 3, 4, 6, 7, 8, 9 and 10a (below).
-- **Snapshot** v60, **command kinds** up to 27, **typed link frames** down 0x81-0x94 and up 0x90-0x92 (next free: down 0x95,
-  up 0x93). None changed in 10b so far.
+- **Snapshot** v60, **command kinds** up to 29, **typed link frames** down 0x81-0x95 and up 0x90-0x93 (next free: down 0x96, up 0x94).
 - **Head:** `master`, local only. **Not pushed**: origin is at `759a006`, about 1,640 commits behind. Push only when the user
   asks.
 
@@ -92,7 +92,8 @@ Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod
 | 10b-12a1 | DONE | Tile clicks native up to the beds (plan 72 "10b-12a1 status"). |
 | 10b-12a2 | DONE | Tile clicks fully native: signs to the minecart track (plan 72 "10b-12a2 status"). |
 | 10b-12b | DONE | Chest writers, merchant arrival, track switches native (plan 72 "10b-12b status"). |
-| 10b-12c; 13; 5 (paused); gate | NEXT is 10b-12c (waits for the user) | In that order (plan 72 "Where 10b stands (2026-12-23)"). |
+| 10b-12c, 13, 5, drop table | DONE | Town rooms and banners, chat, smart cursor and interact, extractinator drops (plan 72 "10b-12c, 10b-13, 10b-5 and the drop table status"). |
+| 10b gate | NEXT (waits for the user) | The list below. |
 
 ### The world-phase framework (built in 10b-4, reused by later phases)
 
@@ -142,6 +143,7 @@ will be re-wired again when 10b-8/9/10 move those callers.
 - DONE 2026-12-23: the particles placed tiles give off (`DrawTiles_EmitParticles`, herbs, living-tree and tree leaves, liquid drips, ceiling rubble): `trs_client/src/tile_particles.rs`, run once per effect tick from `effects.rs` into the client's dust and gore pools (at most 0.24 ms a tick). Scene `tools/capture/particles.script`, judged against vanilla: campfire smoke, torch, candle and lantern sparks, rubble. Not captured: herbs, leaves, drips, ores' glints, altars, furnaces, fog machines. Not ported: the `ParticleOrchestrator` spawns (flies over poo blocks and flowers, the rainbow boulder's glints); tile 718's rolls use luck 0.
 - OPEN (found 2026-12-23): animated tiles stand still: nothing in the client steps `Main.tileFrame` and `tileFrameCounter` (`DrawEnv::tile_frame`; vanilla: `Main.AnimateTiles`), seen on the campfire, whose flame keeps one frame, and true of every tile that animates that way; the graveyard flame of tombstones (85) and the ready glow of the sundial and moondial (356, 663) are not drawn; the liquid sheets stay on their first animation frame (`ANIMATION_FRAME` in `trs_world/src/draw/liquid.rs`); the glow of tile 717 (`LavaLightA`) is plain white.
 - (Not open, for reference) `Main.rand` parts between the native sim and `NATIVE_SIM=0` because deferred effects draw from their own stream (approved 2026-12-03). Compare with `SIM_EFFECTS=0`: then the 10b-10 smokes are equal draw for draw (plan 72 "10b-10c and 10b-10d status").
+- 10b-12c/13/5: the housing page, banners, chat box and full map against vanilla pictures; a save on death with a real character file; a pylon teleport by a click on the full map; the native host's tick time (about 45 ms in captures against 4 ms managed).
 - The full arena, census, surface, forest, cave, death, dark and hover scenes, port against vanilla.
 
 ## How to work here

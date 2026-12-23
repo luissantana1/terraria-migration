@@ -2,6 +2,7 @@
 //! hopper and the chest-fed extractinator ([`wiring`], Wiring.cs), the gas trap and Old One's Army crystals in chests, the Travelling Merchant's
 //! arrival ([`travel`], WorldGen.cs) and the minecart track switches. Tiles, items, spawns, sounds and sends are host operations made in vanilla's order.
 
+mod extract;
 pub mod ffi;
 mod travel;
 mod wiring;
@@ -35,7 +36,8 @@ pub mod entry {
     /// chestIndex, gasTrapIndex, gasOffsetX, gasOffsetY; the chest is the host's bound one
     pub const GAS_TRAP: i32 = 15;
     pub const EXTRACTINATOR: i32 = 16;
-    // 17: free (`Wiring.IsHopperInRangeOf` is native in `item/world_native.rs`).
+    /// mode, extractinator tile type, hardMode -> `(type + 1) * 4096 + stack`
+    pub const ROLL_EXTRACT: i32 = 17;
     pub const HOPPER: i32 = 18;
     /// Position.X, Position.Y (bits), Width, Height, MinecartTextureWidth, MagnetOffset.X, .Y (bits)
     pub const HIT_TRACK_SWITCH: i32 = 19;
@@ -97,8 +99,8 @@ pub mod op {
     pub const IS_LOCKED: i32 = 29;
     pub const FIND_CHEST: i32 = 30;
     pub const USING_CHEST: i32 = 31;
-    /// `ExtractinatorHelper.RollExtractinatorDrop(ExtractinatorMode[a], b, ...)`: the item type; args0 its stack.
-    pub const ROLL_EXTRACT: i32 = 32;
+    /// `ItemID.Sets.ExtractinatorMode[a]`; args0: `Main.hardMode`.
+    pub const EXTRACT_MODE: i32 = 32;
     /// `Item.NewItem(EntitySource_Wiring(a, b), a * 16, b * 16, 32, 32, args0, args1, false, -1)`.
     pub const WIRED_ITEM: i32 = 33;
     /// Binds `Main.item[a]`; its type; args: x, y, w, h (Hitbox), bits (1 active, 2 reserved for me, 4 may not be
@@ -235,6 +237,10 @@ pub fn run<E: Env>(env: &mut E, e: i32, v: [i32; 8]) -> Option<i32> {
         entry::CLEAR_DD2_CRYSTALS => d.clear_dd2_crystals(),
         entry::GAS_TRAP => d.gas_trap(a, b, c, f),
         entry::EXTRACTINATOR => d.extractinator(a, b),
+        entry::ROLL_EXTRACT => {
+            let (ty, stack) = d.roll_extract(a, b, c != 0);
+            unit = (ty + 1) * 4096 + stack;
+        }
         entry::HOPPER => d.hopper(a, b),
         entry::HIT_TRACK_SWITCH => {
             let z = v.map(|n| f32::from_bits(n as u32));

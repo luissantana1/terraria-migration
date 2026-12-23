@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Plan 72, 10b-12b: differential check of the native chest writers, Travelling Merchant arrival and track switches (terraria_rs chest_use) against the pristine C#, on the game's own Mono
 # with the real FNA.dll. Builds tools/chest-use-diff/Harness.cs with the pristine methods and the real ChestUseBridge.cs.
-# Usage: tools/chest-use-diff.sh [cases] [seed]. Needs `cargo build --release -p terraria_rs`; CHEST_USE_LIB=<dir> takes the library from elsewhere.
+# Usage: tools/chest-use-diff.sh [cases] [seed] [entry]. Needs `cargo build --release -p terraria_rs`; CHEST_USE_LIB=<dir> takes the library from elsewhere.
 set -euo pipefail
 MIG_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REF="$(cd "$MIG_ROOT/../terraria-reference" && pwd)"
@@ -27,25 +27,31 @@ def method(name, head):
         if seen and d == 0:
             return L[idx[0]:i + 1]
         i += 1
+def head(f, h_):
+    if not h_.endswith('('): return h_
+    c = [l.strip() for l in open(root + '/pristine/Terraria/' + f, encoding='utf-8-sig') if h_ in l and l.startswith('\t') and l[1] != '\t' and 'static' in l]
+    assert len(c) == 1, (h_, c)
+    return c[0]
 # The hooks as the rewriter writes them, live only on the native side.
 hooks = {}
 R = open(root + '/tools/rewriter/Rewriter.cs').read()
 R = R[R.index('ChestUseHooks = {'):]
 for m in re.finditer(r'\("/Terraria/([^"]+)", "([^"]+?)\\n\\t\{\\n", "if \(([^"]+?)\\n"\)', R[:R.index('};')]):
     hooks[m[1], m[2]] = 'if (H.Native && ' + m[3]
-assert len(hooks) == 19, len(hooks)
+assert len(hooks) == 20, len(hooks)
 used = set()
 def paste(f, *heads):
     out = []
     for h_ in heads:
         full = [k for k in hooks if k[0] == f and (k[1] == h_ or (h_.endswith('(') and h_ in k[1]))]
-        m = method(f, full[0][1] if full else h_)
+        m = method(f, full[0][1] if full else head(f, h_))
         if full:
             m = m[:2] + [hooks[full[0]]] + m[2:]
             used.add(full[0])
         out += m
     return '\n'.join(out)
 parts = {
+ 'extract': paste('GameContent/ExtractinatorHelper.cs', ' RollExtractinatorDrop(', ' RollOreEarlymode(', ' RollOreHardmode('),
  'dd2': paste('GameContent/Events/DD2Event.cs', ' ClearAllDD2EnergyCrystalsInChests('),
  'utils': paste('Utils.cs', 'public static long CoinsCount(out bool overFlowing, Item[] inv, params int[] ignoreSlots)', 'public static int[] CoinsSplit(long count)', 'public static Rectangle CenteredRectangle(Vector2 center, Vector2 size)'),
  'projectile': paste('Projectile.cs', ' UseGasTrapInChest('),
@@ -58,7 +64,7 @@ parts = {
     'public static Chest CreateWorldChest(int index, int x, int y)', 'public static void Assign(Chest chest)', 'public static void RemoveChest(int chestIndex)', 'public static int UsingChest(int i)', 'public static int FindChest(int X, int Y)',
     'public static bool IsLocked(int x, int y)', 'public static bool IsLocked(Tile t)', 'public static List<int> GetCurrentlyOpenChests()'),
 }
-assert len(used) == 19, set(hooks) - used
+assert len(used) == 20, set(hooks) - used
 for tag, m in parts.items():
     assert h.count('#include_' + tag + '\n') == 1, tag
     h = h.replace('#include_' + tag + '\n', m + '\n')

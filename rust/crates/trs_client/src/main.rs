@@ -468,6 +468,17 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut banner_strings: Option<trs_client::banner_frame::BannerStrings> = None;
     // Plan 72, 10a.7: the chat, NPC and sign dialog and death screen (client-kept values in `chat_frame::ChatFrame`).
     let mut chat = trs_client::chat_frame::ChatFrame::new();
+    // Plan 72, 10b-12c and 10b-13: the carried town NPC, the feed's last tick, and the platform's text input for the chat.
+    let mut town_client = trs_client::town_client::TownClient::default();
+    let mut town_tick = None;
+    let mut map_tick = None;
+    let mut pan_tick = None;
+    // The full map's keys (Player.cs 24964-24990, 25157-25179): W, A, S, D held, and the map key (M) held since it closed the map.
+    let mut pan_keys = [false; 4];
+    let mut map_key_shut = false;
+    let mut chat_text_on = false;
+    // The client action frames (chat text, clothes window) of this frame, for the next tick request.
+    let mut client_actions: Vec<Vec<u8>> = Vec::new();
     layers.mark_wired("Vanilla: Resource Bars");
     layers.mark_wired("Vanilla: Cursor");
     layers.mark_wired("Vanilla: Hotbar");
@@ -477,6 +488,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     layers.mark_wired("Vanilla: Entity Health Bars");
     layers.mark_wired("Vanilla: Town NPC House Banners");
     layers.mark_wired("Vanilla: Inventory");
+    layers.mark_wired("Vanilla: Mouse Item / NPC Head");
     layers.mark_wired("Vanilla: Interface Logic 2");
     layers.mark_wired("Vanilla: Player Chat");
     layers.mark_wired("Vanilla: NPC / Sign Dialog");
@@ -565,6 +577,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             for e in &events {
                 h.event(e);
             }
+            h.set_writing_text(chat.drawing_player_chat || map_key_shut || map_client.as_ref().is_some_and(|m| m.view.fullscreen));
             h.frame(&platform);
         }
         if let Some(h) = &input {
@@ -651,8 +664,31 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 // Arrow keys (USB HID 79-82: right, left, down, up) pan the world view.
                 Event::Key { scancode: sc @ 79..=82, pressed, .. } => held[(sc - 79) as usize] = pressed,
                 // `=` (46) and `-` (45) zoom while held, 0.02 per frame (`Main.UpdateViewZoomKeys`).
-                Event::Key { scancode: 46, pressed, .. } => zoom_keys[0] = pressed,
-                Event::Key { scancode: 45, pressed, .. } => zoom_keys[1] = pressed,
+                Event::Key { scancode: code @ (4 | 7 | 22 | 26), pressed, .. } => pan_keys[match code {
+                    26 => 0,
+                    22 => 1,
+                    4 => 2,
+                    _ => 3,
+                }] = pressed,
+                // The map key closes the full map here (sound 11); its opening press goes to the host, which answers with the town feed's flag.
+                Event::Key { scancode: 16, pressed: true, repeat: false, .. } if !chat.drawing_player_chat && map_client.as_ref().is_some_and(|m| m.view.fullscreen) => {
+                    if let Some(m) = map_client.as_mut() {
+                        m.view.fullscreen = false;
+                    }
+                    map_key_shut = true;
+                    if let Some(a) = &mut audio {
+                        a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(11))]);
+                    }
+                }
+                Event::Key { scancode: 16, pressed: false, .. } => map_key_shut = false,
+                Event::Key { scancode: 46, pressed, .. } => zoom_keys[0] = pressed && !chat.drawing_player_chat,
+                Event::Key { scancode: 45, pressed, .. } => zoom_keys[1] = pressed && !chat.drawing_player_chat,
+                Event::MouseWheel { dy, .. } if map_client.as_ref().is_some_and(|m| m.view.fullscreen) => {
+                    // `mapFullscreenScale *= 1 + notches * 0.3` (Player.cs 25383-25390).
+                    if let Some(m) = map_client.as_mut() {
+                        m.view.fullscreen_scale *= 1.0 + dy.trunc() * 0.3;
+                    }
+                }
                 Event::MouseWheel { dy, .. } => {
                     if let Some(v) = &mut world {
                         v.zoom_by(dy * 0.1);
@@ -719,7 +755,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 if let Some(t) = tick_log.as_mut() {
                     t.note_hotbar(hotbar);
                 }
-                let up = trs_client::input_send::build_input(words, frame_mouse_interface, block_mouse.world_frame(prev_hud_left), hotbar, hb_locked, &mut inv_route);
+                for f in client_actions.drain(..) {
+                    s.queue_action(f);
+                }
+                let up = trs_client::input_send::build_input(words, frame_mouse_interface || map_client.as_ref().is_some_and(|m| m.view.fullscreen), block_mouse.world_frame(prev_hud_left), hotbar, hb_locked, &mut inv_route);
                 // The scripted pointer: an offset from the local player's centre, as the mouse would be over the world.
                 if let (Some(d), Some(g_world), Some(snap)) = (grab_script.as_ref().and_then(|g| g.aim), world.as_ref(), s.snapshot()) {
                     if let Some((_, row)) = trs_client::hud_inputs::local_player(&snap.players, &snap.entities) {
@@ -1316,6 +1355,42 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             frame_mouse_interface = false;
             hovering_npc = false;
         }
+        // Plan 72, 10b-13: the chat box (`DoUpdate_HandleChat`, `DoUpdate_Enter_ToggleChat`); the host runs the text (action frame kind 0x93).
+        if let (true, Some(fonts)) = (linked && !(menu_on && menu.running()), ui_bridge.fonts()) {
+            let gates = trs_ui::chat_input::ChatGates {
+                edit_chest: inv_state.chest.rename.active,
+                ingame_options_window: options.window_open(),
+                in_fancy_ui: bestiary.is_open() || emote.is_open() || achievements.is_open() || creative.is_open(),
+                ..Default::default()
+            };
+            let limit = trs_ui::chat_monitor::chat_line_width_limit(hud_screen.width, hud_screen.ui_scale);
+            for e in chat.type_frame(&events, gates, limit, &fonts, &|| platform.clipboard_text()) {
+                if let trs_ui::chat_input::ChatInputEvent::SendChat(t) = &e {
+                    client_actions.push(trs_client::town_client::chat_action(&String::from_utf16_lossy(t)));
+                }
+                if let (Some(a), Some(q)) = (audio.as_mut(), trs_client::audio_adapt::chat_input_event(&e)) {
+                    a.queue_fx([trs_client::sound_effects::FxSound::Legacy(q)]);
+                }
+            }
+        }
+        if chat.drawing_player_chat != chat_text_on {
+            chat_text_on = chat.drawing_player_chat;
+            if chat_text_on {
+                platform.start_text_input();
+            } else {
+                platform.stop_text_input();
+            }
+        }
+        // Plan 72, 10b-12c: the town feed of a new host tick (an accepted assignment drops the carried NPC).
+        if let Some(f) = sim.as_ref().and_then(|s| s.town()) {
+            if link_tick != town_tick {
+                town_tick = link_tick;
+                let sounds = town_client.tick(f);
+                if let Some(a) = audio.as_mut() {
+                    a.queue_fx(sounds.into_iter().map(|n| trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(n))));
+                }
+            }
+        }
         // Plan 72, 10a.9 decision 3 (2026-12-19): `Main.playerInventory` is the host's flag from the dresser feed (kind 0x8A, bit 5),
         // not a placeholder. The host sets it on the inventory key, on chest and shop opens, and clears it on close (vanilla).
         // Plan 72, 10a.9 follow-up item 1: the host's flag is copied on its edge; the Escape toggle is the client's (`inventory_toggle`).
@@ -1615,12 +1690,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if !hud_screen.mouse_right {
             npc_chat_release = true;
         }
+        let full_map = map_client.as_ref().is_some_and(|m| m.view.fullscreen);
         let ui_frame = layers.draw_interface(
             // A layer that failed between its `begin` and `end` leaves the batch open; the next layer starts clean (every later layer
             // used to fail with `AlreadyOpen` after the first such failure).
             &mut |layer: &trs_ui::layers::Layer| match {
                 ui_batch.abandon_open();
-                layer.name.as_str()
+                // With the full map open vanilla draws the map, the frame counter, the chat, the mouse text and the cursor (Main.cs 63523-63530).
+                let kept = matches!(layer.name.as_str(), "Vanilla: Map / Minimap" | "Vanilla: Player Chat" | "Vanilla: Mouse Text" | "Vanilla: Cursor" | "Vanilla: Diagnose Net" | "Vanilla: Diagnose Video");
+                if full_map && !kept {
+                    ""
+                } else {
+                    layer.name.as_str()
+                }
             } {
                 "Vanilla: Resource Bars" => {
                     if let (true, Some(l), Some(snap), Some(fonts)) = (ui_bridge.ready(), hud_labels.as_ref(), snap_now, ui_bridge.fonts()) {
@@ -1644,6 +1726,33 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 "Vanilla: Map / Minimap" => {
                     if let (true, Some(snap), Some(v)) = (ui_bridge.ready(), snap_now, world.as_ref()) {
                         let mc = map_client.get_or_insert_with(|| trs_client::map_client::MapClient::new(v.world.width, v.world.height));
+                        // WASD pan the full map, once per host tick.
+                        if mc.view.fullscreen && link_tick != pan_tick {
+                            pan_tick = link_tick;
+                            let step = 16.0 / mc.view.fullscreen_scale;
+                            for (k, d) in [[0.0, -step], [0.0, step], [-step, 0.0], [step, 0.0]].into_iter().enumerate() {
+                                if pan_keys[k] {
+                                    mc.view.pan_target = None;
+                                    mc.view.fullscreen_pos[0] += d[0];
+                                    mc.view.fullscreen_pos[1] += d[1];
+                                }
+                            }
+                        }
+                        // Plan 72, 10b-13: the host opened the map (a pylon's right click, the potion): `Player.TryOpeningFullscreenMap`.
+                        if let Some(f) = sim.as_ref().and_then(|s| s.town()).filter(|f| f.open_map && link_tick != map_tick) {
+                            map_tick = link_tick;
+                            mc.view.fullscreen = true;
+                            mc.view.pylon_tile = f.pylon_tile;
+                            mc.view.pan_target = None;
+                            mc.view.reset = f.reset_map;
+                            mc.view.fullscreen_scale = f.map_scale;
+                            if !f.reset_map {
+                                mc.view.fullscreen_pos = f.map_pos;
+                            }
+                            if let Some(a) = audio.as_mut() {
+                                a.queue_fx([trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(10))]);
+                            }
+                        }
                         let npcs = trs_client::map_client::npc_icons(&snap.ui, &|_| String::new());
                         let revenge = trs_client::map_client::revenge_icons(&snap.ui);
                         let (home, after_use) = trs_client::map_client::misc_positions(&snap.ui);
@@ -1684,6 +1793,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 Some(trs_ui::inworld::default_chest_name(trs_ui::inworld::TileRef { tile_type: i32::from(t.tile_type), frame_x: i32::from(t.frame_x) }, lang))
                             };
                             let full = trs_client::map_client::FullFrameIn {
+                                sky_colour: v.sky_color,
                                 screen: [hud_screen.width, hud_screen.height],
                                 screen_position: hud_screen.camera,
                                 mouse: [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32],
@@ -1885,8 +1995,23 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     true
                 }
                 "Vanilla: Town NPC House Banners" => {
-                    if let Err(e) = trs_client::hud::draw_house_banners_layer(&hud_screen, local_grav_dir) {
-                        trs_client::debug_eprintln!("[client] house banners: {e}");
+                    if let (true, Some(v), Some(f)) = (ui_bridge.ready(), world.as_ref(), sim.as_ref().and_then(|s| s.town())) {
+                        let reserved = loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value("Game.ReservedForNPC").ok()).unwrap_or_default();
+                        let tile = |x: i32, y: i32| {
+                            let inside = x >= 0 && y >= 0 && x < v.world.width as i32 && y < v.world.height as i32;
+                            let t = inside.then(|| v.world.tile(x, y));
+                            trs_ui::house_banners::TileProbe {
+                                exists: inside,
+                                solid: t.is_some_and(|t| t.active() && trs_world::tables::main::TILE_SOLID.has(u32::from(t.tile_type))),
+                                is_platform: t.is_some_and(|t| t.tile_type == 19),
+                            }
+                        };
+                        let reads = trs_client::hud::ClientBarReads { light: v.lighting.as_ref() };
+                        let light = |x: i32, y: i32| trs_ui::inworld::HealthBarReads::lighting(&reads, [x, y]);
+                        match trs_client::town_client::draw_banners(&mut ui_batch, ui_bridge.assets(), f, &hud_screen, local_grav_dir, inv_state.equip_page, &reserved, &tile, &light) {
+                            Ok(o) => apply_town_out(o, &mut mouse_hover, &mut frame_mouse_interface, &mut audio, &mut inv_route),
+                            Err(e) => trs_client::debug_eprintln!("[client] house banners: {e:?}"),
+                        }
                     }
                     true
                 }
@@ -1917,7 +2042,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 player_inventory: host_inventory_open,
                                 screen_width: hud_screen.width,
                                 screen_height: hud_screen.height,
-                                mh: 0,
+                                // `Main.mH`: the minimap pushes the equipment column (and the housing page) down (`DrawInterface_16_MapOrMinimap`).
+                                mh: map_client.as_ref().map_or(0, |m| if !m.view.fullscreen && m.map_style == 1 { trs_ui::minimap::MH_MINIMAP } else { 0 }).min(hud_screen.height - 600),
                                 mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32],
                                 mouse_left: hud_screen.mouse_left,
                                 mouse_left_release: hud_screen.mouse_left_release,
@@ -2017,6 +2143,19 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                         }
                                     }
                                     trs_client::inventory_layer::route_outputs(&out, &gate, &sec.rows, &mut inv_route, &trs_client::route_live::RouteFrame::default());
+                                    // Plan 72, 10b-12c: the housing page (`DrawNPCHousesInUI`), with `Lang.inter[8]` for the query's name.
+                                    if let (Some(top), Some(f)) = (out.housing_top, sim.as_ref().and_then(|s| s.town())) {
+                                        let query = craft_inter.as_ref().and_then(|i| i.get(8)).map_or("", |s| s.as_str());
+                                        if ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
+                                            let air = t.carried.item.type_ == 0 || t.carried.item.stack == 0;
+                                            let drawn = town_client.draw_page(&mut ui_batch, ui_bridge.assets(), f, &hud_screen, top, h.frame.inventory_back, query, air);
+                                            let _ = ui_batch.end();
+                                            match drawn {
+                                                Ok(o) => apply_town_out(o, &mut mouse_hover, &mut frame_mouse_interface, &mut audio, &mut inv_route),
+                                                Err(e) => trs_client::debug_eprintln!("[client] housing page: {e:?}"),
+                                            }
+                                        }
+                                    }
                                     // Plan 72, 10a.9b: the bestiary button (`DrawBestiaryIcon`): sound 12, then the open (`bestiary_client`).
                                     if out.open_bestiary && ui_bridge.ready() {
                                         let lookup = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
@@ -2137,6 +2276,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 Ok(None) => {}
                                 Err(e) => trs_client::debug_eprintln!("[client] dresser window: {e:?}"),
                             }
+                            // The window's writes to the player (plan 72, 10b-13), sent before the commit record of the same frame.
+                            client_actions.extend(dresser_client.action.take());
                             if opened {
                                 let _ = ui_batch.end();
                             }
@@ -2527,6 +2668,24 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 if let Some(rec) = rec {
                                     inv_route.queue.push(rec);
                                 }
+                            }
+                        }
+                    }
+                    true
+                }
+                "Vanilla: Mouse Item / NPC Head" => {
+                    // Layer 38 (`DrawInterface_38_MouseCarriedObject`): the NPC picked on the housing page (the carried item is still owed).
+                    if let (true, Some(snap), Some(f)) = (ui_bridge.ready(), snap_now, sim.as_ref().and_then(|s| s.town())) {
+                        let air = trs_client::inventory_layer::phase_table(snap).map_or(true, |t| t.carried.item.type_ == 0 || t.carried.item.stack == 0);
+                        if !host_inventory_open {
+                            inv_state.equip_page = 0;
+                        }
+                        if ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok() {
+                            let drawn = town_client.draw_carried(&mut ui_batch, ui_bridge.assets(), f, &hud_screen, host_inventory_open, air, last_aim.world);
+                            let _ = ui_batch.end();
+                            match drawn {
+                                Ok(o) => apply_town_out(o, &mut mouse_hover, &mut frame_mouse_interface, &mut audio, &mut inv_route),
+                                Err(e) => trs_client::debug_eprintln!("[client] carried NPC: {e:?}"),
                             }
                         }
                     }
@@ -3013,4 +3172,18 @@ enum Action {
     Mode(WindowMode),
     Minimize,
     Restore,
+}
+
+/// Applies what a town draw asks for: the hover text, the mouse interface flag, the sounds and the command records.
+fn apply_town_out(o: trs_client::town_client::TownOut, hover: &mut Option<(String, i32)>, mouse_interface: &mut bool, audio: &mut Option<trs_client::audio::AudioHarness>, route: &mut trs_client::route_live::LiveRoute) {
+    if let Some(t) = o.hover {
+        *hover = Some((t, 0));
+    }
+    *mouse_interface |= o.mouse_interface;
+    if let Some(a) = audio {
+        a.queue_fx(o.sounds.into_iter().map(|n| trs_client::sound_effects::FxSound::Legacy(trs_client::audio_adapt::ui_sound(n))));
+    }
+    for r in o.records {
+        route.queue.push(r);
+    }
 }

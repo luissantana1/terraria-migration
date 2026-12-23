@@ -12,6 +12,7 @@ pub mod audio_scene;
 pub mod config_file;
 pub mod hover_facts;
 pub mod interact_feed;
+pub mod town_client;
 pub mod pace;
 pub mod profile_actions;
 pub mod scene_extras;

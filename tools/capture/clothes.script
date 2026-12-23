@@ -1,0 +1,33 @@
+# 10b-13: the clothes window's colour reaches the host (the shirt turns on the player), a pylon's right click opens the client's map, the map key closes and
+# opens it.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 give 0 0 0
+100 stats 200 200 20 20
+110 place 2184 194 88 0
+110 pylon 2176 194
+130 aim 58 13
+135 mouse right down
+140 mouse right up
+145 grab a_before
+150 move 860 592
+155 mouse left down
+160 mouse left up
+170 grab b_colour
+175 move 780 703
+180 mouse left down
+182 mouse left up
+200 aim -72 -10
+205 mouse right down
+210 mouse right up
+215 aim 0 -200
+225 grab c_pylonmap
+230 key m down
+232 key m up
+240 grab d_shut
+245 key m down
+247 key m up
+255 grab e_keymap
+256 end

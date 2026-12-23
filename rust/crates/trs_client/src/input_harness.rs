@@ -128,6 +128,11 @@ impl InputHarness {
     }
 
     /// Folds one window event into the collector (the events of the frame, before `frame`).
+    /// `PlayerInput.WritingText` for the next tick (an open text box): the keyboard gives no triggers, the mouse does.
+    pub fn set_writing_text(&mut self, on: bool) {
+        self.state.writing_text = on;
+    }
+
     pub fn event(&mut self, e: &Event) {
         self.collector.push(e);
     }

@@ -72,7 +72,7 @@ pub fn vanilla_wiring() -> Vec<(&'static str, Wiring)> {
         ("Vanilla: Death Text", Stub("10a.7 (death screen)")),
         ("Vanilla: Cursor", Ported("cursor")),
         ("Vanilla: Debug Stuff", Stub("10a.11 (debug overlay)")),
-        ("Vanilla: Mouse Item / NPC Head", Stub("10a.6 (mouse item)")),
+        ("Vanilla: Mouse Item / NPC Head", Ported("mouse item: the NPC head only (10b-12c)")),
         ("Vanilla: Mouse Over", Ported("mouse_over")),
         ("Vanilla: Interact Item Icon", Ported("interact_icon")),
         ("Vanilla: Interface Logic 4", Ported("interface_logic")),

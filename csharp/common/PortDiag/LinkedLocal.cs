@@ -134,6 +134,7 @@ internal static class LinkedLocal
 		Active = true;
 		InteractFeed.BeginTick(Main.player[SyntheticPlayer.Slot]);
 		ProfileActions.Drain();
+		ClientActions.Drain(Main.player[SyntheticPlayer.Slot]);
 		ApplyInput();
 		GrabStrike();
 		// Capture kit: TRS_LINKED_NOON=1 pins the host's clock to noon each tick (the vanilla capture probe does the same), so the
@@ -380,11 +381,30 @@ internal static class LinkedLocal
 		int kind = f[at] | (f[at + 1] << 8);
 		if (kind == 3 || kind == 4) { ApplySlotClick(p, kind, BitConverter.ToInt32(f, at + 4), BitConverter.ToInt32(f, at + 8), BitConverter.ToInt32(f, at + 12)); return; }
 		if ((kind >= 5 && kind <= 12) || kind == 2) { ApplySlotEntry(p, kind, BitConverter.ToInt32(f, at + 4), BitConverter.ToInt32(f, at + 8), BitConverter.ToInt32(f, at + 12)); return; }
+		if (kind == 28 || kind == 29) { ApplyHousing(kind, BitConverter.ToInt32(f, at + 4), BitConverter.ToInt32(f, at + 8), BitConverter.ToInt32(f, at + 12)); return; }
 		if (kind < 13 || kind > 27) return;
 		PlayerArgs a = default;
 		a.I(BitConverter.ToInt32(f, at + 4)); a.I(BitConverter.ToInt32(f, at + 8)); a.I(BitConverter.ToInt32(f, at + 12));
 		bool ran = PlayerBridge.RunEntry(p, 894 + kind, ref a);
 		if (_log) Console.WriteLine("[LINKED] command kind " + kind + " entry " + (894 + kind) + " -> " + (ran ? "ran" : "declined"));
+	}
+
+	// Plan 72 10b-12c (user decision 2026-12-23). Kind 28: the right click on a house banner, `WorldGen.kickOut(npc)`; ints npc. Kind 29: a click
+	// with an NPC on the cursor; ints x, y, npc: `Main.TryMovingNPC` (`MoveTownNPC`, then `moveRoom`; the client plays the sound and drops the NPC
+	// when `TownFeed.Accepted` moves), or, for npc -1, `Main.PerformHousingCheck` without the check's particles.
+	private static void ApplyHousing(int kind, int i0, int i1, int i2)
+	{
+		int n = kind == 28 ? i0 : i2;
+		bool query = kind == 29 && n == -1;
+		if (!query && (n < 0 || n >= Main.maxNPCs || !Main.npc[n].active || !Main.npc[n].townNPC)) return;
+		if (kind == 28) WorldGen.kickOut(n);
+		else if (!WorldGen.InWorld(i0, i1, 10)) return;
+		else if (query)
+		{
+			if (WorldGen.MoveTownNPC(i0, i1, -1)) Main.NewText(Lang.inter[39].Value, Terraria.Chat.ChatColors.ServerMessage);
+		}
+		else if (WorldGen.MoveTownNPC(i0, i1, n)) { WorldGen.moveRoom(i0, i1, n); TownFeed.Accepted++; }
+		if (_log) Console.WriteLine("[LINKED] housing command " + kind + " " + i0 + " " + i1 + " " + i2 + " accepted " + TownFeed.Accepted);
 	}
 
 	// The manager and the advisor are created as vanilla's client Initialize does (`Main.cs` 10811-10812; the dedicated host never runs
@@ -413,6 +433,14 @@ internal static class LinkedLocal
 	private static readonly FieldInfo _cmPrepared = typeof(Terraria.UI.Chat.ChatMessageContainer).GetField("_prepared", BindingFlags.NonPublic | BindingFlags.Instance);
 	private static readonly FieldInfo _cmParsed = typeof(Terraria.UI.Chat.ChatMessageContainer).GetField("_parsedText", BindingFlags.NonPublic | BindingFlags.Instance);
 	private static readonly FieldInfo _cmLastWidth = typeof(Terraria.GameContent.UI.Chat.RemadeChatMonitor).GetField("_lastChatWidthLimit", BindingFlags.NonPublic | BindingFlags.Instance);
+	internal static string ChatLines(int max)
+	{
+		var l = (System.Collections.IList)_cmMessages.GetValue(Main.chatMonitor);
+		var s = new System.Text.StringBuilder(l.Count + " lines");
+		for (int i = 0; i < l.Count && i < max; i++) { var c = (Terraria.UI.Chat.ChatMessageContainer)l[i]; s.Append(" | " + c.OriginalText.Replace("\n", "\\n") + " " + _cmColor.GetValue(c)); }
+		return s.ToString();
+	}
+
 	internal static bool AddChatLine(Terraria.GameContent.UI.Chat.RemadeChatMonitor monitor, string text, Color color, int widthLimit)
 	{
 		if (!Active || _cmMessages == null) return false;

@@ -88,7 +88,7 @@ pub const STEPS: [(&str, StepState); 24] = [
     ("page icons (DrawPageIcons, 42041)", StepState::Drawn),
     ("EquipPage 2: misc equips and dyes (42059-42177)", StepState::Drawn),
     ("EquipPage 2: buff block (42198-42252)", StepState::Owed("missing: the buff text handlers (BuffTextHandlers read owned projectile counts the snapshot does not carry, hud.rs 155) and the meleeBuff table (not ported); the BarPlayer and BarsUi inputs exist (hud_inputs)")),
-    ("EquipPage 1: housing (DrawNPCHousesInUI, 42259)", StepState::Owed("missing: the house banner state (10b-12)")),
+    ("EquipPage 1: housing (DrawNPCHousesInUI, 42259)", StepState::Drawn),
     ("EquipPage 0: armour, accessories, dyes (42257-42411)", StepState::Drawn),
     ("reforge button (reforge_panel, 42529-42547; closed while InReforgeMenu is the caller value)", StepState::Drawn),
     ("coins label and slots 50-53 (42638-42655)", StepState::Drawn),
@@ -442,6 +442,8 @@ pub struct InventoryOut {
     pub pip_hover: Option<(usize, Option<usize>)>,
     /// The equipment slot under the mouse on the equipment page: `(context, slot, the item in it)` (`ItemSlot.MouseHover`, plan 72 round 4).
     pub equip_hover: Option<(i32, usize, ItemRecord)>,
+    /// `inventoryTop` of the housing page (`num20`) when `EquipPage` is 1.
+    pub housing_top: Option<i32>,
     /// The bestiary button was clicked this frame (`MenuOpen::Bestiary`): the window opens the bestiary (`bestiary_client`).
     pub open_bestiary: bool,
     /// The emote button was clicked this frame (`MenuOpen::Emotes`): the window opens the emote menu (`emote_client`, 10a.9c).
@@ -654,6 +656,11 @@ pub fn draw_inventory(
         0 => {
             equip_page0(batch, assets, fonts, &ef, &et, lay, text)?;
             out.drawn.push(STEPS[14].0);
+        }
+        // Drawn by the caller right after this layer (`town_client::TownClient::draw_page` at `housing_top`).
+        1 => {
+            out.housing_top = Some(174 + g.mh + shift);
+            out.drawn.push(STEPS[13].0);
         }
         _ => {}
     }
@@ -1454,7 +1461,7 @@ mod tests {
     #[test]
     fn drawn_steps_are_the_ones_the_code_draws() {
         let drawn: Vec<&str> = STEPS.iter().filter(|s| s.1 == StepState::Drawn).map(|s| s.0).collect();
-        assert_eq!(drawn.len(), 17);
+        assert_eq!(drawn.len(), 18);
         assert!(STEPS.iter().any(|s| matches!(s.1, StepState::Owed(_))));
     }
 

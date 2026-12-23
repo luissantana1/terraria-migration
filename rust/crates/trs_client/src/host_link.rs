@@ -514,6 +514,8 @@ pub struct SnapshotFrame {
     pub hits: Option<crate::hit_feed::HostHitFeed>,
     /// Plan 72, round 9: the interact feed (kind 0x94, `interact_feed.rs`) of the tick, if sent.
     pub interact: Option<crate::interact_feed::HostInteractFeed>,
+    /// Plan 72, 10b-12c: the town feed (kind 0x95, `town_client.rs`) of the tick, if sent.
+    pub town: Option<crate::town_client::HostTownFeed>,
 }
 
 /// Plan 72, 10a.6 side block 2: the banner state at the tick (`BannerSystem`'s claimable counts, the `newBanner` highlight and
@@ -749,6 +751,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
     let mut hover: Option<crate::hover_facts::HostHoverFacts> = None;
     let mut hits: Option<crate::hit_feed::HostHitFeed> = None;
     let mut interact: Option<crate::interact_feed::HostInteractFeed> = None;
+    let mut town: Option<crate::town_client::HostTownFeed> = None;
     loop {
         let payload = read_frame(r)?;
         let kind = match payload.first() {
@@ -864,6 +867,15 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     Err(e) => return Ok(Err(e)),
                 }
             }
+            crate::town_client::TOWN_KIND => {
+                if town.is_some() {
+                    return Ok(Err("two town feeds before one snapshot".into()));
+                }
+                match crate::town_client::decode_town_feed(&payload) {
+                    Ok(h) => town = Some(h),
+                    Err(e) => return Ok(Err(e)),
+                }
+            }
             crate::interact_feed::INTERACT_KIND => {
                 if interact.is_some() {
                     return Ok(Err("two interact feeds before one snapshot".into()));
@@ -918,6 +930,7 @@ pub fn read_tick_down<R: Read>(r: &mut R) -> io::Result<Result<SnapshotFrame, St
                     f.hover = hover;
                     f.hits = hits;
                     f.interact = interact;
+                    f.town = town;
                     f.menu_lists = menu_lists;
                     f.npc_choices = npc_choices;
                     f.popups = popups;
@@ -1661,7 +1674,7 @@ pub fn decode_down(payload: &[u8]) -> Result<SnapshotFrame, String> {
     // carry it in the world part, where the light list's once-per-tick check reads it (`lights.rs`).
     snapshot.world.tick = tick as u32;
     let rows = snapshot.entities.len();
-    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None, hover: None, hits: None, interact: None })
+    Ok(SnapshotFrame { tick, version, rows, snapshot, side: None, banners: None, nearby: None, ui_feed: None, boss: None, npc_choices: None, popups: None, hair: None, dresser: None, visual: None, progress: None, menu_lists: None, creative: None, extras: None, hover: None, hits: None, interact: None, town: None })
 }
 
 /// Refuses a host command that names the sandbox originals or the real saves.
@@ -1687,6 +1700,8 @@ pub struct HostLink {
     aim: Option<Aim>,
     /// Plan 72, 10a.12: the profile actions queued for the next up-frame (`profile_actions.rs`).
     profile: Vec<crate::profile_actions::ProfileAction>,
+    /// Plan 72, 10b-13: the client action frames (kind 0x93, `town_client.rs`) for the next up-frame.
+    actions: Vec<Vec<u8>>,
     /// Plan 72, 10a.11 follow-up 7d: chunk-aligned tile requests go out as delta requests.
     tile_delta: bool,
 }
@@ -1695,6 +1710,11 @@ impl HostLink {
     /// Queues a profile action for the next up-frame (the host runs it at the start of its next tick).
     pub fn queue_profile(&mut self, a: crate::profile_actions::ProfileAction) {
         self.profile.push(a);
+    }
+
+    /// Queues a client action frame for the next up-frame.
+    pub fn queue_action(&mut self, f: Vec<u8>) {
+        self.actions.push(f);
     }
 
     /// Sets the pointer sent with every following tick (the aim frame, [`AIM_KIND`]).
@@ -1728,7 +1748,7 @@ impl HostLink {
             .spawn()
             .map_err(|e| format!("starting {program}: {e}"))?;
         match connect(port, &mut child) {
-            Ok(stream) => Ok(Self { child, stream, port, frames: 0, tiles: TileStats::default(), nearby: None, aim: None, profile: Vec::new(), tile_delta: false }),
+            Ok(stream) => Ok(Self { child, stream, port, frames: 0, tiles: TileStats::default(), nearby: None, aim: None, profile: Vec::new(), actions: Vec::new(), tile_delta: false }),
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -1826,6 +1846,12 @@ impl HostLink {
             let f = encode_frame(&crate::profile_actions::encode_profile(&a)?).map_err(|e| e.to_string())?;
             if let Err(e) = self.stream.write_all(&f) {
                 return Err(self.host_error("writing a profile frame", &e));
+            }
+        }
+        for a in std::mem::take(&mut self.actions) {
+            let f = encode_frame(&a).map_err(|e| e.to_string())?;
+            if let Err(e) = self.stream.write_all(&f) {
+                return Err(self.host_error("writing a client action frame", &e));
             }
         }
         if let Some(a) = self.aim {
