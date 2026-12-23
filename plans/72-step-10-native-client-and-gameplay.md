@@ -6620,10 +6620,31 @@ lava, drowning, buff flags, DOTs, soul drain, blood moon) are native since ABI 3
 - **Builds and tests:** server, host, client 0 errors; 2,193 `terraria_rs` tests. Still open: one gore more than managed in the hit feed (gate list).
 - `capture-port.sh` takes `TRS_CAPTURE_SLOT`, `TRS_CAPTURE_PORT` and `TRS_SERVER_EXE`, so captures can run side by side.
 
-### Where 10b stands (2026-12-23)
+## 10b-10c and 10b-10d status (main session, 2026-12-23): DONE; 10b-10 CLOSED
 
-Left: 10b-10 c, d (a and b are done; c1 and c2 shrank to one, see "10b-10b status"); 10b-11; 10b-12 a1, a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 9
-stops and the gate, if none of the later rows splits further. How a `HitEffect` part was done (history; the harness and translator ideas carry over):
+- **Native:** `UpdateNPC_BuffApplyVFX` (c), `UpdateNPC_TeleportVisuals`, `UpdateNPC_CritterSounds`, `UpdateNPC_CastLights`, `IdleSounds`,
+  `UpdateAltTexture` with `MakeTransitionEffectsForTextureChanges`, and the `NPCLoot` wrapper (d): `terraria_rs/src/npc_vfx/`, `NpcVfxBridge.cs`,
+  rewriter mode `npc-vfx-native` (first statement of each method, both trees), log line `[NPC-VFX]`. It reuses the HitEffect frame (`HitEnv`,
+  `NpcHitBridge.Op2`); the added calls have codes from 100.
+- **`TryPortalJumping` and `CheckDialogue`** are a condition around a managed helper. The condition is now in `npc/update/u1_body.rs`, which also
+  skips the `TeleportVisuals` and `CritterSounds` CALLs when the method would return at its first test.
+- **Still managed calls:** `GetShimmered`, `PortalHelper.TryGoingThroughPortals`, `ConditionalDialogue`, the lights and particles, and
+  `NPCLoot`'s helpers (kill credit, death events, drops, money, hearts).
+- **Compared:** `tools/npc-vfx-diff.sh` (pristine text on the game's Mono with the real FNA): 160,000 cases, 0 mismatches.
+  `NPC_VFX_MUTATE=1`: 883 literals; those unnoticed at the end are thresholds moved by an eighth, a clamped alpha of 256, `type >= 0`, a divisor of
+  30 against 31 and the neighbour type 604. `tools/npc-hit-diff.sh` rerun: 20,000 cases, 0 mismatches.
+- **Checks:** 2,194 unit tests; server and host 0 errors.
+- **Smoke** (`scratch-repro/visual/n10b10cd.sh` with `OFF=1`; events `npcvfx TYPE SET TICKS` and `npcvfxoff`): native sim with these methods native
+  against native sim with them managed: 176 lines (state, drops, `Main.rand` draws), 0 differences, no failures. A linked host has `netMode` 2, so
+  `CritterSounds` and the gold critter branch of `CastLights` (vanilla's `Lighting.GetColor` has no engine on a server) have harness coverage only.
+- **Open, for the gate, not from this port:** in the same smoke the native sim and the fully managed sim (`NATIVE_SIM=0`) part in `Main.rand` in 43
+  of the 176 lines. The first ones start in `1 set 2` (a slime shimmered into type 676, after about 100 ticks) and `32 set 0`. The same 43 lines
+  differ with this port switched off, so an older native part draws differently. Cause unknown.
+
+## Where 10b stands (2026-12-23)
+
+Left: 10b-11; 10b-12 a1, a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 7 stops and the gate, if none of the
+later rows splits further. How a `HitEffect` part was done (history; the harness and translator ideas carry over):
 
 1. List its branches: `tools/gen-npc-hit.py --list | grep "^a3"`; read them in pristine NPC.cs.
 2. Port them in `npc_hit/aN.rs`, in vanilla's order (order of `Main.rand` draws, of the arguments, and of the `else if` chain), call `aN::run`
