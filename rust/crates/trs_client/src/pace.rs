@@ -1,4 +1,5 @@
 //! Plan 72, round 9 (choppy movement): who paces the linked client's ticks.
+//! Since step 11b play runs on the sim thread's clock (`sim_clock.rs`); this serves the lock-step runs with vsync (`TRS_TICK_CLOCK=0`).
 //!
 //! One host tick per presented frame. With vsync on a 60 Hz display the vsync alone is the pacer: a software limiter at the same 60 Hz
 //! beats against the display's clock (the measured frame time swung 11-23 ms, 25% of frames within 1 ms of the period; without the

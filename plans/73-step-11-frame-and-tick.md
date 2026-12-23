@@ -88,3 +88,32 @@ error instead of a hang. Scenes town, clothes, chests, items, tileuse, effects a
 same `[CAP]` lines, tick counts, dust, gore and combat text counts, and tiles applied. The pictures differ by up to 6% in chests and effects and by
 0.14% in death; in the two worst pairs looked at (chests `c_end`, effects `n59_a`) only the clouds differ, which drift between runs of one build.
 `NATIVE_SIM=0` was not run again: no host or sim code changed except the triple buffer's exchange. Not played by hand.
+
+## 11b status: the 60 Hz tick clock (2026-12-23)
+
+**What changed.** The sim thread has two modes (`SimLink::start_clock`, `stop_clock` in `frame.rs`; the clock and the input latch are `sim_clock.rs`).
+
+| Mode | When | How |
+|---|---|---|
+| Clock | Play (the default) | 60 ticks a second whatever the frame rate; a frame gets every tick since the last one, with all their events |
+| Lock-step | Captures and scripts, `TRS_LINK_FPS` set, the start, the save at exit | One tick per request, as in 11a: a script gives the same run every time |
+
+`TRS_TICK_CLOCK=1` or `0` forces a mode.
+
+- **Catch-up:** at most 8 ticks back to back when the sim is behind; the rest are dropped and counted (the exit line `host link: ... ticks run, N dropped`). A
+  slow frame does not make the sim fall behind: its ticks run during the frame.
+- **Following the display:** a free clock beats against a 59.94 Hz display (a frame with no tick or two now and then: the choppiness of round 9). So a waiting
+  frame can pull its tick forward by at most 8 ms, with the average rate unchanged, and after 60 one-to-one frames the clock moves by at most 0.1 ms a frame to
+  stay with the display (about 59.7 to 60.3 Hz, at most 0.6% off 60). The pace probe (`pace.rs`) serves only a lock-step run with vsync now.
+- **Input:** `InputLatch`. A press between two ticks stays until a tick has it, with the pointer and the window flags of its own frame (or a click on a window could
+  count as one in the world). Held keys repeat on catch-up ticks; commands and one-time requests go out once, in order, four commands a tick.
+
+**Known limits, for 11c.** The draw loop still waits when no new tick is there, so a slow tick still lowers the frame rate. The per-frame steps listed under 11a
+now run once per frame that can hold several ticks, so below 60 FPS they are slow against the game. A click that starts and ends inside one drawn frame is lost,
+because the input is read once per frame. A wheel step is counted from the slot of the newest snapshot, so two frames before one tick can lose a step.
+
+**Checks.** 5,914 Rust tests (display rates from 24 to 240 Hz, jitter, a 20-tick stall, 100 ms frames, a failing host). Lock-step scenes town,
+effects, clothes, tileuse and chests: the same `[CAP]` lines and counters as 11a, pictures equal but for the drifting clouds (three of the differing pairs
+looked at). On the clock, offscreen: town alone 59.95 ticks a second, 0 dropped, with 47 ticks run during one 807 ms loading frame; tileuse and clothes
+(two captures at once) end in the same state as in lock-step, with 38 and 101 ticks dropped (where in the run was not looked at). Probe lines differ there: the script
+counts frames, the host's events count ticks. Not tried on a real display with vsync, nor by hand.

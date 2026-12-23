@@ -20,7 +20,7 @@ managed-client play test: the C# windowed client is retired (10a.14). Mark each 
       Close the window to stop; the host exits with the client. The script sets `TRS_INPUT=1`.
 - [ ] A5. Optional switches (put them in front of the command; the script passes the environment through):
       `TRS_AUDIO=1` (needs a build with `--features audio`), `TRS_DEBUG_SHEETS=1` (loading contact sheet and counter), `TRS_WINDOW=WxH`,
-      `TRS_WINDOW_MODE=config` (apply the saved fullscreen), `TRS_LINK_FPS=0` (uncapped host ticks; default 60), `TRS_EXIT_AFTER_SECS=N`.
+      `TRS_WINDOW_MODE=config` (apply the saved fullscreen), `TRS_LINK_FPS=0` (lock-step, uncapped host ticks; unset: the 60 Hz tick clock), `TRS_EXIT_AFTER_SECS=N`.
       The script sets `TRS_INPUT=1` itself (without it the character cannot move); `TRS_WINDOW` is read as `WxH`.
 
 ## B. What to look at (compare with your own vanilla install side by side)

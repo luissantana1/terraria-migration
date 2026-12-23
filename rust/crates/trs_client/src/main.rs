@@ -204,8 +204,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10a.1: the host link (TRS_HOST_PORT / TRS_HOST_CMD); none when neither is set, and the frame is as before.
     // Plan 72, round 9: with vsync on a real window and no explicit `TRS_LINK_FPS`, the tick rate starts unpaced (vsync paces) and the pace
     // probe (`pace.rs`) turns the 60 Hz software limiter on only for a display faster than 60 Hz.
+    // Step 11b: play runs on the sim thread's 60 Hz clock instead (`sim_clock.rs`); this pacing serves the lock-step runs.
     let link_fps_set = std::env::var_os(frame::ENV_LINK_FPS).is_some();
-    let mut pace_probe = (!grab_mode && !link_fps_set && options.vsync).then(trs_client::pace::PaceProbe::default);
+    let tick_clock = frame::clock_from_env(grab_mode);
+    let mut pace_probe = (!grab_mode && !tick_clock && !link_fps_set && options.vsync).then(trs_client::pace::PaceProbe::default);
     let mut sim = frame::host_link_from_env()?.map(|l| SimLink::paced(l, if pace_probe.is_some() { 0 } else { frame::link_fps_from_env() }));
     // Plan 72, 10a.4 side block: a linked client defaults the plan 69 layer switches on (switches.rs); the file path keeps them off.
     trs_client::switches::set_linked(sim.is_some());
@@ -761,6 +763,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                 }
                 s.set_input(up, last_aim);
+            }
+            // The clock starts with the first frame, so the loading before it is not caught up.
+            if tick_clock && !s.on_clock() {
+                s.start_clock()?;
             }
             let csv_t0 = Instant::now();
             let tick_result = s.tick_with(rect);
@@ -2991,6 +2997,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     }
     // Plan 72, 10a.12: the character is saved on exit (the host runs the action at its next tick, so two ticks go out).
     if let Some(s) = &mut sim {
+        // In lock-step again, so that the two ticks are the ones after the request.
+        if let Err(e) = s.stop_clock() {
+            eprintln!("[client] stopping the tick clock: {e}");
+        }
         s.queue_profile(trs_client::profile_actions::ProfileAction::SaveCharacter);
         for _ in 0..2 {
             if s.tick_with(None).is_err() {

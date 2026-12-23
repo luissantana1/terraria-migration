@@ -8,12 +8,16 @@
 //!
 //! Step 11a (plan 73): the link runs on its own thread, the sim thread. A tick request goes to it over a channel; the tick's state
 //! comes back through an atomic triple buffer and its one-time data through an ordered queue (`sim_events.rs`). The draw loop
-//! still asks for one tick per frame and waits for it: the tick clock is 11b, drawing without the wait is 11c.
+//! still waits for a tick each frame; drawing without the wait is 11c.
+//!
+//! Step 11b: the sim thread has two modes. In lock-step (captures, `TRS_LINK_FPS`, the start and the exit) each request is one tick, so a
+//! script gives the same run every time. On the clock (play) ticks run 60 times a second whatever the frame rate, and a frame
+//! gets every tick since the last one (`sim_clock.rs`). `TRS_TICK_CLOCK=1` or `0` forces a mode.
 //!
 //! The up-frame sent each tick is the no-op [`PlayerLocalInput::default`]: the host does not apply the channel yet
 //! (10a.11 wires it, with the user's OK on the input bits and command kinds).
 
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -23,6 +27,7 @@ use terraria_rs::sim::snapshot::{Snapshot, TripleBuffer, TripleReader, TripleWri
 use trs_platform::FrameLimiter;
 
 use crate::host_link::{HostBanners, HostLink, HostSide, HostUiFeed, SnapshotFrame, TileBlock, TileRect, ENV_HOST_CMD, ENV_HOST_PORT};
+use crate::sim_clock::{InputLatch, TickClock};
 use crate::sim_events::{Changed, EventReader, TickEvents};
 
 /// The port used when only `TRS_HOST_CMD` is set (the same default as the `host_loop` example).
@@ -36,6 +41,18 @@ pub const DEFAULT_LINK_FPS: u32 = 60;
 /// The linked client's tick rate from `TRS_LINK_FPS` (default 60; 0 = uncapped; an unparsable value gives the default).
 pub fn link_fps_from_env() -> u32 {
     std::env::var(ENV_LINK_FPS).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(DEFAULT_LINK_FPS)
+}
+
+/// Forces the tick clock on (`1`) or off (`0`).
+pub const ENV_TICK_CLOCK: &str = "TRS_TICK_CLOCK";
+
+/// Whether play runs on the tick clock: [`ENV_TICK_CLOCK`] when set, else unless the run is scripted or has its own rate.
+pub fn clock_from_env(scripted: bool) -> bool {
+    match std::env::var(ENV_TICK_CLOCK).ok().as_deref().map(str::trim) {
+        Some("1") => true,
+        Some("0") => false,
+        _ => !scripted && std::env::var_os(ENV_LINK_FPS).is_none(),
+    }
 }
 
 /// What the sim tick request of a frame returned.
@@ -84,70 +101,153 @@ impl TickSource for HostLink {
     }
 }
 
-/// What goes to the sim thread for one tick.
+/// What a frame sends to the sim thread.
 #[derive(Default)]
-struct TickRequest {
-    input: PlayerLocalInput,
-    /// The pointer, when it was set since the last request.
-    aim: Option<crate::host_link::Aim>,
+struct FrameRequest {
+    /// The input and its pointer, when they were set since the last request.
+    input: Option<(PlayerLocalInput, crate::host_link::Aim)>,
     tiles: Option<TileRect>,
     tile_delta: Option<bool>,
     profile: Vec<crate::profile_actions::ProfileAction>,
     actions: Vec<Vec<u8>>,
 }
 
-/// The state of a published tick, with the sim thread's tick count.
+enum ToSim {
+    /// `seen`: the newest tick the frame has; `at`: when it came.
+    Frame { request: FrameRequest, seen: u64, at: Instant },
+    /// Ticks run on the clock from now on.
+    StartClock,
+    /// Back to lock-step; answered once no more ticks run on their own.
+    StopClock(Sender<()>),
+}
+
+const GONE: &str = "the sim thread has stopped";
+
+/// The state of a published tick, with the sim thread's tick count and the ticks its clock dropped so far.
 struct Published {
     seq: u64,
+    dropped: u64,
     frame: SnapshotFrame,
 }
 
-/// The sim thread: runs one tick per request until the client hangs up, then gives the source back.
-/// The events go out before the snapshot, and both before the answer.
-fn sim_thread<S: TickSource>(mut source: S, requests: Receiver<TickRequest>, answers: Sender<Result<TickInfo, String>>, events: Sender<TickEvents>, mut states: TripleWriter<Option<Published>>) -> S {
-    let mut seq = 0;
-    while let Ok(r) = requests.recv() {
-        if let Some(on) = r.tile_delta {
-            source.set_tile_delta(on);
-        }
-        if let Some(aim) = r.aim {
-            source.set_aim(aim);
-        }
-        for a in r.profile {
-            source.queue_profile(a);
-        }
-        for f in r.actions {
-            source.queue_action(f);
-        }
-        let answer = source.step(&r.input, r.tiles).map(|(mut frame, block)| {
-            seq += 1;
-            let info = TickInfo { tick: frame.tick, rows: frame.rows };
-            // A closed channel means the client is going away: the next `recv` ends the loop.
-            let _ = events.send(TickEvents::take_from(seq, &mut frame, block));
-            *states.back_mut() = Some(Published { seq, frame });
-            states.publish();
-            info
-        });
-        if answers.send(answer).is_err() {
-            break;
-        }
-    }
-    source
+/// The sim thread: owns the tick source, and gives it back when the client hangs up.
+struct SimThread<S> {
+    source: S,
+    answers: Sender<Result<TickInfo, String>>,
+    events: Sender<TickEvents>,
+    states: TripleWriter<Option<Published>>,
+    seq: u64,
+    dropped: u64,
+    input: InputLatch,
+    tiles: Option<TileRect>,
 }
 
-/// The draw loop's side of the linked sim: one tick request per frame, the latest state for the entity layers and the events of
+impl<S: TickSource> SimThread<S> {
+    fn run(mut self, requests: Receiver<ToSim>) -> S {
+        let mut clock: Option<TickClock> = None;
+        // On the clock: a frame has seen every tick and waits for the next.
+        let mut waiting = false;
+        loop {
+            let now = Instant::now();
+            let message = match &clock {
+                None => requests.recv().map_err(|_| RecvTimeoutError::Disconnected),
+                // An overdue tick still reads the messages that are there first (a zero timeout), so it runs with the newest input.
+                Some(c) => requests.recv_timeout(c.next(waiting).saturating_duration_since(now)),
+            };
+            match message {
+                Ok(ToSim::Frame { request, seen, at }) => {
+                    self.accept(request);
+                    match &mut clock {
+                        Some(c) => {
+                            waiting = seen == self.seq;
+                            c.frame(at, self.seq - seen);
+                        }
+                        None => {
+                            self.tick();
+                            // Nothing is held in lock-step: every tick has its own request.
+                            self.input = InputLatch::default();
+                            self.tiles = None;
+                        }
+                    }
+                }
+                Ok(ToSim::StartClock) => {
+                    clock = Some(TickClock::new(Instant::now()));
+                    waiting = false;
+                }
+                Ok(ToSim::StopClock(done)) => {
+                    clock = None;
+                    self.input = InputLatch::default();
+                    self.tiles = None;
+                    let _ = done.send(());
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    let Some(c) = &mut clock else { continue };
+                    c.begin(Instant::now());
+                    self.dropped = c.dropped;
+                    waiting = false;
+                    if !self.tick() {
+                        // The source failed: the client has the error, no more ticks on their own.
+                        clock = None;
+                    }
+                }
+                Err(RecvTimeoutError::Disconnected) => return self.source,
+            }
+        }
+    }
+
+    fn accept(&mut self, r: FrameRequest) {
+        if let Some(on) = r.tile_delta {
+            self.source.set_tile_delta(on);
+        }
+        if let Some((input, aim)) = r.input {
+            self.input.push(input, Some(aim));
+        }
+        self.tiles = r.tiles;
+        for a in r.profile {
+            self.source.queue_profile(a);
+        }
+        for f in r.actions {
+            self.source.queue_action(f);
+        }
+    }
+
+    /// One tick. The events go out before the snapshot, and both before the answer. Returns whether the source worked.
+    fn tick(&mut self) -> bool {
+        let (input, aim) = self.input.take();
+        if let Some(aim) = aim {
+            self.source.set_aim(aim);
+        }
+        let answer = self.source.step(&input, self.tiles).map(|(mut frame, block)| {
+            self.seq += 1;
+            let info = TickInfo { tick: frame.tick, rows: frame.rows };
+            // A closed channel means the client is going away: the next receive ends the loop.
+            let _ = self.events.send(TickEvents::take_from(self.seq, &mut frame, block));
+            *self.states.back_mut() = Some(Published { seq: self.seq, dropped: self.dropped, frame });
+            self.states.publish();
+            info
+        });
+        let ok = answer.is_ok();
+        let _ = self.answers.send(answer);
+        ok
+    }
+}
+
+/// The draw loop's side of the linked sim: one request per frame, the latest state for the entity layers and the events of
 /// the ticks since the last frame. The tick source lives on the sim thread.
 pub struct SimLink<S: TickSource + Send + 'static> {
     /// `None` once the link is closing: the sim thread ends when it is dropped.
-    requests_tx: Option<Sender<TickRequest>>,
+    requests_tx: Option<Sender<ToSim>>,
     answers: Receiver<Result<TickInfo, String>>,
     thread: Option<JoinHandle<S>>,
     states: TripleReader<Option<Published>>,
     event_queue: EventReader,
-    /// The events taken with the latest tick request, oldest tick first.
+    /// The events taken with the latest request, oldest tick first.
     events: Vec<TickEvents>,
-    /// The request being put together for the next tick.
-    next: TickRequest,
+    /// The request being put together for the next frame.
+    next: FrameRequest,
+    /// The newest tick taken (the sim thread's count).
+    seen: u64,
+    on_clock: bool,
     /// The client's pace: one tick request per period (the host does not sleep for its own pacing when linked).
     limiter: FrameLimiter,
     /// Plan 72, 10a.6 item 4: the last nearby chests block the host sent (kept until the next one: the host sends only changes).
@@ -172,7 +272,9 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
         let (writer, states) = TripleBuffer::new().split();
         let thread = std::thread::Builder::new()
             .name("sim".into())
-            .spawn(move || sim_thread(source, requests_rx, answers_tx, events_tx, writer))
+            .spawn(move || {
+                SimThread { source, answers: answers_tx, events: events_tx, states: writer, seq: 0, dropped: 0, input: InputLatch::default(), tiles: None }.run(requests_rx)
+            })
             .expect("starting the sim thread");
         Self {
             requests_tx: Some(requests_tx),
@@ -181,7 +283,9 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
             states,
             event_queue: EventReader::new(events_rx),
             events: Vec::new(),
-            next: TickRequest::default(),
+            next: FrameRequest::default(),
+            seen: 0,
+            on_clock: false,
             limiter: FrameLimiter::new(fps),
             nearby: None,
             requests: 0,
@@ -202,8 +306,7 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
     /// Plan 72, 10a.11: the input of the next tick request (controls, requests, light bits and the command records) and its pointer.
     /// The records of `input` are sent once: [`SimLink::tick_with`] clears them after the request.
     pub fn set_input(&mut self, input: PlayerLocalInput, aim: crate::host_link::Aim) {
-        self.next.input = input;
-        self.next.aim = Some(aim);
+        self.next.input = Some((input, aim));
     }
 
     /// Plan 72, 10a.12: see [`TickSource::queue_profile`].
@@ -234,26 +337,64 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
 
     /// The tick request with an optional tile request (10a.4): the host answers `tiles` before its tick, and the block comes
     /// with the tick's events ([`TickEvents::tiles`]).
+    ///
+    /// On the clock ([`SimLink::start_clock`]) this waits only when no tick ran since the last call, and [`SimLink::events`] can
+    /// hold several ticks.
     pub fn tick_with(&mut self, tiles: Option<TileRect>) -> Result<TickInfo, String> {
-        self.limiter.wait();
+        if !self.on_clock {
+            self.limiter.wait();
+        }
         let t = Instant::now();
         // The command records and the queued actions are one-shot (vanilla's click happens once): the next request starts empty.
-        let request = TickRequest { tiles, ..std::mem::take(&mut self.next) };
-        const GONE: &str = "the sim thread has stopped";
-        self.requests_tx.as_ref().ok_or(GONE)?.send(request).map_err(|_| GONE)?;
-        let info = self.answers.recv().map_err(|_| GONE)??;
-        self.take_published();
+        let request = FrameRequest { tiles, ..std::mem::take(&mut self.next) };
+        self.send(ToSim::Frame { request, seen: self.seen, at: t })?;
+        // Older answers first: an error in them ends the client even when a newer tick is there.
+        while let Ok(answer) = self.answers.try_recv() {
+            answer?;
+        }
+        while !self.take_published() {
+            self.answers.recv().map_err(|_| GONE)??;
+        }
         let dt = t.elapsed();
         self.step_sum += dt;
         self.step_max = self.step_max.max(dt);
         self.requests += 1;
-        Ok(info)
+        self.latest().map(|f| TickInfo { tick: f.tick, rows: f.rows }).ok_or_else(|| GONE.into())
     }
 
-    /// Takes the newest published state, and the events of every tick up to it.
-    fn take_published(&mut self) {
-        self.states.update();
-        let Some(p) = self.states.get_mut() else { return };
+    fn send(&self, m: ToSim) -> Result<(), String> {
+        self.requests_tx.as_ref().ok_or(GONE)?.send(m).map_err(|_| GONE.into())
+    }
+
+    /// From now on ticks run 60 times a second on the sim thread's clock.
+    pub fn start_clock(&mut self) -> Result<(), String> {
+        self.on_clock = true;
+        self.send(ToSim::StartClock)
+    }
+
+    /// Back to one tick per request; no tick runs on its own once this returns. An error of a tick that ran meanwhile is returned.
+    pub fn stop_clock(&mut self) -> Result<(), String> {
+        if !std::mem::replace(&mut self.on_clock, false) {
+            return Ok(());
+        }
+        let (tx, rx) = channel();
+        self.send(ToSim::StopClock(tx))?;
+        rx.recv().map_err(|_| GONE)?;
+        self.take_published();
+        self.answers.try_iter().try_for_each(|a| a.map(|_| ()))
+    }
+
+    pub fn on_clock(&self) -> bool {
+        self.on_clock
+    }
+
+    /// Takes the newest published state, and the events of every tick up to it. False when there is no new tick.
+    fn take_published(&mut self) -> bool {
+        if !self.states.update() {
+            return false;
+        }
+        let Some(p) = self.states.get_mut() else { return false };
+        self.seen = p.seq;
         self.event_queue.take_until(p.seq, &mut self.events);
         let mut changed = Changed::default();
         for e in &mut self.events {
@@ -263,6 +404,7 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
         if let Some(c) = p.frame.nearby.take() {
             self.nearby = Some(c);
         }
+        true
     }
 
     /// Changes the tick request rate (0 = unpaced): the vsync probe's decision (`pace.rs`).
@@ -358,12 +500,18 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
     /// The end-of-run line: the request count and the client's wait per request (mean and worst).
     pub fn report(&self) -> String {
         let n = self.requests.max(1) as f64;
-        format!(
+        let mut line = format!(
             "host link: {} ticks requested, the request (send, wait for the host's tick, read) mean {:.2} ms, worst {:.2} ms",
             self.requests,
             self.step_sum.as_secs_f64() * 1000.0 / n,
             self.step_max.as_secs_f64() * 1000.0
-        )
+        );
+        if let Some(p) = self.states.get() {
+            if p.seq != self.requests {
+                line.push_str(&format!("; {} ticks run, {} dropped by the clock", p.seq, p.dropped));
+            }
+        }
+        line
     }
 
     /// The source, for the caller that owns the host (its process is stopped by the link's drop). Ends the sim thread.
@@ -520,14 +668,68 @@ mod tests {
     fn skipped_ticks_keep_their_events() {
         let mut link = SimLink::new(FakeHost::default());
         for _ in 0..3 {
-            link.requests_tx.as_ref().unwrap().send(TickRequest { tiles: Some(TileRect { x: 0, y: 0, w: 1, h: 1 }), ..Default::default() }).unwrap();
+            let request = FrameRequest { tiles: Some(TileRect { x: 0, y: 0, w: 1, h: 1 }), ..Default::default() };
+            link.send(ToSim::Frame { request, seen: 0, at: Instant::now() }).unwrap();
         }
         for _ in 0..3 {
             link.answers.recv().unwrap().unwrap();
         }
-        link.take_published();
+        assert!(link.take_published());
         assert_eq!(link.latest_tick(), Some(3));
         assert_eq!(link.events().iter().map(|e| (e.tick, e.tiles.is_some())).collect::<Vec<_>>(), [(1, true), (2, true), (3, true)]);
+    }
+
+    /// Step 11b: 100 ms frames on the clock: about 6 ticks each, all their events handed over once, held keys repeated, a command sent once.
+    #[test]
+    fn slow_frames_on_the_clock_get_every_tick() {
+        let mut link = SimLink::new(FakeHost::default());
+        link.tick().unwrap();
+        link.start_clock().unwrap();
+        let t = Instant::now();
+        let mut ticks = Vec::new();
+        for f in 0..5 {
+            let up = PlayerLocalInput { controls: 4, command_count: u8::from(f == 1), ..Default::default() };
+            link.set_input(up, crate::host_link::Aim::default());
+            link.tick_with(None).unwrap();
+            ticks.extend(link.events().iter().map(|e| e.tick));
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        link.stop_clock().unwrap();
+        let due = t.elapsed().as_secs_f64() * 60.0;
+        ticks.extend(link.events().iter().map(|e| e.tick));
+        // Every tick once and in order, except that the last batch is seen twice when no tick came before the stop.
+        ticks.dedup();
+        let last = link.latest_tick().unwrap();
+        assert_eq!(ticks, (2..=last).collect::<Vec<_>>());
+        assert!((last as f64 - 1.0 - due).abs() < 4.0, "{last} ticks, {due} due");
+        // Lock-step again: one request, one tick, and nothing held.
+        assert_eq!(link.tick().unwrap().tick, last + 1);
+        let host = link.into_source();
+        assert_eq!(host.inputs.len() as u64, last + 1);
+        assert_eq!(host.inputs.iter().filter(|i| i.command_count == 1).count(), 1);
+        assert!(host.inputs[2..last as usize].iter().all(|i| { i.controls } == 4));
+        assert_eq!({ host.inputs[last as usize].controls }, 0);
+    }
+
+    #[test]
+    fn fast_frames_on_the_clock_wait_for_a_tick() {
+        let mut link = SimLink::new(FakeHost::default());
+        link.start_clock().unwrap();
+        let t = Instant::now();
+        for _ in 0..30 {
+            link.tick().unwrap();
+            assert!(!link.events().is_empty());
+        }
+        let e = t.elapsed().as_secs_f64();
+        assert!((0.4..0.65).contains(&e), "30 ticks in {e} s");
+    }
+
+    #[test]
+    fn a_failure_on_the_clock_reaches_the_client() {
+        let mut link = SimLink::new(FakeHost { fail_at: Some(3), ..FakeHost::default() });
+        link.start_clock().unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(link.tick().unwrap_err().contains("host exited"));
     }
 
     #[test]
