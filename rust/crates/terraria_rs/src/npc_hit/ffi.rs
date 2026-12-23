@@ -52,15 +52,18 @@ pub const RESULT: usize = 14;
 /// The host's operation, as the C ABI passes it.
 pub type HostOp = extern "C" fn(op: i32, a: i32, b: i32, args: *mut i32) -> i32;
 
-struct HostEnv {
+pub(crate) struct HostEnv {
     op: HostOp,
     npc: HitNpc,
     args: [i32; 16],
 }
 
-struct Stop;
+pub(crate) struct Stop;
 
 impl HostEnv {
+    pub(crate) fn new(op: HostOp, npc: HitNpc) -> Self {
+        HostEnv { op, npc, args: [0; 16] }
+    }
     fn call_op(&mut self, code: i32, a: i32, b: i32) -> i32 {
         let r = (self.op)(code, a, b, self.args.as_mut_ptr());
         if r == THREW {
@@ -180,7 +183,7 @@ pub extern "C" fn trs_npc_hit_effect(ctx: *const HitNpc, hit_direction: i32, dmg
     let (Some(op), false) = (host, ctx.is_null()) else { return 1 };
     // SAFETY: the host passes its own snapshot for the duration of the call.
     let npc = unsafe { *ctx };
-    let mut env = HostEnv { op, npc, args: [0; 16] };
+    let mut env = HostEnv::new(op, npc);
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| hit_effect(&mut env, hit_direction, dmg, flags & 1 != 0))) {
         Ok(true) => 0,
         Ok(false) => 4,

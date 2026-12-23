@@ -30,7 +30,7 @@ internal struct NpcHitCtx
 internal static unsafe class NpcHitBridge
 {
 	[UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-	private delegate int HostOp(int op, int a, int b, int* args);
+	internal delegate int HostOp(int op, int a, int b, int* args);
 
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_npc_hit_layout();
 	[DllImport("terraria_rs", CallingConvention = CallingConvention.Cdecl)] private static extern int trs_npc_hit_effect(NpcHitCtx* ctx, int hitDirection, double dmg, int flags, IntPtr host);
@@ -39,8 +39,8 @@ internal static unsafe class NpcHitBridge
 	private static int _ready = -1; // -1 not checked, 0 off, 1 on
 	private static HostOp _op; // kept alive for the native side
 	private static IntPtr _opPtr;
-	private static NPC _npc;
-	private static Exception _pending;
+	internal static NPC _npc;
+	internal static Exception _pending;
 	/// Native bodies run, and calls left to the managed body (type not covered).
 	internal static long Calls, Declined;
 
@@ -74,7 +74,7 @@ internal static unsafe class NpcHitBridge
 	private static int B(float f) => *(int*)&f;
 	private static Color C(int packed) => new Color { PackedValue = (uint)packed };
 
-	private static void Pack(NPC n, NpcHitCtx* c)
+	internal static void Pack(NPC n, NpcHitCtx* c)
 	{
 		c->Who = n.whoAmI; c->Type = n.type; c->Life = n.life; c->LifeMax = n.lifeMax;
 		c->PosX = n.position.X; c->PosY = n.position.Y; c->VelX = n.velocity.X; c->VelY = n.velocity.Y;
@@ -274,7 +274,7 @@ internal static unsafe class NpcHitBridge
 		}
 	}
 
-	private static int Op2(int op, int a, int b, int* args)
+	internal static int Op2(int op, int a, int b, int* args)
 	{
 		{
 			switch (op)

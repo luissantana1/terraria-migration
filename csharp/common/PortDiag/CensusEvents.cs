@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "spawndiff" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit";
+		|| kind == "spawndiff" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -127,6 +127,37 @@ internal static class CensusEvents
 				for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && !before[i]) Main.item[i].TurnToAir();
 				for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && !nbefore[i]) Main.npc[i].active = false;
 				Console.WriteLine("[CAP] npchit " + ty + " x" + cnt + " dmg " + dmg + " lives" + lives + " native " + (NpcHitBridge.Calls - c0) + " declined " + (NpcHitBridge.Declined - d0) + " rand " + Main.rand.Next(1 << 30));
+				break; }
+			case "npcvfxoff": NpcVfxBridge.Off(); break; // capture-only: the NPC effects of 10b-10c/d go back to the managed bodies
+			case "npcvfx": { // capture-only (10b-10c/d): one NPC of TYPE beside the player with the buffs of SET (0, 1; 2 is shimmer), TICKS times UpdateNPC with
+				// UpdateNPC_CastLights and the teleport styles between, then killed through checkDead (NPCLoot); prints its state, the native calls and a draw
+				int ty = int.Parse(a[1]), set = int.Parse(a[2]), ticks = int.Parse(a[3]);
+				var before = new bool[Main.maxItems]; for (int i = 0; i < Main.maxItems; i++) before[i] = Main.item[i].active;
+				var nbefore = new bool[Main.maxNPCs]; for (int i = 0; i < Main.maxNPCs; i++) nbefore[i] = Main.npc[i].active;
+				long v0 = NpcVfxBridge.Calls;
+				int n = NPC.NewNPC(new EntitySource_DebugCommand(), (int)p.Center.X + 64, (int)p.Center.Y, ty);
+				var sb4 = new System.Text.StringBuilder("[CAP] npcvfx " + ty + " set " + set);
+				if (n >= 0 && n < Main.maxNPCs) {
+					NPC nn = Main.npc[n]; nn.life = nn.lifeMax = 1000000;
+					var cast = typeof(NPC).GetMethod("UpdateNPC_CastLights", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+					int[] ids = set == 0 ? new[] { 20, 70, 24, 323, 44, 39, 153, 189, 119, 120, 103 } : set == 1 ? new[] { 324, 203, 204, 165, 186, 137, 320, 30, 24, 169 } : new[] { 353 };
+					foreach (int id in ids) { nn.buffImmune[id] = false; nn.AddBuff(id, 100000); }
+					HitFeed.Begin();
+					try {
+						for (int k = 0; k < ticks && nn.active; k++) {
+							if (k % 20 == 0) { nn.teleportTime = 1f; nn.teleportStyle = new[] { 0, 4, 12, 13 }[k / 20 % 4]; nn.lastPortalColorIndex = k; nn.ForcePartyHatOn = false; }
+							if (!NPCID.Sets.IsGoldCritter[nn.type]) cast.Invoke(nn, null); // vanilla's Lighting.GetColor has no engine on a server
+							if (k % 10 == 0) sb4.Append(" r" + Main.rand.Next(1000));
+							nn.UpdateNPC(n);
+						}
+						sb4.Append(" type " + nn.type + " active " + nn.active + " life " + nn.life + " pos " + nn.position.X.ToString("R") + "," + nn.position.Y.ToString("R") + " shimmer " + nn.shimmerTransparency.ToString("R") + " tp " + nn.teleportTime.ToString("R") + " alt " + nn.altTexture);
+						if (nn.active) { nn.playerInteraction[p.whoAmI] = true; nn.life = 0; nn.checkDead(); }
+					} finally { HitFeed.End(); }
+				}
+				sb4.Append(" items");
+				for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && !before[i]) { sb4.Append(" " + Main.item[i].type + "x" + Main.item[i].stack); Main.item[i].TurnToAir(); }
+				for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && !nbefore[i]) Main.npc[i].active = false;
+				Console.WriteLine(sb4 + " native " + (NpcVfxBridge.Calls - v0) + " rand " + Main.rand.Next(1 << 30));
 				break; }
 			case "projstatus": Console.WriteLine("[CAP] projstatus native player " + ProjStatusBridge.CallsPlayer + " pvp " + ProjStatusBridge.CallsPvP + " selfhurt " + ProjStatusBridge.CallsSelfHurt + " life " + p.statLife + " buffs " + string.Join(",", System.Linq.Enumerable.Where(p.buffType, b => b > 0))); break; // capture-only: the 10b-9e native call counters
 			case "tilesum": { // capture-only: active tiles, walls and an FNV hash of (type, active, wall, frames, slope) over a box

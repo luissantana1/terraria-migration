@@ -38,6 +38,7 @@ pub mod hit_tile;
 pub mod liquid_place;
 pub mod npc_new;
 pub mod npc_hit;
+pub mod npc_vfx;
 pub mod player_misc;
 pub mod player_visuals;
 pub mod proj_burst;

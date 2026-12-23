@@ -295,8 +295,19 @@ fn update_npc(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcCon
                 }
                 at = L_CAST_LIGHTS;
             }
-            L_CAST_LIGHTS => return yield_call(state, L_TELEPORT, NPC_CALL_TELEPORT_VISUALS, 0),
-            L_TELEPORT => return yield_call(state, L_CRITTER, NPC_CALL_CRITTER_SOUNDS, 0),
+            // 10b-10d: these four CALLs are skipped when the method would return at its first test.
+            L_CAST_LIGHTS => {
+                if state.record.teleport_time > 0.0 {
+                    return yield_call(state, L_TELEPORT, NPC_CALL_TELEPORT_VISUALS, 0);
+                }
+                at = L_TELEPORT;
+            }
+            L_TELEPORT => {
+                if input.net_mode != 2 {
+                    return yield_call(state, L_CRITTER, NPC_CALL_CRITTER_SOUNDS, 0);
+                }
+                at = L_CRITTER;
+            }
             L_CRITTER => {
                 let r = &mut state.record;
                 if r.look_for_home_timeout > 0 {
@@ -378,7 +389,11 @@ fn update_npc(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcCon
                 if r.gfx_off_y < -16.0 {
                     r.gfx_off_y = -16.0;
                 }
-                return yield_call(state, L_PORTAL, NPC_CALL_TRY_PORTAL_JUMPING, 0);
+                // TryPortalJumping()'s condition.
+                if state.record.town_npc != 0 && input.net_mode != 1 {
+                    return yield_call(state, L_PORTAL, NPC_CALL_TRY_PORTAL_JUMPING, 0);
+                }
+                at = L_PORTAL;
             }
             L_DEAD_NET => {
                 let r = &mut state.record;
@@ -530,7 +545,12 @@ fn update_npc(state: &mut NpcAiState, host: Option<&NpcHostResult>, ctx: &NpcCon
                 }
                 at = L_DIALOGUE;
             }
-            L_DIALOGUE => return yield_call(state, L_FIND_FRAME, NPC_CALL_CHECK_DIALOGUE, 0),
+            L_DIALOGUE => {
+                if input.net_mode != 2 {
+                    return yield_call(state, L_FIND_FRAME, NPC_CALL_CHECK_DIALOGUE, 0);
+                }
+                at = L_FIND_FRAME;
+            }
             L_FIND_FRAME => {
                 // NPC_FRAME_SIM=1: the types of frame_sim (the gameplay part of FindFrame) run natively; every other type,
                 // and 656 (its cross-NPC localAI write is not ported), keeps the managed FindFrame call.
@@ -620,7 +640,6 @@ mod tests {
             vec![
                 NPC_CALL_UPDATE_ALT_TEXTURE,
                 NPC_CALL_CAST_LIGHTS,
-                NPC_CALL_TELEPORT_VISUALS,
                 NPC_CALL_CRITTER_SOUNDS,
                 NPC_CALL_SYNC_UNIQUE_TOWN_DATA,
                 NPC_CALL_BUFF_FLAGS_RESET,
@@ -630,7 +649,6 @@ mod tests {
                 NPC_CALL_BUFF_APPLY_DOTS,
                 NPC_CALL_BUFF_APPLY_VFX,
                 NPC_CALL_BLOOD_MOON,
-                NPC_CALL_TRY_PORTAL_JUMPING,
                 NPC_CALL_IDLE_SOUNDS,
                 NPC_CALL_AI,
                 NPC_CALL_CATCHABLE_IMMUNITY,
@@ -649,6 +667,24 @@ mod tests {
         assert_eq!({ gravity.floats }[0], 0.3);
         assert_eq!({ state.record.velocity_y }, 0.3);
         assert_eq!({ state.record.who_am_i }, 7);
+    }
+
+    #[test]
+    fn teleport_portal_critter_and_dialogue_calls_run_only_past_their_first_test() {
+        let host = |c: &NpcCommand| if { c.kind } == NPC_CMD_CALL && { c.ints }[0] == NPC_CALL_IS_TILE_LOADED { (1, 0.0, 1) } else { (0, 0.0, 0) };
+        let mut r = npc();
+        r.teleport_time = 0.5;
+        r.town_npc = 1;
+        let (seen, _) = drive(r, input(), host);
+        assert!(calls(&seen).contains(&NPC_CALL_TELEPORT_VISUALS) && calls(&seen).contains(&NPC_CALL_TRY_PORTAL_JUMPING));
+        let mut inp = input();
+        inp.net_mode = 1;
+        let (seen, _) = drive(r, inp, host);
+        assert!(!calls(&seen).contains(&NPC_CALL_TRY_PORTAL_JUMPING) && calls(&seen).contains(&NPC_CALL_CHECK_DIALOGUE));
+        inp.net_mode = 2;
+        let (seen, _) = drive(r, inp, host);
+        assert!(!calls(&seen).contains(&NPC_CALL_CRITTER_SOUNDS) && !calls(&seen).contains(&NPC_CALL_CHECK_DIALOGUE));
+        assert!(calls(&seen).contains(&NPC_CALL_TRY_PORTAL_JUMPING));
     }
 
     #[test]
