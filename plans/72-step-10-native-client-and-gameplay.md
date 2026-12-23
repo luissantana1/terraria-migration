@@ -263,9 +263,9 @@ step 13), `NPC.AI` 21,728 (ported). `Projectile.Kill` 7,242 is held as 10b-9k: R
 | 10b-9h1-h2 | the remaining service callees (each under 50 lines) | ~1,900 | bound | 5,300 |
 | 10b-9k | `Projectile.Kill` parts still in C# (only if the census finds them) | 0-7,242 | bound | 0-20,000 |
 | 10b-10a1-a8 | `NPC.HitEffect` 82657-91104 (hit and death dust/gore per NPC type), eight parts of ~1,050 | 8,448 | bound (census confirms it still runs in C#); a1, a2 DONE | 23,700 (a1 and a2 came to about 2,000 together, so well under) |
-| 10b-10b1-b4 | `NPC.SpawnAnNPC` 1284-5251, four parts of ~1,000; with `SetSpawnFlagsForChosenTile`, `PostCheckChosenSpawnTile` | 4,227 | measured | 11,800 |
-| 10b-10c1 | `BuffApplyVFX` 92444-92847, `DoDeathEvents` 80164-80481 | 731 | measured | 2,000 |
-| 10b-10c2 | water collision, buff set flags, DOTs, lava, soul drain, blood moon, buff reset/clear | ~700 | measured | 2,000 |
+| 10b-10b1-b4 | `NPC.SpawnAnNPC` 1284-5251, four parts of ~1,000; with `SetSpawnFlagsForChosenTile`, `PostCheckChosenSpawnTile`. **DONE: native since ABI 31**, compared 2026-12-23 | 4,227 | measured | 11,800 |
+| 10b-10c (was c1) | `BuffApplyVFX` 92444-92847 (`DoDeathEvents` is native since ABI 30) | 404 | measured | 2,000 |
+| ~~10b-10c2~~ | **native since ABI 30**: water collision, buff set flags, DOTs, lava, soul drain, blood moon, buff reset/clear | ~700 | measured | 2,000 |
 | 10b-10d | idle and critter sounds, trails, lights, gravity, `NPCLoot` (the drop DB is native since ABI 40; only the managed `NPCLoot` wrapper is left), teleport visuals, the small CALLs | ~700 | measured | 2,000 |
 | 10b-11 | item services (`UpdateItem_VisualEffects` 1217-1677, money and special pick-up, `SpawnWOF`, `RegisterKill`) 705; quick craft (kind 11 bit 27, answer (c)): the two entries `ItemSlot.GetQuickCraftGamepadInstructions` 4590-4611 (22, `CraftItem(..., quickCraft: true)` at 4607) and `UILinksInitializer.TryQuickCrafting` 2205-2233 (29, at 2228), plus the craft chain they share: `CraftingRequests.CraftItem` 97-120, `CreateResult` 122-131, `CraftLocally` 133-140, `CraftViaRequest` 142-173, `IsLocallyAccessible` 175-182, `CanCraftLocally` 184-197, `CountMatches` 199-207 and 209-221, `Consume` 223-238, `ConsumeItemsFrom` 240-243 and 245-292, `CanCraftFromChest` 294-306, `Main.CraftItem_GrantItem` 43509-43530, `HandleWeirdCrafts` 43532-43542, `CraftingEffects.OnCraft` 16-25 and `OnCraftItemGranted` 27-31 (quick craft 51 + chain 247 = 298; `HandleResponse` 323-336 is the remote approval, step 13, not counted); reforge click: `ReforgeItemInReforgeSlot` 42796-42827 (32) and the click branch in `DrawInventory` (`if (num63)`, 42539-42552, 14; the 907-line method's draw is 10a.6) = 46 | 1,049 (705 + 298 + 46) | measured (static spans; the counter gap is not needed) | 2,900 |
 | 10b-12a1-a2 | `Player.TileInteractionsUse` (chest writes), two parts of ~600 | 1,196 | measured | 3,300 |
@@ -6596,9 +6596,33 @@ translated by a tool instead of by hand, and checked as one: the harness now run
 - **Found, not from this step** (a run with a3-a8 managed shows both): the native spawn entry 164 (`SpawnBoss`, on the death of 216) fails with
   status -1 and falls back to C#; the native sim sends one gore more than managed (1,818 against 1,817). Both go to the 10b gate list.
 
+## 10b-10b status (main session, 2026-12-23): DONE; the code was already native, now it is compared
+
+**Correction to the plan.** Section 5b counted `NPC.SpawnAnNPC`, `SetSpawnFlagsForChosenTile` and `PostCheckChosenSpawnTile` (4,227 lines) as C# to
+port. They have been native since ABI 31 (2026-11-28, plan 56 N31-001 to 009: `npc/update/u9..u14`, `spawn_kit.rs`, entries 144-176), with only
+play tests behind them. The hooks in the generated tree were then checked for the later 10b-10 rows: `DoDeathEvents` (c1) and all of c2 (water,
+lava, drowning, buff flags, DOTs, soul drain, blood moon) are native since ABI 30; trails and gravity (d) too. Really left in C#:
+`UpdateNPC_BuffApplyVFX` 404 lines (c); `IdleSounds` 134, `UpdateNPC_CritterSounds` 104, `UpdateNPC_CastLights` 84, `NPCLoot` 72,
+`UpdateNPC_TeleportVisuals` 48, `UpdateAltTexture` 25, `CheckDialogue` 14, `TryPortalJumping` 7 (d, about 490). `TileInteractionsUse` (12a) and
+`Place3x2` (12b) have no hook: their rows stand. **Before any later sub-step: look for the `PortDiag` hook in `server/` first.**
+
+- **Comparison:** `tools/spawn-diff.sh [rounds] [seed]` (`csharp/common/PortDiag/SpawnDiff.cs`, capture event `spawndiff`): in the capture host, on the
+  real world copy, each case draws a random state and runs it twice from one `Main.rand`, natively and with `NpcBridge._updateOff`; new NPCs,
+  `Spawner` fields, results and the stream position must be equal. Covers `SpawnAnNPC`, the flag, check and tile search methods, `SpawnBoss`,
+  `SpawnOnPlayer`, `SpawnWOF`, `SpawnSkeletron` and the whole `SpawnNPC` tick. Three hosts in parallel (`SPAWN_DIFF_JOBS`).
+- **Result:** 224,000 cases, 0 differences, 0 fallbacks, up to 468 net ids per job (50,000 uniform, 174,000 with focused scenes).
+- **Sensitivity:** `SPAWN_DIFF_MUTATE=1` changes each of vanilla's 5,285 literals in a scratch server build: about 5,050 noticed over two passes, 234
+  left (never reached, reached a handful of times, or without effect). The larger blocks among them were compared by reading (cattail dragonflies,
+  sandstorm, slime rain, sea critters, fairies, mushroom surface) and agree. Not covered: the dual-dungeon spawn-rate lines, Journey's spawn slider,
+  `SpawnOnPlayer`'s Duke Fishron bobber and Plantera bulb searches, and rare single spawns.
+- **Fixed:** the native `SpawnBoss` and `SpawnSkeletron` refused target 255 (an NPC that never had a target; `Main.player` has 256 entries), so the death of
+  216 fell back to C#. The smoke (`n10b10a38-hit.script`) now has 0 failures; NPC lives, random stream and `ticks.csv` equal to managed.
+- **Builds and tests:** server, host, client 0 errors; 2,193 `terraria_rs` tests. Still open: one gore more than managed in the hit feed (gate list).
+- `capture-port.sh` takes `TRS_CAPTURE_SLOT`, `TRS_CAPTURE_PORT` and `TRS_SERVER_EXE`, so captures can run side by side.
+
 ### Where 10b stands (2026-12-23)
 
-Left: 10b-10 b1-b4, c1, c2, d (a1-a8 are done); 10b-11; 10b-12 a1, a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 14
+Left: 10b-10 c, d (a and b are done; c1 and c2 shrank to one, see "10b-10b status"); 10b-11; 10b-12 a1, a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 9
 stops and the gate, if none of the later rows splits further. How a `HitEffect` part was done (history; the harness and translator ideas carry over):
 
 1. List its branches: `tools/gen-npc-hit.py --list | grep "^a3"`; read them in pristine NPC.cs.
