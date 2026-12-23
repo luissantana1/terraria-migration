@@ -5318,6 +5318,87 @@ internal static unsafe partial class ProjectileBridge
 			else if(command.Ints[0]==54)
 			{
 				Terraria.Audio.SoundEngine.PlayTrackedSound(SoundID.DD2_BetsyFireballImpact,projectile.Center);
+				// Projectile.cs 74119: the flame dust along the old positions.
+			Rectangle hitbox3 = projectile.Hitbox;
+			for (int num283 = 0; num283 < projectile.oldPos.Length / 2; num283 += 2)
+			{
+				hitbox3.X = (int)projectile.oldPos[num283].X;
+				hitbox3.Y = (int)projectile.oldPos[num283].Y;
+				for (int num284 = 0; num284 < 3; num284++)
+				{
+					int num285 = Utils.SelectRandom<int>(Main.rand, 6, 55, 158);
+					int num286 = Dust.NewDust(hitbox3.TopLeft(), projectile.width, projectile.height, num285, projectile.direction, -2.5f);
+					Main.dust[num286].alpha = 200;
+					Dust dust2 = Main.dust[num286];
+					dust2.velocity *= 2.4f;
+					dust2 = Main.dust[num286];
+					dust2.scale += Main.rand.NextFloat();
+					dust2 = Main.dust[num286];
+					dust2.scale -= 0.5f;
+					if (Main.dust[num286].type == 55)
+					{
+						Main.dust[num286].color = Color.Lerp(Color.Red, Color.Gold, Main.rand.NextFloat());
+					}
+					Main.dust[num286].noLight = true;
+				}
+			}
+			for (int num287 = 10; num287 < projectile.oldPos.Length; num287 += 2)
+			{
+				hitbox3.X = (int)projectile.oldPos[num287].X;
+				hitbox3.Y = (int)projectile.oldPos[num287].Y;
+				for (int num288 = 0; num288 < 2; num288++)
+				{
+					int num289 = Utils.SelectRandom<int>(Main.rand, 55);
+					int num290 = Dust.NewDust(hitbox3.TopLeft(), projectile.width, projectile.height, num289, projectile.direction, -2.5f);
+					Main.dust[num290].alpha = 120;
+					Dust dust2 = Main.dust[num290];
+					dust2.velocity *= 2.4f;
+					dust2 = Main.dust[num290];
+					dust2.scale += Main.rand.NextFloat() * 0.7f;
+					dust2 = Main.dust[num290];
+					dust2.scale -= 0.5f;
+					if (Main.dust[num290].type == 55)
+					{
+						Main.dust[num290].color = Color.Lerp(Color.Purple, Color.Black, Main.rand.NextFloat());
+					}
+					Main.dust[num290].noLight = true;
+				}
+			}
+			for (int num291 = 5; num291 < projectile.oldPos.Length; num291++)
+			{
+				hitbox3.X = (int)projectile.oldPos[num291].X;
+				hitbox3.Y = (int)projectile.oldPos[num291].Y;
+				for (int num292 = 0; num292 < 1; num292++)
+				{
+					int num293 = Utils.SelectRandom<int>(Main.rand, 55);
+					int num294 = Dust.NewDust(hitbox3.TopLeft(), projectile.width, projectile.height, num293, projectile.direction, -2.5f);
+					Main.dust[num294].alpha = 80;
+					Dust dust2 = Main.dust[num294];
+					dust2.velocity *= 0.3f;
+					dust2 = Main.dust[num294];
+					dust2.velocity += projectile.velocity * 0.5f;
+					dust2 = Main.dust[num294];
+					dust2.scale += Main.rand.NextFloat() * 0.7f;
+					dust2 = Main.dust[num294];
+					dust2.scale -= 0.5f;
+					if (Main.dust[num294].type == 55)
+					{
+						Main.dust[num294].color = Color.Lerp(Color.Purple, Color.Black, Main.rand.NextFloat());
+					}
+					Main.dust[num294].noLight = true;
+				}
+			}
+			for (int num295 = 0; num295 < 30; num295++)
+			{
+				int num296 = 228;
+				Dust dust45 = Main.dust[Dust.NewDust(projectile.position, projectile.width, projectile.height, num296)];
+				dust45.noGravity = true;
+				dust45.scale = 1.25f + Main.rand.NextFloat();
+				dust45.fadeIn = 1.5f;
+				Dust dust2 = dust45;
+				dust2.velocity *= 6f;
+				dust45.noLight = true;
+			}
 			}
 			else if(command.Ints[0]==55)
 			{

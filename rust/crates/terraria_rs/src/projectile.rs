@@ -12791,6 +12791,18 @@ pub extern "C" fn trs_projectile_ai147_explosion_probe(
     0
 }
 
+/// The floats of a deferred kill effect with the projectile's box at the moment vanilla runs the effect: 11 and 12 the position, 13 and 14
+/// the size, 15 = 1 (present). `Kill` goes on to resize many projectiles for their blast, and the effects play after the tick
+/// (`ProjectileBridge.PlayKillEffect`). The deferred kinds use the floats 0-10 only.
+fn with_kill_box(mut floats: [f32; 16], r: &ProjectileRecord) -> [f32; 16] {
+    floats[11] = r.position_x;
+    floats[12] = r.position_y;
+    floats[13] = r.width as f32;
+    floats[14] = r.height as f32;
+    floats[15] = 1.0;
+    floats
+}
+
 /// Platform step 1d (plans/63): the kill pump's presentation-only commands (`presentation_ids::KILL_KINDS`, and kind 3's
 /// `KILL_VISUAL_RECIPES`) become effects while the interface defers them; the pump goes on with the blank answer the
 /// host gives them.
@@ -12800,6 +12812,7 @@ fn kill_step(state: &mut KillPumpState, context: KillContext, host_result: Optio
         let (kind, ints, floats) = (c.kind, c.ints, c.floats);
         let presentation = presentation_ids::KILL_KINDS.contains(&kind)
             || (kind == KILL_COMMAND_VISUAL_RECIPE && presentation_ids::KILL_VISUAL_RECIPES.binary_search(&ints[0]).is_ok());
+        let floats = if presentation { with_kill_box(floats, &state.record) } else { floats };
         if !crate::sim::defer_if(presentation, crate::sim::effect::FX_PROJECTILE_KILL, state.record.who_am_i, kind, ints, &floats) {
             return Ok(c);
         }

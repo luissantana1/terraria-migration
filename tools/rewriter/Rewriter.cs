@@ -5378,6 +5378,20 @@ internal static class Program
 				output[prPath] = t; edits++; files++;
 			}
 		}
+		// NPC.FindFrame (2026-12-23): muted inside the tick's window, the client's FindFrame port makes its dust and gore.
+		{
+			string npcPath = Find("/Terraria/NPC.cs");
+			string t = output.ContainsKey(npcPath) ? output[npcPath] : texts[npcPath];
+			if (!t.Contains("HitFeed.OpenFrame()"))
+			{
+				const string sig = "public void FindFrame()\n\t{\n";
+				int a = t.IndexOf(sig, StringComparison.Ordinal);
+				if (a < 0 || t.IndexOf(sig, a + 1, StringComparison.Ordinal) >= 0) { Console.Error.WriteLine("hit-feed: NPC.FindFrame not found exactly once; nothing written"); return 4; }
+				int body = a + sig.Length;
+				t = t.Substring(0, body) + "\t\tif (global::Terraria.PortDiag.HitFeed.OpenFrame())\n\t\t{\n\t\t\ttry\n\t\t\t{\n\t\t\t\tFindFrame();\n\t\t\t}\n\t\t\tfinally\n\t\t\t{\n\t\t\t\tglobal::Terraria.PortDiag.HitFeed.CloseFrame();\n\t\t\t}\n\t\t\treturn;\n\t\t}\n" + t.Substring(body);
+				output[npcPath] = t; edits++; files++;
+			}
+		}
 		if (apply) foreach (var kv in output) File.WriteAllText(kv.Key, kv.Value);
 		Console.WriteLine("hit-feed " + (apply ? "applied" : "would apply") + ": " + edits + " edit(s) in " + files + " file(s)" + (edits == 0 ? " (already present)" : ""));
 		return 0;

@@ -1,0 +1,84 @@
+0 arena
+30 key a down
+31 key a up
+90 tele 34878 3078
+92 stats 400 400 200 200
+100 give 0 168 99
+102 aim 200 -60
+104 mouse left down
+120 grab w168_0_a
+130 mouse left up
+145 grab w168_0_b
+200 clear
+210 give 0 166 20
+212 aim 200 -60
+214 mouse left down
+230 grab w166_0_a
+240 mouse left up
+255 grab w166_0_b
+310 clear
+320 give 0 112 1
+322 aim 200 -60
+324 mouse left down
+340 grab w112_0_a
+350 mouse left up
+365 grab w112_0_b
+420 clear
+430 give 0 113 1
+432 aim 200 -60
+434 mouse left down
+450 grab w113_0_a
+460 mouse left up
+475 grab w113_0_b
+530 clear
+540 give 0 39 1
+540 give 9 41 99
+542 aim 200 -60
+544 mouse left down
+560 grab w39_41_a
+570 mouse left up
+585 grab w39_41_b
+640 clear
+650 give 0 39 1
+650 give 9 51 99
+652 aim 200 -60
+654 mouse left down
+670 grab w39_51_a
+680 mouse left up
+695 grab w39_51_b
+750 clear
+760 give 0 759 1
+760 give 9 771 99
+762 aim 200 -60
+764 mouse left down
+780 grab w759_771_a
+790 mouse left up
+805 grab w759_771_b
+860 clear
+870 give 0 65 1
+872 aim 200 -60
+874 mouse left down
+890 grab w65_0_a
+900 mouse left up
+915 grab w65_0_b
+970 clear
+980 give 0 0 0
+982 npc 1 150 -20 24
+982 npc 676 -150 -20 0
+982 npc 32 300 -20 0
+1010 grab n1_a
+1060 grab n1_b
+1098 clear
+1102 npc 75 150 -80 0
+1102 npc 6 -200 -80 0
+1102 npc 23 200 -150 0
+1130 grab n75_a
+1180 grab n75_b
+1218 clear
+1222 npc 59 150 -20 0
+1222 npc 24 300 -20 0
+1222 npc 29 -300 -20 0
+1250 grab n59_a
+1300 grab n59_b
+1338 clear
+1350 end

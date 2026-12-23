@@ -191,7 +191,10 @@ impl Effects {
             let known = nw.gore_sizes.get(g.kind as usize).is_some_and(|s| s.is_some());
             if known || waited >= 600 {
                 self.made[2] += 1;
-                new_gore(&mut self.gore, &genv, &mut nw, &mut self.rng, Vec2::new(g.position[0], g.position[1]), Vec2::new(g.velocity[0], g.velocity[1]), g.kind, g.scale);
+                let i = new_gore(&mut self.gore, &genv, &mut nw, &mut self.rng, Vec2::new(g.position[0], g.position[1]), Vec2::new(g.velocity[0], g.velocity[1]), g.kind, g.scale);
+                if i != self.gore.dummy_index() {
+                    g.edits.apply(&mut self.gore.gore[i]);
+                }
             } else {
                 self.pending_gore.push((g, waited + 1));
             }

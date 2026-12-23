@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "spawndiff" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
+		|| kind == "spawndiff" || kind == "npc" || kind == "projkill" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -93,6 +93,7 @@ internal static class CensusEvents
 			case "killtile": { int x = int.Parse(a[1]), y = int.Parse(a[2]); int before = Main.tile[x, y].type; bool act = Main.tile[x, y].active(); WorldGen.KillTile(x, y); Console.WriteLine("[CAP] killtile " + x + "," + y + " type " + before + " active " + act + " now " + Main.tile[x, y].active()); break; } // capture-only
 			case "randprobe": Console.WriteLine("[CAP] randprobe " + Main.rand.Next(1 << 30)); break; // capture-only: one draw, shows the shared stream's position
 			case "witems": { var sb2 = new System.Text.StringBuilder("[CAP] witems"); for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active) sb2.Append(" " + Main.item[i].type + "x" + Main.item[i].stack); Console.WriteLine(sb2.ToString()); break; } // capture-only: the active world items
+#if !VANILLA_CAPTURE // these events print the port's call counters
 			case "npckill": { // capture-only: spawn COUNT NPCs of TYPE beside the player and kill each through checkDead (NPCLoot); prints the new world items with prefix, then removes them
 				int ty = int.Parse(a[1]), cnt = int.Parse(a[2]);
 				var before = new bool[Main.maxItems]; for (int i = 0; i < Main.maxItems; i++) before[i] = Main.item[i].active;
@@ -164,6 +165,7 @@ internal static class CensusEvents
 				int x0 = int.Parse(a[1]), y0 = int.Parse(a[2]), x1 = int.Parse(a[3]), y1 = int.Parse(a[4]); int act = 0, walls = 0; uint h = 2166136261;
 				for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) { Tile t = Main.tile[x, y]; if (t.active()) act++; if (t.wall != 0) walls++; foreach (int v in new[] { t.active() ? t.type : -1, t.wall, t.frameX, t.frameY, t.slope(), t.liquid, t.liquidType(), (t.wire() ? 1 : 0) | (t.wire2() ? 2 : 0) | (t.actuator() ? 4 : 0) }) { h ^= (uint)v; h *= 16777619; } }
 				Console.WriteLine("[CAP] tilesum " + x0 + "," + y0 + ".." + x1 + "," + y1 + " active " + act + " walls " + walls + " hash " + h.ToString("x8") + " explode " + ProjExplodeBridge.Calls + " burst " + ProjBurstBridge.Calls + " newnpc " + NpcNewBridge.CallsNew + " release " + NpcNewBridge.CallsRelease + " placeliquid " + LiquidPlaceBridge.CallsPlace + " addwater " + LiquidPlaceBridge.CallsAdd + " tee " + GolfTeeBridge.CallsTee + " club " + GolfTeeBridge.CallsClub + " golfburst " + ProjBurstBridge.GolfCalls + " killtile " + TileKillBridge.Calls + " walldust " + WallKillBridge.CallsDust + " wallsound " + WallKillBridge.CallsSound + " killwall " + WallKillBridge.CallsKill + " hittile " + HitTileBridge.Calls + " cankill " + TileKillBridge.CallsCanKill + " wire " + TileKillBridge.CallsWire + " visuals " + PlayerVisualsBridge.Calls + " misc " + PlayerMiscBridge.Calls + " npchit " + NpcHitBridge.Calls); break; }
+#endif
 			case "placeobj": { int x = int.Parse(a[1]), y = int.Parse(a[2]), t = int.Parse(a[3]), st = int.Parse(a[4]), dir = int.Parse(a[5]); bool ok = WorldGen.PlaceObject(x, y, t, false, st, 0, -1, dir); Tile tl = Main.tile[x, y]; Console.WriteLine("[CAP] placeobj " + x + "," + y + " type " + t + " style " + st + " dir " + dir + " ok " + ok + " now " + tl.type + " active " + tl.active() + " frame " + tl.frameX + "," + tl.frameY); break; } // capture-only: WorldGen.PlaceObject (TileObject.CanPlace and Place)
 			case "pstate":
 			{
@@ -187,10 +189,12 @@ internal static class CensusEvents
 				Console.WriteLine(sb.ToString());
 				break;
 			}
+#if !VANILLA_CAPTURE
 			case "leashedcount":
 				// Capture-only (10b-6 smoke): the native leashed entity count, or the managed one when the native path is off.
 				Console.WriteLine("[CAP] leashed entities: " + (LeashedBridge.Live ? "native " + LeashedBridge.Count() : "managed"));
 				break;
+#endif
 			case "time":
 				// `time T DAY`: the world clock (capture-only, 10b-4a smoke: crossing dusk and dawn runs StartNight and StartDay).
 				Main.time = double.Parse(a[1], ci); Main.dayTime = a[2] == "1";
@@ -241,6 +245,21 @@ internal static class CensusEvents
 				Targets.Add(n);
 				break;
 			}
+#if !VANILLA_CAPTURE // the port's own bridges and feeds
+			case "projkill": { // capture-only (effects scene): one projectile of TYPE killed 400 px above the player; the hit feed prints what its death sent
+				for (int j = 0; j < Main.maxProjectiles; j++) Main.projectile[j].active = false;
+				int j2 = Projectile.NewProjectile(new EntitySource_DebugCommand(), p.Center.X, p.Center.Y - 400f, 3f, -2f, int.Parse(a[1]), 10, 1f, p.whoAmI);
+				if (j2 < 0 || j2 >= Main.maxProjectiles) break;
+				HitFeed.Tag = a[1]; Main.projectile[j2].Kill();
+				break; }
+#endif
+			case "npc": { // capture-only (effects scene): one lasting NPC of TYPE at DX, DY from the player, life 5000, with BUFF (0: none); `clear` removes it
+				int n = NPC.NewNPC(new EntitySource_DebugCommand(), (int)p.Center.X + int.Parse(a[2]), (int)p.Center.Y + int.Parse(a[3]), int.Parse(a[1]));
+				if (n < 0 || n >= Main.maxNPCs) break;
+				NPC npc = Main.npc[n]; npc.lifeMax = npc.life = 5000;
+				int bf = int.Parse(a[4]); if (bf > 0) { npc.buffImmune[bf] = false; npc.AddBuff(bf, 100000); }
+				Targets.Add(n);
+				break; }
 			case "clear":
 				p.channel = false; p.itemAnimation = p.itemAnimationMax = 0; p.itemTime = p.itemTimeMax = 0;
 				for (int j = 0; j < Main.maxProjectiles; j++) if (Main.projectile[j].active && Main.projectile[j].owner == p.whoAmI) Main.projectile[j].Kill();

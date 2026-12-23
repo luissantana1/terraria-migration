@@ -587,7 +587,7 @@ internal static unsafe class SimHost
 		if (!On) return;
 		CensusCounter.Hit("tick", 0); // 10b-1 census (TRS_CENSUS=1)
 		HostTransport.BeginTick(); // Plan 72, 10a.0: lock-step with the native client when TRS_HOST_PORT is set (HostTransport.cs).
-		LinkedLocal.Begin(); // Plan 72 10b: the linked host's local scope (the client's player is local for the tick); inert without TRS_HOST_PORT.
+		LinkedLocal.Begin(); HitFeed.BeginTick(); // Plan 72 10b: the linked host's local scope (the client's player is local for the tick); inert without TRS_HOST_PORT.
 		_tick = Main.GameUpdateCount;
 		HotbarDrive.Tick(); // plan 72 10a.6: HOTBAR_DRIVE=1 only (oracle copies); inert otherwise
 		LightRecorder.BeginTick();
@@ -631,6 +631,7 @@ internal static unsafe class SimHost
 		// Plan 69, 7g6 s3: the effects play first, so the lights their handlers add belong to this tick's snapshot (the list is
 		// published with the snapshot). The handlers only present; the snapshot reads the post-update state either way.
 		SimEffects.Play();
+		HitFeed.EndTick(); // the tick's dust and gore are complete: harvested before the frames go out
 		PublishSnapshot();
 		if (SimSnapshotSweep.On) { SimSnapshotSweep.Check(); SmartCursorOracle.Drive(); }
 		// The pre-FindFrame captures belong to this tick's rows: cleared after the publish and the sweep's read-back.

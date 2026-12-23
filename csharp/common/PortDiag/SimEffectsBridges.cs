@@ -117,6 +117,13 @@ internal static unsafe partial class ProjectileBridge
 		var c = new NativeProjectileKillCommand { Kind = e.Kind };
 		for (int k = 0; k < 8; k++) c.Ints[k] = e.Ints[k];
 		for (int k = 0; k < 16; k++) c.Floats[k] = e.Floats[k];
-		return ExecuteKillCommand(Main.projectile[entity], ref c).Status == 0;
+		Projectile p = Main.projectile[entity];
+		if (c.Floats[15] != 1f) return ExecuteKillCommand(p, ref c).Status == 0;
+		// The box of the moment vanilla ran the effect (projectile.rs with_kill_box): Kill has resized the projectile for its blast since.
+		Vector2 position = p.position; int width = p.width, height = p.height;
+		p.position = new Vector2(c.Floats[11], c.Floats[12]); p.width = (int)c.Floats[13]; p.height = (int)c.Floats[14];
+		for (int k = 11; k < 16; k++) c.Floats[k] = 0f;
+		try { return ExecuteKillCommand(p, ref c).Status == 0; }
+		finally { p.position = position; p.width = width; p.height = height; }
 	}
 }

@@ -6644,8 +6644,24 @@ lava, drowning, buff flags, DOTs, soul drain, blood moon) are native since ABI 3
   `NATIVE_SIM=0` with `SIM_EFFECTS=0 tools/capture-port.sh ...`. The one extra gore of the HitEffect smoke (1,818 against 1,817) has
   another cause, explained 2026-12-23: Santa-NK1's gore 517 at half life, made by `StrikeNPC` in both sims (same tick, place and speed) but
   sent only by the native one, whose handler opens a hit-feed window. Vanilla shows it, so the native side is right.
-- **Open, found with it:** projectile death gore is outside the hit-feed window in both sims and never reaches the linked client; see the gate
-  list in `HANDOFF.md`.
+- **Found with it:** projectile death gore never reached the linked client; fixed the same day, next section.
+
+## Effects of projectiles and NPCs on the linked client (2026-12-23, on the user's request)
+
+- **Fault:** on the linked host `Dust.NewDust` and `Gore.NewGore` do nothing outside a hit-feed window, and only hits, deaths, tool swings and the
+  player's update had one. In a scene of eight weapons 1,478 of 1,538 calls were lost: weapon trails, explosions, blast tile dust.
+- **Fix (`HitFeed.cs`):** one window spans the linked tick (`SimHost.BeginTick` to after `SimEffects.Play`); the older windows nest inside it.
+  `NPC.FindFrame` is muted (rewriter `hit-feed`, `HitFeed.OpenFrame`, both trees), as the client's own port makes its dust and gore.
+- **Gore edits:** what the caller changes on a gore after `NewGore` now travels too. Link frame 0x93: the gore record grew from 24 to 53 bytes,
+  bounds 1,024 dust and 128 gore a tick (were 256 and 32). No snapshot bump.
+- **Position:** a deferred kill effect carries the projectile's box from the moment vanilla ran it (`with_kill_box`, floats 11-15), not the box
+  after the blast resize. The death dust of 686 (Betsy's fireball) had not been ported; added.
+- **Checks:** every projectile type killed once (`projkill`), native against `NATIVE_SIM=0`: differences left are random draws (ten doubtful types
+  repeated 24 times); the 10b-10c/d smoke 176 lines equal, hit feed equal (34,074 dust, 636 gore); motion of the weapon scene unchanged on 975
+  ticks; `tools/capture/effects.script` (new, 8 weapons and 9 enemies) judged against vanilla: same trails, smoke and enemy dust. 2,194 and 588 unit
+  tests pass; server, host and client 0 errors.
+- **Vanilla capture tool:** it had stopped compiling when `CensusEvents.cs` gained port-only events; those are now under `#if !VANILLA_CAPTURE`.
+- **Open:** the shimmer slime (676) is grey in the port, rainbow-coloured in vanilla (gate list).
 
 ## Where 10b stands (2026-12-23)
 

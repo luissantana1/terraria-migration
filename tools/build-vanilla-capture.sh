@@ -20,7 +20,7 @@ sed -i 's/SocialAPI\.Initialize();/SocialAPI.Initialize(Terraria.Social.SocialMo
 grep -q "SocialMode.None" "$SRC/Terraria/Program.cs" || { echo "social patch failed" >&2; exit 3; }
 RSP="$OUT/refs.rsp"
 : > "$RSP"
-for o in -nologo -nostdlib+ -unsafe+ -langversion:latest -define:TRACE -target:exe "-main:Terraria.PortDiag.VanillaCaptureProgram" "-out:$OUT/Terraria.exe"; do echo "$o" >> "$RSP"; done
+for o in -nologo -nostdlib+ -unsafe+ -langversion:latest "-define:TRACE;VANILLA_CAPTURE" -target:exe "-main:Terraria.PortDiag.VanillaCaptureProgram" "-out:$OUT/Terraria.exe"; do echo "$o" >> "$RSP"; done
 for d in "$WORK"/*.dll "$WORK"/embedded/*.dll; do echo "-r:$d" >> "$RSP"; done
 while IFS= read -r line; do
   file=$(sed -E 's/.*Include="([^"]+)".*/\1/' <<<"$line")

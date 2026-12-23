@@ -10,8 +10,8 @@ use trs_present::dust::{Color as DustColor, Dust, DustPool, Rect as DustRect, Ve
 
 /// The feed's kind byte.
 pub const HIT_KIND: u8 = 0x93;
-pub const HIT_DUST_MAX: usize = 256;
-pub const HIT_GORE_MAX: usize = 32;
+pub const HIT_DUST_MAX: usize = 1024;
+pub const HIT_GORE_MAX: usize = 128;
 pub const HIT_TEXT_MAX: usize = 32;
 pub const HIT_TEXT_UNITS: usize = 64;
 
@@ -41,6 +41,42 @@ pub struct HitGore {
     pub velocity: [f32; 2],
     pub kind: i32,
     pub scale: f32,
+    pub edits: GoreEdits,
+}
+
+/// What the caller of `NewGore` changed on the gore afterwards (`None`: left as `NewGore` made it). `shift` is added to the position.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GoreEdits {
+    pub velocity: Option<[f32; 2]>,
+    pub shift: Option<[f32; 2]>,
+    pub alpha: Option<i32>,
+    pub time_left: Option<i32>,
+    pub scale: Option<f32>,
+    pub sticky: Option<bool>,
+}
+
+impl GoreEdits {
+    /// Writes the changes over a gore `NewGore` has just made.
+    pub fn apply(&self, g: &mut trs_present::gore::Gore) {
+        if let Some(v) = self.velocity {
+            g.velocity = Vec2::new(v[0], v[1]);
+        }
+        if let Some(s) = self.shift {
+            g.position = Vec2::new(g.position.x + s[0], g.position.y + s[1]);
+        }
+        if let Some(a) = self.alpha {
+            g.alpha = a;
+        }
+        if let Some(t) = self.time_left {
+            g.time_left = t;
+        }
+        if let Some(s) = self.scale {
+            g.scale = s;
+        }
+        if let Some(s) = self.sticky {
+            g.sticky = s;
+        }
+    }
 }
 
 /// The arguments of one `CombatText.NewText(location, color, text, dramatic, dot)`.
@@ -114,7 +150,12 @@ pub fn decode_hit_feed(b: &[u8]) -> Result<HostHitFeed, String> {
         feed.dust.push(HitDust { position, velocity, fade_in, scale, rotation, no_gravity: flags & 1 != 0, no_light: flags & 2 != 0, no_light_emittance: flags & 4 != 0, full_bright: flags & 8 != 0, first_frame: flags & 16 != 0, kind, color, alpha, frame });
     }
     for _ in 0..ng {
-        feed.gore.push(HitGore { position: [r.f32()?, r.f32()?], velocity: [r.f32()?, r.f32()?], kind: r.i32()?, scale: r.f32()? });
+        let (position, velocity, kind, scale) = ([r.f32()?, r.f32()?], [r.f32()?, r.f32()?], r.i32()?, r.f32()?);
+        let flags = r.u8()?;
+        let (v, shift, alpha, time_left, s) = ([r.f32()?, r.f32()?], [r.f32()?, r.f32()?], r.i32()?, r.i32()?, r.f32()?);
+        let on = |bit: u8| flags & bit != 0;
+        let edits = GoreEdits { velocity: on(1).then_some(v), shift: on(2).then_some(shift), alpha: on(4).then_some(alpha), time_left: on(8).then_some(time_left), scale: on(16).then_some(s), sticky: on(32).then_some(on(64)) };
+        feed.gore.push(HitGore { position, velocity, kind, scale, edits });
     }
     for _ in 0..nt {
         let rect = [r.i32()?, r.i32()?, r.i32()?, r.i32()?];
@@ -399,6 +440,14 @@ mod tests {
         }
         body.extend_from_slice(&517i32.to_le_bytes());
         body.extend_from_slice(&1.0f32.to_le_bytes());
+        body.push(1 | 8 | 32);
+        for f in [0.5f32, -0.25, 9.0, 9.0] {
+            body.extend_from_slice(&f.to_le_bytes());
+        }
+        for v in [7i32, 60] {
+            body.extend_from_slice(&v.to_le_bytes());
+        }
+        body.extend_from_slice(&3.0f32.to_le_bytes());
         for v in [100i32, 200, 20, 30] {
             body.extend_from_slice(&v.to_le_bytes());
         }
@@ -412,14 +461,17 @@ mod tests {
         assert!(f.dust[0].no_gravity && !f.dust[0].no_light && f.dust[0].no_light_emittance && f.dust[0].first_frame);
         assert_eq!(f.dust[0].color, [0, 80, 255, 80]);
         assert_eq!(f.dust[0].frame, [0, 10, 8, 8]);
-        assert_eq!(f.gore[0], HitGore { position: [1.0, 2.0], velocity: [3.0, 4.0], kind: 517, scale: 1.0 });
+        assert_eq!(f.gore[0], HitGore { position: [1.0, 2.0], velocity: [3.0, 4.0], kind: 517, scale: 1.0, edits: GoreEdits { velocity: Some([0.5, -0.25]), time_left: Some(60), sticky: Some(false), ..GoreEdits::default() } });
+        let mut g = trs_present::gore::Gore { alpha: 5, sticky: true, ..Default::default() };
+        f.gore[0].edits.apply(&mut g);
+        assert_eq!((g.velocity.x, g.velocity.y, g.alpha, g.time_left, g.sticky), (0.5, -0.25, 5, 60, false));
         assert_eq!(f.text[0], HitText { rect: [100, 200, 20, 30], color: [255, 160, 80, 255], dramatic: true, dot: false, text: "12".into() });
     }
 
     #[test]
     fn a_bad_feed_is_refused() {
         assert!(decode_hit_feed(&[0x86, 0, 0, 0, 0, 0, 0, 0]).unwrap_err().contains("kind"));
-        assert!(decode_hit_feed(&payload(257, 0, 0, &[])).unwrap_err().contains("above"));
+        assert!(decode_hit_feed(&payload(1025, 0, 0, &[])).unwrap_err().contains("above"));
         assert!(decode_hit_feed(&payload(1, 0, 0, &[1, 2])).unwrap_err().contains("cut short"));
         assert!(decode_hit_feed(&payload(0, 0, 0, &[9])).unwrap_err().contains("trailing"));
         assert!(decode_hit_feed(&payload(0, 0, 0, &[])).unwrap().dust.is_empty());
