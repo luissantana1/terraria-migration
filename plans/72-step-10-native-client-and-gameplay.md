@@ -6641,8 +6641,11 @@ lava, drowning, buff flags, DOTs, soul drain, blood moon) are native since ABI 3
   approved difference of 2026-12-03 (`VALIDATION_RULES.md`), not a bug: with `SIM_EFFECTS=1` an AI's dust, sound and light play after the tick on
   their own stream, so their draws leave the main one (first seen at slime 676's sparkle and the Dark Caster's dust, type 32). With
   `SIM_EFFECTS=0` all 176 lines are equal, and so are the 577 of the HitEffect smoke. Rule for later smokes: compare `Main.rand` against
-  `NATIVE_SIM=0` with `SIM_EFFECTS=0 tools/capture-port.sh ...`. The one extra gore of the HitEffect smoke (1,818 against 1,817) is still there
-  with `SIM_EFFECTS=0`: another cause, still open.
+  `NATIVE_SIM=0` with `SIM_EFFECTS=0 tools/capture-port.sh ...`. The one extra gore of the HitEffect smoke (1,818 against 1,817) has
+  another cause, explained 2026-12-23: Santa-NK1's gore 517 at half life, made by `StrikeNPC` in both sims (same tick, place and speed) but
+  sent only by the native one, whose handler opens a hit-feed window. Vanilla shows it, so the native side is right.
+- **Open, found with it:** projectile death gore is outside the hit-feed window in both sims and never reaches the linked client; see the gate
+  list in `HANDOFF.md`.
 
 ## Where 10b stands (2026-12-23)
 
