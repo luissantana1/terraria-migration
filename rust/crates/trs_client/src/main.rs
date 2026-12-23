@@ -275,7 +275,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut black_fade_in: i32 = 0;
     // The local player's death position while dead (`Player.Spawn` compares it with the spawn point: `SpectatingCameraPosition`).
     let mut dead_at: Option<[f32; 2]> = None;
-    let mut fx_host_tick: Option<u32> = None;
     let mut fx_last = Instant::now();
     let mut held = [false; 4];
     let mut zoom_keys = [false; 2];
@@ -468,7 +467,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10b-12c and 10b-13: the carried town NPC, the feed's last tick, and the platform's text input for the chat.
     let mut town_client = trs_client::town_client::TownClient::default();
     let mut town_tick = None;
-    let mut pan_tick = None;
     // The full map's keys (Player.cs 24964-24990, 25157-25179): W, A, S, D held, and the map key (M) held since it closed the map.
     let mut pan_keys = [false; 4];
     let mut map_key_shut = false;
@@ -514,9 +512,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut last_aim = trs_client::host_link::Aim::default();
     let mut frame_mouse_interface = false;
     let mut prev_hud_left = false;
-    let mut autosave_frames: u32 = 0;
+    let mut autosave_last = Instant::now();
     let mut block_mouse = trs_client::input_send::BlockMouse::default();
     let mut hotbar_prev_key: Option<i32> = None;
+    // Step 11c: the slot sent last and the ticks seen since. Until the snapshot shows it, a wheel step counts from it, not from the old slot.
+    let mut hotbar_sent: Option<(i32, usize)> = None;
     // The buff type under the mouse this frame (147 is the banner buff: `Main.bannerMouseOver`), -1 for none.
     let mut buff_hover_type: i32 = -1;
     // Plan 72, round 9 (choppy movement): `TRS_FRAME_CSV=path` writes one row per drawn world frame: frame, ms since start, ms since the
@@ -742,11 +742,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let hotbar = input.as_ref().and_then(|h| {
                     let facts = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities).map(|(p, _)| (p.selected_item, p.hb_locked != 0)));
                     let (selected, hb_locked) = facts.unwrap_or((0, false));
+                    let selected = hotbar_sent.filter(|_| s.on_clock()).map_or(selected, |(slot, _)| slot);
                     let f = trs_client::input_send::HotbarFacts { selected, hb_locked, inventory_open: inventory.open() };
                     trs_client::input_send::hotbar_choice(h.hotbar(), f, &mut hotbar_prev_key)
                 });
                 let hb_locked = s.snapshot().and_then(|sn| trs_client::hud_inputs::local_player(&sn.players, &sn.entities)).is_some_and(|(p, _)| p.hb_locked != 0);
                 let hotbar = hotbar.or(script_hotbar);
+                hotbar_sent = hotbar.map(|slot| (slot, 0)).or(hotbar_sent);
                 if let Some(t) = tick_log.as_mut() {
                     t.note_hotbar(hotbar);
                 }
@@ -771,6 +773,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             let csv_t0 = Instant::now();
             let tick_result = s.tick_with(rect);
             csv_tick_wait = csv_t0.elapsed().as_secs_f64() * 1000.0;
+            // The first new tick may have started before the slot was sent.
+            hotbar_sent = hotbar_sent.map(|(slot, n)| (slot, n + s.events().len())).filter(|(_, n)| *n < 2);
             match tick_result {
                 Err(e) => return Err(format!("host link: {e}").into()),
                 Ok(_) => {
@@ -788,13 +792,18 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     // this tick's `Main.WindForVisuals` (the snapshot's wind).
                     if let (Some(v), Some(snap)) = (world.as_mut(), s.snapshot()) {
                         v.set_wind(snap.world.wind_speed);
-                        v.advance_tree_wind();
+                        for _ in s.events() {
+                            v.advance_tree_wind();
+                        }
                     }
                 }
             }
         }
         // The held snapshot of this frame: the linked host's latest tick, else the dump named by TRS_SNAPSHOT_DUMP.
         let linked = sim.is_some();
+        // Step 11c: the ticks this frame shows for the first time, 0 when it draws the last state again. What vanilla steps in `DoUpdate` steps
+        // this many times; what it steps in `DoDraw` steps once. Without a link a frame counts as one tick, as before.
+        let frame_ticks = sim.as_ref().map_or(1, |s| s.events().len() as u32);
         let snap_now: Option<&Snapshot> = match &sim {
             Some(s) => s.snapshot(),
             None => dump_held.as_ref(),
@@ -839,7 +848,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 None => a.clear_frame(),
             }
         }
-        // Once per tick (a linked frame is one tick): the metrics into the sky's biome and graveyard influences, the background's zones
+        // The metrics into the sky's biome and graveyard influences, the background's zones
         // and the filters' facts (`Main.DoDraw` fills `InfoToSetBackColor` from the tile counts over their maxima, Main.cs 63338;
         // `SceneState.UpdateGraveyard` moves `GraveyardVisualIntensity` by 0.02 up and 0.1 down).
         if let (Some(v), Some(_)) = (world.as_mut(), &scene_out) {
@@ -883,8 +892,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     }
                 }
             }
-            // Vanilla takes 25 off per drawn frame (one per update at 60 fps); the linked client steps it once per host tick, as the
-            // other client effects (a capture draws many frames per tick).
+            // Vanilla takes 25 off per drawn frame.
             if black_fade_in > 0 {
                 black_fade_in -= 25;
             }
@@ -892,7 +900,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 black_fade_in = 255;
                 trs_client::debug_eprintln!("[client] black fade: start (jumped {jumped}, respawned {respawned})");
             }
-            v.sky.info.graveyard_influence = if jumped { target } else if cur < target { (cur + 0.02).min(target) } else { (cur - 0.1).max(target) };
+            v.sky.info.graveyard_influence = if jumped {
+                target
+            } else {
+                (0..frame_ticks).fold(cur, |cur, _| if cur < target { (cur + 0.02).min(target) } else { (cur - 0.1).max(target) })
+            };
             if let (Some(b), true) = (bg.as_ref(), loop_frame % 60 == 0) {
                 trs_client::debug_eprintln!("[client] bg: style {} delay {} far {:?} front {:?} speed {}", b.state.bg_style, b.state.bg_delay, b.state.alpha_far_back_layer, b.state.alpha_front_layer, b.state.background_layer_transition_speed);
             }
@@ -900,7 +912,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             // state the client does not keep yet): the flash brightens the sky colour through `SkyInputs.lightning`.
             {
                 let near_surface = (m.tile_center.y as f64) < v.world.rock_layer as f64;
-                v.sky.lightning = lightning_state.tick(v.sky.info.graveyard_influence, near_surface);
+                for _ in 0..frame_ticks {
+                    v.sky.lightning = lightning_state.tick(v.sky.info.graveyard_influence, near_surface);
+                }
             }
             if let Some(b) = bg.as_mut() {
                 b.inputs.graveyard_visual_intensity = v.sky.info.graveyard_influence;
@@ -1035,19 +1049,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     .map(|(_, r)| [r.x as f32 + r.width as f32 * 0.5, r.y as f32 + r.height as f32 * 0.5]);
                 fx.set_graveyard(center);
             }
-            // Linked: dust, gore and combat text run on the host's clock (one tick per host tick, as vanilla's `Main.Update` runs them), not on
-            // the wall clock, so a frame slower than 1/60 s (a capture, a loaded machine) does not age them faster than the simulation.
-            let fx_elapsed = match (linked, snap_now) {
-                (true, Some(sn)) => {
-                    let t = sn.world.tick;
-                    let dt = fx_host_tick.map_or(0, |last| t.wrapping_sub(last).min(8));
-                    fx_host_tick = Some(t);
-                    Duration::from_secs_f64((f64::from(dt) + 0.0002) / 60.0)
-                }
+            // Linked: the effects and the layers' animations run on the sim's ticks (as vanilla's `Main.Update` runs them), not on the wall
+            // clock, so a slow frame does not age them faster than the simulation. At most 8 ticks: a long stall is not replayed.
+            let elapsed = match (linked, frame_ticks) {
+                (true, 0) => Duration::ZERO,
+                (true, n) => Duration::from_secs_f64((f64::from(n.min(8)) + 0.0002) / 60.0),
                 _ => elapsed,
             };
             if let Some(fx) = &mut effects {
-                fx.advance(v, (dw, dh), fx_elapsed, &mut content, &renderer, &|id| renderer.texture_size(id));
+                fx.advance(v, (dw, dh), elapsed, &mut content, &renderer, &|id| renderer.texture_size(id));
             }
             if let Some(p) = &mut projs {
                 p.prepare(&mut content, &renderer, &|id| renderer.texture_size(id));
@@ -1061,7 +1071,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 if let Some(sc) = bg_scene {
                     b.inputs.scene = sc;
                 }
-                b.advance(v, (dw, dh), elapsed);
+                // Linked it ticks once a call (`lock_step`).
+                for _ in 0..if linked { frame_ticks.min(8) } else { 1 } {
+                    b.advance(v, (dw, dh), elapsed);
+                }
             }
             if let (Some(f), Some(n)) = (&mut filters, &npcs) {
                 // Plan 69, L4 part 3: the closest NPCs of the towers and the Moon Lord, from the held snapshot's rows.
@@ -1087,6 +1100,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 }
             }
             if let (Some(el), Some(snap), Some(engine)) = (&mut entity_lights, snap_now, v.lighting.as_mut()) {
+                for ev in sim.as_ref().map_or(&[][..], |s| s.events()) {
+                    el.add(&ev.lights, engine);
+                }
                 el.advance(snap, engine);
             }
             // The client-kept smoothed mushroom value (plan 69, L3 part 3), from the local player's centre (Player.Center:
@@ -1325,7 +1341,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         }
         let link_tick = if linked { sim.as_ref().and_then(|s| s.latest_tick()) } else { None };
         hud.tick(link_tick);
-        mouse_text.tick();
+        for _ in 0..frame_ticks {
+            mouse_text.tick();
+        }
         let hud_screen = trs_client::hud_inputs::HudScreen {
             width: dw as i32,
             height: dh as i32,
@@ -1722,9 +1740,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if let (true, Some(snap), Some(v)) = (ui_bridge.ready(), snap_now, world.as_ref()) {
                         let mc = map_client.get_or_insert_with(|| trs_client::map_client::MapClient::new(v.world.width, v.world.height));
                         // WASD pan the full map, once per host tick.
-                        if mc.view.fullscreen && link_tick != pan_tick {
-                            pan_tick = link_tick;
-                            let step = 16.0 / mc.view.fullscreen_scale;
+                        if mc.view.fullscreen && frame_ticks > 0 {
+                            let step = 16.0 / mc.view.fullscreen_scale * frame_ticks as f32;
                             for (k, d) in [[0.0, -step], [0.0, step], [-step, 0.0], [step, 0.0]].into_iter().enumerate() {
                                 if pan_keys[k] {
                                     mc.view.pan_target = None;
@@ -2893,9 +2910,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
         }
         // Plan 72, 10a.12: vanilla's autosave (`autoSave`, every 10 minutes) saves the character; the host writes the `.plr`.
-        autosave_frames += 1;
-        if autosave_frames >= 36_000 {
-            autosave_frames = 0;
+        if autosave_last.elapsed() >= Duration::from_secs(600) {
+            autosave_last = Instant::now();
             if options.settings().auto_save {
                 if let Some(s) = &mut sim {
                     s.queue_profile(trs_client::profile_actions::ProfileAction::SaveCharacter);

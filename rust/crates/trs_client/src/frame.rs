@@ -7,8 +7,8 @@
 //! frame is the same as before 10a.1, and the entity layers read `TRS_SNAPSHOT_DUMP` as they did.
 //!
 //! Step 11a (plan 73): the link runs on its own thread, the sim thread. A tick request goes to it over a channel; the tick's state
-//! comes back through an atomic triple buffer and its one-time data through an ordered queue (`sim_events.rs`). The draw loop
-//! still waits for a tick each frame; drawing without the wait is 11c.
+//! comes back through an atomic triple buffer and its one-time data through an ordered queue (`sim_events.rs`). Step 11c: a
+//! frame waits for a new tick only while the ticks come in time; when one is late the frame draws the newest state again.
 //!
 //! Step 11b: the sim thread has two modes. In lock-step (captures, `TRS_LINK_FPS`, the start and the exit) each request is one tick, so a
 //! script gives the same run every time. On the clock (play) ticks run 60 times a second whatever the frame rate, and a frame
@@ -27,7 +27,7 @@ use terraria_rs::sim::snapshot::{Snapshot, TripleBuffer, TripleReader, TripleWri
 use trs_platform::FrameLimiter;
 
 use crate::host_link::{HostBanners, HostLink, HostSide, HostUiFeed, SnapshotFrame, TileBlock, TileRect, ENV_HOST_CMD, ENV_HOST_PORT};
-use crate::sim_clock::{InputLatch, TickClock};
+use crate::sim_clock::{InputLatch, TickClock, PERIOD};
 use crate::sim_events::{Changed, EventReader, TickEvents};
 
 /// The port used when only `TRS_HOST_CMD` is set (the same default as the `host_loop` example).
@@ -45,6 +45,13 @@ pub fn link_fps_from_env() -> u32 {
 
 /// Forces the tick clock on (`1`) or off (`0`).
 pub const ENV_TICK_CLOCK: &str = "TRS_TICK_CLOCK";
+
+/// Test switch: every tick takes at least this many milliseconds longer (a slow machine or a loaded world).
+pub const ENV_SLOW_TICK: &str = "TRS_SLOW_TICK_MS";
+
+/// On the clock, how long a frame waits for a tick that should be there: a tick in time ends well inside it, and what is left of
+/// a 60 Hz frame is enough to draw.
+const LATE: Duration = Duration::from_millis(6);
 
 /// Whether play runs on the tick clock: [`ENV_TICK_CLOCK`] when set, else unless the run is scripted or has its own rate.
 pub fn clock_from_env(scripted: bool) -> bool {
@@ -140,6 +147,8 @@ struct SimThread<S> {
     dropped: u64,
     input: InputLatch,
     tiles: Option<TileRect>,
+    /// See [`ENV_SLOW_TICK`].
+    slow: Duration,
 }
 
 impl<S: TickSource> SimThread<S> {
@@ -217,6 +226,9 @@ impl<S: TickSource> SimThread<S> {
         if let Some(aim) = aim {
             self.source.set_aim(aim);
         }
+        if !self.slow.is_zero() {
+            std::thread::sleep(self.slow);
+        }
         let answer = self.source.step(&input, self.tiles).map(|(mut frame, block)| {
             self.seq += 1;
             let info = TickInfo { tick: frame.tick, rows: frame.rows };
@@ -247,6 +259,12 @@ pub struct SimLink<S: TickSource + Send + 'static> {
     next: FrameRequest,
     /// The newest tick taken (the sim thread's count).
     seen: u64,
+    /// When it was taken.
+    seen_at: Instant,
+    /// The ticks come slower than they should: a frame does not count on the next one.
+    late: bool,
+    /// Frames drawn without a new tick.
+    pub repeats: u64,
     on_clock: bool,
     /// The client's pace: one tick request per period (the host does not sleep for its own pacing when linked).
     limiter: FrameLimiter,
@@ -266,6 +284,11 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
 
     /// A link paced at `fps` tick requests per second (0 = no cap). Vanilla's rate is 60. Starts the sim thread.
     pub fn paced(source: S, fps: u32) -> Self {
+        let slow = std::env::var(ENV_SLOW_TICK).ok().and_then(|s| s.trim().parse().ok()).map_or(Duration::ZERO, Duration::from_millis);
+        Self::with_slow_ticks(source, fps, slow)
+    }
+
+    fn with_slow_ticks(source: S, fps: u32, slow: Duration) -> Self {
         let (requests_tx, requests_rx) = channel();
         let (answers_tx, answers) = channel();
         let (events_tx, events_rx) = channel();
@@ -273,7 +296,7 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
         let thread = std::thread::Builder::new()
             .name("sim".into())
             .spawn(move || {
-                SimThread { source, answers: answers_tx, events: events_tx, states: writer, seq: 0, dropped: 0, input: InputLatch::default(), tiles: None }.run(requests_rx)
+                SimThread { source, answers: answers_tx, events: events_tx, states: writer, seq: 0, dropped: 0, input: InputLatch::default(), tiles: None, slow }.run(requests_rx)
             })
             .expect("starting the sim thread");
         Self {
@@ -285,6 +308,9 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
             events: Vec::new(),
             next: FrameRequest::default(),
             seen: 0,
+            seen_at: Instant::now(),
+            late: false,
+            repeats: 0,
             on_clock: false,
             limiter: FrameLimiter::new(fps),
             nearby: None,
@@ -338,8 +364,8 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
     /// The tick request with an optional tile request (10a.4): the host answers `tiles` before its tick, and the block comes
     /// with the tick's events ([`TickEvents::tiles`]).
     ///
-    /// On the clock ([`SimLink::start_clock`]) this waits only when no tick ran since the last call, and [`SimLink::events`] can
-    /// hold several ticks.
+    /// On the clock ([`SimLink::start_clock`]) [`SimLink::events`] can hold several ticks, or none: a frame that already has
+    /// the newest tick waits for the next one while it can still come in time ([`LATE`]), then goes on with the state it has.
     pub fn tick_with(&mut self, tiles: Option<TileRect>) -> Result<TickInfo, String> {
         if !self.on_clock {
             self.limiter.wait();
@@ -352,14 +378,39 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
         while let Ok(answer) = self.answers.try_recv() {
             answer?;
         }
+        // On a display above 60 Hz the frame comes before the next tick is due: it waits for it, as vanilla draws once per update.
+        let late = if self.late { t } else { t.max(self.seen_at + PERIOD) } + LATE;
         while !self.take_published() {
-            self.answers.recv().map_err(|_| GONE)??;
+            if self.on_clock && self.seen > 0 {
+                match self.answers.recv_timeout(late.saturating_duration_since(Instant::now())) {
+                    Ok(answer) => {
+                        answer?;
+                    }
+                    Err(RecvTimeoutError::Timeout) => {
+                        self.repeat_frame();
+                        break;
+                    }
+                    Err(RecvTimeoutError::Disconnected) => return Err(GONE.into()),
+                }
+            } else {
+                self.answers.recv().map_err(|_| GONE)??;
+            }
         }
         let dt = t.elapsed();
         self.step_sum += dt;
         self.step_max = self.step_max.max(dt);
         self.requests += 1;
         self.latest().map(|f| TickInfo { tick: f.tick, rows: f.rows }).ok_or_else(|| GONE.into())
+    }
+
+    /// A frame without a new tick: nothing happened since the last one, so its events and changed parts must not be seen again.
+    fn repeat_frame(&mut self) {
+        self.repeats += 1;
+        self.late = true;
+        self.events.clear();
+        if let Some(p) = self.states.get_mut() {
+            Changed::default().put_into(&mut p.frame);
+        }
     }
 
     fn send(&self, m: ToSim) -> Result<(), String> {
@@ -394,7 +445,10 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
             return false;
         }
         let Some(p) = self.states.get_mut() else { return false };
+        let now = Instant::now();
+        self.late = (now - self.seen_at) / ((p.seq - self.seen) as u32).max(1) > PERIOD * 6 / 5;
         self.seen = p.seq;
+        self.seen_at = now;
         self.event_queue.take_until(p.seq, &mut self.events);
         let mut changed = Changed::default();
         for e in &mut self.events {
@@ -508,7 +562,7 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
         );
         if let Some(p) = self.states.get() {
             if p.seq != self.requests {
-                line.push_str(&format!("; {} ticks run, {} dropped by the clock", p.seq, p.dropped));
+                line.push_str(&format!("; {} ticks run, {} dropped by the clock, {} frames without a new tick", p.seq, p.dropped, self.repeats));
             }
         }
         line
@@ -722,6 +776,30 @@ mod tests {
         }
         let e = t.elapsed().as_secs_f64();
         assert!((0.4..0.65).contains(&e), "30 ticks in {e} s");
+    }
+
+    /// Step 11c: ticks of 41 ms do not hold the frames, and no event is seen twice.
+    #[test]
+    fn late_ticks_do_not_hold_the_frames() {
+        let mut link = SimLink::with_slow_ticks(FakeHost::default(), 0, Duration::from_millis(41));
+        link.tick().unwrap();
+        link.start_clock().unwrap();
+        let mut ticks = Vec::new();
+        let mut waits = Vec::new();
+        for _ in 0..40 {
+            let t = Instant::now();
+            link.tick_with(None).unwrap();
+            waits.push(t.elapsed());
+            ticks.extend(link.events().iter().map(|e| e.tick));
+            // The rest of a 60 Hz frame.
+            std::thread::sleep(PERIOD.saturating_sub(t.elapsed()));
+        }
+        // The first frame may wait a period more: no tick can be late before it is due.
+        waits.sort();
+        assert!(waits[35] < Duration::from_millis(9), "{waits:?}");
+        assert!(link.repeats > 15, "{}", link.repeats);
+        assert_eq!(ticks, (2..2 + ticks.len() as u64).collect::<Vec<_>>());
+        assert!((12..=18).contains(&ticks.len()), "{} ticks", ticks.len());
     }
 
     #[test]

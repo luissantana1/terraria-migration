@@ -73,6 +73,9 @@ impl HudLabels {
     }
 }
 
+/// The most ticks one frame steps the cursor colours by.
+const MAX_STEPS: u64 = 600;
+
 /// The client-kept values of the HUD layers. `buff_alpha` is `Main.buffAlpha` (zero until the first draw), `cursor` is the cursor
 /// pulse (`Main.CursorColor`, one step per sim tick). `prev_left`/`prev_right` give the release edges.
 pub struct HudState {
@@ -113,15 +116,15 @@ impl HudState {
     /// One frame's tick: the cursor pulse steps once per new sim tick when linked (`sim_tick` is the latest tick), and once per
     /// frame when there is no link (`None`).
     pub fn tick(&mut self, sim_tick: Option<u64>) {
-        let step = match sim_tick {
-            Some(t) => {
-                let new = self.last_tick != Some(t);
-                self.last_tick = Some(t);
-                new
-            }
-            None => true,
+        let steps = match sim_tick {
+            Some(t) => match self.last_tick.replace(t) {
+                // Every tick since the last frame (step 11c); a new world's count can jump, so bounded.
+                Some(last) => t.saturating_sub(last).min(MAX_STEPS),
+                None => 1,
+            },
+            None => 1,
         };
-        if step {
+        for _ in 0..steps {
             self.cursor.update(DEFAULT_MOUSE_COLOR);
             self.mouse_text.update();
         }
@@ -576,6 +579,12 @@ mod tests {
         assert_eq!(s.cursor.alpha, a, "the same tick does not step");
         s.tick(Some(6));
         assert_ne!(s.cursor.alpha, a, "a new tick steps");
+        let mut each = HudState::new();
+        for t in 5..=9 {
+            each.tick(Some(t));
+        }
+        s.tick(Some(9));
+        assert_eq!(s.cursor.alpha, each.cursor.alpha, "a frame with several ticks steps each");
         let mut u = HudState::new();
         u.tick(None);
         u.tick(None);

@@ -6,7 +6,7 @@
 //! `LightingEngine.ApplyPerFrameLights` does: at a frame rate above 60 a blur with no new update still shows the lights.
 //! No clock of the client's own: the count is the snapshot's.
 
-use terraria_rs::sim::snapshot::Snapshot;
+use terraria_rs::sim::snapshot::{LightRow, Snapshot};
 use trs_world::light::Engine;
 
 pub struct EntityLights {
@@ -20,14 +20,19 @@ impl EntityLights {
         (crate::switches::layer_on("TRS_ENTITY_LIGHTS", &["1"])).then_some(EntityLights { last_tick: None, added: 0 })
     }
 
+    /// The light list of one tick from the link's event queue (step 11c; those snapshots carry no list of their own).
+    pub fn add(&mut self, lights: &[LightRow], engine: &mut Engine) {
+        for l in lights {
+            engine.add_light(l.x, l.y, [l.r, l.g, l.b]);
+            self.added += 1;
+        }
+    }
+
     /// One frame: when the snapshot is a new update, add its light list; then set the engine's update count.
     pub fn advance(&mut self, snap: &Snapshot, engine: &mut Engine) {
         let tick = snap.world.tick;
         if self.last_tick != Some(tick) {
-            for l in &snap.lights {
-                engine.add_light(l.x, l.y, [l.r, l.g, l.b]);
-                self.added += 1;
-            }
+            self.add(&snap.lights, engine);
             self.last_tick = Some(tick);
         }
         engine.game_update_count = Some(tick);

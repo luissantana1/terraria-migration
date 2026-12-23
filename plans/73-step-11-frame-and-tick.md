@@ -117,3 +117,33 @@ effects, clothes, tileuse and chests: the same `[CAP]` lines and counters as 11a
 looked at). On the clock, offscreen: town alone 59.95 ticks a second, 0 dropped, with 47 ticks run during one 807 ms loading frame; tileuse and clothes
 (two captures at once) end in the same state as in lock-step, with 38 and 101 ticks dropped (where in the run was not looked at). Probe lines differ there: the script
 counts frames, the host's events count ticks. Not tried on a real display with vsync, nor by hand.
+
+## 11c status: drawing without waiting for late ticks (2026-12-23)
+
+**What changed.** On the clock, a frame waits for a new tick only while that tick can still be in time (`SimLink::tick_with`, `LATE` = 6 ms after the tick was
+due); then it draws the newest state again. Once ticks are known to be late, it waits at most 6 ms from its own start. Lock-step mode waits as before.
+
+- **A frame without a new tick** has no events and no changed parts (`repeat_frame`), so nothing is applied twice.
+- **A frame with several ticks** runs vanilla's `DoUpdate` steps once per tick (`frame_ticks` in `main.rs`): tree wind, graveyard fog, lightning, background, effects,
+  projectile, NPC and filter animations, cursor colours, mouse text, map panning. The effects and layers take at most 8 ticks a frame (filters 5): a long stall is
+  not replayed. What vanilla steps in `DoDraw` still steps once per frame (black fade, inventory fade, mushroom light).
+- **Lights:** each tick's `AddLight` list goes through the event queue, so the lights of skipped ticks reach the engine.
+- **Wheel:** a step counts from the slot sent last until two ticks have passed, so two frames before one tick no longer lose one.
+- **Autosave** goes by the wall clock (10 minutes), not by frames.
+- `TRS_SLOW_TICK_MS=N` (test switch) makes every tick N ms longer; the exit line also counts `frames without a new tick`.
+
+**Dialog bug fixed on the way** (old, since 10a.7): the NPC and sign dialog drew with no batch open, so it never showed; its panel also left out the button
+lines (`button_count` 0). `tools/capture/npctalk.script` opens it.
+
+**Checks.** 5,915 Rust tests. Lock-step scenes town, effects, clothes and tileuse: the same `[CAP]` lines and counters as 11b; death the same lines as 11a (run before
+the last change to the wait, which lock-step does not use). Pictures: three of the differing pairs looked at, only clouds. On the clock, offscreen, town alone:
+
+| Ticks | Frames a second | Ticks a second | Dropped |
+|---|---|---|---|
+| Normal | 60.7 | 59.5 | 0 |
+| 41 ms longer each | 75.9 (no display to hold it at 60) | 22.2 | 544 |
+
+In the normal run 26 of 407 frames had no new tick, next to single ticks that ran over 20 ms. With two captures at once, clothes dropped 183 ticks.
+
+**Known limits.** When ticks are slow the game runs slow, as vanilla without frame skip; making it less slow is 11d. Motion is not smoothed between ticks. A click that starts and
+ends inside one drawn frame is still lost, as in vanilla. Not tried on a real display with vsync, nor by hand; the wheel change has no test of its own.

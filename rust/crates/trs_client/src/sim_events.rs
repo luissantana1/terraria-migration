@@ -10,6 +10,7 @@ use std::sync::mpsc::Receiver;
 
 use terraria_rs::sim::effect::Effect;
 use terraria_rs::sim::nearby::NearbyChest;
+use terraria_rs::sim::snapshot::LightRow;
 
 use crate::creative_feed::HostResearch;
 use crate::hit_feed::HostHitFeed;
@@ -75,6 +76,8 @@ pub struct TickEvents {
     pub tick: u64,
     /// The client-effect rows, in emission order.
     pub effects: Vec<Effect>,
+    /// The tick's `Lighting.AddLight` calls: vanilla's light engine gets those of every update before its next pass.
+    pub lights: Vec<LightRow>,
     pub popups: Option<HostPopupFeed>,
     pub hits: Option<HostHitFeed>,
     /// The answer to this tick's tile request. A delta: skipping one would leave stale tiles.
@@ -92,6 +95,7 @@ impl TickEvents {
             seq,
             tick: f.tick,
             effects: std::mem::take(&mut f.snapshot.client_fx.rows),
+            lights: std::mem::take(&mut f.snapshot.lights),
             popups: f.popups.take(),
             hits: f.hits.take(),
             tiles,
