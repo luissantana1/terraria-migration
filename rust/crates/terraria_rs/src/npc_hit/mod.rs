@@ -165,8 +165,8 @@ pub fn rotated_by(v: V2, radians: f64) -> V2 {
     let s = radians.sin() as f32;
     (0.0f32 + (v.0 * c - v.1 * s), 0.0f32 + (v.0 * s + v.1 * c))
 }
-/// `Vector2 / float` as the game's FNA.dll on its Mono computes it: a division per component (the differential harness, 10b-10a2: a
-/// reciprocal multiply is one ulp off for `/ 10f`).
+/// `Vector2 / float` on the game's FNA.dll and Mono. Equal to `npc::fna_div` (the reciprocal taken in double) on 3 million measured
+/// divisions; a single-precision reciprocal is one ulp off in about a quarter of them (plan 72 "10b-10a2 status").
 pub fn vdiv(a: V2, d: f32) -> V2 {
     (a.0 / d, a.1 / d)
 }

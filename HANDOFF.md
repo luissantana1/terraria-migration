@@ -1,8 +1,9 @@
-# Handoff: project state (2026-12-20, end of session)
+# Handoff: project state (2026-12-23)
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
-(`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way; the next sub-step is
-10b-8 part 5 (partial: open items and three questions in plan 72 "10b-8 part 5 status"; parts 1-4 built, see plan 72 "10b-8 status"). Stop after each sub-step and report.
+(`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way: 10b-0, 3, 4, 6, 7, 8 and 9 are
+closed, 10b-10a1 and a2 are done. **The next sub-step is 10b-10a3 and waits for the user's go** (plan 72 "10b-10a measure and split" and "Where
+10b stands (2026-12-23)", which has the recipe for a further part). Stop after each sub-step and report.
 
 
 ## Next actions (approved by the user 2026-12-21; start only when the user says so)
@@ -34,7 +35,7 @@ Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE
 25. 10b-9h2d DONE (plan 72 "10b-9h2d status"): armour and accessory visuals native (`player_visuals/`, generated field table `tools/gen-player-visuals.py [--check]`, `PlayerVisualsBridge.cs`, mode `player-visuals-native`, unit 58 glue 258103-258105); harness `tools/player-visuals-diff.sh` (Mono) 48k equal; smoke clean.
 26. 10b-9h2e DONE (plan 72 "10b-9h2e status"): ChangeDir, RemoveAllGrapplingHooks, PlayerNoSpaceTeleport, QuickMinecart(Snap), IsRope, CanMount, TryDismountWithResult, BigMimicSummonCheck, GasTrapCheck native (`player_misc/`, `PlayerMiscBridge.cs`, mode `player-misc-native`); the gem scan, `movementAbilitiesCache` and `doorHelper` glue stay managed services (decided there); harness `tools/player-misc-diff.sh` (Mono) 25k equal; smoke clean. 10b-9 CLOSED.
 27. 10b-10a1 DONE (plan 72 "10b-10a1 status"): part a1 of `NPC.HitEffect` native with the frame for a2-a8 (`npc_hit/`, coverage table `tools/gen-npc-hit.py [--check]`, `NpcHitBridge.cs`, mode `npc-hit-native`, `[NPC-HIT]`, capture event `npchit`); harness `tools/npc-hit-diff.sh` (Mono) 60k equal, 22 breaks caught; smoke clean.
-28. 10b-10a2 DONE (plan 72 "10b-10a2 status"): part a2 native (`npc_hit/a2.rs`, 120 types); frame fix (op values in `args[14]`: `-0f` read as a throw before); `Vector2 / float` divides on the game's FNA; harness 40k equal, 24 breaks caught; smoke clean. NEXT (waits for the user): 10b-10a3.
+28. 10b-10a2 DONE (plan 72 "10b-10a2 status"): part a2 native (`npc_hit/a2.rs`, 120 types); frame fix (op values in `args[14]`: `-0f` read as a throw before); harness 40k equal, 24 breaks caught; smoke clean. NEXT (waits for the user): 10b-10a3.
 Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod performance) is in `PLATFORM_ARCHITECTURE.md` §13.
 
 ## Where the project stands
@@ -42,10 +43,10 @@ Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod
 - **Goal:** Terraria ported to native Rust/Vulkan, the same input giving the same gameplay and look as vanilla
   (`VALIDATION_RULES.md`). 1.0 needs every step through 15b ("No C# left"). Order of work: `PLATFORM_ARCHITECTURE.md` §11.
 - **Done:** steps 0b, 1-9, 10a (the native Rust client plays against the headless C# host over loopback; FNA and the C#
-  client are gone), the 10a visual rounds 1-10, and 10b-0, 10b-3, 10b-4 (below).
+  client are gone), the 10a visual rounds 1-10, and 10b-0, 3, 4, 6, 7, 8, 9, 10a1 and 10a2 (below).
 - **Snapshot** v60, **command kinds** up to 27, **typed link frames** down 0x81-0x94 and up 0x90-0x92 (next free: down 0x95,
   up 0x93). None changed in 10b so far.
-- **Head:** `master`, local only. **Not pushed**: origin is at `759a006`, about 1,540 commits behind. Push only when the user
+- **Head:** `master`, local only. **Not pushed**: origin is at `759a006`, about 1,640 commits behind. Push only when the user
   asks.
 
 ## Step 10b so far (plan 72 has every detail and commit)
@@ -77,7 +78,8 @@ Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod
 | 10b-9h2e | DONE (smoke clean) | the small player, mount and chest methods native (`player_misc/`, `PlayerMiscBridge.cs`, mode `player-misc-native`, `[PLAYER-MISC]`); three glue services stay managed; 10b-9 CLOSED; plan 72 "10b-9h2e status". |
 | 10b-10a1 | DONE (smoke clean) | `NPC.HitEffect` part a1 native (`npc_hit/`, generated coverage table, `NpcHitBridge.cs`, mode `npc-hit-native`, `[NPC-HIT]`); 77 NPC types native; plan 72 "10b-10a1 status". |
 | 10b-10a2 | DONE (smoke clean) | `NPC.HitEffect` part a2 native (`npc_hit/a2.rs`); 120 NPC types native; frame fix for `-0f` op values; plan 72 "10b-10a2 status". |
-| 10, 11, 12, 13, 5, gate | not started | In that order (plan 72 "10b plan refresh", "Refreshed order and size"). |
+| 10b-10a3 | NEXT (waits for the user) | `NPC.HitEffect` part a3: the rest of the 522 chain from 411, 370-373, 387, 520, 392-395, the gold critters; 190 NPC types native after it. |
+| 10b-10a4-a8, b1-b4, c1, c2, d; 11; 12a1, a2, b, c; 13; 5 (paused); gate | not started | In that order (plan 72 "10b plan refresh", "Refreshed order and size", and "Where 10b stands (2026-12-23)"). |
 
 ### The world-phase framework (built in 10b-4, reused by later phases)
 
@@ -118,6 +120,7 @@ will be re-wired again when 10b-8/9/10 move those callers.
 - **Pending check, 10b-8 QuickBuff:** the native `QuickBuff` (entry 960) is unexercised on the linked host because the link carries no quick-buff input (`LinkedLocal.cs` 241 sends `QuickMount`, `QuickHeal`, `QuickMana` only); B does nothing natively or managed. Needs the user's OK for a quick-buff input bit, then `scratch-repro/visual/n10b8-quick.script` (potions 292 and 290, B, `pstate`) against vanilla. Quick mount (R) is checked: mounts natively, 0 failures.
 - 10b-8 part 4: an underground torch-luck scene (the arena is above the surface line, so the native torch row scan did not run), the WoF tongue and the DD2 crystal purge against vanilla.
 - 10b-8 GrabItems: the failure path (while entry 979 failed, nothing was picked up: the managed fallback did not run), a full inventory, the void vault and the gold ring against vanilla (`scratch-repro/visual/n10b8-grab.script` covers the plain case, equal to managed).
+- 10b-10a: `NPC.HitEffect` native, the hits and deaths of each part's NPC types against vanilla (`scratch-repro/visual/n10b10a*-hit.script` compare native with `NATIVE_SIM=0` only); `daybreak` and the party hats have harness coverage but no smoke scene.
 - The full arena, census, surface, forest, cave, death, dark and hover scenes, port against vanilla.
 
 ## How to work here

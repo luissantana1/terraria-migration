@@ -262,7 +262,7 @@ step 13), `NPC.AI` 21,728 (ported). `Projectile.Kill` 7,242 is held as 10b-9k: R
 | 10b-9g | spawning and tools: `NewProjectile` 10865-11105, `NewNPC`, `ReleaseNPC`, smart-cursor pickaxe/axe steps, `PickTile`, golf, lights, `PlaceLiquid`, `AddWater`, `CheckMana` | ~1,020 | measured | 2,900 |
 | 10b-9h1-h2 | the remaining service callees (each under 50 lines) | ~1,900 | bound | 5,300 |
 | 10b-9k | `Projectile.Kill` parts still in C# (only if the census finds them) | 0-7,242 | bound | 0-20,000 |
-| 10b-10a1-a8 | `NPC.HitEffect` 82657-91104 (hit and death dust/gore per NPC type), eight parts of ~1,050 | 8,448 | bound (census confirms it still runs in C#) | 23,700 |
+| 10b-10a1-a8 | `NPC.HitEffect` 82657-91104 (hit and death dust/gore per NPC type), eight parts of ~1,050 | 8,448 | bound (census confirms it still runs in C#); a1, a2 DONE | 23,700 (a1 and a2 came to about 2,000 together, so well under) |
 | 10b-10b1-b4 | `NPC.SpawnAnNPC` 1284-5251, four parts of ~1,000; with `SetSpawnFlagsForChosenTile`, `PostCheckChosenSpawnTile` | 4,227 | measured | 11,800 |
 | 10b-10c1 | `BuffApplyVFX` 92444-92847, `DoDeathEvents` 80164-80481 | 731 | measured | 2,000 |
 | 10b-10c2 | water collision, buff set flags, DOTs, lava, soul drain, blood moon, buff reset/clear | ~700 | measured | 2,000 |
@@ -6520,11 +6520,11 @@ Part a1 of `NPC.HitEffect` (pristine NPC.cs 82662-83705) is native, with the fra
 - **Rust:** `terraria_rs/src/npc_hit/`: `mod.rs` (the frame: `HitNpc` snapshot, `HitEnv` host trait with typed helpers in vanilla's spelling,
   `hit_effect`, `PARTS_DONE = 1`, `covered(type)`, `AI_121_QueenSlime_GetDustColor` and `AI_113_WindyBalloon_GetSlaveNPC` ported), `a1.rs` (the 32
   branches in vanilla's order), `ffi.rs` (`trs_npc_hit_effect(ctx, hitDirection, dmg, flags, host)`: 0 ran, 2 a host op threw, 3 panic, 4 type
-  not covered; op codes 1-3 rand, 10-15 dust, 20-23 gore, 30 snapshot refresh, 31-33 other NPCs and `AddBuff`, 40 the rare calls), `coverage.rs`
+  not covered; since a2 an op's value comes back in `args[14]`; op codes 1-3 rand, 10-15 dust, 20-23 gore, 30 snapshot refresh, 31-33 other NPCs and `AddBuff`, 40 the rare calls), `coverage.rs`
   (generated). The snapshot is refilled after every operation that can change the NPC (`Transform`, NPC writes, `AddBuff`, the rare calls).
 - **Coverage:** `tools/gen-npc-hit.py [--check] [--list]` parses `HitEffect`'s chains, reads each condition as a three-valued test on `type`
-  (`IsGoldCritter`/`IsTownPet` from NPCID.cs), follows `Transform(N)` and the long chain's default `else` (`if (type != 156) return;`). No chain
-  condition outside a1 tests anything but the type, so the parts go native cleanly: 77 types after a1, then 120, 190, 273, 403, 497, 611, 697.
+  (`IsGoldCritter`/`IsTownPet` from NPCID.cs), follows `Transform(N)` and the long chain's default `else` (`if (type != 156) return;`). Outside a1
+  every branch condition names its types (some add a test on `life`, `dmg` or `netMode`, which counts as "can match"), so the parts go native cleanly: 77 types after a1, then 120, 190, 273, 403, 497, 611, 697.
   686 stays managed until a7 (it turns into 680, a town pet); the town NPCs reach the long chain (a4-a8).
 - **C#:** `csharp/common/PortDiag/NpcHitBridge.cs` (log line `[NPC-HIT]`, counters `Calls`, `Declined`); rewriter mode `npc-hit-native` (table
   `NpcHitHooks`, one hook after `if (!active) return;`, so on the dedicated host it sits inside the hit-feed wrapper), applied to both trees;
@@ -6536,7 +6536,7 @@ Part a1 of `NPC.HitEffect` (pristine NPC.cs 82662-83705) is native, with the fra
   rotation, the 594 gore offset, the prism hue, 521's speed, 668's box, the queen slime alpha and lerp order, 667's gore velocity, 551's progress
   test, the 576 rotation, 618's `Right`, 541's color, 572's sound slot, the clone test, 618's death scale, 566's gores, 661's death velocity, the
   windy slave's position and test, `NextVector2Circular`'s product order), all caught; source restored (cmp).
-- **Smoke:** `scratch-repro/visual/n10b10a1-hit.script` (`npchit` over the 46 a1 types and 70, 72), native against `NATIVE_SIM=0`: every
+- **Smoke:** `scratch-repro/visual/n10b10a1-hit.script` (`npchit` over 46 types: 44 of a1's and 70, 72), native against `NATIVE_SIM=0`: every
   `npchit` line equal (lives and the `Main.rand` position after each type), `pstate`, `ticks.csv` and the tilesum hash equal, the hit feed equal
   (3,530 dust, 447 gore, 178 texts); the grabs differ only in the top pixel row. 180 native calls. (Script note: host events start at the first
   key, and the client ends at its last grab.)
@@ -6559,8 +6559,9 @@ and `chain_522`, the first part of the chain 522 ... 402, which returns whether 
 - **Frame fix (affects a1 too):** an op's value now comes back in `args[14]` and the return code only says whether a managed call threw. Before,
   a float read of `-0f` (bits `int.MinValue`) looked like the THROW answer and stopped the native body. The stop unwinds with `resume_unwind`
   (no panic message).
-- **Measured:** `Vector2 / float` on the game's FNA.dll and Mono divides per component; a reciprocal multiply is one ulp off for `/ 10f`
-  (405/406's dust). `vdiv` divides. (Other modules' notes say reciprocal; worth a look when they are next touched.)
+- **Measured:** `Vector2 / float` (405/406's dust, `/ 10f`). My first `vdiv` took the reciprocal in single precision and was one ulp off. On
+  the game's Mono with FNA.dll, 3,000,000 divisions: a true division and the reciprocal taken in double (`npc::fna_div`, what the other modules
+  use) both match every time, the single-precision reciprocal misses 835,298. So `vdiv` and `fna_div` agree and the other modules are right.
 - **Harness:** 40,000 cases, 0 mismatches; the stubs gained tiles (built only for 429, sometimes too small so the search throws as vanilla
   does), players, `Collision`, `Projectile.NewProjectile`, `NewNPC`/`CountNPCS`, `ThrowPieces`, `oldPos`, the NPC color; gore alpha and
   timeLeft are compared; dmg is biased for 437/398 (9999, 1337) and 488, the neighbours for 405's count. Sensitivity: 24 breaks, all caught
@@ -6569,3 +6570,20 @@ and `chain_522`, the first part of the chain 522 ... 402, which returns whether 
 - **Smoke:** `scratch-repro/visual/n10b10a2-hit.script` (`npchit` over 34 a2 types), native against `NATIVE_SIM=0`: every `npchit` line,
   `pstate`, `ticks.csv` and the tilesum hash equal; the hit feed equal (2,309 dust, 162 gore, 122 texts); the grabs differ only in the top pixel
   row. 126 native calls.
+
+### Where 10b stands (2026-12-23)
+
+Left: 10b-10 a3-a8 (six parts), b1-b4, c1, c2, d; 10b-11; 10b-12 a1, a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 20
+stops and the gate, if none of the later rows splits further. How to do a further `HitEffect` part:
+
+1. List its branches: `tools/gen-npc-hit.py --list | grep "^a3"`; read them in pristine NPC.cs.
+2. Port them in `npc_hit/aN.rs`, in vanilla's order (order of `Main.rand` draws, of the arguments, and of the `else if` chain), call `aN::run`
+   from `hit_effect` and raise `PARTS_DONE`. a3 starts inside a chain: call it only when `a2::chain_522` returned false.
+3. New NPC fields go at the end of `HitNpc` and `NpcHitCtx` alike; new managed calls get a `call` code (`CALL_WITH` for several arguments).
+   The rewriter hook is in place and `coverage.rs` does not change.
+4. `tools/npc-hit-diff.sh` cuts the pristine method after part `PARTS_DONE` by itself; add the part's types to `Types`, and stubs for what its
+   text needs. Then breaks, both C# builds, and the `npchit` smoke against `NATIVE_SIM=0`.
+
+Pitfalls: a break needs a harness case that reaches it (check the 0-mismatch ones: harness gap, or a change with no effect); the break script edits
+the Rust source, so build nothing else meanwhile and compare the source with its backup afterwards; a smoke script needs a key press (the
+host's events start at the first one) and a `grab` after its last event (the client ends at its last grab).
