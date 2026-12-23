@@ -64,9 +64,22 @@ internal static class LinkedLocal
 	// Load return at once (the linked host neither writes nor reads achievements.dat; local saves are step 15b). Unlinked: never set.
 	internal static bool AchievementsOn { get; private set; }
 
+	// The visual clocks vanilla's client steps in DoUpdate (Main.cs 17017-17027 and 17356): a dedicated server returns before
+	// timeForVisualEffects and updates with an empty GameTime, so both stood still and every draw that reads the snapshot's clocks
+	// (shader passes, pulses, dyes) was frozen. One step per linked tick; the game time counts 1/60 s per tick.
+	private static long _visualTicks;
+	private static void StepVisualClocks()
+	{
+		if (!Main.dedServ) return;
+		if (++Main.timeForVisualEffects >= 216000.0) Main.timeForVisualEffects = 0.0;
+		_visualTicks++;
+		if (!Main.GlobalTimerPaused) Main.GlobalTimeWrappedHourly = (float)(_visualTicks / 60.0 % 3600.0);
+	}
+
 	internal static void Begin()
 	{
 		if (!HostTransport.Enabled || Active) return;
+		StepVisualClocks();
 		if (!_created)
 		{
 			_created = true;

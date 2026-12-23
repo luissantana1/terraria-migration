@@ -193,8 +193,9 @@ pub struct MiscOwned {
     matrix: [[f32; 4]; 4],
     images: [Option<MiscImageId>; 3],
     after_sprites: usize,
-    /// `SamplerState.LinearClamp` instead of the wrap sampler (plan 69, L4: 995's `MaskedFade` pans past the texture's edge).
-    clamp: bool,
+    /// `LinearWrap` (the default), `LinearClamp` (plan 69, L4: 995's `MaskedFade` pans past the texture's edge) or the batch's
+    /// `PointClamp` (a pass without `UseImage0` leaves sampler 0 as it is).
+    sampler: MiscSampler,
 }
 
 /// The misc quad of a sprite drawn with the misc pass `pass_name` (plan 69, L4: 995's `MaskedFade`, part 4: the lunar pillars'
@@ -241,7 +242,44 @@ pub fn misc_quad(s: &Sprite, pass_name: &str, images: &[(MiscImageId, (i32, i32)
         matrix: trs_present::misc_draw::matrix_columns(trs_present::strip_drawers::normalized_view_matrix(view[1], view[2], view[0])),
         images: [Some(img0), img1, None],
         after_sprites,
-        clamp,
+        sampler: if clamp { MiscSampler::LinearClamp } else { MiscSampler::LinearWrap },
+    })
+}
+
+/// The misc quad of a `SpriteBatch` sprite drawn with the `RainbowTownSlime` pass (Main.cs 25778-25798: the bodies of 676 and 681): the
+/// sprite's own geometry (`dst` is where the origin lands; rotation and mirroring as the sprite pipeline applies them), its texture as
+/// image 0, and the batch's `PointClamp`. `time` is `Main.GlobalTimeWrappedHourly`.
+pub fn rainbow_slime_quad(s: &Sprite, image: (MiscImageId, (i32, i32)), time: f32, view: [f32; 3], after_sprites: usize) -> Option<MiscOwned> {
+    let pass = trs_present::misc_draw::misc_pass_index("RainbowTownSlime")?;
+    let (img, size) = image;
+    let (src, dst) = (s.src, s.dst);
+    let (tw, th) = (size.0 as f32, size.1 as f32);
+    let scale = [dst[2] / src[2], dst[3] / src[3]];
+    let params = trs_present::misc_draw::MiscParams { time, source_rect: src, draw_position: [dst[0], dst[1]], image_size0: [tw, th], ..Default::default() };
+    let registers = trs_present::misc_draw::misc_registers(pass, &params).ok()?;
+    let (sin, cos) = s.rot.sin_cos();
+    let colour = s.color.map(|c| (c * 255.0).round() as u8);
+    let vertices = [(0f32, 0f32), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
+        .iter()
+        .map(|&(cx, cy)| {
+            let (x, y) = (cx * dst[2] - s.origin[0] * scale[0], cy * dst[3] - s.origin[1] * scale[1]);
+            let (u, v) = (if s.flip_x { 1.0 - cx } else { cx }, if s.flip_y { 1.0 - cy } else { cy });
+            trs_render::MiscVertex {
+                position: [dst[0] + x * cos - y * sin, dst[1] + x * sin + y * cos, 0.0],
+                color: colour,
+                uv: [(src[0] + u * src[2]) / tw, (src[1] + v * src[3]) / th, 0.0],
+            }
+        })
+        .collect();
+    Some(MiscOwned {
+        pass: ShaderId::misc(pass as u16),
+        vertices,
+        indices: vec![0, 1, 2, 2, 1, 3],
+        registers,
+        matrix: trs_present::misc_draw::matrix_columns(trs_present::strip_drawers::normalized_view_matrix(view[1], view[2], view[0])),
+        images: [Some(img), None, None],
+        after_sprites,
+        sampler: MiscSampler::PointClamp,
     })
 }
 
@@ -258,7 +296,7 @@ impl MiscOwned {
             s0: self.images[0].map_or(MiscS0::White, MiscS0::Image),
             s1: self.images[1],
             s2: self.images[2],
-            sampler: if self.clamp { MiscSampler::LinearClamp } else { MiscSampler::LinearWrap },
+            sampler: self.sampler,
             blend: Blend::Alpha,
             cull: MiscCull::CounterClockwise,
             after_sprites: self.after_sprites,
@@ -720,7 +758,7 @@ impl Projs {
             matrix: trs_present::misc_draw::matrix_columns(normalized_view_matrix(view[1], view[2], view[0])),
             images,
             after_sprites,
-            clamp: false,
+            sampler: MiscSampler::LinearWrap,
         }))
     }
 
@@ -756,6 +794,25 @@ impl Projs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_rainbow_slime_quad_keeps_the_sprites_geometry() {
+        let pass = trs_present::misc_draw::misc_pass_index("RainbowTownSlime").unwrap();
+        let s = Sprite { origin: [15.0, 10.0], flip_x: true, ..Sprite::plain(TextureId(1), [0.0, 40.0, 30.0, 20.0], [100.0, 200.0, 30.0, 20.0], [1.0; 4]) };
+        let q = rainbow_slime_quad(&s, (MiscImageId(0), (30, 80)), 2.0, [1.0, 800.0, 600.0], 5).unwrap();
+        assert_eq!((q.pass, q.after_sprites, q.sampler), (ShaderId::misc(pass as u16), 5, MiscSampler::PointClamp));
+        // `dst` is where the origin lands; the mirror turns the texture only.
+        assert_eq!(q.vertices[0].position, [85.0, 190.0, 0.0]);
+        assert_eq!(q.vertices[3].position, [115.0, 210.0, 0.0]);
+        assert_eq!((q.vertices[0].uv, q.vertices[3].uv), ([1.0, 0.5, 0.0], [0.0, 0.75, 0.0]));
+        // The preshader: the source rectangle's corner in uv, its inverse size in uv, and `uTime * 0.16`.
+        assert_eq!((q.registers[0][1], q.registers[1][0], q.registers[1][1]), (0.5, 1.0, 4.0));
+        assert!((q.registers[2][0] - 0.32).abs() < 1e-6);
+        // A quarter turn, clockwise on screen: the top left corner goes to the top right.
+        let q = rainbow_slime_quad(&Sprite { rot: std::f32::consts::FRAC_PI_2, ..s }, (MiscImageId(0), (30, 80)), 2.0, [1.0, 800.0, 600.0], 5).unwrap();
+        let p = q.vertices[0].position;
+        assert!((p[0] - 110.0).abs() < 1e-3 && (p[1] - 185.0).abs() < 1e-3, "{p:?}");
+    }
 
     #[test]
     fn owner_types_are_drawn_and_read_their_owner() {

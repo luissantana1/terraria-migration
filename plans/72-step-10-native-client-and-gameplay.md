@@ -6661,7 +6661,14 @@ lava, drowning, buff flags, DOTs, soul drain, blood moon) are native since ABI 3
   ticks; `tools/capture/effects.script` (new, 8 weapons and 9 enemies) judged against vanilla: same trails, smoke and enemy dust. 2,194 and 588 unit
   tests pass; server, host and client 0 errors.
 - **Vanilla capture tool:** it had stopped compiling when `CensusEvents.cs` gained port-only events; those are now under `#if !VANILLA_CAPTURE`.
-- **Open:** the shimmer slime (676) is grey in the port, rainbow-coloured in vanilla (gate list).
+- **Shimmer slime (676) and town slime (681), fixed 2026-12-23.** Two causes. (1) Vanilla draws their body through the `RainbowTownSlime` misc pass
+  (Main.cs 25777-25798), the port drew a plain sprite: `rainbow_slime_quad` in `trs_client/src/projectiles.rs`, used by the NPC layer, with
+  the batch's `PointClamp`. (2) `Main.timeForVisualEffects` and `GlobalTimeWrappedHourly` stood still on the linked host (a dedicated server
+  returns before the first and updates with an empty `GameTime`), so every draw and dust colour reading them was frozen:
+  `LinkedLocal.StepVisualClocks` steps both once per linked tick. Checks: `tools/capture/rainbow.script` against vanilla (same bands moving
+  the same way; the phase depends on when the game started); motion unchanged on 201 ticks; the 10b-10c/d smoke with `SIM_EFFECTS=0` against
+  `NATIVE_SIM=0`: 352 lines and 653 ticks equal; 589 `trs_client` and 334 `trs_present` unit tests pass; server and host 0 errors.
+- **Open:** the disco colour, `masterColor` and the tile glow `gFade` (frame 0x8B, `VisualFeed.cs`), and the other `DoUpdate_Animate*` steps a dedicated server skips, are not stepped on the linked host (Main.cs 17340-17347; read in the code, not measured), so rainbow-coloured items and tile glows should stand still.
 
 ## Where 10b stands (2026-12-23)
 

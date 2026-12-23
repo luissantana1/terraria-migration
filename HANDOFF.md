@@ -129,7 +129,8 @@ will be re-wired again when 10b-8/9/10 move those callers.
 - 10b-10a: `NPC.HitEffect` native, the hits and deaths of each part's NPC types against vanilla (`scratch-repro/visual/n10b10a*-hit.script` compare native with `NATIVE_SIM=0` only); `daybreak` and the party hats have harness coverage but no smoke scene.
 - (Not open, for reference) The one gore more in the HitEffect smoke with the native sim on (1,818 against 1,817) is Santa-NK1's (346) gore 517 at half life: `StrikeNPC` makes it in vanilla too, but with `NATIVE_SIM=0` that call sits outside the hit-feed window and is not sent. The native side is right.
 - DONE 2026-12-23: projectile, NPC and tile dust and gore reach the linked client (plan 72 "Effects of projectiles and NPCs on the linked client"). For the gate: the arena against vanilla with them on; the boss and event effects were not looked at.
-- OPEN (found 2026-12-23): the shimmer slime (676) is drawn grey in the port, rainbow-coloured in vanilla (`tools/capture/effects.script`, grabs n1_a and n1_b).
+- Shimmer slime (676) and town slime (681): rainbow shader and moving colours fixed 2026-12-23, judged against vanilla (`tools/capture/rainbow.script`).
+- OPEN (found 2026-12-23): the disco colour, `masterColor` and the tile glow `gFade` (frame 0x8B, `VisualFeed.cs`), and the other `DoUpdate_Animate*` steps a dedicated server skips, are not stepped on the linked host (Main.cs 17340-17347; read in the code, not measured), so rainbow-coloured items and tile glows should stand still.
 - (Not open, for reference) `Main.rand` parts between the native sim and `NATIVE_SIM=0` because deferred effects draw from their own stream (approved 2026-12-03). Compare with `SIM_EFFECTS=0`: then the 10b-10 smokes are equal draw for draw (plan 72 "10b-10c and 10b-10d status").
 - The full arena, census, surface, forest, cave, death, dark and hover scenes, port against vanilla.
 

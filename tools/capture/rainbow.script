@@ -1,0 +1,11 @@
+0 arena
+30 key a down
+31 key a up
+90 tele 34878 3078
+92 stats 400 400 200 200
+100 npc 676 -120 0 0
+101 npc 681 120 0 0
+130 grab r_a
+160 grab r_b
+200 grab r_c
+220 end

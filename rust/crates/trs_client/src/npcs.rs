@@ -61,7 +61,10 @@ const DRAW_SEED: i32 = 3;
 /// reads its trail from the dump's trail table (without that table the layer keeps its stand-in box).
 ///
 /// Not drawn by the layer, and why (plan 69, 7c part 4 status): 120, 124, 140, 160 (trail, headgear, afterimage and glow-mask
-/// draws not ported); 681 (portrait shader) and 683 and 687 (the time-dependent GetAlpha); 676 (the same portrait shader).
+/// draws not ported); 683 and 687 (the time-dependent GetAlpha).
+
+/// The slimes whose body vanilla draws through the `RainbowTownSlime` pass (Main.cs 25777-25798): the shimmer slime and the town slime.
+const RAINBOW_SLIMES: [i32; 2] = [676, 681];
 
 /// Type 1's `GetAlpha` cases (NPC.cs 94730-94750) that return the colour as it is: not in the generic draw, so such a row
 /// keeps the stand-in. 8 is listed without the `Main.getGoodWorld` test (the layer cannot read it): stand-in for 8 always.
@@ -237,6 +240,8 @@ pub struct Npcs {
     misc: std::cell::RefCell<Vec<crate::projectiles::MiscOwned>>,
     /// `Images/Misc/Perlin` as a misc image, loaded by [`Npcs::prepare_misc`] (plan 69, L4 part 4).
     perlin: Option<(trs_render::MiscImageId, (i32, i32))>,
+    /// The sheets of [`RAINBOW_SLIMES`] as misc images, loaded by [`Npcs::prepare_misc`].
+    rainbow_sheets: [Option<(trs_render::MiscImageId, (i32, i32))>; 2],
     /// The trail side table of the dump (the NPCs whose draw reads `oldPos`), see [`trail_of`].
     trail_rows: Vec<TrailRow>,
     trail_points: Vec<TrailPoint>,
@@ -375,6 +380,7 @@ impl Npcs {
             pillar_events: std::cell::RefCell::new(Vec::new()),
             misc: std::cell::RefCell::new(Vec::new()),
             perlin: None,
+            rainbow_sheets: [None; 2],
             trail_rows: Vec::new(),
             trail_points: Vec::new(),
             slots: Vec::new(),
@@ -695,6 +701,12 @@ impl Npcs {
     pub fn prepare_misc(&mut self, content: &mut Content, renderer: &mut dyn Renderer) {
         if self.perlin.is_none() && self.rows.iter().any(|r| matches!(r.type_, 422 | 493 | 507 | 517)) {
             self.perlin = content.misc_image(trs_present::npc_draw_boss::PERLIN, renderer);
+        }
+        // The rainbow slimes' sheets as misc images, for their body's shader pass.
+        for (k, t) in RAINBOW_SLIMES.into_iter().enumerate() {
+            if self.rainbow_sheets[k].is_none() && self.rows.iter().any(|r| r.type_ == t) {
+                self.rainbow_sheets[k] = content.misc_image(&format!("Images/NPC_{t}"), renderer);
+            }
         }
     }
 
@@ -1049,7 +1061,13 @@ impl Npcs {
             // Plan 69, L4 part 4: a misc-pass sprite (the pillar's force field) is a misc quad, drawn among the sprites by its
             // position (as the projectile layer does); the others are zoomed as before.
             let mut kept = Vec::with_capacity(local.len());
+            // 676 and 681 (Main.cs 25778-25798): the body, their first sprite, draws through `RainbowTownSlime`.
+            let mut rainbow = RAINBOW_SLIMES.iter().position(|&t| t == r.type_).and_then(|k| self.rainbow_sheets[k]);
             for s in local {
+                if let Some(q) = rainbow.take().and_then(|img| crate::projectiles::rainbow_slime_quad(&s, img, global_time, [v.zoom, px.0 as f32, px.1 as f32], out.len() + kept.len())) {
+                    self.misc.borrow_mut().push(q);
+                    continue;
+                }
                 if s.shader.is_misc() {
                     let quad = self.perlin.and_then(|img| crate::projectiles::misc_quad(&s, "ForceField", &[img], [v.zoom, px.0 as f32, px.1 as f32], out.len() + kept.len(), false));
                     match quad {
