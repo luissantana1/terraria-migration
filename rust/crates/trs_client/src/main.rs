@@ -879,6 +879,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 t.honey_block_count = m.honey_block_count;
                 bg_scene = Some(sc);
             }
+            if let Some(fx) = effects.as_mut() {
+                fx.drip_zones = [m.zone_corrupt, m.zone_crimson, m.zone_hallow];
+            }
             if let Some(f) = filters.as_mut() {
                 f.facts = trs_client::filters::SceneFacts {
                     zone_rain: m.zone_rain,

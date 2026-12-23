@@ -236,6 +236,25 @@ fn wind_cycle(w: &World, env: &DrawEnv, x: i32, y: i32) -> f32 {
     num2 * lerp
 }
 
+/// The type of the ground a tree's foliage stands on, at `xoffset` from its tile (0 for the top, 1 and -1 for the branches), as
+/// the foliage lookups find it; `None` when they find no foliage (`EmitTreeLeaves` then does not run).
+pub fn leaf_ground(w: &World, tree_type: u16, x: i32, y: i32, xoffset: i32) -> Option<u16> {
+    for k in 0..100 {
+        let ground = tile_at(w, x + xoffset, y + k)?.tile_type;
+        let id = ground as u32;
+        let found = match tree_type {
+            5 => matches!(ground, 2 | 477 | 23 | 661 | 70 | 199 | 662 | 60 | 147 | 109 | 492),
+            583..=589 => tile_sets::conversion::STONE.has(id) || tile_sets::conversion::MOSS.has(id),
+            596 | 616 => tile_sets::conversion::GRASS.has(id),
+            _ => ground == 633,
+        };
+        if found {
+            return Some(ground);
+        }
+    }
+    None
+}
+
 /// The tree frame `WorldGen.GetTreeFrame` reads from the tile's frame Y (220 and 242 pick frames 1 and 2).
 fn tree_frame(t: &Tile) -> i32 {
     match t.frame_y {

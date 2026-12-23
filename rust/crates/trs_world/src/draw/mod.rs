@@ -25,6 +25,7 @@ mod minecart_track;
 mod paint_settings;
 pub mod tile_data;
 mod tiles;
+pub use tiles::is_visible as tiles_visible;
 pub mod trees;
 mod walls;
 

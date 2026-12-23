@@ -77,6 +77,7 @@ pub mod slot_host;
 pub mod sound_effects;
 pub mod switches;
 pub mod tile_feed;
+pub mod tile_particles;
 pub mod ui_bridge;
 pub mod ui_sheets;
 pub mod sound_effects_gen;

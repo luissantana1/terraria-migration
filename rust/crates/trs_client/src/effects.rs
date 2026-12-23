@@ -28,11 +28,13 @@ use trs_present::player_shampoo::BodyDust;
 use trs_render::{Renderer, Sprite, TextureId};
 use trs_world::light::{torch_light, Engine};
 use trs_world::rng::UnifiedRandom;
+use trs_world::draw::Area;
 use trs_world::World;
 
 use crate::content::Content;
 use crate::native_world::{load_collision_grid, LightCall, NativeWorld};
 use crate::npcs::PendingEffect;
+use crate::tile_particles::{self, Facts};
 use crate::world_view::WorldView;
 
 /// Vanilla's tick rate: `Main.Update` runs 60 times a second.
@@ -73,6 +75,8 @@ pub struct Effects {
     /// `AmbientWindSystem` and the local player's centre while in a graveyard (`None` outside).
     ambient: crate::ambient_wind::AmbientWind,
     ambient_center: Option<Vec2>,
+    /// The view's corrupt, crimson and hallow zones (the sand drip's colour).
+    pub drip_zones: [bool; 3],
     accumulator: f64,
     ticks: u64,
     dust_emitter: Option<Emitter>,
@@ -128,6 +132,7 @@ impl Effects {
             rng: UnifiedRandom::new(SEED),
             ambient: crate::ambient_wind::AmbientWind::new(),
             ambient_center: None,
+            drip_zones: [false; 3],
             accumulator: 0.0,
             ticks: 0,
             dust_emitter,
@@ -277,6 +282,29 @@ impl Effects {
                 }
                 if let Some(c) = self.ambient_center {
                     self.ambient.update(&mut self.gore, &genv, &mut nw, &mut self.rng, c);
+                }
+                // What the placed tiles give off (vanilla: inside the tile draw, once per update).
+                let mut tiles = tile_particles::Emitter {
+                    dust: &mut self.dust,
+                    gore: &mut self.gore,
+                    denv: &denv,
+                    genv: &genv,
+                    nw: &mut nw,
+                    rng: &mut self.rng,
+                    world: &v.world,
+                    env: &v.env,
+                    facts: Facts {
+                        water_style: v.water_style,
+                        moon_phase: v.sky.moon_phase,
+                        blood_moon: v.sky.blood_moon,
+                        cloud_alpha: v.sky.cloud_alpha,
+                        zones: self.drip_zones,
+                    },
+                    wanted: Vec::new(),
+                };
+                tiles.run(Area::for_view(cam.x, cam.y, sw as f32, sh as f32, v.world.width as i32, v.world.height as i32), self.ticks);
+                for kind in tiles.wanted {
+                    self.gore_req.entry(kind).or_insert(None);
                 }
                 update_dust(&mut self.dust, &denv, &mut nw, &mut self.rng);
                 update_gores(&mut self.gore, &mut self.dust, &denv, &genv, &mut nw, &mut self.rng);

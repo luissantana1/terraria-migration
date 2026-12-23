@@ -33,7 +33,7 @@ fn draws_nothing(ty: u16) -> bool {
 }
 
 /// `TileDrawing.IsVisible`.
-fn is_visible(t: &Tile, env: &DrawEnv) -> bool {
+pub fn is_visible(t: &Tile, env: &DrawEnv) -> bool {
     let invisible = t.invisible_block() || (t.tile_type == 19 && t.frame_y / 18 == 48) || matches!(t.tile_type, 541 | 631);
     !invisible || env.show_invisible
 }

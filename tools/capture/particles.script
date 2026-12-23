@@ -1,0 +1,30 @@
+0 arena
+30 key a down
+31 key a up
+80 pocket 2185 450
+80 pocket 2185 463
+85 place 2185 454 4 0
+85 place 2186 454 4 7
+85 place 2187 454 4 14
+85 place 2188 454 4 23
+85 place 2190 454 93 0
+85 place 2192 454 93 45
+85 place 2185 450 42 7
+85 place 2187 450 42 50
+86 place 2186 467 14 0
+86 place 2190 467 215 0
+86 place 2190 463 34 0
+87 place 2187 465 49 0
+87 place 2192 467 77 0
+87 place 2185 463 374 0
+90 tele 35024 7238
+92 stats 400 400 200 200
+180 grab g_180
+200 grab g_200
+220 grab g_220
+240 grab g_240
+260 grab g_260
+280 grab g_280
+300 grab g_300
+320 grab g_320
+330 end
