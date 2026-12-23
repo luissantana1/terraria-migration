@@ -6713,9 +6713,30 @@ station and cursor refusals and paid reforges are right; a real mouse click on a
 the hair window were not clicked live (their commands and rules were tested); one `inventory: Coin` error for two frames when the inventory
 opens; the linked host spawns no reforge particles on the client.
 
+## 10b-12a1 status (2026-12-23, main session): DONE
+
+**Native now:** the first half of `Player.TileInteractionsUse` (the right click on a tile; pristine Player.cs 32425-33021): the snowball launcher and
+the chain from the switches to the beds. `terraria_rs/src/tile_use/{mod.rs,ffi.rs}`, `TileUseBridge.cs`, rewriter mode `tile-use-native` (both trees),
+log line `[TILE-USE]`. For a tile no a1 branch takes, the native side answers "declined" before any effect and the managed method runs whole, so a2 only
+adds branches to `Use::chain`; the last branch makes the decline path dead. Called methods stay host operations (`Wiring.HitSwitch`, the
+`WorldGen.Switch*`, doors' shifts, tile entities, spawn point, crafting station tail): the world ones belong to step 15.
+
+**Checks:** `tools/tile-use-diff.sh [cases] [seed]` (Mono, real FNA, pristine text): 320k cases equal, every a1 tile reached. 31 deliberate errors: 29
+noticed; the other two change nothing (the type test inside a validated campfire; a monolith left out of the list declines to the managed body).
+Smoke `tools/capture/tileuse.script` (real right clicks; event `tileuse`): campfire, torch, candle, lever, chair, bed foot and bed head give the same
+tiles, seat, sleep and `randprobe` as `NATIVE_SIM=0`. A capture ends at its last `grab`: later host events never run.
+
+**a2 to do:** signs, clocks (104), the Lihzahrd altar (237), doors (10, 11), dressers (88), cannons (209, 510, 511), chests and banks, minecart track (314).
+The harness replaces that part by a marker branch (see the script): drop it and add the stubs.
+
+**Open, found here, older than this stop:** (1) a right click on a pylon opens the full map only on the host: nothing tells the client, whose map state
+is its own (`MapViewState`), so the map does not open there; it needs a host-to-client signal. (2) Command kinds 19 (pylon teleport) and 18
+(clothes window) still decline on the linked host: `PlayerSlotCalls.cs` tests `Main.netMode != 0` without `LinkedLocal.Active` (the 10b-11 fault).
+Kind 18 belongs with the dresser in a2. Neither was tried live.
+
 ## Where 10b stands (2026-12-23)
 
-Left: 10b-12 a1, a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 6 stops and the gate, if none of the
+Left: 10b-12 a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 5 stops and the gate, if none of the
 later rows splits further. How a `HitEffect` part was done (history; the harness and translator ideas carry over):
 
 1. List its branches: `tools/gen-npc-hit.py --list | grep "^a3"`; read them in pristine NPC.cs.

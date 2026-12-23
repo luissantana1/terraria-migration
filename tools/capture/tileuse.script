@@ -1,0 +1,58 @@
+# Tile clicks (10b-12a1; run with an absolute SCRIPT_OVERRIDE through tools/capture-port.sh arena): real right clicks on a campfire, a torch, a candle,
+# a lever, a chair and both sides of a bed. tilesum prints a hash of the clicked tiles; compare with NATIVE_SIM=0.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 give 0 0 0
+100 stats 200 200 20 20
+110 placeobj 2183 194 215 0 1
+110 place 2185 194 4 0
+110 place 2182 190 19 0
+110 place 2182 189 33 0
+110 placeobj 2176 194 132 0 1
+110 placeobj 2178 194 15 0 1
+110 placeobj 2193 194 79 0 1
+125 tilesum 2172 180 2198 194
+130 grab t_start
+140 aim 48 13
+145 mouse right down
+150 mouse right up
+155 tilesum 2172 180 2198 194
+160 aim 80 13
+165 mouse right down
+170 mouse right up
+175 tilesum 2172 180 2198 194
+180 aim 32 -67
+185 mouse right down
+190 mouse right up
+195 tilesum 2172 180 2198 194
+200 aim -64 13
+205 mouse right down
+210 mouse right up
+215 tilesum 2172 180 2198 194
+220 aim -32 13
+225 mouse right down
+230 mouse right up
+240 pstate
+240 grab t_sit
+245 key d down
+250 key d up
+255 tele 35060 3078
+# the foot of the bed sets the spawn point, a second click removes it; the head side sleeps
+265 aim 48 13
+270 mouse right down
+275 mouse right up
+280 tileuse
+285 mouse right down
+290 mouse right up
+295 tileuse
+300 aim 24 13
+305 mouse right down
+310 mouse right up
+320 tileuse
+335 grab t_bed
+330 tilesum 2172 180 2198 194
+330 randprobe
+375 grab t_end
+380 end

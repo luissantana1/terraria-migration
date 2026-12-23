@@ -53,6 +53,7 @@ pub mod tile_object;
 pub mod tile_kill;
 pub mod wall_kill;
 pub mod tile_place;
+pub mod tile_use;
 pub mod tile_grid;
 pub mod unified_random;
 

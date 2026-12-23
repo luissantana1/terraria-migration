@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "spawndiff" || kind == "itemdiff" || kind == "craft" || kind == "reforge" || kind == "itemfx" || kind == "npc" || kind == "projkill" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
+		|| kind == "spawndiff" || kind == "itemdiff" || kind == "tileuse" || kind == "craft" || kind == "reforge" || kind == "itemfx" || kind == "npc" || kind == "projkill" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -121,6 +121,7 @@ internal static class CensusEvents
 				Console.WriteLine("[CAP] reforge " + Main.reforgeItem.type + " prefix " + Main.reforgeItem.prefix + " coins " + before + " -> " + Utils.CoinsCount(out bool _, p.inventory, 58, 57, 56, 55, 54));
 				Main.reforgeItem = new Item(); Main.InReforgeMenu = false; break; }
 			case "itemfx": Console.WriteLine("[CAP] itemfx " + ItemFxBridge.Counters()); break; // capture-only (10b-11): runs of the native item services
+			case "tileuse": Console.WriteLine("[CAP] tileuse native calls " + TileUseBridge.Calls + " did " + TileUseBridge.Used + " declined " + TileUseBridge.Declined + " spawn " + p.SpawnX + "," + p.SpawnY + " sleeping " + p.sleeping.isSleeping); break; // capture-only (10b-12a): the native tile clicks
 			case "itemdiff": ItemFxDiff.Run(p, int.Parse(a[1]), int.Parse(a[2])); break; // capture-only (10b-11): the item services, crafting and the reforge against vanilla, then the process ends
 			case "spawndiff": SpawnDiff.Run(p, int.Parse(a[1]), int.Parse(a[2])); break; // capture-only (10b-10b): native spawning against vanilla's, then the process ends
 			case "npchit": { // capture-only (10b-10a): spawn COUNT NPCs of TYPE beside the player, StrikeNPC each once with DMG and once to death (HitEffect
