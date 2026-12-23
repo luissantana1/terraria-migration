@@ -149,6 +149,15 @@ impl HitEnv for HostEnv {
         self.refresh();
         r
     }
+    fn try_call(&mut self, code: i32, io: &mut [i32]) -> Option<i32> {
+        self.args[..io.len()].copy_from_slice(io);
+        if (self.op)(op::CALL_WITH, code, 0, self.args.as_mut_ptr()) == THREW {
+            return None;
+        }
+        let r = self.args[RESULT];
+        self.refresh();
+        Some(r)
+    }
 }
 
 /// `size_of::<HitNpc>()`, for the host's layout check.

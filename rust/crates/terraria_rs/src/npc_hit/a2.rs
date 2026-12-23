@@ -5,7 +5,8 @@ use super::*;
 
 const TWO_PI: f64 = 6.2831854820251465;
 
-pub fn run(e: &mut impl HitEnv, hd: i32, dmg: f64) {
+/// True when a branch of the chain that starts at 522 matched (part a3 has its other branches).
+pub fn run(e: &mut impl HitEnv, hd: i32, dmg: f64) -> bool {
     let n = e.n();
     if n.ty == 378 {
         let lim = if n.life > 0 { per_hit(&n, dmg, 50.0) } else { 20.0 };
@@ -75,7 +76,7 @@ pub fn run(e: &mut impl HitEnv, hd: i32, dmg: f64) {
             k += 3;
         }
     }
-    chain_522(e, hd, dmg);
+    chain_522(e, hd, dmg)
 }
 
 /// The loop bound: the per-hit bound while alive, `dead` after death.

@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework;
 namespace Terraria.PortDiag;
 
 // Plan 72, 10b-10a: `NPC.HitEffect` runs natively (`terraria_rs` `npc_hit`) for the NPC types whose branches are all ported (the coverage table
-// of `tools/gen-npc-hit.py`; part a1 first, then a2-a8). The decisions, the vector and color math and every `Main.rand` draw are native;
+// of `tools/gen-npc-hit.py`; every type since a8). The decisions, the vector and color math and every `Main.rand` draw are native;
 // `Dust.NewDust` / `NewDustDirect` / `NewDustPerfect` / `CloneDust`, `Gore.NewGore` / `NewGorePerfect`, the field reads and writes on
 // `Main.dust[i]`, `Main.gore[i]` and `Main.npc[j]`, `AddBuff` and the rare calls (`Transform`, `UsesPartyHat`, `GetPartyHatColor`,
 // `NetMessage.SendData`, `DD2Event.CheckProgress`, the sound stops) are managed calls made in place through the host callback (`Op`). The
@@ -24,7 +24,7 @@ internal struct NpcHitCtx
 	public float Ai0, Ai1, Ai2, Ai3, LocalAi0, LocalAi1, LocalAi2, LocalAi3;
 	public int NetMode;
 	public uint Color;
-	public int Target, OldPosLen, MyPlayer;
+	public int Target, OldPosLen, MyPlayer, AltTexture;
 }
 
 internal static unsafe class NpcHitBridge
@@ -80,11 +80,13 @@ internal static unsafe class NpcHitBridge
 		c->PosX = n.position.X; c->PosY = n.position.Y; c->VelX = n.velocity.X; c->VelY = n.velocity.Y;
 		c->Width = n.width; c->Height = n.height; c->Rotation = n.rotation; c->Scale = n.scale;
 		c->SpriteDirection = n.spriteDirection; c->Direction = n.direction; c->Alpha = n.alpha;
-		c->Flags = (n.active ? 1 : 0) | (n.townNPC ? 2 : 0) | (n.IsShimmerVariant ? 4 : 0) | (n.daybreak ? 8 : 0);
+		c->Flags = (n.active ? 1 : 0) | (n.townNPC ? 2 : 0) | (n.IsShimmerVariant ? 4 : 0) | (n.daybreak ? 8 : 0)
+			| (n.wet ? 16 : 0) | (Main.expertMode ? 32 : 0) | (Main.remixWorld ? 64 : 0) | (Main.getGoodWorld ? 128 : 0) | (WorldGen.Skyblock.lowTiles ? 256 : 0);
 		c->Ai0 = n.ai[0]; c->Ai1 = n.ai[1]; c->Ai2 = n.ai[2]; c->Ai3 = n.ai[3];
 		c->LocalAi0 = n.localAI[0]; c->LocalAi1 = n.localAI[1]; c->LocalAi2 = n.localAI[2]; c->LocalAi3 = n.localAI[3];
 		c->NetMode = Main.netMode;
 		c->Color = n.color.PackedValue; c->Target = n.target; c->OldPosLen = n.oldPos.Length; c->MyPlayer = Main.myPlayer;
+		c->AltTexture = n.altTexture;
 	}
 
 	private static int GetDust(Dust d, int f)
@@ -212,6 +214,20 @@ internal static unsafe class NpcHitBridge
 		case 6: NetMessage.SendData(a); return 0;
 		case 7: Terraria.GameContent.Events.DD2Event.CheckProgress(a); return 0;
 		case 8: Terraria.Audio.SoundEngine.GetActiveSound(ReLogic.Utilities.SlotId.FromFloat(F(a)))?.Stop(); return 0;
+		case 9: NetMessage.SendData(23, -1, -1, null, a); return 0;
+		case 20: return NPC.IsMechQueenUp ? 1 : 0;
+		case 21: return Main.maxTilesY;
+		case 22: return Main.screenWidth;
+		case 23: return B(Main.screenPosition.Y);
+		case 24: return B(Main.player[Main.myPlayer].position.Y);
+		case 25: Terraria.Audio.SoundEngine.PlaySound(Terraria.ID.SoundID.Item10, n.position); return 0;
+		case 26:
+			Terraria.GameContent.Drawing.ParticleOrchestrator.RequestParticleSpawn(clientOnly: true, Terraria.GameContent.Drawing.ParticleOrchestraType.ShimmerArrow, new Terraria.GameContent.Drawing.ParticleOrchestraSettings
+			{
+				PositionInWorld = n.Center,
+				MovementVector = n.velocity
+			});
+			return 0;
 		default: throw new InvalidOperationException("npc hit: unknown call " + code);
 		}
 	}
@@ -229,6 +245,15 @@ internal static unsafe class NpcHitBridge
 		case 15: return Collision.SolidTiles(x[0], x[1], x[2], x[3]) ? 1 : 0;
 		case 16: return Collision.CanHitLine(new Vector2(F(x[0]), F(x[1])), x[2], x[3], new Vector2(F(x[4]), F(x[5])), x[6], x[7]) ? 1 : 0;
 		case 17: return Projectile.NewProjectile(n.GetSpawnSource_ForProjectile(), F(x[0]), F(x[1]), F(x[2]), F(x[3]), x[4], x[5], F(x[6]), x[7]);
+		case 30: Main.npc[x[0]].SetDefaults(x[1]); return 0;
+		case 31: Terraria.Audio.SoundEngine.PlaySound(x[0], x[1], x[2], x[3]); return 0;
+		// Inside vanilla's try blocks (a throw here is answered THREW and dropped by the native side).
+		case 40: return WorldGen.SolidTile(x[0], x[1]) ? 1 : 0;
+		case 41: return Main.tile[x[0], x[1]].liquid;
+		case 42: Main.tile[x[0], x[1]].liquid = (byte)x[2]; return 0;
+		case 43: Main.tile[x[0], x[1]].lava(lava: x[2] != 0); return 0;
+		case 44: Main.tile[x[0], x[1]].honey(honey: x[2] != 0); return 0;
+		case 45: WorldGen.SquareTileFrame(x[0], x[1]); return 0;
 		default: throw new InvalidOperationException("npc hit: unknown call " + code);
 		}
 	}

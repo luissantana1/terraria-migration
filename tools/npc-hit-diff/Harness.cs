@@ -13,6 +13,8 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.GameContent.Events;
 using Terraria.DataStructures;
+using Terraria.GameContent.Drawing;
+using Terraria.ID;
 
 namespace Terraria.PortDiag
 {
@@ -38,6 +40,8 @@ namespace Terraria.Audio
 
 	public static class SoundEngine
 	{
+		public static void PlaySound(int type, int x = -1, int y = -1, int Style = 1) { Terraria.H.T("playsound " + type + " " + x + "," + y + " " + Style); }
+		public static void PlaySound(string style, Vector2 position) { Terraria.H.T("playsound " + style + " " + Terraria.H.F(position.X) + "," + Terraria.H.F(position.Y)); }
 		public static ActiveSound GetActiveSound(SlotId id)
 		{
 			Terraria.H.T("getsound " + Terraria.H.F(id.F));
@@ -59,6 +63,31 @@ namespace Terraria.GameContent.Events
 	}
 }
 
+namespace Terraria.ID
+{
+	public static class SoundID { public const string Item10 = "Item10"; }
+	public static class NPCID
+	{
+		public static class Sets
+		{
+#include_sets
+		}
+	}
+}
+
+namespace Terraria.GameContent.Drawing
+{
+	public enum ParticleOrchestraType { None, ShimmerArrow }
+	public struct ParticleOrchestraSettings { public Vector2 PositionInWorld, MovementVector; }
+	public static class ParticleOrchestrator
+	{
+		public static void RequestParticleSpawn(bool clientOnly, ParticleOrchestraType type, ParticleOrchestraSettings s, int? overrideInvokingPlayerIndex = null)
+		{
+			Terraria.H.T("particle " + clientOnly + " " + type + " " + Terraria.H.F(s.PositionInWorld.X) + "," + Terraria.H.F(s.PositionInWorld.Y) + " " + Terraria.H.F(s.MovementVector.X) + "," + Terraria.H.F(s.MovementVector.Y));
+		}
+	}
+}
+
 namespace Terraria.DataStructures
 {
 	public interface IEntitySource { }
@@ -72,6 +101,15 @@ namespace Terraria
 		public static bool Native, Client, Full;
 		public static List<string> Trace = new List<string>();
 		public static void T(string s) { Trace.Add(s); }
+		public static bool[] Set(params int[] on) { var r = new bool[697]; foreach (int i in on) r[i] = true; return r; }
+		// Mutation mode: the active literal changes; the literals a case passes are noted.
+		public static int Active = -1;
+		public static HashSet<int> Seen = new HashSet<int>();
+		public static Dictionary<int, int> Val = new Dictionary<int, int>();
+		public static int CaseLife;
+		public static int M(int id, int v) { Seen.Add(id); Val[id] = v; return id == Active ? v + 1 : v; }
+		public static float M(int id, float v) { Seen.Add(id); return id == Active ? v + 0.125f : v; }
+		public static double M(int id, double v) { Seen.Add(id); return id == Active ? v + (v > 9 ? 9.0 : 0.125) : v; }
 		public static string F(float f) { return BitConverter.ToInt32(BitConverter.GetBytes(f), 0).ToString("x"); }
 	}
 
@@ -96,7 +134,9 @@ namespace Terraria
 
 	public class Tile
 	{
-		public bool act, lav;
+		public bool act, lav, hon, solid; public byte liquid;
+		public void lava(bool lava) { lav = lava; }
+		public void honey(bool honey) { hon = honey; }
 		public bool nactive() { return act; }
 		public bool lava() { return lav; }
 	}
@@ -105,6 +145,13 @@ namespace Terraria
 	{
 		public Vector2 position; public int width = 20, height = 42;
 		public Vector2 Center { get { return new Vector2(position.X + (float)width / 2f, position.Y + (float)height / 2f); } }
+	}
+
+	public static class WorldGen
+	{
+		public static class Skyblock { public static bool lowTiles; }
+		public static bool SolidTile(int i, int j, bool noDoors = false) { H.T("solidtile " + i + "," + j); try { return Main.tile[i, j].solid; } catch { } return false; }
+		public static void SquareTileFrame(int i, int j, bool resetFrame = true) { Tile t = Main.tile[i, j]; H.T("frame " + i + "," + j + " " + t.liquid + " " + t.lav + " " + t.hon); if (((i * 5 + j) & 15) == 7) throw new InvalidOperationException("frame"); }
 	}
 
 	public static class Collision
@@ -182,6 +229,7 @@ namespace Terraria
 		public static Gore[] gore = new Gore[601];
 		public static NPC[] npc = new NPC[201];
 		public static int maxDustToDraw = 5999, maxNPCs = 200, netMode, myPlayer;
+		public static bool expertMode, remixWorld, getGoodWorld; public static int maxTilesY = 2400, screenWidth = 1920; public static Vector2 screenPosition;
 		public static Player[] player = new Player[256];
 		public static Tile[,] tile;
 #include_hsl
@@ -208,7 +256,10 @@ namespace Terraria
 		public bool active, townNPC, daybreak, netUpdate, dontTakeDamage, friendly, shimmerVariant, usesHat;
 		public bool[] buffImmune = new bool[400];
 		public PartyHatColor hatColor;
-		public static bool unlockedSlimePurpleSpawn;
+		public static bool unlockedSlimePurpleSpawn, mechQueen;
+		public static bool IsMechQueenUp { get { H.T("mechqueen"); return mechQueen; } }
+		public int altTexture; public bool wet;
+		public void SetDefaults(int Type) { H.T("setdefaults " + whoAmI + " " + Type); type = Type < 0 ? 1 : Type; velocity = new Vector2(0.25f, -0.5f); lifeMax = 25 + Math.Abs(Type); life = lifeMax; for (int i = 0; i < 4; i++) ai[i] = 0f; }
 		public bool IsShimmerVariant { get { return shimmerVariant; } }
 		public bool UsesPartyHat() { H.T("usespartyhat " + whoAmI); return usesHat; }
 		public PartyHatColor GetPartyHatColor() { H.T("hatcolor " + whoAmI); return hatColor; }
@@ -236,6 +287,7 @@ namespace Terraria
 			38, 207, 17, 18, 227, 229, 142, 453, 178, 353, 368, 108, 588, 22, 680, 0, 1, 70, 579, 612, 664,
 			378, 437, 398, 488, 583, 584, 585, 513, 514, 515, 510, 511, 512, 621, 622, 623, 518, 416, 419, 412, 413, 414, 415, 417, 418,
 			516, 519, 522, 426, 427, 429, 429, 429, 425, 428, 424, 423, 421, 420, 406, 405, 405, 409, 410, 407, 402, 402, 411,
+			1, 16, 81, 121, 59, 60, 151, 50, 113, 114, 115, 116, 134, 135, 136, 388, 491, 632, 262, 265, 35, 68, 36, 590, 591, 69, 582, 371, 677, 25, 83,
 		};
 
 		static string Snapshot()
@@ -260,12 +312,18 @@ namespace Terraria
 			{
 				NPC n = Main.npc[i];
 				sb.Append('N').Append(i).Append(':').Append(n.type).Append(' ').Append(n.life).Append('/').Append(n.lifeMax).Append(' ').Append(H.F(n.position.X)).Append(',').Append(H.F(n.position.Y))
-					.Append(' ').Append(H.F(n.ai[0])).Append(',').Append(H.F(n.ai[3])).Append(' ').Append(n.netUpdate ? 'u' : '-')
+					.Append(' ').Append(H.F(n.ai[0])).Append(',').Append(H.F(n.ai[1])).Append(',').Append(H.F(n.ai[2])).Append(',').Append(H.F(n.ai[3])).Append(' ').Append(n.netUpdate ? 'u' : '-')
 					.Append(' ').Append(H.F(n.velocity.X)).Append(',').Append(H.F(n.velocity.Y)).Append(' ').Append(H.F(n.localAI[0])).Append(',').Append(H.F(n.localAI[1])).Append(n.active ? 'A' : '-').Append(';');
 			}
+			if (Main.tile != null)
+				foreach (Tile t in Main.tile) if (t != null) sb.Append(t.liquid).Append(t.lav ? 'l' : '-').Append(t.hon ? 'h' : '-');
 			sb.Append(" slime ").Append(NPC.unlockedSlimePurpleSpawn);
 			return sb.ToString();
 		}
+
+		// NPC_HIT_TYPES (comma list): only these types, with the boundary lives more often; NPC_HIT_IDS: only these mutants.
+		static readonly int[] Focus = Ints("NPC_HIT_TYPES"), Ids = Ints("NPC_HIT_IDS");
+		static int[] Ints(string name) { string v = Environment.GetEnvironmentVariable(name); return string.IsNullOrEmpty(v) ? null : Array.ConvertAll(v.Split(','), int.Parse); }
 
 		static string Run(ulong seed, bool native, out int type)
 		{
@@ -288,10 +346,13 @@ namespace Terraria
 				Main.npc[i] = o;
 			}
 			NPC n = Main.npc[me];
-			type = n.type = N(5) == 0 ? N(697) : Types[N(Types.Length)];
+			type = n.type = N(4) != 0 ? N(697) : Types[N(Types.Length)];
+			if (Focus != null) type = n.type = Focus[N(Focus.Length)];
 			n.active = N(20) != 0;
 			n.lifeMax = N(8) == 0 ? 1 + N(5) : 1 + N(3000);
 			n.life = N(2) == 0 ? -N(40) : 1 + N(n.lifeMax + 5);
+			if (N(Focus != null ? 3 : 6) == 0) n.life = N(2); // the boundary of `life > 0` and `life <= 0`
+			H.CaseLife = n.life;
 			n.width = 4 + N(200); n.height = 4 + N(200);
 			n.position = new Vector2(1000f + Fl(120), 1000f + Fl(120));
 			n.velocity = new Vector2(Fl(8), Fl(8));
@@ -324,6 +385,23 @@ namespace Terraria
 				for (int i = 0; i < 200 && want > 0; i++) if (i != me) { NPC o = Main.npc[i]; o.active = true; o.type = N(2) == 0 ? 405 : 406; want--; }
 			}
 			if (n.type == 488 && N(2) == 0) dmg = 15 + N(110) + (N(3) == 0 ? N(100) / 100.0 : 0.0);
+			n.altTexture = N(6); n.wet = N(2) == 0; NPC.mechQueen = N(2) == 0;
+			Main.expertMode = N(3) != 0; Main.remixWorld = N(2) == 0; Main.getGoodWorld = N(2) == 0; WorldGen.Skyblock.lowTiles = N(3) == 0;
+			Main.maxTilesY = N(2) == 0 ? 250 + N(120) : 2400; Main.screenWidth = 60 + N(400); Main.screenPosition = new Vector2(1000f + Fl(100), 1000f + Fl(100));
+			if (N(12) == 0) for (int i = 0; i < 200; i++) Main.npc[i].active = true; // no free slot: NewNPC answers 200
+			if (n.type == 1 && N(2) == 0) n.ai[1] = 1345f;
+			if (n.type == 388 && N(2) == 0) n.ai[0] = 3f;
+			if (n.type == 135 && N(2) == 0) n.ai[2] = 0f;
+			if (N(3) == 0) n.localAI[0] = 0f;
+			if (n.type >= 32 && n.type <= 36) { if (N(2) == 0) n.ai[3] = 1f; if (N(2) == 0) n.localAI[3] = 1f; }
+			if (n.type == 59 || n.type == 60 || n.type == 151)
+			{
+				// The lava slimes' tiles; a small grid, a null tile and a throwing SquareTileFrame end vanilla's try blocks.
+				int gw = N(4) == 0 ? 62 + N(12) : 100;
+				Main.tile = new Tile[gw, gw];
+				for (int x = 0; x < gw; x++) for (int y = 0; y < gw; y++) Main.tile[x, y] = N(200) == 0 ? null : new Tile { solid = N(3) == 0, liquid = (byte)(N(2) == 0 ? 0 : N(256)), hon = N(3) == 0 };
+			}
+			else if (n.type != 429) Main.tile = null;
 			_s = keep;
 			H.Trace.Clear();
 			string ret = "";
@@ -339,11 +417,60 @@ namespace Terraria
 			return ret + " | " + string.Join(" | ", H.Trace.ToArray()) + " || " + Snapshot();
 		}
 
+		// Every literal in turn (job J of N takes the ids J mod N): up to 70 of the cases that pass it run again with it changed; one must differ from native.
+		static int Mutate(int rounds, int job, int jobs)
+		{
+			var seeds = new Dictionary<int, List<ulong>>(); var counts = new Dictionary<int, int[]>();
+			for (int round = 0; round < rounds * jobs; round++)
+			{
+				ulong seed = (ulong)round * 0xD1342543DE82EF95UL + 12345UL;
+				H.Seen.Clear();
+				Run(seed, false, out int ct);
+				int life = H.CaseLife;
+				foreach (int id in H.Seen)
+				{
+					if (id % jobs != job - 1 || Ids != null && Array.IndexOf(Ids, id) < 0) continue;
+					List<ulong> l;
+					if (!seeds.TryGetValue(id, out l)) seeds[id] = l = new List<ulong>();
+					// Up to 30 cases on the boundary of a type or life test go first, then 40 others.
+					int v;
+					bool edge = H.Val.TryGetValue(id, out v) && (v == 0 ? life == 0 || life == 1 : Math.Abs(ct - v) <= 1);
+					int[] c;
+					if (!counts.TryGetValue(id, out c)) counts[id] = c = new int[2];
+					if (edge ? c[0]++ < 30 : c[1]++ < 40) { if (edge) l.Insert(0, seed); else l.Add(seed); }
+				}
+			}
+			string[] names = System.IO.File.ReadAllLines("../mutants.txt");
+			int total = 0, killed = 0, unseen = 0;
+			for (int id = job - 1; id < names.Length; id += jobs)
+			{
+				if (Ids != null && Array.IndexOf(Ids, id) < 0) continue;
+				total++;
+				List<ulong> l;
+				if (!seeds.TryGetValue(id, out l)) { unseen++; Console.WriteLine("SURVIVED unreached line " + names[id] + " #" + id); continue; }
+				bool dead = false;
+				foreach (ulong seed in l)
+				{
+					string b = Run(seed, true, out _);
+					H.Active = id;
+					string a = Run(seed, false, out _);
+					H.Active = -1;
+					if (a != b) { dead = true; break; }
+				}
+				if (dead) killed++; else Console.WriteLine("SURVIVED line " + names[id] + " (" + l.Count + " cases) #" + id);
+			}
+			Console.WriteLine("MUTANTS " + total + " killed " + killed + " unreached " + unseen);
+			return 0;
+		}
+
 		public static int Go()
 		{
 			if (!Terraria.PortDiag.NpcHitBridge.Live) { Console.WriteLine("native path not live"); return 2; }
 			long cases = 0, mismatches = 0;
-			int rounds = int.Parse(Environment.GetEnvironmentVariable("NPC_HIT_ROUNDS") ?? "30000");
+			int job = int.Parse(Environment.GetEnvironmentVariable("NPC_HIT_JOB") ?? "1"), jobs = int.Parse(Environment.GetEnvironmentVariable("NPC_HIT_JOBS") ?? "1");
+			_s += (ulong)job * 0x9E3779B97F4A7C15UL;
+			int rounds = int.Parse(Environment.GetEnvironmentVariable("NPC_HIT_ROUNDS") ?? "30000") / jobs;
+			if (Environment.GetEnvironmentVariable("NPC_HIT_MUTATE") == "1") return Mutate(rounds, job, jobs);
 			for (int round = 0; round < rounds; round++)
 			{
 				ulong seed = R();

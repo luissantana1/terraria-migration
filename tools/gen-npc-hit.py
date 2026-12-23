@@ -267,6 +267,9 @@ def main():
             'pub const COUNT: usize = %d;\n\n'
             '/// The last part each type needs.\n'
             'pub const NEED: [u8; COUNT] = [\n%s\n];\n' % (count, '\n'.join(rows)))
+    for name, fn in (('IsGoldCritter', 'is_gold_critter'), ('IsTownPet', 'is_town_pet')):
+        text += ('\n/// `NPCID.Sets.%s[ty]`.\npub fn %s(ty: i32) -> bool {\n    matches!(ty, %s)\n}\n'
+                 % (name, fn, ' | '.join(str(v) for v in sorted(st[name]))))
     if '--check' in sys.argv:
         if not OUT.exists() or OUT.read_text() != text:
             print('coverage.rs is out of date: run tools/gen-npc-hit.py')
