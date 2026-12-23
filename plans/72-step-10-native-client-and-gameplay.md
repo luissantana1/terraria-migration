@@ -6571,10 +6571,35 @@ and `chain_522`, the first part of the chain 522 ... 402, which returns whether 
   `pstate`, `ticks.csv` and the tilesum hash equal; the hit feed equal (2,309 dust, 162 gore, 122 texts); the grabs differ only in the top pixel
   row. 126 native calls.
 
+## 10b-10a3 to a8 status (main session, 2026-12-23): 10b-10a DONE, `NPC.HitEffect` native for all 697 types
+
+The user approved a3-a8 together. Pristine NPC.cs 84734-91104 (6,371 lines) has only 345 distinct statement shapes, so the six parts were
+translated by a tool instead of by hand, and checked as one: the harness now runs the **whole** method.
+
+- **Translator:** `tools/gen-npc-hit-parts.py [--check]` writes `npc_hit/a3.rs` ... `a8.rs` (about 6,600 lines, `@generated`): a typed,
+  statement-for-statement translation, one function per branch named after its pristine line, with C#'s implicit conversions, evaluation order
+  (arguments with side effects are hoisted) and int/float/double arithmetic. Anything it does not know stops it with the source line.
+  `coverage.rs` gained `is_gold_critter` / `is_town_pet`. `PARTS_DONE = 8`; `Utils.PoofOfSmoke` is native too (in `a5.rs`).
+- **Frame:** snapshot field `alt_texture`, flags `wet`, expert, remix, getGoodWorld, `Skyblock.lowTiles`; `red_hat_skeletron` native; new
+  `call` codes (SendData 23, IsMechQueenUp, screen and world sizes, PlaySound, the shimmer particle, `SetDefaults`, the tile and liquid
+  calls). `HitEnv::try_call` is vanilla's `try { } catch { }` around the lava slimes' liquid: a throwing managed call ends the block only.
+- **Harness:** 80,000 cases, 0 mismatches (`NPC_HIT_ROUNDS=80000`), over all types; it runs in parallel (`NPC_HIT_JOBS`).
+- **Sensitivity, now automatic:** `NPC_HIT_MUTATE=1 tools/npc-hit-diff.sh` changes every numeric literal of vanilla's text in turn (7,679) and
+  asks that some case differs from native. First pass 7,498 noticed; focused passes on the rest (`tools/npc-hit-diff/focus.py` gives
+  `NPC_HIT_TYPES` and `NPC_HIT_IDS`). Never noticed at the end: changes without effect (color 255 -> 256, unused vectors, range ends whose next type an
+  earlier branch takes, dead code such as 663's own branch and 265 inside 262-264) and a few rare boundaries (a2's 429/405/426 counts, seven
+  `lifeMax * 50` loop bounds, the 250-tile line of 113/114, two a1 literals, two shimmer gore ids).
+- **Builds and tests:** server, host and client 0 errors; 2,193 `terraria_rs` tests pass.
+- **Smoke:** `scratch-repro/visual/n10b10a38-hit.script` (`npchit` over 575 types; 113 and 439 left out because their deaths start hardmode and the
+  lunar event): every `npchit` line (lives and the `Main.rand` position), `pstate`, `ticks.csv` and the tilesum hash equal to `NATIVE_SIM=0`; 1,049
+  native calls, 0 failures in `HitEffect`; hit feed 25,595 dust and 1,038 texts on both sides.
+- **Found, not from this step** (a run with a3-a8 managed shows both): the native spawn entry 164 (`SpawnBoss`, on the death of 216) fails with
+  status -1 and falls back to C#; the native sim sends one gore more than managed (1,818 against 1,817). Both go to the 10b gate list.
+
 ### Where 10b stands (2026-12-23)
 
-Left: 10b-10 a3-a8 (six parts), b1-b4, c1, c2, d; 10b-11; 10b-12 a1, a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 20
-stops and the gate, if none of the later rows splits further. How to do a further `HitEffect` part:
+Left: 10b-10 b1-b4, c1, c2, d (a1-a8 are done); 10b-11; 10b-12 a1, a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 14
+stops and the gate, if none of the later rows splits further. How a `HitEffect` part was done (history; the harness and translator ideas carry over):
 
 1. List its branches: `tools/gen-npc-hit.py --list | grep "^a3"`; read them in pristine NPC.cs.
 2. Port them in `npc_hit/aN.rs`, in vanilla's order (order of `Main.rand` draws, of the arguments, and of the `else if` chain), call `aN::run`
