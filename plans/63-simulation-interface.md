@@ -36,7 +36,7 @@ Input is written straight into `Main.player[n]`.
   - `WorldSnap` (tick, time, dayTime, moon phase, wind, rain).
   - `EntitySnap` rows for every active player, NPC, projectile and item: previous position (`oldPosition`), position,
     velocity, size, direction, sprite direction, rotation, frame, `ai[]`, alpha, scale, and life / timeLeft / stack.
-  - Published through a `TripleBuffer`. It is single-threaded until the sim thread (step 11) makes the exchange atomic.
+  - Published through a `TripleBuffer`. The exchange is atomic since step 11a (`split()` gives each thread its half).
 - **Tile changes:** the tile grid's ordered journal, `TileChange` and `trs_tile_grid_drain_changes`.
 - **FFI:** `trs_sim_layout`, `begin_tick`, `end_tick`, `record_input`, `record_sync`, `input_counts`, `push_effect`,
   `drain_effects`, `snapshot_world`, `snapshot_push`, `snapshot_publish`, `snapshot_read`.

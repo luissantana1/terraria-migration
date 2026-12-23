@@ -48,3 +48,43 @@ items scene. There the scripted `craft` event needs the native sim (`ItemFxBridg
 
 **To watch.** One host abort inside `libterraria_rs.so` at 15:47 on 2026-12-23, from a build made during 10b-12c that no longer exists; not seen again in
 the runs since. If a native crash shows up, start with `coredumpctl info`.
+
+## 11a status: the link on its own thread (2026-12-23)
+
+**What changed.** `SimLink` (`trs_client/src/frame.rs`) starts a thread named `sim` that owns the tick source (the host link and its process).
+
+| Direction | How |
+|---|---|
+| To the sim thread | One `TickRequest` per tick over a channel: input, pointer, tile rectangle, profile actions, action frames |
+| State back | The down-frame, through the atomic `TripleBuffer` (`sim/snapshot.rs`; `split()` gives a `TripleWriter` and a `TripleReader`) |
+| One-time data back | One `TickEvents` per tick (`trs_client/src/sim_events.rs`), in an ordered queue: effect rows, popups, hits (dust, gore, combat text), tile blocks, the map-open signal, the item icon cache update, and the five parts the host sends only on a change (nearby chests, research, achievement list, bestiary rows, set table) |
+
+The draw loop reads `sim.events()`; the "last tick applied" variables of the popups, hits, achievement cards, map and icon cache are gone.
+
+**Unchanged on purpose.** One tick per frame, and the draw loop still waits for it. This sub-step gains no speed: the clock is 11b, drawing without the
+wait is 11c. No snapshot bump, no new link signal, no C# change.
+
+**Rules that follow.**
+
+- The sim thread sends a tick's events before it publishes the tick's state. The reader takes the state first, then the events up to that tick, so it never
+  sees a tick without its events or an event before its state. The order goes by the sim thread's own count (`seq`), not the host's tick.
+- A new feed must be sorted: whole every tick stays in `SnapshotFrame`; anything that happens once, or is sent only on a change, goes in
+  `TickEvents::take_from`. Otherwise it is lost once ticks can be skipped.
+- The chat needs no queue: the host sends the monitor's whole list every tick. The same goes for the accepted-assignment counter of the town feed. Sounds
+  have no feed of their own: the client makes them from the popups, the town feed and its own UI.
+
+**Left for 11c** (found while reading the loop, probably not the whole list):
+
+- Several places step at most once per frame however many ticks passed: `hud.tick`, `advance_tree_wind`, the full map's panning. `mouse_text.tick`
+  has no tick check at all: it steps every frame.
+- The light list (`lights.rs`) of a skipped tick is not added; only the newest tick's is.
+- The effects already step by the tick difference, at most 8.
+- The changed parts are copied into the newest frame, so a frame without a new tick would apply them again; and `events()` keeps the last batch until the
+  next request, so 11c must clear it on such a frame.
+- The effect rows are queued, but nothing in the client reads them yet, as before.
+
+**Checks.** 5,903 Rust tests, among them 50,000 publishes between two threads, skipped ticks that keep their events, and a dead sim thread that gives an
+error instead of a hang. Scenes town, clothes, chests, items, tileuse, effects and death with the new client (native sim) against the saved 11-0 native runs:
+same `[CAP]` lines, tick counts, dust, gore and combat text counts, and tiles applied. The pictures differ by up to 6% in chests and effects and by
+0.14% in death; in the two worst pairs looked at (chests `c_end`, effects `n59_a`) only the clouds differ, which drift between runs of one build.
+`NATIVE_SIM=0` was not run again: no host or sim code changed except the triple buffer's exchange. Not played by hand.

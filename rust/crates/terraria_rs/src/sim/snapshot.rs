@@ -2941,41 +2941,117 @@ mod v44_tests {
 
 }
 
+/// Set in [`TripleShared::middle`] while the middle slot holds a value the reader has not taken.
+const TRIPLE_FRESH: u8 = 4;
+
+/// The three slots and the one word both sides exchange: the middle slot's index, with [`TRIPLE_FRESH`]. The writer owns the
+/// back slot and the reader the front slot; a swap of the word trades the caller's own slot for the middle one.
+#[derive(Debug)]
+struct TripleShared<T> {
+    slots: [std::cell::UnsafeCell<T>; 3],
+    middle: std::sync::atomic::AtomicU8,
+}
+
+// SAFETY: the back, middle and front indices are always a permutation of 0..3, and a slot is only reached through the index its
+// side owns, so no slot is reached from two threads at once. The AcqRel swaps order the accesses across an exchange.
+// `T: Sync` is needed because the reader half can be shared by reference.
+unsafe impl<T: Send + Sync> Sync for TripleShared<T> {}
+
+/// The writing half of a [`TripleBuffer`].
+#[derive(Debug)]
+pub struct TripleWriter<T> {
+    shared: std::sync::Arc<TripleShared<T>>,
+    back: u8,
+}
+
+impl<T> TripleWriter<T> {
+    /// The slot the writer fills. After a publish it holds an older value, not an empty one.
+    pub fn back_mut(&mut self) -> &mut T {
+        // SAFETY: the back slot is the writer's alone, and `&mut self` makes this the only reference to it.
+        unsafe { &mut *self.shared.slots[usize::from(self.back)].get() }
+    }
+
+    /// Publish the back slot: it becomes the middle; the old middle is the new back. Never waits.
+    pub fn publish(&mut self) {
+        let old = self.shared.middle.swap(self.back | TRIPLE_FRESH, std::sync::atomic::Ordering::AcqRel);
+        self.back = old & !TRIPLE_FRESH;
+    }
+}
+
+/// The reading half of a [`TripleBuffer`].
+#[derive(Debug)]
+pub struct TripleReader<T> {
+    shared: std::sync::Arc<TripleShared<T>>,
+    front: u8,
+}
+
+impl<T> TripleReader<T> {
+    /// Take the latest published slot, if one was published since the last call (returns whether). Never waits.
+    pub fn update(&mut self) -> bool {
+        // Only the reader clears the bit, so a set bit stays set until the swap.
+        if self.shared.middle.load(std::sync::atomic::Ordering::Relaxed) & TRIPLE_FRESH == 0 {
+            return false;
+        }
+        let old = self.shared.middle.swap(self.front, std::sync::atomic::Ordering::AcqRel);
+        self.front = old & !TRIPLE_FRESH;
+        true
+    }
+
+    /// The slot taken last.
+    pub fn get(&self) -> &T {
+        // SAFETY: the front slot is the reader's alone; it changes hands only in `update`, which needs `&mut self`.
+        unsafe { &*self.shared.slots[usize::from(self.front)].get() }
+    }
+
+    /// The slot taken last, to edit in place.
+    pub fn get_mut(&mut self) -> &mut T {
+        // SAFETY: as `get`, and `&mut self` makes this the only reference.
+        unsafe { &mut *self.shared.slots[usize::from(self.front)].get() }
+    }
+}
+
 /// A single-writer, single-reader triple buffer: the writer fills its back slot and publishes it; the reader takes the
-/// latest published slot. Neither ever waits for the other or sees a half-written tick. Single-threaded today (the sim
-/// thread is step 11, which makes the slot exchange atomic).
-#[derive(Debug, Default)]
+/// latest published slot. Neither ever waits for the other or sees a half-written tick. The slot exchange is atomic (step 11a):
+/// [`TripleBuffer::split`] gives the halves to two threads; kept whole, it serves one thread as before.
+#[derive(Debug)]
 pub struct TripleBuffer<T> {
-    slots: [T; 3],
-    back: usize,
-    middle: usize,
-    front: usize,
-    fresh: bool,
+    writer: TripleWriter<T>,
+    reader: TripleReader<T>,
+}
+
+impl<T: Default> Default for TripleBuffer<T> {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl<T: Default> TripleBuffer<T> {
     pub fn new() -> Self {
-        TripleBuffer { slots: [T::default(), T::default(), T::default()], back: 0, middle: 1, front: 2, fresh: false }
+        let shared = std::sync::Arc::new(TripleShared { slots: Default::default(), middle: std::sync::atomic::AtomicU8::new(1) });
+        TripleBuffer { writer: TripleWriter { shared: shared.clone(), back: 0 }, reader: TripleReader { shared, front: 2 } }
+    }
+}
+
+impl<T> TripleBuffer<T> {
+    /// The two halves, one for each thread.
+    pub fn split(self) -> (TripleWriter<T>, TripleReader<T>) {
+        (self.writer, self.reader)
     }
 
-    /// The slot the writer fills.
+    /// See [`TripleWriter::back_mut`].
     pub fn back_mut(&mut self) -> &mut T {
-        &mut self.slots[self.back]
+        self.writer.back_mut()
     }
 
-    /// Publish the back slot: it becomes the middle; the old middle is the new back.
+    /// See [`TripleWriter::publish`].
     pub fn publish(&mut self) {
-        std::mem::swap(&mut self.back, &mut self.middle);
-        self.fresh = true;
+        self.writer.publish();
     }
 
     /// The latest published slot (takes it from the middle when a newer one was published).
     pub fn read(&mut self) -> &T {
-        if self.fresh {
-            std::mem::swap(&mut self.front, &mut self.middle);
-            self.fresh = false;
-        }
-        &self.slots[self.front]
+        self.reader.update();
+        self.reader.get()
     }
 }
 
@@ -2998,6 +3074,32 @@ mod tests {
         // Two publishes since the last read: the reader skips to the latest.
         assert_eq!(b.read(), &vec![3, 3, 3]);
         assert_eq!(b.read(), &vec![3, 3, 3]);
+    }
+
+    #[test]
+    fn two_threads_never_share_a_slot_or_go_back() {
+        const LAST: u64 = 50_000;
+        let (mut w, mut r) = TripleBuffer::<Vec<u64>>::new().split();
+        let writer = std::thread::spawn(move || {
+            for k in 1..=LAST {
+                let back = w.back_mut();
+                back.clear();
+                back.resize(16, k);
+                w.publish();
+            }
+        });
+        let mut seen = 0;
+        while seen < LAST {
+            if r.update() {
+                let v = r.get();
+                assert_eq!(v.len(), 16);
+                assert!(v.iter().all(|x| *x == v[0]), "a half-written slot: {v:?}");
+                assert!(v[0] > seen, "{} after {seen}", v[0]);
+                seen = v[0];
+            }
+        }
+        writer.join().unwrap();
+        assert!(!r.update());
     }
 }
 

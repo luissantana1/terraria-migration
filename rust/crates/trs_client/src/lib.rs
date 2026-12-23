@@ -74,6 +74,7 @@ pub mod npc_ported_draw;
 pub mod npcs;
 pub mod options_client;
 pub mod png;
+pub mod sim_events;
 pub mod slot_host;
 pub mod sound_effects;
 pub mod switches;

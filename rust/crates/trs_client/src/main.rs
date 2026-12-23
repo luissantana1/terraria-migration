@@ -420,17 +420,12 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut menu_text_input_on = false;
     // Plan 72, 10a.7 item 2 (popups): the static PopupText slots, replayed once per host tick and drawn every frame.
     let mut item_popups = trs_ui::item_popup::ItemPopupManager::default();
-    let mut popup_tick_applied: Option<u64> = None;
-    // Plan 72, visual follow-up item 13: the combat text slots (`Main.combatText`), their random stream, and the host tick of the
-    // hit feed applied last. The dust and gore of the feed go to the effects' pools.
+    // Plan 72, visual follow-up item 13: the combat text slots (`Main.combatText`), and their random stream. The dust and gore of the feed go to the effects' pools.
     let mut combat_texts = trs_client::hit_feed::CombatTextPool::default();
     let mut combat_rng = trs_world::rng::UnifiedRandom::new(0x7E57_C0DE);
-    let mut hit_tick_applied: Option<u64> = None;
     let mut hit_counts = [0u64; 3];
-    // Plan 72, 10a.7 follow-up item 1 (decision 1): the achievement complete cards (vanilla's notification tracker) and the
-    // host tick their time was last stepped at.
+    // Plan 72, 10a.7 follow-up item 1 (decision 1): the achievement complete cards (vanilla's notification tracker).
     let mut achievement_popups = trs_ui::in_game_popups::InGameNotifications::new();
-    let mut achievement_tick_applied: Option<u64> = None;
     // Plan 72, 10a.7 follow-up item 3e: the client's own random stream for the fire dust (vanilla's Main.rand on the client).
     let mut flash_rng = terraria_rs::unified_random::UnifiedRandom::new(20261219);
     // Plan 72, 10a.7 item B (hair window): the window's client state and its labels (loaded with the localization).
@@ -471,7 +466,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, 10b-12c and 10b-13: the carried town NPC, the feed's last tick, and the platform's text input for the chat.
     let mut town_client = trs_client::town_client::TownClient::default();
     let mut town_tick = None;
-    let mut map_tick = None;
     let mut pan_tick = None;
     // The full map's keys (Player.cs 24964-24990, 25157-25179): W, A, S, D held, and the map key (M) held since it closed the map.
     let mut pan_keys = [false; 4];
@@ -513,7 +507,6 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     // Plan 72, round 9: the interact feed's cursor icon (layer 40), the client-kept icon cache, and `HoveringOverAnNPC` of the frame.
     let mut last_view_logged: (u32, u32) = (0, 0);
     let mut interact_cache = trs_client::interact_feed::IconCache::default();
-    let mut interact_tick_applied: Option<u64> = None;
     let mut hovering_npc = false;
     // Plan 72, 10a.11: the pointer and the layers' mouse-interface flag of the last frame, the held hotbar key and `Main.blockMouse`.
     let mut last_aim = trs_client::host_link::Aim::default();
@@ -774,10 +767,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             csv_tick_wait = csv_t0.elapsed().as_secs_f64() * 1000.0;
             match tick_result {
                 Err(e) => return Err(format!("host link: {e}").into()),
-                Ok((_, block)) => {
+                Ok(_) => {
                     if let (Some(v), Some(f)) = (world.as_mut(), tile_feed.as_mut()) {
-                        if let Some(block) = block {
-                            f.apply(&mut v.world, &block)?;
+                        for block in s.events().iter().filter_map(|e| e.tiles.as_ref()) {
+                            f.apply(&mut v.world, block)?;
                             v.frame_regions(&f.take_frame_regions());
                         }
                         // Plan 72, 10a.4 side block: the world header and scene flags of this tick (every tick, as the file's).
@@ -1454,11 +1447,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         let visual_values = trs_client::item_popup_feed::VisualValues { disco: visual_host.disco, master_color: visual_host.master_color, global_time_hourly: global_time };
         // Plan 72, 10a.7 follow-up item 1: the host's achievement completions (popup records of type 4) join the cards once per host
         // tick, and the cards' time steps on the same tick (vanilla's tracker Update runs once per update).
-        let ach_tick = sim.as_ref().and_then(|s| s.popup_tick());
-        if ach_tick.is_some() && ach_tick != achievement_tick_applied {
-            achievement_tick_applied = ach_tick;
+        for ev in sim.as_ref().map_or(&[][..], |s| s.events()) {
             achievement_popups.update();
-            if let Some(feed) = sim.as_ref().and_then(|s| s.popups()) {
+            if let Some(feed) = &ev.popups {
                 for rec in &feed.records {
                     if let trs_client::host_link::HostPopupRecord::Achievement { name, title, icon_index } = rec {
                         achievement_popups.add_achievement(name, title, *icon_index);
@@ -1585,10 +1576,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             let glow = content.texture("Images/Extra_98", &renderer).and_then(|id| renderer.texture_size(id).map(|s| (id, [s.0, s.1])));
             let pf = trs_ui::item_popup::PopupFrame { glow_size: glow.map_or([1.0, 1.0], |(_, s)| [s[0] as f32, s[1] as f32]), ..pf };
             let measure = |s: &str| trs_ui::popup_text::measure_mouse_text(&fonts, s);
-            let tick_now = sim.as_ref().and_then(|s| s.popup_tick());
-            if tick_now.is_some() && tick_now != popup_tick_applied {
-                popup_tick_applied = tick_now;
-                if let Some(feed) = sim.as_ref().and_then(|s| s.popups()) {
+            let tick_events = sim.as_ref().map_or(&[][..], |s| s.events());
+            for ev in tick_events {
+                if let Some(feed) = &ev.popups {
                     trs_client::item_popup_feed::apply_feed(&mut item_popups, feed, &pf, &measure);
                 }
                 item_popups.update_item_text(&pf, &measure);
@@ -1607,10 +1597,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 let units: Vec<u16> = s.encode_utf16().collect();
                 trs_ui::textdraw::measure(&fonts, if crit { trs_ui::textdraw::FontId::CombatText1 } else { trs_ui::textdraw::FontId::CombatText0 }, &units)
             };
-            if tick_now.is_some() && tick_now != hit_tick_applied {
-                hit_tick_applied = tick_now;
+            for ev in tick_events {
                 combat_texts.update();
-                if let Some(feed) = sim.as_ref().and_then(|s| s.hits()) {
+                if let Some(feed) = &ev.hits {
                     for t in &feed.text {
                         combat_texts.new_text(t.rect, t.color, &t.text, t.dramatic, t.dot, &ct_measure, local_grav_dir == -1.0, &mut combat_rng);
                         hit_counts[2] += 1;
@@ -1739,8 +1728,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             }
                         }
                         // Plan 72, 10b-13: the host opened the map (a pylon's right click, the potion): `Player.TryOpeningFullscreenMap`.
-                        if let Some(f) = sim.as_ref().and_then(|s| s.town()).filter(|f| f.open_map && link_tick != map_tick) {
-                            map_tick = link_tick;
+                        for f in sim.as_ref().map_or(&[][..], |s| s.events()).iter().filter_map(|e| e.map_open) {
                             mc.view.fullscreen = true;
                             mc.view.pylon_tile = f.pylon_tile;
                             mc.view.pan_target = None;
@@ -2696,13 +2684,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     // cached icon. The cache time steps per drawn frame (`ItemIconCacheVerification`), set per host tick.
                     if let (true, Some(snap)) = (ui_bridge.ready(), snap_now) {
                         let feed = sim.as_ref().and_then(|s| s.interact()).cloned().unwrap_or_default();
-                        let itick = sim.as_ref().and_then(|s| s.popup_tick());
                         let mouse_f = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
-                        if itick.is_some() && itick != interact_tick_applied {
-                            interact_tick_applied = itick;
-                            if feed.cache_updated {
-                                interact_cache.update(feed.cache_item_id, mouse_f);
-                            }
+                        for id in sim.as_ref().map_or(&[][..], |s| s.events()).iter().filter_map(|e| e.icon_cache) {
+                            interact_cache.update(id, mouse_f);
                         }
                         if let (Some((p, _)), Some(t)) = (trs_client::hud_inputs::local_player(&snap.players, &snap.entities), trs_client::inventory_layer::phase_table(snap)) {
                             if let Some(sel) = t.inventory.get(p.selected_item.max(0) as usize) {

@@ -6,17 +6,24 @@
 //! command on a scratch copy, see [`crate::host_link`]). With neither set there is no link and no tick request: the
 //! frame is the same as before 10a.1, and the entity layers read `TRS_SNAPSHOT_DUMP` as they did.
 //!
+//! Step 11a (plan 73): the link runs on its own thread, the sim thread. A tick request goes to it over a channel; the tick's state
+//! comes back through an atomic triple buffer and its one-time data through an ordered queue (`sim_events.rs`). The draw loop
+//! still asks for one tick per frame and waits for it: the tick clock is 11b, drawing without the wait is 11c.
+//!
 //! The up-frame sent each tick is the no-op [`PlayerLocalInput::default`]: the host does not apply the channel yet
 //! (10a.11 wires it, with the user's OK on the input bits and command kinds).
 
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use terraria_rs::player::PlayerLocalInput;
-use terraria_rs::sim::snapshot::Snapshot;
+use terraria_rs::sim::snapshot::{Snapshot, TripleBuffer, TripleReader, TripleWriter};
 
 use trs_platform::FrameLimiter;
 
 use crate::host_link::{HostBanners, HostLink, HostSide, HostUiFeed, SnapshotFrame, TileBlock, TileRect, ENV_HOST_CMD, ENV_HOST_PORT};
+use crate::sim_events::{Changed, EventReader, TickEvents};
 
 /// The port used when only `TRS_HOST_CMD` is set (the same default as the `host_loop` example).
 pub const DEFAULT_HOST_PORT: u16 = 27015;
@@ -77,13 +84,72 @@ impl TickSource for HostLink {
     }
 }
 
-/// The linked sim of the frame: one tick request per frame, and the latest snapshot for the entity layers.
-pub struct SimLink<S: TickSource> {
-    source: S,
+/// What goes to the sim thread for one tick.
+#[derive(Default)]
+struct TickRequest {
     input: PlayerLocalInput,
+    /// The pointer, when it was set since the last request.
+    aim: Option<crate::host_link::Aim>,
+    tiles: Option<TileRect>,
+    tile_delta: Option<bool>,
+    profile: Vec<crate::profile_actions::ProfileAction>,
+    actions: Vec<Vec<u8>>,
+}
+
+/// The state of a published tick, with the sim thread's tick count.
+struct Published {
+    seq: u64,
+    frame: SnapshotFrame,
+}
+
+/// The sim thread: runs one tick per request until the client hangs up, then gives the source back.
+/// The events go out before the snapshot, and both before the answer.
+fn sim_thread<S: TickSource>(mut source: S, requests: Receiver<TickRequest>, answers: Sender<Result<TickInfo, String>>, events: Sender<TickEvents>, mut states: TripleWriter<Option<Published>>) -> S {
+    let mut seq = 0;
+    while let Ok(r) = requests.recv() {
+        if let Some(on) = r.tile_delta {
+            source.set_tile_delta(on);
+        }
+        if let Some(aim) = r.aim {
+            source.set_aim(aim);
+        }
+        for a in r.profile {
+            source.queue_profile(a);
+        }
+        for f in r.actions {
+            source.queue_action(f);
+        }
+        let answer = source.step(&r.input, r.tiles).map(|(mut frame, block)| {
+            seq += 1;
+            let info = TickInfo { tick: frame.tick, rows: frame.rows };
+            // A closed channel means the client is going away: the next `recv` ends the loop.
+            let _ = events.send(TickEvents::take_from(seq, &mut frame, block));
+            *states.back_mut() = Some(Published { seq, frame });
+            states.publish();
+            info
+        });
+        if answers.send(answer).is_err() {
+            break;
+        }
+    }
+    source
+}
+
+/// The draw loop's side of the linked sim: one tick request per frame, the latest state for the entity layers and the events of
+/// the ticks since the last frame. The tick source lives on the sim thread.
+pub struct SimLink<S: TickSource + Send + 'static> {
+    /// `None` once the link is closing: the sim thread ends when it is dropped.
+    requests_tx: Option<Sender<TickRequest>>,
+    answers: Receiver<Result<TickInfo, String>>,
+    thread: Option<JoinHandle<S>>,
+    states: TripleReader<Option<Published>>,
+    event_queue: EventReader,
+    /// The events taken with the latest tick request, oldest tick first.
+    events: Vec<TickEvents>,
+    /// The request being put together for the next tick.
+    next: TickRequest,
     /// The client's pace: one tick request per period (the host does not sleep for its own pacing when linked).
     limiter: FrameLimiter,
-    latest: Option<SnapshotFrame>,
     /// Plan 72, 10a.6 item 4: the last nearby chests block the host sent (kept until the next one: the host sends only changes).
     nearby: Option<Vec<terraria_rs::sim::nearby::NearbyChest>>,
     /// Tick requests made so far.
@@ -92,19 +158,31 @@ pub struct SimLink<S: TickSource> {
     step_max: Duration,
 }
 
-impl<S: TickSource> SimLink<S> {
+impl<S: TickSource + Send + 'static> SimLink<S> {
     /// An unpaced link: each tick request goes out as soon as the previous one returned.
     pub fn new(source: S) -> Self {
         Self::paced(source, 0)
     }
 
-    /// A link paced at `fps` tick requests per second (0 = no cap). Vanilla's rate is 60.
+    /// A link paced at `fps` tick requests per second (0 = no cap). Vanilla's rate is 60. Starts the sim thread.
     pub fn paced(source: S, fps: u32) -> Self {
+        let (requests_tx, requests_rx) = channel();
+        let (answers_tx, answers) = channel();
+        let (events_tx, events_rx) = channel();
+        let (writer, states) = TripleBuffer::new().split();
+        let thread = std::thread::Builder::new()
+            .name("sim".into())
+            .spawn(move || sim_thread(source, requests_rx, answers_tx, events_tx, writer))
+            .expect("starting the sim thread");
         Self {
-            source,
-            input: PlayerLocalInput::default(),
+            requests_tx: Some(requests_tx),
+            answers,
+            thread: Some(thread),
+            states,
+            event_queue: EventReader::new(events_rx),
+            events: Vec::new(),
+            next: TickRequest::default(),
             limiter: FrameLimiter::new(fps),
-            latest: None,
             nearby: None,
             requests: 0,
             step_sum: Duration::ZERO,
@@ -112,56 +190,79 @@ impl<S: TickSource> SimLink<S> {
         }
     }
 
+    fn latest(&self) -> Option<&SnapshotFrame> {
+        self.states.get().as_ref().map(|p| &p.frame)
+    }
+
+    /// The one-time data of the ticks since the last frame, oldest first (`sim_events.rs`). Valid until the next request.
+    pub fn events(&self) -> &[TickEvents] {
+        &self.events
+    }
+
     /// Plan 72, 10a.11: the input of the next tick request (controls, requests, light bits and the command records) and its pointer.
     /// The records of `input` are sent once: [`SimLink::tick_with`] clears them after the request.
     pub fn set_input(&mut self, input: PlayerLocalInput, aim: crate::host_link::Aim) {
-        self.input = input;
-        self.source.set_aim(aim);
+        self.next.input = input;
+        self.next.aim = Some(aim);
     }
 
     /// Plan 72, 10a.12: see [`TickSource::queue_profile`].
     pub fn queue_profile(&mut self, a: crate::profile_actions::ProfileAction) {
-        self.source.queue_profile(a);
+        self.next.profile.push(a);
     }
 
     /// Plan 72, 10b-13: see [`TickSource::queue_action`].
     pub fn queue_action(&mut self, f: Vec<u8>) {
-        self.source.queue_action(f);
+        self.next.actions.push(f);
     }
 
     /// Plan 72, 10b-12c: the town feed (kind 0x95) of the latest tick.
     pub fn town(&self) -> Option<&crate::town_client::HostTownFeed> {
-        self.latest.as_ref().and_then(|f| f.town.as_ref())
+        self.latest().and_then(|f| f.town.as_ref())
     }
 
     /// Plan 72, 10a.11 follow-up 7d: see [`TickSource::set_tile_delta`].
     pub fn set_tile_delta(&mut self, on: bool) {
-        self.source.set_tile_delta(on);
+        self.next.tile_delta = Some(on);
     }
 
     /// The sim tick request of one frame. On success the new snapshot replaces the latest one; on error the latest one
     /// is kept and the error is returned (the caller ends the client: the host has exited or the link is broken).
     pub fn tick(&mut self) -> Result<TickInfo, String> {
-        self.tick_with(None).map(|(info, _)| info)
+        self.tick_with(None)
     }
 
-    /// The tick request with an optional tile request (10a.4): the block of `tiles` answered by the host before its tick.
-    pub fn tick_with(&mut self, tiles: Option<TileRect>) -> Result<(TickInfo, Option<TileBlock>), String> {
+    /// The tick request with an optional tile request (10a.4): the host answers `tiles` before its tick, and the block comes
+    /// with the tick's events ([`TickEvents::tiles`]).
+    pub fn tick_with(&mut self, tiles: Option<TileRect>) -> Result<TickInfo, String> {
         self.limiter.wait();
         let t = Instant::now();
-        let (frame, block) = self.source.step(&self.input, tiles)?;
-        // The command records are one-shot (vanilla's click happens once); the words are rebuilt by the caller each frame.
-        self.input = PlayerLocalInput::default();
+        // The command records and the queued actions are one-shot (vanilla's click happens once): the next request starts empty.
+        let request = TickRequest { tiles, ..std::mem::take(&mut self.next) };
+        const GONE: &str = "the sim thread has stopped";
+        self.requests_tx.as_ref().ok_or(GONE)?.send(request).map_err(|_| GONE)?;
+        let info = self.answers.recv().map_err(|_| GONE)??;
+        self.take_published();
         let dt = t.elapsed();
         self.step_sum += dt;
         self.step_max = self.step_max.max(dt);
         self.requests += 1;
-        let info = TickInfo { tick: frame.tick, rows: frame.rows };
-        if let Some(c) = &frame.nearby {
-            self.nearby = Some(c.clone());
+        Ok(info)
+    }
+
+    /// Takes the newest published state, and the events of every tick up to it.
+    fn take_published(&mut self) {
+        self.states.update();
+        let Some(p) = self.states.get_mut() else { return };
+        self.event_queue.take_until(p.seq, &mut self.events);
+        let mut changed = Changed::default();
+        for e in &mut self.events {
+            changed.merge(std::mem::take(&mut e.changed));
         }
-        self.latest = Some(frame);
-        Ok((info, block))
+        changed.put_into(&mut p.frame);
+        if let Some(c) = p.frame.nearby.take() {
+            self.nearby = Some(c);
+        }
     }
 
     /// Changes the tick request rate (0 = unpaced): the vsync probe's decision (`pace.rs`).
@@ -171,17 +272,17 @@ impl<S: TickSource> SimLink<S> {
 
     /// The snapshot of the latest tick, `None` before the first one.
     pub fn snapshot(&self) -> Option<&Snapshot> {
-        self.latest.as_ref().map(|f| &f.snapshot)
+        self.latest().map(|f| &f.snapshot)
     }
 
     /// Plan 72, 10a.4: the side block (world header and scene flags) of the latest tick, `None` when the host sent none.
     pub fn side(&self) -> Option<&HostSide> {
-        self.latest.as_ref().and_then(|f| f.side.as_ref())
+        self.latest().and_then(|f| f.side.as_ref())
     }
 
     /// Plan 72, 10a.6 item 1: the banner block (claimable counts, new bits, kill counts) of the latest tick, `None` when the host sent none.
     pub fn banners(&self) -> Option<&HostBanners> {
-        self.latest.as_ref().and_then(|f| f.banners.as_ref())
+        self.latest().and_then(|f| f.banners.as_ref())
     }
 
     /// Plan 72, 10a.6 item 4: the nearby chests the host last sent (`None` until the first block).
@@ -191,82 +292,67 @@ impl<S: TickSource> SimLink<S> {
 
     /// Plan 72, 10a.7 item 1: the UI feed (sign bubble and chat lines) of the latest tick, `None` when the host sent none.
     pub fn ui_feed(&self) -> Option<&HostUiFeed> {
-        self.latest.as_ref().and_then(|f| f.ui_feed.as_ref())
+        self.latest().and_then(|f| f.ui_feed.as_ref())
     }
 
     /// Plan 72, 10a.7 item 3: the boss feed (spawn keys and reference maxima) of the latest tick, `None` when the host sent none.
     pub fn boss_feed(&self) -> Option<&crate::host_link::HostBossFeed> {
-        self.latest.as_ref().and_then(|f| f.boss.as_ref())
+        self.latest().and_then(|f| f.boss.as_ref())
     }
 
     /// Plan 72, 10a.7 item 4: the NPC chat choices the host sent with the latest snapshot (`None` when none came).
     pub fn npc_choices(&self) -> Option<&[crate::host_link::HostNpcChoice]> {
-        self.latest.as_ref().and_then(|f| f.npc_choices.as_deref())
-    }
-
-    /// Plan 72, 10a.7 item 2: the popup feed of the latest tick (kind 0x86), if the host sent one.
-    pub fn popups(&self) -> Option<&crate::host_link::HostPopupFeed> {
-        self.latest.as_ref().and_then(|f| f.popups.as_ref())
+        self.latest().and_then(|f| f.npc_choices.as_deref())
     }
 
     /// Plan 72, 10a.7 item B: the hair feed (kind 0x89) of the latest tick, if the host sent one.
     pub fn hair(&self) -> Option<&crate::host_link::HostHairFeed> {
-        self.latest.as_ref().and_then(|f| f.hair.as_ref())
+        self.latest().and_then(|f| f.hair.as_ref())
     }
 
     /// Plan 72, 10a.7 item C: the dresser feed (kind 0x8A) of the latest tick, if the host sent one.
     pub fn dresser(&self) -> Option<&crate::host_link::HostDresserFeed> {
-        self.latest.as_ref().and_then(|f| f.dresser.as_ref())
+        self.latest().and_then(|f| f.dresser.as_ref())
     }
 
     /// Plan 72, 10a.9 decision 2: the progress feed (kind 0x8D) of the latest tick, `None` when none came.
     pub fn progress(&self) -> Option<&crate::progress_feed::HostProgressFeed> {
-        self.latest.as_ref().and_then(|f| f.progress.as_ref())
+        self.latest().and_then(|f| f.progress.as_ref())
     }
 
     /// Plan 72, 10a.11 follow-up items 5 and 6: the hover facts (kind 0x92) of the latest tick.
     pub fn hover(&self) -> Option<&crate::hover_facts::HostHoverFacts> {
-        self.latest.as_ref().and_then(|f| f.hover.as_ref())
-    }
-
-    /// Plan 72, visual follow-up item 13: the hit feed (kind 0x93) of the latest tick.
-    pub fn hits(&self) -> Option<&crate::hit_feed::HostHitFeed> {
-        self.latest.as_ref().and_then(|f| f.hits.as_ref())
+        self.latest().and_then(|f| f.hover.as_ref())
     }
 
     /// Plan 72, round 9: the interact feed (kind 0x94) of the latest tick.
     pub fn interact(&self) -> Option<&crate::interact_feed::HostInteractFeed> {
-        self.latest.as_ref().and_then(|f| f.interact.as_ref())
+        self.latest().and_then(|f| f.interact.as_ref())
     }
 
     /// Plan 72, 10a.10: the scene extras (kind 0x8F) of the latest tick.
     pub fn extras(&self) -> Option<&crate::scene_extras::HostExtras> {
-        self.latest.as_ref().and_then(|f| f.extras.as_ref())
+        self.latest().and_then(|f| f.extras.as_ref())
     }
 
     /// Plan 72, 10a.9 part 3 items 1-2: the creative feed (kind 0x8E, the Journey powers and the research rows) of the latest tick.
     pub fn creative(&self) -> Option<&crate::creative_feed::HostCreativeFeed> {
-        self.latest.as_ref().and_then(|f| f.creative.as_ref())
+        self.latest().and_then(|f| f.creative.as_ref())
     }
 
     /// Plan 72, 10a.7 follow-up item 3f: the visual state (kind 0x8B) of the latest tick, if the host sent one.
     pub fn visual(&self) -> Option<&crate::host_link::HostVisual> {
-        self.latest.as_ref().and_then(|f| f.visual.as_ref())
+        self.latest().and_then(|f| f.visual.as_ref())
     }
 
     /// Plan 72, 10a.8b/c: the saved characters and worlds (kind 0x8C) of the latest tick, if the host sent them.
     pub fn menu_lists(&self) -> Option<&crate::menu_lists::HostMenuLists> {
-        self.latest.as_ref().and_then(|f| f.menu_lists.as_ref())
-    }
-
-    /// The host tick of the latest frame (the popup feed is replayed once per tick).
-    pub fn popup_tick(&self) -> Option<u64> {
-        self.latest.as_ref().map(|f| f.tick)
+        self.latest().and_then(|f| f.menu_lists.as_ref())
     }
 
     /// The host's tick of the latest snapshot.
     pub fn latest_tick(&self) -> Option<u64> {
-        self.latest.as_ref().map(|f| f.tick)
+        self.latest().map(|f| f.tick)
     }
 
     /// The end-of-run line: the request count and the client's wait per request (mean and worst).
@@ -280,9 +366,20 @@ impl<S: TickSource> SimLink<S> {
         )
     }
 
-    /// The source, for the caller that owns the host (its process is stopped by the link's drop).
-    pub fn into_source(self) -> S {
-        self.source
+    /// The source, for the caller that owns the host (its process is stopped by the link's drop). Ends the sim thread.
+    pub fn into_source(mut self) -> S {
+        self.requests_tx = None;
+        self.thread.take().expect("only a drop takes the thread").join().unwrap_or_else(|p| std::panic::resume_unwind(p))
+    }
+}
+
+impl<S: TickSource + Send + 'static> Drop for SimLink<S> {
+    /// Ends the sim thread and waits for it, so the source (and the host process it owns) is dropped before the client goes on.
+    fn drop(&mut self) {
+        self.requests_tx = None;
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
     }
 }
 
@@ -346,7 +443,8 @@ mod tests {
         link.set_input(up, crate::host_link::Aim::default());
         link.tick().unwrap();
         link.tick().unwrap();
-        let (a, b) = (link.source.inputs[0], link.source.inputs[1]);
+        let host = link.into_source();
+        let (a, b) = (host.inputs[0], host.inputs[1]);
         let (c0, n0, c1, n1) = (a.controls, a.command_count, b.controls, b.command_count);
         assert_eq!((c0, n0), (0x14, 1));
         assert_eq!((c1, n1), (0, 0));
@@ -402,6 +500,54 @@ mod tests {
         assert_eq!(link.requests, 2);
     }
 
+    /// A host whose tick panics: the client gets an error, not a hang, and can still be dropped.
+    struct Broken;
+    impl TickSource for Broken {
+        fn step(&mut self, _: &PlayerLocalInput, _: Option<TileRect>) -> Result<(SnapshotFrame, Option<TileBlock>), String> {
+            panic!("a broken source (expected in this test)");
+        }
+    }
+
+    #[test]
+    fn a_dead_sim_thread_is_an_error() {
+        let mut link = SimLink::new(Broken);
+        assert!(link.tick().unwrap_err().contains("sim thread"));
+        assert!(link.tick().unwrap_err().contains("sim thread"));
+    }
+
+    /// Step 11a: ticks the draw loop did not look at still hand over all their events, in order, and the newest state.
+    #[test]
+    fn skipped_ticks_keep_their_events() {
+        let mut link = SimLink::new(FakeHost::default());
+        for _ in 0..3 {
+            link.requests_tx.as_ref().unwrap().send(TickRequest { tiles: Some(TileRect { x: 0, y: 0, w: 1, h: 1 }), ..Default::default() }).unwrap();
+        }
+        for _ in 0..3 {
+            link.answers.recv().unwrap().unwrap();
+        }
+        link.take_published();
+        assert_eq!(link.latest_tick(), Some(3));
+        assert_eq!(link.events().iter().map(|e| (e.tick, e.tiles.is_some())).collect::<Vec<_>>(), [(1, true), (2, true), (3, true)]);
+    }
+
+    #[test]
+    fn dropping_the_link_drops_the_source() {
+        struct Flag(std::sync::Arc<std::sync::atomic::AtomicBool>);
+        impl Drop for Flag {
+            fn drop(&mut self) {
+                self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+        impl TickSource for Flag {
+            fn step(&mut self, _: &PlayerLocalInput, _: Option<TileRect>) -> Result<(SnapshotFrame, Option<TileBlock>), String> {
+                Err("not used".into())
+            }
+        }
+        let gone = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        drop(SimLink::new(Flag(gone.clone())));
+        assert!(gone.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
     #[test]
     fn report_names_the_request_count() {
         let mut link = SimLink::new(FakeHost::default());
@@ -413,13 +559,14 @@ mod tests {
     fn a_tile_request_rides_the_tick_and_returns_its_block() {
         let mut link = SimLink::new(FakeHost::default());
         let rect = TileRect { x: 4, y: 8, w: 3, h: 2 };
-        let (info, block) = link.tick_with(Some(rect)).unwrap();
+        let info = link.tick_with(Some(rect)).unwrap();
         assert_eq!(info.tick, 1);
-        let block = block.expect("block");
+        let block = link.events()[0].tiles.as_ref().expect("block");
         assert_eq!(block.rect, rect);
         assert_eq!(block.records.len(), 6);
-        let (_, none) = link.tick_with(None).unwrap();
-        assert!(none.is_none());
+        link.tick_with(None).unwrap();
+        assert_eq!(link.events().len(), 1);
+        assert!(link.events()[0].tiles.is_none());
         let host = link.into_source();
         assert_eq!(host.rects, vec![rect]);
     }

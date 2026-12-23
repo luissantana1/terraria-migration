@@ -270,9 +270,9 @@ pub fn apply_side(world: &mut World, side: &HostSide) {
 /// is sized to the host's and its header scalars come from the priming snapshot (`WorldSnap.world_surface`, `rock_layer`;
 /// the spawn from the UI section's map scalars) and its side block (plan 72, 10a.4: the background styles, the tenth-anniversary
 /// flag and the lightning seeds).
-pub fn open_live_world<S: TickSource>(sim: &mut SimLink<S>) -> Result<(World, TileFeed), String> {
-    let (_, block) = sim.tick_with(Some(TileRect { x: 0, y: 0, w: 1, h: 1 }))?;
-    let block = block.ok_or("the host did not answer the priming tile request")?;
+pub fn open_live_world<S: TickSource + Send + 'static>(sim: &mut SimLink<S>) -> Result<(World, TileFeed), String> {
+    sim.tick_with(Some(TileRect { x: 0, y: 0, w: 1, h: 1 }))?;
+    let block = sim.events().iter().find_map(|e| e.tiles.as_ref()).ok_or("the host did not answer the priming tile request")?;
     let (w, h) = (block.world_w, block.world_h);
     if w < 1 || h < 1 {
         return Err(format!("the host reports a {w}x{h} world"));
@@ -287,7 +287,7 @@ pub fn open_live_world<S: TickSource>(sim: &mut SimLink<S>) -> Result<(World, Ti
     }
     let mut feed = TileFeed::new(w, h);
     feed.begin_frame();
-    feed.apply(&mut world, &block)?;
+    feed.apply(&mut world, block)?;
     Ok((world, feed))
 }
 
