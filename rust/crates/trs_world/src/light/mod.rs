@@ -12,6 +12,7 @@ pub(crate) mod tile_light;
 pub use engine::{Engine, LightView, Rect};
 pub use fast_random::FastRandom;
 pub use tile_light::torch_light;
+pub(crate) use tile_light::{portal_color, SCENE_DEFAULTS};
 pub use map::{LightMap, Mask};
 
 /// The scene values the scanner and the engine read besides the world and [`crate::draw::DrawEnv`]'s animation state.

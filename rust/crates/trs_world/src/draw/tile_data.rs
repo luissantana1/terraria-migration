@@ -98,6 +98,15 @@ pub struct DrawAnim {
     /// `Main.martianLight` (0-1, `DoUpdate_AnimateTileGlows`); vanilla starts at 1. `_martianGlow` is derived from it
     /// as `PreDrawTiles` does.
     pub martian_light: f32,
+    /// `Main.demonTorch` (0-1, `DoUpdate_AnimateTileGlows`); vanilla starts at 1. The tile light reads it.
+    pub demon_torch: f32,
+    /// `Main.timeForVisualEffects`; 0.
+    pub time_for_visual_effects: f64,
+    /// `Main.dayTime`, `Main.time` and `Main.raining` (the tile light: the herbs and the lamps that glow by the hour); vanilla
+    /// starts at true, 13500 and false.
+    pub day_time: bool,
+    pub time: f64,
+    pub raining: bool,
     /// `Main.DiscoR/G/B`; vanilla starts at (255, 0, 0).
     pub disco: [i32; 3],
     /// `Main.GlobalTimeWrappedHourly` (seconds); 0.
@@ -129,6 +138,11 @@ impl Default for DrawAnim {
             weather_vane_bobframe: 0,
             mouse_text_color: 255,
             martian_light: 1.0,
+            demon_torch: 1.0,
+            time_for_visual_effects: 0.0,
+            day_time: true,
+            time: 13500.0,
+            raining: false,
             disco: [255, 0, 0],
             global_time_wrapped_hourly: 0.0,
             local_player_center_x: 0.0,
@@ -163,13 +177,13 @@ impl DrawAnim {
 /// `Color.White`.
 const WHITE: [u8; 4] = [255, 255, 255, 255];
 /// `_meteorGlow`.
-const METEOR_GLOW: [u8; 4] = [100, 100, 100, 0];
+pub(super) const METEOR_GLOW: [u8; 4] = [100, 100, 100, 0];
 /// `_lavaMossGlow`, `_kryptonMossGlow`, `_xenonMossGlow`, `_argonMossGlow`, `_violetMossGlow` (constant fields).
-const LAVA_MOSS_GLOW: [u8; 4] = [150, 100, 50, 0];
-const KRYPTON_MOSS_GLOW: [u8; 4] = [0, 200, 0, 0];
-const XENON_MOSS_GLOW: [u8; 4] = [0, 180, 250, 0];
-const ARGON_MOSS_GLOW: [u8; 4] = [225, 0, 125, 0];
-const VIOLET_MOSS_GLOW: [u8; 4] = [150, 0, 250, 0];
+pub(super) const LAVA_MOSS_GLOW: [u8; 4] = [150, 100, 50, 0];
+pub(super) const KRYPTON_MOSS_GLOW: [u8; 4] = [0, 200, 0, 0];
+pub(super) const XENON_MOSS_GLOW: [u8; 4] = [0, 180, 250, 0];
+pub(super) const ARGON_MOSS_GLOW: [u8; 4] = [225, 0, 125, 0];
+pub(super) const VIOLET_MOSS_GLOW: [u8; 4] = [150, 0, 250, 0];
 
 /// FNA `Color * float`.
 fn color_mul(c: [u8; 4], s: f32) -> [u8; 4] {

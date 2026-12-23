@@ -1260,11 +1260,11 @@ pub const DRESSER_KIND: u8 = 0x8A;
 pub const DRESSER_BYTES: usize = 20;
 
 /// Plan 72, 10a.7 follow-up item 3f (visual state, no bump): the host's tick-stepped animation statics, kind u8 = 0x8B
-/// (`VISUAL_KIND`), 12 bytes: DiscoR, DiscoG, DiscoB (1-3), DiscoStyle (4, 0-5), gFade (5), masterColorDir (6: 1 or 0xFF for -1),
-/// a zero byte (7), masterColor f32 little-endian (8-11, 0 to 1). See `csharp/common/PortDiag/VisualFeed.cs`.
+/// (`VISUAL_KIND`), 20 bytes: DiscoR, DiscoG, DiscoB (1-3), DiscoStyle (4, 0-5), gFade (5), masterColorDir (6: 1 or 0xFF for -1),
+/// a zero byte (7), masterColor, demonTorch and martianLight f32 little-endian (8-11, 12-15, 16-19, each 0 to 1). See `csharp/common/PortDiag/VisualFeed.cs`.
 pub const VISUAL_KIND: u8 = 0x8B;
 /// The visual state's size (see [`VISUAL_KIND`]).
-pub const VISUAL_BYTES: usize = 12;
+pub const VISUAL_BYTES: usize = 20;
 
 /// The visual state of one tick (see [`VISUAL_KIND`]). Vanilla's values after the update: the disco colour and its style, the
 /// `gFade` byte, the master colour's direction (1 or -1) and value.
@@ -1280,12 +1280,15 @@ pub struct HostVisual {
     pub master_dir: i8,
     /// `Main.masterColor` (0 to 1).
     pub master_color: f32,
+    /// `Main.demonTorch` and `Main.martianLight` (0 to 1): the tile glows' pulses.
+    pub demon_torch: f32,
+    pub martian_light: f32,
 }
 
 impl HostVisual {
-    /// The vanilla start values (`DiscoR` 255, the rest 0, `masterColor` 1, `masterColorDir` 1, `gFade` 0): what the client uses
+    /// The vanilla start values (`DiscoR` 255, the rest 0, `masterColor` 1, `masterColorDir` 1, `gFade` 0, `demonTorch` and `martianLight` 1): what the client uses
     /// before the first visual frame of a link.
-    pub const START: HostVisual = HostVisual { disco: [255, 0, 0], disco_style: 0, g_fade: 0, master_dir: 1, master_color: 1.0 };
+    pub const START: HostVisual = HostVisual { disco: [255, 0, 0], disco_style: 0, g_fade: 0, master_dir: 1, master_color: 1.0, demon_torch: 1.0, martian_light: 1.0 };
 }
 
 /// Decodes a visual state frame (see [`VISUAL_KIND`]). Rejects a wrong size or kind, a style above 5, a direction other than 1 or
@@ -1312,7 +1315,12 @@ pub fn decode_visual(b: &[u8]) -> Result<HostVisual, String> {
     if !(0.0..=1.0).contains(&master_color) {
         return Err(format!("visual feed master colour {master_color} is outside 0 to 1"));
     }
-    Ok(HostVisual { disco: [b[1], b[2], b[3]], disco_style: b[4], g_fade: b[5], master_dir, master_color })
+    let pulse = |at: usize, name: &str| {
+        let v = f32::from_le_bytes(b[at..at + 4].try_into().unwrap());
+        if (0.0..=1.0).contains(&v) { Ok(v) } else { Err(format!("visual feed {name} {v} is outside 0 to 1")) }
+    };
+    let (demon_torch, martian_light) = (pulse(12, "demon torch")?, pulse(16, "martian light")?);
+    Ok(HostVisual { disco: [b[1], b[2], b[3]], disco_style: b[4], g_fade: b[5], master_dir, master_color, demon_torch, martian_light })
 }
 
 /// The dresser feed of one tick (see [`DRESSER_KIND`]).
@@ -2873,14 +2881,23 @@ mod boss_feed_tests {
     /// A visual state frame as `VisualFeed.Build` writes it (payload only).
     fn vis_bytes(disco: [u8; 3], style: u8, g_fade: u8, dir: u8, reserved: u8, master: f32) -> Vec<u8> {
         let mut b = vec![VISUAL_KIND, disco[0], disco[1], disco[2], style, g_fade, dir, reserved];
-        b.extend_from_slice(&master.to_le_bytes());
+        for v in [master, 1.0, 1.0] {
+            b.extend_from_slice(&v.to_le_bytes());
+        }
         b
     }
 
     #[test]
     fn a_visual_frame_round_trips_the_disco_gfade_and_master_colour() {
         let got = decode_visual(&vis_bytes([10, 20, 30], 2, 150, 0xFF, 0, 0.25)).unwrap();
-        assert_eq!(got, HostVisual { disco: [10, 20, 30], disco_style: 2, g_fade: 150, master_dir: -1, master_color: 0.25 });
+        assert_eq!(got, HostVisual { disco: [10, 20, 30], disco_style: 2, g_fade: 150, master_dir: -1, master_color: 0.25, demon_torch: 1.0, martian_light: 1.0 });
+        let mut b = vis_bytes([0; 3], 0, 0, 1, 0, 0.5);
+        b[12..16].copy_from_slice(&0.25f32.to_le_bytes());
+        b[16..20].copy_from_slice(&0.75f32.to_le_bytes());
+        let got = decode_visual(&b).unwrap();
+        assert_eq!((got.demon_torch, got.martian_light), (0.25, 0.75));
+        b[16..20].copy_from_slice(&1.5f32.to_le_bytes());
+        assert!(decode_visual(&b).unwrap_err().contains("martian light"));
         // The start values of a link (vanilla's field initialisers) decode as the constant.
         let start = decode_visual(&vis_bytes([255, 0, 0], 0, 0, 1, 0, 1.0)).unwrap();
         assert_eq!(start, HostVisual::START);
@@ -2896,7 +2913,7 @@ mod boss_feed_tests {
         let mut kind = vis_bytes([0; 3], 0, 0, 1, 0, 0.5);
         kind[0] = 0x8A;
         assert!(decode_visual(&kind).unwrap_err().contains("kind"));
-        assert!(decode_visual(&vis_bytes([0; 3], 0, 0, 1, 0, 0.5)[..11]).unwrap_err().contains("12"));
+        assert!(decode_visual(&vis_bytes([0; 3], 0, 0, 1, 0, 0.5)[..19]).unwrap_err().contains("20"));
     }
 
     #[test]

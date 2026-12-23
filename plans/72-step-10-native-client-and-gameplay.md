@@ -6668,7 +6668,16 @@ lava, drowning, buff flags, DOTs, soul drain, blood moon) are native since ABI 3
   `LinkedLocal.StepVisualClocks` steps both once per linked tick. Checks: `tools/capture/rainbow.script` against vanilla (same bands moving
   the same way; the phase depends on when the game started); motion unchanged on 201 ticks; the 10b-10c/d smoke with `SIM_EFFECTS=0` against
   `NATIVE_SIM=0`: 352 lines and 653 ticks equal; 589 `trs_client` and 334 `trs_present` unit tests pass; server and host 0 errors.
-- **Open:** the disco colour, `masterColor` and the tile glow `gFade` (frame 0x8B, `VisualFeed.cs`), and the other `DoUpdate_Animate*` steps a dedicated server skips, are not stepped on the linked host (Main.cs 17340-17347; read in the code, not measured), so rainbow-coloured items and tile glows should stand still.
+- **Stuck glows, fixed 2026-12-23.** `LinkedLocal.StepVisualClocks` also runs vanilla's own `DoUpdate_AnimateCursorColors`, `AnimateTileGlows`,
+  `AnimateDiscoRGB` and `AnimateVisualPlayerAura` once per linked tick, and steps `essScale` (vanilla: once per drawn frame). Frame 0x8B grew
+  from 12 to 20 bytes with `demonTorch` and `martianLight` (host-sent; no snapshot bump, no client-kept value). Client: the tile light reads the
+  torch pulse, `timeForVisualEffects`, day, time and rain from the host instead of constants (`SceneDefaults::of`), so the night-only and
+  hour-bound tile lights work too; the shimmer liquid's colours and sparkle move; the glow masks of 350 (pulse), 659/667/708 (shimmer), 209
+  (portal), 370/390 (meteor) and the mosses have vanilla's colours instead of white. Checks: `tools/capture/glows.script` against vanilla
+  (demon and rainbow torch light, plating, shimmer block and pool; the phase depends on when the game started); smoke with `SIM_EFFECTS=0`
+  against `NATIVE_SIM=0`: 352 lines and 653 ticks equal, motion as before; 255 `trs_world`, 589 `trs_client`, 334 `trs_present` unit tests
+  pass; server and host 0 errors. Not captured: mosses, portals, the night-only lights, items with the disco colour.
+- **Open:** placed torches (and every other `Main.tileFlame` tile) draw without their flame overlay (never ported, plan 67); the liquid sheets stay on their first animation frame (`ANIMATION_FRAME` in `trs_world/src/draw/liquid.rs`); the glow of tile 717 (`LavaLightA`) is plain white.
 
 ## Where 10b stands (2026-12-23)
 

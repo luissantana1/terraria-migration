@@ -881,9 +881,18 @@ fn draw_basic_tile(w: &World, env: &DrawEnv, x: i32, y: i32, info: &Info, rect: 
     o.draw(info, pos, rect);
 }
 
+/// The martian conduit plating's glow (350, TileDrawing.cs 1226): one cosine pulse in every third turn of
+/// `timeForVisualEffects * 0.08`, dark (-0.2 + 0.2) for the other two. `new Color(Vector4)` cuts to a byte.
+fn plating_pulse(time: f64) -> u8 {
+    let t = time * 0.08;
+    let on = (t / 6.283) as i32 % 3 == 1;
+    let v = (-(if on { t } else { 0.0 }).cos() * 0.2 + 0.2) as f32;
+    (v * 255.0).clamp(0.0, 255.0) as u8
+}
+
 /// The glow-mask pass of `DrawSingleTile` (`Main.tileGlowMask`), with vanilla's resting colours for the animated ones.
 #[allow(clippy::too_many_arguments)]
-fn draw_glow_mask(env: &DrawEnv, _x: i32, _y: i32, info: &Info, rect: [i32; 4], pos: [f32; 2], o: &mut Out<'_>) {
+fn draw_glow_mask(env: &DrawEnv, x: i32, y: i32, info: &Info, rect: [i32; 4], pos: [f32; 2], o: &mut Out<'_>) {
     let mask = main::TILE_GLOW_MASK.get(info.ty as u32);
     if mask == -1 {
         return;
@@ -907,8 +916,16 @@ fn draw_glow_mask(env: &DrawEnv, _x: i32, _y: i32, info: &Info, rect: [i32; 4], 
             color = [255, 255, 255, 100];
         }
         725 => return,
-        // 717 (lava light), 659/667/708 (shimmer glitter), 350 (pulse), the moss glows, 370/390 (meteor glow) and 209
-        // (portal colours) animate with time and light: white until their sources exist.
+        659 | 667 | 708 => color = super::liquid::shimmer_glitter_color_at(true, x as f32, y as f32, env.anim.time_for_visual_effects),
+        350 => color = [plating_pulse(env.anim.time_for_visual_effects); 4],
+        381 | 517 | 687 => color = super::tile_data::LAVA_MOSS_GLOW,
+        534 | 535 | 689 => color = super::tile_data::KRYPTON_MOSS_GLOW,
+        536 | 537 | 690 => color = super::tile_data::XENON_MOSS_GLOW,
+        539 | 540 | 688 => color = super::tile_data::ARGON_MOSS_GLOW,
+        625 | 626 | 691 => color = super::tile_data::VIOLET_MOSS_GLOW,
+        370 | 390 => color = super::tile_data::METEOR_GLOW,
+        209 => color = crate::light::portal_color(&crate::light::SCENE_DEFAULTS, 0, i32::from(info.frame_x >= 288)),
+        // 717 (`LavaLightA`, a wandering light over a noise table) is not ported: white.
         _ => {}
     }
     let (fx, fy) = (info.frame_x + info.add_fr_x, info.frame_y + add_fr_y);
@@ -960,6 +977,14 @@ mod tests {
         out.clear();
         draw_tiles(&w, &DrawEnv::default(), area(), false, 0, &mut out);
         assert!(out.is_empty());
+    }
+
+    #[test]
+    fn the_plating_glow_is_dark_two_turns_of_three() {
+        let at = |turn: f64| plating_pulse(turn * 6.283 / 0.08);
+        assert_eq!((at(0.5), at(2.5)), (0, 0));
+        assert_eq!(at(1.5), 102, "0.4 of 255, the middle of the lit turn");
+        assert!(at(1.05) < 10);
     }
 
     #[test]

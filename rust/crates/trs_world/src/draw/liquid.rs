@@ -34,8 +34,6 @@ const DEFAULT_OPACITY: [f32; 4] = [0.6, 0.95, 0.95, 0.75];
 const ANIMATION_FRAME: i32 = 0;
 /// `LiquidRenderer._waterfallAnimationFrame` before the first `Update`.
 const WATERFALL_ANIMATION_FRAME: i32 = 0;
-/// `Main.timeForVisualEffects` for a still frame.
-const TIME_FOR_VISUAL_EFFECTS: f64 = 0.0;
 /// `Main.player[Main.myPlayer].lavaOpacity` without a lava-vision accessory.
 const LAVA_OPACITY: f32 = 1.0;
 /// `Main.tileBatch.Draw` corner order: top left, top right, bottom left, bottom right.
@@ -234,15 +232,15 @@ fn hsl_to_rgb(hue: f32, saturation: f32, luminosity: f32) -> [u8; 4] {
 }
 
 /// `LiquidRenderer.GetShimmerWave`.
-fn shimmer_wave(x: f32, y: f32) -> f32 {
-    ((((x + y / 6.0) / 10.0) as f64 - TIME_FOR_VISUAL_EFFECTS / 360.0) * 6.2831854820251465).sin() as f32
+fn shimmer_wave(x: f32, y: f32, time: f64) -> f32 {
+    ((((x + y / 6.0) / 10.0) as f64 - time / 360.0) * 6.2831854820251465).sin() as f32
 }
 
 /// `LiquidRenderer.GetShimmerBaseColor`: `Vector4.Lerp` between the two shimmer tints.
-fn shimmer_base_color(x: f32, y: f32) -> [f32; 4] {
+fn shimmer_base_color(x: f32, y: f32, time: f64) -> [f32; 4] {
     let a = [165.0 / 255.0, 130.0 / 255.0, 14.0 / 15.0, 1.0f32];
     let b = [205.0 / 255.0, 205.0 / 255.0, 1.0, 1.0f32];
-    let t = 0.1 + shimmer_wave(x, y) * 0.4;
+    let t = 0.1 + shimmer_wave(x, y, time) * 0.4;
     std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
 }
 
@@ -275,16 +273,11 @@ pub fn shimmer_glitter_color_at(top: bool, x: f32, y: f32, time: f64) -> [u8; 4]
     to_vec4(color).map(|c| ((c * o) * 255.0).clamp(0.0, 255.0) as u8).into()
 }
 
-/// `LiquidRenderer.GetShimmerGlitterColor` at the still frame's clock (the liquid pass).
-fn shimmer_glitter_color(top: bool, x: f32, y: f32) -> [u8; 4] {
-    shimmer_glitter_color_at(top, x, y, TIME_FOR_VISUAL_EFFECTS)
-}
-
 /// `LiquidRenderer.GetShimmerFrame`.
-fn shimmer_frame(top: bool, mut x: f32, mut y: f32) -> i32 {
+fn shimmer_frame(top: bool, mut x: f32, mut y: f32, time: f64) -> i32 {
     x += 0.5;
     y += 0.5;
-    let mut num = ((x + y / 6.0) / 10.0) as f64 - TIME_FOR_VISUAL_EFFECTS / 360.0;
+    let mut num = ((x + y / 6.0) / 10.0) as f64 - time / 360.0;
     if !top {
         num += (x + y) as f64;
     }
@@ -292,10 +285,10 @@ fn shimmer_frame(top: bool, mut x: f32, mut y: f32) -> i32 {
 }
 
 /// `LiquidRenderer.SetShimmerVertexColors`: the light is replaced by white × opacity × the shimmer tint per corner.
-fn shimmer_vertex_colors(opacity: f32, x: i32, y: i32) -> Corners {
+fn shimmer_vertex_colors(opacity: f32, x: i32, y: i32, time: f64) -> Corners {
     let base = color_mul([255; 4], opacity);
     let corner = |cx: i32, cy: i32| {
-        let tint = shimmer_base_color(cx as f32, cy as f32);
+        let tint = shimmer_base_color(cx as f32, cy as f32, time);
         let v = to_vec4(base);
         color_from_vec4(std::array::from_fn(|i| v[i] * tint[i]))
     };
@@ -303,8 +296,8 @@ fn shimmer_vertex_colors(opacity: f32, x: i32, y: i32) -> Corners {
 }
 
 /// `LiquidRenderer.SetShimmerVertexColors_Sparkle`.
-fn shimmer_sparkle_colors(opacity: f32, x: i32, y: i32, top: bool) -> Corners {
-    let corner = |cx: i32, cy: i32| color_mul(shimmer_glitter_color(top, cx as f32, cy as f32), opacity);
+fn shimmer_sparkle_colors(opacity: f32, x: i32, y: i32, top: bool, time: f64) -> Corners {
+    let corner = |cx: i32, cy: i32| color_mul(shimmer_glitter_color_at(top, cx as f32, cy as f32, time), opacity);
     [corner(x, y), corner(x + 1, y), corner(x, y + 1), corner(x + 1, y + 1)]
 }
 
@@ -712,6 +705,7 @@ fn draw_shimmer(
 ) {
     let (dx, dy, _, _) = prep.area;
     let tex = water_tex(14);
+    let time = env.anim.time_for_visual_effects;
     for s in &prep.shimmer {
         let e = s.draw;
         let mut src = e.source;
@@ -727,7 +721,7 @@ fn draw_shimmer(
             (x << 4) as f32 + e.liquid_offset[0],
             (y << 4) as f32 + e.liquid_offset[1],
         ];
-        let colors = shimmer_vertex_colors(val, x, y);
+        let colors = shimmer_vertex_colors(val, x, y, time);
         draw_tile_in_water(world, env, x, y, late);
         out.push(DrawCmd { paint: None,
  corners: Some(colors),
@@ -742,8 +736,8 @@ fn draw_shimmer(
         let top = src[0] != 16 || src[1] % 80 != 48;
         if top || (x + y) % 2 == 0 {
             src[0] += 48;
-            src[1] += 80 * shimmer_frame(top, x as f32, y as f32);
-            let colors = shimmer_sparkle_colors(e.opacity, x, y, top);
+            src[1] += 80 * shimmer_frame(top, x as f32, y as f32, time);
+            let colors = shimmer_sparkle_colors(e.opacity, x, y, top, time);
             out.push(DrawCmd { paint: None,
  corners: Some(colors),
  size: None,
@@ -972,7 +966,7 @@ fn liquid_behind_tile(
     let num16 = if flag7 { liquid_alpha(num10, water_style) } else { 1.0 };
     let mut colors = vertices.map(|v| color_mul(v, num16));
     if num10 == 14 {
-        colors = shimmer_vertex_colors(if solid_layer { 0.75 } else { 1.0 }, x, y);
+        colors = shimmer_vertex_colors(if solid_layer { 0.75 } else { 1.0 }, x, y, env.anim.time_for_visual_effects);
     }
     draw_partial_liquid(!solid_layer, t, position, &mut liquid_size, num10, colors, out);
 }

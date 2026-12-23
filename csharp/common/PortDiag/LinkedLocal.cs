@@ -74,7 +74,27 @@ internal static class LinkedLocal
 		if (++Main.timeForVisualEffects >= 216000.0) Main.timeForVisualEffects = 0.0;
 		_visualTicks++;
 		if (!Main.GlobalTimerPaused) Main.GlobalTimeWrappedHourly = (float)(_visualTicks / 60.0 % 3600.0);
+		if (_visualSteps == null)
+		{
+			const BindingFlags F = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance;
+			_visualSteps = _visualStepNames.Select(n =>
+			{
+				MethodInfo m = typeof(Main).GetMethod(n, F, null, Type.EmptyTypes, null) ?? throw new MissingMethodException("Main", n);
+				return (Action)(m.IsStatic ? Delegate.CreateDelegate(typeof(Action), m) : Delegate.CreateDelegate(typeof(Action), Main.instance, m));
+			}).ToArray();
+		}
+		foreach (Action step in _visualSteps) step();
+		// Main.essScale (the souls' pulse): vanilla steps it in DoDraw (Main.cs 63847), once per drawn frame; here once per tick.
+		Main.essScale += (float)Main.essDir * 0.01f;
+		if (Main.essScale > 1f) { Main.essDir = -1; Main.essScale = 1f; }
+		if ((double)Main.essScale < 0.7) { Main.essDir = 1; Main.essScale = 0.7f; }
 	}
+
+	// Vanilla's own steps of the values the host sends or its tick reads, in DoUpdate's order (Main.cs 17340-17343): cursor, mouse text
+	// and master colour; demon torch and martian light; the disco colour; gFade. The rest of that block (waterfalls, walls, tiles, item
+	// icons) is stepped by the client itself.
+	private static readonly string[] _visualStepNames = { "DoUpdate_AnimateCursorColors", "DoUpdate_AnimateTileGlows", "DoUpdate_AnimateDiscoRGB", "DoUpdate_AnimateVisualPlayerAura" };
+	private static Action[] _visualSteps;
 
 	internal static void Begin()
 	{

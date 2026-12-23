@@ -1356,6 +1356,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if let Some(v) = world.as_mut() {
             v.env.anim.disco = visual_host.disco.map(i32::from);
             v.env.anim.global_time_wrapped_hourly = global_time;
+            // The tile glows' pulses, and the clock and hour the tile light reads (the snapshot's).
+            v.env.anim.demon_torch = visual_host.demon_torch;
+            v.env.anim.martian_light = visual_host.martian_light;
+            if let Some(w) = snap_now.map(|s| &s.world) {
+                v.env.anim.time_for_visual_effects = w.time_for_visual_effects;
+                v.env.anim.day_time = w.day_time != 0;
+                v.env.anim.time = w.time;
+                v.env.anim.raining = w.raining != 0;
+            }
             // `Main.mouseTextColor` (the client's own pulse, stepped per sim tick by `HudState::tick`).
             v.env.anim.mouse_text_color = hud.mouse_text.color;
         }
@@ -2526,7 +2535,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     let tx = assets.get(&format!("Images/Item_{ty}"));
                                     [tx.size[0] as i32, tx.size[1] as i32]
                                 };
-                                let env = trs_ui::interact_icon::ItemLightEnv { ess_scale: 1.0, g_fade: visual_host.g_fade, disco: visual_host.disco.map(i32::from) };
+                                let env = trs_ui::interact_icon::ItemLightEnv { ess_scale: p.held_ess_scale, g_fade: visual_host.g_fade, disco: visual_host.disco.map(i32::from) };
                                 let inv: Vec<terraria_rs::item_record::ItemRecord> = t.inventory.iter().map(|s| s.item).collect();
                                 let carried_air = t.carried.is_air();
                                 let input = trs_ui::interact_icon::InteractIn {

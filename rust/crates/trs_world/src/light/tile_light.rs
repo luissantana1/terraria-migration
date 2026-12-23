@@ -48,6 +48,12 @@ pub(crate) const SCENE_DEFAULTS: SceneDefaults = SceneDefaults {
 };
 
 impl SceneDefaults {
+    /// The values the update drives (`env.anim`), the resting values for the rest.
+    fn of(env: &DrawEnv) -> SceneDefaults {
+        let a = &env.anim;
+        SceneDefaults { demon_torch: a.demon_torch, time_for_visual_effects: a.time_for_visual_effects, day_time: a.day_time, time: a.time, raining: a.raining, ..SCENE_DEFAULTS }
+    }
+
     /// `Main.jellyfishCageMode[type - 316, frame]` (a `byte[3, cageFrames]`, zeroed; only `UpdateTime`'s jellyfish
     /// cage animation, which draws from `Main.rand`, sets it): 0.
     fn jellyfish_cage_mode(&self, _kind: i32, _frame: i32) -> u8 {
@@ -69,7 +75,7 @@ fn light_is_blocked(t: &Tile, le: &LightEnv) -> bool {
 /// `Lighting.AddLight(i, j, torchID, lightAmount)`'s colour: `TorchID.TorchColor` times the amount (vanilla's
 /// `Lighting.cs` 149-153), with the scene defaults the scanner uses.
 pub fn torch_light(env: &DrawEnv, torch_id: i32, amount: f32) -> [f32; 3] {
-    let c = torch_color(env, &SCENE_DEFAULTS, torch_id);
+    let c = torch_color(env, &SceneDefaults::of(env), torch_id);
     [c[0] * amount, c[1] * amount, c[2] * amount]
 }
 
@@ -244,7 +250,7 @@ fn shimmer_base_color(vs: &SceneDefaults, x: f32, y: f32) -> [f32; 4] {
 }
 
 /// `PortalHelper.GetPortalColor(player, portal)` (the alpha it sets to 66 is dropped by `ToVector3`).
-fn portal_color(vs: &SceneDefaults, player: i32, portal: i32) -> [u8; 4] {
+pub(crate) fn portal_color(vs: &SceneDefaults, player: i32, portal: i32) -> [u8; 4] {
     let mut c = if vs.net_mode == 0 {
         if portal != 0 {
             hsl_to_rgb(0.52, 1.0, 0.6)
@@ -438,7 +444,7 @@ pub(crate) fn apply_tile_light(
     rng: &mut FastRandom,
     c: &mut [f32; 3],
 ) {
-    let vs = &SCENE_DEFAULTS;
+    let vs = &SceneDefaults::of(env);
     let mut r: f32 = 0.0;
     let mut g: f32 = 0.0;
     let mut b: f32 = 0.0;
@@ -3179,6 +3185,15 @@ mod tests {
         n += expect.next_range(0, 50) as f32 * 0.0005;
         assert_eq!(c, [n, 0.5 * n, 0.1 * n]);
         assert_eq!(rng, expect);
+    }
+
+    #[test]
+    fn the_demon_torch_follows_the_pulse() {
+        // Main.demonTorch 1 and 0: the two ends of TorchID's demon torch.
+        let mut env = DrawEnv::default();
+        assert_eq!(torch_light(&env, 7, 1.0), [0.5, 0.3, 1.0]);
+        env.anim.demon_torch = 0.0;
+        assert_eq!(torch_light(&env, 7, 1.0), [1.0, 0.3, 0.5]);
     }
 
     #[test]
