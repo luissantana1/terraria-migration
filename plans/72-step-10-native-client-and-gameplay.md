@@ -6637,9 +6637,12 @@ lava, drowning, buff flags, DOTs, soul drain, blood moon) are native since ABI 3
 - **Smoke** (`scratch-repro/visual/n10b10cd.sh` with `OFF=1`; events `npcvfx TYPE SET TICKS` and `npcvfxoff`): native sim with these methods native
   against native sim with them managed: 176 lines (state, drops, `Main.rand` draws), 0 differences, no failures. A linked host has `netMode` 2, so
   `CritterSounds` and the gold critter branch of `CastLights` (vanilla's `Lighting.GetColor` has no engine on a server) have harness coverage only.
-- **Open, for the gate, not from this port:** in the same smoke the native sim and the fully managed sim (`NATIVE_SIM=0`) part in `Main.rand` in 43
-  of the 176 lines. The first ones start in `1 set 2` (a slime shimmered into type 676, after about 100 ticks) and `32 set 0`. The same 43 lines
-  differ with this port switched off, so an older native part draws differently. Cause unknown.
+- **Native sim against fully managed (`NATIVE_SIM=0`), explained 2026-12-23:** 43 of the 176 lines draw differently from `Main.rand`. This is the
+  approved difference of 2026-12-03 (`VALIDATION_RULES.md`), not a bug: with `SIM_EFFECTS=1` an AI's dust, sound and light play after the tick on
+  their own stream, so their draws leave the main one (first seen at slime 676's sparkle and the Dark Caster's dust, type 32). With
+  `SIM_EFFECTS=0` all 176 lines are equal, and so are the 577 of the HitEffect smoke. Rule for later smokes: compare `Main.rand` against
+  `NATIVE_SIM=0` with `SIM_EFFECTS=0 tools/capture-port.sh ...`. The one extra gore of the HitEffect smoke (1,818 against 1,817) is still there
+  with `SIM_EFFECTS=0`: another cause, still open.
 
 ## Where 10b stands (2026-12-23)
 

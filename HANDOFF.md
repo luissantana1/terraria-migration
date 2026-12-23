@@ -127,8 +127,8 @@ will be re-wired again when 10b-8/9/10 move those callers.
 - 10b-8 part 4: an underground torch-luck scene (the arena is above the surface line, so the native torch row scan did not run), the WoF tongue and the DD2 crystal purge against vanilla.
 - 10b-8 GrabItems: the failure path (while entry 979 failed, nothing was picked up: the managed fallback did not run), a full inventory, the void vault and the gold ring against vanilla (`scratch-repro/visual/n10b8-grab.script` covers the plain case, equal to managed).
 - 10b-10a: `NPC.HitEffect` native, the hits and deaths of each part's NPC types against vanilla (`scratch-repro/visual/n10b10a*-hit.script` compare native with `NATIVE_SIM=0` only); `daybreak` and the party hats have harness coverage but no smoke scene.
-- Native against managed, found in the 10b-10a3-a8 smoke: one gore more in the hit feed with the native sim on.
-- Native against managed, found in the 10b-10c/d smoke (`scratch-repro/visual/n10b10cd.sh`, `OFF=1`): the `Main.rand` streams part in 43 of 176 lines, first at a slime shimmered into type 676 and at type 32; the same with that port switched off, so an older native part. Cause unknown.
+- Native against managed, found in the 10b-10a3-a8 smoke: one gore more in the hit feed with the native sim on. Not from the deferred effects: the same count with `SIM_EFFECTS=0`.
+- (Not open, for reference) `Main.rand` parts between the native sim and `NATIVE_SIM=0` because deferred effects draw from their own stream (approved 2026-12-03). Compare with `SIM_EFFECTS=0`: then the 10b-10 smokes are equal draw for draw (plan 72 "10b-10c and 10b-10d status").
 - The full arena, census, surface, forest, cave, death, dark and hover scenes, port against vanilla.
 
 ## How to work here

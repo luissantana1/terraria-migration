@@ -27,10 +27,11 @@ sed "s#target=\"[^\"]*libterraria_rs.so\"#target=\"$SLOT_RT/libterraria_rs.so\"#
 cp "${TRS_SERVER_EXE:-$MT/build-server/TerrariaServer.exe}" "$SLOT_RT/TerrariaServer.exe" || exit 2
 # Plan 72, 10b-0a/0c: the host runs the native sim modules (the census set of the 10b-1 runs: player, NPC, projectile, sim phases
 # and effects, items, recipes, loot, drops, shops, with the native tile grid shadowed). On by default since 10b-0c; NATIVE_SIM=0
-# runs vanilla's managed code (the comparison baseline).
+# runs vanilla's managed code (the comparison baseline). SIM_EFFECTS=0 plays the effects in place instead of after the tick (the approved
+# 2026-12-03 difference): use it to compare Main.rand draw for draw with NATIVE_SIM=0.
 NATIVE_ENV=()
 if [ "${NATIVE_SIM:-1}" = 1 ]; then
-  NATIVE_ENV=(RUST_LIVE=1 PLAYER_LIVE=1 NPC_LIVE=1 NPC_FRAME_SIM=1 PROJECTILE_LIVE=1 SIM_LIVE=1 SIM_EFFECTS=1 ITEM_LIVE=1 ITEM_DEFAULTS_LIVE=1 RECIPE_LIVE=1 LOOT_LIVE=1 DROPS_LIVE=1 SHOPS_LIVE=1 TILE_GRID_SHADOW=1)
+  NATIVE_ENV=(RUST_LIVE=1 PLAYER_LIVE=1 NPC_LIVE=1 NPC_FRAME_SIM=1 PROJECTILE_LIVE=1 SIM_LIVE=1 SIM_EFFECTS="${SIM_EFFECTS:-1}" ITEM_LIVE=1 ITEM_DEFAULTS_LIVE=1 RECIPE_LIVE=1 LOOT_LIVE=1 DROPS_LIVE=1 SHOPS_LIVE=1 TILE_GRID_SHADOW=1)
   echo "native sim: ${NATIVE_ENV[*]}"
 fi
 # Scene settings: the host helpers (teleport, strike) and the fixed hour (noon on the client's clock).
