@@ -147,3 +147,43 @@ In the normal run 26 of 407 frames had no new tick, next to single ticks that ra
 
 **Known limits.** When ticks are slow the game runs slow, as vanilla without frame skip; making it less slow is 11d. Motion is not smoothed between ticks. A click that starts and
 ends inside one drawn frame is still lost, as in vanilla. Not tried on a real display with vsync, nor by hand; the wheel change has no test of its own.
+
+## 11d status: stall tests, a loaded world, close-out (2026-12-23)
+
+**Stall runs with the real client**, offscreen, on the clock:
+
+| Run | Frames a second | Ticks a second | |
+|---|---|---|---|
+| `npctalk`, every frame 95 ms longer (`TRS_SLOW_FRAME_MS=95`) | 9.5 | 59.8 | the game keeps its speed |
+| `town`, every tick 41 ms longer, capped at 60 | 60.1 (56.2 with the frames that save the script's pictures) | 23.7 | drawing keeps its speed |
+| `loaded`, before the bridge fixes | not capped | 26.3 | ticks of about 50 ms |
+| `loaded`, now, capped at 60 | 59.4 | 41.5 | ticks of 19-28 ms |
+
+**Wait for a late tick.** While ticks are known to be slow a frame no longer waits at all (11c: 6 ms). With 13 ms of drawing on a busy machine the wait cost the 60 FPS (50.7).
+
+**The loaded world** (`tools/capture/loaded.script`: Skeletron, King Slime, 40 goblins, 20 slimes, 10 town NPCs, the player shooting until killed). The native sim
+needed about 50 ms a tick there, `NATIVE_SIM=0` 2-3 ms. As in 11-0 it was record copying in the C# bridges, not the ported rules. Fixed:
+
+| Found | Now |
+|---|---|
+| Every NPC call wrote the whole record back and copied the immunity table and the flag lists entry by entry | `ApplyChanged` writes only what differs from what Rust got; block copies; flags eight at a time; the record is packed once, not twice, at the start of a call |
+| After each NPC's AI all 255 player rows were packed again; the projectile AI made them for every projectile, with a native player call per empty slot | An empty player slot is packed once a tick |
+| `CanHit` checks built the text of a mismatch report on every call | Only on a mismatch |
+| `gravity`, `activeRange` and `activeTime` read by reflection | Compiled reads (`StaticReader`) |
+| Mono cleared about 11 KB of locals per NPC call | `SkipLocalsInit` on the pumps |
+
+Side by side the heavy part takes 24-35 ms against 54-67 ms; alone 19-21 ms. **It still misses the 16.7 ms of a tick**, so a fight of this size runs at about 70% speed. No
+large single cost is left in the samples: the NPC records, the peer rows after each AI, player and item rows. It goes away as managed code around the pumps
+becomes native (step 15), or with a pass over the call count.
+
+**Rule that follows.** Nothing may change an inactive player's fields within a tick after the first pack (single player: nothing does). Multiplayer (its own
+protocol) must check this again.
+
+**Measuring.** `kill -QUIT` on the host process prints the managed stacks into `client.log`; 40 of them during the scene make a usable profile.
+
+**Checks.** 5,915 Rust tests. The loaded scene in lock-step, old and new bridge: the same random numbers at five points and the same tick log, the last picture equal but
+for two specks. Lock-step scenes town, effects, chests, clothes, tileuse, death and items: the same `[CAP]` lines and counters as before; two differing pairs looked at (chests,
+loaded): clouds and the specks. No native call fell back to managed code.
+
+**Not checked in step 11:** a real display with vsync, play by hand, and the full 10b gate (pending). 11e (smooth drawing between ticks above 60 Hz) is optional and needs the
+user's decision.

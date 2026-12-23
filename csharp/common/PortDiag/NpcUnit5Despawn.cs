@@ -11,7 +11,8 @@ internal static unsafe partial class NpcBridge
 	private const int Unit5ServiceFacts = 155001, Unit5ServiceNearbyNpcs = 155002, Unit5ServiceLadyBugLuck = 155003, Unit5ServiceNoSpawnCycle = 155004,
 		Unit5ServiceCacheEnemy = 155005, Unit5ServiceWormSegment = 155006;
 
-	private static FieldInfo _unit5ActiveTimeField, _unit5NoSpawnCycleField;
+	private static FieldInfo _unit5NoSpawnCycleField;
+	private static System.Func<int> _unit5ActiveTimeRead;
 
 	static partial void PresentationUnit5(NPC npc, ref NativeNpcCommand c, ref bool handled)
 	{
@@ -33,7 +34,7 @@ internal static unsafe partial class NpcBridge
 			{
 				// CheckActive (pristine NPC.cs 78849): NPC.activeTime (private static), Main.slimeRainNPCSlots, and the
 				// bits npcsFoundForCheckActive[134], [548], Main.slimeRainNPC[type].
-				result.IntValue = StaticInt(ref _unit5ActiveTimeField, "activeTime", 750);
+				result.IntValue = StaticInt(ref _unit5ActiveTimeRead, "activeTime", 750);
 				result.FloatValue = Main.slimeRainNPCSlots;
 				int bits = 0;
 				if (SetAt(NPC.npcsFoundForCheckActive, 134)) bits |= 1;

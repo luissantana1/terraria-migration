@@ -11,7 +11,6 @@ namespace Terraria.PortDiag;
 // `npc`; the Main.rand / genRand draws inside them happen here, in the pristine order.
 internal static unsafe partial class NpcBridge
 {
-	private static FieldInfo _style126Gravity;
 
 	static partial void PresentationStyle126(NPC npc, ref NativeNpcCommand c, ref bool handled)
 	{
@@ -36,8 +35,7 @@ internal static unsafe partial class NpcBridge
 				Style126Relocate(npc);
 				break;
 			case 12602:
-				if (_style126Gravity == null) _style126Gravity = typeof(NPC).GetField("gravity", BindingFlags.Static | BindingFlags.NonPublic);
-				result.FloatValue = (float)_style126Gravity.GetValue(null);
+				result.FloatValue = GetGravity();
 				break;
 			default:
 				return;

@@ -58,7 +58,7 @@ public static unsafe class CanHitBridge
 		int status = trs_can_hit_with_check(p1.X, p1.Y, w1, h1, p2.X, p2.Y, w2, h2, tape, count, Main.maxTilesX, Main.maxTilesY, out int raw);
 		_canHitCheckCalls++;
 		bool rust = raw != 0;
-		Compare("CanHitWithCheck", _canHitCheckCalls, ref _canHitCheckMismatches, status, csharp, rust,
+		if (status != 0 || csharp != rust) Compare("CanHitWithCheck", _canHitCheckCalls, ref _canHitCheckMismatches, status, csharp, rust,
 			"p1=(" + p1.X + "," + p1.Y + "," + w1 + "," + h1 + ") p2=(" + p2.X + "," + p2.Y + "," + w2 + "," + h2 + ") tape=" + count);
 		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
@@ -70,7 +70,7 @@ public static unsafe class CanHitBridge
 		int status = trs_can_hit(p1.X, p1.Y, w1, h1, p2.X, p2.Y, w2, h2, Main.maxTilesX, Main.maxTilesY, out int raw);
 		_canHitCalls++;
 		bool rust = raw != 0;
-		Compare("CanHit", _canHitCalls, ref _canHitMismatches, status, csharp, rust,
+		if (status != 0 || csharp != rust) Compare("CanHit", _canHitCalls, ref _canHitMismatches, status, csharp, rust,
 			"p1=(" + p1.X + "," + p1.Y + "," + w1 + "," + h1 + ") p2=(" + p2.X + "," + p2.Y + "," + w2 + "," + h2 + ")");
 		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}
@@ -82,7 +82,7 @@ public static unsafe class CanHitBridge
 		int status = trs_can_hit_line(p1.X, p1.Y, w1, h1, p2.X, p2.Y, w2, h2, Main.maxTilesX, Main.maxTilesY, out int raw);
 		_canHitLineCalls++;
 		bool rust = raw != 0;
-		Compare("CanHitLine", _canHitLineCalls, ref _canHitLineMismatches, status, csharp, rust,
+		if (status != 0 || csharp != rust) Compare("CanHitLine", _canHitLineCalls, ref _canHitLineMismatches, status, csharp, rust,
 			"p1=(" + p1.X + "," + p1.Y + "," + w1 + "," + h1 + ") p2=(" + p2.X + "," + p2.Y + "," + w2 + "," + h2 + ")");
 		return PortDiagEnv.RustLive && status == 0 ? rust : csharp;
 	}

@@ -1,0 +1,93 @@
+# Step 11d, a loaded world: two bosses, a goblin crowd, slimes and ten town NPCs on the arena, with the player shooting. For timing ([HOST] timing,
+# TRS_FRAME_CSV), not for pictures. Run through tools/capture-port.sh arena.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 9000 9000 200 200
+100 give 0 98 1
+100 give 54 97 999
+105 npc 50 500 -100 0
+105 npc 35 -400 -300 0
+106 townnpc 17 -10
+106 townnpc 18 -8
+106 townnpc 19 -6
+106 townnpc 20 -4
+106 townnpc 17 -2
+106 townnpc 18 0
+106 townnpc 19 2
+106 townnpc 20 4
+106 townnpc 17 6
+106 townnpc 18 8
+107 npc 26 -600 -40 0
+107 npc 27 -570 -40 0
+107 npc 28 -540 -40 0
+107 npc 29 -510 -40 0
+107 npc 26 -480 -40 0
+107 npc 27 -450 -40 0
+107 npc 28 -420 -40 0
+107 npc 29 -390 -40 0
+107 npc 26 -360 -40 0
+107 npc 27 -330 -40 0
+108 npc 28 -300 -40 0
+108 npc 29 -270 -40 0
+108 npc 26 -240 -40 0
+108 npc 27 -210 -40 0
+108 npc 28 -180 -40 0
+108 npc 29 -150 -40 0
+108 npc 26 -120 -40 0
+108 npc 27 -90 -40 0
+108 npc 28 -60 -40 0
+108 npc 29 -30 -40 0
+109 npc 26 0 -40 0
+109 npc 27 30 -40 0
+109 npc 28 60 -40 0
+109 npc 29 90 -40 0
+109 npc 26 120 -40 0
+109 npc 27 150 -40 0
+109 npc 28 180 -40 0
+109 npc 29 210 -40 0
+109 npc 26 240 -40 0
+109 npc 27 270 -40 0
+110 npc 28 300 -40 0
+110 npc 29 330 -40 0
+110 npc 26 360 -40 0
+110 npc 27 390 -40 0
+110 npc 28 420 -40 0
+110 npc 29 450 -40 0
+110 npc 26 480 -40 0
+110 npc 27 510 -40 0
+110 npc 28 540 -40 0
+110 npc 29 570 -40 0
+112 npc 1 -500 -120 0
+112 npc 1 -450 -120 0
+112 npc 1 -400 -120 0
+112 npc 1 -350 -120 0
+112 npc 1 -300 -120 0
+112 npc 1 -250 -120 0
+112 npc 1 -200 -120 0
+112 npc 1 -150 -120 0
+112 npc 1 -100 -120 0
+112 npc 1 -50 -120 0
+112 npc 1 0 -120 0
+112 npc 1 50 -120 0
+112 npc 1 100 -120 0
+112 npc 1 150 -120 0
+112 npc 1 200 -120 0
+112 npc 1 250 -120 0
+112 npc 1 300 -120 0
+112 npc 1 350 -120 0
+112 npc 1 400 -120 0
+112 npc 1 450 -120 0
+130 grab l_start
+140 aim 300 -60
+145 mouse left down
+200 randprobe
+300 randprobe
+420 grab l_mid
+420 randprobe
+550 randprobe
+700 grab l_end
+700 randprobe
+705 mouse left up
+710 end

@@ -379,7 +379,8 @@ impl<S: TickSource + Send + 'static> SimLink<S> {
             answer?;
         }
         // On a display above 60 Hz the frame comes before the next tick is due: it waits for it, as vanilla draws once per update.
-        let late = if self.late { t } else { t.max(self.seen_at + PERIOD) } + LATE;
+        // While the ticks are known to be slow it does not wait at all: the time belongs to the drawing.
+        let late = if self.late { t } else { t.max(self.seen_at + PERIOD) + LATE };
         while !self.take_published() {
             if self.on_clock && self.seen > 0 {
                 match self.answers.recv_timeout(late.saturating_duration_since(Instant::now())) {
@@ -798,6 +799,8 @@ mod tests {
         waits.sort();
         assert!(waits[35] < Duration::from_millis(9), "{waits:?}");
         assert!(link.repeats > 15, "{}", link.repeats);
+        // Most frames come while the ticks are known to be slow: those do not wait (step 11d).
+        assert!(waits[20] < Duration::from_millis(3), "{waits:?}");
         assert_eq!(ticks, (2..2 + ticks.len() as u64).collect::<Vec<_>>());
         assert!((12..=18).contains(&ticks.len()), "{} ticks", ticks.len());
     }

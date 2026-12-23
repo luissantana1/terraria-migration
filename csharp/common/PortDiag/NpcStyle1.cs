@@ -13,13 +13,11 @@ namespace Terraria.PortDiag;
 // spot, with `this` as `npc`; the Main.rand draws inside them happen here, in the pristine order.
 internal static unsafe partial class NpcBridge
 {
-	private static FieldInfo _style1Gravity;
 	private static Func<NPC, bool, int> _style1GenerateItem;
 
 	private static float Style1Gravity()
 	{
-		if (_style1Gravity == null) _style1Gravity = typeof(NPC).GetField("gravity", BindingFlags.Static | BindingFlags.NonPublic);
-		return (float)_style1Gravity.GetValue(null);
+		return GetGravity();
 	}
 
 	private static int Style1GenerateItemInsideBody(NPC npc, bool isBallooned)

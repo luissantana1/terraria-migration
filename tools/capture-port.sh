@@ -41,7 +41,7 @@ if [ "$SCENE" = arena ]; then :; elif [ "$SCENE" = census ]; then TP=1400,238; S
 cd "$SLOT_RT" || exit 2
 env "${NATIVE_ENV[@]}" TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$OUT/ticks.csv" TRS_TIME=12:00 \
   TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" TRS_ITEM_SIZES=$MT/scratch-repro/item-sizes.txt TRS_DEBUG_LOG=1 TRS_LINKED_NOON=1 TRS_LINKED_ACH_TICK=30 TRS_LINKED_KIT=capture TRS_SCRIPT_WARMUP=450 TRS_LINKED_KILL_TICK="$KILL" TRS_LINKED_EVENTS="$EVENTS" \
-  TRS_SAVE_DIR=$SLOT_SB TRS_CONFIG=$SLOT_SB/config.json TRS_INPUT=1 TRS_HOST_PORT=$PORT TRS_WINDOW=1920x1018 TRS_FPS_CAP=0 \
+  TRS_SAVE_DIR=$SLOT_SB TRS_CONFIG=$SLOT_SB/config.json TRS_INPUT=1 TRS_HOST_PORT=$PORT TRS_WINDOW=1920x1018 TRS_FPS_CAP=${TRS_FPS_CAP:-0} \
   TRS_HOST_CMD="/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all $SLOT_RT/TerrariaServer.bin.x86_64 -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB -port $((PORT - 19400)) -noupnp" \
   "$MT/rust/target/release/trs_client" > "$OUT/client.log" 2>&1
 echo "client exited with code $? (log $OUT/client.log)"

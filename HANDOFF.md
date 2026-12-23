@@ -2,7 +2,7 @@
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
 (`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way: 10b-0, 3, 4, 6, 7, 8 and 9 are
-closed, and so are 10b-10, 10b-11, 10b-12, 10b-13 and 10b-5: **every sub-step of 10b is done. The 10b gate is pending until the user has a quiet machine; step 11 is split below: 11-0, 11a, 11b and 11c are done (plan 73), 11d waits for the user's go**
+closed, and so are 10b-10, 10b-11, 10b-12, 10b-13 and 10b-5: **every sub-step of 10b is done. The 10b gate is pending until the user has a quiet machine; step 11 is split below: 11-0 and 11a to 11d are done (plan 73), only the optional 11e is left; the next step waits for the user's go**
 (below, "What the 10b gate must cover"; plan 72 "10b-12c, 10b-13, 10b-5 and the drop table status"). Stop after it and report.
 
 
@@ -93,12 +93,12 @@ Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod
 | 10b-12a2 | DONE | Tile clicks fully native: signs to the minecart track (plan 72 "10b-12a2 status"). |
 | 10b-12b | DONE | Chest writers, merchant arrival, track switches native (plan 72 "10b-12b status"). |
 | 10b-12c, 13, 5, drop table | DONE | Town rooms and banners, chat, smart cursor and interact, extractinator drops (plan 72 "10b-12c, 10b-13, 10b-5 and the drop table status"). |
-| 10b gate | PENDING (user, 2026-12-23: no quiet machine now) | The list below. State to test: commit 0c22f2e5 plus 11-0 (plan 73; it changed every bridge's copying, not the rules) and 11a, 11b, 11c (client only). |
+| 10b gate | PENDING (user, 2026-12-23: no quiet machine now) | The list below. State to test: commit 0c22f2e5 plus 11-0 (plan 73; it changed every bridge's copying, not the rules) 11a, 11b, 11c (client only) and 11d (copying in the NPC and projectile bridges, not the rules). |
 
-### Step 11, proposed split (2026-12-23; 11-0, 11a, 11b and 11c done, 11d next, each part waits for the user)
+### Step 11, proposed split (2026-12-23; 11-0 and 11a to 11d done; 11e is optional)
 
 The sim runs outside the client (the C# host process), and since 11a the link has its own thread. Since 11c `SimLink::tick_with`
-(`trs_client/src/frame.rs`) waits for a late tick at most about 6 ms, then the frame draws the newest state again. Estimates, hand-written lines:
+(`trs_client/src/frame.rs`) waits about 6 ms for the first late tick, not at all while ticks are slow, then the frame draws the newest state again. Estimates, hand-written lines:
 
 | Part | What | Lines |
 |---|---|---|
@@ -106,7 +106,7 @@ The sim runs outside the client (the C# host process), and since 11a the link ha
 | 11a | **DONE 2026-12-23** (plan 73): the link on a sim thread; `TripleBuffer` (`sim/snapshot.rs`) atomic; one-time data in an ordered queue (`sim_events.rs`). Still one tick per frame, no speed gain yet | done |
 | 11b | **DONE 2026-12-23** (plan 73): the 60 Hz tick clock on that thread (`sim_clock.rs`), at most 8 catch-up ticks, dropped ticks counted; clicks kept until a tick takes them. Captures stay in lock-step (`TRS_TICK_CLOCK=1` puts one on the clock) | done |
 | 11c | **DONE 2026-12-23** (plan 73): frames go on without a late tick; each tick's events and animation steps run once. `TRS_SLOW_TICK_MS=N` slows the ticks for tests. Also fixed: the NPC and sign dialog never drew | done |
-| 11d | Stall tests (100 ms frames keep ~60 ticks/s; 41 ms ticks keep 60 FPS), scenes, close-out | 200-300 |
+| 11d | **DONE 2026-12-23** (plan 73): 95 ms longer frames keep 59.8 ticks/s, 41 ms longer ticks keep 60 FPS. A loaded world (two bosses, 70 NPCs) went from about 50 to 20-28 ms a tick: **still over 16.7 ms, about 70% speed**, open | done |
 | 11e, optional | Smooth drawing between ticks on displays above 60 Hz; not vanilla's look, needs the user's decision | 200-400 |
 
 Not planned: a separate render thread (plan 65 lists it under step 11, `PLATFORM_ARCHITECTURE.md` §4.1 keeps drawing on the main thread).

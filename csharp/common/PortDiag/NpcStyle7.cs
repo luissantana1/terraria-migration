@@ -21,7 +21,6 @@ internal static unsafe partial class NpcBridge
 	private static readonly float[] _style7Num2 = new float[NpcSlots + 1];
 
 	private static MethodInfo _s7FindRest, _s7TrySit, _s7TeleportHome, _s7WalkPrediction, _s7ShimmerLand, _s7SavedStates, _s7RepeatedBuff;
-	private static FieldInfo _s7Gravity;
 
 	private static MethodInfo Style7Method(ref MethodInfo cache, string name)
 	{
@@ -285,8 +284,7 @@ internal static unsafe partial class NpcBridge
 				result.BoolValue = B(Style7OpenDoor(npc, c.Ints[1], c.Ints[2]));
 				break;
 			case 715:
-				if (_s7Gravity == null) _s7Gravity = typeof(NPC).GetField("gravity", BindingFlags.Static | BindingFlags.NonPublic);
-				result.FloatValue = (float)_s7Gravity.GetValue(null);
+				result.FloatValue = GetGravity();
 				break;
 			case 716:
 				Main.sittingManager.AddNPC(npc.whoAmI, new Point(c.Ints[1], c.Ints[2]));

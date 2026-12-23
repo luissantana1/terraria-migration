@@ -7,6 +7,7 @@
 //! - `TRS_WINDOW_MODE=windowed|borderless|fullscreen`
 //! - `TRS_VSYNC=0|1`             (default 1)
 //! - `TRS_FPS_CAP=n`             frame cap, 0 = none (default 0: vsync paces)
+//! - `TRS_SLOW_FRAME_MS=n`       test switch: every drawn frame takes n ms longer (`TRS_SLOW_TICK_MS` does it for the sim's ticks)
 //! - `TRS_VALIDATION=0|1`        Vulkan validation layer (default 1 in debug builds)
 //! - `TRS_EXIT_AFTER_SECS=s`     quit after s seconds
 //! - `TRS_TEST_RESIZE=1`         scripted resize, minimize and restore
@@ -529,6 +530,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         w
     });
     let mut pace_last: Option<Instant> = None;
+    let slow_frame = Duration::from_millis(env("TRS_SLOW_FRAME_MS").and_then(|s| s.trim().parse().ok()).unwrap_or(0));
     let (mut csv_last, mut csv_tick_wait, mut csv_prev_tick): (Option<Instant>, f64, Option<u32>) = (None, 0.0, None);
     'main: loop {
         loop_frame += 1;
@@ -2984,6 +2986,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         if status == FrameStatus::Skipped && (platform.is_minimized() || dw == 0 || dh == 0) {
             // Nothing to draw and no vsync to pace the loop: poll events at 100 Hz instead of spinning.
             std::thread::sleep(Duration::from_millis(10));
+        }
+        if !slow_frame.is_zero() {
+            std::thread::sleep(slow_frame);
         }
         limiter.wait();
 

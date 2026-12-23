@@ -232,14 +232,17 @@ internal static unsafe partial class NpcBridge
 	// Run one entry natively. On failure the NPC and Main.rand are restored and the caller runs the managed body; host
 	// side effects already executed (a CALL, a sound, a spawn) cannot be undone, which is why a failure is logged once
 	// per entry and counted.
+	[System.Runtime.CompilerServices.SkipLocalsInit]
 	private static bool RunUnitNative(NPC npc, int entry, ref NativeNpcCommand args, out NativeNpcCommand done)
 	{
-		NativeNpcRecord before = default;
+		byte* beforeMemory = stackalloc byte[sizeof(NativeNpcRecord)];
+		ref NativeNpcRecord before = ref *(NativeNpcRecord*)beforeMemory;
+		before.Ext = 0; // Pack writes all the rest
 		if (npc != null) Pack(npc, ref before);
 		NativeNpcRng rngBefore = ReadRng();
 		int status; ushort kind = 0; int executed = 0; Exception error = null;
 		done = default;
-		try { status = RunUpdatePump(npc, entry, ref args, out done, out kind, out executed); }
+		try { status = RunUpdatePump(npc, entry, ref args, out done, out kind, out executed, npc == null ? null : (NativeNpcRecord*)beforeMemory); }
 		catch (Exception e) { status = -100; error = e; }
 		// No peer-row refresh here (RunNative refreshes after the AI only): refreshing after a unit made the peers fresher
 		// than ABI 29's and changed the census hash with nothing else changed (the trails port is hash-neutral without it).
@@ -254,36 +257,44 @@ internal static unsafe partial class NpcBridge
 
 	/// The update pump loop (RunPump's twin). `npc` is null for the contact entry: the record is all zero and nothing is
 	/// applied or repacked. Returns 0 when the entry finished; `done` is the DONE command (the return value).
-	private static int RunUpdatePump(NPC npc, int entry, ref NativeNpcCommand args, out NativeNpcCommand done, out ushort lastKind, out int executed)
+	[System.Runtime.CompilerServices.SkipLocalsInit]
+	private static int RunUpdatePump(NPC npc, int entry, ref NativeNpcCommand args, out NativeNpcCommand done, out ushort lastKind, out int executed, NativeNpcRecord* packed = null)
 	{
 		EnsureContext();
 		executed = 0;
 		lastKind = 0;
 		done = default;
 		args.Kind = (ushort)entry;
-		NativeNpcRecord record = default;
-		if (npc != null) Pack(npc, ref record); else record.WhoAmI = -1;
+		byte* recordMemory = stackalloc byte[sizeof(NativeNpcRecord)];
+		ref NativeNpcRecord record = ref *(NativeNpcRecord*)recordMemory;
+		record.Ext = 0;
+		byte* hostMemory = stackalloc byte[sizeof(NativeNpcHostResult)];
+		NativeNpcHostResult* hostAt = (NativeNpcHostResult*)hostMemory;
+		ref NativeNpcHostResult host = ref *hostAt;
+		if (packed != null) Copy(recordMemory, packed, sizeof(NativeNpcRecord)); // just packed by the caller
+		else if (npc != null) Pack(npc, ref record);
+		else { trs_mem_zero(recordMemory, (UIntPtr)sizeof(NativeNpcRecord)); record.WhoAmI = -1; }
 		NativeNpcAiInput input = BuildInput(npc);
 		NativeNpcRng rng = ReadRng();
 		fixed (NativeNpcPlayer* players = _players)
 		fixed (NativeNpcPeer* peers = _peers)
 		fixed (NativeNpcCommand* a = &args)
 		{
-			int status = trs_npc_update_start(a, &record, &input, &rng, players, PlayerSlots, peers, NpcSlots, out NativeNpcAiState state, out NativeNpcCommand command);
+			int status = trs_npc_update_start(a, (NativeNpcRecord*)recordMemory, &input, &rng, players, PlayerSlots, peers, NpcSlots, out NativeNpcAiState state, out NativeNpcCommand command);
 			int steps = 0;
 			while (status == 0)
 			{
 				lastKind = command.Kind;
 				WriteRng(ref state.Rng);
-				if (npc != null) Apply(npc, ref state.Record);
+				if (npc != null) ApplyChanged(npc, ref state.Record, ref record);
 				if (command.Kind == NpcCommandKind.Done) { done = command; return 0; }
 				if (++steps > MaxSteps) return StatusTooManySteps;
-				NativeNpcHostResult host = default;
+				trs_mem_zero(hostMemory, (UIntPtr)sizeof(NativeNpcHostResult));
 				if (!Execute(npc, ref command, ref host)) return StatusUnsupported;
 				executed++;
-				if (npc != null) { Pack(npc, ref host.Record); host.RecordChanged = 1; }
+				if (npc != null) { Pack(npc, ref host.Record); Copy(recordMemory, &hostAt->Record, sizeof(NativeNpcRecord)); host.RecordChanged = 1; }
 				host.Rng = ReadRng();
-				status = trs_npc_update_resume(&state, &host, players, PlayerSlots, peers, NpcSlots, out state, out command); // in place: Rust reads the whole state before it writes
+				status = trs_npc_update_resume(&state, hostAt, players, PlayerSlots, peers, NpcSlots, out state, out command); // in place: Rust reads the whole state before it writes
 			}
 			return status;
 		}
@@ -386,12 +397,27 @@ internal static unsafe partial class NpcBridge
 	// ---------------------------------------------------------------------------------------------------------------
 	// Inputs (NpcAiInput's ABI 30 tail) and NPC.gravity (private static).
 
-	private static FieldInfo _gravityField, _activeRangeXField, _activeRangeYField;
+	private static FieldInfo _gravityField;
+	private static Func<int> _activeRangeXField, _activeRangeYField;
+
+	private static Func<float> _gravityRead;
+
+	/// A compiled read of a static field (step 11d: these are read for every NPC call, and FieldInfo.GetValue is slow on Mono).
+	private static Func<T> StaticReader<T>(FieldInfo field, T fallback)
+	{
+		if (field == null) return () => fallback;
+		if (field.IsLiteral) { T constant = (T)field.GetRawConstantValue(); return () => constant; }
+		var read = new System.Reflection.Emit.DynamicMethod("read_" + field.Name, typeof(T), Type.EmptyTypes, typeof(NPC), true);
+		var il = read.GetILGenerator();
+		il.Emit(System.Reflection.Emit.OpCodes.Ldsfld, field);
+		il.Emit(System.Reflection.Emit.OpCodes.Ret);
+		return (Func<T>)read.CreateDelegate(typeof(Func<T>));
+	}
 
 	internal static float GetGravity()
 	{
-		if (_gravityField == null) _gravityField = typeof(NPC).GetField("gravity", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-		return _gravityField == null ? 0.3f : (float)_gravityField.GetValue(null);
+		if (_gravityRead == null) _gravityRead = StaticReader(typeof(NPC).GetField("gravity", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public), 0.3f);
+		return _gravityRead();
 	}
 
 	internal static void SetGravity(float value)
@@ -400,10 +426,10 @@ internal static unsafe partial class NpcBridge
 		_gravityField?.SetValue(null, value);
 	}
 
-	private static int StaticInt(ref FieldInfo field, string name, int fallback)
+	private static int StaticInt(ref Func<int> read, string name, int fallback)
 	{
-		if (field == null) field = typeof(NPC).GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-		return field == null ? fallback : (int)field.GetValue(null);
+		if (read == null) read = StaticReader(typeof(NPC).GetField(name, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public), fallback);
+		return read();
 	}
 
 	private static bool SetAt(bool[] set, int index) => set != null && index >= 0 && index < set.Length && set[index];

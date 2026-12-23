@@ -110,9 +110,12 @@ internal static unsafe partial class NpcBridge
 		int lastDone = -1, slotSteps = 0, status;
 		bool inSlot = false;
 		NPC cur = null;
-		NativeNpcRecord before = default;
+		NativeNpcRecord before = default, last = default; // last: the record as Rust got it
 		NativeNpcRng rngBefore = default;
 		NativeNpcAiInput input = default;
+		byte* hostMemory = stackalloc byte[sizeof(NativeNpcHostResult)];
+		NativeNpcHostResult* hostAt = (NativeNpcHostResult*)hostMemory;
+		ref NativeNpcHostResult host = ref *hostAt;
 		NativeNpcCommand command;
 		fixed (byte* active = _walkActive)
 		fixed (NativeNpcPlayer* players = _players)
@@ -123,7 +126,7 @@ internal static unsafe partial class NpcBridge
 			{
 				int slot = st->Slot;
 				if (slot < 0 || slot >= NpcSlots || command.Kind >= NpcCommandKind.WalkSnapshot && command.Ints[0] != slot) { status = -110; break; }
-				NativeNpcHostResult host = default;
+				trs_mem_zero(hostMemory, (UIntPtr)sizeof(NativeNpcHostResult));
 				switch (command.Kind)
 				{
 					case NpcCommandKind.WalkSnapshot:
@@ -133,7 +136,8 @@ internal static unsafe partial class NpcBridge
 						Pack(cur, ref before);
 						rngBefore = ReadRng();
 						input = BuildInput(cur);
-						host.Record = before; host.RecordChanged = 1; host.Rng = rngBefore;
+						Copy(&hostAt->Record, &before, sizeof(NativeNpcRecord)); Copy(&last, &before, sizeof(NativeNpcRecord));
+						host.RecordChanged = 1; host.Rng = rngBefore;
 						slotSteps = 0;
 						inSlot = true;
 						_walkSlots++;
@@ -141,7 +145,7 @@ internal static unsafe partial class NpcBridge
 					case NpcCommandKind.WalkCommit:
 					{
 						WriteRng(ref st->Inner.Rng);
-						Apply(cur, ref st->Inner.Record);
+						ApplyChanged(cur, ref st->Inner.Record, ref last);
 						_updNative[NpcEntry.UpdateNpc]++;
 						WalkBossCheck(slot, ref anyActiveBossNPC);
 						lastDone = slot;
@@ -161,7 +165,7 @@ internal static unsafe partial class NpcBridge
 					{
 						// One command of the slot's pump: the per-NPC loop's contract (RunUpdatePump).
 						WriteRng(ref st->Inner.Rng);
-						Apply(cur, ref st->Inner.Record);
+						ApplyChanged(cur, ref st->Inner.Record, ref last);
 						bool ok;
 						string why = "command=" + command.Kind;
 						if (++slotSteps > MaxSteps) { ok = false; why = "too many steps"; }
@@ -183,12 +187,13 @@ internal static unsafe partial class NpcBridge
 							break;
 						}
 						Pack(cur, ref host.Record);
+						Copy(&last, &hostAt->Record, sizeof(NativeNpcRecord));
 						host.RecordChanged = 1;
 						host.Rng = ReadRng();
 						break;
 					}
 				}
-				status = trs_npc_update_all(st, &host, active, NpcSlots, &input, players, PlayerSlots, peers, NpcSlots, out command);
+				status = trs_npc_update_all(st, hostAt, active, NpcSlots, &input, players, PlayerSlots, peers, NpcSlots, out command);
 			}
 		}
 		if (status == 0 && st->Complete != 0) { WalkSkip(lastDone + 1, NpcSlots); return; }

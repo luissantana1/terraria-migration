@@ -25,13 +25,11 @@ internal static unsafe partial class NpcBridge
 		Style3Service386Spawn = 316, Style3Service409Spawn = 317, Style3Service109Bomb = 318, Style3ServiceDoor = 319,
 		Style3Service120Teleport = 320;
 
-	private static FieldInfo _style3Gravity;
 	private static MethodInfo _style3CountKill;
 
 	private static float Style3Gravity()
 	{
-		if (_style3Gravity == null) _style3Gravity = typeof(NPC).GetField("gravity", BindingFlags.Static | BindingFlags.NonPublic);
-		return (float)_style3Gravity.GetValue(null);
+		return GetGravity();
 	}
 
 	private static void Style3CountKillForBannersAndDropThem(NPC npc)

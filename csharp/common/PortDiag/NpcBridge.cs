@@ -304,6 +304,29 @@ internal static unsafe partial class NpcBridge
 
 	private static byte B(bool value) => value ? (byte)1 : (byte)0;
 
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern void trs_mem_copy(byte* to, byte* from, UIntPtr n);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_mem_same(byte* a, byte* b, UIntPtr n);
+	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern void trs_mem_zero(byte* to, UIntPtr n);
+
+	private static bool Same(void* a, void* b, int n) => trs_mem_same((byte*)a, (byte*)b, (UIntPtr)n) != 0;
+	private static void Copy(void* to, void* from, int n) => trs_mem_copy((byte*)to, (byte*)from, (UIntPtr)n);
+
+	/// `flags` as bits, `words` words of 32, zero past the array. Eight at a time: a bool is a byte of 0 or 1.
+	private static void PackBits(bool[] flags, uint* bits, int words)
+	{
+		for (int w = 0; w < words; w++) bits[w] = 0;
+		int n = Math.Min(flags.Length, words * 32), i = 0;
+		fixed (bool* f = flags)
+		{
+			for (; i + 8 <= n; i += 8)
+			{
+				ulong eight = *(ulong*)(f + i);
+				if (eight != 0) bits[i >> 5] |= (uint)(eight * 0x0102040810204080UL >> 56) << (i & 31);
+			}
+			for (; i < n; i++) if (f[i]) bits[i >> 5] |= 1u << (i & 31);
+		}
+	}
+
 	internal static void Pack(NPC npc, ref NativeNpcRecord r)
 	{
 		r.Active = B(npc.active); r.Wet = B(npc.wet); r.LavaWet = B(npc.lavaWet); r.HoneyWet = B(npc.honeyWet); r.ShimmerWet = B(npc.shimmerWet); r.WetCount = npc.wetCount;
@@ -334,12 +357,9 @@ internal static unsafe partial class NpcBridge
 		r.Ichor = B(npc.ichor); r.OnFire2 = B(npc.onFire2); r.Daybreak = B(npc.daybreak); r.BetsysCurse = B(npc.betsysCurse); r.SetFrameSize = B(npc.setFrameSize);
 		r.SpawnNeedsSyncing = B(npc.spawnNeedsSyncing); r.DespawnEncouraged = B(npc.despawnEncouraged); r.DontTakeDamageStillShowLife = B(npc.dontTakeDamageStillShowLife); r.DontCountMe = B(npc.dontCountMe);
 		for (int i = 0; i < 20; i++) { r.BuffType[i] = i < npc.buffType.Length ? npc.buffType[i] : 0; r.BuffTime[i] = i < npc.buffTime.Length ? npc.buffTime[i] : 0; }
-		for (int i = 0; i < TrailSlots; i++)
-		{
-			bool has = i < npc.oldPos.Length;
-			r.OldPosX[i] = has ? npc.oldPos[i].X : 0f; r.OldPosY[i] = has ? npc.oldPos[i].Y : 0f;
-			r.OldRot[i] = i < npc.oldRot.Length ? npc.oldRot[i] : 0f;
-		}
+		fixed (float* x = r.OldPosX) trs_mem_zero((byte*)x, (UIntPtr)(3 * TrailSlots * sizeof(float))); // OldPosX, OldPosY and OldRot follow each other
+		for (int i = 0, n = Math.Min(TrailSlots, npc.oldPos.Length); i < n; i++) { r.OldPosX[i] = npc.oldPos[i].X; r.OldPosY[i] = npc.oldPos[i].Y; }
+		for (int i = 0, n = Math.Min(TrailSlots, npc.oldRot.Length); i < n; i++) r.OldRot[i] = npc.oldRot[i];
 		// ABI 30
 		r.TrailLength = npc.oldPos.Length;
 		r.LifeRegen = npc.lifeRegen; r.LifeRegenCount = npc.lifeRegenCount; r.FriendlyRegen = npc.friendlyRegen; r.BreathCounter = npc.breathCounter; r.ElectricEelCounter = npc.electricEelCounter;
@@ -352,14 +372,57 @@ internal static unsafe partial class NpcBridge
 		r.BloodButchered = B(npc.bloodButchered); r.Celled = B(npc.celled); r.DryadBane = B(npc.dryadBane); r.Oiled = B(npc.oiled); r.MarkedByScytheWhip = B(npc.markedByScytheWhip);
 		r.MarkedByEelWhip = B(npc.markedByEelWhip); r.BlueLightning = B(npc.blueLightning); r.RedLightning = B(npc.redLightning);
 		r.ColdDamage = B(npc.coldDamage); r.StairFall = B(npc.stairFall); r.NetUpdatePendingFullSpamCooldown = B(npc.netUpdatePendingFullSpamCooldown);
-		for (int i = 0; i < 256; i++) r.Immune[i] = i < npc.immune.Length ? npc.immune[i] : 0;
-		for (int w = 0; w < 16; w++) r.BuffImmune[w] = 0;
-		for (int b = 0; b < npc.buffImmune.Length && b < 512; b++) if (npc.buffImmune[b]) r.BuffImmune[b >> 5] |= 1u << (b & 31);
-		for (int w = 0; w < 8; w++) r.PlayerInteraction[w] = 0;
-		for (int p = 0; p < npc.playerInteraction.Length && p < 256; p++) if (npc.playerInteraction[p]) r.PlayerInteraction[p >> 5] |= 1u << (p & 31);
+		int immune = Math.Min(256, npc.immune.Length);
+		fixed (int* to = r.Immune) fixed (int* from = npc.immune) Copy(to, from, immune * sizeof(int));
+		for (int i = immune; i < 256; i++) r.Immune[i] = 0;
+		fixed (uint* bits = r.BuffImmune) PackBits(npc.buffImmune, bits, 16);
+		fixed (uint* bits = r.PlayerInteraction) PackBits(npc.playerInteraction, bits, 8);
+	}
+
+	/// Step 11d: `Apply` of a record that Rust got as `was`, which the NPC still holds. The blocks that did not change are not written
+	/// (most calls of a tick change nothing, or a few numbers).
+	private static void ApplyChanged(NPC npc, ref NativeNpcRecord now, ref NativeNpcRecord was)
+	{
+		fixed (NativeNpcRecord* a = &now, b = &was)
+		{
+			if (Same(a, b, sizeof(NativeNpcRecord) - sizeof(uint))) return; // all but Ext, which is native only
+			ApplyFields(npc, ref now);
+			if (!Same(a->BuffType, b->BuffType, 40 * sizeof(int))) ApplyBuffs(npc, ref now);
+			if (!Same(a->OldPosX, b->OldPosX, 3 * TrailSlots * sizeof(float))) ApplyTrail(npc, ref now);
+			if (!Same(a->Immune, b->Immune, (256 + 16 + 8) * sizeof(int))) ApplyImmunity(npc, ref now);
+		}
 	}
 
 	internal static void Apply(NPC npc, ref NativeNpcRecord r)
+	{
+		ApplyFields(npc, ref r);
+		ApplyBuffs(npc, ref r);
+		ApplyTrail(npc, ref r);
+		ApplyImmunity(npc, ref r);
+	}
+
+	private static void ApplyBuffs(NPC npc, ref NativeNpcRecord r)
+	{
+		for (int i = 0; i < 20; i++) { if (i < npc.buffType.Length) npc.buffType[i] = r.BuffType[i]; if (i < npc.buffTime.Length) npc.buffTime[i] = r.BuffTime[i]; }
+	}
+
+	private static void ApplyTrail(NPC npc, ref NativeNpcRecord r)
+	{
+		for (int i = 0; i < TrailSlots; i++)
+		{
+			if (i < npc.oldPos.Length) npc.oldPos[i] = new Vector2(r.OldPosX[i], r.OldPosY[i]);
+			if (i < npc.oldRot.Length) npc.oldRot[i] = r.OldRot[i];
+		}
+	}
+
+	private static void ApplyImmunity(NPC npc, ref NativeNpcRecord r)
+	{
+		fixed (int* from = r.Immune) fixed (int* to = npc.immune) Copy(to, from, Math.Min(256, npc.immune.Length) * sizeof(int));
+		for (int b = 0; b < npc.buffImmune.Length && b < 512; b++) npc.buffImmune[b] = (r.BuffImmune[b >> 5] & (1u << (b & 31))) != 0;
+		for (int p = 0; p < npc.playerInteraction.Length && p < 256; p++) npc.playerInteraction[p] = (r.PlayerInteraction[p >> 5] & (1u << (p & 31))) != 0;
+	}
+
+	private static void ApplyFields(NPC npc, ref NativeNpcRecord r)
 	{
 		npc.active = r.Active != 0; npc.wet = r.Wet != 0; npc.lavaWet = r.LavaWet != 0; npc.honeyWet = r.HoneyWet != 0; npc.shimmerWet = r.ShimmerWet != 0; npc.wetCount = r.WetCount;
 		npc.whoAmI = r.WhoAmI;
@@ -388,12 +451,6 @@ internal static unsafe partial class NpcBridge
 		npc.reflectsProjectiles = r.ReflectsProjectiles != 0; npc.shimmering = r.Shimmering != 0; npc.stinky = r.Stinky != 0; npc.dryadWard = r.DryadWard != 0; npc.midas = r.Midas != 0;
 		npc.ichor = r.Ichor != 0; npc.onFire2 = r.OnFire2 != 0; npc.daybreak = r.Daybreak != 0; npc.betsysCurse = r.BetsysCurse != 0; npc.setFrameSize = r.SetFrameSize != 0;
 		npc.spawnNeedsSyncing = r.SpawnNeedsSyncing != 0; npc.despawnEncouraged = r.DespawnEncouraged != 0; npc.dontTakeDamageStillShowLife = r.DontTakeDamageStillShowLife != 0; npc.dontCountMe = r.DontCountMe != 0;
-		for (int i = 0; i < 20; i++) { if (i < npc.buffType.Length) npc.buffType[i] = r.BuffType[i]; if (i < npc.buffTime.Length) npc.buffTime[i] = r.BuffTime[i]; }
-		for (int i = 0; i < TrailSlots; i++)
-		{
-			if (i < npc.oldPos.Length) npc.oldPos[i] = new Vector2(r.OldPosX[i], r.OldPosY[i]);
-			if (i < npc.oldRot.Length) npc.oldRot[i] = r.OldRot[i];
-		}
 		// ABI 30 (TrailLength is read-only: the arrays are not resized)
 		npc.lifeRegen = r.LifeRegen; npc.lifeRegenCount = r.LifeRegenCount; npc.friendlyRegen = r.FriendlyRegen; npc.breathCounter = r.BreathCounter; npc.electricEelCounter = r.ElectricEelCounter;
 		npc.lookForHomeTimeout = r.LookForHomeTimeout; npc.netSpam = r.NetSpam; npc.statsAreScaledForThisManyPlayers = r.StatsAreScaledForThisManyPlayers;
@@ -405,9 +462,6 @@ internal static unsafe partial class NpcBridge
 		npc.bloodButchered = r.BloodButchered != 0; npc.celled = r.Celled != 0; npc.dryadBane = r.DryadBane != 0; npc.oiled = r.Oiled != 0; npc.markedByScytheWhip = r.MarkedByScytheWhip != 0;
 		npc.markedByEelWhip = r.MarkedByEelWhip != 0; npc.blueLightning = r.BlueLightning != 0; npc.redLightning = r.RedLightning != 0;
 		npc.coldDamage = r.ColdDamage != 0; npc.stairFall = r.StairFall != 0; npc.netUpdatePendingFullSpamCooldown = r.NetUpdatePendingFullSpamCooldown != 0;
-		for (int i = 0; i < 256 && i < npc.immune.Length; i++) npc.immune[i] = r.Immune[i];
-		for (int b = 0; b < npc.buffImmune.Length && b < 512; b++) npc.buffImmune[b] = (r.BuffImmune[b >> 5] & (1u << (b & 31))) != 0;
-		for (int p = 0; p < npc.playerInteraction.Length && p < 256; p++) npc.playerInteraction[p] = (r.PlayerInteraction[p >> 5] & (1u << (p & 31))) != 0;
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------
@@ -422,12 +476,27 @@ internal static unsafe partial class NpcBridge
 	// otherwise packed once per tick). Host-side only: no vanilla difference, no row layout change.
 	internal static void RepackForLookup() { _contextTick = -1; EnsureContext(); }
 
+	private static long _emptyTick = -1;
+	private static readonly byte[] _emptySlot = new byte[PlayerSlots];
+	private static readonly Player[] _emptyPlayer = new Player[PlayerSlots];
+
 	private static void EnsureContext()
 	{
 		long tick = Main.GameUpdateCount;
 		if (tick == _contextTick) return;
 		_contextTick = tick;
-		for (int i = 0; i < PlayerSlots; i++) PackPlayer(i, ref _players[i]);
+		// An empty player slot does not change within a tick (step 11d): it is packed once a tick, not after every invalidation.
+		bool newTick = tick != _emptyTick;
+		_emptyTick = tick;
+		for (int i = 0; i < PlayerSlots; i++)
+		{
+			Player player = Main.player[i];
+			bool empty = player == null || !player.active;
+			if (!newTick && empty && _emptySlot[i] == 1 && ReferenceEquals(_emptyPlayer[i], player)) continue;
+			PackPlayer(i, ref _players[i]);
+			_emptySlot[i] = B(empty);
+			_emptyPlayer[i] = player;
+		}
 		for (int i = 0; i < NpcSlots; i++) PackPeer(Main.npc[i], i, ref _peers[i]);
 	}
 
@@ -453,9 +522,8 @@ internal static unsafe partial class NpcBridge
 
 	internal static void PackPeer(NPC npc, int i, ref NativeNpcPeer n)
 	{
-		n = default;
-		n.Index = i;
-		if (npc == null) return;
+		if (npc == null) { n = default; n.Index = i; return; }
+		n.Index = i; n.Reserved1 = n.Reserved2 = 0; // every field is written here (no zeroing first: 200 rows after each NPC's AI)
 		n.Active = B(npc.active); n.Friendly = B(npc.friendly); n.TownNpc = B(npc.townNPC); n.Boss = B(npc.boss); n.DontTakeDamage = B(npc.dontTakeDamage);
 		n.Type = npc.type; n.NetId = npc.netID; n.AiStyle = npc.aiStyle; n.Target = npc.target; n.RealLife = npc.realLife; n.Direction = npc.direction;
 		n.Life = npc.life; n.LifeMax = npc.lifeMax; n.Width = npc.width; n.Height = npc.height;
@@ -508,9 +576,12 @@ internal static unsafe partial class NpcBridge
 	// Run the native AI for one NPC. On failure the NPC and Main.rand are restored to their state before the call and
 	// the caller runs the managed AI; host side effects already executed (a sound, a spawn) cannot be undone, which is
 	// why a failure is logged once per style and counted.
+	[System.Runtime.CompilerServices.SkipLocalsInit]
 	private static bool RunNative(NPC npc, int style)
 	{
-		NativeNpcRecord before = default;
+		byte* beforeMemory = stackalloc byte[sizeof(NativeNpcRecord)];
+		ref NativeNpcRecord before = ref *(NativeNpcRecord*)beforeMemory;
+		before.Ext = 0; // Pack writes all the rest
 		Pack(npc, ref before);
 		NativeNpcRng rngBefore = ReadRng();
 		int status; ushort kind = 0; int executed = 0; Exception error = null;
@@ -537,34 +608,41 @@ internal static unsafe partial class NpcBridge
 
 	/// The pump loop: start, then for every command write Main.rand and the record back, run the command, repack, and
 	/// resume. Returns 0 when the AI finished.
+	[System.Runtime.CompilerServices.SkipLocalsInit]
 	private static int RunPump(NPC npc, int style, out ushort lastKind, out int executed)
 	{
 		EnsureContext();
 		executed = 0;
 		lastKind = 0;
-		NativeNpcRecord record = default;
+		byte* recordMemory = stackalloc byte[sizeof(NativeNpcRecord)];
+		ref NativeNpcRecord record = ref *(NativeNpcRecord*)recordMemory;
+		record.Ext = 0; // Pack writes all the rest
+		byte* hostMemory = stackalloc byte[sizeof(NativeNpcHostResult)];
+		NativeNpcHostResult* hostAt = (NativeNpcHostResult*)hostMemory;
+		ref NativeNpcHostResult host = ref *hostAt;
 		Pack(npc, ref record);
 		NativeNpcAiInput input = BuildInput(npc);
 		NativeNpcRng rng = ReadRng();
 		fixed (NativeNpcPlayer* players = _players)
 		fixed (NativeNpcPeer* peers = _peers)
 		{
-			int status = trs_npc_ai_start(style, &record, &input, &rng, players, PlayerSlots, peers, NpcSlots, out NativeNpcAiState state, out NativeNpcCommand command);
+			int status = trs_npc_ai_start(style, (NativeNpcRecord*)recordMemory, &input, &rng, players, PlayerSlots, peers, NpcSlots, out NativeNpcAiState state, out NativeNpcCommand command);
 			int steps = 0;
 			while (status == 0)
 			{
 				lastKind = command.Kind;
 				WriteRng(ref state.Rng);
-				Apply(npc, ref state.Record);
+				ApplyChanged(npc, ref state.Record, ref record);
 				if (command.Kind == NpcCommandKind.Done) return 0;
 				if (++steps > MaxSteps) return StatusTooManySteps;
-				NativeNpcHostResult host = default;
+				trs_mem_zero(hostMemory, (UIntPtr)sizeof(NativeNpcHostResult));
 				if (!Execute(npc, ref command, ref host)) return StatusUnsupported;
 				executed++;
 				Pack(npc, ref host.Record);
+				Copy(recordMemory, &hostAt->Record, sizeof(NativeNpcRecord));
 				host.RecordChanged = 1;
 				host.Rng = ReadRng();
-				status = trs_npc_ai_resume(&state, &host, players, PlayerSlots, peers, NpcSlots, out state, out command); // in place: Rust reads the whole state before it writes
+				status = trs_npc_ai_resume(&state, hostAt, players, PlayerSlots, peers, NpcSlots, out state, out command); // in place: Rust reads the whole state before it writes
 			}
 			return status;
 		}
