@@ -102,6 +102,8 @@ pub struct DrawAnim {
     pub demon_torch: f32,
     /// `Main.timeForVisualEffects`; 0.
     pub time_for_visual_effects: f64,
+    /// `Main.TileFrameSeed`: the flames' jitter; the client steps it once per drawn frame.
+    pub tile_frame_seed: super::flames::TileFrameSeed,
     /// `Main.dayTime`, `Main.time` and `Main.raining` (the tile light: the herbs and the lamps that glow by the hour); vanilla
     /// starts at true, 13500 and false.
     pub day_time: bool,
@@ -140,6 +142,7 @@ impl Default for DrawAnim {
             martian_light: 1.0,
             demon_torch: 1.0,
             time_for_visual_effects: 0.0,
+            tile_frame_seed: Default::default(),
             day_time: true,
             time: 13500.0,
             raining: false,

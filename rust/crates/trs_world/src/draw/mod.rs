@@ -16,6 +16,8 @@
 //! (trees, wind-swayed grass and vines, flames, the multi-tile special draws).
 
 mod cracks;
+mod flame_tables;
+pub mod flames;
 mod wires;
 pub mod liquid;
 pub mod paint;
@@ -65,6 +67,10 @@ pub enum Tex {
     WireNew,
     /// `Images/Actuator` (`TextureAssets.Actuator`).
     Actuator,
+    /// `Images/Flame_{n}` (`TextureAssets.Flames[n]`).
+    Flame(u16),
+    /// `Images/{name}`: a single overlay sheet (the bug jars, the timers, ...).
+    Image(&'static str),
 }
 
 impl Tex {
@@ -84,6 +90,8 @@ impl Tex {
             Tex::TileCrack => "Images/TileCracks".to_string(),
             Tex::WireNew => "Images/WiresNew".to_string(),
             Tex::Actuator => "Images/Actuator".to_string(),
+            Tex::Flame(n) => format!("Images/Flame_{n}"),
+            Tex::Image(name) => format!("Images/{name}"),
         }
     }
 }

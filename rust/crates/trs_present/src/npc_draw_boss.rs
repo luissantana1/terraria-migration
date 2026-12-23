@@ -158,62 +158,8 @@ pub struct SlaveSlime {
     pub direction: i32,
 }
 
-/// `Main.TileFrameSeed` and `Main._drawCycleCounter` as `Main.DoDraw` steps them (Main.cs 63067-63071): on every fifth drawn
-/// frame, starting with the first, the seed takes one `Utils.RandomNextSeed` step. Vanilla starts the seed from a `Guid` hash
-/// once per session (Main.cs 421); the native client starts it from [`TileFrameSeed::START`] (`VALIDATION_RULES.md`, the
-/// 2026-12-08 row on `TileFrameSeed`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TileFrameSeed {
-    pub seed: u64,
-    pub draw_cycle_counter: u64,
-}
-
-impl TileFrameSeed {
-    /// The client's start value (fixed, so headless runs repeat).
-    pub const START: u64 = 20261208;
-}
-
-impl Default for TileFrameSeed {
-    fn default() -> Self {
-        Self { seed: Self::START, draw_cycle_counter: 0 }
-    }
-}
-
-impl TileFrameSeed {
-    /// The start of one `DoDraw`.
-    pub fn on_draw(&mut self) {
-        if self.draw_cycle_counter == 0 {
-            self.seed = random_next_seed(self.seed);
-        }
-        self.draw_cycle_counter = (self.draw_cycle_counter + 1) % 5;
-    }
-}
-
-/// `Utils.RandomNextSeed` (Utils.cs 2421): the 48-bit linear congruential step.
-pub fn random_next_seed(seed: u64) -> u64 {
-    seed.wrapping_mul(25214903917).wrapping_add(11) & 0xFFFF_FFFF_FFFF
-}
-
-/// `Utils.RandomNext(ref seed, bits)` (Utils.cs 2415).
-fn random_next(seed: &mut u64, bits: i32) -> i32 {
-    *seed = random_next_seed(*seed);
-    (*seed >> (48 - bits)) as i32
-}
-
-/// `Utils.RandomInt(ref seed, min, max)` (Utils.cs 2431-2451), with vanilla's unchecked `int` arithmetic.
-pub fn random_int(seed: &mut u64, min: i32, max: i32) -> i32 {
-    let max_ = max.wrapping_sub(min);
-    if (max_ & max_.wrapping_neg()) == max_ {
-        return ((i64::from(max_) * i64::from(random_next(seed, 31))) >> 31) as i32 + min;
-    }
-    loop {
-        let num = random_next(seed, 31);
-        let num2 = num % max_;
-        if num.wrapping_sub(num2).wrapping_add(max_ - 1) >= 0 {
-            return num2 + min;
-        }
-    }
-}
+/// `Main.TileFrameSeed` and `Utils.RandomInt` live with the tiles' flames, which use them too.
+pub use trs_world::draw::flames::{random_int, random_next_seed, TileFrameSeed};
 
 /// `Main.mouseTextColor` and `Main.mouseTextColorChange` as `Main.DoUpdate_AnimateCursorColors` (Main.cs 18412-18423) steps
 /// them once per update: up by one to 255, down by one to 190, and so on. [`Default`] is vanilla's start (0, rising): the

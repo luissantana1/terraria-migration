@@ -2,12 +2,13 @@
 //! sorted into vanilla's tile-batch layers (behind, tiles, over).
 //!
 //! Left for later (plan 67): the special passes vanilla draws separately (wind-swayed grass and vines, multi-tile
-//! plants, tree tops and branches, flames, pylons, trophies): their tiles are drawn here through the normal path,
+//! plants, tree tops and branches, pylons, trophies): their tiles are drawn here through the normal path,
 //! which is where vanilla's special pass draws them with no wind; tree tops and branches are not drawn. Minecart
 //! tracks (314) and the Christmas tree (171) have their own draw and are not drawn yet. Liquid behind tiles
 //! (`DrawTile_LiquidBehindTile`) is drawn in the solid pass first, as vanilla's layer order puts it. Particles, danger
 //! sense, spelunker and biome sight are left out.
 
+use super::flames::FlameTile;
 use super::tile_data::tile_draw_data;
 use super::{color_mul, Area, BlackStrips, DrawCmd, DrawEnv, Tex};
 use crate::tables::{main, tile_sets};
@@ -498,6 +499,17 @@ fn draw_single_tile(w: &World, env: &DrawEnv, x: i32, y: i32, layers: &mut [Vec<
         // The Christmas tree draw: not ported yet.
     } else {
         draw_basic_tile(w, env, x, y, &info, rect, pos, &mut o);
+        let base = [(x * 16) as f32 - (info.width as f32 - 16.0) / 2.0, (y * 16 + d.top) as f32];
+        let tile = FlameTile {
+            x,
+            y,
+            ty,
+            raw_frame: [tile.frame_x as i32, tile.frame_y as i32],
+            frame: [info.frame_x, info.frame_y],
+            add: [info.add_fr_x, info.add_fr_y],
+            size: [info.width, info.height],
+        };
+        super::flames::draw(env, &tile, |tex, src, at, color| o.draw_tex(tex, &info, [base[0] + at[0], base[1] + at[1]], src, color));
     }
     draw_glow_mask(env, x, y, &info, rect, pos, &mut o);
     if let Some((tex, src, color)) = d.glow {
@@ -947,6 +959,54 @@ fn draw_glow_mask(env: &DrawEnv, x: i32, y: i32, info: &Info, rect: [i32; 4], po
 mod tests {
     use super::*;
     use crate::draw::draw_walls;
+
+    fn flames(ty: u16, fx: i16, fy: i16, env: &DrawEnv, tiles: &[(i32, i32)]) -> Vec<DrawCmd> {
+        let mut w = world();
+        for &(x, y) in tiles {
+            block(&mut w, 10 + x, 12 + y, ty, fx + 18 * x as i16, fy + 18 * y as i16);
+        }
+        let mut out = Vec::new();
+        draw_tiles(&w, env, area(), false, 0, &mut out);
+        out.retain(|c| matches!(c.tex, Tex::Flame(_)));
+        out
+    }
+
+    #[test]
+    fn a_torch_draws_seven_jittered_flames_over_itself() {
+        let mut env = DrawEnv::default();
+        let a = flames(4, 0, 0, &env, &[(0, 0)]);
+        assert_eq!(a.len(), 7);
+        for c in &a {
+            assert_eq!((c.tex, c.src, c.color), (Tex::Flame(0), [0, 0, 20, 20], [100, 100, 100, 0]));
+            assert!((c.pos[0] - 158.0).abs() <= 1.5 && c.pos[1] <= 192.0 && c.pos[1] >= 192.0 - 3.5, "{:?}", c.pos);
+        }
+        assert!(a.iter().any(|c| c.pos != a[0].pos));
+        // The jitter holds for five drawn frames, then changes.
+        env.anim.tile_frame_seed.on_draw();
+        let b = flames(4, 0, 0, &env, &[(0, 0)]);
+        for _ in 0..4 {
+            env.anim.tile_frame_seed.on_draw();
+        }
+        assert_eq!(b, flames(4, 0, 0, &env, &[(0, 0)]));
+        env.anim.tile_frame_seed.on_draw();
+        assert_ne!(b, flames(4, 0, 0, &env, &[(0, 0)]));
+        // The rainbow torch burns in the disco colour.
+        env.anim.disco = [10, 20, 30];
+        assert_eq!(flames(4, 0, 14 * 22, &env, &[(0, 0)])[0].color, [10, 20, 30, 0]);
+    }
+
+    #[test]
+    fn a_hanging_lantern_moves_its_flame_as_one() {
+        let env = DrawEnv::default();
+        // Style 1: seven flames for each of its two tiles, with the top tile's jitter.
+        let c = flames(42, 0, 36, &env, &[(0, 0), (0, 1)]);
+        assert_eq!(c.len(), 14);
+        let (top, bottom): (Vec<_>, Vec<_>) = c.iter().partition(|c| c.src[1] < 54);
+        let steps = |v: &[&DrawCmd]| v.iter().map(|c| [c.pos[0] - v[0].pos[0], c.pos[1] - v[0].pos[1]]).collect::<Vec<_>>();
+        assert_eq!(steps(&top), steps(&bottom));
+        // Style 0 has no flame.
+        assert!(flames(42, 0, 0, &env, &[(0, 0), (0, 1)]).is_empty());
+    }
 
     fn world() -> World {
         World::new(40, 40)

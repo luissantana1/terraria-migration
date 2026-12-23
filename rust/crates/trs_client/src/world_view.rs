@@ -338,6 +338,8 @@ impl WorldView {
             return;
         }
         self.frame_visible(area);
+        // The start of vanilla's `DoDraw`: the flames' jitter changes on every fifth drawn frame.
+        self.env.anim.tile_frame_seed.on_draw();
         let t_light = std::time::Instant::now();
         if !self.lit_this_frame {
             self.light(area, None);

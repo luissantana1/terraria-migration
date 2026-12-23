@@ -117,7 +117,7 @@ messages. These are my own looks; the frame comparison against vanilla is still 
   (`DrawEnv` holds them; the update drives them later). Disco colours, the text pulse and similar sit at vanilla's
   start values.
 - Special passes: tree tops and branches are missing; wind-swayed grass, vines and multi-tile plants draw through the
-  normal path (vanilla's position with no wind); flames, minecart tracks (314), the Christmas tree (171), cage lids,
+  normal path (vanilla's position with no wind); flames (done 2026-12-23, `draw/flames.rs`), minecart tracks (314), the Christmas tree (171), cage lids,
   rope behind platforms, pylons, trophies and void lenses are not drawn.
 - Paint (`TilePaintSystemV2`) and the dye/shader effects; tile cracks; backgrounds and the sky (the clear colour shows
   where vanilla draws background art; step 7).
