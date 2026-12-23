@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Plan 72, 10b-12a: differential check of the native Player.TileInteractionsUse (terraria_rs tile_use) against the pristine C#, on the game's own Mono
-# with the real FNA.dll. Builds tools/tile-use-diff/Harness.cs with the pristine method and the real TileUseBridge.cs. The a2 part of the chain (from
-# `Main.tileSign` to the minecart track, managed until 10b-12a2) is replaced by one marker branch for its tiles.
+# with the real FNA.dll. Builds tools/tile-use-diff/Harness.cs with the pristine method and the real TileUseBridge.cs.
 # Usage: tools/tile-use-diff.sh [cases] [seed]. Needs `cargo build --release -p terraria_rs`; TILE_USE_LIB=<dir> takes the library from elsewhere.
 set -euo pipefail
 MIG_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -29,13 +28,9 @@ def method(name, head):
             return L[idx[0]:i + 1]
         i += 1
 u = method('Player.cs', 'private void TileInteractionsUse(int myX, int myY)')
-a = [i for i, l in enumerate(u) if l == '\t\t\telse if (Main.tileSign[Main.tile[myX, myY].type])']
-b = [i for i, l in enumerate(u) if l.startswith('\t\t\tNewCraftingUI.RecipeFilter craftingFilterForTile')]
-assert len(a) == 1 and len(b) == 1
-u = u[:a[0]] + ['\t\t\telse if (Main.tile[myX, myY].type == 55 || Main.tile[myX, myY].type == 21 || Main.tile[myX, myY].type == 10 || Main.tile[myX, myY].type == 11 || Main.tile[myX, myY].type == 104) { flag2 = true; H.T("a2 " + Main.tile[myX, myY].type); }'] + u[b[0]:]
 u = u[:2] + ['\t\tif (H.Native && Terraria.PortDiag.TileUseBridge.Live && Terraria.PortDiag.TileUseBridge.Use(this, myX, myY)) return;'] + u[2:]
 u += method('Player.cs', 'private static bool IsHoveringOverABottomSideOfABed(int myX, int myY)')
-for tag, m in (('#include_player', u), ('#include_including', method('Utils.cs', 'public static Rectangle Including(this Rectangle rect, Point point)')),
+for tag, m in (('#include_player', u), ('#include_locked', method('Chest.cs', 'public static bool IsLocked(Tile t)')), ('#include_including', method('Utils.cs', 'public static Rectangle Including(this Rectangle rect, Point point)')),
                ('#include_validate', method('WorldGen.cs', 'public static bool ValidateTileSquareIsActiveAndOfType(int topLeftX, int topLeftY, int width, int height, int type)'))):
     assert h.count(tag) == 1, tag
     h = h.replace(tag, '\n'.join(m))

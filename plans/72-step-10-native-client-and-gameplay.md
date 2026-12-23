@@ -6734,9 +6734,34 @@ is its own (`MapViewState`), so the map does not open there; it needs a host-to-
 (clothes window) still decline on the linked host: `PlayerSlotCalls.cs` tests `Main.netMode != 0` without `LinkedLocal.Active` (the 10b-11 fault).
 Kind 18 belongs with the dresser in a2. Neither was tried live.
 
+## 10b-12a2 status (2026-12-23, main session): DONE, 10b-12a CLOSED
+
+**Native now:** all of `Player.TileInteractionsUse` (pristine Player.cs 32425-33620). `terraria_rs/src/tile_use/more.rs` holds the second half: signs,
+clocks, the Lihzahrd altar, doors, dressers, cannons, bubble machines (510, 511), chests and banks, the minecart track. Ops 63-101 in
+`TileUseBridge.cs`. The decline path is gone: a tile without a branch only runs the crafting station tail. Doors, chests' opening, `Sign.ReadSign`,
+the cannon shot and the cart hook stay host operations.
+
+**Fixed for the native client (older faults):**
+- A sign opens: the linked host is netMode 2, where vanilla asks a server for the sign and nothing came back. The local player now counts as netMode 0
+  (op `NET_MODE`), so `NATIVE_SIM=0` differs there on purpose.
+- Command kinds 18 (clothes window) and 19 (pylon teleport) run on the linked host. The teleport calls `HandleTeleportRequest` in place: the request
+  packet is dropped under netMode 2.
+- The hair and dresser windows never drew: their layers did not open the UI batch (`main.rs`). The clothes window was seen drawn; the hair window got
+  the same change and was not looked at.
+- The client's Change and voice sample records carried no click bit, so the entry declined them; the client also keeps the old values on opening.
+
+**Checks:** `tools/tile-use-diff.sh` runs the whole pristine method: 380k cases equal. 44 deliberate errors in the new half: 42 noticed, the other two
+change nothing. Smoke `tools/capture/tileuse2.script` (real right clicks on a sign, door, chest, piggy bank, both dresser halves, clock, track; kinds 18
+and 19 through the new event `cmd`; `pylon` places one): same tiles, state and `randprobe` as `NATIVE_SIM=0` but for the sign. Tests: 2,202 sim, 596
+client. Harness only, not clicked live: altar, cannons, bubble machines, locked doors and chests, safe, void vault, rigged chests.
+
+**Open:** (1) the clothes window's choices do not reach the host: kind 18 carries no colours (plan 70 "8e3 dresser kind status"), so the sliders and
+swatches have no effect and Change saves the old look. It needs a new record or link message: the user's OK. (2) Its preview box is empty (visual).
+(3) A right click on a pylon opens the full map only on the host (10b-12a1 status): needs a host-to-client signal, the user's OK.
+
 ## Where 10b stands (2026-12-23)
 
-Left: 10b-12 a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 5 stops and the gate, if none of the
+Left: 10b-12 b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 4 stops and the gate, if none of the
 later rows splits further. How a `HitEffect` part was done (history; the harness and translator ideas carry over):
 
 1. List its branches: `tools/gen-npc-hit.py --list | grep "^a3"`; read them in pristine NPC.cs.

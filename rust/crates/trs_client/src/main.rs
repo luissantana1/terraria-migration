@@ -2067,6 +2067,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             let bank_coins = sim.as_ref().and_then(|s| s.side()).map_or([0i64; 4], |d| d.bank_coins);
                             let guide_craft = sim.as_ref().and_then(|s| s.dresser()).is_some_and(|d| d.in_guide_craft_menu);
                             let facts = trs_client::hair_window_layer::hair_facts(snap, bank_coins, guide_craft);
+                            // The layer's own batch (the UI matrix), as the other layers open theirs: without it every draw is refused.
+                            let opened = ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok();
                             match trs_client::hair_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut hair_client, sim.as_ref().and_then(|s| s.hair()), player, screen, labels, &facts, &heads) {
                                 Ok(recs) => {
                                     for r in recs {
@@ -2074,6 +2076,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     }
                                 }
                                 Err(e) => trs_client::debug_eprintln!("[client] hair window: {e:?}"),
+                            }
+                            if opened {
+                                let _ = ui_batch.end();
                             }
                         }
                     }
@@ -2125,10 +2130,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 let hair = trs_client::players::HairWorld { world_surface: v.world.world_surface, rock_layer: v.world.rock_layer, max_tiles_y: v.world.height as i32, disco: v.env.anim.disco };
                                 pl.draw_preview(&snap.world, (e, p), v.env.light.as_ref(), &hair, &|id| renderer.texture_size(id))
                             };
+                            // The layer's own batch (the UI matrix), as the other layers open theirs: without it every draw is refused.
+                            let opened = ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok();
                             match trs_client::dresser_window_layer::draw_frame(&mut ui_batch, ui_bridge.assets(), &fonts, &mut dresser_client, sim.as_ref().and_then(|s| s.dresser()), player, screen, labels, &mut dresser_preview) {
                                 Ok(Some(rec)) => inv_route.queue.push(rec),
                                 Ok(None) => {}
                                 Err(e) => trs_client::debug_eprintln!("[client] dresser window: {e:?}"),
+                            }
+                            if opened {
+                                let _ = ui_batch.end();
                             }
                         }
                     }

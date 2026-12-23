@@ -311,13 +311,15 @@ internal static unsafe partial class PlayerBridge
 				// the index is still in the managed list.
 				{
 					int index = c.Ints[2];
-					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || Main.netMode != 0 || Main.PylonSystem == null) return false;
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || (Main.netMode != 0 && !LinkedLocal.Active) || Main.PylonSystem == null) return false;
 					if (index < 0 || index >= Main.PylonSystem.Pylons.Count) return false;
 					Terraria.GameContent.TeleportPylonInfo info = Main.PylonSystem.Pylons[index];
 					Main.mouseLeftRelease = false;
 					Main.mapFullscreen = false;
 					Terraria.GameInput.PlayerInput.LockGamepadButtons("MouseLeft");
-					Main.PylonSystem.RequestTeleportation(info, Main.LocalPlayer);
+					// The linked host is netMode 2, where the request's packet is dropped (SendToServerOrLoopback): its handler runs in place.
+					if (LinkedLocal.Active) Main.PylonSystem.HandleTeleportRequest(info, p.whoAmI);
+					else Main.PylonSystem.RequestTeleportation(info, Main.LocalPlayer);
 					Terraria.Audio.SoundEngine.PlaySound(11);
 					return true;
 				}
@@ -508,7 +510,7 @@ internal static unsafe partial class PlayerBridge
 				// voice is the player's current variant.
 				{
 					int selector = c.Ints[2], flags = c.Ints[3], voice = c.Ints[4];
-					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || Main.netMode != 0 || !Main.clothesWindow) return false;
+					if (!ReferenceEquals(p, Main.player[Main.myPlayer]) || (Main.netMode != 0 && !LinkedLocal.Active) || !Main.clothesWindow) return false;
 					switch (selector)
 					{
 						case SlotCall.DresserSave:

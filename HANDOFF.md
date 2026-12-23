@@ -2,7 +2,7 @@
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
 (`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way: 10b-0, 3, 4, 6, 7, 8 and 9 are
-closed, 10b-10 (a to d), 10b-11 and 10b-12a1 are closed too. **The next sub-step is 10b-12a2 and waits for the user's go** (plan 72 "10b-12a1 status" and "Where
+closed, 10b-10 (a to d), 10b-11 and 10b-12a are closed too. **The next sub-step is 10b-12b and waits for the user's go** (plan 72 "10b-12a2 status" and "Where
 10b stands (2026-12-23)", which has the recipe for a further part). Stop after each sub-step and report.
 
 
@@ -41,6 +41,7 @@ closed, 10b-10 (a to d), 10b-11 and 10b-12a1 are closed too. **The next sub-step
 31. 10b-10c and 10b-10d DONE (plan 72 "10b-10c and 10b-10d status", commit 189ef6fb): the NPC buff effects, lights, teleport effects, idle and critter sounds, alt texture and the `NPCLoot` wrapper native: `terraria_rs/src/npc_vfx/`, `NpcVfxBridge.cs`, mode `npc-vfx-native`, harness `tools/npc-vfx-diff.sh` 160k equal (`NPC_VFX_MUTATE=1`). 10b-10 CLOSED.
 32. 10b-11 DONE (plan 72 "10b-11 status"): item visuals, monster pick-ups, shimmering, `ItemSpace`, `Item.Prefix`, crafting and the reforge native: `terraria_rs/src/item_fx/`, `ItemFxBridge.cs`, mode `item-fx-native`, harness `tools/item-fx-diff.sh` 149k equal, smoke `tools/capture/items.script`. It also fixed crafting, reforging, hair changes and every UI click in the native client (four causes, listed there).
 33. 10b-12a1 DONE (plan 72 "10b-12a1 status"): `Player.TileInteractionsUse` native up to the beds: `terraria_rs/src/tile_use/`, `TileUseBridge.cs`, mode `tile-use-native`, harness `tools/tile-use-diff.sh` 320k equal, smoke `tools/capture/tileuse.script`. Open: a pylon click does not open the client's map; pylon teleport and clothes window commands decline on the linked host. NEXT (waits for the user): 10b-12a2.
+34. 10b-12a2 DONE (plan 72 "10b-12a2 status"): the rest of `Player.TileInteractionsUse` native (`tile_use/more.rs`), harness 380k equal, smoke `tools/capture/tileuse2.script`. Signs, the clothes and hair windows, and command kinds 18 and 19 now work on the linked host. Open: the clothes window's colours do not reach the host, and a pylon click does not open the client's map (both need a link addition: ask the user).
 Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod performance) is in `PLATFORM_ARCHITECTURE.md` §13.
 
 ## Where the project stands
@@ -88,7 +89,8 @@ Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod
 | 10b-10c, d | DONE | plan 72 "10b-10c and 10b-10d status". |
 | 10b-11 | DONE | Item services, crafting, prefix rolls, reforge (plan 72 "10b-11 status"). |
 | 10b-12a1 | DONE | Tile clicks native up to the beds (plan 72 "10b-12a1 status"). |
-| 10b-12a2, b, c; 13; 5 (paused); gate | NEXT is 10b-12a2 (waits for the user) | In that order (plan 72 "Where 10b stands (2026-12-23)"). |
+| 10b-12a2 | DONE | Tile clicks fully native: signs to the minecart track (plan 72 "10b-12a2 status"). |
+| 10b-12b, c; 13; 5 (paused); gate | NEXT is 10b-12b (waits for the user) | In that order (plan 72 "Where 10b stands (2026-12-23)"). |
 
 ### The world-phase framework (built in 10b-4, reused by later phases)
 

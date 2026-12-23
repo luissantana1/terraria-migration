@@ -1,5 +1,4 @@
-// Plan 72, 10b-12a: differential harness for the native `Player.TileInteractionsUse`. tools/tile-use-diff.sh pastes the pristine method (its a2 part
-// replaced by one marker branch, see there) into stubs, with the rewriter's hook guarded by H.Native; the real TileUseBridge.cs is compiled in against
+// Plan 72, 10b-12a: differential harness for the native `Player.TileInteractionsUse`. tools/tile-use-diff.sh pastes the pristine method into stubs, with the rewriter's hook guarded by H.Native; the real TileUseBridge.cs is compiled in against
 // the game's Mono BCL and FNA.dll, and it runs on the game's Mono. Every case builds a random small world and player, runs the managed and the native
 // path on two identical copies and compares the trace of effects (switches, sends, sounds, spawns, random draws, item use), the thrown exception, the
 // player's fields, the map state and every tile. Queries answer from a hash of their arguments and the case's salt.
@@ -13,6 +12,7 @@ using Terraria.Audio;
 using Terraria.Chat;
 using Terraria.DataStructures;
 using Terraria.GameContent;
+using Terraria.GameContent.Achievements;
 using Terraria.GameContent.Events;
 using Terraria.GameContent.Tile_Entities;
 using Terraria.GameContent.UI;
@@ -22,7 +22,7 @@ using Terraria.Localization;
 using Terraria.Map;
 using Terraria.PortDiag;
 
-namespace Terraria.PortDiag { internal static class PortDiagEnv { public static readonly bool RustLive = true; } }
+namespace Terraria.PortDiag { internal static class PortDiagEnv { public static readonly bool RustLive = true; } internal static class LinkedLocal { public static bool NetServer(Player p) { return Main.netMode == 2; } } }
 namespace Terraria.Audio
 {
 	public class LegacySoundStyle { public int N; }
@@ -39,11 +39,12 @@ namespace Terraria.ID
 		static LegacySoundStyle S(int n) { return new LegacySoundStyle { N = n }; }
 		public static readonly LegacySoundStyle Item2 = S(2), Item4 = S(4), Item11 = S(11), Item37 = S(37), Item149 = S(149), Item179 = S(179);
 	}
-	public static class TileID { public static class Sets { public static bool[] Campfires = new bool[760], Torches = new bool[760]; } }
+	public static class TileID { public static class Sets { public static bool[] Campfires = new bool[760], Torches = new bool[760], BasicChest = new bool[760]; } }
 	public static class ProjectileID { public static class Sets { public static bool[] IsAGolfBall = new bool[1200]; } }
 }
 namespace Terraria.Chat { public static class ChatColors { public static Color ServerMessage; } }
-namespace Terraria.Localization { public static class Language { public static string GetTextValue(string k) { return k; } } }
+namespace Terraria.GameContent.Achievements { public static class AchievementsHelper { public static void HandleSpecialEvent(Player p, int e) { H.T("achievement " + e); } } }
+namespace Terraria.Localization { public static class Language { public static string GetTextValue(string k) { return k; } public static string GetTextValue(string k, object a) { return k + " " + a; } } public class NetworkText { string s; public static NetworkText FromLiteral(string t) { return new NetworkText { s = t }; } public override string ToString() { return s; } } }
 namespace Terraria.DataStructures
 {
 	public interface IEntitySource { }
@@ -85,6 +86,17 @@ namespace Terraria.GameContent.Tile_Entities
 }
 namespace Terraria
 {
+	public static class Sign { public static int ReadSign(int x, int y, bool CreateIfMissing = true) { H.T("readsign " + x + "," + y + CreateIfMissing); return H.Ask(3, "sign", x, y) - 1; } }
+	public class Tracker { public void Clear() { H.T("tracker"); } }
+	public class Mount { public bool Active, Cart; public void TryDismount(Player p) { H.T("dismount"); Active = false; } }
+	public class Chest
+	{
+		public string name = "box"; public int maxItems; public Item[] item;
+		public static int FindChest(int x, int y) { int k = H.Ask(4, "chest", x, y); return k == 0 ? -1 : k == 1 ? 7 : k; }
+		public static bool IsLocked(int x, int y) { return IsLocked(Main.tile[x, y]); }
+#include_locked
+		public static bool Unlock(int x, int y) { H.T("unlockchest " + x + "," + y); if (H.Ask(4, "unlock", x, y) == 0) return false; if (!IsLocked(x, y)) return false; Main.tile[x, y].frameX -= 36; return true; }
+	}
 	public static class H
 	{
 		public static bool Native; public static long Salt; public static List<string> Trace = new List<string>(); public static Dictionary<string, int> Seen = new Dictionary<string, int>();
@@ -111,7 +123,10 @@ namespace Terraria
 	{
 		public static Rng rand; public static int myPlayer, netMode, screenWidth, screenHeight, sundialCooldown, moondialCooldown; public static Tile[,] tile;
 		public static Projectile[] projectile; public static Point16 MapPylonTile; public static PylonSys PylonSystem; public static bool PanTargetMapFullscreen, resetMapFull;
-		public static Vector2 mapFullscreenPos; public static float mapFullscreenScale; public static bool pumpkinMoon, snowMoon, fastForwardTimeToDawn, fastForwardTimeToDusk;
+		public static Vector2 mapFullscreenPos; public static float mapFullscreenScale; public static bool[] tileSign = new bool[760]; public static Chest[] chest = new Chest[8]; public static double time; public static bool dayTime, hardMode, editChest, mouseRightRelease, playerInventory; public static int stackSplit, npcChatCornerItem, interactedDresserTopLeftX, interactedDresserTopLeftY; public static string npcChatText; public static Item mouseItem;
+		public static void OpenClothesWindow() { H.T("openclothes"); }
+		public static void CancelClothesWindow(bool quiet = false) { H.T("cancelclothes " + quiet); }
+		public static bool pumpkinMoon, snowMoon, fastForwardTimeToDawn, fastForwardTimeToDusk;
 		public static void Sundialing() { H.T("sundial"); }
 		public static void Moondialing() { H.T("moondial"); }
 		public static void NewText(string s, Color c) { H.T("text " + s); }
@@ -123,11 +138,11 @@ namespace Terraria
 	}
 	public class Tile { public ushort type; public short frameX, frameY; public bool act; public bool active() { return act; } }
 	public static class Framing { public static Tile GetTileSafely(int x, int y) { return Main.tile[x, y]; } }
-	public class Item { public int type; }
+	public class Item { public int type, stack; public void SetDefaults(int t) { H.T("setdefaults " + t); type = t; stack = 0; } public Item Clone() { return (Item)MemberwiseClone(); } }
 	public static class Animation { public static void NewTemporaryAnimation(int t, ushort tt, int x, int y) { H.T("anim " + t + " " + tt + " " + x + "," + y); } }
 	public static class NetMessage
 	{
-		public static void SendData(int m, int r = -1, int i = -1, object text = null, int n = 0, float n2 = 0f, float n3 = 0f, float n4 = 0f, int n5 = 0) { H.T("send " + m + " " + n + " " + n2 + " " + n3 + " " + n4 + " " + n5); }
+		public static void SendData(int m, int r = -1, int i = -1, object text = null, int n = 0, float n2 = 0f, float n3 = 0f, float n4 = 0f, int n5 = 0) { H.T("send " + m + (text ?? "") + " " + n + " " + n2 + " " + n3 + " " + n4 + " " + n5); }
 		public static void SendTemporaryAnimation(int w, int a, int t, int x, int y) { H.T("sendanim " + a + " " + t + " " + x + "," + y); }
 		public static void SendTileSquare(int w, int x, int y, int sx, int sy) { H.T("square " + x + "," + y + " " + sx + "x" + sy); }
 		public static void SendTileSquare(int w, int x, int y) { H.T("square " + x + "," + y); }
@@ -145,9 +160,15 @@ namespace Terraria
 		public static void KillTile(int x, int y, bool fail = false) { H.T("killtile " + x + "," + y + fail); if (!fail) { Main.tile[x, y].act = false; Main.tile[x, y].type = 0; } }
 		public static void ToggleGemLock(int x, int y, bool on) { H.T("gemlock " + x + "," + y + on); }
 #include_validate
+		public static bool IsLockedDoor(int x, int y) { return H.Ask(2, "doorlock", x, y) == 0; }
+		public static void UnlockDoor(int x, int y) { H.T("unlockdoor " + x + "," + y); }
+		public static bool OpenDoor(int x, int y, int d) { H.T("opendoor " + x + "," + y + " " + d); if (H.Ask(3, "open", x, y, d) == 0) return false; Main.tile[x, y].type = 11; return true; }
+		public static bool CloseDoor(int x, int y, bool forced = false) { H.T("closedoor " + x + "," + y); return H.Ask(2, "close", x, y) == 0; }
+		public static void ShootFromCannon(int x, int y, int angle, int ammo, int dmg, float kb, int owner, bool fromWire) { H.T("cannon " + x + "," + y + " " + angle + " " + ammo + " " + dmg + " " + kb + " " + owner + fromWire); }
+		public static bool IsChestRigged(int x, int y) { return Main.tile[x, y].type == 467 && H.Ask(2, "rigged", x) == 0; }
 		public static bool InWorld(int x, int y, int fluff = 0) { return x >= fluff && y >= fluff && x < Main.tile.GetLength(0) - fluff && y < Main.tile.GetLength(1) - fluff; }
 	}
-	public static class NPC { public static bool AnyNPCs(int t) { return H.Ask(4, "npcs", t) == 0; } }
+	public static class NPC { public static bool downedPlantBoss; public static void SpawnOnPlayer(int p, int t) { H.T("boss " + p + " " + t); } public static bool AnyNPCs(int t) { return H.Ask(4, "npcs", t) == 0; } }
 	public class Projectile
 	{
 		public bool active, originatedFromActivableTile; public int type, owner, aiStyle, idx; public float[] ai = new float[3];
@@ -163,6 +184,13 @@ namespace Terraria
 	{
 		public int[] ownedProjectileCounts = new int[1100]; public bool releaseUseTile, tileInteractAttempted, tileInteractionHappened, usingItem;
 		public int snowBallLauncherInteractionCooldown, whoAmI, selectedItem, SpawnX, SpawnY, direction; public float gravDir; public Vector2 position; public Item[] inventory = new Item[59];
+		public int sign, chest, chestX, chestY, disableVoidBag, _framesLeftEligibleForDeadmansChestDeathAchievement; public bool editedChestName; public Chest bank4 = new Chest(); public Mount mount = new Mount(); public Tracker piggyBankProjTracker = new Tracker(), voidLensChest = new Tracker();
+		public bool useVoidBag() { return H.Ask(3, "voidbag") != 0; }
+		public void SetTalkNPC(int n) { H.T("talk " + n); }
+		public void CloseSign(bool quiet = false) { H.T("closesign " + quiet); sign = -1; }
+		public void OpenSign(int s) { H.T("opensign " + s); sign = s; }
+		private void OpenChest(int x, int y, int n) { H.T("openchest " + x + "," + y + " " + n); chest = n; chestX = x; chestY = y; }
+		private void LaunchMinecartHook(int x, int y) { H.T("trackhook " + x + "," + y); }
 		public Seat sitting = new Seat(), sleeping = new Seat();
 		public Vector2 Center { get { return new Vector2(position.X + 10f, position.Y + 21f); } }
 		public bool UsingOrReusingItem { get { return usingItem; } }
@@ -193,14 +221,14 @@ namespace Terraria
 		static ulong R() { _s ^= _s << 13; _s ^= _s >> 7; _s ^= _s << 17; return _s; }
 		static int N(int n) { return (int)((R() >> 7) % (ulong)n); }
 		// Every tile the a1 branches name, then a2 and plain ones.
-		static readonly int[] Types = { 212, 132, 136, 144, 597, 441, 468, 139, 215, 207, 410, 480, 509, 657, 658, 720, 721, 725, 733, 455, 216, 386, 387, 388, 389, 15, 497, 89, 102, 487, 335, 411, 494, 338, 33, 49, 372, 174, 646, 4, 50, 466, 334, 440, 395, 698, 520, 471, 470, 475, 125, 621, 464, 699, 377, 354, 287, 356, 663, 79, 55, 21, 10, 11, 104, 1, 18 };
-		static readonly int[] Heavy = { 212, 597, 215, 386, 387, 338, 466, 334, 440, 79, 494, 441, 50 };
+		static readonly int[] Types = { 212, 132, 136, 144, 597, 441, 468, 139, 215, 207, 410, 480, 509, 657, 658, 720, 721, 725, 733, 455, 216, 386, 387, 388, 389, 15, 497, 89, 102, 487, 335, 411, 494, 338, 33, 49, 372, 174, 646, 4, 50, 466, 334, 440, 395, 698, 520, 471, 470, 475, 125, 621, 464, 699, 377, 354, 287, 356, 663, 79, 55, 21, 10, 11, 104, 1, 18, 55, 85, 237, 88, 209, 510, 511, 467, 29, 97, 463, 491, 314 };
+		static readonly int[] Heavy = { 212, 597, 215, 386, 387, 338, 466, 334, 440, 79, 494, 441, 50, 10, 21, 21, 467, 88, 209, 237, 510, 491, 463, 104, 55 };
 		static int X, Y;
 		static void Make(ulong seed)
 		{
 			ulong keep = _s; _s = seed | 1; for (int i = 0; i < 4; i++) R();
 			H.Salt = (long)(seed >> 3); H.Trace.Clear();
-			for (int i = 0; i < 760; i++) { TileID.Sets.Campfires[i] = i == 215; TileID.Sets.Torches[i] = i == 4; }
+			for (int i = 0; i < 760; i++) { TileID.Sets.Campfires[i] = i == 215; TileID.Sets.Torches[i] = i == 4; TileID.Sets.BasicChest[i] = i == 21 || i == 467; Main.tileSign[i] = i == 55 || i == 85; }
 			for (int i = 0; i < 1200; i++) ProjectileID.Sets.IsAGolfBall[i] = i >= 721 && i < 726;
 			Main.rand = new Rng(seed * 31); Main.netMode = N(3); Main.myPlayer = N(3); Main.screenWidth = 800 + N(1800); Main.screenHeight = 600 + N(900);
 			Main.sundialCooldown = N(2) * 3; Main.moondialCooldown = N(2) * 3; Main.fastForwardTimeToDawn = N(3) == 0; Main.fastForwardTimeToDusk = N(3) == 0;
@@ -229,6 +257,21 @@ namespace Terraria
 			p.ownedProjectileCounts[651] = N(40) == 0 ? 1 : 0; p.releaseUseTile = N(12) != 0; p.tileInteractAttempted = N(20) != 0; p.snowBallLauncherInteractionCooldown = N(3) - 1; p.usingItem = N(4) == 0;
 			p.selectedItem = N(5) == 0 ? 58 : N(10); p.gravDir = 1f; p.direction = 1; p.SpawnX = p.SpawnY = -1;
 			for (int i = 0; i < 59; i++) p.inventory[i] = new Item { type = N(9) };
+			// the second half: locked styles, keys, cells, the open container, the sign, the clock
+			if (type == 21) { int style = new[] { 0, 1, 2, 4, 23, 24, 25, 26, 27, 36, 38, 40 }[N(12)]; for (int x = X - 1; x <= X; x++) for (int y = Y - 1; y <= Y; y++) Main.tile[x, y].frameX = (short)(style * 36 + N(2) * 18); c.frameY = (short)(N(2) * 18); if (N(4) != 0) { int k = c.frameX / 18 % 2; Main.tile[X - k, Y - c.frameY / 18].frameX = (short)(style * 36); } }
+			if (type == 467) { for (int x = X - 1; x <= X; x++) for (int y = Y - 1; y <= Y; y++) Main.tile[x, y].frameX = (short)((N(2) == 0 ? 13 : N(3)) * 36 + N(2) * 18); c.frameY = (short)(N(2) * 18); }
+			if (type == 463 || type == 491) { c.frameX = (short)(N(4) * 18); c.frameY = (short)(N(4) * 18); }
+			if (type == 88) c.frameY = (short)(N(2) * 18);
+			if (type == 209) { c.frameX = (short)(N(20) * 18); c.frameY = (short)(N(30) * 18); }
+			if (type == 510 || type == 511) { c.frameX = (short)(N(4) * 18); c.frameY = (short)(N(16) * 18); }
+			Main.time = N(3) == 0 ? N(54000) : N(540000) / 10.0; Main.dayTime = N(2) == 0; Main.hardMode = N(4) != 0; NPC.downedPlantBoss = N(4) != 0; Main.editChest = N(3) == 0; Main.mouseRightRelease = true; Main.playerInventory = N(2) == 0;
+			Main.stackSplit = 0; Main.npcChatCornerItem = 5; Main.npcChatText = "hi"; Main.mouseItem = new Item(); Main.interactedDresserTopLeftX = Main.interactedDresserTopLeftY = 0;
+			for (int i = 0; i < 8; i++) Main.chest[i] = new Chest { name = "box" + i };
+			p.sign = N(4) - 1; p.chest = N(3) == 0 ? -1 : new[] { -2, -3, -4, -5, 2, 3, 7, 7 }[N(8)]; p.editedChestName = N(3) == 0; p.disableVoidBag = N(4) == 0 ? 3 : -1; p.gravDir = N(5) == 0 ? -1f : 1f; p.direction = N(2) * 2 - 1;
+			p.chestX = X - N(2); p.chestY = Y - N(2); p.mount.Active = N(2) == 0; p.mount.Cart = N(2) == 0;
+			int[] keys = { 327, 329, 1533, 1534, 1535, 1536, 1537, 4714, 1141, 1293 }; int dense = N(3) == 0 ? 2 : 12;
+			for (int i = 0; i < 59; i++) { p.inventory[i].stack = 1 + N(3); if (N(dense) == 0) p.inventory[i] = new Item { type = keys[N(10)], stack = N(4) }; }
+			p.bank4.maxItems = N(5) == 0 ? 40 : 6; p.bank4.item = new Item[40]; for (int i = 0; i < 40; i++) p.bank4.item[i] = new Item { type = N(3) == 0 ? keys[N(10)] : 0, stack = N(3) };
 			_s = keep;
 		}
 		static string Run(ulong seed, bool native, out int type)
@@ -239,6 +282,9 @@ namespace Terraria
 			var sb = new StringBuilder("tile " + type + " " + ret + " | " + string.Join(", ", H.Trace.ToArray()) + " || ");
 			sb.Append(P.tileInteractionHappened).Append(P.snowBallLauncherInteractionCooldown).Append(' ').Append(H.V(P.position)).Append(' ').Append(P.SpawnX).Append(',').Append(P.SpawnY);
 			sb.Append(" map ").Append(Main.MapPylonTile.X).Append(',').Append(Main.MapPylonTile.Y).Append(Main.PanTargetMapFullscreen).Append(Main.resetMapFull).Append(H.V(Main.mapFullscreenPos)).Append(' ').Append(H.B(Main.mapFullscreenScale));
+			sb.Append(" player ").Append(P.sign).Append(' ').Append(P.chest).Append(' ').Append(P.chestX).Append(',').Append(P.chestY).Append(P.editedChestName).Append(P._framesLeftEligibleForDeadmansChestDeathAchievement);
+			sb.Append(" main ").Append(Main.editChest).Append(Main.mouseRightRelease).Append(Main.playerInventory).Append(Main.stackSplit).Append(' ').Append(Main.npcChatCornerItem).Append(Main.npcChatText).Append(' ').Append(Main.interactedDresserTopLeftX).Append(',').Append(Main.interactedDresserTopLeftY).Append(" mouse ").Append(Main.mouseItem.type).Append('x').Append(Main.mouseItem.stack);
+			sb.Append(" items"); foreach (Item it in P.inventory) sb.Append(' ').Append(it.type).Append('x').Append(it.stack); foreach (Item it in P.bank4.item) sb.Append(' ').Append(it.type).Append('x').Append(it.stack);
 			ulong h = 1469598103934665603UL;
 			foreach (Tile t in Main.tile) h = (h ^ ((ulong)t.type | (t.act ? 1UL << 16 : 0) | (ulong)(ushort)t.frameX << 17 | (ulong)(ushort)t.frameY << 34)) * 1099511628211UL;
 			sb.Append(" tiles ").Append(h);
@@ -259,7 +305,7 @@ namespace Terraria
 			}
 			var sb = new StringBuilder("interactions by tile:"); foreach (var kv in did) sb.Append(" " + kv.Key + ":" + kv.Value); Console.WriteLine(sb);
 			sb = new StringBuilder("effects:"); foreach (var kv in H.Seen) sb.Append(" " + kv.Key + ":" + kv.Value); Console.WriteLine(sb);
-			Console.WriteLine("native calls " + TileUseBridge.Calls + ", declined (a2 and other tiles) " + TileUseBridge.Declined + ", managed throws " + threw);
+			Console.WriteLine("native calls " + TileUseBridge.Calls + ", managed throws " + threw);
 			Console.WriteLine("DONE cases " + rounds + " mismatches " + bad);
 			return bad == 0 ? 0 : 1;
 		}

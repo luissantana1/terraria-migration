@@ -337,7 +337,13 @@ internal static class LinkedLocal
 	// carried item (and the trash row for kind 5) as the loose rows, as the managed wrappers pack them. A decline does nothing here:
 	// the client sent the record only for a click its own checks accepted, and vanilla's managed body needs the draw's mouse state.
 	/// Capture-only (CensusEvents `craft`, `reforge`): one slot command as the up-frame's records bring it.
-	internal static void SlotCommand(Player p, int kind, int i0, int i1, int i2) => ApplySlotEntry(p, kind, i0, i1, i2);
+	internal static void SlotCommand(Player p, int kind, int i0, int i1, int i2)
+	{
+		byte[] f = new byte[16];
+		BitConverter.TryWriteBytes(f.AsSpan(0), (ushort)kind);
+		BitConverter.TryWriteBytes(f.AsSpan(4), i0); BitConverter.TryWriteBytes(f.AsSpan(8), i1); BitConverter.TryWriteBytes(f.AsSpan(12), i2);
+		ApplyCommand(p, f, 0);
+	}
 
 	private static void ApplySlotEntry(Player p, int kind, int i0, int i1, int i2)
 	{

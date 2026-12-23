@@ -1,15 +1,16 @@
-//! Plan 72, 10b-12a: `Player.TileInteractionsUse` (pristine Player.cs 32425-33620), the right click on a tile. Part a1 (10b-12a1) is the snowball
-//! launcher and the `else if` chain from the switches to the beds (pristine 32425-33021). Part a2 (signs, clocks, doors, dressers, cannons, chests,
-//! minecarts) is not native yet: [`run`] returns [`Outcome::Declined`] before any effect when no a1 branch takes the tile, and the managed body
-//! runs whole. Tiles, items, spawns, sounds, sends and the world's own switch methods are host operations made in vanilla's order.
+//! Plan 72, 10b-12a: `Player.TileInteractionsUse` (pristine Player.cs 32425-33620), the right click on a tile: the snowball launcher, the `else if`
+//! chain (the switches to the beds here, the signs to the minecart track in [`more`]) and the crafting stations. Tiles, items, spawns, sounds, sends
+//! and the world's own switch methods are host operations made in vanilla's order.
 
 pub mod ffi;
+mod more;
 
 /// The host operations: `op(code, a, b, args)`. Floats travel as bits. Positions named `(a, b)` are tile coordinates.
 pub mod op {
     /// args: `WiresUI.Open || ownedProjectileCounts[651] > 0`, `releaseUseTile`, `tileInteractAttempted`, `snowBallLauncherInteractionCooldown`.
     pub const FACTS: i32 = 1;
-    /// `Main.tile[a, b]`: the type; args: frameX, frameY, active, `Sets.Campfires[type]`, `Sets.Torches[type]`.
+    /// `Main.tile[a, b]`: the type; args: frameX, frameY, active, `Sets.Campfires[type]`, `Sets.Torches[type]`,
+    /// `Main.tileSign[type]`, `Sets.BasicChest[type]`.
     pub const TILE: i32 = 2;
     /// `Framing.GetTileSafely(a, b)`: the type; args: frameX, frameY.
     pub const TILE_SAFELY: i32 = 3;
@@ -72,6 +73,7 @@ pub mod op {
     pub const FOUNTAIN_AT: i32 = 36;
     /// `WorldGen.KillTile(a, b, fail: args0 != 0)`.
     pub const KILL_TILE: i32 = 37;
+    /// `Main.netMode`, 0 for the linked host's local player (`LinkedLocal`).
     pub const NET_MODE: i32 = 38;
     /// `DD2Event.Ongoing`.
     pub const DD2_ONGOING: i32 = 39;
@@ -117,19 +119,79 @@ pub mod op {
     pub const CRAFTING_STATION: i32 = 61;
     /// `tileInteractionHappened = true`.
     pub const HAPPENED: i32 = 62;
+    // The second half ([`super::more`])
+    /// args: sign, chest, chestX, chestY, editedChestName, `Main.editChest`, direction, `disableVoidBag < 0`, whoAmI, `gravDir == 1f`.
+    pub const STATE: i32 = 63;
+    /// `Sign.ReadSign(a, b, CreateIfMissing: args0 != 0)`.
+    pub const READ_SIGN: i32 = 64;
+    pub const CLOSE_SIGN: i32 = 65;
+    pub const OPEN_SIGN: i32 = 66;
+    /// `Main.dayTime`; args0, args1: `Main.time`'s bits, low half first.
+    pub const TIME: i32 = 67;
+    /// `Game.Time` with a:b; args0: `TimePastMorning`, else `TimeAtMorning`.
+    pub const TELL_TIME: i32 = 68;
+    /// `!NPC.AnyNPCs(245) && Main.hardMode && NPC.downedPlantBoss`.
+    pub const ALTAR_READY: i32 = 69;
+    /// Slot b of the inventory (a = 0) or `bank4` (a = 1): the type; args0 the stack.
+    pub const ITEM: i32 = 70;
+    /// `stack--`; at 0 the slot gets `new Item()`, or with args0 != 0 `SetDefaults(0)`.
+    pub const USE_ITEM: i32 = 71;
+    /// `Main.mouseItem = inventory[58].Clone()`.
+    pub const MOUSE_ITEM_FROM_SLOT: i32 = 72;
+    /// `PlaySound(a)`.
+    pub const SOUND: i32 = 73;
+    /// `PlaySound(15, (int)position.X, (int)position.Y, 0)`.
+    pub const ROAR: i32 = 74;
+    /// `NPC.SpawnOnPlayer(whoAmI, a)`.
+    pub const SPAWN_ON_PLAYER: i32 = 75;
+    pub const IS_LOCKED_DOOR: i32 = 76;
+    pub const UNLOCK_DOOR: i32 = 77;
+    /// `WorldGen.OpenDoor(a, b, args0)`.
+    pub const OPEN_DOOR: i32 = 78;
+    pub const CLOSE_DOOR: i32 = 79;
+    pub const USE_VOID_BAG: i32 = 80;
+    pub const VOID_BAG_SIZE: i32 = 81;
+    /// `SetTalkNPC(-1); Main.npcChatCornerItem = 0; Main.npcChatText = ""`.
+    pub const CLOSE_CHAT: i32 = 82;
+    /// `Main.editChest = false; Main.npcChatText = string.Empty`.
+    pub const END_EDIT_CHEST: i32 = 83;
+    /// The chest's new name (message 33), then `editedChestName = false`.
+    pub const SEND_CHEST_NAME: i32 = 84;
+    /// `Main.CancelClothesWindow(quiet: true)`.
+    pub const CANCEL_CLOTHES: i32 = 85;
+    /// `Main.mouseRightRelease = false`.
+    pub const CLEAR_RIGHT_RELEASE: i32 = 86;
+    /// `chest = a`.
+    pub const SET_CHEST: i32 = 87;
+    /// `Main.stackSplit = a`.
+    pub const STACK_SPLIT: i32 = 88;
+    /// `piggyBankProjTracker.Clear(); voidLensChest.Clear()`.
+    pub const CLEAR_BANK_PROJECTILES: i32 = 89;
+    pub const FIND_CHEST: i32 = 90;
+    /// `OpenChest(a, b, args0)`.
+    pub const OPEN_CHEST: i32 = 91;
+    /// The dresser's lower half at (a, b): inventory, chest and chat closed, `OpenClothesWindow()`.
+    pub const CLOTHES_WINDOW: i32 = 92;
+    /// `WorldGen.ShootFromCannon(a, b, args0, args1, 0, 0f, whoAmI, fromWire: false)`.
+    pub const SHOOT_CANNON: i32 = 93;
+    /// `Chest.IsLocked(Main.tile[a, b])`.
+    pub const IS_LOCKED: i32 = 94;
+    pub const UNLOCK_CHEST: i32 = 95;
+    pub const IS_RIGGED: i32 = 96;
+    /// `_framesLeftEligibleForDeadmansChestDeathAchievement = a`.
+    pub const DEADMANS_TIMER: i32 = 97;
+    /// `AchievementsHelper.HandleSpecialEvent(this, a)`.
+    pub const ACHIEVEMENT_EVENT: i32 = 98;
+    /// `mount.Active`, plus 2 when also `mount.Cart`.
+    pub const MOUNT: i32 = 99;
+    pub const TRY_DISMOUNT: i32 = 100;
+    pub const MINECART_HOOK: i32 = 101;
 }
 
 pub const ARGS: usize = 10;
 
 pub trait UseEnv {
     fn op(&mut self, code: i32, a: i32, b: i32, args: &mut [i32; ARGS]) -> i32;
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Outcome {
-    Done,
-    /// No a1 branch: nothing was done, the managed method runs whole.
-    Declined,
 }
 
 #[derive(Clone, Copy)]
@@ -140,6 +202,8 @@ struct Tile {
     active: bool,
     campfire: bool,
     torch: bool,
+    sign: bool,
+    basic_chest: bool,
 }
 
 fn bits(v: f32) -> i32 {
@@ -180,7 +244,7 @@ impl<E: UseEnv> Use<'_, E> {
     fn tile(&mut self, x: i32, y: i32) -> Tile {
         let mut a = [0; ARGS];
         let ty = self.env.op(op::TILE, x, y, &mut a);
-        Tile { ty, fx: a[0], fy: a[1], active: a[2] != 0, campfire: a[3] != 0, torch: a[4] != 0 }
+        Tile { ty, fx: a[0], fy: a[1], active: a[2] != 0, campfire: a[3] != 0, torch: a[4] != 0, sign: a[5] != 0, basic_chest: a[6] != 0 }
     }
     /// (`frameX`, `frameY`) of `Framing.GetTileSafely`.
     fn safe_frames(&mut self) -> (i32, i32) {
@@ -462,7 +526,7 @@ impl<E: UseEnv> Use<'_, E> {
         }
     }
 
-    /// The a1 part of the chain: `None` when no branch takes the tile, else the branch's `flag2`.
+    /// The chain: `None` when no branch takes the tile, else the branch's `flag2`.
     fn chain(&mut self, t: Tile) -> Option<bool> {
         match t.ty {
             132 | 136 | 144 => self.hit_switch(),
@@ -541,6 +605,16 @@ impl<E: UseEnv> Use<'_, E> {
             356 => self.dial(0),
             663 => self.dial(1),
             79 => self.bed(t),
+            _ if t.sign => self.sign(t),
+            104 => self.clock(),
+            237 => self.altar(),
+            10 => self.closed_door(),
+            11 => self.open_door(),
+            88 => self.dresser(t),
+            209 => self.cannon(t),
+            510 | 511 => self.turntable(t),
+            _ if t.basic_chest || matches!(t.ty, 29 | 97 | 463 | 491) => self.container(t),
+            314 => self.track()?,
             ty => {
                 let &(_, buff, time, sound) = BUFF_TILES.iter().find(|b| b.0 == ty)?;
                 self.ab(op::ADD_BUFF, buff, time);
@@ -552,36 +626,30 @@ impl<E: UseEnv> Use<'_, E> {
 }
 
 /// `Player.TileInteractionsUse(x, y)`.
-pub fn run(env: &mut impl UseEnv, x: i32, y: i32) -> Outcome {
+pub fn run(env: &mut impl UseEnv, x: i32, y: i32) {
     let mut u = Use { env, x, y };
     let mut facts = [0; ARGS];
     u.env.op(op::FACTS, 0, 0, &mut facts);
     let [blocked, release, attempted, cooldown, ..] = facts;
     if blocked != 0 || attempted == 0 {
-        return Outcome::Done;
+        return;
     }
     let t = u.tile(x, y);
     let launcher = t.ty == 212;
     if release == 0 && !launcher {
-        return Outcome::Done;
+        return;
     }
     let mut happened = launcher && cooldown <= 0;
     if happened {
         u.snowball_launcher();
     }
     if release != 0 {
-        // The launcher is in no branch of the chain, so nothing was done yet when it declines.
-        match u.chain(t) {
-            Some(h) => happened |= h,
-            None if !launcher => return Outcome::Declined,
-            None => {}
-        }
+        happened |= u.chain(t).unwrap_or(false);
         happened |= u.here(op::CRAFTING_STATION) != 0;
     }
     if happened {
         u.ab(op::HAPPENED, 0, 0);
     }
-    Outcome::Done
 }
 
 #[cfg(test)]
@@ -608,49 +676,53 @@ mod tests {
             self.yes.contains(&code) as i32
         }
     }
-    fn go(tile: (i32, i32, i32), facts: [i32; 4], yes: &[i32]) -> (Outcome, Vec<(i32, i32, i32)>) {
+    fn go(tile: (i32, i32, i32), facts: [i32; 4], yes: &[i32]) -> Vec<(i32, i32, i32)> {
         let mut f = Fake { tile, facts, yes: yes.to_vec(), log: vec![] };
-        let o = run(&mut f, 100, 50);
-        (o, f.log)
-    }
-
-    #[test]
-    fn a_chest_and_a_door_decline_before_any_effect() {
-        for ty in [21, 10, 11, 55, 88, 314, 104] {
-            assert_eq!(go((ty, 0, 0), [0, 1, 1, 0], &[]), (Outcome::Declined, vec![]), "{ty}");
-        }
+        run(&mut f, 100, 50);
+        f.log
     }
 
     #[test]
     fn nothing_happens_without_a_fresh_click() {
-        assert_eq!(go((136, 0, 0), [0, 0, 1, 0], &[]), (Outcome::Done, vec![]), "held");
-        assert_eq!(go((136, 0, 0), [0, 1, 0, 0], &[]), (Outcome::Done, vec![]), "no attempt");
-        assert_eq!(go((136, 0, 0), [1, 1, 1, 0], &[]), (Outcome::Done, vec![]), "the wire menu is open");
+        assert_eq!(go((136, 0, 0), [0, 0, 1, 0], &[]), vec![], "held");
+        assert_eq!(go((136, 0, 0), [0, 1, 0, 0], &[]), vec![], "no attempt");
+        assert_eq!(go((136, 0, 0), [1, 1, 1, 0], &[]), vec![], "the wire menu is open");
+    }
+
+    #[test]
+    fn a_plain_tile_only_asks_for_a_crafting_station() {
+        assert_eq!(go((1, 0, 0), [0, 1, 1, 0], &[]), vec![(op::CRAFTING_STATION, 100, 50)]);
+        assert_eq!(go((18, 0, 0), [0, 1, 1, 0], &[op::CRAFTING_STATION]).last(), Some(&(op::HAPPENED, 0, 0)));
     }
 
     #[test]
     fn a_switch_is_hit_and_sent() {
-        let (o, log) = go((136, 0, 0), [0, 1, 1, 0], &[]);
-        assert_eq!(o, Outcome::Done);
+        let log = go((136, 0, 0), [0, 1, 1, 0], &[]);
         assert_eq!(log, vec![(op::HIT_SWITCH, 100, 50), (op::SEND, 59, 100), (op::CRAFTING_STATION, 100, 50), (op::HAPPENED, 0, 0)]);
     }
 
     #[test]
     fn a_seat_out_of_reach_is_not_an_interaction() {
-        let (o, log) = go((15, 0, 0), [0, 1, 1, 0], &[]);
-        assert_eq!((o, log.last().unwrap().0), (Outcome::Done, op::CRAFTING_STATION));
+        assert_eq!(go((15, 0, 0), [0, 1, 1, 0], &[]).last().unwrap().0, op::CRAFTING_STATION);
     }
 
     #[test]
     fn the_bed_sides() {
-        assert!(go((79, 0, 0), [0, 1, 1, 0], &[op::CHECK_SPAWN]).1.contains(&(op::CHANGE_SPAWN, 102, 52)));
-        assert!(go((79, 54, 18), [0, 1, 1, 0], &[op::SNAP_RANGE]).1.contains(&(op::SLEEP, 100, 50)));
-        assert!(go((79, 126, 0), [0, 1, 1, 0], &[op::CHECK_SPAWN]).1.contains(&(op::CHANGE_SPAWN, 98, 52)), "the mirrored bed");
+        assert!(go((79, 0, 0), [0, 1, 1, 0], &[op::CHECK_SPAWN]).contains(&(op::CHANGE_SPAWN, 102, 52)));
+        assert!(go((79, 54, 18), [0, 1, 1, 0], &[op::SNAP_RANGE]).contains(&(op::SLEEP, 100, 50)));
+        assert!(go((79, 126, 0), [0, 1, 1, 0], &[op::CHECK_SPAWN]).contains(&(op::CHANGE_SPAWN, 98, 52)), "the mirrored bed");
     }
 
     #[test]
     fn the_launcher_fires_while_held_and_cools_down() {
-        assert!(go((212, 0, 0), [0, 0, 1, 0], &[]).1.iter().any(|l| l.0 == op::NEW_PROJECTILE));
-        assert_eq!(go((212, 0, 0), [0, 0, 1, 3], &[]), (Outcome::Done, vec![]));
+        assert!(go((212, 0, 0), [0, 0, 1, 0], &[]).iter().any(|l| l.0 == op::NEW_PROJECTILE));
+        assert_eq!(go((212, 0, 0), [0, 0, 1, 3], &[]), vec![]);
+    }
+
+    #[test]
+    fn a_door_is_tried_both_ways_and_a_piggy_bank_opens() {
+        assert_eq!(go((10, 0, 0), [0, 1, 1, 0], &[]).iter().filter(|l| l.0 == op::OPEN_DOOR).count(), 2, "still closed after the first");
+        // The fake's open chest is 0, so the bank replaces it.
+        assert!(go((29, 0, 0), [0, 1, 1, 0], &[]).contains(&(op::OPEN_CHEST, 100, 50)));
     }
 }

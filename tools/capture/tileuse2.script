@@ -1,0 +1,70 @@
+# Tile clicks, second half (10b-12a2; as tileuse.script): real right clicks on a sign, a door, a chest, a piggy bank, a minecart track, a clock and both
+# halves of a dresser, then the clothes window's Cancel and a pylon teleport as commands (kinds 18, 19). Compare with NATIVE_SIM=0 (there the sign does
+# not open: vanilla's code asks a server for it on the linked host).
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 give 0 0 0
+100 stats 200 200 20 20
+110 placeobj 2176 194 55 0 1
+110 place 2178 191 38 0
+110 place 2178 194 10 0
+110 place 2184 194 21 0
+110 place 2182 190 19 0
+110 place 2183 190 19 0
+110 placeobj 2182 189 29 0 1
+110 place 2191 194 88 0
+110 placeobj 2194 194 104 0 1
+110 place 2188 194 314 0
+110 pylon 2181 194
+125 tilesum 2172 180 2198 194
+140 aim -64 13
+145 mouse right down
+150 mouse right up
+155 tileuse
+160 aim -32 13
+165 mouse right down
+170 mouse right up
+175 tilesum 2172 180 2198 194
+180 aim 64 13
+185 mouse right down
+190 mouse right up
+195 tileuse
+200 aim 32 -67
+205 mouse right down
+210 mouse right up
+215 tileuse
+220 grab t_bank
+225 key escape down
+226 key escape up
+235 tileuse
+240 tele 35060 3078
+245 aim -6 -3
+250 mouse right down
+255 mouse right up
+260 tileuse
+262 grab t_dresser
+265 key escape down
+266 key escape up
+275 aim -6 13
+280 mouse right down
+285 mouse right up
+290 tileuse
+295 grab t_clothes
+300 cmd 18 2 0 21
+305 tileuse
+310 aim 42 13
+315 mouse right down
+320 mouse right up
+325 aim -54 13
+330 mouse right down
+335 mouse right up
+345 tileuse
+346 cmd 19 0 31 0
+350 tilesum 2172 180 2198 194
+350 randprobe
+352 tileuse
+355 grab t_track
+400 grab t_end
+405 end

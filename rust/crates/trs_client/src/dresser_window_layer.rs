@@ -10,7 +10,7 @@
 use trs_render::ui::UiBatch;
 use trs_ui::draw::Assets;
 use terraria_rs::player::dresser_cmd::DresserWord;
-use trs_ui::dresser_window::{DresserAppearance, DresserGate, DresserIn, DresserOut, DresserState};
+use trs_ui::dresser_window::{open_clothes_window, DresserAppearance, DresserCommit, DresserEvent, DresserGate, DresserIn, DresserOut, DresserState};
 use trs_ui::hair_window::{HairError, HairMouse};
 use trs_ui::npc_chat_layers::draw_dresser_layer;
 use trs_ui::picker_state::PickerState;
@@ -58,6 +58,7 @@ pub fn draw_frame(
         client.was_open = false;
         return Ok(None);
     };
+    let opening = feed.window_open && !client.was_open;
     client.was_open = feed.window_open;
     if !feed.window_open {
         return Ok(None);
@@ -98,6 +99,10 @@ pub fn draw_frame(
         cancel: &labels.cancel,
         block_mouse: false,
     };
+    if opening {
+        // The host opened the window: the client keeps the old values the Change button compares with (the host saved its own).
+        open_clothes_window(&mut client.state, &mut client.picker, false, &input.player, &mut DresserOut::default());
+    }
     // The dummy's body (vanilla `PlayerRenderer.DrawPlayer(dresserInterfaceDummy)` at the box): the player body's quads, replayed here.
     let mut body = |b: &mut UiBatch, _: &Assets, d: &trs_ui::dresser_window::DresserDummy, pos: [f32; 2]| -> Result<(), HairError> {
         let quads = preview(d);
@@ -107,8 +112,14 @@ pub fn draw_frame(
     let mut out = DresserOut::default();
     let voice = trs_ui::creation_voice::voice_color(feed.voice_variant);
     draw_dresser_layer(batch, assets, fonts, &input, &mut client.state, &mut client.picker, voice, &mut body, &mut out)?;
-    let word = DresserWord { window_open: true, gate_clear: true, ..DresserWord::default() };
+    let word = commit_word(&out);
     Ok(trs_client_dresser_record(&out, feed.voice_variant, word))
+}
+
+/// The facts word of this frame's commit: the entry declines a Change or a voice sample without its click bit.
+fn commit_word(out: &DresserOut) -> DresserWord {
+    let did = |c: DresserCommit| out.events.iter().any(|e| matches!(e, DresserEvent::Commit(d) if *d == c));
+    DresserWord { window_open: true, gate_clear: true, click_save: did(DresserCommit::Save), sample_click: did(DresserCommit::Sample), ..DresserWord::default() }
 }
 
 fn trs_client_dresser_record(out: &DresserOut, voice_variant: i32, word: DresserWord) -> Option<PlayerLocalCommand> {
@@ -125,5 +136,22 @@ mod voice_colour_tests {
         assert_eq!(voice_color(1), [100, 149, 237, 255]);
         assert_eq!(voice_color(2), [255, 105, 180, 255]);
         assert_eq!(voice_color(3), [50, 205, 50, 255]);
+    }
+}
+
+#[cfg(test)]
+mod commit_tests {
+    use super::*;
+    use terraria_rs::player::dresser_cmd::{dresser_verdict, DresserFacts, DresserVerdict};
+
+    /// What the client sends is what the entry accepts, for each commit.
+    #[test]
+    fn the_entry_accepts_each_commit() {
+        for (c, want) in [(DresserCommit::Save, DresserVerdict::Save), (DresserCommit::Cancel, DresserVerdict::Cancel), (DresserCommit::Sample, DresserVerdict::Sample)] {
+            let out = DresserOut { events: vec![DresserEvent::Commit(c)], ..Default::default() };
+            let rec = trs_client_dresser_record(&out, 2, commit_word(&out)).unwrap();
+            let f = DresserFacts { selector: rec.ints[0], voice: rec.ints[1], word: DresserWord::decode(rec.ints[2]), net_mode: 0 };
+            assert_eq!(dresser_verdict(&f), want);
+        }
     }
 }

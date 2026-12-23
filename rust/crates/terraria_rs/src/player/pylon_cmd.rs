@@ -142,7 +142,7 @@ pub fn start(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerComm
     let index = a.int()?;
     let word_raw = a.int()?;
     let reserved = a.int()?;
-    let facts = PylonFacts { index, word: PylonWord::decode(word_raw), reserved, net_mode: state.input.net_mode };
+    let facts = PylonFacts { index, word: PylonWord::decode(word_raw), reserved, net_mode: state.input.local_net_mode() };
     match pylon_verdict(&facts) {
         PylonVerdict::Teleport => {
             let c = pylon_call(index)?;

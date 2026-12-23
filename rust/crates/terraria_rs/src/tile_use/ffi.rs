@@ -19,13 +19,12 @@ impl UseEnv for HostEnv {
     }
 }
 
-/// The right click on tile (x, y). 0 done, 1 bad argument, 2 a host operation threw, 3 a panic, 4 declined (nothing done).
+/// The right click on tile (x, y). 0 done, 1 bad argument, 2 a host operation threw, 3 a panic.
 #[no_mangle]
 pub extern "C" fn trs_tile_use(x: i32, y: i32, host: Option<HostOp>) -> i32 {
     let Some(host) = host else { return 1 };
     match std::panic::catch_unwind(|| run(&mut HostEnv(host), x, y)) {
-        Ok(Outcome::Done) => 0,
-        Ok(Outcome::Declined) => 4,
+        Ok(()) => 0,
         Err(p) if p.is::<Stop>() => 2,
         Err(_) => 3,
     }

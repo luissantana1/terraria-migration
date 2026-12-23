@@ -182,7 +182,7 @@ pub fn start(state: &mut PlayerState, _ctx: &PlayerContext) -> Result<PlayerComm
     let selector = a.int()?;
     let voice = a.int()?;
     let word_raw = a.int()?;
-    let facts = DresserFacts { selector, voice, word: DresserWord::decode(word_raw), net_mode: state.input.net_mode };
+    let facts = DresserFacts { selector, voice, word: DresserWord::decode(word_raw), net_mode: state.input.local_net_mode() };
     let quiet = matches!(facts.word, Some(w) if w.quiet);
     match dresser_verdict(&facts) {
         DresserVerdict::Save | DresserVerdict::Cancel | DresserVerdict::Sample => {
