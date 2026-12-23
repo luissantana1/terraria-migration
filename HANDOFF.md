@@ -2,7 +2,7 @@
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
 (`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way: 10b-0, 3, 4, 6, 7, 8 and 9 are
-closed, and so are 10b-10, 10b-11, 10b-12, 10b-13 and 10b-5: **every sub-step of 10b is done. Next is the 10b gate, and it waits for the user's go**
+closed, and so are 10b-10, 10b-11, 10b-12, 10b-13 and 10b-5: **every sub-step of 10b is done. The 10b gate is pending until the user has a quiet machine; step 11 is split below and waits for the user's go**
 (below, "What the 10b gate must cover"; plan 72 "10b-12c, 10b-13, 10b-5 and the drop table status"). Stop after it and report.
 
 
@@ -93,7 +93,23 @@ Details: plan 72 "User answers (2026-12-21)". Architecture decision 7 (heavy-mod
 | 10b-12a2 | DONE | Tile clicks fully native: signs to the minecart track (plan 72 "10b-12a2 status"). |
 | 10b-12b | DONE | Chest writers, merchant arrival, track switches native (plan 72 "10b-12b status"). |
 | 10b-12c, 13, 5, drop table | DONE | Town rooms and banners, chat, smart cursor and interact, extractinator drops (plan 72 "10b-12c, 10b-13, 10b-5 and the drop table status"). |
-| 10b gate | NEXT (waits for the user) | The list below. |
+| 10b gate | PENDING (user, 2026-12-23: no quiet machine now) | The list below. State to test: commit 0c22f2e5. |
+
+### Step 11, proposed split (2026-12-23; not started, waits for the user)
+
+The sim already runs outside the client (the C# host process), but in lock-step: `SimLink::tick_with` (`trs_client/src/frame.rs`) blocks the draw
+loop for the host's whole tick. Step 11 moves the link to its own thread. Estimates, hand-written lines:
+
+| Part | What | Lines |
+|---|---|---|
+| 11-0 | The slow native tick: mean 34 ms against 3.1-3.5 ms with `NATIVE_SIM=0` (clothes, town, chests scenes, `[HOST] timing`); cause unknown; the preview has the same switches | 200-800 |
+| 11a | The link on a sim thread; `TripleBuffer` (`sim/snapshot.rs`) made atomic; one-time data (effects, sounds, chat, tile changes) in ordered queues | 500-700 |
+| 11b | The 60 Hz tick clock on that thread, at most 8 catch-up ticks, dropped ticks counted; clicks kept until a tick takes them | 300-500 |
+| 11c | The draw loop reads the newest tick and handles every tick's events once | 500-900 |
+| 11d | Stall tests (100 ms frames keep ~60 ticks/s; 41 ms ticks keep 60 FPS), scenes, close-out | 200-300 |
+| 11e, optional | Smooth drawing between ticks on displays above 60 Hz; not vanilla's look, needs the user's decision | 200-400 |
+
+Not planned: a separate render thread (plan 65 lists it under step 11, `PLATFORM_ARCHITECTURE.md` §4.1 keeps drawing on the main thread).
 
 ### The world-phase framework (built in 10b-4, reused by later phases)
 
