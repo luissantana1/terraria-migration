@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using Microsoft.Xna.Framework;
@@ -18,7 +19,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "spawndiff" || kind == "itemdiff" || kind == "tileuse" || kind == "cmd" || kind == "pylon" || kind == "craft" || kind == "reforge" || kind == "itemfx" || kind == "npc" || kind == "projkill" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
+		|| kind == "spawndiff" || kind == "itemdiff" || kind == "tileuse" || kind == "chestput" || kind == "chests" || kind == "travel" || kind == "cmd" || kind == "pylon" || kind == "craft" || kind == "reforge" || kind == "itemfx" || kind == "npc" || kind == "projkill" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -122,6 +123,21 @@ internal static class CensusEvents
 				Main.reforgeItem = new Item(); Main.InReforgeMenu = false; break; }
 			case "itemfx": Console.WriteLine("[CAP] itemfx " + ItemFxBridge.Counters()); break; // capture-only (10b-11): runs of the native item services
 			case "tileuse": Console.WriteLine("[CAP] tileuse native calls " + TileUseBridge.Calls + " did " + TileUseBridge.Used + " spawn " + p.SpawnX + "," + p.SpawnY + " sleeping " + p.sleeping.isSleeping + " chest " + p.chest + " sign " + p.sign + " inventory " + Main.playerInventory + " clothes " + Main.clothesWindow + " cart " + p.mount.Cart + " at " + (int)p.position.X + "," + (int)p.position.Y + " item1 " + p.inventory[1].type + "x" + p.inventory[1].stack); break; // capture-only (10b-12a): the native tile clicks
+			case "chestput": { int c = Chest.FindChest(int.Parse(a[1]), int.Parse(a[2])), k = int.Parse(a[3]); if (c < 0) { Console.WriteLine("[CAP] chestput: no chest at " + a[1] + "," + a[2]); break; } Main.chest[c].item[k].SetDefaults(int.Parse(a[4])); Main.chest[c].item[k].stack = int.Parse(a[5]); break; } // capture-only (10b-12b): `chestput X Y SLOT TYPE N`
+			case "chests": { // capture-only (10b-12b): `chests X0 X1`, the chests of these columns above row 300 with their items, and the native counters
+				var sb5 = new System.Text.StringBuilder("[CAP] chests");
+				for (int i = 0; i < Main.chest.Length; i++)
+				{
+					Chest c = Main.chest[i]; if (c == null || c.x < int.Parse(a[1]) || c.x > int.Parse(a[2]) || c.y > 300) continue;
+					sb5.Append(" | " + i + "@" + c.x + "," + c.y + " frame " + Main.tile[c.x, c.y].frameX);
+					for (int k = 0; k < c.maxItems; k++) if (c.item[k].type != 0) sb5.Append(" " + k + ":" + c.item[k].type + "x" + c.item[k].stack);
+				}
+				Console.WriteLine(sb5); Console.WriteLine(ChestUseBridge.Report()); break; }
+			case "travel": { // capture-only (10b-12b): `travel X Y`, a merchant (17) housed at (X, Y), then WorldGen.SpawnTravelNPC
+				int n = NPC.NewNPC(new EntitySource_DebugCommand(), int.Parse(a[1]) * 16, int.Parse(a[2]) * 16, 17); Main.npc[n].homeless = false; Main.npc[n].homeTileX = int.Parse(a[1]); Main.npc[n].homeTileY = int.Parse(a[2]);
+				WorldGen.SpawnTravelNPC();
+				foreach (NPC q in Main.npc) if (q.active && q.type == 368) Console.WriteLine("[CAP] travel " + q.position + " home " + q.homeTileX + "," + q.homeTileY + " dir " + q.direction + " shop " + string.Join(",", Main.travelShop.Where(v => v != 0)));
+				Main.npc[n].active = false; break; }
 			case "cmd": LinkedLocal.SlotCommand(p, int.Parse(a[1]), int.Parse(a[2]), int.Parse(a[3]), int.Parse(a[4])); break; // capture-only (10b-12a): `cmd KIND I0 I1 I2`, one command record
 			case "pylon": { // capture-only (10b-12a): `pylon X Y`, a universal pylon with its foot at (X, Y) in the system's list
 				int x = int.Parse(a[1]), y = int.Parse(a[2]); bool ok = WorldGen.PlaceObject(x, y, 597, false, 8);

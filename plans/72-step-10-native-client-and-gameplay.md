@@ -6759,9 +6759,30 @@ client. Harness only, not clicked live: altar, cannons, bubble machines, locked 
 swatches have no effect and Change saves the old look. It needs a new record or link message: the user's OK. (2) Its preview box is empty (visual).
 (3) A right click on a pylon opens the full map only on the host (10b-12a1 status): needs a host-to-client signal, the user's OK.
 
+## 10b-12b status (2026-12-23, main session): DONE
+
+**Native now** (`terraria_rs/src/chest_use/{mod,wiring,travel,ffi}.rs`, `ChestUseBridge.cs`, rewriter mode `chest-use-native`, 19 hooks on both trees,
+log line `[CHEST-USE]`): `Chest.Unlock`, `Lock`, `FindEmptyChest`, `NearOtherChests`, `AfterPlacement_Hook`, `CreateChest`, `CanDestroyChest`,
+`DestroyChest`, `DestroyChestDirect`; `WorldGen.PlaceChest`, `PlaceChestDirect`, `Place3x2`, `SpawnTravelNPC`; `Wiring.Hopper` and `Extractinator` with
+their helpers; `Projectile.UseGasTrapInChest`; `DD2Event.ClearAllDD2EnergyCrystalsInChests`; `Minecart.HitTrackSwitch` (service 205105) and
+`FlipSwitchTrack`. Already native before: `Minecart.FrameTrack` (220012), `Wiring.IsHopperInRangeOf`, `Chest.FindChest`, the shops.
+
+**Still managed, on purpose:** `Chest.Initialize` (a start-up table) and the wire dispatcher around the hopper (`Wiring.HitWireSingle`, step 15).
+`ExtractinatorHelper.RollExtractinatorDrop` (525 lines, the drop table, also used by the player's extractinator) was in no row of the plan: a host
+operation for now, to be given a row (10b-13 or step 15).
+
+**Fixed for the native client (older fault):** a hopper took nothing from the ground: the linked host (netMode 2) leaves items out of the player's reach
+reserved for 255, single player reserves all for the player. The native hopper takes both inside the local scope, so `NATIVE_SIM=0` differs there.
+
+**Checks:** `tools/chest-use-diff.sh [cases] [seed]` (Mono, real FNA, pristine methods, the hook statements read from `Rewriter.cs`): over 400k cases
+equal. 78 deliberate errors: 77 noticed, one changes nothing. Smoke `tools/capture/chests.script` (real clicks on a lever wired to a hopper and an
+extractinator, and on a locked chest; chests and a dresser placed and broken; the merchant's arrival; new events `chestput`, `chests`, `travel`): same
+chests, tiles, merchant, shop and `randprobe` as `NATIVE_SIM=0` before the hopper fix; after it only the hopper differs. Harness only: gas traps,
+Old One's Army crystals, track switches, `Lock`. Tests: 2,208 sim, 596 client.
+
 ## Where 10b stands (2026-12-23)
 
-Left: 10b-12 b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 4 stops and the gate, if none of the
+Left: 10b-12 c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 3 stops and the gate, if none of the
 later rows splits further. How a `HitEffect` part was done (history; the harness and translator ideas carry over):
 
 1. List its branches: `tools/gen-npc-hit.py --list | grep "^a3"`; read them in pristine NPC.cs.

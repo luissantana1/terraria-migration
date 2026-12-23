@@ -1,0 +1,48 @@
+# Chest writers (10b-12b): a real click on a lever wired to a chest (hopper) and to an extractinator beside a chest of silt, a real click on a locked
+# chest with its key, chests and a dresser placed and broken, the Travelling Merchant's arrival. Compare with NATIVE_SIM=0.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 give 0 0 0
+100 give 5 327 2
+100 stats 200 200 20 20
+110 placeobj 2174 194 132 0 1
+110 place 2177 194 21 0
+110 placeobj 2181 194 219 0 1
+110 place 2184 194 21 0
+110 place 2190 194 21 2
+110 place 2194 194 88 0
+110 wire 2174 2181 194 1
+112 chestput 2177 193 3 9 5
+112 chestput 2184 193 7 424 6
+113 chests 2170 2200
+120 drop -120 0 9 20
+120 drop -124 0 73 3
+120 drop -116 0 72 150
+120 drop -112 0 2 40
+150 aim -88 5
+155 mouse right down
+160 mouse right up
+165 witems
+165 chests 2170 2200
+200 grab c_hopper
+235 aim -88 5
+240 mouse right down
+245 mouse right up
+250 chests 2170 2200
+255 tele 35100 3078
+260 aim -62 5
+265 mouse right down
+270 mouse right up
+275 chests 2170 2200
+280 killtile 2190 194
+280 killtile 2184 194
+280 killtile 2194 194
+285 chests 2170 2200
+290 travel 2176 195
+300 tilesum 2172 180 2198 194
+300 randprobe
+310 grab c_locked
+350 grab c_end
+355 end
