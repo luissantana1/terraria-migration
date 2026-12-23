@@ -278,7 +278,7 @@ pub fn draw_npc_chat(batch: &mut UiBatch, assets: &Assets, fonts: &TextFonts, st
         text: f.text,
         talk_npc: f.talk_npc,
         sign_open: f.sign_index != -1,
-        button_count: 0,
+        button_count: f.choices.len(),
         mouse_text_color: f.mouse_text_color,
         mouse: f.mouse,
         ignore_mouse_interface: false,

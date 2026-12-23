@@ -2426,6 +2426,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 disco: visual_host.disco.map(i32::from),
                                 choices: &choices,
                             };
+                            let opened = ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).is_ok();
                             match trs_client::chat_frame::draw_npc_chat(&mut ui_batch, ui_bridge.assets(), &fonts, &mut chat.npc, &facts) {
                                 // Plan 72 10a.7 item 4: a clicked choice queues kind 27 with its registry index.
                                 Ok(out) => {
@@ -2436,6 +2437,9 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     }
                                 }
                                 Err(e) => trs_client::debug_eprintln!("[client] NPC chat: {e:?}"),
+                            }
+                            if opened {
+                                let _ = ui_batch.end();
                             }
                         }
                     }

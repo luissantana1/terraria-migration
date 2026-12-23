@@ -1,0 +1,33 @@
+# The NPC dialog (step 11c found it never drew): right clicks along the floor until one meets the Merchant, who walks about.
+# Run through tools/capture-port.sh arena.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 stats 200 200 20 20
+112 townnpc 17 3
+116 aim 48 5
+119 mouse right down
+122 mouse right up
+126 grab talk_48
+130 aim 60 5
+133 mouse right down
+136 mouse right up
+140 grab talk_60
+144 aim 72 5
+147 mouse right down
+150 mouse right up
+154 grab talk_72
+158 aim 84 5
+161 mouse right down
+164 mouse right up
+168 grab talk_84
+172 aim 96 5
+175 mouse right down
+178 mouse right up
+182 grab talk_96
+186 aim 108 5
+189 mouse right down
+192 mouse right up
+196 grab talk_108
+215 end
