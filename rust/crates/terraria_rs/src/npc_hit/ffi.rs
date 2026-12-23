@@ -1,6 +1,6 @@
 //! The C ABI of the native `NPC.HitEffect` (plan 72 10b-10a). The host (C# `NpcHitBridge`) packs [`HitNpc`] and passes one operation
 //! callback `op(code, a, b, args)`: `args` is a block of 16 `i32` slots (floats as their bits) for the calls with many arguments, and the
-//! snapshot itself for [`op::REFRESH`]. When a host operation throws the host answers [`THREW`]; the native body stops at once and the bridge
+//! snapshot itself for [`op::REFRESH`]. An operation's value comes back in `args[RESULT]`; when a host operation throws the host answers [`THREW`]; the native body stops at once and the bridge
 //! rethrows the managed exception.
 use super::*;
 
@@ -40,10 +40,14 @@ pub mod op {
     pub const ADD_BUFF: i32 = 33;
     /// The rare call `a` (`call`) with argument `b`.
     pub const CALL: i32 = 40;
+    /// The call `a` (`call`) with its arguments in `args` (its outputs come back there).
+    pub const CALL_WITH: i32 = 41;
 }
 
-/// A host operation threw.
+/// A host operation threw. Every other answer is 0, with the operation's value in `args[RESULT]` (a value can have any bits).
 pub const THREW: i32 = i32::MIN;
+/// The `args` slot of an operation's value.
+pub const RESULT: usize = 14;
 
 /// The host's operation, as the C ABI passes it.
 pub type HostOp = extern "C" fn(op: i32, a: i32, b: i32, args: *mut i32) -> i32;
@@ -60,14 +64,14 @@ impl HostEnv {
     fn call_op(&mut self, code: i32, a: i32, b: i32) -> i32 {
         let r = (self.op)(code, a, b, self.args.as_mut_ptr());
         if r == THREW {
-            std::panic::panic_any(Stop);
+            std::panic::resume_unwind(Box::new(Stop));
         }
-        r
+        self.args[RESULT]
     }
     fn refresh(&mut self) {
         let r = (self.op)(op::REFRESH, 0, 0, &mut self.npc as *mut HitNpc as *mut i32);
         if r == THREW {
-            std::panic::panic_any(Stop);
+            std::panic::resume_unwind(Box::new(Stop));
         }
     }
 }
@@ -135,6 +139,13 @@ impl HitEnv for HostEnv {
     }
     fn call(&mut self, code: i32, a: i32) -> i32 {
         let r = self.call_op(op::CALL, code, a);
+        self.refresh();
+        r
+    }
+    fn call_with(&mut self, code: i32, io: &mut [i32]) -> i32 {
+        self.args[..io.len()].copy_from_slice(io);
+        let r = self.call_op(op::CALL_WITH, code, 0);
+        io.copy_from_slice(&self.args[..io.len()]);
         self.refresh();
         r
     }

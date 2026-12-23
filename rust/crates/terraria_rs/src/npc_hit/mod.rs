@@ -14,9 +14,10 @@ pub mod coverage;
 pub mod ffi;
 
 mod a1;
+mod a2;
 
 /// The parts of the 10b-10a split that are ported (a1 = 1, ...).
-pub const PARTS_DONE: u8 = 1;
+pub const PARTS_DONE: u8 = 2;
 
 /// True when every branch `HitEffect` can reach for `ty` is ported.
 pub fn covered(ty: i32) -> bool {
@@ -93,6 +94,13 @@ pub struct HitNpc {
     pub local_ai: [f32; 4],
     /// `Main.netMode`.
     pub net_mode: i32,
+    /// The NPC's `color` (packed).
+    pub color: u32,
+    pub target: i32,
+    /// `oldPos.Length`.
+    pub old_pos_len: i32,
+    /// `Main.myPlayer`.
+    pub my_player: i32,
 }
 
 /// Bits of [`HitNpc::flags`].
@@ -157,6 +165,54 @@ pub fn rotated_by(v: V2, radians: f64) -> V2 {
     let s = radians.sin() as f32;
     (0.0f32 + (v.0 * c - v.1 * s), 0.0f32 + (v.0 * s + v.1 * c))
 }
+/// `Vector2 / float` as the game's FNA.dll on its Mono computes it: a division per component (the differential harness, 10b-10a2: a
+/// reciprocal multiply is one ulp off for `/ 10f`).
+pub fn vdiv(a: V2, d: f32) -> V2 {
+    (a.0 / d, a.1 / d)
+}
+/// FNA `Vector2.Length()`.
+pub fn length(a: V2) -> f32 {
+    ((a.0 * a.0 + a.1 * a.1) as f64).sqrt() as f32
+}
+/// FNA `Vector2.Normalize(v)`.
+pub fn normalize(a: V2) -> V2 {
+    let f = 1.0f32 / ((a.0 * a.0 + a.1 * a.1) as f64).sqrt() as f32;
+    (a.0 * f, a.1 * f)
+}
+/// `Utils.ToRotationVector2(f)`.
+pub fn rotation_vector(f: f32) -> V2 {
+    ((f as f64).cos() as f32, (f as f64).sin() as f32)
+}
+/// `Utils.ToTileCoordinates(v)`.
+pub fn tile_coords(v: V2) -> (i32, i32) {
+    (cs_int(v.0) >> 4, cs_int(v.1) >> 4)
+}
+/// FNA named colors.
+pub mod named {
+    use super::{rgb, Color};
+    pub fn hot_pink() -> Color {
+        rgb(255, 105, 180)
+    }
+    pub fn light_pink() -> Color {
+        rgb(255, 182, 193)
+    }
+    pub fn lime_green() -> Color {
+        rgb(50, 205, 50)
+    }
+    pub fn light_sea_green() -> Color {
+        rgb(32, 178, 170)
+    }
+    pub fn royal_blue() -> Color {
+        rgb(65, 105, 225)
+    }
+    pub fn light_blue() -> Color {
+        rgb(173, 216, 230)
+    }
+    pub fn sky_blue() -> Color {
+        rgb(135, 206, 235)
+    }
+}
+
 /// FNA `Vector2.Distance`.
 pub fn distance(a: V2, b: V2) -> f32 {
     let (x, y) = (a.0 - b.0, a.1 - b.1);
@@ -216,6 +272,11 @@ pub mod npcf {
     pub const LOCAL_AI: i32 = 16;
     /// The whole `position` (set only: x and y), as the server tree's property needs.
     pub const POSITION: i32 = 17;
+    /// The whole `velocity` (set only: x and y).
+    pub const VELOCITY: i32 = 18;
+    /// `oldPos[k].X` / `.Y` (get only).
+    pub const OLD_POS_X: i32 = 19;
+    pub const OLD_POS_Y: i32 = 20;
 }
 
 /// The rare managed calls ([`HitEnv::call`]); the host refills the snapshot after each.
@@ -236,6 +297,23 @@ pub mod call {
     pub const DD2_CHECK_PROGRESS: i32 = 7;
     /// `SoundEngine.GetActiveSound(SlotId.FromFloat(bits a))?.Stop()`.
     pub const STOP_SOUND: i32 = 8;
+    // The calls with several arguments ([`HitEnv::call_with`]: inputs in `args`, outputs back in `args`).
+    /// `MoonlordDeathDrama.ThrowPieces(new Vector2(f0, f1), i2)`.
+    pub const THROW_PIECES: i32 = 10;
+    /// `NPC.CountNPCS(i0)`.
+    pub const COUNT_NPCS: i32 = 11;
+    /// `NPC.NewNPC(GetSpawnSource_NPCHurt(), i0, i1, i2, i3)`: the index.
+    pub const NEW_NPC: i32 = 12;
+    /// `Main.player[i0].Center`: out f0, f1.
+    pub const PLAYER_CENTER: i32 = 13;
+    /// `Main.tile[i0, i1]`: bit 0 `nactive()`, bit 1 `lava()`.
+    pub const TILE_FLAGS: i32 = 14;
+    /// `Collision.SolidTiles(i0, i1, i2, i3)`.
+    pub const SOLID_TILES: i32 = 15;
+    /// `Collision.CanHitLine(new Vector2(f0, f1), i2, i3, new Vector2(f4, f5), i6, i7)`.
+    pub const CAN_HIT_LINE: i32 = 16;
+    /// `Projectile.NewProjectile(GetSpawnSource_ForProjectile(), f0, f1, f2, f3, i4, i5, f6, i7)`: the index.
+    pub const NEW_PROJECTILE: i32 = 17;
 }
 
 /// The host side. The NPC's snapshot is [`HitEnv::npc`]; every other read and write is an operation.
@@ -264,12 +342,14 @@ pub trait HitEnv {
     fn add_buff(&mut self, j: i32, ty: i32, time: i32);
     /// One of the [`call`] operations.
     fn call(&mut self, code: i32, a: i32) -> i32;
+    /// One of the [`call`] operations with several arguments (`io`: the inputs, overwritten by the outputs).
+    fn call_with(&mut self, code: i32, io: &mut [i32]) -> i32;
 }
 
-pub(crate) fn bits(f: f32) -> i32 {
+pub fn bits(f: f32) -> i32 {
     f.to_bits() as i32
 }
-pub(crate) fn float(i: i32) -> f32 {
+pub fn float(i: i32) -> f32 {
     f32::from_bits(i as u32)
 }
 
@@ -401,6 +481,23 @@ pub trait HitExt: HitEnv {
     fn set_npc_pos(&mut self, j: i32, v: V2) {
         self.npc_set(j, npcf::POSITION, 0, bits(v.0), bits(v.1))
     }
+    fn set_npc_vel(&mut self, j: i32, v: V2) {
+        self.npc_set(j, npcf::VELOCITY, 0, bits(v.0), bits(v.1))
+    }
+    /// `Utils.RotatedByRandom(v, max)`: `v.RotatedBy(NextDouble() * max - NextDouble() * max)`.
+    fn rotated_by_random(&mut self, v: V2, max: f64) -> V2 {
+        let a = self.rand_double() * max;
+        let b = self.rand_double() * max;
+        rotated_by(v, a - b)
+    }
+    /// `Main.dust[Dust.NewDust(position, width, height, ty)]` then `noGravity = true; scale = 1.5f; fadeIn = 1f; velocity *= 3f;`.
+    fn spark(&mut self, ty: i32) {
+        let d = self.dust(ty, 0.0, 0.0);
+        self.set_no_gravity(d, true);
+        self.set_dust_scale(d, 1.5);
+        self.set_dust_fade_in(d, 1.0);
+        self.dust_vel_mul(d, 3.0);
+    }
 }
 impl<T: HitEnv + ?Sized> HitExt for T {}
 
@@ -420,6 +517,7 @@ pub fn hit_effect(e: &mut impl HitEnv, hit_direction: i32, dmg: f64, upto: bool)
         return true;
     }
     a1::run(e, hit_direction, dmg);
+    a2::run(e, hit_direction, dmg);
     true
 }
 

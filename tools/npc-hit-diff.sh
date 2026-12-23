@@ -56,7 +56,8 @@ for hd in ('public static Vector2 RotatedBy(this Vector2 spinningpoint, double r
            'public static Vector2 NextVector2Unit(this UnifiedRandom r, float startRotation = 0f, float rotationRange = MathF.PI * 2f)',
            'public static Vector2 NextVector2Circular(this UnifiedRandom r, float circleHalfWidth, float circleHalfHeight)',
            'public static Vector2 ToRotationVector2(this float f)', 'public static Vector2 TopLeft(this Rectangle r)',
-           'public static bool HasNaNs(this Vector2 vec)', 'public static T SelectRandom<T>(UnifiedRandom random, params T[] choices)'):
+           'public static bool HasNaNs(this Vector2 vec)', 'public static T SelectRandom<T>(UnifiedRandom random, params T[] choices)',
+           'public static Vector2 RotatedByRandom(this Vector2 spinninpoint, double maxRadians)', 'public static Point ToTileCoordinates(this Vector2 vec)'):
     us += method(U, hd)
 hs = method(M, 'public static Microsoft.Xna.Framework.Color hslToRgb(float Hue, float Saturation, float Luminosity, byte a = byte.MaxValue)') + method(M, 'public static double hue2rgb(double c, double t1, double t2)')
 ds = method(D, 'public static Dust NewDustPerfect(Vector2 Position, int Type, Vector2? Velocity = null, int Alpha = 0, Color newColor = default(Color), float Scale = 1f)')

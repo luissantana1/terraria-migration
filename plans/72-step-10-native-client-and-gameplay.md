@@ -6545,3 +6545,27 @@ Part a1 of `NPC.HitEffect` (pristine NPC.cs 82662-83705) is native, with the fra
 - **Not yet checked:** that types the table calls covered really reach nothing after a1 in the full method (the harness compiles the method only
   up to the ported part; the generator's walk is the claim, the smoke the check). The harness grows with each part, and with a8 it runs the whole
   method.
+
+## 10b-10a2 status (main session, 2026-12-23)
+
+Part a2 of `NPC.HitEffect` (pristine NPC.cs 83706-84733) is native: `npc_hit/a2.rs` (378, 437, 398, 488, the chain 583-585 ... 418, 516, 519,
+and `chain_522`, the first part of the chain 522 ... 402, which returns whether a branch matched so a3 can go on with 411); `PARTS_DONE = 2`,
+120 NPC types native.
+
+- **Frame additions:** snapshot fields `color`, `target`, `old_pos_len`, `my_player`; NPC fields `VELOCITY` (set), `OLD_POS_X/Y`; op 41
+  `CALL_WITH` (several arguments in and out) for `ThrowPieces`, `CountNPCS`, `NewNPC` (with `GetSpawnSource_NPCHurt`), the player's `Center`,
+  the tile's `nactive`/`lava`, `Collision.SolidTiles`, `CanHitLine`, `NewProjectile` (with `GetSpawnSource_ForProjectile`); helpers
+  `rotated_by_random`, `normalize`, `length`, `vdiv`, `tile_coords`, the FNA named colors, `spark`.
+- **Frame fix (affects a1 too):** an op's value now comes back in `args[14]` and the return code only says whether a managed call threw. Before,
+  a float read of `-0f` (bits `int.MinValue`) looked like the THROW answer and stopped the native body. The stop unwinds with `resume_unwind`
+  (no panic message).
+- **Measured:** `Vector2 / float` on the game's FNA.dll and Mono divides per component; a reciprocal multiply is one ulp off for `/ 10f`
+  (405/406's dust). `vdiv` divides. (Other modules' notes say reciprocal; worth a look when they are next touched.)
+- **Harness:** 40,000 cases, 0 mismatches; the stubs gained tiles (built only for 429, sometimes too small so the search throws as vanilla
+  does), players, `Collision`, `Projectile.NewProjectile`, `NewNPC`/`CountNPCS`, `ThrowPieces`, `oldPos`, the NPC color; gore alpha and
+  timeLeft are compared; dmg is biased for 437/398 (9999, 1337) and 488, the neighbours for 405's count. Sensitivity: 24 breaks, all caught
+  (the first run missed gore alpha, 429's 2000-pixel cut and 405's count; the harness was widened and those rerun; one first-run break was a
+  no-op, replaced). Source restored (cmp).
+- **Smoke:** `scratch-repro/visual/n10b10a2-hit.script` (`npchit` over 34 a2 types), native against `NATIVE_SIM=0`: every `npchit` line,
+  `pstate`, `ticks.csv` and the tilesum hash equal; the hit feed equal (2,309 dust, 162 gore, 122 texts); the grabs differ only in the top pixel
+  row. 126 native calls.

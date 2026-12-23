@@ -23,6 +23,8 @@ internal struct NpcHitCtx
 	public int SpriteDirection, Direction, Alpha, Flags;
 	public float Ai0, Ai1, Ai2, Ai3, LocalAi0, LocalAi1, LocalAi2, LocalAi3;
 	public int NetMode;
+	public uint Color;
+	public int Target, OldPosLen, MyPlayer;
 }
 
 internal static unsafe class NpcHitBridge
@@ -82,6 +84,7 @@ internal static unsafe class NpcHitBridge
 		c->Ai0 = n.ai[0]; c->Ai1 = n.ai[1]; c->Ai2 = n.ai[2]; c->Ai3 = n.ai[3];
 		c->LocalAi0 = n.localAI[0]; c->LocalAi1 = n.localAI[1]; c->LocalAi2 = n.localAI[2]; c->LocalAi3 = n.localAI[3];
 		c->NetMode = Main.netMode;
+		c->Color = n.color.PackedValue; c->Target = n.target; c->OldPosLen = n.oldPos.Length; c->MyPlayer = Main.myPlayer;
 	}
 
 	private static int GetDust(Dust d, int f)
@@ -177,6 +180,8 @@ internal static unsafe class NpcHitBridge
 		case 14: return n.townNPC ? 1 : 0;
 		case 15: return n.buffImmune[k] ? 1 : 0;
 		case 16: return B(n.localAI[k]);
+		case 19: return B(n.oldPos[k].X);
+		case 20: return B(n.oldPos[k].Y);
 		default: throw new InvalidOperationException("npc hit: unknown npc field " + f);
 		}
 	}
@@ -189,6 +194,7 @@ internal static unsafe class NpcHitBridge
 		case 11: n.netUpdate = v != 0; break;
 		case 16: n.localAI[k] = F(v); break;
 		case 17: n.position = new Vector2(F(v), F(v2)); break;
+		case 18: n.velocity = new Vector2(F(v), F(v2)); break;
 		default: throw new InvalidOperationException("npc hit: npc field " + f + " is not written");
 		}
 	}
@@ -210,9 +216,41 @@ internal static unsafe class NpcHitBridge
 		}
 	}
 
+	private static int CallWith(int code, int* x)
+	{
+		NPC n = _npc;
+		switch (code)
+		{
+		case 10: Terraria.GameContent.Events.MoonlordDeathDrama.ThrowPieces(new Vector2(F(x[0]), F(x[1])), x[2]); return 0;
+		case 11: return NPC.CountNPCS(x[0]);
+		case 12: return NPC.NewNPC(n.GetSpawnSource_NPCHurt(), x[0], x[1], x[2], x[3]);
+		case 13: { Vector2 c = Main.player[x[0]].Center; x[0] = B(c.X); x[1] = B(c.Y); return 0; }
+		case 14: { Tile t = Main.tile[x[0], x[1]]; return (t.nactive() ? 1 : 0) | (t.lava() ? 2 : 0); }
+		case 15: return Collision.SolidTiles(x[0], x[1], x[2], x[3]) ? 1 : 0;
+		case 16: return Collision.CanHitLine(new Vector2(F(x[0]), F(x[1])), x[2], x[3], new Vector2(F(x[4]), F(x[5])), x[6], x[7]) ? 1 : 0;
+		case 17: return Projectile.NewProjectile(n.GetSpawnSource_ForProjectile(), F(x[0]), F(x[1]), F(x[2]), F(x[3]), x[4], x[5], F(x[6]), x[7]);
+		default: throw new InvalidOperationException("npc hit: unknown call " + code);
+		}
+	}
+
+	// Every op answers 0 with its value in args[14], or THREW when a managed call threw (a value can have any bits: -0f is int.MinValue).
 	private static int Op(int op, int a, int b, int* args)
 	{
 		try
+		{
+			int v = Op2(op, a, b, args);
+			if (op != 30) args[14] = v;
+			return 0;
+		}
+		catch (Exception e)
+		{
+			_pending = e;
+			return THREW;
+		}
+	}
+
+	private static int Op2(int op, int a, int b, int* args)
+	{
 		{
 			switch (op)
 			{
@@ -253,13 +291,9 @@ internal static unsafe class NpcHitBridge
 			case 32: SetNpc(Main.npc[a], b, args[0], args[1], args[2]); return 0;
 			case 33: Main.npc[a].AddBuff(b, args[0]); return 0;
 			case 40: return Call(a, b);
+			case 41: return CallWith(a, args);
 			default: throw new InvalidOperationException("npc hit: unknown op " + op);
 			}
-		}
-		catch (Exception e)
-		{
-			_pending = e;
-			return THREW;
 		}
 	}
 

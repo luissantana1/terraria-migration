@@ -12,6 +12,7 @@ using ReLogic.Utilities;
 using Terraria;
 using Terraria.Audio;
 using Terraria.GameContent.Events;
+using Terraria.DataStructures;
 
 namespace Terraria.PortDiag
 {
@@ -51,6 +52,17 @@ namespace Terraria.GameContent.Events
 	{
 		public static void CheckProgress(int slainMonsterID) { Terraria.H.T("dd2progress " + slainMonsterID); }
 	}
+
+	public class MoonlordDeathDrama
+	{
+		public static void ThrowPieces(Vector2 MoonlordCoreCenter, int DramaSeed) { Terraria.H.T("throwpieces " + Terraria.H.F(MoonlordCoreCenter.X) + "," + Terraria.H.F(MoonlordCoreCenter.Y) + " " + DramaSeed); }
+	}
+}
+
+namespace Terraria.DataStructures
+{
+	public interface IEntitySource { }
+	public class EntitySource_Stub : IEntitySource { public string Name; }
 }
 
 namespace Terraria
@@ -80,6 +92,38 @@ namespace Terraria
 	public static class Utils
 	{
 #include_utils
+	}
+
+	public class Tile
+	{
+		public bool act, lav;
+		public bool nactive() { return act; }
+		public bool lava() { return lav; }
+	}
+
+	public class Player
+	{
+		public Vector2 position; public int width = 20, height = 42;
+		public Vector2 Center { get { return new Vector2(position.X + (float)width / 2f, position.Y + (float)height / 2f); } }
+	}
+
+	public static class Collision
+	{
+		public static bool SolidTiles(int startX, int endX, int startY, int endY) { H.T("solidtiles " + startX + "," + endX + "," + startY + "," + endY); return ((startX * 7 + startY * 13) & 3) == 0; }
+		public static bool CanHitLine(Vector2 Position1, int Width1, int Height1, Vector2 Position2, int Width2, int Height2)
+		{
+			H.T("canhitline " + H.F(Position1.X) + "," + H.F(Position1.Y) + " " + Width1 + "x" + Height1 + " " + H.F(Position2.X) + "," + H.F(Position2.Y) + " " + Width2 + "x" + Height2);
+			return ((int)Position2.X & 1) == 0;
+		}
+	}
+
+	public class Projectile
+	{
+		public static int NewProjectile(IEntitySource spawnSource, float X, float Y, float SpeedX, float SpeedY, int Type, int Damage, float KnockBack, int Owner = -1, float ai0 = 0f, float ai1 = 0f, float ai2 = 0f)
+		{
+			H.T("newproj " + ((EntitySource_Stub)spawnSource).Name + " " + H.F(X) + "," + H.F(Y) + " " + H.F(SpeedX) + "," + H.F(SpeedY) + " t" + Type + " d" + Damage + " kb" + H.F(KnockBack) + " o" + Owner);
+			return 7;
+		}
 	}
 
 	public static class NetMessage
@@ -137,14 +181,28 @@ namespace Terraria
 		public static Dust[] dust = new Dust[6001];
 		public static Gore[] gore = new Gore[601];
 		public static NPC[] npc = new NPC[201];
-		public static int maxDustToDraw = 5999, maxNPCs = 200, netMode;
+		public static int maxDustToDraw = 5999, maxNPCs = 200, netMode, myPlayer;
+		public static Player[] player = new Player[256];
+		public static Tile[,] tile;
 #include_hsl
 	}
 
 	public class NPC
 	{
 		public Vector2 position, velocity;
-		public int width, height, type, life, lifeMax, whoAmI, spriteDirection, direction, alpha;
+		public int width, height, type, life, lifeMax, whoAmI, spriteDirection, direction, alpha, target;
+		public Color color;
+		public Vector2[] oldPos = new Vector2[0];
+		public IEntitySource GetSpawnSource_NPCHurt() { return new EntitySource_Stub { Name = "hurt" + whoAmI }; }
+		public IEntitySource GetSpawnSource_ForProjectile() { return new EntitySource_Stub { Name = "proj" + whoAmI }; }
+		public static int CountNPCS(int Type) { int c = 0; for (int i = 0; i < 200; i++) if (Main.npc[i].active && Main.npc[i].type == Type) c++; H.T("count " + Type + "=" + c); return c; }
+		public static int NewNPC(IEntitySource source, int X, int Y, int Type, int Start = 0, float ai0 = 0f, float ai1 = 0f, float ai2 = 0f, float ai3 = 0f, int Target = 255)
+		{
+			H.T("newnpc " + ((EntitySource_Stub)source).Name + " " + X + "," + Y + " t" + Type + " s" + Start);
+			for (int i = Start; i < 200; i++)
+				if (!Main.npc[i].active) { NPC o = Main.npc[i]; o.active = true; o.type = Type; o.position = new Vector2(X, Y); o.velocity = Vector2.Zero; return i; }
+			return 200;
+		}
 		public float rotation, scale = 1f;
 		public float[] ai = new float[4], localAI = new float[4];
 		public bool active, townNPC, daybreak, netUpdate, dontTakeDamage, friendly, shimmerVariant, usesHat;
@@ -176,6 +234,8 @@ namespace Terraria
 			686, 690, 594, 661, 521, 668, 636, 657, 658, 659, 660, 667, 676, 552, 553, 554, 561, 562, 563, 555, 556, 557, 551, 572, 573,
 			574, 575, 570, 571, 568, 569, 558, 559, 560, 566, 567, 576, 577, 564, 565, 578, 620, 619, 618, 541, 546,
 			38, 207, 17, 18, 227, 229, 142, 453, 178, 353, 368, 108, 588, 22, 680, 0, 1, 70, 579, 612, 664,
+			378, 437, 398, 488, 583, 584, 585, 513, 514, 515, 510, 511, 512, 621, 622, 623, 518, 416, 419, 412, 413, 414, 415, 417, 418,
+			516, 519, 522, 426, 427, 429, 429, 429, 425, 428, 424, 423, 421, 420, 406, 405, 405, 409, 410, 407, 402, 402, 411,
 		};
 
 		static string Snapshot()
@@ -194,13 +254,14 @@ namespace Terraria
 				Gore g = Main.gore[i];
 				if (!g.active && i != 600) continue;
 				sb.Append('G').Append(i).Append(':').Append(H.F(g.position.X)).Append(',').Append(H.F(g.position.Y)).Append(' ').Append(H.F(g.velocity.X)).Append(',').Append(H.F(g.velocity.Y))
-					.Append(' ').Append(H.F(g.rotation)).Append(' ').Append(H.F(g.scale)).Append(" t").Append(g.type).Append(';');
+					.Append(' ').Append(H.F(g.rotation)).Append(' ').Append(H.F(g.scale)).Append(" t").Append(g.type).Append(" a").Append(g.alpha).Append(" l").Append(g.timeLeft).Append(';');
 			}
 			for (int i = 0; i < 201; i++)
 			{
 				NPC n = Main.npc[i];
 				sb.Append('N').Append(i).Append(':').Append(n.type).Append(' ').Append(n.life).Append('/').Append(n.lifeMax).Append(' ').Append(H.F(n.position.X)).Append(',').Append(H.F(n.position.Y))
-					.Append(' ').Append(H.F(n.ai[0])).Append(',').Append(H.F(n.ai[3])).Append(' ').Append(n.netUpdate ? 'u' : '-').Append(';');
+					.Append(' ').Append(H.F(n.ai[0])).Append(',').Append(H.F(n.ai[3])).Append(' ').Append(n.netUpdate ? 'u' : '-')
+					.Append(' ').Append(H.F(n.velocity.X)).Append(',').Append(H.F(n.velocity.Y)).Append(' ').Append(H.F(n.localAI[0])).Append(',').Append(H.F(n.localAI[1])).Append(n.active ? 'A' : '-').Append(';');
 			}
 			sb.Append(" slime ").Append(NPC.unlockedSlimePurpleSpawn);
 			return sb.ToString();
@@ -242,6 +303,27 @@ namespace Terraria
 			if (N(3) == 0 && n.ai[3] >= 0 && n.ai[3] < 200) { NPC s = Main.npc[(int)n.ai[3]]; s.active = true; s.type = 1; s.ai[0] = -999f; }
 			int hd = N(5) == 0 ? 0 : N(2) * 2 - 1;
 			double dmg = N(4) == 0 ? N(400) + N(100) / 7.0 : N(60);
+			if (N(6) == 0) dmg = N(2) == 0 ? 9999.0 : 1337.0;
+			n.color = new Color(N(256), N(256), N(256), N(256));
+			n.oldPos = new Vector2[N(4) == 0 ? 0 : N(12)];
+			for (int k = 0; k < n.oldPos.Length; k++) n.oldPos[k] = N(8) == 0 ? Vector2.Zero : new Vector2(1000f + Fl(100), 1000f + Fl(100));
+			Main.myPlayer = N(3);
+			n.target = N(3);
+			for (int k = 0; k < 3; k++) Main.player[k] = new Player { position = N(3) == 0 ? new Vector2(1000f + N(3000), 1000f + Fl(200)) : new Vector2(1000f + Fl(300), 1000f + Fl(300)) };
+			if (n.type == 429)
+			{
+				// Only 429 reads tiles; a smaller grid sometimes, so the search can run off it (vanilla throws there too).
+				int gw = N(4) == 0 ? 90 : 200;
+				Main.tile = new Tile[gw, gw];
+				for (int x = 0; x < gw; x++) for (int y = 0; y < gw; y++) Main.tile[x, y] = new Tile { act = N(4) == 0, lav = N(9) == 0 };
+			}
+			if ((n.type == 405 || n.type == 406) && N(2) == 0)
+			{
+				// 405's split counts the 405s and 406s alive: around its thresholds (4, 7, 10).
+				int want = N(13);
+				for (int i = 0; i < 200 && want > 0; i++) if (i != me) { NPC o = Main.npc[i]; o.active = true; o.type = N(2) == 0 ? 405 : 406; want--; }
+			}
+			if (n.type == 488 && N(2) == 0) dmg = 15 + N(110) + (N(3) == 0 ? N(100) / 100.0 : 0.0);
 			_s = keep;
 			H.Trace.Clear();
 			string ret = "";
