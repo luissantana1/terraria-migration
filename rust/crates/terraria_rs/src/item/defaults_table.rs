@@ -99053,6 +99053,5 @@ pub fn set_item_field(rec: &mut ItemRecord, field: u8, val: Val) {
     }
 }
 
-/// The vanilla `ItemID.Count` (pristine ID/ItemID.cs), for tests only: the running count is the registry's (item/registry.rs).
-#[cfg(test)]
+/// The vanilla `ItemID.Count` (pristine ID/ItemID.cs): the native client's start value and the tests' (the running count is the registry's, item/registry.rs).
 pub const VANILLA_ITEM_COUNT: i32 = 6196;

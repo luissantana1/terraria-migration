@@ -1902,6 +1902,16 @@ impl PlayerWorldInput {
     pub fn has(&self, bit: u64) -> bool {
         self.world_flags & bit != 0
     }
+
+    /// `Main.netMode` as the local player's own commands see it (craft, reforge, hair; plan 72 10b-11): the linked host is netMode 2, but
+    /// inside its local scope the player is a single-player player.
+    pub fn local_net_mode(&self) -> i32 {
+        if self.has(PLAYER_WORLD_LINKED_LOCAL) {
+            0
+        } else {
+            self.net_mode
+        }
+    }
 }
 
 /// Command kinds of [`PlayerLocalCommand`] (plan 70, 8d1a3, decision 29). Only the toggle is implemented; unknown kinds are

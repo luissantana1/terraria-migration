@@ -128,10 +128,11 @@ impl HudState {
         }
     }
 
-    /// The buttons of this frame, with the release edges (`mouseLeftRelease` and `mouseRightRelease`): (left, right, left release,
-    /// right release). Keeps the previous state for the next frame.
+    /// The buttons of this frame with `mouseLeftRelease` and `mouseRightRelease`: (left, right, left release, right release). Vanilla sets a
+    /// release at the end of a frame to "the button is up" (Main.cs 53220-53235), so a new press is `left && left_release` on its first frame.
+    /// (Until plan 72 10b-11 this was the let-go edge, and no such click ever fired.)
     pub fn buttons(&mut self, left: bool, right: bool) -> (bool, bool, bool, bool) {
-        let out = (left, right, self.prev_left && !left, self.prev_right && !right);
+        let out = (left, right, !self.prev_left, !self.prev_right);
         self.prev_left = left;
         self.prev_right = right;
         out
@@ -615,13 +616,13 @@ mod tests {
     }
 
     #[test]
-    fn release_edges_follow_the_buttons() {
+    fn a_press_is_a_click_on_its_first_frame_only() {
         let mut s = HudState::new();
-        assert_eq!(s.buttons(true, false), (true, false, false, false));
-        assert_eq!(s.buttons(false, false), (false, false, true, false), "left released this frame");
-        assert_eq!(s.buttons(false, true), (false, true, false, false), "right pressed this frame");
-        assert_eq!(s.buttons(false, false), (false, false, false, true), "right released this frame");
-        assert_eq!(s.buttons(false, false), (false, false, false, false));
+        assert_eq!(s.buttons(false, false), (false, false, true, true), "up: both releases are set");
+        assert_eq!(s.buttons(true, false), (true, false, true, true), "the left press: a click");
+        assert_eq!(s.buttons(true, false), (true, false, false, true), "held: no second click");
+        assert_eq!(s.buttons(false, true), (false, true, false, true), "let go, and the right press is a click");
+        assert_eq!(s.buttons(false, true), (false, true, true, false));
     }
 
     #[test]

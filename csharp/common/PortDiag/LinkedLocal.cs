@@ -336,6 +336,9 @@ internal static class LinkedLocal
 	// native entry is run with the record's ints as the arguments (kind 5 unpacks its word as u56_slot.rs alt_entry_args does) and the
 	// carried item (and the trash row for kind 5) as the loose rows, as the managed wrappers pack them. A decline does nothing here:
 	// the client sent the record only for a click its own checks accepted, and vanilla's managed body needs the draw's mouse state.
+	/// Capture-only (CensusEvents `craft`, `reforge`): one slot command as the up-frame's records bring it.
+	internal static void SlotCommand(Player p, int kind, int i0, int i1, int i2) => ApplySlotEntry(p, kind, i0, i1, i2);
+
 	private static void ApplySlotEntry(Player p, int kind, int i0, int i1, int i2)
 	{
 		bool ran;
@@ -353,6 +356,8 @@ internal static class LinkedLocal
 			if (kind == 5) { a.Loose1 = p.trashItem; a.MaxRowPlus1 = PlayerBridge.ItemRowLoose0 + 2; }
 			else a.MaxRowPlus1 = PlayerBridge.ItemRowLoose0 + 1;
 			ran = PlayerBridge.Wants(p, entry) && PlayerBridge.RunEntry(p, entry, ref a);
+			// Plan 72 10b-11: the crafts entry 905 declines (quick craft, rolls, banks, zones) run through the native CraftItem.
+			if (!ran && kind == 11) ran = ItemFxBridge.LinkedCraft(p, i0, i1, i2);
 			break;
 		}
 		}

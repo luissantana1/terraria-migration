@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "spawndiff" || kind == "npc" || kind == "projkill" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
+		|| kind == "spawndiff" || kind == "itemdiff" || kind == "craft" || kind == "reforge" || kind == "itemfx" || kind == "npc" || kind == "projkill" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit" || kind == "npcvfx" || kind == "npcvfxoff";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -108,6 +108,20 @@ internal static class CensusEvents
 				for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && !before[i]) { sb3.Append(" " + Main.item[i].type + "x" + Main.item[i].stack + "p" + Main.item[i].prefix); Main.item[i].TurnToAir(); }
 				for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && !nbefore[i]) { sb3.Append(" npc" + Main.npc[i].type); Main.npc[i].active = false; }
 				Console.WriteLine(sb3.ToString()); DropBridge.Report(); break; }
+			case "craft": { // capture-only (10b-11): `craft TYPE WORD`, a kind 11 command for the first recipe that makes TYPE; prints the cursor and the stock
+				int ty = int.Parse(a[1]), ri = Array.FindIndex(Main.recipe, q => q.createItem.type == ty);
+				LinkedLocal.SlotCommand(p, 11, ri, 0, int.Parse(a[2]));
+				var sb4 = new System.Text.StringBuilder("[CAP] craft " + ty + " recipe " + ri + " cursor " + Main.mouseItem.type + "x" + Main.mouseItem.stack + "p" + Main.mouseItem.prefix + " inventory");
+				for (int i = 0; i < 58; i++) if (p.inventory[i].type != 0) sb4.Append(" " + i + ":" + p.inventory[i].type + "x" + p.inventory[i].stack + "p" + p.inventory[i].prefix);
+				Console.WriteLine(sb4); break; }
+			case "reforge": { // capture-only (10b-11): `reforge TYPE PRICE`, TYPE in the open reforge slot and a kind 12 command
+				Main.InReforgeMenu = true; Main.reforgeItem = new Item(); Main.reforgeItem.SetDefaults(int.Parse(a[1]));
+				long before = Utils.CoinsCount(out bool _, p.inventory, 58, 57, 56, 55, 54);
+				LinkedLocal.SlotCommand(p, 12, int.Parse(a[2]), 0, 3);
+				Console.WriteLine("[CAP] reforge " + Main.reforgeItem.type + " prefix " + Main.reforgeItem.prefix + " coins " + before + " -> " + Utils.CoinsCount(out bool _, p.inventory, 58, 57, 56, 55, 54));
+				Main.reforgeItem = new Item(); Main.InReforgeMenu = false; break; }
+			case "itemfx": Console.WriteLine("[CAP] itemfx " + ItemFxBridge.Counters()); break; // capture-only (10b-11): runs of the native item services
+			case "itemdiff": ItemFxDiff.Run(p, int.Parse(a[1]), int.Parse(a[2])); break; // capture-only (10b-11): the item services, crafting and the reforge against vanilla, then the process ends
 			case "spawndiff": SpawnDiff.Run(p, int.Parse(a[1]), int.Parse(a[2])); break; // capture-only (10b-10b): native spawning against vanilla's, then the process ends
 			case "npchit": { // capture-only (10b-10a): spawn COUNT NPCs of TYPE beside the player, StrikeNPC each once with DMG and once to death (HitEffect
 				// both times); prints the native HitEffect counters and one Main.rand draw (the stream's position), then removes the drops and leftovers

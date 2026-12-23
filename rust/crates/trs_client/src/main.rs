@@ -443,6 +443,11 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut hud = trs_client::hud::HudState::new();
     // Plan 72, 10a.6 item 1: the inventory layer's client-kept state (coin slots, sort hover); the open path waits for 10a.11.
     let mut inv_state = trs_client::inventory_layer::InventoryState::new();
+    // Plan 72 10b-11: the item registry's count (the C# bridge sets the host's). Without it every item's defaults are refused here, and the
+    // recipe list and the cursor item did not draw. Vanilla's content only; mods (step 14) must send the host's count.
+    if let Err(e) = terraria_rs::item::registry::set_item_count(terraria_rs::item::defaults_table::VANILLA_ITEM_COUNT) {
+        eprintln!("[client] item registry count: {e}");
+    }
     // Plan 72, 10a.6 item 4: the recipe book (built once) and the English `Lang.inter` table (loaded with the HUD labels).
     let craft_book: Option<terraria_rs::item::recipe::RecipeBook> = terraria_rs::item::recipe::RecipeBook::build().ok();
     let mut craft_inter: Option<Vec<String>> = None;

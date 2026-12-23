@@ -1,0 +1,47 @@
+# Item services scene (10b-11; run with an absolute SCRIPT_OVERRIDE through tools/capture-port.sh arena, LINKED_APPLY_LOG=1 for the command log):
+# glowing and sparkling drops, coins on an enemy, then crafts (quick, cursor, a prefix roll at a work bench) and a reforge on the linked host.
+0 arena
+30 key a down
+31 key a up
+100 tele 34878 3078
+100 give 0 0 0
+100 stats 200 200 20 20
+110 drop 200 -20 520 1
+110 drop 240 -20 3191 2
+110 drop 280 -20 501 3
+110 drop -200 -20 3456 1
+110 drop -240 -20 116 2
+110 drop -280 -20 3318 1
+120 npc 1 330 -10 0
+122 drop 330 -10 72 60
+130 aim 90 -3
+200 grab i_drops
+210 witems
+211 randprobe
+220 placeobj 2182 194 18 0 1
+221 give 20 9 200
+221 give 21 23 50
+221 give 22 74 5
+# no work bench seen while the inventory is closed (declined); two torch crafts stack on the cursor
+225 craft 24 65536
+226 craft 8 65536
+226 craft 8 65536
+240 key escape down
+241 key escape up
+255 grab i_inventory
+260 craft 8 134283264
+270 craft 24 65536
+275 grab i_sword
+# the cursor holds the sword: declined
+280 craft 24 65536
+300 reforge 3507 5000
+310 reforge 3507 5000
+# the recipe list drawn by the client, and a real click on its focused recipe
+320 give 24 0 0
+325 move 46 620
+330 grab i_recipes
+335 mouse left down
+337 mouse left up
+345 itemfx
+350 grab i_end
+360 end

@@ -35,6 +35,9 @@ pub fn key_codes(name: &str) -> Option<(u32, u32)> {
     if name == "space" {
         return Some((44, 0x20));
     }
+    if name == "escape" {
+        return Some((41, 0x1B)); // the inventory key
+    }
     if b.len() != 1 {
         return None;
     }

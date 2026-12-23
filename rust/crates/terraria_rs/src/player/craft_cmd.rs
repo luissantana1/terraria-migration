@@ -403,7 +403,7 @@ pub(super) fn facts_for(state: &PlayerState, ctx: &PlayerContext, recipe: i32, b
     Ok(CraftFacts {
         recipe,
         button,
-        net_mode: state.input.net_mode,
+        net_mode: state.input.local_net_mode(),
         word,
         inventory,
         carried,

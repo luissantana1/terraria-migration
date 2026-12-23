@@ -6681,9 +6681,41 @@ lava, drowning, buff flags, DOTs, soul drain, blood moon) are native since ABI 3
 - DONE 2026-12-23: the particles placed tiles give off (`DrawTiles_EmitParticles`, herbs, living-tree and tree leaves, liquid drips, ceiling rubble): `trs_client/src/tile_particles.rs`, run once per effect tick from `effects.rs` into the client's dust and gore pools (at most 0.24 ms a tick). Scene `tools/capture/particles.script`, judged against vanilla: campfire smoke, torch, candle and lantern sparks, rubble. Not captured: herbs, leaves, drips, ores' glints, altars, furnaces, fog machines. Not ported: the `ParticleOrchestrator` spawns (flies over poo blocks and flowers, the rainbow boulder's glints); tile 718's rolls use luck 0.
 - **Open:** animated tiles stand still: nothing in the client steps `Main.tileFrame` and `tileFrameCounter` (`DrawEnv::tile_frame`; vanilla: `Main.AnimateTiles`), seen on the campfire, whose flame keeps one frame, and true of every tile that animates that way; the graveyard flame of tombstones (85) and the ready glow of the sundial and moondial (356, 663) are not drawn; the liquid sheets stay on their first animation frame (`ANIMATION_FRAME` in `trs_world/src/draw/liquid.rs`); the glow of tile 717 (`LavaLightA`) is plain white.
 
+## 10b-11 status (2026-12-23, main session): DONE
+
+**Native now** (`terraria_rs/src/item_fx/`: `mod.rs`, `shimmer.rs`, `craft.rs`, `ffi.rs`; bridge `ItemFxBridge.cs`; rewriter mode `item-fx-native`,
+first statement of each method, both trees; log line `[ITEM-FX]`):
+- `WorldItem.UpdateItem_VisualEffects`, `GetPickedUpByMonsters_Special`, `GetPickedUpByMonsters_Money`, `GetShimmered` (the port of
+  `item/world_shimmer.rs` got its production env, `HostShimmer`), `ShimmerEffect`; `Player.ItemSpace`; `Item.Prefix(int, out bool)` (the native
+  roll existed and was swept, it was not live); `CraftingRequests.CraftItem` (local craft); `Main.ReforgeItemInReforgeSlot`.
+- `RegisterKill` stays a host operation (netcode and achievements); `SpawnWOF` was native already.
+- A multiplayer client's craft request (`CraftViaRequest`, netMode 1) stays managed until step 13.
+
+**Found on the way: crafting, reforging and hair changes did nothing in the native client.** Four causes, all fixed:
+1. Entries 905 (craft), 906 (reforge), 910/911 (hair) declined because the linked host is netMode 2. They now read
+   `PlayerWorldInput::local_net_mode()`, which is 0 inside the linked scope; real multiplayer still declines.
+2. The crafts entry 905 declines by design (quick craft, prefix and alchemy rolls, banks, zones) had no executor on the host: `LinkedLocal`
+   hands them to `ItemFxBridge.LinkedCraft` (vanilla's environment, stock and cursor checks, then the native `CraftItem`).
+3. The client never set the item registry's count, so the inventory layer stopped at the first recipe: no recipe list, coin and ammo slots or
+   stack buttons. `main.rs` sets `VANILLA_ITEM_COUNT` (now public; mods must send the host's count, step 14).
+4. `HudState::buttons` gave `mouseLeftRelease` as the let-go edge; vanilla's is "the button was up". No `left && release` click could fire in any
+   client window. Fixed there, with its test.
+
+**Checks:** `tools/item-fx-diff.sh [rounds] [seed]` (event `itemdiff`, `ItemFxDiff.cs`, on the real classes in the capture host): 149k cases
+equal in two runs (items, NPCs, dust, lights, slots, popups, particles, the `Main.rand` position). Deliberate errors were noticed in every method
+except the prefix roll, which has its own exhaustive sweep (`ITEM_PREFIX_SWEEP=1`). Not covered: the positions of the three `BestReforge`
+particles (vanilla's spawn needs a texture the host lacks; their draws are compared) and crafts' popup text. Smoke `tools/capture/items.script`
+(new events `craft`, `reforge`, `itemfx`; key name `escape`): the drops' random stream equals `NATIVE_SIM=0`; quick, cursor and prefix crafts, the
+station and cursor refusals and paid reforges are right; a real mouse click on a recipe crafts once.
+
+**Open:** the item held by the cursor is not drawn (Mouse Item layer, visual); shift x10 and hold-to-repeat crafting are not wired in the client
+(`shift_in_use`, `super_fast_stack`, `stack_split` are constants in `main.rs`), nor is the gamepad quick craft's caller; the reforge window and
+the hair window were not clicked live (their commands and rules were tested); one `inventory: Coin` error for two frames when the inventory
+opens; the linked host spawns no reforge particles on the client.
+
 ## Where 10b stands (2026-12-23)
 
-Left: 10b-11; 10b-12 a1, a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 7 stops and the gate, if none of the
+Left: 10b-12 a1, a2, b, c; 10b-13; 10b-5 (paused until the user says go); the gate. That is 6 stops and the gate, if none of the
 later rows splits further. How a `HitEffect` part was done (history; the harness and translator ideas carry over):
 
 1. List its branches: `tools/gen-npc-hit.py --list | grep "^a3"`; read them in pristine NPC.cs.

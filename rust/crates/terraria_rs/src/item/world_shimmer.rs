@@ -11,11 +11,23 @@ use super::id_sets::COMMON_COIN;
 use super::recipe::{RecipeBook, FAKE_ITEM_ID_OFFSET};
 use super::recipe_shimmer::{decraft_item_id, decrafting_recipe_index, find_decraft_amount, shimmer_equivalent_type};
 use super::recipe_table::{RECIPE_ALCHEMY, RECIPE_GROUPS};
-use super::world::{Effect, Presentation, Vec2, WorldEnv, WorldItem};
+use super::world::{Vec2, WorldItem};
 use crate::item_record::ItemRecord;
 
-/// The hooks `GetShimmered` calls outside the item.
-pub trait ShimmerEnv: WorldEnv + DefaultsEnv {
+/// The hooks `GetShimmered` calls outside the item. The production env is `item_fx::shimmer::HostShimmer` (plan 72 10b-11).
+pub trait ShimmerEnv: DefaultsEnv {
+    /// `Main.rand.Next(max)`.
+    fn shimmer_rand(&mut self, max: i32) -> i32;
+    /// `Main.myPlayer`, and `Main.maxNPCs`.
+    fn owner(&self) -> i32;
+    fn npc_slots(&self) -> i32;
+    /// `me.SpawnShimmeredItem(number, type, stack)`.
+    fn spawn_shimmered(&mut self, me: &WorldItem, number: i32, item_type: i32, stack: i32);
+    /// `WorldItem.ShimmerEffect(position)`.
+    fn shimmer_effect(&mut self, x: f32, y: f32);
+    /// `me.SyncItem()`, and `me.TurnToAir()`.
+    fn sync(&mut self, me: &WorldItem);
+    fn to_air(&mut self, me: &mut WorldItem);
     /// The recipe book (`Main.recipe`, with the derived sets).
     fn recipe_book(&self) -> &RecipeBook;
     /// `WorldGen.crimson`.
@@ -30,8 +42,8 @@ pub trait ShimmerEnv: WorldEnv + DefaultsEnv {
     fn unlock_slime_rainbow(&mut self);
     /// `NPCID.Sets.ShimmerTransformToNPC[npc]`.
     fn shimmer_transform_to_npc(&self, npc: i32) -> i32;
-    /// `NPC.GetAvailableAmountOfNPCsToSpawnUpToSlot(stack, maxNPCs)` (`maxNPCs` is `NpcStrikeEnv::max_npcs`).
-    fn npc_spawn_room(&self, stack: i32, max_npcs: i32) -> i32;
+    /// `NPC.GetAvailableAmountOfNPCsToSpawnUpToSlot(stack, maxNPCs)` (`maxNPCs` is `npc_slots`).
+    fn npc_spawn_room(&mut self, stack: i32, max_npcs: i32) -> i32;
     /// `NPC.ReleaseNPC(x, y, type, style, owner)`: the NPC index, or -1.
     fn release_npc(&mut self, x: i32, y: i32, npc_type: i32, style: i32, owner: i32) -> i32;
     /// `Main.npc[index].shimmerTransparency = 1f`.
@@ -44,9 +56,8 @@ pub trait ShimmerEnv: WorldEnv + DefaultsEnv {
     fn check_achievement_real_estate(&mut self);
     /// `Player.AddCoinLuck(Center, stack)` for the local player.
     fn add_coin_luck(&mut self, x: f32, y: f32, stack: i32);
-    /// `NetMessage.SendData(146, ...)` (the coin pickup message) and `SendData(7)` (the slime unlock).
+    /// `NetMessage.SendData(146, ...)` (the coin pickup message). `unlock_slime_rainbow` sends its `SendData(7)`.
     fn send_coin_message(&mut self, x: f32, y: f32, stack: i32);
-    fn send_slime_unlock(&mut self);
     /// `AchievementsHelper.NotifyProgressionEvent(id)`.
     fn notify_progression(&mut self, id: i32);
 }
@@ -110,7 +121,6 @@ pub fn get_shimmered<E: ShimmerEnv>(env: &mut E, me: &mut WorldItem) -> Result<(
             return Ok(());
         }
         env.unlock_slime_rainbow();
-        env.send_slime_unlock();
         let npc = env.new_npc(center.x as i32 + 4, center.y as i32, 681);
         if npc >= 0 {
             env.npc_take_item_velocity(npc, me.velocity);
@@ -133,14 +143,14 @@ pub fn get_shimmered<E: ShimmerEnv>(env: &mut E, me: &mut WorldItem) -> Result<(
         }
     } else if make_npc > 0 {
         let mut num3 = 50;
-        let max_npcs = <E as super::world_voodoo::NpcStrikeEnv>::max_npcs(env);
+        let max_npcs = env.npc_slots();
         let mut num4 = env.npc_spawn_room(me.inner.stack, max_npcs);
         while num3 > 0 && num4 > 0 && me.inner.stack > 0 {
             num3 -= 1;
             num4 -= 1;
             me.inner.stack -= 1;
             let bottom = me.bottom();
-            let owner = env.my_player();
+            let owner = env.owner();
             let transform = env.shimmer_transform_to_npc(make_npc);
             let num5 = if transform < 0 {
                 env.release_npc(center.x as i32, bottom.y as i32, make_npc, me.inner.place_style, owner)
@@ -191,7 +201,7 @@ pub fn get_shimmered<E: ShimmerEnv>(env: &mut E, me: &mut WorldItem) -> Result<(
             if alchemy {
                 let loops = num8;
                 for _ in 0..loops {
-                    if env.rand(3) == 0 {
+                    if env.shimmer_rand(3) == 0 {
                         num8 -= 1;
                     }
                 }
@@ -200,7 +210,7 @@ pub fn get_shimmered<E: ShimmerEnv>(env: &mut E, me: &mut WorldItem) -> Result<(
                 let max_stack = content_sample(&*env, key)?.max_stack;
                 let num10 = num8.min(max_stack);
                 num8 -= num10;
-                env.effect(Effect::SpawnShimmered { x: center.x, y: center.y, item_number: num7, item_type: key, stack: num10 });
+                env.spawn_shimmered(me, num7, key, num10);
                 num7 += 1;
             }
         }
@@ -215,11 +225,11 @@ pub fn get_shimmered<E: ShimmerEnv>(env: &mut E, me: &mut WorldItem) -> Result<(
     me.shimmer_wet = true;
     me.wet = true;
     me.velocity = me.velocity.scale(0.1);
-    env.effect(Effect::Presentation(Presentation::ShimmerEffect { x: center.x, y: center.y }));
-    me.sync_item(env);
+    env.shimmer_effect(center.x, center.y);
+    env.sync(me);
     env.notify_progression(27);
     if me.inner.stack == 0 {
-        me.turn_to_air(env);
+        env.to_air(me);
     }
     Ok(())
 }
@@ -228,9 +238,31 @@ pub fn get_shimmered<E: ShimmerEnv>(env: &mut E, me: &mut WorldItem) -> Result<(
 mod tests {
     use super::*;
     use crate::item::world::tests::FakeEnv;
-    use crate::item::world::NET_SINGLE;
+    use crate::item::world::{Effect, Presentation, WorldEnv, NET_SINGLE};
 
     impl ShimmerEnv for FakeEnv {
+        fn shimmer_rand(&mut self, max: i32) -> i32 {
+            self.rand(max)
+        }
+        fn owner(&self) -> i32 {
+            self.my_player()
+        }
+        fn npc_slots(&self) -> i32 {
+            200
+        }
+        fn spawn_shimmered(&mut self, me: &WorldItem, item_number: i32, item_type: i32, stack: i32) {
+            let c = me.center();
+            self.effect(Effect::SpawnShimmered { x: c.x, y: c.y, item_number, item_type, stack });
+        }
+        fn shimmer_effect(&mut self, x: f32, y: f32) {
+            self.effect(Effect::Presentation(Presentation::ShimmerEffect { x, y }));
+        }
+        fn sync(&mut self, me: &WorldItem) {
+            me.sync_item(self);
+        }
+        fn to_air(&mut self, me: &mut WorldItem) {
+            me.turn_to_air(self);
+        }
         fn recipe_book(&self) -> &RecipeBook {
             &self.recipe
         }
@@ -255,7 +287,7 @@ mod tests {
         fn shimmer_transform_to_npc(&self, _npc: i32) -> i32 {
             -1
         }
-        fn npc_spawn_room(&self, stack: i32, _max_npcs: i32) -> i32 {
+        fn npc_spawn_room(&mut self, stack: i32, _max_npcs: i32) -> i32 {
             stack
         }
         fn release_npc(&mut self, _x: i32, _y: i32, _npc_type: i32, _style: i32, _owner: i32) -> i32 {
@@ -271,7 +303,6 @@ mod tests {
             self.coin_luck.push(stack);
         }
         fn send_coin_message(&mut self, _x: f32, _y: f32, _stack: i32) {}
-        fn send_slime_unlock(&mut self) {}
         fn notify_progression(&mut self, _id: i32) {}
     }
 

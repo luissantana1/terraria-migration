@@ -146,7 +146,7 @@ pub fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComma
     let facts = ReforgeFacts {
         price: price_of(low, high),
         word: ReforgeWord::decode(word),
-        net_mode: state.input.net_mode,
+        net_mode: state.input.local_net_mode(),
         chest: state.record.chest,
         npc_shop: state.input.npc_shop,
         coins,
@@ -322,6 +322,16 @@ mod reforge_tests {
         assert_eq!(spendable_coins(&after), before - price, "exactly the price leaves the owner's coins (change returns the rest)");
         assert_ne!(after[0], rows[0], "the inventory changed");
         assert_ne!(after[1], rows[1], "the bank changed");
+    }
+
+    #[test]
+    fn the_linked_local_scope_counts_as_single_player_and_real_multiplayer_does_not() {
+        let mut input = PlayerWorldInput::default();
+        input.net_mode = 2;
+        assert_eq!(input.local_net_mode(), 2);
+        input.world_flags = PLAYER_WORLD_LINKED_LOCAL;
+        assert_eq!(input.local_net_mode(), 0);
+        assert_eq!(reforge_verdict(&ReforgeFacts { net_mode: input.local_net_mode(), ..ok() }), ReforgeVerdict::Pay);
     }
 
     #[test]

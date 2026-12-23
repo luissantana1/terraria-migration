@@ -30,7 +30,9 @@ internal static unsafe class ItemPrefixSweep
 		Item managed = new Item();
 		ItemRecordBridge.Apply(managed, ref baseRec);
 		UnifiedRandomBridge.WriteManagedState(Main.rand, inext, seedArray);
+		ItemFxBridge.Off = true; // the reference is vanilla's body
 		bool mRes = managed.Prefix(want, out bool mTop);
+		ItemFxBridge.Off = false;
 		int[] mArr = new int[56];
 		UnifiedRandomBridge.ReadManagedState(Main.rand, out uint mInext, mArr);
 		NativeItemRecord mRec = default;

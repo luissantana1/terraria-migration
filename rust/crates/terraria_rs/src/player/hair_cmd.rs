@@ -203,7 +203,7 @@ pub fn start(state: &mut PlayerState, ctx: &PlayerContext) -> Result<PlayerComma
         colour,
         word: HairWord::decode(word_raw),
         price: if buy { Some(third) } else { None },
-        net_mode: state.input.net_mode,
+        net_mode: state.input.local_net_mode(),
         chest: state.record.chest,
         npc_shop: state.input.npc_shop,
         coins,

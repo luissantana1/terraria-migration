@@ -22,6 +22,7 @@ pub mod layout;
 pub mod ffi_slice;
 pub mod hooks;
 pub mod item;
+pub mod item_fx;
 pub mod item_record;
 pub mod item_sorting;
 pub mod item_sorting_layers;
