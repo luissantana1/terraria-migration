@@ -106,7 +106,7 @@ The sim runs outside the client (the C# host process), and since 11a the link ha
 | 11a | **DONE 2026-12-23** (plan 73): the link on a sim thread; `TripleBuffer` (`sim/snapshot.rs`) atomic; one-time data in an ordered queue (`sim_events.rs`). Still one tick per frame, no speed gain yet | done |
 | 11b | **DONE 2026-12-23** (plan 73): the 60 Hz tick clock on that thread (`sim_clock.rs`), at most 8 catch-up ticks, dropped ticks counted; clicks kept until a tick takes them. Captures stay in lock-step (`TRS_TICK_CLOCK=1` puts one on the clock) | done |
 | 11c | **DONE 2026-12-23** (plan 73): frames go on without a late tick; each tick's events and animation steps run once. `TRS_SLOW_TICK_MS=N` slows the ticks for tests. Also fixed: the NPC and sign dialog never drew | done |
-| 11d | **DONE 2026-12-23** (plan 73): 95 ms longer frames keep 59.8 ticks/s, 41 ms longer ticks keep 60 FPS. A loaded world (two bosses, 70 NPCs) went from about 50 to 20-28 ms a tick: **still over 16.7 ms, about 70% speed**; left for step 15 (user, 2026-12-23): measure `loaded.script` again there | done |
+| 11d | **DONE 2026-12-23** (plan 73): 95 ms longer frames keep 59.8 ticks/s, 41 ms longer ticks keep 60 FPS. A loaded world (two bosses, 70 NPCs) went from about 50 to 20-28 ms a tick: **still over 16.7 ms, about 70% speed**; left for step 15b, "no C# left" (user, 2026-12-23): measure `loaded.script` again there | done |
 | 11e, optional | Smooth drawing between ticks on displays above 60 Hz; not vanilla's look, needs the user's decision | 200-400 |
 
 Not planned: a separate render thread (plan 65 lists it under step 11, `PLATFORM_ARCHITECTURE.md` §4.1 keeps drawing on the main thread).

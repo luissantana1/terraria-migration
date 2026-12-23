@@ -174,7 +174,7 @@ needed about 50 ms a tick there, `NATIVE_SIM=0` 2-3 ms. As in 11-0 it was record
 
 Side by side the heavy part takes 24-35 ms against 54-67 ms; alone 19-21 ms. **It still misses the 16.7 ms of a tick**, so a fight of this size runs at about 70% speed. No
 large single cost is left in the samples: the NPC records, the peer rows after each AI, player and item rows. It goes away as managed code around the pumps
-becomes native. **Decision (user, 2026-12-23): left for step 15**; measure `loaded.script` again there.
+becomes native. **Decision (user, 2026-12-23): left for step 15b** ("no C# left", which removes the bridges; 15 itself is world generation); measure `loaded.script` again there.
 
 **Rule that follows.** Nothing may change an inactive player's fields within a tick after the first pack (single player: nothing does). Multiplayer (its own
 protocol) must check this again.
