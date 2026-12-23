@@ -9,9 +9,9 @@ MT=/home/luis/games/Terraria-port-decomp/terraria-migration
 SCENE=${1:-surface}
 OUT=${2:-$MT/scratch-repro/visual/capture/port-$SCENE}
 WORLD=Kingdom_of_Hoodlums.wld
-SLOT_RT=$MT/runtime-slots/capture
-SLOT_SB=/home/luis/.cache/ref-sandbox-slots/capture
-PORT=27197
+SLOT_RT=$MT/runtime-slots/${TRS_CAPTURE_SLOT:-capture}   # a second slot (and TRS_CAPTURE_PORT) runs beside the first (tools/spawn-diff.sh)
+SLOT_SB=/home/luis/.cache/ref-sandbox-slots/${TRS_CAPTURE_SLOT:-capture}
+PORT=${TRS_CAPTURE_PORT:-27197}
 SCRIPT=$MT/tools/capture/$(case "$SCENE" in cave) echo cave;; death) echo death;; census) echo census;; arena) echo arena;; *) echo surface;; esac).script   # forest = the surface script away from the graveyard
 [ -n "${SCRIPT_OVERRIDE:-}" ] && SCRIPT=$SCRIPT_OVERRIDE   # a trimmed script for quick runs
 [ -e "$SCRIPT" ] || { echo "no script $SCRIPT"; exit 2; }
@@ -24,7 +24,7 @@ mkdir -p "$SLOT_RT"
 rsync -a --delete --exclude TerrariaServer.exe --exclude TerrariaServer.exe.config --exclude libterraria_rs.so "$MT/runtime/" "$SLOT_RT/" || exit 2
 cp "$MT/rust/target/release/libterraria_rs.so" "$SLOT_RT/libterraria_rs.so" || exit 2
 sed "s#target=\"[^\"]*libterraria_rs.so\"#target=\"$SLOT_RT/libterraria_rs.so\"#" "$MT/runtime/TerrariaServer.exe.config" > "$SLOT_RT/TerrariaServer.exe.config"
-cp "$MT/build-server/TerrariaServer.exe" "$SLOT_RT/TerrariaServer.exe" || exit 2
+cp "${TRS_SERVER_EXE:-$MT/build-server/TerrariaServer.exe}" "$SLOT_RT/TerrariaServer.exe" || exit 2
 # Plan 72, 10b-0a/0c: the host runs the native sim modules (the census set of the 10b-1 runs: player, NPC, projectile, sim phases
 # and effects, items, recipes, loot, drops, shops, with the native tile grid shadowed). On by default since 10b-0c; NATIVE_SIM=0
 # runs vanilla's managed code (the comparison baseline).
@@ -41,7 +41,7 @@ cd "$SLOT_RT" || exit 2
 env "${NATIVE_ENV[@]}" TRS_INPUT_SCRIPT="$SCRIPT" TRS_GRAB_DIR="$OUT" TRS_TICK_LOG="$OUT/ticks.csv" TRS_TIME=12:00 \
   TRS_LINKED_TELEPORT="$TP" TRS_LINKED_STRIKE="$STRIKE" TRS_ITEM_SIZES=$MT/scratch-repro/item-sizes.txt TRS_DEBUG_LOG=1 TRS_LINKED_NOON=1 TRS_LINKED_ACH_TICK=30 TRS_LINKED_KIT=capture TRS_SCRIPT_WARMUP=450 TRS_LINKED_KILL_TICK="$KILL" TRS_LINKED_EVENTS="$EVENTS" \
   TRS_SAVE_DIR=$SLOT_SB TRS_CONFIG=$SLOT_SB/config.json TRS_INPUT=1 TRS_HOST_PORT=$PORT TRS_WINDOW=1920x1018 TRS_FPS_CAP=0 \
-  TRS_HOST_CMD="/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all $SLOT_RT/TerrariaServer.bin.x86_64 -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB -port 7797 -noupnp" \
+  TRS_HOST_CMD="/usr/bin/env -u DISPLAY -u WAYLAND_DISPLAY MONO_IOMAP=all $SLOT_RT/TerrariaServer.bin.x86_64 -world $SLOT_SB/Worlds/$WORLD -savedirectory $SLOT_SB -port $((PORT - 19400)) -noupnp" \
   "$MT/rust/target/release/trs_client" > "$OUT/client.log" 2>&1
 echo "client exited with code $? (log $OUT/client.log)"
 ls "$OUT" | head -50

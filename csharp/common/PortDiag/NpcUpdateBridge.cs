@@ -56,10 +56,10 @@ internal static unsafe partial class NpcBridge
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_npc_update_start(NativeNpcCommand* args, NativeNpcRecord* record, NativeNpcAiInput* input, NativeNpcRng* rng, NativeNpcPlayer* players, int playerCount, NativeNpcPeer* npcs, int npcCount, out NativeNpcAiState state, out NativeNpcCommand command);
 	[DllImport("terraria_rs", CallingConvention=CallingConvention.Cdecl)] private static extern int trs_npc_update_resume(NativeNpcAiState* state, NativeNpcHostResult* host, NativeNpcPlayer* players, int playerCount, NativeNpcPeer* npcs, int npcCount, out NativeNpcAiState outputState, out NativeNpcCommand command);
 
-	private static readonly bool _updateOff = PortDiagEnv.Get("NPC_UPDATE_OFF") == "1";
+	internal static bool _updateOff = PortDiagEnv.Get("NPC_UPDATE_OFF") == "1";
 	private static int _updateReady = -1; // -1 not checked, 0 disabled, 1 ready
 	private static readonly sbyte[] _updRoute = new sbyte[NpcEntry.Slots]; // 0 unknown, 1 native, 2 managed
-	private static readonly long[] _updNative = new long[NpcEntry.Slots], _updManaged = new long[NpcEntry.Slots], _updFailures = new long[NpcEntry.Slots];
+	internal static readonly long[] _updNative = new long[NpcEntry.Slots], _updManaged = new long[NpcEntry.Slots], _updFailures = new long[NpcEntry.Slots];
 	private static readonly HashSet<int> _failedEntries = new HashSet<int>();
 
 	// ---------------------------------------------------------------------------------------------------------------

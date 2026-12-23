@@ -18,7 +18,7 @@ internal static class CensusEvents
 
 	internal static bool IsEvent(string kind) =>
 		kind == "arena" || kind == "tilerow" || kind == "pocket" || kind == "tileinfo" || kind == "tele" || kind == "equip" || kind == "buffs" || kind == "kill" || kind == "respawntimer" || kind == "give" || kind == "stats"
-		|| kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit";
+		|| kind == "spawndiff" || kind == "target" || kind == "clear" || kind == "mount" || kind == "hook" || kind == "killhook" || kind == "place" || kind == "wire" || kind == "time" || kind == "anchor" || kind == "leashedcount" || kind == "pstate" || kind == "drop" || kind == "misc" || kind == "mtarget" || kind == "mrest" || kind == "sit" || kind == "sleepat" || kind == "dye" || kind == "killtile" || kind == "randprobe" || kind == "witems" || kind == "placeobj" || kind == "npckill" || kind == "projstatus" || kind == "tilesum" || kind == "npchit";
 
 	internal static void Run(Player p, string[] a)
 	{
@@ -107,6 +107,7 @@ internal static class CensusEvents
 				for (int i = 0; i < Main.maxItems; i++) if (Main.item[i].active && !before[i]) { sb3.Append(" " + Main.item[i].type + "x" + Main.item[i].stack + "p" + Main.item[i].prefix); Main.item[i].TurnToAir(); }
 				for (int i = 0; i < Main.maxNPCs; i++) if (Main.npc[i].active && !nbefore[i]) { sb3.Append(" npc" + Main.npc[i].type); Main.npc[i].active = false; }
 				Console.WriteLine(sb3.ToString()); DropBridge.Report(); break; }
+			case "spawndiff": SpawnDiff.Run(p, int.Parse(a[1]), int.Parse(a[2])); break; // capture-only (10b-10b): native spawning against vanilla's, then the process ends
 			case "npchit": { // capture-only (10b-10a): spawn COUNT NPCs of TYPE beside the player, StrikeNPC each once with DMG and once to death (HitEffect
 				// both times); prints the native HitEffect counters and one Main.rand draw (the stream's position), then removes the drops and leftovers
 				int ty = int.Parse(a[1]), cnt = int.Parse(a[2]), dmg = int.Parse(a[3]);

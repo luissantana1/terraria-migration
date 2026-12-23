@@ -682,8 +682,9 @@ fn spawn_boss(state: &mut NpcAiState, host: Option<&NpcHostResult>) -> Result<Np
     let mech = is_mech(t);
     match (state.phase, host) {
         (0, None) => {
-            if !(0..PLAYER_SLOTS as i32).contains(&target) {
-                // GetBossSpawnSource(Main.player[target]) would throw: leave it to the managed body.
+            if !(0..=PLAYER_SLOTS as i32).contains(&target) {
+                // GetBossSpawnSource(Main.player[target]) would throw: leave it to the managed body. 255 is valid: `Main.player`
+                // has 256 entries, and an NPC that never had a target carries it (the pirate captain's ship, DoDeathEvents 216).
                 return Err(NPC_ERR_BAD_ARGUMENT);
             }
             if mech {
@@ -896,7 +897,7 @@ fn skeletron_next_37(state: &mut NpcAiState, ctx: &NpcContext, from: i32, on_who
         return yield_cmd(state, 1, service(S_SET_AI3, j as i32, 0, 1.0));
     }
     if state.extra[1] != 0 && state.extra[2] != 0 {
-        if !(0..PLAYER_SLOTS as i32).contains(&on_who) {
+        if !(0..=PLAYER_SLOTS as i32).contains(&on_who) {
             return Err(NPC_ERR_BAD_ARGUMENT);
         }
         let x = (state.scratch_f[0] as i32).wrapping_add(state.extra[3] / 2);

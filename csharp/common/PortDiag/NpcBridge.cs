@@ -609,7 +609,7 @@ internal static unsafe partial class NpcBridge
 				if (c.Ints[0] != 0 && Main.netMode == 2) NetMessage.SendData(23, -1, -1, null, npc.whoAmI);
 				return true;
 			case NpcCommandKind.SpawnNpc:
-				if (c.Ints[5] == 3 && (c.Ints[6] < 0 || c.Ints[6] >= PlayerSlots)) return false;
+				if (c.Ints[5] == 3 && (c.Ints[6] < 0 || c.Ints[6] >= Main.player.Length)) return false; // 255 (no target) is a valid source player
 				result.IntValue = NPC.NewNPC(NpcSource(npc, c.Ints[5], c.Ints[6]), c.Ints[0], c.Ints[1], c.Ints[2], c.Ints[3], c.Floats[0], c.Floats[1], c.Floats[2], c.Floats[3], c.Ints[4]);
 				InvalidateContext();
 				return true;
