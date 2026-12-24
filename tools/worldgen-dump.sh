@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Plan 74, 15-0: generates one world with the original TerrariaServer.exe and dumps the generator's state after every pass (csharp/worldgen/WorldGenDump.cs).
+#   tools/worldgen-dump.sh NAME [SEED] [SIZE 1-3]
+# Output: $WORLDGEN_DIR/NAME/ (default ~/.cache/trs-worldgen): state_NNN.bin, passes.txt, seed.txt, manifest.txt, log.txt.
+# Real saves are never touched: own HOME and save folder.
+set -euo pipefail
+M="$(cd "$(dirname "$0")/.." && pwd)"
+N="${1:?name}"; SEED="${2:-1234567}"; SIZE="${3:-1}"
+[[ "$N" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "bad name" >&2; exit 2; }
+[ -e "$M/reports/worldgen-dump/WorldGenDump.exe" ] || "$M/tools/build-worldgen-dump.sh"
+D="${WORLDGEN_DIR:-$HOME/.cache/trs-worldgen}/$N"; mkdir -p "$D"
+find "$D" -maxdepth 1 -type f \( -name 'state_*' -o -name '*.txt' \) -delete
+T="$(mktemp -d "$HOME/.cache/worldgen-run.XXXXXX")"; P=
+trap '[ -z "$P" ] || kill "$P" 2>/dev/null || true; rm -rf "${T:?}"' EXIT
+mkdir -p "$T/rt" "$T/home" "$T/save"
+rsync -a --exclude '*.exe*' --exclude libterraria_rs.so --exclude client-crashlog.txt "$M/runtime/" "$T/rt/"
+cp "$M/../terraria-reference/work/TerrariaServer.exe" "$M/reports/worldgen-dump/WorldGenDump.exe" "$T/rt/"
+cp "$T/rt/TerrariaServer.bin.x86_64" "$T/rt/WorldGenDump.bin.x86_64"
+S=$SECONDS; cd "$T/rt"
+env -u DISPLAY -u WAYLAND_DISPLAY HOME="$T/home" XDG_DATA_HOME="$T/home/data" WORLDGEN_DUMP="$D" MONO_IOMAP=all timeout "${WORLDGEN_TIMEOUT:-900}" \
+  ./WorldGenDump.bin.x86_64 -savedirectory "$T/save" -world "$T/save/w.wld" -autocreate "$SIZE" -worldname "$N" -seed "$SEED" -noupnp -players 1 < /dev/null > "$D/log.txt" 2>&1 &
+P=$!; R=0; wait "$P" || R=$?; P=
+[ "$R" = 0 ] && [ -s "$D/manifest.txt" ] || { echo "generation failed (exit $R); log: $D/log.txt" >&2; tail -c 1500 "$D/log.txt" >&2; exit 1; }
+echo "$N: $((SECONDS - S)) s, $(find "$D" -name 'state_*' | wc -l) states, $(du -sh "$D" | cut -f1), $(tail -1 "$D/manifest.txt")$([ -e "$D/exceptions.txt" ] && echo ", exceptions in: $(cut -f1 "$D/exceptions.txt" | tr '\n' ' ')")"
