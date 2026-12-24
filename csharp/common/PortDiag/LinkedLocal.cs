@@ -133,6 +133,7 @@ internal static class LinkedLocal
 		Main.myPlayer = SyntheticPlayer.Slot;
 		Active = true;
 		InteractFeed.BeginTick(Main.player[SyntheticPlayer.Slot]);
+		((System.Diagnostics.Stopwatch)_saveTime.GetValue(null)).Reset(); // the client says when to save (ProfileActions.SaveWorld)
 		ProfileActions.Drain();
 		ClientActions.Drain(Main.player[SyntheticPlayer.Slot]);
 		ApplyInput();
@@ -143,6 +144,7 @@ internal static class LinkedLocal
 		if (_grabNoon == 1) { Main.dayTime = true; Main.time = 27000.0; }
 	}
 	private static int _grabNoon = -1;
+	private static readonly FieldInfo _saveTime = typeof(Main).GetField("saveTime", BindingFlags.NonPublic | BindingFlags.Static);
 
 	private static void ApplyGrabTeleport()
 	{
@@ -222,6 +224,8 @@ internal static class LinkedLocal
 		np.Spawn(Terraria.PlayerSpawnContext.SpawningIntoWorld);
 		np.fallStart = (int)(np.position.Y / 16f);
 		fd.StartPlayTimer();
+		// `WorldGen.playWorldCallBack` of a single player: the angler already had today's fish from this character.
+		if (Main.anglerWhoFinishedToday.Contains(np.name)) Main.anglerQuestFinished = true;
 		CharacterAdopted = true;
 	}
 

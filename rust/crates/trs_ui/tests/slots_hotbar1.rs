@@ -152,6 +152,7 @@ fn check_state(fixture_text: &str, canon: &str, assets_text: &str, state: &str) 
         potion_delay: c["potionDelay"].split('/').next().unwrap().parse().unwrap(),
         potion_delay_time: c["potionDelay"].split('/').nth(1).unwrap().parse().unwrap(),
         mana_potion_delay: num(&c, "manaPotionDelay"),
+        item_ticks: 0,
     };
 
     let mut batch = UiBatch::new();

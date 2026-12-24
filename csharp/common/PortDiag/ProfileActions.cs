@@ -57,6 +57,7 @@ internal static class ProfileActions
 	/// Runs the queued actions (the main thread, linked scope, `Main.myPlayer` is the linked slot).
 	internal static void Drain()
 	{
+		if (_worldSaved) { _worldSaved = false; MenuListFeed.Reload(); }
 		while (_queue.Count > 0)
 		{
 			Act a = _queue.Dequeue();
@@ -152,6 +153,7 @@ internal static class ProfileActions
 		{
 			if (!SaveActive()) Refuse("save: no active character");
 			else Done++;
+			SaveWorld();
 			return;
 		}
 		case FavoriteWorld:
@@ -186,6 +188,37 @@ internal static class ProfileActions
 	{
 		try { if (GuardPasses(new Act { Action = SaveCharacter, Path = "", Text = "" })) SaveActive(); else Refuse("save on death (write guard)"); }
 		catch (Exception e) { Console.WriteLine("[PROFILE] save on death failed: " + e.GetType().Name + " " + e.Message); }
+	}
+
+	private static System.Threading.Thread _worldSave;
+	private static volatile bool _worldSaved;
+
+	/// The world is saved with the character, as vanilla's autosave and Save and Quit do (`WorldGen.saveAndPlay`: the times of this moment, the
+	/// file written by a thread). The client says when (its AutoSave setting); the server's own autosave stays off (`LinkedLocal.Begin`).
+	private static void SaveWorld()
+	{
+		if (!SaveGuard.Check(Main.worldPathName)) { Refuse("world save " + Main.worldPathName + " (write guard)"); return; }
+		FinishWorldSave();
+		WorldFile.SetTempToOngoing();
+		_worldSave = new System.Threading.Thread(() =>
+		{
+			var clock = System.Diagnostics.Stopwatch.StartNew();
+			try
+			{
+				WorldFile.SaveWorld(resetTime: false, useTemps: true);
+				Console.WriteLine("[PROFILE] world saved: " + Main.worldPathName + " in " + clock.ElapsedMilliseconds + " ms");
+				_worldSaved = true;
+			}
+			catch (Exception e) { Console.WriteLine("[PROFILE] WORLD NOT SAVED: " + e.GetType().Name + " " + e.Message); }
+		});
+		_worldSave.Start();
+	}
+
+	/// Waits for a world that is being written (before the process ends).
+	internal static void FinishWorldSave()
+	{
+		_worldSave?.Join();
+		_worldSave = null;
 	}
 
 	/// Saves the linked character (the active file) as vanilla's autosave does: `Player.SavePlayer(ActivePlayerFileData)`.

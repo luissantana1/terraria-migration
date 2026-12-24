@@ -156,6 +156,7 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
         potion_delay: 0,
         potion_delay_time: 1,
         mana_potion_delay: 0,
+        item_ticks: 0,
     };
     let chest = num::<i32>(&d, "chestOrShopVisible") != 0;
     let scale_affine = Affine2::scale(1.0);

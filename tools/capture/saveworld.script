@@ -1,0 +1,34 @@
+12 move 640 248
+22 mouse left down
+24 mouse left up
+60 move 348 310
+70 mouse left down
+72 mouse left up
+100 mouse left down
+102 mouse left up
+1300 grab before
+1305 key 2 down
+1307 key 2 up
+1310 aim 24 40
+1315 mouse left down
+1500 mouse left up
+1510 grab dug
+1515 key escape down
+1517 key escape up
+1540 move 1030 650
+1550 mouse left down
+1552 mouse left up
+1570 move 472 543
+1580 mouse left down
+1582 mouse left up
+1700 grab title
+1702 move 640 248
+1710 mouse left down
+1712 mouse left up
+1760 move 348 310
+1770 mouse left down
+1772 mouse left up
+1800 mouse left down
+1802 mouse left up
+3200 grab again
+3210 end

@@ -177,6 +177,16 @@ impl MapStore {
         changed
     }
 
+    /// `Main.loadMap`: the whole picture from the copy (a map that was read from its file).
+    pub fn redraw(&mut self) {
+        use trs_world::map_render::{SECTION_H, SECTION_W};
+        for x in 0..self.copy.width() as i32 / SECTION_W {
+            for y in 0..self.copy.height() as i32 / SECTION_H {
+                self.renderer.fill_section(&self.copy, &self.tables, x, y);
+            }
+        }
+    }
+
     /// The piece's texture on the renderer, once uploaded.
     pub fn piece_id(&self, i: usize, j: usize) -> Option<TextureId> {
         let (cols, _) = self.renderer.texture.piece_count();

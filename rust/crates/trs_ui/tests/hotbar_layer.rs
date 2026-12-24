@@ -219,6 +219,7 @@ fn check_tag(dir: &Path, tag: &str) -> Result<usize, String> {
             potion_delay: c.potion_delay,
             potion_delay_time: c.potion_delay_time,
             mana_potion_delay: c.mana_potion_delay,
+            item_ticks: 0,
         };
         let input = HotbarInput {
             player_inventory: c.player_inventory,

@@ -232,6 +232,8 @@ pub const MAX_FRAME_BYTES: usize = 64 << 20;
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(120);
 /// Read and write timeout on the connection, in milliseconds (the host's `TRS_HOST_TIMEOUT_MS`, same default). A host that
 /// goes silent for this long is an error, not a hang.
+/// How long a host may take to end (it may be saving a large world).
+const SAVE_TIMEOUT: Duration = Duration::from_secs(60);
 pub const ENV_HOST_TIMEOUT: &str = "TRS_HOST_TIMEOUT_MS";
 pub const DEFAULT_HOST_TIMEOUT_MS: u64 = 10_000;
 
@@ -1917,6 +1919,17 @@ impl HostLink {
 
 impl Drop for HostLink {
     fn drop(&mut self) {
+        // The host ends by itself when the connection closes, after it has written what it is saving (`HostTransport.Die`). It is stopped only
+        // when that takes far longer than any save.
+        let _ = self.stream.shutdown(std::net::Shutdown::Both);
+        let deadline = Instant::now() + SAVE_TIMEOUT;
+        while Instant::now() < deadline {
+            match self.child.try_wait() {
+                Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+                _ => return,
+            }
+        }
+        eprintln!("[client] the host did not end within {SAVE_TIMEOUT:?}: stopped");
         let _ = self.child.kill();
         let _ = self.child.wait();
     }

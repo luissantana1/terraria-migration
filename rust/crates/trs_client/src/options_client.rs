@@ -66,6 +66,11 @@ pub struct OptionsFrame<'a> {
     pub mouse_left_release: bool,
     /// `LocalPlayer.dead` (the snapshot).
     pub dead: bool,
+    /// `Main.playerInventory`, `GetAmountOfExtraAccessorySlotsToShow()`, `Main.mH` and `LocalPlayer.mouseInterface` for the Settings button.
+    pub player_inventory: bool,
+    pub extra_accessory_slots: i32,
+    pub mh: i32,
+    pub mouse_interface: bool,
     /// The window size (`Main.PendingResolutionWidth`, `Height`) and `graphics.IsFullScreen`.
     pub window: [i32; 2],
     pub full_screen: bool,
@@ -377,19 +382,15 @@ impl OptionsClient {
         let input = SettingsInput {
             ui_screen_width: f.screen[0],
             ui_screen_height: f.screen[1],
-            // The inventory gate is a known blocker (main.rs keeps `player_inventory` false), so the button shows only when the
-            // window is open or the player is dead.
-            player_inventory: false,
+            player_inventory: f.player_inventory,
             ingame_options_window: self.window_open,
             dead: f.dead,
             // `PlayerInput.SettingsForUI.PushEquipmentAreaUp`: true only with a gamepad (the keyboard path is false here).
             push_equipment_area_up: false,
-            // Named: the extra accessory slots (dye and armour) and `Main.mH` are not in the snapshot or the client layout yet.
-            extra_accessory_slots: 0,
-            mh: 0,
+            extra_accessory_slots: f.extra_accessory_slots,
+            mh: f.mh,
             mouse: f.mouse,
-            // Named: `LocalPlayer.mouseInterface` from the earlier layers is not carried into the layer yet.
-            mouse_interface: false,
+            mouse_interface: f.mouse_interface,
             ignore_mouse_interface: false,
             mouse_left: f.mouse_left,
             mouse_left_release: f.mouse_left_release,
@@ -412,8 +413,8 @@ impl OptionsClient {
         Ok(so.drawn)
     }
 
-    /// `DrawInterface_29_SettingsButton` as layer 28 (the window closed): the button draws only for a dead player (the inventory
-    /// gate is a known blocker). Returns the outcome of a click.
+    /// `DrawInterface_29_SettingsButton` as layer 28 (the window closed): the button draws with the inventory open or for a
+    /// dead player. Returns the outcome of a click.
     pub fn draw_settings_button(&mut self, batch: &mut UiBatch, f: &OptionsFrame) -> Result<OptionsOutcome, UiError> {
         let mut out = OptionsOutcome::default();
         self.run_settings_button(batch, f, &mut out)?;

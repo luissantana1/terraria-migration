@@ -49,6 +49,11 @@ impl InventoryToggle {
     pub fn fancy_closed(&mut self) {
         self.open = true;
     }
+
+    /// `IngameFancyUI.OpenUIState`: a page closes the inventory while it is open.
+    pub fn fancy_opened(&mut self) {
+        self.open = false;
+    }
 }
 
 #[cfg(test)]

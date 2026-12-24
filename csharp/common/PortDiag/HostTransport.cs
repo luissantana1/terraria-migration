@@ -1059,6 +1059,7 @@ internal static class HostTransport
 		try { _client?.Close(); } catch (Exception) { }
 		try { _listener?.Stop(); } catch (Exception) { }
 		_stream = null; _client = null; _listener = null;
+		ProfileActions.FinishWorldSave();
 		Environment.Exit(code);
 	}
 }

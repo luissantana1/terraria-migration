@@ -236,6 +236,7 @@ pub fn hotbar_frame(snap: &Snapshot, screen: &HudScreen, facts: &HotbarFacts) ->
             potion_delay: sc.potion_delay,
             potion_delay_time: sc.potion_delay_time,
             mana_potion_delay: sc.mana_potion_delay,
+            item_ticks: snap.world.tick,
         },
         player_inventory: facts.player_inventory,
         ghost: p.ghost != 0,

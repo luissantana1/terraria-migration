@@ -17,7 +17,8 @@ for f in "$MT/rust/target/release/trs_client" "$MT/rust/target/release/libterrar
   [ -e "$f" ] || { echo "missing $f (build first)"; exit 2; }
 done
 
-rm -rf "$SLOT_SB" && mkdir -p /home/luis/.cache/ref-sandbox-slots && cp -a /home/luis/.cache/ref-sandbox-1 "$SLOT_SB" || exit 2
+# KEEP=1 plays on with what the last run saved, instead of a fresh copy of the sandbox.
+[ "${KEEP:-0}" = 1 ] && [ -d "$SLOT_SB/Worlds" ] || { rm -rf "$SLOT_SB" && mkdir -p /home/luis/.cache/ref-sandbox-slots && cp -a /home/luis/.cache/ref-sandbox-1 "$SLOT_SB"; } || exit 2
 [ -e "$SLOT_SB/Worlds/$WORLD" ] || { echo "no world $WORLD in the sandbox copy"; ls "$SLOT_SB/Worlds"; exit 2; }
 mkdir -p "$SLOT_RT"
 rsync -a --delete --exclude TerrariaServer.exe --exclude TerrariaServer.exe.config --exclude libterraria_rs.so "$MT/runtime/" "$SLOT_RT/" || exit 2

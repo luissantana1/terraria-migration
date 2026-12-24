@@ -415,6 +415,8 @@ pub struct InventoryOut {
     /// The steps drawn, in order.
     pub drawn: Vec<&'static str>,
     pub mouse_interface: bool,
+    /// `Player.GetAmountOfExtraAccessorySlotsToShow()` (the Settings button moves with the equipment column).
+    pub extra_slots: i32,
     pub sort: InventorySortOut,
     /// The quick stack button's output (its link point 301, the sounds, and the click `quick_stack_all_chests`, sent as kind 26).
     pub quick_stack: Option<trs_ui::stack_to_chests::StackToChestsOut>,
@@ -531,6 +533,7 @@ pub fn draw_inventory(
     let ef = equip_frame(f, t, pf, g);
     let et = equip_tables(t);
     let extra = demon_heart_shown(&ef, &et) as i32 + master_mode_shown(&ef, &et) as i32;
+    out.extra_slots = extra;
     let shift = armour_column_shift(g.screen_height, extra);
     let chest_or_shop = chest_or_shop_visible(g.crafting_visible, pips_use_grid, g.chest, g.npc_shop);
     let back = g.back_size;

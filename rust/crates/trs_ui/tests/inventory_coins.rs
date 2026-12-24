@@ -36,6 +36,7 @@ fn frame() -> SlotFrame {
         potion_delay: 0,
         potion_delay_time: 1,
         mana_potion_delay: 0,
+        item_ticks: 0,
     }
 }
 

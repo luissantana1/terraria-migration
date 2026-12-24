@@ -625,6 +625,7 @@ mod tests {
             potion_delay: 0,
             potion_delay_time: 0,
             mana_potion_delay: 0,
+            item_ticks: 0,
         };
         let out = crafting_panel(&mut b, &a, &fonts, &TextInput::default(), &frame, &mut st, &input).unwrap();
         assert!(!out.drawn && !out.mouse_interface);
@@ -691,6 +692,7 @@ mod tests {
             potion_delay: 0,
             potion_delay_time: 0,
             mana_potion_delay: 0,
+            item_ticks: 0,
         }
     }
 

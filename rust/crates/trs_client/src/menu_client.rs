@@ -1109,13 +1109,10 @@ impl MenuClient {
         self.lists.players.get(self.state.selected_player).map(|p| p.id.clone())
     }
 
-    /// The picked world, when the host has another one open: the menu waits in mode 10 until the caller has opened it.
-    pub fn wait_for_world(&mut self, open_now: Option<&str>) -> Option<String> {
+    /// The picked world of a Play: the menu waits in mode 10 until the caller has opened it. It is opened from its file every time, as in
+    /// vanilla (the world the host has open behind the menu is nobody's game).
+    pub fn wait_for_world(&mut self) -> Option<String> {
         let id = self.world_record.selected_world.clone().filter(|_| self.outcome == Some(MenuOutcome::Play))?;
-        let same = |a: &str| std::fs::canonicalize(a).ok() == std::fs::canonicalize(&id).ok();
-        if open_now.is_some_and(|w| w == id || same(w)) {
-            return None;
-        }
         self.outcome = None;
         // `Lang.gen[51]`; vanilla also shows how much is loaded.
         self.opening = Some(self.load_text.clone());

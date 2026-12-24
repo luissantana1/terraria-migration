@@ -77,6 +77,8 @@ pub struct SlotFrame {
     pub potion_delay: i32,
     pub potion_delay_time: i32,
     pub mana_potion_delay: i32,
+    /// The game ticks so far (`Main.DoUpdate_AnimateItemIcons` steps every item animation once a tick).
+    pub item_ticks: u32,
 }
 
 /// One slot's draw input: the item, the call's position, light, scale and host count.
@@ -98,7 +100,7 @@ pub struct SlotDraw {
     pub scale: f32,
     /// The hotbar count (`num22`, the host's rule; -1 for none).
     pub count: i32,
-    /// `Main.itemAnimations[type] != null` (a hook; false for the non-animated items).
+    /// `Main.itemAnimations[type] != null` (the icon is one frame of the sheet, `animation_frame`).
     pub animated: bool,
     /// The blocked-slot pulse of this slot (version 50, plan 70 8d2f, decision 52): 0 for no pulse, else the vanilla entry's
     /// `time + 1` (`playerSlotPulseEffects[slot]`, read from the snapshot). Drawn in contexts 0 and 2 (ItemSlot.cs 2340-2349).
@@ -119,7 +121,6 @@ pub enum SlotDrawError {
     /// `item::defaults` refused the record of a crafting item (plan 70, 8d6a2): the Debug text of the error.
     Defaults(String),
     Coin,
-    Animated,
     GlowMask,
     Overlay,
     Notification,
@@ -194,9 +195,6 @@ pub(crate) fn check_hooks(f: &SlotFrame, d: &SlotDraw) -> Result<(), SlotDrawErr
     if is_a_coin(it.type_) && !matches!(d.context, 0 | 1 | 2 | 3 | 4 | 6 | 13 | 14 | 15 | 32 | 35 | 36 | 41 | 42 | 43) {
         return Err(SlotDrawError::Coin);
     }
-    if d.animated {
-        return Err(SlotDrawError::Animated);
-    }
     if it.glow_mask != -1 && it.type_ != 3779 && it.type_ != 46 && it.type_ != 5462 {
         return Err(SlotDrawError::GlowMask);
     }
@@ -243,14 +241,34 @@ fn background(f: &SlotFrame, d: &SlotDraw, flag: bool) -> (&'static str, [u8; 4]
     (value, color2)
 }
 
-/// `ItemSlot.DrawItemIcon(item, context 13, sb, center, scale, 32, environment, itemFade 1)` for a non-animated item with no glow
+/// `Main.itemAnimations[type].GetFrame(texture)` (`InitializeItemAnimations`, Main.cs 3738-3778): the sheet's frame at `ticks`, two pixels
+/// short. Food and 4068-4070 stay on the first frame, and so does the scrying orb (5644) in a slot (`frameCounterOverride` 0).
+fn animation_frame(item: i32, ticks: u32, size: [i32; 2]) -> [i32; 4] {
+    let (step, count, ping_pong) = match item {
+        3581 => (4, 4, false),
+        75 => (5, 8, true),
+        3580 | 575 | 547 | 520 | 548 | 521 | 549 | 3453..=3455 => (6, 4, false),
+        4068..=4070 => (u32::MAX, 4, false),
+        5644 => (u32::MAX, 9, false),
+        _ => (u32::MAX, 3, false),
+    };
+    let mut row = (ticks / step) as i32 % if ping_pong { count * 2 - 2 } else { count };
+    if row >= count {
+        row = count * 2 - 2 - row;
+    }
+    let h = size[1] / count;
+    [0, h * row, size[0], h - 2]
+}
+
+/// `ItemSlot.DrawItemIcon(item, context 13, sb, center, scale, 32, environment, itemFade 1)` for an item with no glow
 /// mask (the hooks are checked first). Returns the final draw scale (`finalDrawScale`).
 /// `fade` is `itemFade` (1 for the hotbar and the inventory; the equipment pages take 0.6 for a shared loadout item, plan 70 8d1b2).
 pub(crate) fn draw_item_icon(batch: &mut UiBatch, assets: &Assets, f: &SlotFrame, d: &SlotDraw, center: [f32; 2], scale: f32, environment: [u8; 4], fade: f32) -> Result<f32, SlotDrawError> {
     let it = &d.item;
     let t = it.type_;
     let tex = assets.get(&format!("Images/Item_{t}"));
-    let frame = [0, 0, tex.size[0] as i32, tex.size[1] as i32];
+    let size = [tex.size[0] as i32, tex.size[1] as i32];
+    let frame = if d.animated { animation_frame(t, f.item_ticks, size) } else { [0, 0, size[0], size[1]] };
     // DrawItem_GetColorAndScale (2972-2988): the light, then the fit to sizeLimit 32.
     let mut scale2: f32 = 1.0;
     let item_light = arr(item_get_light(rgba(environment), &mut scale2, t, 1.0, f.ess_scale, f.disco));
@@ -890,6 +908,15 @@ mod coin_draw_tests {
         SlotDraw { link_point_id: -1, item, color: [0, 0, 0, 0], context, slot: 3, position: [10.0, 20.0], light: [0, 0, 0, 0], scale: 1.0, count: -1, animated: false, pulse: 0, glow: Default::default() }
     }
 
+    #[test]
+    fn the_animated_items_step_their_sheet() {
+        // The fallen star: eight frames of 24, five ticks each, forth and back.
+        let row = |ticks| animation_frame(75, ticks, [22, 192])[1] / 24;
+        assert_eq!([0, 4, 5, 35, 40, 65, 70].map(row), [0, 0, 1, 7, 6, 1, 0]);
+        assert_eq!(animation_frame(520, 6 * 5, [20, 88]), [0, 22, 20, 20]);
+        assert_eq!(animation_frame(357, 1_000_000, [30, 90]), [0, 0, 30, 28], "food keeps its first frame");
+    }
+
     fn slot_frame() -> SlotFrame {
         SlotFrame {
             selected_item: 0,
@@ -906,6 +933,7 @@ mod coin_draw_tests {
             potion_delay: 0,
             potion_delay_time: 1,
             mana_potion_delay: 0,
+            item_ticks: 0,
         }
     }
 
@@ -1078,6 +1106,7 @@ mod glow_draw_tests {
             potion_delay: 0,
             potion_delay_time: 0,
             mana_potion_delay: 0,
+            item_ticks: 0,
         }
     }
 }
@@ -1111,6 +1140,7 @@ mod link_point_draw_tests {
             potion_delay: 0,
             potion_delay_time: 1,
             mana_potion_delay: 0,
+            item_ticks: 0,
         }
     }
 

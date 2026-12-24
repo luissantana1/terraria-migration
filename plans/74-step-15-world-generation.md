@@ -268,5 +268,22 @@ says something at its first tick (`LinkedLocal.End`).
 0 differences. The client by scripted clicks (`tools/new-world-check.sh`): create, play, walk; its file equals vanilla's apart from ids, dates and the time each pass took (`tools/world-file-compare.py`). By hand scripts: Escape, a secret seed,
 a special seed through the advanced screen, the world that is already open, a damaged world. A small world takes about 7 seconds in the client. Workspace tests: 5,963 passed, 0 failed.
 
-**Open.** The linked host does not save the world when the game ends (since 10a), so what is built in a new world is lost; the creation of a character writes no file yet (10a). Visual gaps: the tips on "Loading world data:", its percentage,
+**Open.** Saving a played world came the same day (next section). The creation of a character writes no file yet (10a). Visual gaps: the tips on "Loading world data:", its percentage,
 the sparkles of a newly entered secret seed. Not checked: medium and large worlds through the client's menu, languages other than English in the client.
+
+## World saving status (2026-12-24, asked for by the user): done
+
+**What is saved.** The world, the character and the explored map, together: on Save & Exit, on closing the game and by the autosave (every 10 minutes when Autosave is on, vanilla's rule; `TRS_AUTOSAVE_S` for checks).
+- Host: the link's existing action `SaveCharacter` now saves the world too (`ProfileActions.SaveWorld`: vanilla's `SaveWorld` with the temporary times, on a thread, behind the write guard; `[PROFILE] world saved`). No link, input or snapshot change.
+  The server's own 10-minute autosave stays off in the linked host (`LinkedLocal.Begin`). `HostTransport.Die` waits for the save before the process ends; the client gives an ending host up to 60 s before it stops it.
+- Client: `map_save.rs` reads and writes vanilla's `.map` file (`<character>/<world id>.map`; one that cannot be read is kept as `.map.bad`). Save & Exit ends the host and starts another behind the title menu; Play always opens the world
+  from its file. What runs behind the title menu is never saved. The angler's "already done today" is read when a character enters.
+- `tools/run-native-preview.sh` still starts from a fresh copy of the sandbox; `KEEP=1` goes on with what the last run saved.
+
+**Found and fixed on the way** (Save & Exit could not be reached): the inventory stopped drawing at the first animated item (a fallen star, food); the Settings button never showed with the inventory open; the options window, its Controls page
+and its Achievements page drew nothing (no batch was begun).
+
+**Checked** with `tools/capture/saveworld.script` through `tools/new-world-check.sh`, native and `NATIVE_SIM=0`: dig, Save & Exit, Play again: the hole is there and the map is loaded. Also Play right after Save & Exit, autosave, closing the
+game, and a session without the title menu; the time of day goes on. A small world takes 0.7-1.5 s to save.
+
+**Open.** Medium and large worlds were not timed. The creation of a character still writes no file. Visual gaps: the Controls page shows the keys but not the names of the actions; the Achievements page lists no achievements in the game, and the hotbar and minimap stay drawn beside it.

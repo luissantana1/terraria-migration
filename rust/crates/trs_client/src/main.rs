@@ -107,8 +107,19 @@ fn open_live_view(s: &mut SimLink<trs_client::host_link::HostLink>) -> Result<(W
     Ok((v, feed))
 }
 
-/// The host writes the character's file before it is stopped (it runs the action at its next tick, so two ticks go out).
-fn save_character(s: &mut SimLink<trs_client::host_link::HostLink>) {
+type HostThread = std::thread::JoinHandle<Result<trs_client::host_link::HostLink, String>>;
+
+/// Starts a host with `world` on a thread, after the one that runs (or still starts) has ended and written its files.
+fn open_host(port: u16, world: String, old: Option<SimLink<trs_client::host_link::HostLink>>, starting: Option<HostThread>) -> HostThread {
+    std::thread::spawn(move || {
+        drop(old);
+        drop(starting.map(|t| t.join()));
+        trs_client::host_link::HostLink::spawn_world(port, &world)
+    })
+}
+
+/// The host writes the character and the world before it ends (it takes the action at its next tick, so two ticks go out).
+fn save_game(s: &mut SimLink<trs_client::host_link::HostLink>) {
     // In lock-step again, so that the two ticks are the ones after the request.
     if let Err(e) = s.stop_clock() {
         eprintln!("[client] stopping the tick clock: {e}");
@@ -263,8 +274,13 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     trs_client::switches::set_linked(sim.is_some());
     // Plan 74, 15-9b: the world the host has open; a Play of another one starts the host again with it.
     let host_cmd = env(trs_client::host_link::ENV_HOST_CMD).filter(|_| sim.is_some()).unwrap_or_default();
-    let mut hosted = trs_client::host_link::cmd_value(&host_cmd, "-world").map(String::from);
-    let mut opening: Option<(std::thread::JoinHandle<Result<trs_client::host_link::HostLink, String>>, String)> = None;
+    let menu_world = trs_client::host_link::cmd_value(&host_cmd, "-world").unwrap_or_default().to_string();
+    let link_port = frame::port_from_env(env(trs_client::host_link::ENV_HOST_PORT).as_deref(), Some(host_cmd.as_str()).filter(|c| !c.is_empty()))?.unwrap_or(frame::DEFAULT_HOST_PORT);
+    // The host that starts, with the world a Play asked for (none: the host behind the menu).
+    let mut opening: Option<(HostThread, Option<String>)> = None;
+    // A game is being played (not the title menu), and Save and Quit was pressed.
+    let (mut in_world, mut leave_world) = (!env_flag("TRS_MENU", false), false);
+    let mut map_save: Option<trs_client::map_save::MapSave> = None;
     let mut world = match env("TRS_WORLD") {
         // Plan 72, 10a.4: with a host link the tiles come from the link (the tile feed below), not from the file.
         Some(path) if sim.is_some() => {
@@ -549,6 +565,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
     let mut last_aim = trs_client::host_link::Aim::default();
     let mut frame_mouse_interface = false;
     let mut prev_hud_left = false;
+    // TRS_AUTOSAVE_S: another time than vanilla's ten minutes (for checks).
+    let autosave_every = Duration::from_secs(env("TRS_AUTOSAVE_S").and_then(|s| s.parse().ok()).unwrap_or(600));
     let mut autosave_last = Instant::now();
     let mut block_mouse = trs_client::input_send::BlockMouse::default();
     let mut hotbar_prev_key: Option<i32> = None;
@@ -1455,6 +1473,8 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
         // Plan 72, 10a.9 follow-up item 1: the host's flag is copied on its edge; the Escape toggle is the client's (`inventory_toggle`).
         inventory.sync_host(sim.as_ref().and_then(|s| s.dresser()).is_some_and(|d| d.player_inventory));
         let host_inventory_open = inventory.open();
+        let main_mh = map_client.as_ref().map_or(0, |m| if !m.view.fullscreen && m.map_style == 1 { trs_ui::minimap::MH_MINIMAP } else { 0 }).min(hud_screen.height - 600);
+        let mut inventory_extra_slots = 0;
         // Plan 72, 10a.5 phase 3: the hotbar's frame, owned (the name texts come from the loaded `Localization`). `inventoryBack` is
         // `(byte)invAlpha` from the layer 24 step (plan 72, 10a.6 item 2; it was a 220 stand-in before).
         // Plan 72, 10a.6 item 2: `DrawInterface_24_InterfaceLogic2` (pristine Main.cs 46678-46704) steps `invAlpha` once per interface draw and
@@ -1612,39 +1632,65 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     eprintln!("[client] settings saved from the title menu: {ok} (controls profile file: {profiles_ok})");
                 }
             }
-            // Plan 72, 10a.12: the menu's file actions go to the host (select, favourite, rename, delete).
+            // Save and Quit: the map, the character and the world are saved, and the host ends when they are written. A new one stands behind the
+            // menu (it has the lists and does the menu's file actions), without the character.
+            if std::mem::take(&mut leave_world) {
+                in_world = false;
+                if let (Some(mc), Some(f)) = (&map_client, &mut map_save) {
+                    f.save(&mc.store);
+                }
+                let mut old = sim.take();
+                if let Some(s) = &mut old {
+                    save_game(s);
+                }
+                (world, tile_feed, effects, map_client) = (None, None, None, None);
+                opening = Some((open_host(link_port, menu_world.clone(), old, None), None));
+            }
+            // Plan 72, 10a.12: the menu's file actions go to the host (favourite, rename, delete). The character comes with the world (below).
+            menu.host_actions.retain(|a| !matches!(a, trs_client::profile_actions::ProfileAction::SelectCharacter(_)));
             if let Some(s) = &mut sim {
                 for a in menu.host_actions.drain(..) {
                     s.queue_profile(a);
                 }
-            } else {
+            } else if opening.is_none() {
                 menu.host_actions.clear();
             }
-            // Plan 74, 15-9b: Play of a world the host does not have open. The host ends (its character saved first), a new one opens the world
-            // on a thread while the menu shows the status text, and then everything that belongs to a world starts anew.
-            if let Some(path) = menu.wait_for_world(hosted.as_deref()) {
-                if let Some(mut s) = sim.take() {
-                    save_character(&mut s);
-                }
-                (world, tile_feed, effects, hosted) = (None, None, None, None);
-                let port = frame::port_from_env(env(trs_client::host_link::ENV_HOST_PORT).as_deref(), Some(&host_cmd))?.unwrap_or(frame::DEFAULT_HOST_PORT);
-                let p = path.clone();
+            // Plan 74, 15-9b: Play. The host behind the menu ends and a new one opens the picked world from its file, on a thread while the menu
+            // shows the status text; then everything that belongs to a world starts anew.
+            if let Some(path) = menu.wait_for_world() {
+                let (old, before) = (sim.take(), opening.take().map(|(t, _)| t));
+                (world, tile_feed, effects) = (None, None, None);
                 eprintln!("[client] the host opens {path}");
-                opening = Some((std::thread::spawn(move || trs_client::host_link::HostLink::spawn_world(port, &p)), path));
+                opening = Some((open_host(link_port, path.clone(), old, before), Some(path)));
+            }
+            if opening.as_ref().is_some_and(|(t, p)| t.is_finished() && p.is_none()) {
+                let (thread, _) = opening.take().expect("just seen");
+                match thread.join().unwrap_or_else(|_| Err("the thread ended".into())) {
+                    Ok(link) => {
+                        let mut s = SimLink::paced(link, if pace_probe.is_some() { 0 } else { frame::link_fps_from_env() });
+                        s.set_smooth(smooth && tick_clock);
+                        sim = Some(s);
+                    }
+                    Err(e) => eprintln!("[client] no host behind the menu: {e}"),
+                }
             }
             if opening.as_ref().is_some_and(|(t, _)| t.is_finished()) {
-                let (thread, path) = opening.take().expect("just seen");
+                let (thread, path) = opening.take().map(|(t, p)| (t, p.unwrap_or_default())).expect("just seen");
+                let character = menu.selected_character();
                 let opened = thread.join().unwrap_or_else(|_| Err("the thread ended".into())).and_then(|link| {
                     let mut s = SimLink::paced(link, if pace_probe.is_some() { 0 } else { frame::link_fps_from_env() });
                     s.set_smooth(smooth && tick_clock);
-                    if let Some(id) = menu.selected_character() {
-                        s.queue_profile(trs_client::profile_actions::ProfileAction::SelectCharacter(id));
+                    if let Some(id) = &character {
+                        s.queue_profile(trs_client::profile_actions::ProfileAction::SelectCharacter(id.clone()));
                     }
                     open_live_view(&mut s).map(|(v, feed)| (s, v, feed)).map_err(|e| e.to_string())
                 });
                 menu.world_opened(opened.is_ok());
                 match opened {
-                    Err(e) => eprintln!("[client] {path} did not open: {e}"),
+                    Err(e) => {
+                        eprintln!("[client] {path} did not open: {e}");
+                        opening = Some((open_host(link_port, menu_world.clone(), None, None), None));
+                    }
                     Ok((s, v, feed)) => {
                         effects = Effects::from_env().map(|mut fx| {
                             fx.load_world(&v.world);
@@ -1655,13 +1701,20 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             b.lock_step = true;
                             b.set_world(&v.world);
                         }
-                        (sim, world, tile_feed, hosted) = (Some(s), Some(v), Some(feed), Some(path));
+                        let mut mc = trs_client::map_client::MapClient::new(v.world.width, v.world.height);
+                        let info = std::fs::read(&path).ok().and_then(|f| trs_world::wld::read_info(&f).ok());
+                        map_save = info.zip(character).and_then(|(w, c)| trs_client::map_save::MapSave::new(std::path::Path::new(&c), &w));
+                        if let Some(f) = &mut map_save {
+                            f.load(&mut mc.store, &v.world);
+                        }
+                        (map_client, in_world, autosave_last) = (Some(mc), true, Instant::now());
+                        (sim, world, tile_feed) = (Some(s), Some(v), Some(feed));
                         (npcs, projs, players) = (Npcs::from_env(), Projs::from_env(), PlayerLayer::from_env());
                         entity_lights = trs_client::lights::EntityLights::from_env();
                         scene_driver = trs_client::audio_scene::SceneDriver::new();
                         lightning_state = trs_client::lightning::Lightning::new();
                         (reveal_ready_frames, scene_last_pos, black_fade_in, dead_at) = (0, None, 0, None);
-                        (map_client, hover_state) = (None, Default::default());
+                        hover_state = Default::default();
                         bestiary = Default::default();
                         creative = Default::default();
                         emote = Default::default();
@@ -1985,13 +2038,21 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 mouse_left: hud_screen.mouse_left,
                                 mouse_left_release: hud_screen.mouse_left_release,
                                 dead: dead_now,
+                                player_inventory: host_inventory_open,
+                                extra_accessory_slots: 0,
+                                mh: main_mh,
+                                mouse_interface: false,
                                 window: [hud_screen.width, hud_screen.height],
                                 full_screen: window_full,
                                 lookup: &lookup,
                                 fonts: &fonts,
                                 assets: ui_bridge.assets(),
                             };
-                            match options.draw_window(&mut ui_batch, &frame) {
+                            let drawn = ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).and_then(|_| {
+                                let w = options.draw_window(&mut ui_batch, &frame);
+                                ui_batch.end().and(w)
+                            });
+                            match drawn {
                                 Ok(w) => {
                                     if w.cursor {
                                         if let Some(snap) = snap_now {
@@ -2007,6 +2068,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                     if w.outcome.open_achievements {
                                         let texts = trs_client::achievements_client::texts(&lookup);
                                         achievements.open_in_game([hud_screen.width, hud_screen.height], hud_screen.ui_scale, ui_bridge.assets(), texts, ach_feed.list(&lookup));
+                                        inventory.fancy_opened();
                                     }
                                     if w.outcome.toggle_fullscreen {
                                         options_fullscreen = true;
@@ -2027,16 +2089,25 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                     if menu.controls.is_open() {
                         let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
                         menu.controls.update_at(mouse, hud_screen.mouse_left, false);
-                        if let Err(e) = menu.controls.draw(mouse, hud_screen.mouse_left, &mut ui_batch) {
+                        let drawn = ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).and_then(|_| {
+                            let r = menu.controls.draw(mouse, hud_screen.mouse_left, &mut ui_batch);
+                            ui_batch.end().and(r)
+                        });
+                        if let Err(e) = drawn {
                             trs_client::debug_eprintln!("[client] controls: {e:?}");
+                        }
+                        if let Some(snap) = snap_now {
+                            if let Err(e) = trs_client::hud::draw_cursor_layer(&hud, &mut ui_batch, ui_bridge.assets(), &hud_screen, snap) {
+                                trs_client::debug_eprintln!("[client] cursor: {e:?}");
+                            }
                         }
                         return false;
                     }
                     !open
                 }
                 "Vanilla: Settings Button" => {
-                    // Plan 72, 10a.9f: `DrawInterface_29_SettingsButton` with the window closed (the button shows for a dead player;
-                    // the inventory gate is a known blocker). A click opens the window.
+                    // Plan 72, 10a.9f: `DrawInterface_29_SettingsButton` with the window closed (the button shows with the
+                    // inventory open or for a dead player). A click opens the window.
                     if let (true, Some(fonts)) = (ui_bridge.ready(), ui_bridge.fonts()) {
                         let lookup = |k: &str| loader.as_ref().and_then(|l| l.localization.as_ref()).and_then(|loc| loc.manager.get_text_value(k).ok()).unwrap_or_default();
                         let frame = trs_client::options_client::OptionsFrame {
@@ -2045,6 +2116,10 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             mouse_left: hud_screen.mouse_left,
                             mouse_left_release: hud_screen.mouse_left_release,
                             dead: dead_now,
+                            player_inventory: host_inventory_open,
+                            extra_accessory_slots: inventory_extra_slots,
+                            mh: main_mh,
+                            mouse_interface: frame_mouse_interface,
                             window: [hud_screen.width, hud_screen.height],
                             full_screen: window_full,
                             lookup: &lookup,
@@ -2157,7 +2232,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                                 screen_width: hud_screen.width,
                                 screen_height: hud_screen.height,
                                 // `Main.mH`: the minimap pushes the equipment column (and the housing page) down (`DrawInterface_16_MapOrMinimap`).
-                                mh: map_client.as_ref().map_or(0, |m| if !m.view.fullscreen && m.map_style == 1 { trs_ui::minimap::MH_MINIMAP } else { 0 }).min(hud_screen.height - 600),
+                                mh: main_mh,
                                 mouse: [hud_screen.mouse[0] as i32, hud_screen.mouse[1] as i32],
                                 mouse_left: hud_screen.mouse_left,
                                 mouse_left_release: hud_screen.mouse_left_release,
@@ -2218,6 +2293,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                             match trs_client::inventory_layer::draw_layer(&mut inv_state, &mut ui_batch, ui_bridge.assets(), &fonts, &t, &pf, &h.frame, &text, &gate, cont.as_ref(), bn.as_ref(), cr.as_ref(), hud_screen.ui_scale) {
                                 Ok(out) => {
                                     frame_mouse_interface |= out.mouse_interface;
+                                    inventory_extra_slots = out.extra_slots;
                                     // Plan 72, 10a.9 round 3 item 1: the grid's hover (`ItemSlot.Handle` -> `MouseHover` on the slot under the
                                     // mouse, Main.cs 41918-41932). The hotbar (layer 30, drawn after) replaces it when both are hovered.
                                     if let (true, Some(loc)) = (gate.player_inventory, loader.as_ref().and_then(|l| l.localization.as_ref())) {
@@ -2655,8 +2731,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                         if let Some(fonts) = ui_bridge.fonts() {
                             let mouse = [hud_screen.mouse[0] as f32, hud_screen.mouse[1] as f32];
                             let _ = achievements.update(mouse, hud_screen.mouse_left);
+                            if !achievements.is_open() {
+                                inventory.fancy_closed();
+                            }
                             let pulse = hotbar_frame.as_ref().map_or(0, |h| h.frame.mouse_text_colour);
-                            if let Err(e) = achievements.draw(&mut ui_batch, &fonts, mouse, hud_screen.mouse_left, pulse) {
+                            let drawn = ui_batch.begin(trs_render::Blend::Alpha, trs_render::SpriteSampler::Linear, Some(trs_ui::layer_driver::ui_matrix(hud_screen.ui_scale))).and_then(|_| {
+                                let r = achievements.draw(&mut ui_batch, &fonts, mouse, hud_screen.mouse_left, pulse);
+                                ui_batch.end().and(r)
+                            });
+                            if let Err(e) = drawn {
                                 trs_client::debug_eprintln!("[client] achievements: {e:?}");
                             }
                         }
@@ -2992,9 +3075,7 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             }
         }
         if std::mem::take(&mut options_save_quit) && menu_on {
-            if let Some(s) = &mut sim {
-                s.queue_profile(trs_client::profile_actions::ProfileAction::SaveCharacter);
-            }
+            leave_world = true;
             menu.return_to_title();
         }
         if std::mem::take(&mut options_fullscreen) {
@@ -3012,12 +3093,15 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
                 platform.stop_text_input();
             }
         }
-        // Plan 72, 10a.12: vanilla's autosave (`autoSave`, every 10 minutes) saves the character; the host writes the `.plr`.
-        if autosave_last.elapsed() >= Duration::from_secs(600) {
+        // Plan 72, 10a.12: vanilla's autosave (`autoSave`, every 10 minutes): the host writes the character and the world, the client the map.
+        if autosave_last.elapsed() >= autosave_every {
             autosave_last = Instant::now();
             if options.settings().auto_save {
                 if let Some(s) = &mut sim {
                     s.queue_profile(trs_client::profile_actions::ProfileAction::SaveCharacter);
+                }
+                if let (Some(mc), Some(f)) = (&map_client, &mut map_save) {
+                    f.save(&mc.store);
                 }
             }
         }
@@ -3121,9 +3205,14 @@ fn run() -> Result<(FrameStats, LoadFrames), Box<dyn std::error::Error>> {
             eprintln!("[client] settings saved at exit: {ok} (controls profile file: {profiles_ok})");
         }
     }
-    // Plan 72, 10a.12: the character is saved on exit (the host runs the action at its next tick, so two ticks go out).
-    if let Some(s) = &mut sim {
-        save_character(s);
+    // Plan 72, 10a.12: the game is saved on exit, not what runs behind the title menu.
+    if in_world {
+        if let (Some(mc), Some(f)) = (&map_client, &mut map_save) {
+            f.save(&mc.store);
+        }
+        if let Some(s) = &mut sim {
+            save_game(s);
+        }
     }
     eprintln!("[client] layers: {layer_frames} frames, {layer_visits} layer visits ({} layers, {} wired)", layers.table().layers().len(), layers.wired_count());
     if ui_bridge_on {
