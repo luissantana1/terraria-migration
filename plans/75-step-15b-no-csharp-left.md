@@ -10,7 +10,7 @@ Rust (3,000-5,000 lines). Vanilla's network code is not ported at all.
 - Reachable from the linked host's tick, files, startup and bridges, without what has a Rust version: **108,700 C# lines in 3,955 methods**. An upper bound: virtual calls count every override, and client branches and old formats are in it.
 - Another 24,800 lines have a function of the same name in `trs_worldgen` (tile frames, `Check*`, tree growth). They have to be used from there, not ported again.
 - The bridges, thrown away at the end: 53,700 lines counted by the graph, 68,500 in all.
-- **What Rust still asks C#:** about 530 numbered calls and services in `terraria_rs` (`CALL_`, `SVC_`, `SERVICE_`, `S_`, `NET_`) and 29 host traits (`*Env`, `*Host`). C# owns the players, NPCs, projectiles, items, chests and world values; Rust owns the tiles while
+- **What Rust still asks C#:** about 3,350 questions, listed in `75a-questions-to-csharp.tsv` (15b-0; the first count, 530, had only the named constants): 2,520 calls and 810 operations of 29 host traits (`*Env`, `*Host`). C# owns the players, NPCs, projectiles, items, chests and world values; Rust owns the tiles while
   the native sim is on. The 19 phases of `sim/tick.rs` are still started by C#, in Rust's order.
 - Not in the number: network (step 13), UI, drawing, sound (the client has them), world generation (done), Steam and social (not ported).
 
@@ -38,7 +38,7 @@ Rust (3,000-5,000 lines). Vanilla's network code is not ported at all.
 
 | Step | What | C# lines | By hand | Time | Wave |
 |---|---|---:|---:|---|---|
-| **15b-0** | **The state and the empty host.** Who owns what: players, NPCs, projectiles, items, chests, signs, tile entities, world values, sets, the sync event list. New crate for it; decide the one tile store and the one copy of frames, collision and liquid; the state writer in the C# host and the compare tool; list of the 530 calls with the owner of each answer | | 2,000-3,000 | 1.5-2 h | alone |
+| **15b-0** | **The state and the empty host.** Who owns what: players, NPCs, projectiles, items, chests, signs, tile entities, world values, sets, the sync event list. **DONE 2026-12-24, status below.** New crate for it; decide the one tile store and the one copy of frames, collision and liquid; the state writer in the C# host and the compare tool; list of the calls with the owner of each answer | | 2,000-3,000 | 1.5-2 h | alone |
 | **15b-1** | **The translator for gameplay,** proven on wiring and logic sensors: classes with Rust records behind them, `Main.*` values, events, sync entries | 3,500 | 1,000-1,500 | 1.5-2.5 h | alone |
 | **15b-2** | **Data tables:** NPC defaults and scaling, tile and NPC sets, `TileObjectData`, mounts, minecart, bestiary, banners, drop database, dyes, achievements, shop preferences, `ContentSamples` | 27,000 | 500-1,000 | 1.5-2.5 h | A |
 | **15b-3** | **Files:** world load and save, character load and save, favourites, settings and server config. Creating a character writes its file (gap since 10a) | 5,500 | 500-800 | 1-1.5 h | A |
@@ -46,14 +46,14 @@ Rust (3,000-5,000 lines). Vanilla's network code is not ported at all.
 | **15b-5** | **Players and items, the rest:** spawn, sitting, sleeping, smart cursor, quick stack, crafting leftovers, world items, mounts, portals | 16,000 | 500-1,000 | 1.5-2.5 h | B |
 | **15b-6** | **NPCs and projectiles, the rest:** chat texts, housing leftovers, hit tests, kill services, kites, damage records | 14,000 | 500-1,000 | 1-2 h | B |
 | **15b-7** | **Events and small systems:** Old One's Army, invasions, parties, lantern night, sandstorm, tile entities, pylons, happiness, bestiary progress, Journey powers, achievements, help texts | 16,000 | 500-1,000 | 1.5-2 h | B |
-| **15b-8** | **The answers.** The 530 calls and 29 traits answered from the Rust state, module by module: tiles and items, players, NPCs, projectiles. Leftover calls of 10b (`UpdateBuffs`, `UpdateEquips`, the 6 small ones) go native | | 5,000-8,000 | 2-3.5 h | alone |
+| **15b-8** | **The answers.** The 3,350 questions of 75a answered from the Rust state, module by module: tiles and items, players, NPCs, projectiles. Try first to translate the C# that answers them today (the cases in `csharp/common/PortDiag`), instead of writing them by hand. Leftover calls of 10b (`UpdateBuffs`, `UpdateEquips`, the 6 small ones) go native | | 5,000-8,000 | 3-6 h | alone |
 | **15b-9** | **Main loop and server:** the 19 phases in Rust, start, pause, autosave, sleep, day rate, the console commands, chat commands; twin run | 9,000 | 1,000-1,500 | 1-1.5 h | beside 15b-8 |
 | **15b-10** | **The switch:** a Rust host program with today's link and snapshot; the client starts it instead of Mono (`NATIVE_HOST=0` for the old one). Same feeds, same saves | | 1,500-2,500 | 1.5-2.5 h | alone |
 | **15b-11** | **Smoke tests in parts** and repairs; a long session; tick time alone | | 200-500 | 0.5-1.5 h | tests side by side |
 | **15b-12** | **Remove the C#:** tests moved to the native build, `server/`, `host/`, `csharp/`, their build scripts and the rewriter out; docs | | 200-500 | 0.5-1 h | alone |
-| **Total** | | **109,000** | **14,000-23,000** | **17-28 h** | |
+| **Total** | | **109,000** | **14,000-23,000** | **18-31 h** | |
 
-Waves A and B with three agents each: **about 12-19 h**. (First estimate given to the user: 15-25 h, 11-17 h with agents; the split adds the switch and the repairs.)
+Waves A and B with three agents each: **about 13-22 h**. (First estimate given to the user: 15-25 h, 11-17 h with agents; the split adds the switch and the repairs.)
 
 ```
 15b-0 -> 15b-1 -> A: 15b-2 | 15b-3 | 15b-4 -> B: 15b-5 | 15b-6 | 15b-7 -> 15b-8 | 15b-9 -> 15b-10 -> 15b-11 -> 15b-12
@@ -81,3 +81,25 @@ Waves A and B with three agents each: **about 12-19 h**. (First estimate given t
 2. Before 15b-12: the removal of `server/`, `host/` and `csharp/` (they stay in the git history).
 3. Agents, and which model, before wave A.
 4. Any snapshot, input or link change that turns out to be needed.
+
+## 15b-0 status (2026-12-24): done
+
+**Result:** the whole state of the running game exists as Rust types, and the state the C# host writes loads into it and compares equal, field by field, object by object, tile by tile: in the played sandbox world (native modules on) and in a
+new world (`NATIVE_SIM=0`), three ticks each. An empty Rust host runs the 28 phases of the tick in vanilla's order at 60 a second and stops cleanly.
+
+- **The state:** crate `trs_game`. `src/state/` is written by the step 15 translator from vanilla's C# (`tools/worldgen-translate/run-state.sh`, 10 s): 3,001 static fields, 148 classes, 74 structs. `tools/worldgen-translate/state.txt` says what is outside
+  (network, drawing, sound, menus, tools). `src/state/left_out.txt` names every vanilla field that is not held, with the reason. 15b-1 adds methods to the same definitions.
+- **The writer:** `csharp/common/PortDiag/StateDump.cs` (`STATE_DUMP`, inert without it), the format of the step 15 dumps. It writes every field the rules do not exclude, known to Rust or not. `tools/state-dump.sh NAME [WORLD] [TICKS]` plays a world without a window (about 30 s, two side by side).
+- **The check:** `game_state_check DIR`. Fails on a different value, on a field of the host that is neither held nor on the list, and if one of four values changed on purpose (time, an NPC's life, a stack in the last chest, a wall in the corner) is not found as exactly one difference.
+- **The host:** `trs_host DIR [--ticks N] [--phases]`; phases in `src/tick.rs`, each with the sub-step that fills it; per-phase random streams as `SwapRandom`; `src/sync.rs` records what vanilla would send.
+- **The meter:** `trs_host DIR --twin` runs one tick from the C# host's state and compares with the C# host's next one: **140 differences left** in the played world (`--twin` needs two ticks in a row, `60,61`).
+
+**Decisions:**
+- Players, NPCs, projectiles, items and dropped items are classes of their own with `Entity`'s fields, objects behind shared references as in C#. The native modules keep their plain records; the host copies in and out around them, as the C# host does. So rule 6 holds for the
+  modules, not for the state: step 12 splits the work on the records.
+- The tile code of `trs_worldgen` is translated for a world in the making (dead branches cut). For play it is translated again from the same C# with the other facts; nothing is written by hand twice.
+
+**Not covered yet:** `Item.UseSound` and texts (outside; the client looks them up); tables behind interfaces (drop rules, bestiary, shop preferences, NPC profiles, Journey powers: 15b-2, 15b-7); `Projectile.customHitbox`, `Dust.customData`, `Mount._mountSpecificData` (`object`: 15b-5, 15b-6);
+the static fields of generic classes (`TileEntityType<T>.EntityTypeID`); player slots nobody plays in are written closed. Writing a state takes the C# host about 8 s, too slow for a long twin run: 15b-9 needs a faster way (only what can change).
+
+**75a is a first pass.** Its answer column was made by scripts from the called methods and only spot-checked: `native` mostly means that a Rust function of that name or a hook exists. About 190 rows count as effects but draw from `Main.rand` in C#: the draws have to stay even where the effect is only recorded.

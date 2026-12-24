@@ -522,6 +522,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "trs_game"
+version = "0.1.0"
+dependencies = [
+ "terraria_rs",
+ "trs_worldgen",
+]
+
+[[package]]
 name = "trs_input"
 version = "0.1.0"
 dependencies = [

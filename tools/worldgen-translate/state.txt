@@ -1,0 +1,69 @@
+# Plan 75, 15b-0: what is not part of the game's state (the rest of the C# source is). See `GameState` in Translate.cs.
+# out NAME.  a namespace      out NAME  a type and what is nested in it      in NAME  an exception
+# The network (step 13).
+out Terraria.Net.
+out Terraria.Netplay
+out Terraria.NetMessage
+out Terraria.MessageBuffer
+out Terraria.RemoteClient
+out Terraria.RemoteServer
+out Terraria.Social.
+# Drawing, sound, menus, input: the client's.
+out Terraria.Graphics.
+out Terraria.UI.
+out Terraria.GameContent.UI.
+out Terraria.GameContent.Drawing.
+out Terraria.GameContent.Skies.
+out Terraria.GameContent.Shaders.
+out Terraria.GameContent.Animations.
+out Terraria.GameContent.RGB.
+out Terraria.GameContent.TextureAssets
+out Terraria.GameContent.FontAssets
+out Terraria.Audio.
+out Terraria.GameInput.
+out Terraria.Map.
+out Terraria.Cinematics.
+# Main itself is a window; its static fields are the state.
+out Terraria.Testing.
+in Terraria.Testing.WorldUpdateStepper
+out Terraria.WorldBuilding.
+in Terraria.WorldBuilding.LandmassData
+out Terraria.GameContent.Generation.
+out Terraria.GameContent.Biomes.
+out Terraria.Localization.
+out Terraria.Initializers.
+out Terraria.Utilities.
+in Terraria.Utilities.UnifiedRandom
+out Terraria.DataStructures.IEntitySource
+out Microsoft.Xna.Framework.Graphics.
+out Microsoft.Xna.Framework.Input.
+out Microsoft.Xna.Framework.Audio.
+out ReLogic.
+in ReLogic.Utilities.Vector2D
+out System.Threading.
+out System.IO.
+out System.Random
+out object
+out Terraria.ID.SoundID
+out Terraria.ID.Colors
+# Things only a client shows. What makes them in the game's code is a recorded effect.
+out Terraria.Dust
+out Terraria.Gore
+out Terraria.Rain
+out Terraria.CombatText
+out Terraria.PopupText
+out Terraria.WaterfallManager
+out Terraria.Physics.CollisionVisualizer
+out Terraria.GameContent.ChromaHotkeyPainter
+# Tools, measuring, start.
+out Terraria.PortDiag.
+out Terraria.TimeLogger
+out Terraria.FrameSkipTest
+out Terraria.Program
+out Terraria.DebugOptions
+out Terraria.GameContent.LootSimulation.
+out Terraria.IO.ResourcePack
+out Terraria.IO.ResourcePackList
+out BCrypt.
+out Terraria.Properties.
+out Extensions.

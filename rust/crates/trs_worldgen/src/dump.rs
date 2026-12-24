@@ -209,6 +209,18 @@ impl State {
     pub fn static_bytes(&self, name: &str) -> &[u8] {
         &self.statics[name]
     }
+    /// The classes of all objects in this state with their field names.
+    pub fn classes(&self) -> std::collections::BTreeMap<String, Vec<String>> {
+        let mut r = std::collections::BTreeMap::new();
+        for id in self.objects.keys() {
+            if let Object::Class(name, fields) = &*self.object(*id) {
+                if !r.contains_key(name) {
+                    r.insert(name.clone(), fields.iter().map(|f| f.0.clone()).collect());
+                }
+            }
+        }
+        r
+    }
     pub fn object_bytes(&self, id: i32) -> &[u8] {
         &self.objects[&id]
     }

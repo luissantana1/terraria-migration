@@ -924,8 +924,8 @@ impl Rand {
     }
 }
 
-/// `string`: null by default.
-#[derive(Clone, Default, PartialEq, Debug)]
+/// `string`: null by default. Equal by its text, as in C#.
+#[derive(Clone, Default, PartialEq, Eq, Hash, Debug)]
 pub struct Str(pub Option<Rc<str>>);
 
 impl Str {
@@ -1145,5 +1145,35 @@ mod query_tests {
         assert!(s.add(a.clone()) && s.add(b) && !s.add(a.clone()) && s.contains(&a) && s.count() == 2);
         let mut e = Enumerator::new(&List::from_vec(vec![5, 6]));
         assert!(e.move_next() && e.current() == 5 && e.move_next() && e.current() == 6 && !e.move_next());
+    }
+}
+
+// Arrays and lists as fields of structs: the same object or not, as in C#.
+impl<T> PartialEq for Arr<T> {
+    fn eq(&self, o: &Self) -> bool {
+        match (&self.0, &o.0) {
+            (None, None) => true,
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+impl<T> PartialEq for List<T> {
+    fn eq(&self, o: &Self) -> bool {
+        match (&self.0, &o.0) {
+            (None, None) => true,
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+impl<T> std::fmt::Debug for Arr<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(if self.0.is_none() { "null" } else { "an array" })
+    }
+}
+impl<T> std::fmt::Debug for List<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(if self.0.is_none() { "null" } else { "a list" })
     }
 }

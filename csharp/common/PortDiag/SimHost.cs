@@ -600,7 +600,7 @@ internal static unsafe class SimHost
 	{
 		LinkedLocal.LookTiles(); // Plan 72 round 2: Main.signHover / signBubble for the linked local player (tooltip and bubble)
 		try { EndTickBody(); }
-		finally { LinkedLocal.End(); }
+		finally { LinkedLocal.End(); StateDump.EndTick(); } // Plan 75, 15b-0: the whole state for the native game's checks; inert without STATE_DUMP.
 	}
 
 	private static void EndTickBody()

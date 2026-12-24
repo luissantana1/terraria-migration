@@ -398,3 +398,33 @@ impl Vector4 {
         Vector4 { x: v.x, y: v.y, z, w }
     }
 }
+
+/// `Vector3`, `Color` and `TimeSpan`: only the running game's state has them.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct Vector3 {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+}
+struct_val!(Vector3 { x = "X", y = "Y", z = "Z" });
+
+/// Red in the lowest byte, as XNA packs it.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Hash)]
+pub struct Color {
+    pub packed: u32,
+}
+struct_val!(Color { packed = "packedValue" });
+
+/// In ticks of 100 ns.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Hash)]
+pub struct TimeSpan {
+    pub ticks: i64,
+}
+struct_val!(TimeSpan { ticks = "_ticks" });
+
+/// `System.DateTime`: ticks of 100 ns since the year 1, the kind of time in the two highest bits.
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Hash)]
+pub struct DateTime {
+    pub data: u64,
+}
+struct_val!(DateTime { data = "_dateData" });

@@ -66,6 +66,10 @@ impl<'a> Checker<'a> {
     pub fn new(state: &'a State) -> Self {
         Checker { state, pairs: HashMap::new(), back: HashMap::new(), fields: HashMap::new(), whole: HashSet::new(), differences: Vec::new() }
     }
+    /// The classes of the objects compared so far, with the fields the native side has.
+    pub fn compared(&self) -> &HashMap<String, HashSet<String>> {
+        &self.fields
+    }
     pub fn differ(&mut self, path: &str, native: impl std::fmt::Display, vanilla: impl std::fmt::Display) {
         self.differences.push(format!("{path}: native {native}, vanilla {vanilla}"));
     }
@@ -413,9 +417,39 @@ impl<T: Val + Copy> Fields for Boxed<T> {
         f("Value", &self.value);
     }
 }
-/// A generator an object of a pass holds is the shared one; no object of the state has one.
+/// The random streams of the running game's state. (The world generator's own one is compared by worldgen_check.)
 impl Fields for crate::rt::Rand {
-    fn visit(&self, _: &mut dyn FnMut(&str, &dyn Field)) {}
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn Field)) {
+        f("SeedArray", &RandTable(self));
+        f("inext", &RandPlace(self));
+    }
+}
+struct RandTable<'a>(&'a crate::rt::Rand);
+struct RandPlace<'a>(&'a crate::rt::Rand);
+impl Field for RandTable<'_> {
+    fn load(&self, v: &Value, l: &mut Loader) {
+        let Value::Object(id) = v else { panic!("{v:?} is not a random stream's table") };
+        let o = l.state.object(*id);
+        let Object::Array(_, items) = &*o else { panic!("object {id} is not an array") };
+        let mut a = [0i32; 56];
+        a.iter_mut().zip(items).for_each(|(a, v)| *a = i32::load(v, l));
+        self.0.set_state(self.0.state().0, a);
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let Value::Object(id) = v else { return c.differ(path, "a table", format!("{v:?}")) };
+        c.whole.insert(*id);
+        let o = c.state.object(*id);
+        let Object::Array(_, items) = &*o else { return c.differ(path, "a table", format!("{o:?}")) };
+        check_items(&self.0.state().1, items, c, path);
+    }
+}
+impl Field for RandPlace<'_> {
+    fn load(&self, v: &Value, l: &mut Loader) {
+        self.0.set_state(u32::load(v, l), self.0.state().1);
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        self.0.state().0.check(v, c, path)
+    }
 }
 impl<A: Val + Default + Clone + 'static, B: Val + Default + Clone + 'static> Fields for Pair<A, B> {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn Field)) {
@@ -426,7 +460,8 @@ impl<A: Val + Default + Clone + 'static, B: Val + Default + Clone + 'static> Fie
 impl<T: Fields> Val for Ref<T> {
     fn load(v: &Value, l: &mut Loader) -> Self {
         let id = match v {
-            Value::Null => return Ref::default(),
+            // An object the dump leaves closed (StateDump.cs: the player slots nobody plays in).
+            Value::Null | Value::Other(_) => return Ref::default(),
             Value::Object(id) => *id,
             _ => panic!("{v:?} is not an object"),
         };
@@ -443,6 +478,9 @@ impl<T: Fields> Val for Ref<T> {
         a
     }
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        if matches!(v, Value::Other(_)) && self.is_null() {
+            return;
+        }
         let Some((_, o)) = c.enter(v, self.address(), path) else { return };
         let Object::Class(name, fields) = &*o else { return c.differ(path, "an object", format!("{o:?}")) };
         if !c.fields.contains_key(name) {

@@ -33,6 +33,8 @@ static class Program
 		var trees = src.AsParallel().AsOrdered().Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), opt, p)).ToList();
 		var c = CSharpCompilation.Create("x", trees, refs.Where(File.Exists).Distinct().Select(r => MetadataReference.CreateFromFile(r)), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
 		var passes = File.ReadLines(a[1]).Select(l => l.Split('#')[0].Trim()).Where(l => l.Length > 0).ToList();
+		// `state LIST OUT`: plan 75, the state of the whole running game (GameState below).
+		if (a.Length > 3 && a[3] == "state") return GameState.Write(new Translator(c), c, passes, a[2]);
 		var t = new Translator(c);
 		t.Run(passes);
 		if (t.Errors.Count > 0)
@@ -71,9 +73,12 @@ static class Facts
 	static bool Inert(string f) => f == "Terraria.DataStructures.IEntitySource" || f.StartsWith("Terraria.DataStructures.EntitySource_") || f.StartsWith("Terraria.DataStructures.AEntitySource_");
 	public static bool IsInert(ITypeSymbol t) => t != null && Inert(t.ToDisplayString());
 
+	/// Set while the state of the running game is written: what is outside it (state.txt), in place of `CutTypes`.
+	public static Func<ITypeSymbol, bool> Outside;
 	public static bool IsCut(ITypeSymbol t)
 	{
 		if (t == null) return false;
+		if (Outside != null) return t is IArrayTypeSymbol o ? IsCut(o.ElementType) : t is INamedTypeSymbol { IsGenericType: true } og && og.TypeArguments.Any(IsCut) || Outside(t);
 		if (t.ToDisplayString() == "System.Collections.Generic.List<Microsoft.Xna.Framework.Color>") return false;
 		if (t is IArrayTypeSymbol a) return IsCut(a.ElementType);
 		if (t is INamedTypeSymbol g && g.IsGenericType && g.TypeArguments.Any(IsCut)) return true;
@@ -236,8 +241,12 @@ sealed class Translator
 	// A base class and everything derived from it share one Rust object: the fields of all its classes that are used, and `kind`, the class it was made
 	// as. So a conversion between them is nothing, and a virtual call is a `match` on the kind.
 
+	/// `Terraria.Entity`: players, NPCs, projectiles and dropped items are classes of their own in Rust, each with the entity's fields.
+	static bool IsEntity(ITypeSymbol t) => t != null && Full(t) == "Terraria.Entity";
 	/// The base class in the source. `GenBase` has only static members, and a list as a base is a field (see `ListBase`).
-	public static INamedTypeSymbol Base(INamedTypeSymbol t) => t.BaseType != null && t.TypeKind == TypeKind.Class && IsSource(t.BaseType) && !t.BaseType.IsGenericType && Full(t.BaseType) != "Terraria.WorldBuilding.GenBase" ? t.BaseType : t.TypeKind == TypeKind.Class ? t.Interfaces.FirstOrDefault(Marker) : null;
+	public static INamedTypeSymbol Base(INamedTypeSymbol t) => Facts.Outside != null && Helper(t.BaseType) ? t.BaseType.BaseType : t.BaseType != null && t.TypeKind == TypeKind.Class && IsSource(t.BaseType) && !t.BaseType.IsGenericType && !IsEntity(t.BaseType) && Full(t.BaseType) != "Terraria.WorldBuilding.GenBase" ? t.BaseType : t.TypeKind == TypeKind.Class ? t.Interfaces.FirstOrDefault(Marker) : null;
+	/// `class TESomething : TileEntityType<TESomething>`: a generic class between that has no fields of its own.
+	static bool Helper(INamedTypeSymbol b) => b != null && b.IsGenericType && IsSource(b) && b.BaseType.SpecialType != SpecialType.System_Object && !b.GetMembers().OfType<IFieldSymbol>().Any(f => !f.IsStatic && !f.IsConst);
 	/// An interface without members: a base class like any other.
 	public static bool Marker(INamedTypeSymbol t) => t.TypeKind == TypeKind.Interface && Full(t) == "Terraria.GameContent.Generation.Dungeon.Features.IDungeonFeature";
 	public static INamedTypeSymbol Root(INamedTypeSymbol t) { while (Base(t) is INamedTypeSymbol b) t = b; return t; }
@@ -339,6 +348,7 @@ sealed class Translator
 	static readonly Dictionary<string, string> ExternStructs = new Dictionary<string, string>
 	{
 		["System.DateTime"] = "()", ["ReLogic.Utilities.Vector2D"] = "Vector2D", ["Microsoft.Xna.Framework.Rectangle"] = "Rectangle", ["Microsoft.Xna.Framework.Point"] = "Point", ["Microsoft.Xna.Framework.Vector2"] = "Vector2", ["Microsoft.Xna.Framework.Vector4"] = "Vector4",
+		["Microsoft.Xna.Framework.Vector3"] = "Vector3", ["Microsoft.Xna.Framework.Color"] = "Color", ["System.TimeSpan"] = "TimeSpan",
 	};
 
 	public static bool IsSequence(ITypeSymbol t) => t is INamedTypeSymbol n && n.IsGenericType && Full(n.OriginalDefinition) == "System.Collections.Generic.IEnumerable<T>";
@@ -357,14 +367,14 @@ sealed class Translator
 		string p = Prim(t);
 		if (p != null) return p;
 		// `coatingColors`: only the number of them counts.
-		if (Full(t) == "System.Collections.Generic.List<Microsoft.Xna.Framework.Color>") return "i32";
+		if (Facts.Outside == null && Full(t) == "System.Collections.Generic.List<Microsoft.Xna.Framework.Color>") return "i32";
 		if (Facts.IsCut(t)) return "Cut";
 		if (t.SpecialType == SpecialType.System_String) return "Str";
 		if (Full(t) == "Terraria.Utilities.UnifiedRandom") return "Ref<Rand>";
 		if (t is IArrayTypeSymbol a) { if (a.Rank > 2) throw new Unsupported(at, "an array with " + a.Rank + " dimensions"); return (a.Rank == 2 ? "Arr2<" : "Arr<") + Type(a.ElementType, at) + ">"; }
 		if (t is INamedTypeSymbol col && col.IsGenericType && Full(col.OriginalDefinition) == "System.Collections.Generic.HashSet<T>") return "Set<" + Type(col.TypeArguments[0], at) + ">";
 		if (t is INamedTypeSymbol que && que.IsGenericType && Full(que.OriginalDefinition) == "System.Collections.Generic.Queue<T>") return "Queue<" + Type(que.TypeArguments[0], at) + ">";
-		if (t is INamedTypeSymbol dic && dic.IsGenericType && Full(dic.OriginalDefinition) == "System.Collections.Generic.Dictionary<TKey, TValue>") return "Map<" + Type(dic.TypeArguments[0], at) + ", " + Type(dic.TypeArguments[1], at) + ">";
+		if (t is INamedTypeSymbol dic && dic.IsGenericType && Full(dic.OriginalDefinition) is "System.Collections.Generic.Dictionary<TKey, TValue>" or "System.Collections.Concurrent.ConcurrentDictionary<TKey, TValue>") return "Map<" + Type(dic.TypeArguments[0], at) + ", " + Type(dic.TypeArguments[1], at) + ">";
 		if (t is INamedTypeSymbol del && del.TypeKind == TypeKind.Delegate) return "Fun<" + Signature(del, at) + ">";
 		if (IsBox(t)) return "Ref<Boxed<" + Type(((INamedTypeSymbol)t).TypeArguments[0], at) + ">>";
 		if (IsPair(t)) return "Ref<Pair<" + string.Join(", ", ((INamedTypeSymbol)t).TypeArguments.Select(x => Type(x, at))) + ">>";
@@ -374,6 +384,7 @@ sealed class Translator
 		if (IsList(t) || IsSequence(t)) return "List<" + Type(((INamedTypeSymbol)t).TypeArguments[0], at) + ">";
 		if (JustList(t)) return Type(ListBase(t), at);
 		if (IsTile(t)) return "TileRef<'a>";
+		if (Facts.Outside != null && Full(t) == "System.DateTime") return "DateTime";
 		if (ExternStructs.TryGetValue(Full(t), out string e)) return e;
 		if (t is INamedTypeSymbol n && !n.IsGenericType && IsSource(n))
 		{
@@ -381,11 +392,13 @@ sealed class Translator
 			if (n.TypeKind == TypeKind.Class && !n.IsStatic || Marker(n))
 			{
 				var top = Root(n);
-				if (!Marker(top) && top.BaseType.SpecialType != SpecialType.System_Object && ListBase(top) == null && Full(top.BaseType) != "Terraria.WorldBuilding.GenBase") throw new Unsupported(at, "the class " + Full(n) + " has the base class " + Full(top.BaseType));
+				if (IsEntity(top)) throw new Unsupported(at, "an entity of any kind");
+				if (!Marker(top) && !IsEntity(top.BaseType) && top.BaseType.SpecialType != SpecialType.System_Object && ListBase(top) == null && Full(top.BaseType) != "Terraria.WorldBuilding.GenBase") throw new Unsupported(at, "the class " + Full(n) + " has the base class " + Full(top.BaseType));
 				string m = Module(top);
 				if (!_classFields.ContainsKey(m))
 				{
 					_classFields[m] = new SortedDictionary<string, (string, string)>(StringComparer.Ordinal);
+					if (Facts.Outside != null) { NewClasses.Enqueue(top); return "Ref<" + m + "::Object>"; }
 					if (ListBase(top) is INamedTypeSymbol lb) _classFields[m]["base_"] = ("the list", Type(lb, at));
 					// The dungeon styles are made when the game starts: they come with the state, each as its own class.
 					if (Full(top) == "Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyleData") foreach (var dt in Derived(_c.Assembly.GlobalNamespace, top).ToList()) Made(dt);
@@ -405,12 +418,58 @@ sealed class Translator
 		return "dyn for<'x> Fn(" + string.Join(", ", new[] { "&'x Gen" }.Concat(m.Parameters.Where(p => !Dropped(p.Type)).Select(p => (p.RefKind == RefKind.None ? "" : "&mut ") + Type(p.Type, at)))).Replace("'a", "'x") + ")" + (m.ReturnsVoid ? "" : " -> " + Type(m.ReturnType, at).Replace("'a", "'x"));
 	}
 
+	// ---- the state of the running game (GameState) ----
+	public readonly Queue<INamedTypeSymbol> NewClasses = new Queue<INamedTypeSymbol>();
+	/// The fields the Rust state leaves out: C# name and reason.
+	public readonly SortedDictionary<string, string> Left = new SortedDictionary<string, string>(StringComparer.Ordinal);
+	public void WholeClass(INamedTypeSymbol top)
+	{
+		var family = InFamily(top) ? Derived(_c.Assembly.GlobalNamespace, top).ToList() : new List<INamedTypeSymbol>();
+		foreach (var t in family.Where(t => !t.IsAbstract)) Made(t);
+		if (IsEntity(top.BaseType))
+			foreach (var f in top.BaseType.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst)) Keep(f, () => _classFields[Module(top)][MemberName(f)] = (f.Name, Type(f.Type, null)));
+		// `Derived` gives the classes that can be made; the abstract ones between them and the root have fields too.
+		foreach (var t in family.SelectMany(Up).Append(top).Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default).ToList())
+		{
+			if (!SymbolEqualityComparer.Default.Equals(t, top)) Events(t);
+			foreach (var f in t.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst)) Keep(f, () => InstanceField(f.AssociatedSymbol ?? f, f.Type, null));
+		}
+		Events(top);
+		// What a base class leaves out, its derived classes leave out: a state file names only the object's own class.
+		foreach (var t in family.Append(top).Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default))
+			for (var b = t.BaseType; b != null && IsSource(b); b = b.BaseType)
+				foreach (var m in b.GetMembers().Where(m => !m.IsStatic && m is IFieldSymbol or IEventSymbol))
+				{
+					string n = "." + ((m as IFieldSymbol)?.AssociatedSymbol ?? m).Name;
+					if (Left.TryGetValue(CsName(b) + n, out string why)) Left[CsName(t) + n] = why;
+				}
+	}
+	static IEnumerable<INamedTypeSymbol> Up(INamedTypeSymbol t) { for (; t != null; t = Base(t)) yield return t; }
+	void Events(INamedTypeSymbol t)
+	{
+		foreach (var e in t.GetMembers().OfType<IEventSymbol>().Where(e => !e.IsAbstract)) Left[CsName(t) + "." + e.Name] = "an event";
+	}
+	public void WholeStatics(INamedTypeSymbol t)
+	{
+		Events(t);
+		foreach (var f in t.GetMembers().OfType<IFieldSymbol>().Where(f => f.IsStatic && !f.IsConst)) Keep(f, () => StaticField(f.AssociatedSymbol ?? f, f.Type, null));
+	}
+	void Keep(IFieldSymbol f, Action keep)
+	{
+		string name = CsName(f.ContainingType) + "." + (f.AssociatedSymbol ?? f).Name;
+		if (HoldsDelegate(f.Type) || f.Type is INamedTypeSymbol { IsGenericType: true } g && g.TypeArguments.Any(HoldsDelegate)) { Left[name] = "a delegate"; return; }
+		if (Facts.IsCut(f.Type)) { Left[name] = "outside: " + Full(f.Type); return; }
+		try { keep(); } catch (Unsupported e) { Left[name] = e.Message.StartsWith("?: ") ? e.Message.Substring(3) : e.Message; }
+	}
+	public (int classes, int structs, int fields, int statics) Counts => (_classFields.Count, _structs.Count, _classFields.Sum(c => c.Value.Count), _statics.Sum(c => c.Value.Count));
+
 	string Struct(INamedTypeSymbol n, SyntaxNode at)
 	{
 		string m = Module(n);
 		if (_structs.ContainsKey(m)) return m + "::Struct";
 		_structs[m] = "";
-		var fs = n.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst).Select(f => (name: MemberName(f.AssociatedSymbol ?? f), cs: (f.AssociatedSymbol ?? f).Name, ty: Type(f.Type, at))).ToList();
+		if (Facts.Outside != null) foreach (var f in n.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst)) Keep(f, () => Type(f.Type, at));
+		var fs = n.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst && !(Facts.Outside != null && Left.ContainsKey(CsName(n) + "." + (f.AssociatedSymbol ?? f).Name))).Select(f => (name: MemberName(f.AssociatedSymbol ?? f), cs: (f.AssociatedSymbol ?? f).Name, ty: Type(f.Type, at))).ToList();
 		if (fs.Any(f => f.ty.Contains("'a"))) throw new Unsupported(at, "a struct that holds a tile");
 		string hash = fs.Any(f => f.ty is "f32" or "f64" || !IsPlain(f.ty)) ? "" : ", Eq, Hash";
 		string copy = n.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic && !f.IsConst).All(f => IsCopy(f.Type)) ? ", Copy" : "";
@@ -786,6 +845,52 @@ sealed class Translator
 		return (table, calls);
 	}
 
+	/// The structs, classes and static fields of one module.
+	void Definitions(string key, StringBuilder b)
+	{
+		if (_structs.TryGetValue(key, out string st)) b.Append(st).Append('\n');
+		if (_classFields.TryGetValue(key, out var cf))
+		{
+			bool family = InFamily(_moduleOwner[key]);
+			var made = _made.TryGetValue(key, out var ml) ? ml.OrderBy(t => CsName(t), StringComparer.Ordinal).ToList() : new List<INamedTypeSymbol>();
+			for (int i = 0; i < made.Count; i++) b.Append($"/// `{CsName(made[i])}`.\npub const {Kind(made[i])}: u16 = {i + 1};\n");
+			string only(string f)
+			{
+				if (!_fieldOwner.TryGetValue(key + "." + f, out var o) || SymbolEqualityComparer.Default.Equals(o, _moduleOwner[key])) return "";
+				var ks = made.Where(t => Is(t, o)).Select(Kind).ToList();
+				return ks.Count == 0 ? "if false " : "if matches!(self.kind.get(), " + string.Join(" | ", ks) + ") ";
+			}
+			string visit(KeyValuePair<string, (string cs, string ty)> f) { string call = $"f(\"{f.Value.cs}\", &self.{f.Key})", when = only(f.Key); return when == "" ? call + ";\n" : when + "{\n" + call + ";\n}\n"; }
+			b.Append("/// `" + CsName(_moduleOwner[key]) + "`" + (family ? " and the classes derived from it" : "") + ": the fields the translated code uses.\n#[derive(Default)]\npub struct Object {\n" + (family ? "/// The class the object was made as.\npub kind: Var<u16>,\n" : "") + string.Concat(cf.Select(f => $"pub {f.Key}: Var<{f.Value.ty}>,\n")) + "}\n");
+			// `MemberwiseClone`.
+			if (key == "item") b.Append("impl Object {\npub fn copy(&self) -> Ref<Object> {\nRef::new(Object { " + string.Concat(cf.Select(f => f.Key + ": Var::new(self." + f.Key + ".get()), ")) + "})\n}\n}\n");
+			b.Append("impl crate::check::Fields for Object {\nfn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {\n" + string.Concat(cf.Where(f => f.Key != "base_").Select(visit)) + (cf.ContainsKey("base_") ? "crate::check::list_base(&self.base_, f);\n" : "") + "}\n"
+				+ (made.Count == 0 ? "" : "fn set_class(&self, name: &str) {\nself.kind.set(match name {\n" + string.Concat(made.Select(t => $"\"{CsName(t)}\" => {Kind(t)},\n")) + "_ => 0,\n});\n}\n") + "}\n\n");
+			if (key == "item" && Facts.Outside == null)
+				b.Append("impl Object {\npub fn record(&self) -> terraria_rs::item_record::ItemRecord {\nlet mut r = terraria_rs::item_record::ItemRecord::default();\n" + string.Concat(cf.Where(f => _itemRecord.Contains(f.Key)).Select(f => $"r.{f.Key} = self.{f.Key}.get(){(f.Value.ty == "bool" ? " as u8" : "")};\n")) + "r\n}\n"
+					+ "pub fn set_record(&self, r: &terraria_rs::item_record::ItemRecord) {\n" + string.Concat(cf.Where(f => _itemRecord.Contains(f.Key)).Select(f => $"self.{f.Key}.set(r.{f.Key}{(f.Value.ty == "bool" ? " != 0" : "")});\n")) + "}\n}\n\n");
+		}
+		if (_statics.TryGetValue(key, out var sf))
+		{
+			b.Append("/// The static fields of `" + CsName(_moduleOwner[key]) + "` the translated code uses.\n#[derive(Default)]\npub struct Statics {\n" + string.Concat(sf.Select(f => $"pub {f.Key}: Var<{f.Value.ty}>,\n")) + "}\n");
+			b.Append("impl Statics {\npub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {\n" + string.Concat(sf.Where(f => !_inits.ContainsKey("g." + key + "." + f.Key)).Select(f => $"f(\"{f.Value.cs}\", &self.{f.Key});\n")) + "}\n}\n\n");
+		}
+	}
+
+	/// The files of the running game's state (GameState).
+	public Dictionary<string, string> StateFiles()
+	{
+		const string head = "// @generated by tools/worldgen-translate from the decompiled C#. Do not edit: change the translator or state.txt and run tools/worldgen-translate/run-state.sh.\n";
+		var r = new Dictionary<string, string>();
+		var used = _modules.Keys.Where(m => _statics.ContainsKey(m) || _classFields.ContainsKey(m) || _structs.ContainsKey(m)).ToList();
+		foreach (string m in used) { var b = new StringBuilder(head + "use super::*;\n\n"); Definitions(m, b); r[m + ".rs"] = b.Replace("crate::check", "trs_worldgen::check").Replace("crate::struct_val!", "trs_worldgen::struct_val!").ToString(); }
+		var s = _statics.Keys.ToList();
+		r["statics.rs"] = head + "use super::*;\n\n/// Every static field of the running game, by class.\n#[derive(Default)]\npub struct Statics {\n" + string.Concat(s.Select(m => $"pub {m}: {m}::Statics,\n")) + "}\nimpl Statics {\n/// Every static field with its C# name.\npub fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {\n" + string.Concat(s.Select(m => $"self.{m}.visit(f);\n")) + "}\n}\n";
+		r["mod.rs"] = head + "// The C# text decides the shape of this code, not Rust's habits.\n#![allow(unused_imports, unused_variables, dead_code, private_interfaces)]\n#![allow(clippy::all)]\n\npub use trs_worldgen::rt::*;\npub use trs_worldgen::vals::*;\n\n" + string.Concat(used.Append("statics").OrderBy(x => x, StringComparer.Ordinal).Select(m => $"pub mod {m};\n"));
+		r["left_out.txt"] = string.Concat(Left.Select(l => l.Key + "\t" + l.Value + "\n"));
+		return r;
+	}
+
 	public Dictionary<string, string> Files()
 	{
 		const string head = "// @generated by tools/worldgen-translate from the decompiled C#. Do not edit: change the translator or its pass list and run tools/worldgen-translate/run.sh.\n";
@@ -794,33 +899,7 @@ sealed class Translator
 		foreach (var m in _modules)
 		{
 			var b = new StringBuilder(head + uses);
-			if (_structs.TryGetValue(m.Key, out string st)) b.Append(st).Append('\n');
-			if (_classFields.TryGetValue(m.Key, out var cf))
-			{
-				bool family = InFamily(_moduleOwner[m.Key]);
-				var made = _made.TryGetValue(m.Key, out var ml) ? ml.OrderBy(t => CsName(t), StringComparer.Ordinal).ToList() : new List<INamedTypeSymbol>();
-				for (int i = 0; i < made.Count; i++) b.Append($"/// `{CsName(made[i])}`.\npub const {Kind(made[i])}: u16 = {i + 1};\n");
-				string only(string f)
-				{
-					if (!_fieldOwner.TryGetValue(m.Key + "." + f, out var o) || SymbolEqualityComparer.Default.Equals(o, _moduleOwner[m.Key])) return "";
-					var ks = made.Where(t => Is(t, o)).Select(Kind).ToList();
-					return ks.Count == 0 ? "if false " : "if matches!(self.kind.get(), " + string.Join(" | ", ks) + ") ";
-				}
-				string visit(KeyValuePair<string, (string cs, string ty)> f) { string call = $"f(\"{f.Value.cs}\", &self.{f.Key})", when = only(f.Key); return when == "" ? call + ";\n" : when + "{\n" + call + ";\n}\n"; }
-				b.Append("/// `" + CsName(_moduleOwner[m.Key]) + "`" + (family ? " and the classes derived from it" : "") + ": the fields the translated code uses.\n#[derive(Default)]\npub struct Object {\n" + (family ? "/// The class the object was made as.\npub kind: Var<u16>,\n" : "") + string.Concat(cf.Select(f => $"pub {f.Key}: Var<{f.Value.ty}>,\n")) + "}\n");
-				// `MemberwiseClone`.
-				if (m.Key == "item") b.Append("impl Object {\npub fn copy(&self) -> Ref<Object> {\nRef::new(Object { " + string.Concat(cf.Select(f => f.Key + ": Var::new(self." + f.Key + ".get()), ")) + "})\n}\n}\n");
-				b.Append("impl crate::check::Fields for Object {\nfn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {\n" + string.Concat(cf.Where(f => f.Key != "base_").Select(visit)) + (cf.ContainsKey("base_") ? "crate::check::list_base(&self.base_, f);\n" : "") + "}\n"
-					+ (made.Count == 0 ? "" : "fn set_class(&self, name: &str) {\nself.kind.set(match name {\n" + string.Concat(made.Select(t => $"\"{CsName(t)}\" => {Kind(t)},\n")) + "_ => 0,\n});\n}\n") + "}\n\n");
-				if (m.Key == "item")
-					b.Append("impl Object {\npub fn record(&self) -> terraria_rs::item_record::ItemRecord {\nlet mut r = terraria_rs::item_record::ItemRecord::default();\n" + string.Concat(cf.Where(f => _itemRecord.Contains(f.Key)).Select(f => $"r.{f.Key} = self.{f.Key}.get(){(f.Value.ty == "bool" ? " as u8" : "")};\n")) + "r\n}\n"
-						+ "pub fn set_record(&self, r: &terraria_rs::item_record::ItemRecord) {\n" + string.Concat(cf.Where(f => _itemRecord.Contains(f.Key)).Select(f => $"self.{f.Key}.set(r.{f.Key}{(f.Value.ty == "bool" ? " != 0" : "")});\n")) + "}\n}\n\n");
-			}
-			if (_statics.TryGetValue(m.Key, out var sf))
-			{
-				b.Append("/// The static fields of `" + CsName(_moduleOwner[m.Key]) + "` the translated code uses.\n#[derive(Default)]\npub struct Statics {\n" + string.Concat(sf.Select(f => $"pub {f.Key}: Var<{f.Value.ty}>,\n")) + "}\n");
-				b.Append("impl Statics {\npub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {\n" + string.Concat(sf.Where(f => !_inits.ContainsKey("g." + m.Key + "." + f.Key)).Select(f => $"f(\"{f.Value.cs}\", &self.{f.Key});\n")) + "}\n}\n\n");
-			}
+			Definitions(m.Key, b);
 			foreach (var f in m.Value) b.Append(f.Value).Append('\n');
 			r[m.Key + ".rs"] = b.ToString();
 		}
@@ -1960,5 +2039,26 @@ sealed class Emit
 		if (m.ReturnsVoid && post != "") return "{\n" + pre + call + ";\n" + post + "}";
 		if (post != "") return "{\n" + pre + "let r_ = " + call + ";\n" + post + "r_\n}";
 		return pre == "" ? call : "{\n" + pre + call + "\n}";
+	}
+}
+
+/// Plan 75, 15b-0: the state of the running game as Rust types, from the list tools/worldgen-translate/state.txt.
+static class GameState
+{
+	public static int Write(Translator t, Compilation c, List<string> list, string dir)
+	{
+		// `out NAME`: not part of the game's state. A name that ends in a dot is a namespace, any other a type with what is nested in it. `in NAME`: an exception to that.
+		var rules = list.Select(l => l.Split(' ', 2)).Select(l => (inside: l[0] == "in", name: l[1].Trim())).ToList();
+		bool Match(string f, string n) => n.EndsWith(".") ? f.StartsWith(n) : f == n || f.StartsWith(n + ".") || f.StartsWith(n + "<");
+		bool Outside(string f) => rules.Any(r => !r.inside && Match(f, r.name)) && !rules.Any(r => r.inside && Match(f, r.name));
+		Facts.Outside = s => s.TypeKind != TypeKind.TypeParameter && s.TypeKind != TypeKind.Enum && s.TypeKind != TypeKind.Array && Outside(s.ToDisplayString());
+		IEnumerable<INamedTypeSymbol> All(INamespaceOrTypeSymbol n) => n.GetMembers().OfType<INamespaceOrTypeSymbol>().SelectMany(m => m is INamedTypeSymbol t ? All(t).Prepend(t) : All(m));
+		foreach (var s in All(c.Assembly.GlobalNamespace).Where(s => Translator.IsSource(s) && !s.IsGenericType && s.TypeKind is TypeKind.Class or TypeKind.Struct && !s.IsImplicitlyDeclared && !Facts.Outside(s)).OrderBy(s => s.ToDisplayString(), StringComparer.Ordinal)) t.WholeStatics(s);
+		while (t.NewClasses.Count > 0) t.WholeClass(t.NewClasses.Dequeue());
+		Directory.CreateDirectory(dir);
+		foreach (var f in t.StateFiles()) File.WriteAllText(Path.Combine(dir, f.Key), f.Value);
+		var n = t.Counts;
+		Console.WriteLine($"{n.statics} static fields, {n.classes} classes with {n.fields} fields, {n.structs} structs; {t.Left.Count} fields left out");
+		return 0;
 	}
 }
