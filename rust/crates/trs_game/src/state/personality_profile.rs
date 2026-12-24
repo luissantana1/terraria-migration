@@ -3,7 +3,11 @@ use super::*;
 
 /// `Terraria.GameContent.Personalities.PersonalityProfile`: the fields the translated code uses.
 #[derive(Default)]
-pub struct Object {}
+pub struct Object {
+    pub shop_modifiers: Var<List<Ref<i_shop_personality_trait::Object>>>,
+}
 impl trs_worldgen::check::Fields for Object {
-    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {}
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        f("ShopModifiers", &self.shop_modifiers);
+    }
 }

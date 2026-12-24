@@ -106,6 +106,11 @@ pub fn get_pylon_type_from_pylon_tile_style<'a>(g: &'a Gen, mut pylon_style: i32
     return (pylon_style as u8);
 }
 
+/// Whether the object is a `GameContent.Tile_Entities.TETeleportationPylon`.
+pub fn is(o: &Ref<tile_entity::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_TELEPORTATION_PYLON)
+}
+
 /// `GameContent.Tile_Entities.TETeleportationPylon.OnPlaced` (TETeleportationPylon.cs:43).
 #[inline]
 pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
@@ -148,4 +153,29 @@ pub fn placement_preview_hook_check_if_can_place<'a>(
         return 1i32;
     }
     return 0i32;
+}
+
+/// `GameContent.Tile_Entities.TETeleportationPylon.TryGetPylonType` (TETeleportationPylon.cs:29).
+#[inline]
+pub fn try_get_pylon_type<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, pylon_type: &mut u8) -> bool {
+    return te_teleportation_pylon::try_get_pylon_type_from_tile_coords(
+        g,
+        this,
+        (this.position.get().x as i32),
+        (this.position.get().y as i32),
+        &mut (*pylon_type),
+    );
+}
+
+/// `GameContent.Tile_Entities.TETeleportationPylon.TryGetPylonTypeFromTileCoords` (TETeleportationPylon.cs:164).
+#[inline]
+pub fn try_get_pylon_type_from_tile_coords<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32, pylon_type: &mut u8) -> bool {
+    (*pylon_type) = 0u8;
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if ((tile.is_null() || !tile::active(g, tile)) || ((tile.type_.get() as i32) != 597i32)) {
+        return false;
+    }
+    let mut pylon_style: i32 = ((tile.frame_x.get() as i32) / 54i32);
+    (*pylon_type) = te_teleportation_pylon::get_pylon_type_from_pylon_tile_style(g, pylon_style);
+    return true;
 }

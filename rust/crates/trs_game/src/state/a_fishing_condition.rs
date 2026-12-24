@@ -12,12 +12,16 @@ pub const KIND_FISHING_CONDITIONS_QUEST_FISH_CONDITION_REMIX: u16 = 3;
 pub struct Object {
     /// The class the object was made as.
     pub kind: Var<u16>,
+    pub a_fish_drop_rule_populator_delegate_fishing_condition_condition: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<fishing_context::Object>) -> bool>>,
     pub can_be_skipped_for_display: Var<bool>,
     pub fishing_conditions_quest_fish_condition_checked_type: Var<i32>,
     pub fishing_conditions_quest_fish_condition_remix_checked_type: Var<i32>,
 }
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        if matches!(self.kind.get(), KIND_A_FISH_DROP_RULE_POPULATOR_DELEGATE_FISHING_CONDITION) {
+            f("_condition", &self.a_fish_drop_rule_populator_delegate_fishing_condition_condition);
+        }
         f("CanBeSkippedForDisplay", &self.can_be_skipped_for_display);
         if matches!(self.kind.get(), KIND_FISHING_CONDITIONS_QUEST_FISH_CONDITION) {
             f("CheckedType", &self.fishing_conditions_quest_fish_condition_checked_type);

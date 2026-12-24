@@ -4,14 +4,14 @@ use super::*;
 /// The static fields of `Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
-    pub blizzard: Var<Ref<spawn_condition_decorative_overlay_info_element::Object>>,
-    pub eclipse_sun: Var<Ref<spawn_condition_decorative_overlay_info_element::Object>>,
-    pub frost_moon: Var<Ref<spawn_condition_decorative_overlay_info_element::Object>>,
-    pub meteor: Var<Ref<spawn_condition_decorative_overlay_info_element::Object>>,
-    pub moon: Var<Ref<spawn_condition_decorative_overlay_info_element::Object>>,
-    pub pumpkin_moon: Var<Ref<spawn_condition_decorative_overlay_info_element::Object>>,
-    pub rain: Var<Ref<spawn_condition_decorative_overlay_info_element::Object>>,
-    pub sun: Var<Ref<spawn_condition_decorative_overlay_info_element::Object>>,
+    pub blizzard: Var<Ref<i_bestiary_info_element::Object>>,
+    pub eclipse_sun: Var<Ref<i_bestiary_info_element::Object>>,
+    pub frost_moon: Var<Ref<i_bestiary_info_element::Object>>,
+    pub meteor: Var<Ref<i_bestiary_info_element::Object>>,
+    pub moon: Var<Ref<i_bestiary_info_element::Object>>,
+    pub pumpkin_moon: Var<Ref<i_bestiary_info_element::Object>>,
+    pub rain: Var<Ref<i_bestiary_info_element::Object>>,
+    pub sun: Var<Ref<i_bestiary_info_element::Object>>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
@@ -34,42 +34,42 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.Sun", || {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.sun.set({
             let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay3"), Some(Color::white()));
-            o_.display_priority.set(1.0f32);
+            o_.spawn_condition_decorative_overlay_info_element_display_priority.set(1.0f32);
             o_
         })
     });
     g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.Moon", || {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.moon.set({
             let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay4"), Some(Color::white()));
-            o_.display_priority.set(1.0f32);
+            o_.spawn_condition_decorative_overlay_info_element_display_priority.set(1.0f32);
             o_
         })
     });
     g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.EclipseSun", || {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.eclipse_sun.set({
             let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay5"), Some(Color::white()));
-            o_.display_priority.set(1.0f32);
+            o_.spawn_condition_decorative_overlay_info_element_display_priority.set(1.0f32);
             o_
         })
     });
     g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.PumpkinMoon", || {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.pumpkin_moon.set({
             let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay8"), Some(Color::white()));
-            o_.display_priority.set(1.0f32);
+            o_.spawn_condition_decorative_overlay_info_element_display_priority.set(1.0f32);
             o_
         })
     });
     g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.FrostMoon", || {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.frost_moon.set({
             let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay9"), Some(Color::white()));
-            o_.display_priority.set(1.0f32);
+            o_.spawn_condition_decorative_overlay_info_element_display_priority.set(1.0f32);
             o_
         })
     });
     g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.Meteor", || {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.meteor.set({
             let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay7"), Some(Color::white()));
-            o_.display_priority.set(1.0f32);
+            o_.spawn_condition_decorative_overlay_info_element_display_priority.set(1.0f32);
             o_
         })
     });
@@ -77,14 +77,14 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.rain.set({
             let mut o_ =
                 spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay2"), Some(Color::new_i32_i32_i32(200i32, 200i32, 200i32)));
-            o_.display_priority.set(1.0f32);
+            o_.spawn_condition_decorative_overlay_info_element_display_priority.set(1.0f32);
             o_
         })
     });
     g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Visuals.Blizzard", || {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals.blizzard.set({
             let mut o_ = spawn_condition_decorative_overlay_info_element::new(g, Str::new("Images/MapBGOverlay6"), Some(Color::white()));
-            o_.display_priority.set(1.0f32);
+            o_.spawn_condition_decorative_overlay_info_element_display_priority.set(1.0f32);
             o_
         })
     });

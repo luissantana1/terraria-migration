@@ -12,12 +12,4992 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// Not translated yet: `Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.AddDropOverrides`.
-pub fn add_drop_overrides<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>, bestiary_database: Ref<bestiary_database::Object>) {
-    cut("later: Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.AddDropOverrides")
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.AddDropOverrides` (BestiaryDatabaseNPCsPopulator.cs:1987).
+#[inline]
+pub fn add_drop_overrides<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>, mut bestiary_database: Ref<bestiary_database::Object>) {
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 121i32)
+        .info
+        .get()
+        .add_range(bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 81i32).info.get().filter(|x_| item_drop_bestiary_info_element::is(&x_)));
 }
 
-/// Not translated yet: `Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.Populate`.
-pub fn populate<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>, database: Ref<bestiary_database::Object>) {
-    cut("later: Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.Populate")
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.AddEmptyEntries_CrittersAndEnemies_Automated` (BestiaryDatabaseNPCsPopulator.cs:765).
+#[inline]
+pub fn add_empty_entries_critters_and_enemies_automated<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>) {
+    let mut exclusions: Set<i32> = bestiary_database_np_cs_populator::get_exclusions(g);
+    {
+        let s1_ = g.content_samples.npcs_by_net_id.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<i32, Ref<npc::Object>> = s1_.get(i1_);
+            if (!exclusions.contains(&item.key.clone()) && !npc::get_is_like_a_town_npc(g, &item.value.clone())) {
+                if npc::get_counts_as_a_critter(g, &item.value.clone()) {
+                    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::critter(g, item.key.clone()));
+                } else {
+                    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::enemy(g, item.key.clone()));
+                }
+            }
+        }
+    }
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.AddNPCBiomeRelationships_AddDecorations_Automated` (BestiaryDatabaseNPCsPopulator.cs:1942).
+pub fn add_npc_biome_relationships_add_decorations_automated<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>) {
+    {
+        let s1_ = g.content_samples.npcs_by_net_id.get().to_list();
+        'l1: for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<i32, Ref<npc::Object>> = s1_.get(i1_);
+            let mut bestiary_entry: Ref<bestiary_entry::Object> = bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, item.key.clone());
+            if bestiary_entry.info.get().contains(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get()) {
+                if bestiary_entry.info.get().contains(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get()) {
+                    bestiary_entry::add_tags(
+                        g,
+                        &bestiary_entry,
+                        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+                            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals
+                            .blizzard
+                            .get()]),
+                    );
+                } else {
+                    bestiary_entry::add_tags(
+                        g,
+                        &bestiary_entry,
+                        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+                            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals
+                            .rain
+                            .get()]),
+                    );
+                }
+                continue 'l1;
+            }
+            if bestiary_entry.info.get().contains(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()) {
+                bestiary_entry::add_tags(
+                    g,
+                    &bestiary_entry,
+                    Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+                        .bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals
+                        .eclipse_sun
+                        .get()]),
+                );
+            }
+            if bestiary_entry.info.get().contains(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()) {
+                bestiary_entry::add_tags(
+                    g,
+                    &bestiary_entry,
+                    Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+                        .bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals
+                        .moon
+                        .get()]),
+                );
+            }
+            if bestiary_entry.info.get().contains(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get()) {
+                bestiary_entry::add_tags(
+                    g,
+                    &bestiary_entry,
+                    Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+                        .bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals
+                        .sun
+                        .get()]),
+                );
+            }
+            if bestiary_entry.info.get().contains(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.pumpkin_moon.get()) {
+                bestiary_entry::add_tags(
+                    g,
+                    &bestiary_entry,
+                    Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+                        .bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals
+                        .pumpkin_moon
+                        .get()]),
+                );
+            }
+            if bestiary_entry.info.get().contains(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.frost_moon.get()) {
+                bestiary_entry::add_tags(
+                    g,
+                    &bestiary_entry,
+                    Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+                        .bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals
+                        .frost_moon
+                        .get()]),
+                );
+            }
+            if bestiary_entry.info.get().contains(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.meteor.get()) {
+                bestiary_entry::add_tags(
+                    g,
+                    &bestiary_entry,
+                    Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+                        .bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals
+                        .moon
+                        .get()]),
+                );
+                bestiary_entry::add_tags(
+                    g,
+                    &bestiary_entry,
+                    Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+                        .bestiary_database_np_cs_populator_common_tags_spawn_conditions_visuals
+                        .meteor
+                        .get()]),
+                );
+            }
+        }
+    }
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.AddNPCBiomeRelationships_Automated` (BestiaryDatabaseNPCsPopulator.cs:802).
+pub fn add_npc_biome_relationships_automated<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>) {
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 357i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 448i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 606i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.graveyard.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 211i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 377i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 446i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 595i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 596i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 597i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 598i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 599i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 600i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 601i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 612i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 613i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 25i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 30i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.goblins.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 665i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 33i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 112i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 666i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 300i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 355i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 358i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 447i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 610i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.graveyard.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 210i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 261i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_mushroom
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 402i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .stardust_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 403i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .stardust_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 485i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 486i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 487i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 359i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 410i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .stardust_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 604i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.windy_day.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 605i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.windy_day.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 218i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_snow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 361i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 404i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .stardust_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 445i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 626i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 627i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 2i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 74i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 190i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 191i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 192i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 193i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 194i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 217i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 297i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 298i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 671i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 672i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 673i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 674i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 675i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 356i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 360i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface_mushroom.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_mushroom.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 655i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 653i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 654i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 442i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 444i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 669i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 677i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 676i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 582i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 583i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 584i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 585i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 1i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 59i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 138i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_hallow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 147i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 265i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 367i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 616i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 617i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 23i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.meteor.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 55i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 57i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 58i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 102i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 157i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 219i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 220i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 236i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 302i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 366i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 465i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 537i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 592i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 607i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 10i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 11i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 12i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 34i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 117i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 118i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 119i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 163i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.spider_nest.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 164i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.spider_nest.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 230i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 241i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 406i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .stardust_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 496i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 497i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 519i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 593i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 625i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 49i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 51i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 60i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 93i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 137i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_hallow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 184i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_snow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 204i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 224i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 259i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface_mushroom.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_mushroom.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 299i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 317i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 318i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 378i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 393i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 494i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 495i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 513i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 514i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 515i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 538i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 539i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 580i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 587i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 16i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 71i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 81i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 183i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 67i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 70i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 75i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 239i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 267i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 288i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 394i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 408i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .stardust_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 428i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .vortex_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 43i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 56i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 72i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 141i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 185i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_snow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 374i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_mushroom
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 375i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_mushroom
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 661i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 388i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 602i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 603i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 115i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 232i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 258i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface_mushroom.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_mushroom.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 409i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .stardust_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 462i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 516i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 42i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 46i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 47i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 69i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 231i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 235i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 247i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_temple.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 248i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_temple.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 303i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 304i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.graveyard.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 337i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.christmas.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 354i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.spider_nest.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 362i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 363i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 364i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 365i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 395i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 443i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 464i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 508i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 532i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 540i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.party.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 578i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 608i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 609i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 611i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 689i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 264i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 101i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 121i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 122i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 132i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 148i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 149i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 168i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 234i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 250i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 257i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface_mushroom.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_mushroom.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 421i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .nebula_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 470i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 472i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.goblins.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 478i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 546i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 581i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 615i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 256i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface_mushroom.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_mushroom.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 133i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 221i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 252i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.pirates.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 329i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 385i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 427i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .vortex_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 490i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 548i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 63i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 64i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 85i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 629i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_snow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 103i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 152i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 174i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 195i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 254i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .surface_mushroom
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 260i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface_mushroom.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_mushroom.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 382i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 383i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 386i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 389i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 466i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 467i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 489i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 530i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 175i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 176i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 188i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 3i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 7i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 8i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 9i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 95i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 96i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 97i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 98i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 99i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 100i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 120i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_hallow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 150i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_snow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 151i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 153i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 154i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_snow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 158i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 161i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 186i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 187i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 189i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 223i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 233i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 251i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 319i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 320i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 321i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 331i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 332i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 338i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 339i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 340i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 341i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 342i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 350i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 381i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 492i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.pirates.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 510i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 511i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 512i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 552i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 553i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 554i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 590i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 82i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 116i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 166i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 199i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_temple.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 263i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 371i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 461i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 463i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 523i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 52i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 200i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 244i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 255i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .surface_mushroom
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 384i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 387i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 390i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 418i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 420i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .nebula_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 460i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 468i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 524i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 525i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .corrupt_underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 526i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .crimson_underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 527i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .hallow_underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 536i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 566i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 567i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 53i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 169i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_snow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 301i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.graveyard.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 690i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.graveyard.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 391i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 405i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .stardust_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 423i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .nebula_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 438i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 498i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 499i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 500i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 501i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 502i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 503i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 504i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 505i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 506i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 534i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 568i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 569i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 21i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 24i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 26i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.goblins.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 27i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.goblins.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 28i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.goblins.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 29i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.goblins.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 31i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 32i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 44i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 73i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 77i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 78i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 79i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .corrupt_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 630i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .crimson_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 80i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .hallow_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 104i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 111i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.goblins.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 140i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 159i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 162i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 196i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 198i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_temple.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 201i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 202i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 203i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 212i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.pirates.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 213i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.pirates.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 242i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 269i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 270i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 272i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 273i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 275i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 276i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 277i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 278i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 279i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 280i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 281i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 282i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 283i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 284i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 285i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 286i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 287i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 294i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 295i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 296i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 310i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 311i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 312i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 313i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 316i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.graveyard.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 326i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 415i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 449i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 450i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 451i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 452i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 471i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.goblins.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 482i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.granite.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 572i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 573i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 143i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_legion
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 144i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_legion
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 145i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_legion
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 155i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 271i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 274i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 314i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 352i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 379i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 509i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 555i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 556i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 557i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 61i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 110i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 206i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_snow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 214i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.pirates.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 215i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.pirates.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 216i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.pirates.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 225i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 291i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 292i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 293i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 347i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 412i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 413i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 414i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 469i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 473i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 474i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_crimson
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 475i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_hallow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 476i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 483i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.granite.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 586i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 62i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 131i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 165i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.spider_nest.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 167i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_snow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 197i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_snow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 226i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_temple.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 237i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 238i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.spider_nest.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 480i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.marble.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 528i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 529i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 289i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 693i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 694i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 439i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 440i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 533i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 170i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.corrupt_ice.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 171i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.hallow_ice.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 179i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_crimson
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 180i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.crimson_ice.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 181i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 205i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 411i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .stardust_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 424i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .nebula_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 429i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .vortex_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 481i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.marble.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 240i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 290i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 430i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 431i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 432i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 433i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 434i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 435i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 436i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 479i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 518i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 591i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 691i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.graveyard.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 45i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 130i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 172i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 305i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 306i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 307i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 308i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 309i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 425i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .vortex_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 426i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .vortex_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 570i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 571i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 417i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 419i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 65i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 692i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 372i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 373i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 407i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .stardust_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 542i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 543i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.corrupt_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 544i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.crimson_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 545i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.hallow_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 619i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 621i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 622i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 623i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 128i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 177i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 561i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 562i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 563i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 594i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.windy_day.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 253i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 129i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 6i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 173i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 399i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.sky.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 416i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 531i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 83i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 84i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_hallow
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 86i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 330i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 620i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 48i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.sky.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 268i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_crimson
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 328i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 66i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 182i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_crimson
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 13i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 14i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 15i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 39i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 40i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 41i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 315i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 343i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 94i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 392i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 558i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 559i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 560i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 348i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 349i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 156i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 35i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 68i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 134i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 136i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 135i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 454i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 455i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 456i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 457i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 458i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 459i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 113i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 114i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_underworld
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 564i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 565i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 327i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 520i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.martian.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 574i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 575i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 246i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_temple.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 50i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 477i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.eclipse.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 541i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 109i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 243i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blizzard.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 618i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blood_moon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 351i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 249i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_temple.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 222i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 262i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 87i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.sky.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 88i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.sky.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 89i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.sky.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 90i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.sky.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 91i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.sky.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 92i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.sky.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 127i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 346i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 370i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 4i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 551i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 245i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_temple.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 576i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 577i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 266i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 325i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .pumpkin_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 344i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 125i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 126i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 549i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .old_ones_army
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 345i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions
+            .frost_moon
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 668i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blizzard.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 422i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .vortex_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 493i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .stardust_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 507i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .nebula_pillar
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 517i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.solar_pillar.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 491i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_invasions.pirates.get()])
+            .to_list(),
+    );
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.AddNPCBiomeRelationships_Manual` (BestiaryDatabaseNPCsPopulator.cs:1661).
+pub fn add_npc_biome_relationships_manual<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>) {
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 628i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.windy_day.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, (-4i32)).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, (-3i32)).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, (-7i32)).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 1i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, (-10i32)).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, (-8i32)).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, (-9i32)).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, (-6i32)).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, (-5i32)).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, (-2i32)).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .the_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, (-1i32)).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_corruption.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_corruption.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 81i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 121i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 7i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 8i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 9i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 98i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 99i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 100i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 6i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 94i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_corruption
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 173i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_crimson
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 181i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_crimson
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 183i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_crimson
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 242i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_crimson
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 241i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_crimson
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 174i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_crimson
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 240i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_crimson
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 175i32)
+        .info
+        .get()
+        .remove(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_jungle.get());
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 175i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_jungle.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 153i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 52i32)
+        .info
+        .get()
+        .remove(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get());
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 52i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_jungle.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 58i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 102i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_jungle.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 157i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 51i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_jungle
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 169i32)
+        .info
+        .get()
+        .remove(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_snow.get());
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 169i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_snow.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 510i32)
+        .info
+        .get()
+        .remove(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get());
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 510i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 511i32)
+        .info
+        .get()
+        .remove(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get());
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 511i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 512i32)
+        .info
+        .get()
+        .remove(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get());
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 512i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 69i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 580i32)
+        .info
+        .get()
+        .remove(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get());
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 580i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 581i32)
+        .info
+        .get()
+        .remove(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get());
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 581i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.sandstorm.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 78i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 79i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .corrupt_underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 630i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .crimson_underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 80i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .hallow_underground_desert
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 533i32)
+        .info
+        .get()
+        .remove(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get());
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 533i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.corrupt_underground_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.crimson_underground_desert.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 528i32)
+        .info
+        .get()
+        .remove(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get());
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 528i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.hallow_underground_desert.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 529i32)
+        .info
+        .get()
+        .remove(&g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get());
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 529i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.corrupt_underground_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.crimson_underground_desert.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 624i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 5i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 139i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 484i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 317i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 318i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 320i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 321i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 319i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 324i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 322i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 323i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 302i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 521i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 332i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.christmas.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 331i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.christmas.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 335i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.christmas.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 336i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.christmas.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 333i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.christmas.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 334i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.christmas.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 535i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 614i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 225i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 224i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 250i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 632i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.graveyard.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 631i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 634i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_mushroom
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 635i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .underground_mushroom
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 636i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.night_time.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 639i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 640i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 641i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 642i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 643i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 644i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 645i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 646i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 647i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 648i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 649i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 650i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 651i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 652i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 657i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 658i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 660i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 659i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 22i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 17i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 588i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 441i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 124i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 209i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 142i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.snow.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.christmas.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 207i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 19i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 178i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 20i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 228i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 227i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 369i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 229i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 353i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 38i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 107i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 54i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 108i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 18i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 208i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 550i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 633i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 663i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_hallow.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 160i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g
+            .bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes
+            .surface_mushroom
+            .get()])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 637i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 638i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 656i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 670i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 678i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 679i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 680i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 681i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 682i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 683i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 684i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 687i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 368i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 37i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_dungeon.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 453i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get()])
+            .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 664i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get(),
+        ])
+        .to_list(),
+    );
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 688i32).info.get().add_range(
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.ocean.get()])
+            .to_list(),
+    );
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.AddTownNPCs_Manual` (BestiaryDatabaseNPCsPopulator.cs:716).
+pub fn add_town_np_cs_manual<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>) {
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 22i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 17i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 18i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 19i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 20i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 37i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 54i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 38i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 107i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 108i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 124i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 142i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 160i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 178i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 207i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 208i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 209i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 227i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 228i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 229i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 353i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 369i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 441i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 550i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 588i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 368i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 453i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 633i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 663i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 638i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 637i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 656i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 670i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 678i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 679i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 680i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 681i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 682i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 683i32));
+    bestiary_database_np_cs_populator::register_bestiary_entry(g, this, bestiary_entry::town_npc(g, 684i32));
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.AdjustEaterOfWorldStats` (BestiaryDatabaseNPCsPopulator.cs:669).
+#[inline]
+pub fn adjust_eater_of_world_stats<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>, mut element: Ref<i_bestiary_info_element::Object>) {
+    element.npc_stats_report_info_element_life_max.set((element.npc_stats_report_info_element_life_max.get() * npc::get_eater_of_worlds_segments_count(g)));
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.AdjustPirateShipStats` (BestiaryDatabaseNPCsPopulator.cs:674).
+#[inline]
+pub fn adjust_pirate_ship_stats<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>, mut element: Ref<i_bestiary_info_element::Object>) {
+    let mut n_pc: Ref<npc::Object> = npc::new(g);
+    let mut num: i32 = 4i32;
+    npc::set_defaults(g, &n_pc, 492i32, {
+        let mut o_ = npc_spawn_params::Struct::default();
+        o_.player_count_for_multiplayer_difficulty_override = Some(1i32);
+        o_
+    });
+    element.npc_stats_report_info_element_life_max.set((num * n_pc.life_max.get()));
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.FindEntryByNPCID` (BestiaryDatabaseNPCsPopulator.cs:441).
+#[inline]
+pub fn find_entry_by_npcid<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>, mut npc_net_id: i32) -> Ref<bestiary_entry::Object> {
+    return bestiary_database::find_entry_by_npcid(g, &this.current_database.get(), npc_net_id);
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.GetExclusions` (BestiaryDatabaseNPCsPopulator.cs:784).
+#[inline]
+pub fn get_exclusions<'a>(g: &'a Gen) -> Set<i32> {
+    let mut hash_set: Set<i32> = Set::<i32>::new();
+    let mut list: List<i32> = List::<i32>::new();
+    {
+        let s1_ = g.npcid_sets.npc_bestiary_draw_offset.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<i32, npcid_sets_npc_bestiary_draw_modifiers::Struct> = s1_.get(i1_);
+            if item.value.clone().hide {
+                list.add(item.key.clone());
+            }
+        }
+    }
+    {
+        let s2_ = list.clone();
+        for i2_ in 0..s2_.count() {
+            let mut item2: i32 = s2_.get(i2_);
+            hash_set.add(item2);
+        }
+    }
+    return hash_set.clone();
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.HideStats` (BestiaryDatabaseNPCsPopulator.cs:664).
+#[inline]
+pub fn hide_stats<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>, mut element: Ref<i_bestiary_info_element::Object>) {
+    element.npc_stats_report_info_element_hide_stats.set(true);
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.ModifyEntriesThatNeedIt` (BestiaryDatabaseNPCsPopulator.cs:513).
+pub fn modify_entries_that_need_it<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>) {
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 258i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.surface_mushroom.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, (-1i32)),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_corruption.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 81i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_corruption.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 121i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_corruption.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 7i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_corruption.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 98i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_corruption.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 6i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_corruption.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 94i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_corruption.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 173i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 181i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 183i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 242i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 241i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 174i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 240i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.the_crimson.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 175i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_jungle.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 153i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 52i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 58i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 102i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.caverns.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 157i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 51i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.jungle.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 169i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_snow.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 510i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 69i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 580i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 581i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 78i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.desert.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 79i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.corrupt_desert.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 630i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.crimson_desert.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 80i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.hallow_desert.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 533i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_based_on_world_evil_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.corrupt_underground_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.crimson_underground_desert.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 528i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.underground_desert.get(),
+        )]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 529i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![bestiary_portrait_background_based_on_world_evil_provider_preference_info_element::new(
+            g,
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.corrupt_underground_desert.get(),
+            g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_biomes.crimson_underground_desert.get(),
+        )]),
+    );
+    bestiary_database::apply_pass(g, &this.current_database.get(), {
+        let self_ = this.clone();
+        Fun::Known(Rc::new(move |g: &Gen, p0_: Ref<bestiary_entry::Object>| {
+            bestiary_database_np_cs_populator::try_giving_entry_flavor_text_if_it_is_missing(g, &self_, p0_)
+        }))
+    });
+    let mut bestiary_entry: Ref<bestiary_entry::Object> = bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 398i32);
+    bestiary_entry.info.get().add({
+        let o_ = Ref::new(i_bestiary_info_element::Object::default());
+        o_.kind.set(i_bestiary_info_element::KIND_MOON_LORD_PORTRAIT_BACKGROUND_PROVIDER_BESTIARY_INFO_ELEMENT);
+        o_
+    });
+    {
+        let q1_ = bestiary_entry.info.get();
+        let f1_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> bool> = {
+            Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> bool {
+                return name_plate_info_element::is(&x);
+            }))
+        };
+        q1_.remove_all(|x_| f1_.f()(g, x_))
+    };
+    bestiary_entry.info.get().add(name_plate_info_element::new(g, Str::new("Enemies.MoonLord"), 398i32));
+    let mut bestiary_entry2: Ref<bestiary_entry::Object> = bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 664i32);
+    {
+        let q2_ = bestiary_entry2.info.get();
+        let f2_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> bool> = {
+            Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> bool {
+                return npc_kill_counter_info_element::is(&x);
+            }))
+        };
+        q2_.remove_all(|x_| f2_.f()(g, x_))
+    };
+    {
+        let q3_ = bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 687i32).info.get();
+        let f3_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> bool> = {
+            Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> bool {
+                return npc_kill_counter_info_element::is(&x);
+            }))
+        };
+        q3_.remove_all(|x_| f3_.f()(g, x_))
+    };
+    bestiary_database_np_cs_populator::modify_entries_that_need_it_name_override(g, this, 637i32, Str::new("Friends.TownCat"));
+    bestiary_database_np_cs_populator::modify_entries_that_need_it_name_override(g, this, 638i32, Str::new("Friends.TownDog"));
+    bestiary_database_np_cs_populator::modify_entries_that_need_it_name_override(g, this, 656i32, Str::new("Friends.TownBunny"));
+    {
+        let mut num: i32 = 494i32;
+        while (num <= 506i32) {
+            bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, num)
+                .ui_info_provider
+                .set(salamander_shelly_dad_ui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&num)));
+            num += 1;
+        }
+    }
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 534i32).ui_info_provider.set(highest_of_multiple_ui_collection_info_provider::new(
+        g,
+        Arr::<Ref<i_bestiary_ui_collection_info_provider::Object>>::from_vec(vec![
+            common_enemy_ui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&534i32), false),
+            town_npcui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&441i32)),
+        ]),
+    ));
+    {
+        let s5_ = {
+            let q7_ = {
+                let q6_ = bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 13i32).info.get();
+                let f6_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> Ref<i_bestiary_info_element::Object>> = {
+                    Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> Ref<i_bestiary_info_element::Object> {
+                        return {
+                            let c_ = x.clone();
+                            if npc_stats_report_info_element::is(&c_) {
+                                c_
+                            } else {
+                                Default::default()
+                            }
+                        };
+                    }))
+                };
+                q6_.select(|x_| f6_.f()(g, x_))
+            };
+            let f7_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> bool> = {
+                Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> bool {
+                    return !x.is_null();
+                }))
+            };
+            q7_.filter(|x_| f7_.f()(g, x_))
+        };
+        for i5_ in 0..s5_.count() {
+            let mut item: Ref<i_bestiary_info_element::Object> = s5_.get(i5_);
+            {
+                let e_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>)> = {
+                    let self_ = this.clone();
+                    Fun::Known(Rc::new(move |g: &Gen, p0_: Ref<i_bestiary_info_element::Object>| {
+                        bestiary_database_np_cs_populator::adjust_eater_of_world_stats(g, &self_, p0_)
+                    }))
+                };
+                let at_ = &item.npc_stats_report_info_element_on_refresh_stats;
+                if !at_.get().is_null() {
+                    cut::<()>("an event with two subscribers");
+                }
+                at_.set(e_);
+            }
+        }
+    }
+    {
+        let s8_ = {
+            let q10_ = {
+                let q9_ = bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 491i32).info.get();
+                let f9_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> Ref<i_bestiary_info_element::Object>> = {
+                    Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> Ref<i_bestiary_info_element::Object> {
+                        return {
+                            let c_ = x.clone();
+                            if npc_stats_report_info_element::is(&c_) {
+                                c_
+                            } else {
+                                Default::default()
+                            }
+                        };
+                    }))
+                };
+                q9_.select(|x_| f9_.f()(g, x_))
+            };
+            let f10_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> bool> = {
+                Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> bool {
+                    return !x.is_null();
+                }))
+            };
+            q10_.filter(|x_| f10_.f()(g, x_))
+        };
+        for i8_ in 0..s8_.count() {
+            let mut item2: Ref<i_bestiary_info_element::Object> = s8_.get(i8_);
+            {
+                let e_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>)> = {
+                    let self_ = this.clone();
+                    Fun::Known(Rc::new(move |g: &Gen, p0_: Ref<i_bestiary_info_element::Object>| {
+                        bestiary_database_np_cs_populator::adjust_pirate_ship_stats(g, &self_, p0_)
+                    }))
+                };
+                let at_ = &item2.npc_stats_report_info_element_on_refresh_stats;
+                if !at_.get().is_null() {
+                    cut::<()>("an event with two subscribers");
+                }
+                at_.set(e_);
+            }
+        }
+    }
+    {
+        let q11_ = bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 395i32).info.get();
+        let f11_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> bool> = {
+            Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> bool {
+                return boss_bestiary_info_element::is(&x);
+            }))
+        };
+        q11_.remove_all(|x_| f11_.f()(g, x_))
+    };
+    {
+        let s12_ = {
+            let q14_ = {
+                let q13_ = bestiary_entry2.info.get();
+                let f13_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> Ref<i_bestiary_info_element::Object>> = {
+                    Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> Ref<i_bestiary_info_element::Object> {
+                        return {
+                            let c_ = x.clone();
+                            if npc_stats_report_info_element::is(&c_) {
+                                c_
+                            } else {
+                                Default::default()
+                            }
+                        };
+                    }))
+                };
+                q13_.select(|x_| f13_.f()(g, x_))
+            };
+            let f14_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> bool> = {
+                Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> bool {
+                    return !x.is_null();
+                }))
+            };
+            q14_.filter(|x_| f14_.f()(g, x_))
+        };
+        for i12_ in 0..s12_.count() {
+            let mut item3: Ref<i_bestiary_info_element::Object> = s12_.get(i12_);
+            {
+                let e_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>)> = {
+                    let self_ = this.clone();
+                    Fun::Known(Rc::new(move |g: &Gen, p0_: Ref<i_bestiary_info_element::Object>| bestiary_database_np_cs_populator::hide_stats(g, &self_, p0_)))
+                };
+                let at_ = &item3.npc_stats_report_info_element_on_refresh_stats;
+                if !at_.get().is_null() {
+                    cut::<()>("an event with two subscribers");
+                }
+                at_.set(e_);
+            }
+        }
+    }
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 68i32).ui_info_provider.set(highest_of_multiple_ui_collection_info_provider::new(
+        g,
+        Arr::<Ref<i_bestiary_ui_collection_info_provider::Object>>::from_vec(vec![
+            common_enemy_ui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&68i32), true),
+            common_enemy_ui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&35i32), true),
+            town_npcui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&54i32)),
+        ]),
+    ));
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 35i32).ui_info_provider.set(highest_of_multiple_ui_collection_info_provider::new(
+        g,
+        Arr::<Ref<i_bestiary_ui_collection_info_provider::Object>>::from_vec(vec![
+            common_enemy_ui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&35i32), true),
+            town_npcui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&54i32)),
+        ]),
+    ));
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 37i32).ui_info_provider.set(highest_of_multiple_ui_collection_info_provider::new(
+        g,
+        Arr::<Ref<i_bestiary_ui_collection_info_provider::Object>>::from_vec(vec![
+            town_npcui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&37i32)),
+            town_npcui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&54i32)),
+            common_enemy_ui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&35i32), true),
+        ]),
+    ));
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 565i32).ui_info_provider.set(common_enemy_ui_collection_info_provider::new(
+        g,
+        g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&565i32),
+        true,
+    ));
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 577i32).ui_info_provider.set(common_enemy_ui_collection_info_provider::new(
+        g,
+        g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&577i32),
+        true,
+    ));
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 551i32).ui_info_provider.set(common_enemy_ui_collection_info_provider::new(
+        g,
+        g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&551i32),
+        true,
+    ));
+    bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 491i32).ui_info_provider.set(common_enemy_ui_collection_info_provider::new(
+        g,
+        g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&491i32),
+        true,
+    ));
+    {
+        let s15_ = {
+            let mut o_ = Map::<i32, i32>::new();
+            o_.add(5i32, 4i32);
+            o_.add(267i32, 266i32);
+            o_.add(115i32, 113i32);
+            o_.add(116i32, 113i32);
+            o_.add(117i32, 113i32);
+            o_.add(139i32, 134i32);
+            o_.add(372i32, 370i32);
+            o_.add(658i32, 657i32);
+            o_.add(659i32, 657i32);
+            o_.add(660i32, 657i32);
+            o_.add(454i32, 439i32);
+            o_.add(521i32, 439i32);
+            o_
+        }
+        .to_list();
+        for i15_ in 0..s15_.count() {
+            let mut item4: KeyValue<i32, i32> = s15_.get(i15_);
+            let mut key: i32 = item4.key.clone();
+            let mut value: i32 = item4.value.clone();
+            bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, key).ui_info_provider.set(common_enemy_ui_collection_info_provider::new(
+                g,
+                g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&value),
+                true,
+            ));
+        }
+    }
+    let mut dictionary: Map<i32, Arr<i32>> = Map::<i32, Arr<i32>>::new();
+    dictionary.add(443i32, Arr::<i32>::from_vec(vec![46i32]));
+    dictionary.add(442i32, Arr::<i32>::from_vec(vec![74i32]));
+    dictionary.add(592i32, Arr::<i32>::from_vec(vec![55i32]));
+    dictionary.add(444i32, Arr::<i32>::from_vec(vec![356i32]));
+    dictionary.add(601i32, Arr::<i32>::from_vec(vec![599i32]));
+    dictionary.add(445i32, Arr::<i32>::from_vec(vec![361i32]));
+    dictionary.add(446i32, Arr::<i32>::from_vec(vec![377i32]));
+    dictionary.add(605i32, Arr::<i32>::from_vec(vec![604i32]));
+    dictionary.add(447i32, Arr::<i32>::from_vec(vec![300i32]));
+    dictionary.add(627i32, Arr::<i32>::from_vec(vec![626i32]));
+    dictionary.add(613i32, Arr::<i32>::from_vec(vec![612i32]));
+    dictionary.add(448i32, Arr::<i32>::from_vec(vec![357i32]));
+    dictionary.add(539i32, Arr::<i32>::from_vec(vec![299i32, 538i32]));
+    {
+        let s16_ = dictionary.clone().to_list();
+        for i16_ in 0..s16_.count() {
+            let mut item5: KeyValue<i32, Arr<i32>> = s16_.get(i16_);
+            bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, item5.key.clone()).ui_info_provider.set(
+                gold_critter_ui_collection_info_provider::new(
+                    g,
+                    item5.value.clone(),
+                    g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&item5.key.clone()),
+                ),
+            );
+        }
+    }
+    {
+        let s17_ = {
+            let mut o_ = Map::<i32, i32>::new();
+            o_.add(362i32, 363i32);
+            o_.add(364i32, 365i32);
+            o_.add(602i32, 603i32);
+            o_.add(608i32, 609i32);
+            o_
+        }
+        .to_list();
+        for i17_ in 0..s17_.count() {
+            let mut item6: KeyValue<i32, i32> = s17_.get(i17_);
+            bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, item6.key.clone()).ui_info_provider.set(
+                highest_of_multiple_ui_collection_info_provider::new(
+                    g,
+                    Arr::<Ref<i_bestiary_ui_collection_info_provider::Object>>::from_vec(vec![
+                        critter_ui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&item6.key.clone())),
+                        critter_ui_collection_info_provider::new(g, g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&item6.value.clone())),
+                    ]),
+                ),
+            );
+        }
+    }
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 4i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("eoc"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 13i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("eow"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 266i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("boc"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 113i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("wof"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 50i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("slime king"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 125i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("the twins"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 126i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("the twins"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 222i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("qb"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 222i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("bee queen"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 398i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("moonlord"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 398i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("cthulhu"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 398i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("ml"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 125i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("mech boss"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 126i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("mech boss"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 127i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("mech boss"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 134i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("mech boss"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 657i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("slime queen"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 636i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("eol"))]),
+    );
+    bestiary_entry::add_tags(
+        g,
+        &bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, 636i32),
+        Arr::<Ref<i_bestiary_info_element::Object>>::from_vec(vec![search_alias_info_element::new(g, Str::new("fairy"))]),
+    );
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.ModifyEntriesThatNeedIt_NameOverride` (BestiaryDatabaseNPCsPopulator.cs:505).
+#[inline]
+pub fn modify_entries_that_need_it_name_override<'a>(
+    g: &'a Gen,
+    this: &Ref<bestiary_database_np_cs_populator::Object>,
+    mut npc_id: i32,
+    mut new_name_key: Str,
+) {
+    let mut bestiary_entry: Ref<bestiary_entry::Object> = bestiary_database_np_cs_populator::find_entry_by_npcid(g, this, npc_id);
+    {
+        let q1_ = bestiary_entry.info.get();
+        let f1_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> bool> = {
+            Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> bool {
+                return name_plate_info_element::is(&x);
+            }))
+        };
+        q1_.remove_all(|x_| f1_.f()(g, x_))
+    };
+    bestiary_entry.info.get().add(name_plate_info_element::new(g, new_name_key.clone(), npc_id));
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.Populate` (BestiaryDatabaseNPCsPopulator.cs:456).
+#[inline]
+pub fn populate<'a>(g: &'a Gen, this: &Ref<bestiary_database_np_cs_populator::Object>, mut database: Ref<bestiary_database::Object>) {
+    this.current_database.set(database.clone());
+    bestiary_database_np_cs_populator::add_empty_entries_critters_and_enemies_automated(g, this);
+    bestiary_database_np_cs_populator::add_town_np_cs_manual(g, this);
+    bestiary_database_np_cs_populator::add_npc_biome_relationships_automated(g, this);
+    bestiary_database_np_cs_populator::add_npc_biome_relationships_manual(g, this);
+    bestiary_database_np_cs_populator::add_npc_biome_relationships_add_decorations_automated(g, this);
+    bestiary_database_np_cs_populator::modify_entries_that_need_it(g, this);
+    ();
+    ();
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.Register` (BestiaryDatabaseNPCsPopulator.cs:446).
+#[inline]
+pub fn register_bestiary_entry<'a>(
+    g: &'a Gen,
+    this: &Ref<bestiary_database_np_cs_populator::Object>,
+    mut entry: Ref<bestiary_entry::Object>,
+) -> Ref<bestiary_entry::Object> {
+    return bestiary_database::register_bestiary_entry(g, &this.current_database.get(), entry.clone());
+}
+
+/// `GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.TryGivingEntryFlavorTextIfItIsMissing` (BestiaryDatabaseNPCsPopulator.cs:685).
+pub fn try_giving_entry_flavor_text_if_it_is_missing<'a>(
+    g: &'a Gen,
+    this: &Ref<bestiary_database_np_cs_populator::Object>,
+    mut entry: Ref<bestiary_entry::Object>,
+) {
+    if {
+        let q1_ = entry.info.get();
+        let f1_: Fun<dyn for<'x> Fn(&'x Gen, Ref<i_bestiary_info_element::Object>) -> bool> = {
+            Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<i_bestiary_info_element::Object>| -> bool {
+                return flavor_text_bestiary_info_element::is(&x);
+            }))
+        };
+        q1_.any_where(|x_| f1_.f()(g, x_))
+    } {
+        return;
+    }
+    let mut spawn_condition_bestiary_info_element: Ref<i_bestiary_info_element::Object> = Default::default();
+    let mut num: Option<i32> = Default::default();
+    {
+        let s2_ = entry.info.get();
+        'l2: for i2_ in 0..s2_.count() {
+            let mut item: Ref<i_bestiary_info_element::Object> = s2_.get(i2_);
+            let mut bestiary_portrait_background_provider_preference_info_element: Ref<i_bestiary_info_element::Object> = Default::default();
+            let mut spawn_condition_bestiary_info_element2: Ref<i_bestiary_info_element::Object> = Default::default();
+            if ({
+                let p3_ = item.clone();
+                bestiary_portrait_background_provider_preference_info_element::is(&p3_) && {
+                    bestiary_portrait_background_provider_preference_info_element = p3_.clone();
+                    true
+                }
+            } && {
+                let p4_ = bestiary_portrait_background_provider_preference_info_element::get_preferred_provider(
+                    g,
+                    &bestiary_portrait_background_provider_preference_info_element,
+                );
+                spawn_condition_bestiary_info_element::is(&p4_) && {
+                    spawn_condition_bestiary_info_element2 = p4_.clone();
+                    true
+                }
+            }) {
+                spawn_condition_bestiary_info_element = spawn_condition_bestiary_info_element2.clone();
+                break 'l2;
+            }
+            let mut display_text_priority: i32 = Default::default();
+            let mut spawn_condition_bestiary_info_element3: Ref<i_bestiary_info_element::Object> = Default::default();
+            if ({
+                let p5_ = item.clone();
+                spawn_condition_bestiary_info_element::is(&p5_)
+                    && {
+                        display_text_priority = p5_.filter_provider_info_element_display_text_priority.get();
+                        true
+                    }
+                    && {
+                        spawn_condition_bestiary_info_element3 = p5_.clone();
+                        true
+                    }
+            } && (!num.is_some() || matches!((Some(display_text_priority), num), (Some(l_), Some(r_)) if (l_ >= r_))))
+            {
+                spawn_condition_bestiary_info_element = spawn_condition_bestiary_info_element3.clone();
+                num = Some(display_text_priority);
+            }
+        }
+    }
+    if !spawn_condition_bestiary_info_element.is_null() {
+        let mut display_name_key: Str = filter_provider_info_element::get_display_name_key(g, &spawn_condition_bestiary_info_element);
+        let mut text: Str = Str::new("Bestiary_BiomeText.biome_");
+        let mut text2: Str = crate::given::substring(&display_name_key.clone(), (crate::given::index_of(&display_name_key.clone(), 46u16) + 1i32));
+        text = crate::given::join(&[&text.clone(), &text2.clone()]);
+        entry.info.get().add(flavor_text_bestiary_info_element::new(g, text.clone()));
+    }
 }

@@ -96,14 +96,269 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// Not translated yet: `Terraria.GameContent.FishDropRules.AFishDropRulePopulator.IsHardmode`.
-pub fn is_hardmode<'a>(g: &'a Gen, state: bool) -> bool {
-    cut("later: Terraria.GameContent.FishDropRules.AFishDropRulePopulator.IsHardmode")
+/// `GameContent.FishDropRules.AFishDropRulePopulator.Add` (AFishDropRulePopulator.cs:189).
+#[inline]
+pub fn add_fish_rarity_condition_i32_i32_a_fishing_conditions<'a>(
+    g: &'a Gen,
+    this: &Ref<a_fish_drop_rule_populator::Object>,
+    mut tier: Ref<fish_rarity_condition::Object>,
+    mut chance_denominator: i32,
+    mut item_type: i32,
+    mut conditions: Arr<Ref<a_fishing_condition::Object>>,
+) {
+    a_fish_drop_rule_populator::add_fish_rarity_condition_i32_i32_i32s_a_fishing_conditions(
+        g,
+        this,
+        tier.clone(),
+        1i32,
+        chance_denominator,
+        a_fish_drop_rule_populator::group(g, this, Arr::<i32>::from_vec(vec![item_type])),
+        conditions.clone(),
+    );
 }
 
-/// Not translated yet: `Terraria.GameContent.FishDropRules.AFishDropRulePopulator.IsOriginalOcean`.
-pub fn is_original_ocean<'a>(g: &'a Gen, context: Ref<fishing_context::Object>) -> bool {
-    cut("later: Terraria.GameContent.FishDropRules.AFishDropRulePopulator.IsOriginalOcean")
+/// `GameContent.FishDropRules.AFishDropRulePopulator.Add` (AFishDropRulePopulator.cs:179).
+#[inline]
+pub fn add_fish_rarity_condition_i32_i32_i32_a_fishing_conditions<'a>(
+    g: &'a Gen,
+    this: &Ref<a_fish_drop_rule_populator::Object>,
+    mut tier: Ref<fish_rarity_condition::Object>,
+    mut chance_nominator: i32,
+    mut chance_denominator: i32,
+    mut item_type: i32,
+    mut conditions: Arr<Ref<a_fishing_condition::Object>>,
+) {
+    a_fish_drop_rule_populator::add_fish_rarity_condition_i32_i32_i32s_a_fishing_conditions(
+        g,
+        this,
+        tier.clone(),
+        chance_nominator,
+        chance_denominator,
+        a_fish_drop_rule_populator::group(g, this, Arr::<i32>::from_vec(vec![item_type])),
+        conditions.clone(),
+    );
+}
+
+/// `GameContent.FishDropRules.AFishDropRulePopulator.Add` (AFishDropRulePopulator.cs:166).
+#[inline]
+pub fn add_fish_rarity_condition_i32_i32_i32s_a_fishing_conditions<'a>(
+    g: &'a Gen,
+    this: &Ref<a_fish_drop_rule_populator::Object>,
+    mut tier: Ref<fish_rarity_condition::Object>,
+    mut chance_nominator: i32,
+    mut chance_denominator: i32,
+    mut item_types: Arr<i32>,
+    mut conditions: Arr<Ref<a_fishing_condition::Object>>,
+) {
+    let mut rule: Ref<fish_drop_rule::Object> = {
+        let mut o_ = {
+            let o_ = Ref::new(fish_drop_rule::Object::default());
+            o_.chance_numerator.set(1i32);
+            o_.chance_denominator.set(1i32);
+            o_
+        };
+        o_.possible_items.set(item_types.clone());
+        o_.chance_numerator.set(chance_nominator);
+        o_.chance_denominator.set(chance_denominator);
+        o_.rarity.set(tier.clone());
+        o_.conditions.set(conditions.clone());
+        o_
+    };
+    fish_drop_rule_list::add(g, &this.list.get(), rule.clone());
+}
+
+/// `GameContent.FishDropRules.AFishDropRulePopulator.Add` (AFishDropRulePopulator.cs:184).
+#[inline]
+pub fn add_fish_rarity_condition_i32_i32s_a_fishing_conditions<'a>(
+    g: &'a Gen,
+    this: &Ref<a_fish_drop_rule_populator::Object>,
+    mut tier: Ref<fish_rarity_condition::Object>,
+    mut chance_denominator: i32,
+    mut item_types: Arr<i32>,
+    mut conditions: Arr<Ref<a_fishing_condition::Object>>,
+) {
+    a_fish_drop_rule_populator::add_fish_rarity_condition_i32_i32_i32s_a_fishing_conditions(
+        g,
+        this,
+        tier.clone(),
+        1i32,
+        chance_denominator,
+        item_types.clone(),
+        conditions.clone(),
+    );
+}
+
+/// `GameContent.FishDropRules.AFishDropRulePopulator.AddQuestFish` (AFishDropRulePopulator.cs:194).
+#[inline]
+pub fn add_quest_fish<'a>(
+    g: &'a Gen,
+    this: &Ref<a_fish_drop_rule_populator::Object>,
+    mut tier: Ref<fish_rarity_condition::Object>,
+    mut chance_denominator: i32,
+    mut item_type: i32,
+    mut conditions: Arr<Ref<a_fishing_condition::Object>>,
+) {
+    let mut quest_fish_condition: Ref<a_fishing_condition::Object> = {
+        let mut o_ = {
+            let o_ = Ref::new(a_fishing_condition::Object::default());
+            o_.kind.set(a_fishing_condition::KIND_FISHING_CONDITIONS_QUEST_FISH_CONDITION);
+            o_
+        };
+        o_.fishing_conditions_quest_fish_condition_checked_type.set(item_type);
+        o_
+    };
+    a_fish_drop_rule_populator::add_fish_rarity_condition_i32_i32_i32s_a_fishing_conditions(
+        g,
+        this,
+        tier.clone(),
+        1i32,
+        chance_denominator,
+        a_fish_drop_rule_populator::group(g, this, Arr::<i32>::from_vec(vec![item_type])),
+        a_fish_drop_rule_populator::join_a_fishing_conditions_a_fishing_conditions(
+            g,
+            this,
+            conditions.clone(),
+            Arr::<Ref<a_fishing_condition::Object>>::from_vec(vec![quest_fish_condition.clone()]),
+        ),
+    );
+}
+
+/// `GameContent.FishDropRules.AFishDropRulePopulator.AddQuestFishForRemix` (AFishDropRulePopulator.cs:203).
+#[inline]
+pub fn add_quest_fish_for_remix<'a>(
+    g: &'a Gen,
+    this: &Ref<a_fish_drop_rule_populator::Object>,
+    mut tier: Ref<fish_rarity_condition::Object>,
+    mut chance_denominator: i32,
+    mut item_type: i32,
+    mut conditions: Arr<Ref<a_fishing_condition::Object>>,
+) {
+    let mut quest_fish_condition_remix: Ref<a_fishing_condition::Object> = {
+        let mut o_ = {
+            let o_ = Ref::new(a_fishing_condition::Object::default());
+            o_.kind.set(a_fishing_condition::KIND_FISHING_CONDITIONS_QUEST_FISH_CONDITION_REMIX);
+            o_
+        };
+        o_.fishing_conditions_quest_fish_condition_remix_checked_type.set(item_type);
+        o_
+    };
+    a_fish_drop_rule_populator::add_fish_rarity_condition_i32_i32_i32s_a_fishing_conditions(
+        g,
+        this,
+        tier.clone(),
+        1i32,
+        chance_denominator,
+        a_fish_drop_rule_populator::group(g, this, Arr::<i32>::from_vec(vec![item_type])),
+        a_fish_drop_rule_populator::join_a_fishing_conditions_a_fishing_conditions(
+            g,
+            this,
+            conditions.clone(),
+            Arr::<Ref<a_fishing_condition::Object>>::from_vec(vec![quest_fish_condition_remix.clone()]),
+        ),
+    );
+}
+
+/// `GameContent.FishDropRules.AFishDropRulePopulator.AddStopper` (AFishDropRulePopulator.cs:232).
+#[inline]
+pub fn add_stopper<'a>(g: &'a Gen, this: &Ref<a_fish_drop_rule_populator::Object>, mut condition: Ref<a_fishing_condition::Object>) {
+    a_fish_drop_rule_populator::add_fish_rarity_condition_i32_i32s_a_fishing_conditions(
+        g,
+        this,
+        g.a_fish_drop_rule_populator_rarity.any.get(),
+        1i32,
+        Arr::<i32>::new(0i32),
+        Arr::<Ref<a_fishing_condition::Object>>::from_vec(vec![condition.clone()]),
+    );
+}
+
+/// `GameContent.FishDropRules.AFishDropRulePopulator.AddWithHardmode` (AFishDropRulePopulator.cs:212).
+pub fn add_with_hardmode<'a>(
+    g: &'a Gen,
+    this: &Ref<a_fish_drop_rule_populator::Object>,
+    mut tier: Ref<fish_rarity_condition::Object>,
+    mut chance_denominator: i32,
+    mut item_type_early: i32,
+    mut item_type_hard: i32,
+    mut conditions: Arr<Ref<a_fishing_condition::Object>>,
+) {
+    let mut fish_drop_rule: Ref<fish_drop_rule::Object> = {
+        let o_ = Ref::new(fish_drop_rule::Object::default());
+        o_.chance_numerator.set(1i32);
+        o_.chance_denominator.set(1i32);
+        o_
+    };
+    fish_drop_rule.possible_items.set(Arr::<i32>::from_vec(vec![item_type_early]));
+    fish_drop_rule.chance_numerator.set(1i32);
+    fish_drop_rule.chance_denominator.set(chance_denominator);
+    fish_drop_rule.rarity.set(tier.clone());
+    fish_drop_rule.conditions.set(a_fish_drop_rule_populator::join_a_fishing_conditions_a_fishing_conditions(
+        g,
+        this,
+        conditions.clone(),
+        Arr::<Ref<a_fishing_condition::Object>>::from_vec(vec![this.early_mode.get()]),
+    ));
+    let mut rule: Ref<fish_drop_rule::Object> = fish_drop_rule.clone();
+    fish_drop_rule_list::add(g, &this.list.get(), rule.clone());
+    fish_drop_rule = {
+        let o_ = Ref::new(fish_drop_rule::Object::default());
+        o_.chance_numerator.set(1i32);
+        o_.chance_denominator.set(1i32);
+        o_
+    };
+    fish_drop_rule.possible_items.set(Arr::<i32>::from_vec(vec![item_type_hard]));
+    fish_drop_rule.chance_numerator.set(1i32);
+    fish_drop_rule.chance_denominator.set(chance_denominator);
+    fish_drop_rule.rarity.set(tier.clone());
+    fish_drop_rule.conditions.set(a_fish_drop_rule_populator::join_a_fishing_conditions_a_fishing_conditions(
+        g,
+        this,
+        conditions.clone(),
+        Arr::<Ref<a_fishing_condition::Object>>::from_vec(vec![this.hard_mode.get()]),
+    ));
+    let mut rule2: Ref<fish_drop_rule::Object> = fish_drop_rule.clone();
+    fish_drop_rule_list::add(g, &this.list.get(), rule2.clone());
+}
+
+/// `GameContent.FishDropRules.AFishDropRulePopulator.Group` (AFishDropRulePopulator.cs:237).
+#[inline]
+pub fn group<'a>(g: &'a Gen, this: &Ref<a_fish_drop_rule_populator::Object>, mut item_types: Arr<i32>) -> Arr<i32> {
+    return item_types.clone();
+}
+
+/// `GameContent.FishDropRules.AFishDropRulePopulator.IsHardmode` (AFishDropRulePopulator.cs:252).
+#[inline]
+pub fn is_hardmode<'a>(g: &'a Gen, mut state: bool) -> bool {
+    return (g.main.hard_mode.get() == state);
+}
+
+/// `GameContent.FishDropRules.AFishDropRulePopulator.IsOriginalOcean` (AFishDropRulePopulator.cs:257).
+#[inline]
+pub fn is_original_ocean<'a>(g: &'a Gen, mut context: Ref<fishing_context::Object>) -> bool {
+    if ((context.fisher.get().height_level <= 1i32) && ((context.fisher.get().x < 380i32) || (context.fisher.get().x > (g.main.max_tiles_x.get() - 380i32)))) {
+        return (context.fisher.get().water_tiles_count > 1000i32);
+    }
+    return false;
+}
+
+/// `GameContent.FishDropRules.AFishDropRulePopulator.Join` (AFishDropRulePopulator.cs:247).
+#[inline]
+pub fn join_a_fishing_conditions<'a>(
+    g: &'a Gen,
+    this: &Ref<a_fish_drop_rule_populator::Object>,
+    mut additions: Arr<Ref<a_fishing_condition::Object>>,
+) -> Arr<Ref<a_fishing_condition::Object>> {
+    return additions.clone();
+}
+
+/// `GameContent.FishDropRules.AFishDropRulePopulator.Join` (AFishDropRulePopulator.cs:242).
+#[inline]
+pub fn join_a_fishing_conditions_a_fishing_conditions<'a>(
+    g: &'a Gen,
+    this: &Ref<a_fish_drop_rule_populator::Object>,
+    mut original: Arr<Ref<a_fishing_condition::Object>>,
+    mut additions: Arr<Ref<a_fishing_condition::Object>>,
+) -> Arr<Ref<a_fishing_condition::Object>> {
+    return original.to_list().concat(&additions.to_list()).to_array();
 }
 
 /// `GameContent.FishDropRules.AFishDropRulePopulator..ctor` (AFishDropRulePopulator.cs:161).

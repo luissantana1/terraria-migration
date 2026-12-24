@@ -499,6 +499,19 @@ impl<T: Clone> List<T> {
         }
         self.with(|w| *w = v);
     }
+    /// `Distinct()`: the first of equal elements stays.
+    pub fn distinct(&self) -> Self
+    where
+        T: PartialEq,
+    {
+        let mut r: Vec<T> = vec![];
+        for x in self.to_vec() {
+            if !r.contains(&x) {
+                r.push(x);
+            }
+        }
+        List::from_vec(r)
+    }
     /// Equal keys keep their order.
     pub fn order_by_int(&self, mut f: impl FnMut(T) -> i32) -> Self {
         self.made(|mut v| {

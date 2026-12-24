@@ -13575,7 +13575,8 @@ pub fn check_sign<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16) {
                 }
                 let mut player: Ref<player::Object> = Default::default();
                 if main::get_is_journey_mode(g) {
-                    let mut power: Ref<creative_powers_a_per_player_slider_power::Object> = cut("not translated: WorldGen.cs:44171 `CreativePowerManager.Instance.GetPower<CreativePowers.SpawnRateSliderPerPlayerPower>()`: the generic method Terraria.GameContent.Creative.CreativePowerManager.GetPower<T>()");
+                    let mut power: Ref<i_creative_power::Object> =
+                        crate::given::power(&g.creative_power_manager.instance.get(), creative_powers_spawn_rate_slider_per_player_power::is);
                     if (!power.is_null() && creative_powers_a_per_player_slider_power::v_get_is_unlocked(g, &power)) {
                         player = g
                             .main
@@ -29235,7 +29236,8 @@ pub fn smash_altar<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
         let mut flag2: bool = true;
         let mut player: Ref<player::Object> = Default::default();
         if main::get_is_journey_mode(g) {
-            let mut power: Ref<creative_powers_a_per_player_slider_power::Object> = cut("not translated: WorldGen.cs:49588 `CreativePowerManager.Instance.GetPower<CreativePowers.SpawnRateSliderPerPlayerPower>()`: the generic method Terraria.GameContent.Creative.CreativePowerManager.GetPower<T>()");
+            let mut power: Ref<i_creative_power::Object> =
+                crate::given::power(&g.creative_power_manager.instance.get(), creative_powers_spawn_rate_slider_per_player_power::is);
             if (!power.is_null() && creative_powers_a_per_player_slider_power::v_get_is_unlocked(g, &power)) {
                 player = g
                     .main

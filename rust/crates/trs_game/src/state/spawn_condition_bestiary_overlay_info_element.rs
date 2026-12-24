@@ -4,7 +4,7 @@ use super::*;
 /// `GameContent.Bestiary.SpawnConditionBestiaryOverlayInfoElement..ctor` (SpawnConditionBestiaryOverlayInfoElement.cs:17).
 pub fn init<'a>(
     g: &'a Gen,
-    this: &Ref<filter_provider_info_element::Object>,
+    this: &Ref<i_bestiary_info_element::Object>,
     mut name_language_key: Str,
     mut filter_icon_frame: i32,
     mut overlay_image_path: Str,
@@ -23,10 +23,10 @@ pub fn new<'a>(
     mut filter_icon_frame: i32,
     mut overlay_image_path: Str,
     mut overlay_color: Option<Color>,
-) -> Ref<filter_provider_info_element::Object> {
+) -> Ref<i_bestiary_info_element::Object> {
     let o_ = {
-        let o_ = Ref::new(filter_provider_info_element::Object::default());
-        o_.kind.set(filter_provider_info_element::KIND_SPAWN_CONDITION_BESTIARY_OVERLAY_INFO_ELEMENT);
+        let o_ = Ref::new(i_bestiary_info_element::Object::default());
+        o_.kind.set(i_bestiary_info_element::KIND_SPAWN_CONDITION_BESTIARY_OVERLAY_INFO_ELEMENT);
         o_
     };
     init(g, &o_, name_language_key, filter_icon_frame, overlay_image_path, overlay_color);

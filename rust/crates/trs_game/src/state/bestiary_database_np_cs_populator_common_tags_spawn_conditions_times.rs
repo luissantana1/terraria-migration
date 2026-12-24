@@ -4,8 +4,8 @@ use super::*;
 /// The static fields of `Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Times` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
-    pub day_time: Var<Ref<filter_provider_info_element::Object>>,
-    pub night_time: Var<Ref<filter_provider_info_element::Object>>,
+    pub day_time: Var<Ref<i_bestiary_info_element::Object>>,
+    pub night_time: Var<Ref<i_bestiary_info_element::Object>>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
@@ -22,7 +22,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Times.DayTime", || {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_times.day_time.set({
             let mut o_ = spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Times.DayTime"), 36i32, Default::default(), Default::default());
-            o_.display_text_priority.set((-1i32));
+            o_.filter_provider_info_element_display_text_priority.set((-1i32));
             o_.spawn_condition_bestiary_info_element_order_priority.set((-1.0f32));
             o_
         })
@@ -36,7 +36,7 @@ pub fn class_start<'a>(g: &'a Gen) {
                 Str::new("Images/MapBG1"),
                 Some(Color::new_i32_i32_i32(35i32, 40i32, 40i32)),
             );
-            o_.display_text_priority.set((-1i32));
+            o_.filter_provider_info_element_display_text_priority.set((-1i32));
             o_.spawn_condition_bestiary_info_element_order_priority.set((-1.0f32));
             o_
         })

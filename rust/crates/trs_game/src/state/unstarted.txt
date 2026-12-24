@@ -1,1 +1,0 @@
-Terraria.GameContent.TownNPCProfiles.Instance	TownNPCProfiles.cs:183 `new TownNPCProfiles()`: a field the state leaves out (the type Terraria.GameContent.ITownNPCProfile)

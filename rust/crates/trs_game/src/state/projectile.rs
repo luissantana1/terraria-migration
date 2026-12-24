@@ -579,9 +579,10 @@ pub fn apply_stats_from_source<'a>(g: &'a Gen, this: &Ref<projectile::Object>, m
         this.bonus_tag_damage.set((this.bonus_tag_damage.get() + item.bonus_tag_damage.get()));
         this.armor_penetration.set((this.armor_penetration.get() + item.armor_penetration.get()));
         if ((item.type_.get() == 2269i32)
-            && cut::<bool>("not translated: Projectile.cs:11132 `entitySource_ItemUse.Entity is Player`: the expression (IsType)"))
+            && cut::<bool>("not translated: Projectile.cs:11132 `entitySource_ItemUse.Entity`: the type Terraria.IEntitySourceTarget"))
         {
-            let mut player: Ref<player::Object> = cut("not translated: Projectile.cs:11134 `(Player)entitySource_ItemUse.Entity`: a conversion from Terraria.IEntitySourceTarget to Terraria.Player (Conversion)");
+            let mut player: Ref<player::Object> =
+                cut("not translated: Projectile.cs:11134 `entitySource_ItemUse.Entity`: the type Terraria.IEntitySourceTarget");
             this.bonus_crit_chance.set((this.bonus_crit_chance.get() + player.revolver_crit_chance_bonus.get()));
         }
     }

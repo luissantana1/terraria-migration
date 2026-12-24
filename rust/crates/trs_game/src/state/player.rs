@@ -2934,9 +2934,15 @@ pub fn get_item_grab_range_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut 
     if unsafe { g.item_id_sets.nebula_pickup.r() }.at((item.type_.get()) as usize).get() {
         num = (num + 100i32);
     }
-    if (((this.difficulty.get() as i32) == 3i32) && cut::<bool>("not translated: Player.cs:35509 `CreativePowerManager.Instance.GetPower<CreativePowers.FarPlacementRangePower>()`: the generic method Terraria.GameContent.Creative.CreativePowerManager.GetPower<T>()")) {
-num = (num + 240i32);
-}
+    if (((this.difficulty.get() as i32) == 3i32)
+        && creative_powers_a_per_player_toggle_power::is_enabled_for_player(
+            g,
+            &crate::given::power(&g.creative_power_manager.instance.get(), creative_powers_far_placement_range_power::is),
+            this.who_am_i.get(),
+        ))
+    {
+        num = (num + 240i32);
+    }
     return num;
 }
 
@@ -3092,6 +3098,11 @@ pub fn has_item_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) 
         }
     }
     return false;
+}
+
+/// Whether the object is a `Player`.
+pub fn is(o: &Ref<player::Object>) -> bool {
+    !o.is_null() && false
 }
 
 /// `Player.ItemSpaceForCofveve` (Player.cs:39595).

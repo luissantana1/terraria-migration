@@ -3,12 +3,122 @@ use super::*;
 
 /// `Terraria.GameContent.Bestiary.BestiaryEntry`: the fields the translated code uses.
 #[derive(Default)]
-pub struct Object {}
+pub struct Object {
+    pub info: Var<List<Ref<i_bestiary_info_element::Object>>>,
+    pub ui_info_provider: Var<Ref<i_bestiary_ui_collection_info_provider::Object>>,
+}
 impl trs_worldgen::check::Fields for Object {
-    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {}
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        f("Info", &self.info);
+        f("UIInfoProvider", &self.ui_info_provider);
+    }
 }
 
-/// Not translated yet: `Terraria.GameContent.Bestiary.BestiaryEntry.new`.
+/// `GameContent.Bestiary.BestiaryEntry.AddTags` (BestiaryEntry.cs:120).
+#[inline]
+pub fn add_tags<'a>(g: &'a Gen, this: &Ref<bestiary_entry::Object>, mut elements: Arr<Ref<i_bestiary_info_element::Object>>) {
+    this.info.get().add_range(elements.to_list());
+}
+
+/// `GameContent.Bestiary.BestiaryEntry.Critter` (BestiaryEntry.cs:86).
+#[inline]
+pub fn critter<'a>(g: &'a Gen, mut npc_net_id: i32) -> Ref<bestiary_entry::Object> {
+    let mut n_pc: Ref<npc::Object> = g.content_samples.npcs_by_net_id.get().get(&npc_net_id);
+    let mut list: List<Ref<i_bestiary_info_element::Object>> = {
+        let mut o_ = List::<Ref<i_bestiary_info_element::Object>>::new();
+        o_.add(npc_net_id_bestiary_info_element::new(g, npc_net_id));
+        o_.add(name_plate_info_element::new(g, crate::given::npc_name_key(g, npc_net_id, npcid::search_name, npcid::from_net_id), npc_net_id));
+        o_.add(npc_portrait_info_element::new(g, Some(g.content_samples.npc_bestiary_rarity_stars.get().get(&npc_net_id))));
+        o_.add(npc_kill_counter_info_element::new(g, npc_net_id));
+        o_
+    };
+    let mut key: Str = crate::given::npc_name_key(g, n_pc.net_id.get(), npcid::search_name, npcid::from_net_id);
+    key = crate::given::replace(&key.clone(), &Str::new("NPCName."), &Str::new(""));
+    let mut text: Str = crate::given::join(&[&Str::new("Bestiary_FlavorText.npc_"), &key.clone()]);
+    if crate::given::text_exists(&text.clone(), include_str!("bestiary_texts.txt")) {
+        list.add(flavor_text_bestiary_info_element::new(g, text.clone()));
+    }
+    return {
+        let mut o_ = bestiary_entry::new(g);
+        o_.info.set(list.clone());
+        o_.ui_info_provider.set(critter_ui_collection_info_provider::new(g, npc::get_bestiary_credit_id(g, &n_pc)));
+        o_
+    };
+}
+
+/// `GameContent.Bestiary.BestiaryEntry.Enemy` (BestiaryEntry.cs:21).
+pub fn enemy<'a>(g: &'a Gen, mut npc_net_id: i32) -> Ref<bestiary_entry::Object> {
+    let mut n_pc: Ref<npc::Object> = g.content_samples.npcs_by_net_id.get().get(&npc_net_id);
+    let mut list: List<Ref<i_bestiary_info_element::Object>> = {
+        let mut o_ = List::<Ref<i_bestiary_info_element::Object>>::new();
+        o_.add(npc_net_id_bestiary_info_element::new(g, npc_net_id));
+        o_.add(name_plate_info_element::new(g, crate::given::npc_name_key(g, npc_net_id, npcid::search_name, npcid::from_net_id), npc_net_id));
+        o_.add(npc_portrait_info_element::new(g, Some(g.content_samples.npc_bestiary_rarity_stars.get().get(&npc_net_id))));
+        o_.add(npc_kill_counter_info_element::new(g, npc_net_id));
+        o_
+    };
+    list.add(npc_stats_report_info_element::new(g, npc_net_id));
+    if (n_pc.rarity.get() != 0i32) {
+        list.add(rare_spawn_bestiary_info_element::new(g, n_pc.rarity.get()));
+    }
+    let mut u_i_info_provider: Ref<i_bestiary_ui_collection_info_provider::Object> = Default::default();
+    if (n_pc.boss.get() || unsafe { g.npcid_sets.should_be_counted_as_boss_for_bestiary.r() }.at((n_pc.type_.get()) as usize).get()) {
+        list.add({
+            let o_ = Ref::new(i_bestiary_info_element::Object::default());
+            o_.kind.set(i_bestiary_info_element::KIND_BOSS_BESTIARY_INFO_ELEMENT);
+            o_
+        });
+        u_i_info_provider = common_enemy_ui_collection_info_provider::new(g, npc::get_bestiary_credit_id(g, &n_pc), true);
+    } else {
+        u_i_info_provider = common_enemy_ui_collection_info_provider::new(g, npc::get_bestiary_credit_id(g, &n_pc), false);
+    }
+    let mut key: Str = crate::given::npc_name_key(g, n_pc.net_id.get(), npcid::search_name, npcid::from_net_id);
+    key = crate::given::replace(&key.clone(), &Str::new("NPCName."), &Str::new(""));
+    let mut text: Str = crate::given::join(&[&Str::new("Bestiary_FlavorText.npc_"), &key.clone()]);
+    if crate::given::text_exists(&text.clone(), include_str!("bestiary_texts.txt")) {
+        list.add(flavor_text_bestiary_info_element::new(g, text.clone()));
+    }
+    return {
+        let mut o_ = bestiary_entry::new(g);
+        o_.info.set(list.clone());
+        o_.ui_info_provider.set(u_i_info_provider.clone());
+        o_
+    };
+}
+
+/// `GameContent.Bestiary.BestiaryEntry..ctor` (BestiaryEntry.cs:16).
+#[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<bestiary_entry::Object> {
-    cut("later: Terraria.GameContent.Bestiary.BestiaryEntry.new")
+    let this_ = Ref::new(bestiary_entry::Object::default());
+    let this = &this_;
+
+    this.info.set(List::<Ref<i_bestiary_info_element::Object>>::new());
+
+    this_.clone()
+}
+
+/// `GameContent.Bestiary.BestiaryEntry.TownNPC` (BestiaryEntry.cs:61).
+#[inline]
+pub fn town_npc<'a>(g: &'a Gen, mut npc_net_id: i32) -> Ref<bestiary_entry::Object> {
+    let mut n_pc: Ref<npc::Object> = g.content_samples.npcs_by_net_id.get().get(&npc_net_id);
+    let mut list: List<Ref<i_bestiary_info_element::Object>> = {
+        let mut o_ = List::<Ref<i_bestiary_info_element::Object>>::new();
+        o_.add(npc_net_id_bestiary_info_element::new(g, npc_net_id));
+        o_.add(name_plate_info_element::new(g, crate::given::npc_name_key(g, npc_net_id, npcid::search_name, npcid::from_net_id), npc_net_id));
+        o_.add(npc_portrait_info_element::new(g, Some(g.content_samples.npc_bestiary_rarity_stars.get().get(&npc_net_id))));
+        o_.add(npc_kill_counter_info_element::new(g, npc_net_id));
+        o_
+    };
+    let mut key: Str = crate::given::npc_name_key(g, n_pc.net_id.get(), npcid::search_name, npcid::from_net_id);
+    key = crate::given::replace(&key.clone(), &Str::new("NPCName."), &Str::new(""));
+    let mut text: Str = crate::given::join(&[&Str::new("Bestiary_FlavorText.npc_"), &key.clone()]);
+    if crate::given::text_exists(&text.clone(), include_str!("bestiary_texts.txt")) {
+        list.add(flavor_text_bestiary_info_element::new(g, text.clone()));
+    }
+    return {
+        let mut o_ = bestiary_entry::new(g);
+        o_.info.set(list.clone());
+        o_.ui_info_provider.set(town_npcui_collection_info_provider::new(g, npc::get_bestiary_credit_id(g, &n_pc)));
+        o_
+    };
 }

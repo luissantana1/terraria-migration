@@ -6721,6 +6721,8 @@ pub fn initialize_almost_everything<'a>(g: &'a Gen, this: &Cut) {
     });
     let mut item_drop_database: Ref<item_drop_database::Object> = g.trying("Terraria.Main.Initialize_AlmostEverything 6712", || {
         let o_ = Ref::new(item_drop_database::Object::default());
+        o_.global_entries.set(List::<Ref<i_item_drop_rule::Object>>::new());
+        o_.entries_by_npc_net_id.set(Map::<i32, List<Ref<i_item_drop_rule::Object>>>::new());
         o_.npc_net_ids_by_type.set(Map::<i32, List<i32>>::new());
         o_.master_mode_drop_rng.set(4i32);
         o_
@@ -6846,7 +6848,7 @@ pub fn initialize_almost_everything<'a>(g: &'a Gen, this: &Cut) {
         recipe::setup_recipe_groups(g);
     });
     g.starting("Terraria.Main.Initialize_AlmostEverything 6771", || {
-        conditional_dialogue::init(g);
+        conditional_dialogue::init_(g);
     });
     g.starting("Terraria.Main.Initialize_AlmostEverything 6772", || {
         armor_set_bonuses::initialize(g);

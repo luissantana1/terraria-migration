@@ -2,7 +2,9 @@
 use super::*;
 
 /// `GameContent.FishDropRules.AFishDropRulePopulator+DelegateFishingCondition..ctor` (AFishDropRulePopulator.cs:13).
-pub fn init<'a>(g: &'a Gen, this: &Ref<a_fishing_condition::Object>, mut inner_condition: Fun<dyn for<'x> Fn(&'x Gen, Ref<fishing_context::Object>) -> bool>) {}
+pub fn init<'a>(g: &'a Gen, this: &Ref<a_fishing_condition::Object>, mut inner_condition: Fun<dyn for<'x> Fn(&'x Gen, Ref<fishing_context::Object>) -> bool>) {
+    this.a_fish_drop_rule_populator_delegate_fishing_condition_condition.set(inner_condition.clone());
+}
 
 /// `GameContent.FishDropRules.AFishDropRulePopulator+DelegateFishingCondition..ctor` (AFishDropRulePopulator.cs:13).
 #[inline]

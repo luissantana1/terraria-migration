@@ -235,6 +235,12 @@ impl<T: Val> Val for Arr<T> {
         a
     }
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        // C# hands out one empty array for every `params` that is left out: nothing can be written to it, so which one it is does not matter.
+        if let (Value::Object(id), false) = (v, self.is_null()) {
+            if self.len() == 0 && matches!(&*c.state.object(*id), Object::Array(d, _) if d[..] == [0]) {
+                return;
+            }
+        }
         let Some((id, o)) = c.enter(v, self.address(), path) else { return };
         c.whole.insert(id);
         let Object::Array(_, items) = &*o else { return c.differ(path, "an array", format!("{o:?}")) };
@@ -397,6 +403,8 @@ impl<T: ?Sized + 'static> Val for Fun<T> {
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
         let Some(find) = c.find else { return };
         let same = match v {
+            // A lambda and a method of an object: only that there is one can be compared.
+            Value::Str(_) if matches!(self, Fun::Known(_)) => true,
             Value::Str(s) => matches!(self, Fun::Cut(n) if *n == s.as_str()) || find(s).and_then(|f| f.downcast::<Fun<T>>().ok()).is_some_and(|f| *f == *self),
             v => matches!((v, self), (Value::Null, Fun::Null)),
         };

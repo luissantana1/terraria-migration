@@ -125,7 +125,6 @@ pub fn spawn_in_world_dust<'a>(g: &'a Gen, mut tile_style: i32, mut dust_box: Re
 }
 
 /// `GameContent.TeleportPylonsSystem.UpdatePylonsListAndBroadcastChanges` (TeleportPylonsSystem.cs:60).
-#[inline]
 pub fn update_pylons_list_and_broadcast_changes<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>) {
     {
         let s_ = this.pylons.get();
@@ -137,17 +136,33 @@ pub fn update_pylons_list_and_broadcast_changes<'a>(g: &'a Gen, this: &Ref<telep
     'l1: for e_ in g.tile_entity.by_position.get().to_list().to_vec() {
         let mut value = e_.value;
         {
+            let mut t_e_teleportation_pylon: Ref<tile_entity::Object> = Default::default();
             let mut pylon_type: u8 = Default::default();
-            cut::<()>("not translated: TeleportPylonsSystem.cs:66 `TETeleportationPylon tETeleportationPylon`: a pattern (DeclarationPattern)");
+            if ({
+                let p2_ = value.clone();
+                te_teleportation_pylon::is(&p2_) && {
+                    t_e_teleportation_pylon = p2_.clone();
+                    true
+                }
+            } && te_teleportation_pylon::try_get_pylon_type(g, &t_e_teleportation_pylon, &mut pylon_type))
+            {
+                let mut item: teleport_pylon_info::Struct = {
+                    let mut o_ = teleport_pylon_info::Struct::default();
+                    o_.position_in_tiles = t_e_teleportation_pylon.position.get();
+                    o_.type_of_pylon = pylon_type;
+                    o_
+                };
+                this.pylons.get().add(item);
+            }
         }
     }
     let mut enumerable: List<teleport_pylon_info::Struct> =
         cut("not translated: TeleportPylonsSystem.cs:76 `_pylonsOld.Except(_pylons)`: the query Except/v (Invocation)");
     cut::<()>("not translated: TeleportPylonsSystem.cs:77 `_pylons.Except(_pylonsOld)`: the query Except/v (Invocation)");
     {
-        let s3_ = enumerable.clone();
-        for i3_ in 0..s3_.count() {
-            let mut item3: teleport_pylon_info::Struct = s3_.get(i3_);
+        let s4_ = enumerable.clone();
+        for i4_ in 0..s4_.count() {
+            let mut item3: teleport_pylon_info::Struct = s4_.get(i4_);
             cut::<()>("Net.NetManager.BroadcastOrLoopback");
         }
     }

@@ -196,6 +196,53 @@ pub fn join(parts: &[&Str]) -> Str {
     Str::new(&parts.iter().map(|p| p.0.as_deref().unwrap_or("")).collect::<String>())
 }
 
+/// `Lang.GetNPCName(id).Key`: the names of `NPCID` (`Lang.FillNameCacheArray`); some of the negative kinds have a name of their own.
+pub fn npc_name_key(g: &Game, id: i32, name: fn(i32) -> Str, from_net_id: impl Fn(&Game, i32) -> i32) -> Str {
+    let own = match id {
+        -1 => "Slimeling",
+        -2 => "Slimer2",
+        -3 => "GreenSlime",
+        -4 => "Pinky",
+        -5 => "BabySlime",
+        -6 => "BlackSlime",
+        -7 => "PurpleSlime",
+        -8 => "RedSlime",
+        -9 => "YellowSlime",
+        -10 => "JungleSlime",
+        -54 => "SmallRainZombie",
+        -55 => "BigRainZombie",
+        _ => return join(&[&Str::new("NPCName."), &name(if id < 0 { from_net_id(g, id) } else { id })]),
+    };
+    Str::new(&format!("NPCName.{own}"))
+}
+
+/// `Language.Exists` for the bestiary's texts: `keys` has one a line.
+pub fn text_exists(key: &Str, keys: &str) -> bool {
+    let key = key.0.as_deref().unwrap_or("");
+    keys.lines().any(|k| k == key)
+}
+
+/// The Journey power of a class (`PowerTypeStorage<T>.Power`), null before the powers are registered.
+pub fn power(this: &Ref<crate::state::creative_power_manager::Object>, is: impl Fn(&Ref<crate::state::i_creative_power::Object>) -> bool) -> Ref<crate::state::i_creative_power::Object> {
+    this.powers_by_id.get().to_vec().into_iter().map(|(_, p)| p).find(|p| is(p)).unwrap_or_default()
+}
+
+/// `string.Replace(old, new)`.
+pub fn replace(s: &Str, old: &Str, new: &Str) -> Str {
+    Str::new(&s.0.as_deref().unwrap_or_else(|| throw("NullReferenceException")).replace(old.0.as_deref().unwrap_or(""), new.0.as_deref().unwrap_or("")))
+}
+
+/// `string.IndexOf(char)`, in UTF-16 units.
+pub fn index_of(s: &Str, c: u16) -> i32 {
+    s.0.as_deref().unwrap_or("").encode_utf16().position(|x| x == c).map_or(-1, |i| i as i32)
+}
+
+/// `string.Substring(from)`, in UTF-16 units.
+pub fn substring(s: &Str, from: i32) -> Str {
+    let v: Vec<u16> = s.0.as_deref().unwrap_or("").encode_utf16().collect();
+    Str::new(&String::from_utf16_lossy(v.get(from as usize..).unwrap_or_else(|| throw("ArgumentOutOfRangeException"))))
+}
+
 /// One letter as a string.
 pub fn letter(c: u16) -> Str {
     Str::new(&String::from_utf16_lossy(&[c]))

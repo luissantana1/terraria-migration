@@ -61,6 +61,14 @@ out Terraria.PopupText
 out Terraria.WaterfallManager
 out Terraria.Physics.CollisionVisualizer
 out Terraria.GameContent.ChromaHotkeyPainter
+# The bestiary window: pictures, filters, orders.
+out Terraria.GameContent.Bestiary.IEntryIcon
+out Terraria.GameContent.Bestiary.UnlockableNPCEntryIcon
+out Terraria.GameContent.Bestiary.CustomEntryIcon
+out Terraria.GameContent.Bestiary.IBestiaryEntryFilter
+out Terraria.GameContent.Bestiary.IBestiarySortStep
+out Terraria.GameContent.Bestiary.Filters
+out Terraria.GameContent.Bestiary.SortingSteps
 # Tools, measuring, start.
 out Terraria.PortDiag.
 out Terraria.TimeLogger

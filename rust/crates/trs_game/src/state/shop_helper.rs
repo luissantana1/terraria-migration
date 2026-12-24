@@ -22,7 +22,18 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// Not translated yet: `Terraria.GameContent.ShopHelper.new`.
+/// `GameContent.ShopHelper..ctor` (ShopHelper.cs:43).
+#[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<shop_helper::Object> {
-    cut("later: Terraria.GameContent.ShopHelper.new")
+    let this_ = {
+        let o_ = Ref::new(shop_helper::Object::default());
+        o_.dangerous_biomes.set(Arr::<Ref<a_shopping_biome::Object>>::from_vec(vec![corruption_biome::new(g), crimson_biome::new(g), dungeon_biome::new(g)]));
+        o_
+    };
+    let this = &this_;
+
+    this.database.set(personality_database::new(g));
+    personality_database_populator::populate(g, &Ref::new(personality_database_populator::Object::default()), this.database.get());
+
+    this_.clone()
 }

@@ -8,11 +8,15 @@ pub const KIND_A_FISH_DROP_RULE_POPULATOR_DELEGATE_FISHING_RARITY_CONDITION: u16
 pub struct Object {
     /// The class the object was made as.
     pub kind: Var<u16>,
+    pub a_fish_drop_rule_populator_delegate_fishing_rarity_condition_condition: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<fishing_context::Object>) -> bool>>,
     pub frequency_of_appearance_for_visuals: Var<f32>,
     pub hacked_is_any: Var<bool>,
 }
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        if matches!(self.kind.get(), KIND_A_FISH_DROP_RULE_POPULATOR_DELEGATE_FISHING_RARITY_CONDITION) {
+            f("_condition", &self.a_fish_drop_rule_populator_delegate_fishing_rarity_condition_condition);
+        }
         f("FrequencyOfAppearanceForVisuals", &self.frequency_of_appearance_for_visuals);
         f("HackedIsAny", &self.hacked_is_any);
     }

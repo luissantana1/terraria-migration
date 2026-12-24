@@ -4,16 +4,16 @@ use super::*;
 /// The static fields of `Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
-    pub blizzard: Var<Ref<filter_provider_info_element::Object>>,
-    pub blood_moon: Var<Ref<filter_provider_info_element::Object>>,
-    pub christmas: Var<Ref<filter_provider_info_element::Object>>,
-    pub eclipse: Var<Ref<filter_provider_info_element::Object>>,
-    pub halloween: Var<Ref<filter_provider_info_element::Object>>,
-    pub party: Var<Ref<filter_provider_info_element::Object>>,
-    pub rain: Var<Ref<filter_provider_info_element::Object>>,
-    pub sandstorm: Var<Ref<filter_provider_info_element::Object>>,
-    pub slime_rain: Var<Ref<filter_provider_info_element::Object>>,
-    pub windy_day: Var<Ref<filter_provider_info_element::Object>>,
+    pub blizzard: Var<Ref<i_bestiary_info_element::Object>>,
+    pub blood_moon: Var<Ref<i_bestiary_info_element::Object>>,
+    pub christmas: Var<Ref<i_bestiary_info_element::Object>>,
+    pub eclipse: Var<Ref<i_bestiary_info_element::Object>>,
+    pub halloween: Var<Ref<i_bestiary_info_element::Object>>,
+    pub party: Var<Ref<i_bestiary_info_element::Object>>,
+    pub rain: Var<Ref<i_bestiary_info_element::Object>>,
+    pub sandstorm: Var<Ref<i_bestiary_info_element::Object>>,
+    pub slime_rain: Var<Ref<i_bestiary_info_element::Object>>,
+    pub windy_day: Var<Ref<i_bestiary_info_element::Object>>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
@@ -39,7 +39,7 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.slime_rain.set({
             let mut o_ =
                 spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Events.SlimeRain"), 47i32, Str::new("Images/MapBG1"), Default::default());
-            o_.display_text_priority.set(1i32);
+            o_.filter_provider_info_element_display_text_priority.set(1i32);
             o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
             o_
         })
@@ -48,7 +48,7 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.windy_day.set({
             let mut o_ =
                 spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Events.WindyDay"), 41i32, Str::new("Images/MapBG1"), Default::default());
-            o_.display_text_priority.set(1i32);
+            o_.filter_provider_info_element_display_text_priority.set(1i32);
             o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
             o_
         })
@@ -62,7 +62,7 @@ pub fn class_start<'a>(g: &'a Gen) {
                 Str::new("Images/MapBG26"),
                 Some(Color::new_i32_i32_i32(200i32, 190i32, 180i32)),
             );
-            o_.display_text_priority.set(1i32);
+            o_.filter_provider_info_element_display_text_priority.set(1i32);
             o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
             o_
         })
@@ -71,7 +71,7 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.halloween.set({
             let mut o_ =
                 spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Events.Halloween"), 45i32, Str::new("Images/MapBG1"), Default::default());
-            o_.display_text_priority.set(1i32);
+            o_.filter_provider_info_element_display_text_priority.set(1i32);
             o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
             o_
         })
@@ -79,7 +79,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.Rain", || {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.rain.set({
             let mut o_ = spawn_condition_bestiary_overlay_info_element::new(g, Str::new("Bestiary_Events.Rain"), 40i32, Default::default(), Default::default());
-            o_.display_text_priority.set(1i32);
+            o_.filter_provider_info_element_display_text_priority.set(1i32);
             o_.spawn_condition_bestiary_overlay_info_element_order_priority.set((-2.0f32));
             o_
         })
@@ -88,7 +88,7 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.christmas.set({
             let mut o_ =
                 spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Events.Christmas"), 46i32, Str::new("Images/MapBG12"), Default::default());
-            o_.display_text_priority.set(1i32);
+            o_.filter_provider_info_element_display_text_priority.set(1i32);
             o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
             o_
         })
@@ -102,7 +102,7 @@ pub fn class_start<'a>(g: &'a Gen) {
                 Str::new("Images/MapBG1"),
                 Some(Color::new_i32_i32_i32(60i32, 30i32, 0i32)),
             );
-            o_.display_text_priority.set(1i32);
+            o_.filter_provider_info_element_display_text_priority.set(1i32);
             o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
             o_
         })
@@ -110,7 +110,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Events.Party", || {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.party.set({
             let mut o_ = spawn_condition_bestiary_info_element::new(g, Str::new("Bestiary_Events.Party"), 48i32, Str::new("Images/MapBG1"), Default::default());
-            o_.display_text_priority.set(1i32);
+            o_.filter_provider_info_element_display_text_priority.set(1i32);
             o_.spawn_condition_bestiary_info_element_order_priority.set((-2.0f32));
             o_
         })
@@ -119,8 +119,8 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.bestiary_database_np_cs_populator_common_tags_spawn_conditions_events.blizzard.set({
             let mut o_ =
                 spawn_condition_bestiary_overlay_info_element::new(g, Str::new("Bestiary_Events.Blizzard"), 42i32, Default::default(), Default::default());
-            o_.display_text_priority.set(1i32);
-            o_.hide_in_portrait_info.set(true);
+            o_.filter_provider_info_element_display_text_priority.set(1i32);
+            o_.filter_provider_info_element_hide_in_portrait_info.set(true);
             o_.spawn_condition_bestiary_overlay_info_element_order_priority.set((-2.0f32));
             o_
         })
@@ -134,7 +134,7 @@ pub fn class_start<'a>(g: &'a Gen) {
                 Str::new("Images/MapBGOverlay1"),
                 Some(Color::white()),
             );
-            o_.display_text_priority.set(1i32);
+            o_.filter_provider_info_element_display_text_priority.set(1i32);
             o_.spawn_condition_bestiary_overlay_info_element_order_priority.set((-2.0f32));
             o_
         })

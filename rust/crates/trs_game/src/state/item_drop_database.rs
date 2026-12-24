@@ -4,17 +4,3478 @@ use super::*;
 /// `Terraria.GameContent.ItemDropRules.ItemDropDatabase`: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
+    pub entries_by_npc_net_id: Var<Map<i32, List<Ref<i_item_drop_rule::Object>>>>,
+    pub global_entries: Var<List<Ref<i_item_drop_rule::Object>>>,
     pub master_mode_drop_rng: Var<i32>,
     pub npc_net_ids_by_type: Var<Map<i32, List<i32>>>,
 }
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        f("_entriesByNpcNetId", &self.entries_by_npc_net_id);
+        f("_globalEntries", &self.global_entries);
         f("_masterModeDropRng", &self.master_mode_drop_rng);
         f("_npcNetIdsByType", &self.npc_net_ids_by_type);
     }
 }
 
-/// Not translated yet: `Terraria.GameContent.ItemDropRules.ItemDropDatabase.Populate`.
+/// `GameContent.ItemDropRules.ItemDropDatabase.GetRulesForNPCID` (ItemDropDatabase.cs:41).
+#[inline]
+pub fn get_rules_for_npcid<'a>(
+    g: &'a Gen,
+    this: &Ref<item_drop_database::Object>,
+    mut npc_net_id: i32,
+    mut include_global_drops: bool,
+) -> List<Ref<i_item_drop_rule::Object>> {
+    let mut list: List<Ref<i_item_drop_rule::Object>> = List::<Ref<i_item_drop_rule::Object>>::new();
+    if include_global_drops {
+        list.add_range(this.global_entries.get());
+    }
+    let mut value: List<Ref<i_item_drop_rule::Object>> = Default::default();
+    if this.entries_by_npc_net_id.get().try_get_value(&npc_net_id, &mut value) {
+        list.add_range(value.clone());
+    }
+    return list.clone();
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.Populate` (ItemDropDatabase.cs:140).
+#[inline]
 pub fn populate<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
-    cut("later: Terraria.GameContent.ItemDropRules.ItemDropDatabase.Populate")
+    item_drop_database::prepare_npc_net_i_ds_by_type_dictionary(g, this);
+    item_drop_database::register_global_rules(g, this);
+    item_drop_database::register_food_drops(g, this);
+    item_drop_database::register_weird_rules(g, this);
+    item_drop_database::register_town_npc_drops(g, this);
+    item_drop_database::register_dd2_event_drops(g, this);
+    item_drop_database::register_misc_drops(g, this);
+    item_drop_database::register_hardmode_feathers(g, this);
+    item_drop_database::register_yoyos(g, this);
+    item_drop_database::register_status_immunity_items(g, this);
+    item_drop_database::register_pirate_drops(g, this);
+    item_drop_database::register_blood_moon_fishing_enemies(g, this);
+    item_drop_database::register_martian_drops(g, this);
+    item_drop_database::register_boss_trophies(g, this);
+    item_drop_database::register_bosses(g, this);
+    item_drop_database::register_hardmode_dungeon_drops(g, this);
+    item_drop_database::register_mimic(g, this);
+    item_drop_database::register_eclipse(g, this);
+    item_drop_database::register_blood_moon_fishing(g, this);
+    item_drop_database::trim_duplicate_rules_for_negative_i_ds(g, this);
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.PrepareNPCNetIDsByTypeDictionary` (ItemDropDatabase.cs:17).
+#[inline]
+pub fn prepare_npc_net_i_ds_by_type_dictionary<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    this.npc_net_ids_by_type.get().clear();
+    {
+        let s1_ = {
+            let q2_ = g.content_samples.npcs_by_net_id.get().to_list();
+            let f2_: Fun<dyn for<'x> Fn(&'x Gen, KeyValue<i32, Ref<npc::Object>>) -> bool> = {
+                Fun::Known(Rc::new(move |g: &Gen, mut x: KeyValue<i32, Ref<npc::Object>>| -> bool {
+                    return (x.key.clone() < 0i32);
+                }))
+            };
+            q2_.filter(|x_| f2_.f()(g, x_))
+        };
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<i32, Ref<npc::Object>> = s1_.get(i1_);
+            if !this.npc_net_ids_by_type.get().contains_key(&item.value.clone().type_.get()) {
+                this.npc_net_ids_by_type.get().set(item.value.clone().type_.get(), List::<i32>::new());
+            }
+            this.npc_net_ids_by_type.get().get(&item.value.clone().type_.get()).add(item.value.clone().net_id.get());
+        }
+    }
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBloodMoonFishing` (ItemDropDatabase.cs:164).
+#[inline]
+pub fn register_blood_moon_fishing<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 4608i32, 2i32, 4i32, 6i32), Arr::<i32>::from_vec(vec![587i32, 586i32]));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 4608i32, 2i32, 7i32, 10i32),
+        Arr::<i32>::from_vec(vec![620i32, 621i32, 618i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::one_from_options(g, 8i32, Arr::<i32>::from_vec(vec![4273i32])),
+        Arr::<i32>::from_vec(vec![587i32, 586i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::one_from_options(g, 8i32, Arr::<i32>::from_vec(vec![4381i32])),
+        Arr::<i32>::from_vec(vec![587i32, 586i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::one_from_options(g, 8i32, Arr::<i32>::from_vec(vec![4325i32])),
+        Arr::<i32>::from_vec(vec![587i32, 586i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 3213i32, 15i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![587i32, 586i32]));
+    item_drop_database::register_to_npc(g, this, 620i32, item_drop_rule::common(g, 4270i32, 8i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 620i32, item_drop_rule::common(g, 4317i32, 8i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 621i32, item_drop_rule::common(g, 4272i32, 8i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 621i32, item_drop_rule::common(g, 4317i32, 8i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 618i32, item_drop_rule::normalvs_expert(g, 4269i32, 2i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 618i32, item_drop_rule::common(g, 4054i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 618i32, item_drop_rule::normalvs_expert(g, 4271i32, 2i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::scaling_with_only_bad_luck(g, 4271i32, 5i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![53i32, 536i32]),
+    );
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_IS_BLOOD_MOON_AND_NOT_FROM_STATUE);
+        o_
+    };
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::by_condition(g, condition.clone(), 4271i32, 100i32, 1i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![489i32, 490i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::by_condition(g, condition.clone(), 4271i32, 25i32, 1i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![587i32, 586i32, 621i32, 620i32]),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBloodMoonFishingEnemies` (ItemDropDatabase.cs:869).
+#[inline]
+pub fn register_blood_moon_fishing_enemies<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_AncientCultist` (ItemDropDatabase.cs:585).
+#[inline]
+pub fn register_boss_ancient_cultist<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut type_: i16 = 439i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4937i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4809i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::common(g, 3372i32, 7i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::common(g, 3549i32, 1i32, 1i32, 1i32));
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_Betsy` (ItemDropDatabase.cs:632).
+#[inline]
+pub fn register_boss_betsy<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut type_: i16 = 551i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3860i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4948i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4817i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 3863i32, 7i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 3883i32, 4i32, 1i32, 1i32, 1i32));
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, (type_ as i32), leading_condition_rule::new(g, condition.clone())),
+        item_drop_rule::one_from_options_not_scaling_with_luck(g, 1i32, Arr::<i32>::from_vec(vec![3827i32, 3859i32, 3870i32, 3858i32])),
+        false,
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_BOC` (ItemDropDatabase.cs:491).
+#[inline]
+pub fn register_boss_boc<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut type_: i16 = 266i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3321i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4926i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4800i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 880i32, 1i32, 40i32, 90i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2104i32, 7i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 3060i32, 20i32, 1i32, 1i32, 1i32));
+    let mut type2: i16 = 267i16;
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        (type2 as i32),
+        drop_based_on_master_and_expert_mode::new(
+            g,
+            common_drop::new(g, 1329i32, 3i32, 2i32, 5i32, 2i32),
+            common_drop::new(g, 1329i32, 3i32, 1i32, 3i32, 2i32),
+            common_drop::new(g, 1329i32, 4i32, 1i32, 2i32, 2i32),
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        (type2 as i32),
+        drop_based_on_master_and_expert_mode::new(
+            g,
+            common_drop::new(g, 880i32, 3i32, 5i32, 12i32, 2i32),
+            common_drop::new(g, 880i32, 3i32, 5i32, 7i32, 2i32),
+            common_drop::new(g, 880i32, 3i32, 2i32, 4i32, 2i32),
+        ),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_Deerclops` (ItemDropDatabase.cs:522).
+#[inline]
+pub fn register_boss_deerclops<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut type_: i16 = 668i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 5111i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 5110i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 5090i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 5109i32, 7i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 5098i32, 3i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 5101i32, 3i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 5113i32, 3i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 5385i32, 14i32, 1i32, 1i32, 1i32));
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, (type_ as i32), leading_condition_rule::new(g, condition.clone())),
+        one_from_rules_rule::new(
+            g,
+            1i32,
+            Arr::<Ref<i_item_drop_rule::Object>>::from_vec(vec![item_drop_rule::one_from_options_not_scaling_with_luck(
+                g,
+                1i32,
+                Arr::<i32>::from_vec(vec![5117i32, 5118i32, 5119i32, 5095i32]),
+            )]),
+        ),
+        false,
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_DukeFishron` (ItemDropDatabase.cs:660).
+#[inline]
+pub fn register_boss_duke_fishron<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut type_: i16 = 370i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3330i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4936i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4808i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2588i32, 7i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2609i32, 15i32, 1i32, 1i32, 1i32));
+    chains::on_success(
+        g,
+        chains::on_success(
+            g,
+            item_drop_database::register_to_npc(
+                g,
+                this,
+                (type_ as i32),
+                leading_condition_rule::new(g, {
+                    let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                    o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_REMIX_SEED_HARDMODE);
+                    o_
+                }),
+            ),
+            leading_condition_rule::new(g, condition.clone()),
+            false,
+        ),
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![5526i32, 2624i32, 2622i32, 2621i32, 5478i32, 3291i32, 2623i32])),
+        false,
+    );
+    chains::on_success(
+        g,
+        chains::on_success(
+            g,
+            item_drop_database::register_to_npc(
+                g,
+                this,
+                (type_ as i32),
+                leading_condition_rule::new(g, {
+                    let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                    o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED);
+                    o_
+                }),
+            ),
+            leading_condition_rule::new(g, condition.clone()),
+            false,
+        ),
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![5526i32, 2624i32, 2622i32, 2621i32, 5478i32, 3291i32, 157i32])),
+        false,
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_EOC` (ItemDropDatabase.cs:472).
+pub fn register_boss_eoc<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut condition2: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_IS_CRIMSON_AND_NOT_EXPERT);
+        o_
+    };
+    let mut condition3: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_IS_CORRUPTION_AND_NOT_EXPERT);
+        o_
+    };
+    let mut type_: i16 = 4i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3319i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4924i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 3763i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4798i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2112i32, 7i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 1299i32, 40i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 47i32, 1i32, 20i32, 50i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition2.clone(), 880i32, 1i32, 30i32, 90i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition2.clone(), 2171i32, 1i32, 1i32, 3i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition3.clone(), 56i32, 1i32, 30i32, 90i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition3.clone(), 59i32, 1i32, 1i32, 3i32, 1i32));
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_EOW` (ItemDropDatabase.cs:506).
+pub fn register_boss_eow<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_LEGACY_HACK_IS_BOSS_AND_EXPERT);
+        o_
+    };
+    let mut condition2: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_LEGACY_HACK_IS_BOSS_AND_NOT_EXPERT);
+        o_
+    };
+    let mut npc_net_ids: Arr<i32> = Arr::<i32>::from_vec(vec![13i32, 14i32, 15i32]);
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        drop_based_on_master_and_expert_mode::new(
+            g,
+            item_drop_rule::common(g, 86i32, 2i32, 1i32, 2i32),
+            item_drop_rule::common(g, 86i32, 5i32, 1i32, 2i32),
+            item_drop_rule::common(g, 86i32, 10i32, 1i32, 2i32),
+        ),
+        npc_net_ids.clone(),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        drop_based_on_master_and_expert_mode::new(
+            g,
+            item_drop_rule::common(g, 56i32, 2i32, 2i32, 5i32),
+            item_drop_rule::common(g, 56i32, 2i32, 1i32, 3i32),
+            item_drop_rule::common(g, 56i32, 3i32, 1i32, 2i32),
+        ),
+        npc_net_ids.clone(),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::boss_bag_by_condition(g, condition.clone(), 3320i32), npc_net_ids.clone());
+    let mut rule: Ref<i_item_drop_rule::Object> = item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        leading_condition_rule::new(g, {
+            let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+            o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_LEGACY_HACK_IS_A_BOSS);
+            o_
+        }),
+        npc_net_ids.clone(),
+    );
+    chains::on_success(g, rule.clone(), item_drop_rule::master_mode_common_drop(g, 4925i32), false);
+    chains::on_success(g, rule.clone(), item_drop_rule::master_mode_drop_on_all_players(g, 4799i32, this.master_mode_drop_rng.get()), false);
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::by_condition(g, condition2.clone(), 56i32, 1i32, 20i32, 60i32, 1i32),
+        npc_net_ids.clone(),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::by_condition(g, condition2.clone(), 994i32, 20i32, 1i32, 1i32, 1i32),
+        npc_net_ids.clone(),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::by_condition(g, condition2.clone(), 2111i32, 7i32, 1i32, 1i32, 1i32),
+        npc_net_ids.clone(),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_FrostMoon` (ItemDropDatabase.cs:367).
+pub fn register_boss_frost_moon<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_FROST_MOON_DROP_GATING_CHANCE);
+        o_
+    };
+    let mut condition2: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_FROST_MOON_DROP_GATE_FOR_TROPHIES);
+        o_
+    };
+    let mut condition3: Ref<i_item_drop_rule_condition::Object> = conditions_from_certain_wave_and_above::new(g, 15i32);
+    let mut rule: Ref<i_item_drop_rule::Object> = item_drop_database::register_to_npc(g, this, 344i32, leading_condition_rule::new(g, condition.clone()));
+    chains::on_success(g, rule.clone(), item_drop_rule::by_condition(g, condition2.clone(), 1962i32, 1i32, 1i32, 1i32, 1i32), false);
+    chains::on_failed_roll(
+        g,
+        chains::on_success(g, rule.clone(), item_drop_rule::common(g, 1871i32, 15i32, 1i32, 1i32), false),
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![1916i32, 1928i32, 1930i32])),
+        false,
+    );
+    chains::on_success(g, rule.clone(), item_drop_rule::master_mode_common_drop(g, 4944i32), false);
+    chains::on_success(g, rule.clone(), item_drop_rule::master_mode_drop_on_all_players(g, 4813i32, this.master_mode_drop_rng.get()), false);
+    let mut rule2: Ref<i_item_drop_rule::Object> = item_drop_database::register_to_npc(g, this, 345i32, leading_condition_rule::new(g, condition.clone()));
+    chains::on_success(g, rule2.clone(), item_drop_rule::by_condition(g, condition2.clone(), 1960i32, 1i32, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, rule2.clone(), item_drop_rule::by_condition(g, condition3.clone(), 1914i32, 15i32, 1i32, 1i32, 1i32), false);
+    chains::on_failed_roll(
+        g,
+        chains::on_success(g, rule2.clone(), item_drop_rule::common(g, 1959i32, 15i32, 1i32, 1i32), false),
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![1931i32, 1946i32, 1947i32])),
+        false,
+    );
+    chains::on_success(g, rule2.clone(), item_drop_rule::master_mode_common_drop(g, 4943i32), false);
+    chains::on_success(g, rule2.clone(), item_drop_rule::master_mode_drop_on_all_players(g, 4814i32, this.master_mode_drop_rng.get()), false);
+    let mut rule3: Ref<i_item_drop_rule::Object> = item_drop_database::register_to_npc(g, this, 346i32, leading_condition_rule::new(g, condition.clone()));
+    chains::on_success(g, rule3.clone(), item_drop_rule::by_condition(g, condition2.clone(), 1961i32, 1i32, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, rule3.clone(), item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![1910i32, 1929i32])), false);
+    chains::on_success(g, rule3.clone(), item_drop_rule::master_mode_common_drop(g, 4945i32), false);
+    chains::on_success(g, rule3.clone(), item_drop_rule::master_mode_drop_on_all_players(g, 4794i32, this.master_mode_drop_rng.get()), false);
+    let mut npc_net_ids: Arr<i32> = Arr::<i32>::from_vec(vec![338i32, 339i32, 340i32]);
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::one_from_options(g, 200i32, Arr::<i32>::from_vec(vec![1943i32, 1944i32, 1945i32])),
+        npc_net_ids.clone(),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        341i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_IS_CHRISTMAS);
+                o_
+            },
+            1869i32,
+            1i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_Golem` (ItemDropDatabase.cs:644).
+#[inline]
+pub fn register_boss_golem<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut type_: i16 = 245i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3329i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4935i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4807i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2110i32, 7i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 1294i32, 4i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 6158i32, 6i32, 1i32, 1i32, 1i32));
+    let mut item_drop_rule: Ref<i_item_drop_rule::Object> = item_drop_rule::common(g, 1258i32, 1i32, 1i32, 1i32);
+    chains::on_success(g, item_drop_rule.clone(), item_drop_rule::common(g, 1261i32, 1i32, 60i32, 180i32), true);
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, (type_ as i32), leading_condition_rule::new(g, condition.clone())),
+        one_from_rules_rule::new(
+            g,
+            1i32,
+            Arr::<Ref<i_item_drop_rule::Object>>::from_vec(vec![
+                item_drop_rule.clone(),
+                item_drop_rule::common(g, 1122i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 899i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1248i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1295i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1296i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1297i32, 1i32, 1i32, 1i32),
+            ]),
+        ),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2218i32, 1i32, 4i32, 8i32, 1i32));
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_HallowBoss` (ItemDropDatabase.cs:320).
+#[inline]
+pub fn register_boss_hallow_boss<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut type_: i16 = 636i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 4782i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4949i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4811i32, this.master_mode_drop_rng.get()));
+    let mut leading_condition_rule: Ref<i_item_drop_rule::Object> = leading_condition_rule::new(g, {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    });
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, (type_ as i32), leading_condition_rule.clone()),
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![4923i32, 4952i32, 4953i32, 4914i32])),
+        false,
+    );
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 4823i32, 15i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 4778i32, 4i32, 3i32, 3i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 4715i32, 50i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 4784i32, 7i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 5075i32, 20i32, 1i32, 1i32), false);
+    let mut entry: Ref<i_item_drop_rule::Object> = leading_condition_rule::new(g, {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_EMPRESS_OF_LIGHT_IS_GENUINELY_ENRAGED);
+        o_
+    });
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, (type_ as i32), entry.clone()),
+        item_drop_rule::common(g, 5005i32, 1i32, 1i32, 1i32),
+        false,
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_KingSlime` (ItemDropDatabase.cs:393).
+#[inline]
+pub fn register_boss_king_slime<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut type_: i16 = 50i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3318i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4929i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4797i32, this.master_mode_drop_rng.get()));
+    let mut leading_condition_rule: Ref<i_item_drop_rule::Object> = leading_condition_rule::new(g, {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    });
+    item_drop_database::register_to_npc(g, this, (type_ as i32), leading_condition_rule.clone());
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 2430i32, 4i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 2493i32, 7i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![256i32, 257i32, 258i32])), false);
+    chains::on_failed_roll(
+        g,
+        chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::not_scaling_with_luck(g, 2585i32, 3i32, 1i32, 1i32), false),
+        item_drop_rule::common(g, 2610i32, 1i32, 1i32, 1i32),
+        false,
+    );
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 998i32, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 1309i32, 30i32, 1i32, 1i32), false);
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_LunarTowers` (ItemDropDatabase.cs:608).
+#[inline]
+pub fn register_boss_lunar_towers<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut parameters: drop_one_by_one_parameters::Struct = {
+        let mut o_ = drop_one_by_one_parameters::Struct::default();
+        o_.minimum_item_drops_count = 12i32;
+        o_.maximum_item_drops_count = 20i32;
+        o_.chance_numerator = 1i32;
+        o_.chance_denominator = 1i32;
+        o_.minimum_stack_per_chunk_base = 1i32;
+        o_.maximum_stack_per_chunk_base = 3i32;
+        o_.bonus_min_drops_per_chunk_per_player = 0i32;
+        o_.bonus_max_drops_per_chunk_per_player = 0i32;
+        o_
+    };
+    let mut parameters2: drop_one_by_one_parameters::Struct = parameters;
+    parameters2.bonus_min_drops_per_chunk_per_player = 1i32;
+    parameters2.bonus_max_drops_per_chunk_per_player = 1i32;
+    parameters2.minimum_stack_per_chunk_base = i32_f64((((parameters.minimum_stack_per_chunk_base as f32) * 1.5f32) as f64));
+    parameters2.maximum_stack_per_chunk_base = i32_f64((((parameters.maximum_stack_per_chunk_base as f32) * 1.5f32) as f64));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        517i32,
+        drop_based_on_expert_mode::new(g, drop_one_by_one::new(g, 3458i32, parameters), drop_one_by_one::new(g, 3458i32, parameters2)),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        422i32,
+        drop_based_on_expert_mode::new(g, drop_one_by_one::new(g, 3456i32, parameters), drop_one_by_one::new(g, 3456i32, parameters2)),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        507i32,
+        drop_based_on_expert_mode::new(g, drop_one_by_one::new(g, 3457i32, parameters), drop_one_by_one::new(g, 3457i32, parameters2)),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        493i32,
+        drop_based_on_expert_mode::new(g, drop_one_by_one::new(g, 3459i32, parameters), drop_one_by_one::new(g, 3459i32, parameters2)),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_MoonLord` (ItemDropDatabase.cs:594).
+#[inline]
+pub fn register_boss_moon_lord<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut type_: i16 = 398i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3332i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4938i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4810i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 3373i32, 7i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 4469i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 3384i32, 1i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 3460i32, 1i32, 70i32, 90i32, 1i32));
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, (type_ as i32), leading_condition_rule::new(g, condition.clone())),
+        from_options_without_repeats_drop_rule::new(
+            g,
+            2i32,
+            Arr::<i32>::from_vec(vec![3063i32, 3389i32, 3065i32, 1553i32, 3930i32, 3541i32, 3570i32, 3571i32, 3569i32, 5480i32]),
+        ),
+        false,
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_Plantera` (ItemDropDatabase.cs:409).
+pub fn register_boss_plantera<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut type_: i16 = 262i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3328i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4934i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4806i32, this.master_mode_drop_rng.get()));
+    let mut leading_condition_rule: Ref<i_item_drop_rule::Object> = leading_condition_rule::new(g, {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    });
+    item_drop_database::register_to_npc(g, this, (type_ as i32), leading_condition_rule.clone());
+    let mut leading_condition_rule2: Ref<i_item_drop_rule::Object> = leading_condition_rule::new(g, {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_FIRST_TIME_KILLING_PLANTERA);
+        o_
+    });
+    chains::on_success(g, leading_condition_rule.clone(), leading_condition_rule2.clone(), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 2109i32, 7i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 1141i32, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 1182i32, 20i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 1305i32, 50i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 1157i32, 4i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 3021i32, 10i32, 1i32, 1i32), false);
+    let mut item_drop_rule: Ref<i_item_drop_rule::Object> = item_drop_rule::common(g, 758i32, 1i32, 1i32, 1i32);
+    chains::on_success(g, item_drop_rule.clone(), item_drop_rule::common(g, 771i32, 1i32, 50i32, 150i32), true);
+    chains::on_success(g, leading_condition_rule2.clone(), item_drop_rule.clone(), true);
+    chains::on_failed_conditions(
+        g,
+        leading_condition_rule2.clone(),
+        one_from_rules_rule::new(
+            g,
+            1i32,
+            Arr::<Ref<i_item_drop_rule::Object>>::from_vec(vec![
+                item_drop_rule.clone(),
+                item_drop_rule::common(g, 1255i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 788i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1178i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1259i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1155i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 3018i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 5477i32, 1i32, 1i32, 1i32),
+            ]),
+        ),
+        false,
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_PumpkinMoon` (ItemDropDatabase.cs:337).
+pub fn register_boss_pumpkin_moon<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_PUMPKIN_MOON_DROP_GATING_CHANCE);
+        o_
+    };
+    let mut condition2: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_PUMPKIN_MOON_DROP_GATE_FOR_TROPHIES);
+        o_
+    };
+    {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_IS_PUMPKIN_MOON);
+        o_
+    };
+    conditions_from_certain_wave_and_above::new(g, 15i32);
+    item_drop_database::register_to_npc(g, this, 315i32, item_drop_rule::by_condition(g, condition.clone(), 1857i32, 20i32, 1i32, 1i32, 1i32));
+    let mut npc_net_ids: Arr<i32> = Arr::<i32>::from_vec(vec![305i32, 306i32, 307i32, 308i32, 309i32, 310i32, 311i32, 312i32, 313i32, 314i32]);
+    chains::on_success(
+        g,
+        item_drop_database::register_to_multiple_np_cs(g, this, leading_condition_rule::new(g, condition.clone()), npc_net_ids.clone()),
+        item_drop_rule::one_from_options(g, 10i32, Arr::<i32>::from_vec(vec![1788i32, 1789i32, 1790i32])),
+        false,
+    );
+    let mut rule: Ref<i_item_drop_rule::Object> = item_drop_database::register_to_npc(g, this, 325i32, leading_condition_rule::new(g, condition.clone()));
+    let mut item_drop_rule: Ref<i_item_drop_rule::Object> = item_drop_rule::common(g, 1835i32, 1i32, 1i32, 1i32);
+    chains::on_success(g, item_drop_rule.clone(), item_drop_rule::common(g, 1836i32, 1i32, 30i32, 60i32), true);
+    chains::on_success(
+        g,
+        rule.clone(),
+        one_from_rules_rule::new(
+            g,
+            1i32,
+            Arr::<Ref<i_item_drop_rule::Object>>::from_vec(vec![
+                item_drop_rule::common(g, 1829i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1831i32, 1i32, 1i32, 1i32),
+                item_drop_rule.clone(),
+                item_drop_rule::common(g, 1837i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1845i32, 1i32, 1i32, 1i32),
+            ]),
+        ),
+        false,
+    );
+    chains::on_success(g, rule.clone(), item_drop_rule::by_condition(g, condition2.clone(), 1855i32, 1i32, 1i32, 1i32, 1i32), false);
+    chains::on_success(
+        g,
+        rule.clone(),
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_IS_EXPERT);
+                o_
+            },
+            4444i32,
+            5i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+        false,
+    );
+    chains::on_success(g, rule.clone(), item_drop_rule::master_mode_common_drop(g, 4941i32), false);
+    chains::on_success(g, rule.clone(), item_drop_rule::master_mode_drop_on_all_players(g, 4793i32, this.master_mode_drop_rng.get()), false);
+    let mut item_drop_rule2: Ref<i_item_drop_rule::Object> = item_drop_rule::common(g, 1782i32, 1i32, 1i32, 1i32);
+    chains::on_success(g, item_drop_rule2.clone(), item_drop_rule::common(g, 1783i32, 1i32, 50i32, 100i32), true);
+    let mut item_drop_rule3: Ref<i_item_drop_rule::Object> = item_drop_rule::common(g, 1784i32, 1i32, 1i32, 1i32);
+    chains::on_success(g, item_drop_rule3.clone(), item_drop_rule::common(g, 1785i32, 1i32, 25i32, 50i32), true);
+    let mut rule2: Ref<i_item_drop_rule::Object> = item_drop_database::register_to_npc(g, this, 327i32, leading_condition_rule::new(g, condition.clone()));
+    chains::on_success(
+        g,
+        rule2.clone(),
+        one_from_rules_rule::new(
+            g,
+            1i32,
+            Arr::<Ref<i_item_drop_rule::Object>>::from_vec(vec![
+                item_drop_rule2.clone(),
+                item_drop_rule3.clone(),
+                item_drop_rule::common(g, 1811i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1826i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1801i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1802i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 4680i32, 1i32, 1i32, 1i32),
+                item_drop_rule::common(g, 1798i32, 1i32, 1i32, 1i32),
+            ]),
+        ),
+        false,
+    );
+    chains::on_success(g, rule2.clone(), item_drop_rule::by_condition(g, condition2.clone(), 1856i32, 1i32, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, rule2.clone(), item_drop_rule::master_mode_common_drop(g, 4942i32), false);
+    chains::on_success(g, rule2.clone(), item_drop_rule::master_mode_drop_on_all_players(g, 4812i32, this.master_mode_drop_rng.get()), false);
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        326i32,
+        drop_based_on_master_and_expert_mode::new(
+            g,
+            common_drop::new(g, 1729i32, 1i32, 1i32, 3i32, 1i32),
+            common_drop::new(g, 1729i32, 1i32, 1i32, 4i32, 1i32),
+            common_drop::new(g, 1729i32, 1i32, 2i32, 4i32, 1i32),
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        325i32,
+        drop_based_on_master_and_expert_mode::new(
+            g,
+            common_drop::new(g, 1729i32, 1i32, 15i32, 30i32, 1i32),
+            common_drop::new(g, 1729i32, 1i32, 25i32, 40i32, 1i32),
+            common_drop::new(g, 1729i32, 1i32, 30i32, 50i32, 1i32),
+        ),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_QueenBee` (ItemDropDatabase.cs:537).
+#[inline]
+pub fn register_boss_queen_bee<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut type_: i16 = 222i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3322i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4928i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4802i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2108i32, 7i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        (type_ as i32),
+        drop_based_on_expert_mode::new(
+            g,
+            item_drop_rule::one_from_options_not_scaling_with_luck(g, 1i32, Arr::<i32>::from_vec(vec![1121i32, 1123i32, 2888i32])),
+            item_drop_rule::drop_nothing(g),
+        ),
+    );
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 1132i32, 3i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 1170i32, 15i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2502i32, 20i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 5483i32, 15i32, 1i32, 1i32, 1i32));
+    chains::on_failed_roll(
+        g,
+        item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 1129i32, 3i32, 1i32, 1i32, 1i32)),
+        item_drop_rule::one_from_options_not_scaling_with_luck(g, 2i32, Arr::<i32>::from_vec(vec![842i32, 843i32, 844i32])),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 1130i32, 4i32, 10i32, 30i32, 3i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2431i32, 1i32, 17i32, 30i32, 1i32));
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_QueenSlime` (ItemDropDatabase.cs:304).
+#[inline]
+pub fn register_boss_queen_slime<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut type_: i16 = 657i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 4957i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4950i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4960i32, this.master_mode_drop_rng.get()));
+    let mut leading_condition_rule: Ref<i_item_drop_rule::Object> = leading_condition_rule::new(g, {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    });
+    item_drop_database::register_to_npc(g, this, (type_ as i32), leading_condition_rule.clone());
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 4986i32, 1i32, 25i32, 75i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 4959i32, 7i32, 1i32, 1i32), false);
+    chains::on_success(
+        g,
+        leading_condition_rule.clone(),
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![4982i32, 4983i32, 4984i32])),
+        false,
+    );
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 4758i32, 4i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::common(g, 4981i32, 4i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::not_scaling_with_luck(g, 4980i32, 3i32, 1i32, 1i32), false);
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_Skeletron` (ItemDropDatabase.cs:555).
+#[inline]
+pub fn register_boss_skeletron<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut condition2: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_RED_HAT_SKELETRON);
+        o_
+    };
+    let mut type_: i16 = 35i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3323i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4927i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4801i32, this.master_mode_drop_rng.get()));
+    chains::on_failed_roll(
+        g,
+        chains::on_failed_roll(
+            g,
+            item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 1281i32, 7i32, 1i32, 1i32, 1i32)),
+            item_drop_rule::common(g, 1273i32, 7i32, 1i32, 1i32),
+            false,
+        ),
+        item_drop_rule::common(g, 1313i32, 7i32, 1i32, 1i32),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::common(g, 4993i32, 7i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition2.clone(), 5624i32, 1i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition2.clone(), 5625i32, 1i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition2.clone(), 5626i32, 1i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition2.clone(), 5737i32, 1i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition2.clone(), 5628i32, 1i32, 1i32, 1i32, 1i32));
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_SkeletronPrime` (ItemDropDatabase.cs:431).
+#[inline]
+pub fn register_boss_skeletron_prime<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut type_: i16 = 127i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3327i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4933i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4805i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2107i32, 7i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 1225i32, 1i32, 15i32, 30i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 547i32, 1i32, 25i32, 40i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        (type_ as i32),
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_MECHDUSA_KILL);
+                o_
+            },
+            5382i32,
+            1i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_TheDestroyer` (ItemDropDatabase.cs:444).
+#[inline]
+pub fn register_boss_the_destroyer<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut type_: i16 = 134i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3325i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4932i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4803i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2113i32, 7i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 1225i32, 1i32, 15i32, 30i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 548i32, 1i32, 25i32, 40i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        (type_ as i32),
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_MECHDUSA_KILL);
+                o_
+            },
+            5382i32,
+            1i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBossTrophies` (ItemDropDatabase.cs:873).
+pub fn register_boss_trophies<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_LEGACY_HACK_IS_A_BOSS);
+        o_
+    };
+    item_drop_database::register_to_npc(g, this, 4i32, item_drop_rule::by_condition(g, condition.clone(), 1360i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 13i32, item_drop_rule::by_condition(g, condition.clone(), 1361i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 14i32, item_drop_rule::by_condition(g, condition.clone(), 1361i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 15i32, item_drop_rule::by_condition(g, condition.clone(), 1361i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 266i32, item_drop_rule::by_condition(g, condition.clone(), 1362i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 35i32, item_drop_rule::by_condition(g, condition.clone(), 1363i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 222i32, item_drop_rule::by_condition(g, condition.clone(), 1364i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 113i32, item_drop_rule::by_condition(g, condition.clone(), 1365i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 134i32, item_drop_rule::by_condition(g, condition.clone(), 1366i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 127i32, item_drop_rule::by_condition(g, condition.clone(), 1367i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 262i32, item_drop_rule::by_condition(g, condition.clone(), 1370i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 245i32, item_drop_rule::by_condition(g, condition.clone(), 1371i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 50i32, item_drop_rule::by_condition(g, condition.clone(), 2489i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 370i32, item_drop_rule::by_condition(g, condition.clone(), 2589i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 439i32, item_drop_rule::by_condition(g, condition.clone(), 3357i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 395i32, item_drop_rule::by_condition(g, condition.clone(), 3358i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 398i32, item_drop_rule::by_condition(g, condition.clone(), 3595i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 636i32, item_drop_rule::by_condition(g, condition.clone(), 4783i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 657i32, item_drop_rule::by_condition(g, condition.clone(), 4958i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 668i32, item_drop_rule::by_condition(g, condition.clone(), 5108i32, 10i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 125i32, item_drop_rule::common(g, 1368i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 126i32, item_drop_rule::common(g, 1369i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 491i32, item_drop_rule::common(g, 3359i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 551i32, item_drop_rule::common(g, 3866i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 564i32, item_drop_rule::common(g, 3867i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 565i32, item_drop_rule::common(g, 3867i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 576i32, item_drop_rule::common(g, 3868i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 577i32, item_drop_rule::common(g, 3868i32, 10i32, 1i32, 1i32));
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_Twins` (ItemDropDatabase.cs:457).
+#[inline]
+pub fn register_boss_twins<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut leading_condition_rule: Ref<i_item_drop_rule::Object> = leading_condition_rule::new(g, {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_MISSING_TWIN);
+        o_
+    });
+    let mut leading_condition_rule2: Ref<i_item_drop_rule::Object> = leading_condition_rule::new(g, {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    });
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::boss_bag(g, 3326i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), leading_condition_rule2.clone(), false);
+    chains::on_success(g, leading_condition_rule2.clone(), item_drop_rule::common(g, 2106i32, 7i32, 1i32, 1i32), false);
+    chains::on_success(g, leading_condition_rule2.clone(), item_drop_rule::common(g, 1225i32, 1i32, 15i32, 30i32), false);
+    chains::on_success(g, leading_condition_rule2.clone(), item_drop_rule::common(g, 549i32, 1i32, 25i32, 40i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::master_mode_common_drop(g, 4931i32), false);
+    chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::master_mode_drop_on_all_players(g, 4804i32, this.master_mode_drop_rng.get()), false);
+    item_drop_database::register_to_multiple_np_cs(g, this, leading_condition_rule.clone(), Arr::<i32>::from_vec(vec![126i32, 125i32]));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_MECHDUSA_KILL);
+                o_
+            },
+            5382i32,
+            1i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+        Arr::<i32>::from_vec(vec![126i32, 125i32]),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBoss_WOF` (ItemDropDatabase.cs:572).
+#[inline]
+pub fn register_boss_wof<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+        o_
+    };
+    let mut type_: i16 = 113i16;
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::boss_bag(g, 3324i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_common_drop(g, 4930i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::master_mode_drop_on_all_players(g, 4795i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 2105i32, 7i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, (type_ as i32), item_drop_rule::by_condition(g, condition.clone(), 367i32, 1i32, 1i32, 1i32, 1i32));
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, (type_ as i32), leading_condition_rule::new(g, condition.clone())),
+        item_drop_rule::one_from_options_not_scaling_with_luck(g, 1i32, Arr::<i32>::from_vec(vec![490i32, 491i32, 489i32, 2998i32])),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, (type_ as i32), leading_condition_rule::new(g, condition.clone())),
+        item_drop_rule::one_from_options_not_scaling_with_luck(g, 1i32, Arr::<i32>::from_vec(vec![426i32, 434i32, 514i32, 4912i32])),
+        false,
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterBosses` (ItemDropDatabase.cs:278).
+#[inline]
+pub fn register_bosses<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    item_drop_database::register_boss_eoc(g, this);
+    item_drop_database::register_boss_boc(g, this);
+    item_drop_database::register_boss_eow(g, this);
+    item_drop_database::register_boss_queen_bee(g, this);
+    item_drop_database::register_boss_skeletron(g, this);
+    item_drop_database::register_boss_wof(g, this);
+    item_drop_database::register_boss_ancient_cultist(g, this);
+    item_drop_database::register_boss_moon_lord(g, this);
+    item_drop_database::register_boss_lunar_towers(g, this);
+    item_drop_database::register_boss_betsy(g, this);
+    item_drop_database::register_boss_golem(g, this);
+    item_drop_database::register_boss_duke_fishron(g, this);
+    item_drop_database::register_boss_skeletron_prime(g, this);
+    item_drop_database::register_boss_the_destroyer(g, this);
+    item_drop_database::register_boss_twins(g, this);
+    item_drop_database::register_boss_plantera(g, this);
+    item_drop_database::register_boss_king_slime(g, this);
+    item_drop_database::register_boss_frost_moon(g, this);
+    item_drop_database::register_boss_pumpkin_moon(g, this);
+    item_drop_database::register_boss_hallow_boss(g, this);
+    item_drop_database::register_boss_queen_slime(g, this);
+    item_drop_database::register_boss_deerclops(g, this);
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterDD2EventDrops` (ItemDropDatabase.cs:748).
+pub fn register_dd2_event_drops<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_IS_EXPERT);
+        o_
+    };
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        576i32,
+        drop_based_on_expert_mode::new(
+            g,
+            item_drop_rule::not_scaling_with_luck(g, 3814i32, 4i32, 1i32, 1i32),
+            item_drop_rule::not_scaling_with_luck(g, 3814i32, 2i32, 1i32, 1i32),
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        576i32,
+        drop_based_on_expert_mode::new(
+            g,
+            item_drop_rule::not_scaling_with_luck(g, 3815i32, 4i32, 4i32, 4i32),
+            item_drop_rule::not_scaling_with_luck(g, 3815i32, 2i32, 4i32, 4i32),
+        ),
+    );
+    item_drop_database::register_to_npc(g, this, 576i32, common_drop_not_scaling_with_luck::new(g, 3865i32, 7i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        576i32,
+        item_drop_rule::normalvs_expert_one_from_options_not_scaling_with_luck(g, 3i32, 2i32, Arr::<i32>::from_vec(vec![3811i32, 3812i32])),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        576i32,
+        item_drop_rule::normalvs_expert_one_from_options_not_scaling_with_luck(
+            g,
+            2i32,
+            1i32,
+            Arr::<i32>::from_vec(vec![3852i32, 3854i32, 3823i32, 3835i32, 3836i32]),
+        ),
+    );
+    item_drop_database::register_to_npc(g, this, 576i32, item_drop_rule::normalvs_expert_not_scaling_with_luck(g, 3856i32, 5i32, 4i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        577i32,
+        drop_based_on_expert_mode::new(
+            g,
+            item_drop_rule::not_scaling_with_luck(g, 3814i32, 8i32, 1i32, 1i32),
+            item_drop_rule::not_scaling_with_luck(g, 3814i32, 4i32, 1i32, 1i32),
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        577i32,
+        drop_based_on_expert_mode::new(
+            g,
+            item_drop_rule::not_scaling_with_luck(g, 3815i32, 8i32, 4i32, 4i32),
+            item_drop_rule::not_scaling_with_luck(g, 3815i32, 4i32, 4i32, 4i32),
+        ),
+    );
+    item_drop_database::register_to_npc(g, this, 577i32, common_drop_not_scaling_with_luck::new(g, 3865i32, 14i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 577i32, item_drop_rule::master_mode_common_drop(g, 4947i32));
+    item_drop_database::register_to_npc(g, this, 577i32, item_drop_rule::master_mode_drop_on_all_players(g, 4816i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        577i32,
+        item_drop_rule::one_from_options_not_scaling_with_luck(g, 6i32, Arr::<i32>::from_vec(vec![3811i32, 3812i32])),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        577i32,
+        item_drop_rule::one_from_options_not_scaling_with_luck(g, 4i32, Arr::<i32>::from_vec(vec![3852i32, 3854i32, 3823i32, 3835i32, 3836i32])),
+    );
+    item_drop_database::register_to_npc(g, this, 577i32, item_drop_rule::common(g, 3856i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 564i32, item_drop_rule::common(g, 3864i32, 7i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 564i32, item_drop_rule::master_mode_drop_on_all_players(g, 4796i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        564i32,
+        item_drop_rule::normalvs_expert_one_from_options_not_scaling_with_luck(g, 2i32, 1i32, Arr::<i32>::from_vec(vec![3810i32, 3809i32])),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        564i32,
+        drop_based_on_expert_mode::new(
+            g,
+            item_drop_rule::not_scaling_with_luck(g, 3814i32, 2i32, 1i32, 1i32),
+            item_drop_rule::not_scaling_with_luck(g, 3814i32, 1i32, 1i32, 1i32),
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        564i32,
+        drop_based_on_expert_mode::new(
+            g,
+            item_drop_rule::not_scaling_with_luck(g, 3815i32, 2i32, 4i32, 4i32),
+            item_drop_rule::not_scaling_with_luck(g, 3815i32, 1i32, 4i32, 4i32),
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        564i32,
+        item_drop_rule::normalvs_expert_one_from_options_not_scaling_with_luck(g, 3i32, 2i32, Arr::<i32>::from_vec(vec![3857i32, 3855i32])),
+    );
+    item_drop_database::register_to_npc(g, this, 565i32, item_drop_rule::common(g, 3864i32, 14i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 565i32, item_drop_rule::master_mode_common_drop(g, 4946i32));
+    item_drop_database::register_to_npc(g, this, 565i32, item_drop_rule::master_mode_drop_on_all_players(g, 4796i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        565i32,
+        item_drop_rule::one_from_options_not_scaling_with_luck(g, 6i32, Arr::<i32>::from_vec(vec![3810i32, 3809i32])),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        565i32,
+        drop_based_on_expert_mode::new(
+            g,
+            item_drop_rule::not_scaling_with_luck(g, 3814i32, 8i32, 1i32, 1i32),
+            item_drop_rule::not_scaling_with_luck(g, 3814i32, 4i32, 1i32, 1i32),
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        565i32,
+        drop_based_on_expert_mode::new(
+            g,
+            item_drop_rule::not_scaling_with_luck(g, 3815i32, 8i32, 4i32, 4i32),
+            item_drop_rule::not_scaling_with_luck(g, 3815i32, 4i32, 4i32, 4i32),
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        565i32,
+        item_drop_rule::one_from_options_not_scaling_with_luck(g, 6i32, Arr::<i32>::from_vec(vec![3857i32, 3855i32])),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterEclipse` (ItemDropDatabase.cs:185).
+pub fn register_eclipse<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    item_drop_database::register_to_npc(g, this, 461i32, item_drop_rule::expert_gets_rerolls(g, 497i32, 50i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::expert_gets_rerolls(g, 900i32, 35i32, 1i32),
+        Arr::<i32>::from_vec(vec![159i32, 158i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 5597i32, 40i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![159i32, 158i32]));
+    item_drop_database::register_to_npc(g, this, 251i32, item_drop_rule::expert_gets_rerolls(g, 1311i32, 15i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 251i32, item_drop_rule::common(g, 5239i32, 15i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 251i32, item_drop_rule::common(g, 5236i32, 15i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 477i32, item_drop_rule::common(g, 5237i32, 15i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 253i32, item_drop_rule::common(g, 5223i32, 60i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 460i32, item_drop_rule::common(g, 5227i32, 60i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 469i32, item_drop_rule::common(g, 5260i32, 60i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 5261i32, 450i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![166i32, 162i32]));
+    item_drop_database::register_to_npc(g, this, 462i32, item_drop_rule::common(g, 5262i32, 60i32, 1i32, 1i32));
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DOWNED_ALL_MECH_BOSSES);
+        o_
+    };
+    let mut condition2: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DOWNED_PLANTERA);
+        o_
+    };
+    let mut rule: Ref<i_item_drop_rule::Object> = item_drop_database::register_to_npc(g, this, 477i32, leading_condition_rule::new(g, condition.clone()));
+    let mut rule2: Ref<i_item_drop_rule::Object> = chains::on_success(g, rule.clone(), leading_condition_rule::new(g, condition2.clone()), false);
+    chains::on_success(g, rule.clone(), item_drop_rule::expert_gets_rerolls(g, 1570i32, 4i32, 1i32), false);
+    chains::on_success(g, rule2.clone(), item_drop_rule::expert_gets_rerolls(g, 2770i32, 20i32, 1i32), false);
+    chains::on_success(g, rule2.clone(), item_drop_rule::expert_gets_rerolls(g, 3292i32, 3i32, 1i32), false);
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, 253i32, leading_condition_rule::new(g, condition.clone())),
+        item_drop_rule::expert_gets_rerolls(g, 1327i32, 40i32, 1i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, 460i32, leading_condition_rule::new(g, condition2.clone())),
+        item_drop_rule::expert_gets_rerolls(g, 3098i32, 40i32, 1i32),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, 460i32, item_drop_rule::expert_gets_rerolls(g, 4740i32, 50i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 460i32, item_drop_rule::expert_gets_rerolls(g, 4741i32, 50i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 460i32, item_drop_rule::expert_gets_rerolls(g, 4742i32, 50i32, 1i32));
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, 468i32, leading_condition_rule::new(g, condition2.clone())),
+        item_drop_rule::expert_gets_rerolls(g, 3105i32, 40i32, 1i32),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, 468i32, item_drop_rule::expert_gets_rerolls(g, 4738i32, 50i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 468i32, item_drop_rule::expert_gets_rerolls(g, 4739i32, 50i32, 1i32));
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, 466i32, leading_condition_rule::new(g, condition2.clone())),
+        item_drop_rule::expert_gets_rerolls(g, 3106i32, 40i32, 1i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, 467i32, leading_condition_rule::new(g, condition2.clone())),
+        item_drop_rule::expert_gets_rerolls(g, 3249i32, 30i32, 1i32),
+        false,
+    );
+    let mut item_drop_rule: Ref<i_item_drop_rule::Object> = item_drop_rule::common(g, 3107i32, 25i32, 1i32, 1i32);
+    let mut item_drop_rule2: Ref<i_item_drop_rule::Object> = item_drop_rule::with_rerolls(g, 3107i32, 1i32, 25i32, 1i32, 1i32);
+    chains::on_success(g, item_drop_rule.clone(), item_drop_rule::common(g, 3108i32, 1i32, 100i32, 200i32), true);
+    chains::on_success(g, item_drop_rule2.clone(), item_drop_rule::common(g, 3108i32, 1i32, 100i32, 200i32), true);
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(g, this, 463i32, leading_condition_rule::new(g, condition2.clone())),
+        drop_based_on_expert_mode::new(g, item_drop_rule.clone(), item_drop_rule2.clone()),
+        false,
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterFoodDrops` (ItemDropDatabase.cs:701).
+pub fn register_food_drops<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    item_drop_database::register_to_npc(g, this, 48i32, item_drop_rule::food(g, 4016i32, 50i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 224i32, item_drop_rule::food(g, 4021i32, 50i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 44i32, item_drop_rule::food(g, 4037i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 469i32, item_drop_rule::food(g, 4037i32, 100i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::food(g, 4020i32, 30i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![163i32, 238i32, 164i32, 165i32, 530i32, 531i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::food(g, 4029i32, 50i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![480i32, 481i32]));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::food(g, 4030i32, 75i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![498i32, 499i32, 500i32, 501i32, 502i32, 503i32, 504i32, 505i32, 506i32, 496i32, 497i32, 494i32, 495i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::food(g, 4036i32, 50i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![482i32, 483i32]));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::food(g, 4015i32, 100i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![6i32, 173i32]));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::food(g, 4026i32, 150i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![150i32, 147i32, 184i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::food(g, 4027i32, 75i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![154i32, 206i32]));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::food(g, 3532i32, 15i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![170i32, 180i32, 171i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 289i32, item_drop_rule::food(g, 4018i32, 35i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 34i32, item_drop_rule::food(g, 4018i32, 70i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::food(g, 4013i32, 21i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![293i32, 291i32, 292i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::food(g, 5042i32, 30i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![43i32, 175i32, 56i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 287i32, item_drop_rule::food(g, 5042i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::food(g, 5041i32, 150i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![21i32, 201i32, 202i32, 203i32, 322i32, 323i32, 324i32, 635i32, 449i32, 450i32, 451i32, 452i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 290i32, item_drop_rule::food(g, 4013i32, 7i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::food(g, 4025i32, 30i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![39i32, 156i32]));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::food(g, 4023i32, 40i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![177i32, 152i32]));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::food(g, 4012i32, 50i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![581i32, 509i32, 580i32, 508i32, 69i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::food(g, 4028i32, 30i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![546i32, 542i32, 544i32, 543i32, 545i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::food(g, 4035i32, 50i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![67i32, 65i32, 692i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::food(g, 4011i32, 150i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![120i32, 137i32, 138i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 122i32, item_drop_rule::food(g, 4017i32, 75i32, 1i32, 1i32));
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterGlobalRules` (ItemDropDatabase.cs:682).
+pub fn register_global_rules<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    item_drop_database::register_to_global(g, this, mech_boss_spawners_drop_rule::new(g));
+    item_drop_database::register_to_global(g, this, slime_body_item_drop_rule::new(g));
+    chains::on_failed_roll(
+        g,
+        item_drop_database::register_to_global(
+            g,
+            this,
+            item_drop_rule::by_condition(
+                g,
+                {
+                    let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                    o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_HALLOWEEN_WEAPONS);
+                    o_
+                },
+                1825i32,
+                2000i32,
+                1i32,
+                1i32,
+                1i32,
+            ),
+        ),
+        item_drop_rule::common(g, 1827i32, 2000i32, 1i32, 1i32),
+        false,
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            1533i32,
+            2500i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_JUNGLE_KEY_CONDITION);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            1534i32,
+            2500i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_CORRUPT_KEY_CONDITION);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            1535i32,
+            2500i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_CRIMSON_KEY_CONDITION);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            1536i32,
+            2500i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_HALLOW_KEY_CONDITION);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            1537i32,
+            2500i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_FROZEN_KEY_CONDITION);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            4714i32,
+            2500i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DESERT_KEY_CONDITION);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            1774i32,
+            80i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_HALLOWEEN_GOODIE_BAG_DROP);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            1869i32,
+            13i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_XMAS_PRESENT_DROP);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            2701i32,
+            50i32,
+            20i32,
+            50i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_LIVING_FLAMES);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            520i32,
+            5i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_SOUL_OF_LIGHT);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            521i32,
+            5i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_SOUL_OF_NIGHT);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_PIRATE_MAP);
+                o_
+            },
+            1315i32,
+            100i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterHardmodeDungeonDrops` (ItemDropDatabase.cs:251).
+#[inline]
+pub fn register_hardmode_dungeon_drops<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut npc_net_ids: Arr<i32> = Arr::<i32>::from_vec(vec![269i32, 270i32, 271i32, 272i32, 273i32, 274i32, 275i32, 276i32, 277i32, 278i32, 279i32, 280i32]);
+    item_drop_database::register_to_npc(g, this, 290i32, item_drop_rule::expert_gets_rerolls(g, 1513i32, 15i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 290i32, item_drop_rule::expert_gets_rerolls(g, 938i32, 10i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 287i32, item_drop_rule::expert_gets_rerolls(g, 977i32, 12i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 287i32, item_drop_rule::expert_gets_rerolls(g, 963i32, 12i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 291i32, item_drop_rule::expert_gets_rerolls(g, 1300i32, 12i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 291i32, item_drop_rule::expert_gets_rerolls(g, 1254i32, 12i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 292i32, item_drop_rule::expert_gets_rerolls(g, 1514i32, 12i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 292i32, item_drop_rule::expert_gets_rerolls(g, 679i32, 12i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 293i32, item_drop_rule::expert_gets_rerolls(g, 759i32, 18i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 289i32, item_drop_rule::expert_gets_rerolls(g, 4789i32, 25i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::expert_gets_rerolls(g, 1446i32, 20i32, 1i32),
+        Arr::<i32>::from_vec(vec![281i32, 282i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::expert_gets_rerolls(g, 1444i32, 20i32, 1i32),
+        Arr::<i32>::from_vec(vec![283i32, 284i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::expert_gets_rerolls(g, 1445i32, 20i32, 1i32),
+        Arr::<i32>::from_vec(vec![285i32, 286i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::expert_gets_rerolls(g, 1183i32, 400i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::expert_gets_rerolls(g, 1266i32, 300i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::expert_gets_rerolls(g, 671i32, 200i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::expert_gets_rerolls(g, 4679i32, 200i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_npc(g, this, 288i32, item_drop_rule::common(g, 1508i32, 1i32, 1i32, 2i32));
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterHardmodeFeathers` (ItemDropDatabase.cs:780).
+#[inline]
+pub fn register_hardmode_feathers<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    item_drop_database::register_to_npc(g, this, 156i32, item_drop_rule::common(g, 1518i32, 50i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 243i32, item_drop_rule::common(g, 1519i32, 3i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 1517i32, 300i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![269i32, 270i32, 271i32, 272i32, 273i32, 274i32, 275i32, 276i32, 277i32, 278i32, 279i32, 280i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1520i32, 40i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![159i32, 158i32]));
+    item_drop_database::register_to_npc(g, this, 48i32, item_drop_rule::common(g, 1516i32, 150i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        176i32,
+        item_drop_with_condition_rule::new(
+            g,
+            1521i32,
+            100i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_BEAT_ANY_MECH_BOSS);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        205i32,
+        item_drop_with_condition_rule::new(
+            g,
+            1611i32,
+            2i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_BEAT_ANY_MECH_BOSS);
+                o_
+            },
+            1i32,
+        ),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterIceMimic` (ItemDropDatabase.cs:233).
+pub fn register_ice_mimic<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut item_drop_rule: Ref<i_item_drop_rule::Object> = item_drop_rule::common(g, 1312i32, 20i32, 1i32, 1i32);
+    chains::on_success(
+        g,
+        chains::on_failed_roll(
+            g,
+            item_drop_rule.clone(),
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_REMIX_SEED_HARDMODE);
+                o_
+            }),
+            false,
+        ),
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![676i32, 725i32, 1264i32, 6172i32])),
+        false,
+    );
+    chains::on_success(
+        g,
+        chains::on_failed_roll(
+            g,
+            item_drop_rule.clone(),
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED_HARDMODE);
+                o_
+            }),
+            false,
+        ),
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![676i32, 1319i32, 1264i32, 6172i32])),
+        false,
+    );
+    chains::on_success(
+        g,
+        chains::on_failed_roll(
+            g,
+            item_drop_rule.clone(),
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED_EASYMODE);
+                o_
+            }),
+            false,
+        ),
+        item_drop_rule::one_from_options(g, 1i32, item_drop_database::register_ice_mimic_get_easy_mode_item_pool(g, this, true)),
+        false,
+    );
+    chains::on_success(
+        g,
+        chains::on_failed_roll(
+            g,
+            item_drop_rule.clone(),
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_REMIX_SEED_EASYMODE);
+                o_
+            }),
+            false,
+        ),
+        item_drop_rule::one_from_options(g, 1i32, item_drop_database::register_ice_mimic_get_easy_mode_item_pool(g, this, false)),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, 629i32, item_drop_rule.clone());
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            629i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_EASYMODE);
+                o_
+            }),
+        ),
+        item_drop_rule::common(g, 997i32, 20i32, 1i32, 1i32),
+        false,
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterIceMimic_GetEasyModeItemPool` (ItemDropDatabase.cs:244).
+#[inline]
+pub fn register_ice_mimic_get_easy_mode_item_pool<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>, mut is_remix: bool) -> Arr<i32> {
+    let mut array: Arr<i32> = Arr::<i32>::from_vec(vec![670i32, 724i32, 950i32, 6153i32, 0i32, 987i32, 1579i32, 6172i32]);
+    array.at((4i32) as usize).set((if is_remix { 725i32 } else { 1319i32 }));
+    return array.clone();
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterMartianDrops` (ItemDropDatabase.cs:906).
+#[inline]
+pub fn register_martian_drops<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 2860i32, 8i32, 8i32, 20i32),
+        Arr::<i32>::from_vec(vec![520i32, 383i32, 389i32, 385i32, 382i32, 381i32, 390i32, 386i32]),
+    );
+    let mut npc_net_ids: Arr<i32> = Arr::<i32>::from_vec(vec![520i32, 383i32, 389i32, 385i32, 382i32, 381i32, 390i32, 386i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2798i32, 800i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2800i32, 800i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2882i32, 800i32, 1i32, 1i32), npc_net_ids.clone());
+    let mut npc_net_ids2: Arr<i32> = Arr::<i32>::from_vec(vec![383i32, 389i32, 386i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2806i32, 200i32, 1i32, 1i32), npc_net_ids2.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2807i32, 200i32, 1i32, 1i32), npc_net_ids2.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2808i32, 200i32, 1i32, 1i32), npc_net_ids2.clone());
+    let mut npc_net_ids3: Arr<i32> = Arr::<i32>::from_vec(vec![385i32, 382i32, 381i32, 390i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2803i32, 200i32, 1i32, 1i32), npc_net_ids3.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2804i32, 200i32, 1i32, 1i32), npc_net_ids3.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2805i32, 200i32, 1i32, 1i32), npc_net_ids3.clone());
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        395i32,
+        item_drop_rule::one_from_options_not_scaling_with_luck(g, 1i32, Arr::<i32>::from_vec(vec![2797i32, 2749i32, 2795i32, 2796i32, 2880i32, 2769i32])),
+    );
+    item_drop_database::register_to_npc(g, this, 395i32, item_drop_rule::master_mode_common_drop(g, 4939i32));
+    item_drop_database::register_to_npc(g, this, 395i32, item_drop_rule::master_mode_drop_on_all_players(g, 4815i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(g, this, 390i32, item_drop_rule::common(g, 2771i32, 30i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 395i32, item_drop_rule::common(g, 6173i32, 50i32, 1i32, 1i32));
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterMimic` (ItemDropDatabase.cs:223).
+pub fn register_mimic<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            85i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_REMIX_SEED_HARDMODE);
+                o_
+            }),
+        ),
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![437i32, 517i32, 535i32, 536i32, 532i32, 554i32])),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            85i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED_HARDMODE);
+                o_
+            }),
+        ),
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![437i32, 3069i32, 535i32, 536i32, 532i32, 554i32])),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            85i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_EASYMODE);
+                o_
+            }),
+        ),
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![49i32, 50i32, 53i32, 54i32, 5011i32, 975i32])),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            85i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_EASYMODE);
+                o_
+            }),
+        ),
+        item_drop_rule::common(g, 930i32, 20i32, 1i32, 1i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            85i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_EASYMODE);
+                o_
+            }),
+        ),
+        item_drop_rule::common(g, 997i32, 20i32, 1i32, 1i32),
+        false,
+    );
+    item_drop_database::register_ice_mimic(g, this);
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterMiscDrops` (ItemDropDatabase.cs:928).
+pub fn register_misc_drops<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    item_drop_database::register_to_npc(g, this, 68i32, item_drop_rule::common(g, 1169i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 3086i32, 1i32, 5i32, 10i32), Arr::<i32>::from_vec(vec![483i32, 482i32]));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 6167i32, 80i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![483i32, 482i32]));
+    item_drop_database::register_to_npc(g, this, 77i32, item_drop_rule::common(g, 723i32, 150i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::normalvs_expert(g, 3102i32, 2i32, 1i32),
+        Arr::<i32>::from_vec(vec![195i32, 196i32]),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        471i32,
+        item_drop_rule::normalvs_expert_one_from_options(g, 2i32, 1i32, Arr::<i32>::from_vec(vec![3052i32, 3053i32, 3054i32])),
+    );
+    item_drop_database::register_to_npc(g, this, 153i32, item_drop_rule::common(g, 1328i32, 12i32, 1i32, 1i32));
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            59i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED);
+                o_
+            }),
+        ),
+        item_drop_rule::gel(g, 1i32, 1i32, 2i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            59i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED);
+                o_
+            }),
+        ),
+        item_drop_rule::normalvs_expert(g, 1309i32, 8000i32, 5600i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            120i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_TENTH_ANNIVERSARY_IS_UP);
+                o_
+            }),
+        ),
+        item_drop_rule::common(g, 1326i32, 100i32, 1i32, 1i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            120i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_TENTH_ANNIVERSARY_IS_NOT_UP);
+                o_
+            }),
+        ),
+        item_drop_rule::normalvs_expert(g, 1326i32, 500i32, 400i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            49i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_REMIX_SEED);
+                o_
+            }),
+        ),
+        item_drop_rule::common(g, 1325i32, 250i32, 1i32, 1i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            49i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED);
+                o_
+            }),
+        ),
+        item_drop_rule::common(g, 1314i32, 250i32, 1i32, 1i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            109i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_REMIX_SEED_HARDMODE);
+                o_
+            }),
+        ),
+        item_drop_rule::common(g, 1314i32, 5i32, 1i32, 1i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            109i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED);
+                o_
+            }),
+        ),
+        item_drop_rule::common(g, 1325i32, 5i32, 1i32, 1i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            156i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_REMIX_SEED_HARDMODE);
+                o_
+            }),
+        ),
+        item_drop_rule::common(g, 683i32, 30i32, 1i32, 1i32),
+        false,
+    );
+    chains::on_success(
+        g,
+        item_drop_database::register_to_npc(
+            g,
+            this,
+            156i32,
+            leading_condition_rule::new(g, {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED);
+                o_
+            }),
+        ),
+        item_drop_rule::common(g, 112i32, 30i32, 1i32, 1i32),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, 634i32, item_drop_rule::common(g, 4764i32, 40i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 185i32, item_drop_rule::common(g, 951i32, 25i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        185i32,
+        drop_based_on_expert_mode::new(g, item_drop_rule::common(g, 5070i32, 1i32, 1i32, 2i32), common_drop::new(g, 5070i32, 1i32, 1i32, 3i32, 1i32)),
+    );
+    item_drop_database::register_to_npc(g, this, 44i32, item_drop_rule::common(g, 1320i32, 20i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 44i32, item_drop_rule::common(g, 88i32, 20i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 60i32, item_drop_rule::common(g, 1322i32, 150i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 151i32, item_drop_rule::common(g, 1322i32, 50i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 24i32, item_drop_rule::common(g, 1323i32, 20i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 109i32, item_drop_rule::common(g, 1324i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 109i32, item_drop_rule::common(g, 4271i32, 10i32, 1i32, 1i32));
+    let mut npc_net_ids: Arr<i32> = Arr::<i32>::from_vec(vec![163i32, 238i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1308i32, 40i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        drop_based_on_expert_mode::new(g, item_drop_rule::common(g, 2607i32, 2i32, 1i32, 3i32), common_drop::new(g, 2607i32, 10i32, 1i32, 3i32, 9i32)),
+        npc_net_ids.clone(),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 1306i32, 100i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![197i32, 206i32, 169i32, 154i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 301i32, item_drop_rule::common(g, 5576i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 244i32, item_drop_rule::gel(g, 1i32, 1i32, 20i32));
+    item_drop_database::register_to_npc(g, this, 244i32, item_drop_rule::common(g, 662i32, 1i32, 30i32, 60i32));
+    item_drop_database::register_to_npc(g, this, 250i32, item_drop_rule::common(g, 1244i32, 15i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 172i32, item_drop_rule::common(g, 754i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 172i32, item_drop_rule::common(g, 755i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 110i32, item_drop_rule::common(g, 682i32, 200i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 110i32, item_drop_rule::common(g, 1321i32, 40i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 4428i32, 100i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![170i32, 180i32, 171i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            4613i32,
+            25i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            1i32,
+        ),
+        Arr::<i32>::from_vec(vec![170i32, 180i32, 171i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            5096i32,
+            10i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_UP);
+                o_
+            },
+            1i32,
+        ),
+        Arr::<i32>::from_vec(vec![170i32, 180i32, 171i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            5096i32,
+            25i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_NOT_UP);
+                o_
+            },
+            1i32,
+        ),
+        Arr::<i32>::from_vec(vec![170i32, 180i32, 171i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 154i32, item_drop_rule::common(g, 1253i32, 50i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 726i32, 50i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![169i32, 206i32]));
+    item_drop_database::register_to_npc(g, this, 243i32, item_drop_rule::common(g, 2161i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 155i32, item_drop_rule::normalvs_expert(g, 5130i32, 30i32, 25i32));
+    item_drop_database::register_to_npc(g, this, 480i32, item_drop_rule::common(g, 3269i32, 25i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 480i32, item_drop_rule::normalvs_expert(g, 3781i32, 40i32, 20i32));
+    let mut npc_net_ids2: Arr<i32> = Arr::<i32>::from_vec(vec![198i32, 199i32, 226i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1172i32, 1000i32, 1i32, 1i32), npc_net_ids2.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1293i32, 50i32, 1i32, 1i32), npc_net_ids2.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2766i32, 7i32, 1i32, 2i32), npc_net_ids2.clone());
+    let mut npc_net_ids3: Arr<i32> = Arr::<i32>::from_vec(vec![78i32, 79i32, 80i32, 630i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 870i32, 75i32, 1i32, 1i32), npc_net_ids3.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 871i32, 75i32, 1i32, 1i32), npc_net_ids3.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 872i32, 75i32, 1i32, 1i32), npc_net_ids3.clone());
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        473i32,
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![3008i32, 3014i32, 3012i32, 3015i32, 3023i32])),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        474i32,
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![3006i32, 3007i32, 3013i32, 3016i32, 3020i32])),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        475i32,
+        item_drop_rule::one_from_options(g, 1i32, Arr::<i32>::from_vec(vec![3029i32, 3030i32, 3051i32, 6168i32, 3022i32])),
+    );
+    item_drop_database::register_to_npc(g, this, 476i32, item_drop_rule::common(g, 52i32, 3i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 476i32, item_drop_rule::common(g, 1724i32, 3i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 476i32, item_drop_rule::common(g, 2353i32, 3i32, 5i32, 10i32));
+    item_drop_database::register_to_npc(g, this, 476i32, item_drop_rule::common(g, 1922i32, 3i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 476i32, item_drop_rule::common(g, 678i32, 3i32, 3i32, 5i32));
+    item_drop_database::register_to_npc(g, this, 476i32, item_drop_rule::common(g, 1336i32, 3i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 476i32, item_drop_rule::common(g, 2676i32, 3i32, 2i32, 4i32));
+    item_drop_database::register_to_npc(g, this, 476i32, item_drop_rule::common(g, 2272i32, 3i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 476i32, item_drop_rule::common(g, 5395i32, 3i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 476i32, item_drop_rule::common(g, 4986i32, 3i32, 69i32, 69i32));
+    let mut npc_net_ids4: Arr<i32> = Arr::<i32>::from_vec(vec![473i32, 474i32, 475i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 499i32, 1i32, 5i32, 10i32), npc_net_ids4.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 500i32, 1i32, 5i32, 15i32), npc_net_ids4.clone());
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        87i32,
+        item_drop_with_condition_rule::new(
+            g,
+            4379i32,
+            25i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        87i32,
+        drop_based_on_expert_mode::new(g, item_drop_rule::common(g, 575i32, 1i32, 5i32, 10i32), item_drop_rule::common(g, 575i32, 1i32, 10i32, 20i32)),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::one_from_options(g, 10i32, Arr::<i32>::from_vec(vec![803i32, 804i32, 805i32])),
+        Arr::<i32>::from_vec(vec![161i32, 431i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 217i32, item_drop_rule::common(g, 1115i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 218i32, item_drop_rule::common(g, 1116i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 219i32, item_drop_rule::common(g, 1117i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 220i32, item_drop_rule::common(g, 1118i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 221i32, item_drop_rule::common(g, 1119i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 167i32, item_drop_rule::common(g, 879i32, 50i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 628i32, item_drop_rule::common(g, 313i32, 2i32, 1i32, 2i32));
+    let mut npc_net_ids5: Arr<i32> = Arr::<i32>::from_vec(vec![143i32, 144i32, 145i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 593i32, 1i32, 5i32, 10i32), npc_net_ids5.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 527i32, 10i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![79i32, 630i32]));
+    item_drop_database::register_to_npc(g, this, 80i32, item_drop_rule::common(g, 528i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 524i32, item_drop_rule::common(g, 3794i32, 10i32, 1i32, 3i32));
+    item_drop_database::register_to_npc(g, this, 525i32, item_drop_rule::common(g, 3794i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 525i32, item_drop_rule::common(g, 522i32, 3i32, 1i32, 3i32));
+    item_drop_database::register_to_npc(g, this, 525i32, item_drop_rule::common(g, 527i32, 15i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 526i32, item_drop_rule::common(g, 3794i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 526i32, item_drop_rule::common(g, 1332i32, 3i32, 1i32, 3i32));
+    item_drop_database::register_to_npc(g, this, 526i32, item_drop_rule::common(g, 527i32, 15i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 527i32, item_drop_rule::common(g, 3794i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 527i32, item_drop_rule::common(g, 528i32, 15i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 513i32, item_drop_rule::common(g, 3380i32, 2i32, 1i32, 2i32));
+    item_drop_database::register_to_npc(g, this, 532i32, item_drop_rule::common(g, 3380i32, 1i32, 1i32, 3i32));
+    item_drop_database::register_to_npc(g, this, 532i32, item_drop_rule::common(g, 3771i32, 50i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 528i32, item_drop_rule::common(g, 2802i32, 25i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 529i32, item_drop_rule::common(g, 2801i32, 25i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::one_from_options(g, 40i32, Arr::<i32>::from_vec(vec![3786i32, 3785i32, 3784i32])),
+        Arr::<i32>::from_vec(vec![528i32, 529i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 6157i32, 40i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![528i32, 529i32]));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 18i32, 100i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![49i32, 51i32, 150i32, 93i32, 634i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            5097i32,
+            300i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_NOT_UP);
+                o_
+            },
+            1i32,
+        ),
+        Arr::<i32>::from_vec(vec![49i32, 51i32, 150i32, 93i32, 634i32, 151i32, 60i32, 137i32, 152i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            5097i32,
+            100i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_UP);
+                o_
+            },
+            1i32,
+        ),
+        Arr::<i32>::from_vec(vec![49i32, 51i32, 150i32, 93i32, 634i32, 151i32, 60i32, 137i32, 152i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 393i32, 50i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![16i32, 185i32, 167i32, 197i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 58i32, item_drop_rule::common(g, 393i32, 75i32, 1i32, 1i32));
+    let mut npc_net_ids6: Arr<i32> =
+        Arr::<i32>::from_vec(vec![494i32, 495i32, 496i32, 497i32, 498i32, 499i32, 500i32, 501i32, 502i32, 503i32, 504i32, 505i32, 506i32]);
+    chains::on_failed_roll(
+        g,
+        chains::on_failed_roll(
+            g,
+            item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 18i32, 80i32, 1i32, 1i32), npc_net_ids6.clone()),
+            item_drop_rule::common(g, 393i32, 80i32, 1i32, 1i32),
+            false,
+        ),
+        item_drop_rule::common(g, 3285i32, 15i32, 1i32, 1i32),
+        false,
+    );
+    let mut npc_net_ids7: Arr<i32> = Arr::<i32>::from_vec(vec![21i32, 201i32, 202i32, 203i32, 322i32, 323i32, 324i32, 635i32, 449i32, 450i32, 451i32, 452i32]);
+    chains::on_failed_roll(
+        g,
+        chains::on_failed_roll(
+            g,
+            chains::on_failed_roll(
+                g,
+                item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 954i32, 100i32, 1i32, 1i32), npc_net_ids7.clone()),
+                item_drop_rule::common(g, 955i32, 200i32, 1i32, 1i32),
+                false,
+            ),
+            item_drop_rule::common(g, 1166i32, 200i32, 1i32, 1i32),
+            false,
+        ),
+        item_drop_rule::common(g, 1274i32, 500i32, 1i32, 1i32),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, 6i32, item_drop_rule::one_from_options(g, 175i32, Arr::<i32>::from_vec(vec![956i32, 957i32, 958i32])));
+    let mut npc_net_ids8: Arr<i32> = Arr::<i32>::from_vec(vec![42i32, 43i32, 231i32, 232i32, 233i32, 234i32, 235i32]);
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::one_from_options(g, 100i32, Arr::<i32>::from_vec(vec![960i32, 961i32, 962i32])),
+        npc_net_ids8.clone(),
+    );
+    let mut npc_net_ids9: Arr<i32> = Arr::<i32>::from_vec(vec![31i32, 32i32, 294i32, 295i32, 296i32, 693i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 959i32, 450i32, 1i32, 1i32), npc_net_ids9.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1307i32, 300i32, 1i32, 1i32), npc_net_ids9.clone());
+    item_drop_database::register_to_npc(g, this, 32i32, item_drop_rule::common(g, 5632i32, 150i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 996i32, 200i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![174i32, 179i32, 182i32, 183i32, 98i32, 83i32, 94i32, 81i32, 101i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 6159i32, 25i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![179i32, 83i32]));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 522i32, 1i32, 2i32, 5i32), Arr::<i32>::from_vec(vec![101i32, 98i32]));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        98i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4611i32,
+            25i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(g, this, 86i32, item_drop_rule::common(g, 526i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 86i32, item_drop_rule::common(g, 856i32, 100i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        86i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4684i32,
+            25i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(g, this, 224i32, item_drop_rule::common(g, 4057i32, 100i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 40i32, 1i32, 1i32, 9i32), Arr::<i32>::from_vec(vec![186i32, 432i32]));
+    chains::on_failed_roll(
+        g,
+        item_drop_database::register_to_npc(g, this, 225i32, item_drop_rule::common(g, 1243i32, 45i32, 1i32, 1i32)),
+        item_drop_rule::gel(g, 1i32, 2i32, 6i32),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, 537i32, item_drop_rule::gel(g, 1i32, 2i32, 3i32));
+    item_drop_database::register_to_npc(g, this, 537i32, item_drop_rule::normalvs_expert(g, 1309i32, 8000i32, 5600i32));
+    let mut npc_net_ids10: Arr<i32> = Arr::<i32>::from_vec(vec![335i32, 336i32, 333i32, 334i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1906i32, 20i32, 1i32, 1i32), npc_net_ids10.clone());
+    item_drop_database::register_to_npc(g, this, (-4i32), item_drop_rule::common(g, 3111i32, 1i32, 25i32, 50i32));
+    item_drop_database::register_to_npc(g, this, (-4i32), item_drop_rule::normalvs_expert(g, 1309i32, 100i32, 70i32));
+    let mut npc_net_ids11: Arr<i32> = Arr::<i32>::from_vec(vec![
+        1i32, 16i32, 138i32, 141i32, 147i32, 184i32, 187i32, 433i32, 204i32, 302i32, 333i32, 334i32, 335i32, 336i32, 535i32, 658i32, 659i32, 660i32,
+    ]);
+    let mut npc_net_ids12: Arr<i32> = Arr::<i32>::from_vec(vec![(-6i32), (-7i32), (-8i32), (-9i32), 676i32]);
+    let mut npc_net_ids13: Arr<i32> = Arr::<i32>::from_vec(vec![(-6i32), (-7i32), (-8i32), (-9i32), (-4i32)]);
+    let mut entry: Ref<i_item_drop_rule::Object> =
+        item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::gel(g, 1i32, 1i32, 2i32), npc_net_ids11.clone());
+    item_drop_database::remove_from_multiple_np_cs(g, this, entry.clone(), npc_net_ids13.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::gel(g, 1i32, 2i32, 5i32), npc_net_ids12.clone());
+    let mut entry2: Ref<i_item_drop_rule::Object> =
+        item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::normalvs_expert(g, 1309i32, 10000i32, 7000i32), npc_net_ids11.clone());
+    item_drop_database::remove_from_multiple_np_cs(g, this, entry2.clone(), npc_net_ids13.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::normalvs_expert(g, 1309i32, 10000i32, 7000i32), npc_net_ids12.clone());
+    item_drop_database::register_to_npc(g, this, 75i32, item_drop_rule::common(g, 501i32, 1i32, 1i32, 3i32));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::gel(g, 1i32, 2i32, 4i32), Arr::<i32>::from_vec(vec![81i32, 183i32]));
+    item_drop_database::register_to_npc(g, this, 122i32, item_drop_rule::gel(g, 1i32, 5i32, 10i32));
+    item_drop_database::register_to_npc(g, this, 71i32, item_drop_rule::common(g, 327i32, 1i32, 1i32, 1i32));
+    let mut npc_net_ids14: Arr<i32> = Arr::<i32>::from_vec(vec![2i32, 317i32, 318i32, 190i32, 191i32, 192i32, 193i32, 194i32, 133i32]);
+    chains::on_failed_roll(
+        g,
+        item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 236i32, 100i32, 1i32, 1i32), npc_net_ids14.clone()),
+        item_drop_rule::common(g, 38i32, 3i32, 1i32, 1i32),
+        false,
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            43i32,
+            50i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_EYE_OF_CTHULHU_DEFEATED_AND_NO_ALTARS_IN_WORLD);
+                o_
+            },
+            1i32,
+        ),
+        npc_net_ids14.clone(),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        133i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4683i32,
+            25i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(g, this, 104i32, item_drop_rule::common(g, 485i32, 60i32, 1i32, 1i32));
+    chains::on_failed_roll(
+        g,
+        item_drop_database::register_to_npc(g, this, 58i32, item_drop_rule::common(g, 263i32, 250i32, 1i32, 1i32)),
+        item_drop_rule::common(g, 118i32, 30i32, 1i32, 1i32),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, 102i32, item_drop_rule::common(g, 263i32, 250i32, 1i32, 1i32));
+    let mut npc_net_ids15: Arr<i32> = Arr::<i32>::from_vec(vec![
+        3i32, 591i32, 590i32, 331i32, 332i32, 132i32, 161i32, 186i32, 187i32, 188i32, 189i32, 200i32, 223i32, 319i32, 320i32, 321i32, 430i32, 431i32, 432i32,
+        433i32, 434i32, 435i32, 436i32,
+    ]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 216i32, 50i32, 1i32, 1i32), npc_net_ids15.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1304i32, 250i32, 1i32, 1i32), npc_net_ids15.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 5332i32, 1500i32, 1i32, 1i32), npc_net_ids15.clone());
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            1786i32,
+            15i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_SKYBLOCK_IS_UP_NO_SICKLE);
+                o_
+            },
+            1i32,
+        ),
+        npc_net_ids15.clone(),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 8i32, 1i32, 5i32, 20i32), Arr::<i32>::from_vec(vec![590i32, 591i32]));
+    let mut npc_net_ids16: Arr<i32> = Arr::<i32>::from_vec(vec![189i32, 435i32, 188i32, 434i32]);
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            9i32,
+            2i32,
+            5i32,
+            20i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_SKYBLOCK_IS_UP);
+                o_
+            },
+            1i32,
+        ),
+        npc_net_ids16.clone(),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::normalvs_expert(g, 3212i32, 150i32, 75i32),
+        Arr::<i32>::from_vec(vec![489i32, 490i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::normalvs_expert(g, 3213i32, 200i32, 100i32),
+        Arr::<i32>::from_vec(vec![489i32, 490i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 223i32, item_drop_rule::one_from_options(g, 20i32, Arr::<i32>::from_vec(vec![1135i32, 1136i32])));
+    item_drop_database::register_to_npc(g, this, 66i32, item_drop_rule::common(g, 267i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 272i32, 35i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![62i32, 66i32]));
+    item_drop_database::register_to_npc(g, this, 52i32, item_drop_rule::common(g, 251i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 53i32, item_drop_rule::common(g, 239i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 536i32, item_drop_rule::common(g, 3478i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 536i32, item_drop_rule::common(g, 3479i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 323i32, 3i32, 1i32, 2i32),
+        Arr::<i32>::from_vec(vec![69i32, 581i32, 580i32, 508i32, 509i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 582i32, item_drop_rule::common(g, 323i32, 6i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 3772i32, 50i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![581i32, 580i32, 508i32, 509i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 73i32, item_drop_rule::common(g, 362i32, 1i32, 1i32, 2i32));
+    let mut npc_net_ids17: Arr<i32> = Arr::<i32>::from_vec(vec![483i32, 482i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 3109i32, 30i32, 1i32, 1i32), npc_net_ids17.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 4400i32, 20i32, 1i32, 1i32), npc_net_ids17.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 68i32, 3i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![6i32, 94i32]));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 1330i32, 3i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![181i32, 173i32, 239i32, 182i32, 240i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 68i32, 3i32, 1i32, 2i32), Arr::<i32>::from_vec(vec![7i32, 8i32, 9i32]));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 69i32, 1i32, 3i32, 8i32), Arr::<i32>::from_vec(vec![7i32, 8i32, 9i32]));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            5094i32,
+            100i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_UP);
+                o_
+            },
+            1i32,
+        ),
+        Arr::<i32>::from_vec(vec![6i32, 7i32, 8i32, 9i32, 173i32, 181i32, 239i32, 240i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            5094i32,
+            525i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_NOT_UP);
+                o_
+            },
+            1i32,
+        ),
+        Arr::<i32>::from_vec(vec![6i32, 7i32, 8i32, 9i32, 173i32, 181i32, 239i32, 240i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            5091i32,
+            500i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_UP);
+                o_
+            },
+            1i32,
+        ),
+        Arr::<i32>::from_vec(vec![
+            6i32, 7i32, 8i32, 9i32, 94i32, 81i32, 101i32, 173i32, 181i32, 239i32, 240i32, 174i32, 183i32, 242i32, 241i32, 268i32, 182i32, 98i32, 99i32, 100i32,
+        ]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            5091i32,
+            1500i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_NOT_UP);
+                o_
+            },
+            1i32,
+        ),
+        Arr::<i32>::from_vec(vec![
+            6i32, 7i32, 8i32, 9i32, 94i32, 81i32, 101i32, 173i32, 181i32, 239i32, 240i32, 174i32, 183i32, 242i32, 241i32, 268i32, 182i32, 98i32, 99i32, 100i32,
+        ]),
+    );
+    item_drop_database::register_to_npc(g, this, 690i32, statue_mimic_item_drop_rule::new(g));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        drop_based_on_expert_mode::new(
+            g,
+            item_drop_rule::common(g, 215i32, 50i32, 1i32, 1i32),
+            item_drop_rule::with_rerolls(g, 215i32, 1i32, 50i32, 1i32, 1i32),
+        ),
+        Arr::<i32>::from_vec(vec![10i32, 11i32, 12i32, 95i32, 96i32, 97i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 243i32, 75i32, 1i32, 1i32), Arr::<i32>::from_vec(vec![47i32, 464i32]));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::one_from_options(g, 50i32, Arr::<i32>::from_vec(vec![3757i32, 3758i32, 3759i32])),
+        Arr::<i32>::from_vec(vec![168i32, 470i32]),
+    );
+    chains::on_failed_roll(
+        g,
+        item_drop_database::register_to_npc(g, this, 533i32, item_drop_rule::common(g, 3795i32, 40i32, 1i32, 1i32)),
+        item_drop_rule::common(g, 3770i32, 30i32, 1i32, 1i32),
+        false,
+    );
+    let mut npc_net_ids18: Arr<i32> = Arr::<i32>::from_vec(vec![63i32, 103i32, 64i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1303i32, 100i32, 1i32, 1i32), npc_net_ids18.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 282i32, 1i32, 1i32, 4i32), npc_net_ids18.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 282i32, 1i32, 1i32, 4i32), Arr::<i32>::from_vec(vec![223i32]));
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 282i32, 1i32, 1i32, 4i32), Arr::<i32>::from_vec(vec![224i32]));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        63i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4649i32,
+            50i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        64i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4650i32,
+            50i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        691i32,
+        item_drop_rule::one_from_options(
+            g,
+            1i32,
+            Arr::<i32>::from_vec(vec![4352i32, 4350i32, 4349i32, 4353i32, 4351i32, 4354i32, 5127i32, 4378i32, 4377i32, 4389i32]),
+        ),
+    );
+    item_drop_database::register_to_npc(g, this, 481i32, item_drop_rule::common(g, 3094i32, 2i32, 40i32, 80i32));
+    item_drop_database::register_to_npc(g, this, 481i32, item_drop_rule::one_from_options(g, 7i32, Arr::<i32>::from_vec(vec![3187i32, 3188i32, 3189i32])));
+    item_drop_database::register_to_npc(g, this, 481i32, item_drop_rule::common(g, 4463i32, 20i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 481i32, item_drop_rule::common(g, 5543i32, 100i32, 1i32, 1i32));
+    let mut npc_net_ids19: Arr<i32> =
+        Arr::<i32>::from_vec(vec![21i32, 167i32, 201i32, 202i32, 481i32, 203i32, 322i32, 323i32, 324i32, 449i32, 450i32, 451i32, 452i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 118i32, 25i32, 1i32, 1i32), npc_net_ids19.clone());
+    chains::on_failed_roll(
+        g,
+        chains::on_failed_roll(
+            g,
+            item_drop_database::register_to_npc(g, this, 44i32, item_drop_rule::common(g, 118i32, 25i32, 1i32, 1i32)),
+            item_drop_rule::one_from_options(g, 4i32, Arr::<i32>::from_vec(vec![410i32, 411i32])),
+            false,
+        ),
+        item_drop_rule::common(g, 166i32, 1i32, 1i32, 3i32),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, 45i32, item_drop_rule::common(g, 238i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 23i32, item_drop_rule::common(g, 116i32, 50i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 23i32, item_drop_rule::common(g, 5486i32, 100i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 24i32, item_drop_rule::common(g, 244i32, 250i32, 1i32, 1i32));
+    let mut npc_net_ids20: Arr<i32> = Arr::<i32>::from_vec(vec![31i32, 32i32, 34i32, 294i32, 295i32, 296i32, 693i32]);
+    chains::on_failed_roll(
+        g,
+        chains::on_failed_roll(
+            g,
+            chains::on_failed_roll(
+                g,
+                item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 932i32, 250i32, 1i32, 1i32), npc_net_ids20.clone()),
+                item_drop_rule::common(g, 3095i32, 100i32, 1i32, 1i32),
+                false,
+            ),
+            item_drop_rule::common(g, 327i32, 65i32, 1i32, 1i32),
+            false,
+        ),
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT);
+                o_
+            },
+            154i32,
+            1i32,
+            1i32,
+            3i32,
+            1i32,
+        ),
+        false,
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_IS_EXPERT);
+                o_
+            },
+            154i32,
+            1i32,
+            2i32,
+            6i32,
+            1i32,
+        ),
+        npc_net_ids20.clone(),
+    );
+    item_drop_database::register_to_npc(g, this, 694i32, item_drop_rule::common(g, 165i32, 40i32, 1i32, 1i32));
+    let mut npc_net_ids21: Arr<i32> = Arr::<i32>::from_vec(vec![26i32, 27i32, 28i32, 29i32, 111i32]);
+    chains::on_failed_roll(
+        g,
+        item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 160i32, 200i32, 1i32, 1i32), npc_net_ids21.clone()),
+        item_drop_rule::common(g, 161i32, 2i32, 1i32, 5i32),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, 175i32, item_drop_rule::common(g, 1265i32, 100i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        175i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4675i32,
+            25i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        drop_based_on_expert_mode::new(g, common_drop::new(g, 209i32, 3i32, 1i32, 1i32, 2i32), item_drop_rule::common(g, 209i32, 1i32, 1i32, 1i32)),
+        Arr::<i32>::from_vec(vec![42i32, 231i32, 232i32, 233i32, 234i32, 235i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 176i32, item_drop_rule::common(g, 209i32, 6i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        177i32,
+        item_drop_with_condition_rule::new(
+            g,
+            5089i32,
+            100i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_NOT_UP);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        177i32,
+        item_drop_with_condition_rule::new(
+            g,
+            5089i32,
+            40i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_UP);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(g, this, 204i32, item_drop_rule::normalvs_expert(g, 209i32, 2i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 43i32, item_drop_rule::normalvs_expert(g, 210i32, 2i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        43i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4648i32,
+            25i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        39i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4610i32,
+            15i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        65i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4651i32,
+            25i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    chains::on_failed_roll(
+        g,
+        item_drop_database::register_to_npc(g, this, 65i32, item_drop_rule::common(g, 268i32, 20i32, 1i32, 1i32)),
+        item_drop_rule::common(g, 319i32, 1i32, 1i32, 1i32),
+        false,
+    );
+    chains::on_failed_roll(
+        g,
+        item_drop_database::register_to_npc(g, this, 692i32, item_drop_rule::common(g, 268i32, 20i32, 1i32, 1i32)),
+        item_drop_rule::common(g, 319i32, 1i32, 1i32, 1i32),
+        false,
+    );
+    item_drop_database::register_to_npc(g, this, 48i32, item_drop_rule::not_scaling_with_luck(g, 320i32, 2i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 541i32, item_drop_rule::common(g, 3783i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::common(g, 319i32, 8i32, 1i32, 1i32),
+        Arr::<i32>::from_vec(vec![542i32, 543i32, 544i32, 545i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4669i32,
+            25i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+        Arr::<i32>::from_vec(vec![542i32, 543i32, 544i32, 545i32]),
+    );
+    item_drop_database::register_to_npc(g, this, 543i32, item_drop_rule::common(g, 527i32, 25i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 544i32, item_drop_rule::common(g, 527i32, 25i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 545i32, item_drop_rule::common(g, 528i32, 25i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        47i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4670i32,
+            25i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        464i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS);
+                o_
+            },
+            4671i32,
+            25i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(g, this, 268i32, item_drop_rule::common(g, 1332i32, 1i32, 2i32, 5i32));
+    item_drop_database::register_to_npc(g, this, 631i32, item_drop_rule::common(g, 3i32, 1i32, 10i32, 20i32));
+    item_drop_database::register_to_npc(g, this, 631i32, item_drop_rule::common(g, 4761i32, 3i32, 1i32, 1i32));
+    let mut npc_net_ids22: Arr<i32> = Arr::<i32>::from_vec(vec![594i32]);
+    let mut leading_condition_rule: Ref<i_item_drop_rule::Object> = leading_condition_rule::new(g, {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_NEVER_TRUE);
+        o_
+    });
+    let mut options: Arr<i32> = Arr::<i32>::new(0i32);
+    let mut rule: Ref<i_item_drop_rule::Object> =
+        chains::on_success(g, leading_condition_rule.clone(), item_drop_rule::one_from_options(g, 8i32, options.clone()), false);
+    let mut chance_denominator: i32 = 9i32;
+    chains::on_success(g, rule.clone(), common_drop::new(g, 4367i32, chance_denominator, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, rule.clone(), common_drop::new(g, 4368i32, chance_denominator, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, rule.clone(), common_drop::new(g, 4369i32, chance_denominator, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, rule.clone(), common_drop::new(g, 4370i32, chance_denominator, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, rule.clone(), common_drop::new(g, 4371i32, chance_denominator, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, rule.clone(), common_drop::new(g, 4612i32, chance_denominator, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, rule.clone(), common_drop::new(g, 4674i32, chance_denominator, 1i32, 1i32, 1i32), false);
+    chains::on_success(g, rule.clone(), common_drop::new(g, 4343i32, chance_denominator, 2i32, 5i32, 1i32), false);
+    chains::on_success(g, rule.clone(), common_drop::new(g, 4344i32, chance_denominator, 2i32, 5i32, 1i32), false);
+    item_drop_database::register_to_multiple_np_cs(g, this, leading_condition_rule.clone(), npc_net_ids22.clone());
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterPirateDrops` (ItemDropDatabase.cs:812).
+pub fn register_pirate_drops<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut npc_net_ids: Arr<i32> = Arr::<i32>::from_vec(vec![212i32, 213i32, 214i32, 215i32]);
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 905i32, 4000i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 855i32, 2000i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 854i32, 1000i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2584i32, 1000i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 3033i32, 500i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 672i32, 200i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 5460i32, 200i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1277i32, 500i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1278i32, 500i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1279i32, 500i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1280i32, 500i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1704i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1705i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1710i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1716i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 1720i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2379i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2389i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2405i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2843i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 3885i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2663i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 3904i32, 150i32, 80i32, 130i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 3910i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2238i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2133i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2137i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2143i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2147i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2151i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 2155i32, 300i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 3263i32, 500i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 3264i32, 500i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::common(g, 3265i32, 500i32, 1i32, 1i32), npc_net_ids.clone());
+    item_drop_database::register_to_npc(g, this, 216i32, item_drop_rule::common(g, 905i32, 1000i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 216i32, item_drop_rule::common(g, 855i32, 500i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 216i32, item_drop_rule::common(g, 854i32, 250i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 216i32, item_drop_rule::common(g, 2584i32, 250i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 216i32, item_drop_rule::common(g, 3033i32, 125i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 216i32, item_drop_rule::common(g, 672i32, 50i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 216i32, item_drop_rule::common(g, 5460i32, 50i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 491i32, item_drop_rule::common(g, 905i32, 50i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 491i32, item_drop_rule::common(g, 855i32, 15i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 491i32, item_drop_rule::common(g, 854i32, 15i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 491i32, item_drop_rule::common(g, 2584i32, 15i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 491i32, item_drop_rule::common(g, 3033i32, 15i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 491i32, item_drop_rule::common(g, 4471i32, 20i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 491i32, item_drop_rule::common(g, 672i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 491i32, item_drop_rule::common(g, 5460i32, 10i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 491i32, item_drop_rule::master_mode_common_drop(g, 4940i32));
+    item_drop_database::register_to_npc(g, this, 491i32, item_drop_rule::master_mode_drop_on_all_players(g, 4792i32, this.master_mode_drop_rng.get()));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        491i32,
+        item_drop_rule::one_from_options(
+            g,
+            1i32,
+            Arr::<i32>::from_vec(vec![
+                1704i32, 1705i32, 1710i32, 1716i32, 1720i32, 2379i32, 2389i32, 2405i32, 2843i32, 3885i32, 2663i32, 3910i32, 2238i32, 2133i32, 2137i32, 2143i32,
+                2147i32, 2151i32, 2155i32,
+            ]),
+        ),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterStatusImmunityItems` (ItemDropDatabase.cs:799).
+#[inline]
+pub fn register_status_immunity_items<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::status_immunity_item(g, 885i32, 100i32),
+        Arr::<i32>::from_vec(vec![104i32, 102i32, 269i32, 270i32, 271i32, 272i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::status_immunity_item(g, 886i32, 100i32),
+        Arr::<i32>::from_vec(vec![77i32, 273i32, 274i32, 275i32, 276i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::status_immunity_item(g, 887i32, 100i32),
+        Arr::<i32>::from_vec(vec![141i32, 176i32, 42i32, 231i32, 232i32, 233i32, 234i32, 235i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::status_immunity_item(g, 888i32, 100i32),
+        Arr::<i32>::from_vec(vec![81i32, 79i32, 183i32, 630i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::status_immunity_item(g, 889i32, 100i32),
+        Arr::<i32>::from_vec(vec![78i32, 82i32, 75i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::status_immunity_item(g, 890i32, 100i32),
+        Arr::<i32>::from_vec(vec![103i32, 75i32, 79i32, 630i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::status_immunity_item(g, 891i32, 100i32),
+        Arr::<i32>::from_vec(vec![34i32, 83i32, 84i32, 179i32, 289i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::status_immunity_item(g, 892i32, 100i32), Arr::<i32>::from_vec(vec![94i32, 182i32]));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::status_immunity_item(g, 893i32, 100i32),
+        Arr::<i32>::from_vec(vec![93i32, 109i32, 80i32]),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterToGlobal` (ItemDropDatabase.cs:55).
+#[inline]
+pub fn register_to_global<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>, mut entry: Ref<i_item_drop_rule::Object>) -> Ref<i_item_drop_rule::Object> {
+    this.global_entries.get().add(entry.clone());
+    return entry.clone();
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterToMultipleNPCs` (ItemDropDatabase.cs:83).
+#[inline]
+pub fn register_to_multiple_np_cs<'a>(
+    g: &'a Gen,
+    this: &Ref<item_drop_database::Object>,
+    mut entry: Ref<i_item_drop_rule::Object>,
+    mut npc_net_ids: Arr<i32>,
+) -> Ref<i_item_drop_rule::Object> {
+    {
+        let mut i: i32 = 0i32;
+        while (i < npc_net_ids.len()) {
+            item_drop_database::register_to_npc(g, this, npc_net_ids.at((i) as usize).get(), entry.clone());
+            i += 1;
+        }
+    }
+    return entry.clone();
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterToNPC` (ItemDropDatabase.cs:61).
+#[inline]
+pub fn register_to_npc<'a>(
+    g: &'a Gen,
+    this: &Ref<item_drop_database::Object>,
+    mut type_: i32,
+    mut entry: Ref<i_item_drop_rule::Object>,
+) -> Ref<i_item_drop_rule::Object> {
+    item_drop_database::register_to_npc_net_id(g, this, type_, entry.clone());
+    let mut value: List<i32> = Default::default();
+    if ((type_ > 0i32) && this.npc_net_ids_by_type.get().try_get_value(&type_, &mut value)) {
+        {
+            let mut i: i32 = 0i32;
+            while (i < value.count()) {
+                item_drop_database::register_to_npc_net_id(g, this, value.get(i), entry.clone());
+                i += 1;
+            }
+        }
+    }
+    return entry.clone();
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterToNPCNetId` (ItemDropDatabase.cs:74).
+#[inline]
+pub fn register_to_npc_net_id<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>, mut npc_net_id: i32, mut entry: Ref<i_item_drop_rule::Object>) {
+    if !this.entries_by_npc_net_id.get().contains_key(&npc_net_id) {
+        this.entries_by_npc_net_id.get().set(npc_net_id, List::<Ref<i_item_drop_rule::Object>>::new());
+    }
+    this.entries_by_npc_net_id.get().get(&npc_net_id).add(entry.clone());
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterTownNPCDrops` (ItemDropDatabase.cs:731).
+#[inline]
+pub fn register_town_npc_drops<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        22i32,
+        item_drop_with_condition_rule::new(g, 867i32, 1i32, 1i32, 1i32, conditions_named_npc::new(g, Str::new("GuideNames.Andrew")), 1i32),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        178i32,
+        item_drop_with_condition_rule::new(g, 4372i32, 1i32, 1i32, 1i32, conditions_named_npc::new(g, Str::new("SteampunkerNames.Whitney")), 1i32),
+    );
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        227i32,
+        item_drop_with_condition_rule::new(g, 5290i32, 1i32, 1i32, 1i32, conditions_named_npc::new(g, Str::new("PainterNames.Jim")), 1i32),
+    );
+    item_drop_database::register_to_npc(g, this, 353i32, item_drop_rule::common(g, 3352i32, 8i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 441i32, item_drop_rule::common(g, 3351i32, 8i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 227i32, item_drop_rule::common(g, 3350i32, 8i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 550i32, item_drop_rule::common(g, 3821i32, 8i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 208i32, item_drop_rule::common(g, 3548i32, 4i32, 30i32, 60i32));
+    item_drop_database::register_to_npc(g, this, 207i32, item_drop_rule::common(g, 3349i32, 8i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 124i32, item_drop_rule::common(g, 4818i32, 8i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(
+        g,
+        this,
+        663i32,
+        item_drop_rule::by_condition(
+            g,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_IS_HARDMODE);
+                o_
+            },
+            5065i32,
+            8i32,
+            1i32,
+            1i32,
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_npc(g, this, 54i32, item_drop_rule::common(g, 260i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_npc(g, this, 368i32, item_drop_rule::common(g, 2222i32, 1i32, 1i32, 1i32));
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterWeirdRules` (ItemDropDatabase.cs:673).
+#[inline]
+pub fn register_weird_rules<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    let mut condition: Ref<i_item_drop_rule_condition::Object> = {
+        let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+        o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_BEAT_ANY_MECH_BOSS);
+        o_
+    };
+    item_drop_database::register_to_multiple_np_cs(g, this, item_drop_rule::normalvs_expert(g, 3260i32, 40i32, 30i32), Arr::<i32>::from_vec(vec![86i32]));
+    item_drop_database::register_to_npc(g, this, 75i32, item_drop_rule::by_condition(g, condition.clone(), 5662i32, 200i32, 1i32, 1i32, 1i32));
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::normalvs_expert(g, 5488i32, 200i32, 150i32),
+        Arr::<i32>::from_vec(vec![171i32, 475i32, 84i32, 137i32, 138i32, 527i32, 120i32]),
+    );
+    item_drop_database::register_to_multiple_np_cs(
+        g,
+        this,
+        item_drop_rule::normalvs_expert(g, 5489i32, 200i32, 150i32),
+        Arr::<i32>::from_vec(vec![170i32, 180i32, 473i32, 474i32, 83i32, 179i32, 101i32, 98i32, 94i32, 182i32, 268i32, 525i32, 526i32, 529i32, 533i32]),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RegisterYoyos` (ItemDropDatabase.cs:791).
+#[inline]
+pub fn register_yoyos<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            3282i32,
+            400i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_YOYO_CASCADE);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            3289i32,
+            300i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_YOYOS_AMAROK);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            3286i32,
+            200i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_YOYOS_YELETS);
+                o_
+            },
+            1i32,
+        ),
+    );
+    item_drop_database::register_to_global(
+        g,
+        this,
+        item_drop_with_condition_rule::new(
+            g,
+            3290i32,
+            400i32,
+            1i32,
+            1i32,
+            {
+                let o_ = Ref::new(i_item_drop_rule_condition::Object::default());
+                o_.kind.set(i_item_drop_rule_condition::KIND_CONDITIONS_YOYOS_HEL_FIRE);
+                o_
+            },
+            1i32,
+        ),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RemoveFromMultipleNPCs` (ItemDropDatabase.cs:131).
+#[inline]
+pub fn remove_from_multiple_np_cs<'a>(
+    g: &'a Gen,
+    this: &Ref<item_drop_database::Object>,
+    mut entry: Ref<i_item_drop_rule::Object>,
+    mut npc_net_ids: Arr<i32>,
+) -> Ref<i_item_drop_rule::Object> {
+    {
+        let mut i: i32 = 0i32;
+        while (i < npc_net_ids.len()) {
+            item_drop_database::remove_from_npc(g, this, npc_net_ids.at((i) as usize).get(), entry.clone());
+            i += 1;
+        }
+    }
+    return entry.clone();
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RemoveFromNPC` (ItemDropDatabase.cs:118).
+#[inline]
+pub fn remove_from_npc<'a>(
+    g: &'a Gen,
+    this: &Ref<item_drop_database::Object>,
+    mut type_: i32,
+    mut entry: Ref<i_item_drop_rule::Object>,
+) -> Ref<i_item_drop_rule::Object> {
+    item_drop_database::remove_from_npc_net_id(g, this, type_, entry.clone());
+    let mut value: List<i32> = Default::default();
+    if ((type_ > 0i32) && this.npc_net_ids_by_type.get().try_get_value(&type_, &mut value)) {
+        {
+            let mut i: i32 = 0i32;
+            while (i < value.count()) {
+                item_drop_database::remove_from_npc_net_id(g, this, value.get(i), entry.clone());
+                i += 1;
+            }
+        }
+    }
+    return entry.clone();
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.RemoveFromNPCNetId` (ItemDropDatabase.cs:110).
+#[inline]
+pub fn remove_from_npc_net_id<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>, mut npc_net_id: i32, mut entry: Ref<i_item_drop_rule::Object>) {
+    if this.entries_by_npc_net_id.get().contains_key(&npc_net_id) {
+        this.entries_by_npc_net_id.get().get(&npc_net_id).remove(&entry.clone());
+    }
+}
+
+/// `GameContent.ItemDropRules.ItemDropDatabase.TrimDuplicateRulesForNegativeIDs` (ItemDropDatabase.cs:30).
+#[inline]
+pub fn trim_duplicate_rules_for_negative_i_ds<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    {
+        let mut i: i32 = (-65i32);
+        while (i < 0i32) {
+            let mut value: List<Ref<i_item_drop_rule::Object>> = Default::default();
+            if this.entries_by_npc_net_id.get().try_get_value(&i, &mut value) {
+                this.entries_by_npc_net_id.get().set(i, value.clone().distinct().copy());
+            }
+            i += 1;
+        }
+    }
 }

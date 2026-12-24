@@ -4,13 +4,13 @@ use super::*;
 /// The static fields of `Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator+CommonTags+SpawnConditions+Invasions` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
-    pub frost_legion: Var<Ref<filter_provider_info_element::Object>>,
-    pub frost_moon: Var<Ref<filter_provider_info_element::Object>>,
-    pub goblins: Var<Ref<filter_provider_info_element::Object>>,
-    pub martian: Var<Ref<filter_provider_info_element::Object>>,
-    pub old_ones_army: Var<Ref<filter_provider_info_element::Object>>,
-    pub pirates: Var<Ref<filter_provider_info_element::Object>>,
-    pub pumpkin_moon: Var<Ref<filter_provider_info_element::Object>>,
+    pub frost_legion: Var<Ref<i_bestiary_info_element::Object>>,
+    pub frost_moon: Var<Ref<i_bestiary_info_element::Object>>,
+    pub goblins: Var<Ref<i_bestiary_info_element::Object>>,
+    pub martian: Var<Ref<i_bestiary_info_element::Object>>,
+    pub old_ones_army: Var<Ref<i_bestiary_info_element::Object>>,
+    pub pirates: Var<Ref<i_bestiary_info_element::Object>>,
+    pub pumpkin_moon: Var<Ref<i_bestiary_info_element::Object>>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {

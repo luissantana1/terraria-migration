@@ -21,8 +21,6 @@ later Terraria.Projectile.Damage*
 later Terraria.Player.Hurt
 later Terraria.Player.KillMe*
 later Terraria.NPC.StrikeNPC*
-# 15b-7
-later Terraria.GameContent.Creative.CreativePowerManager
 
 # 15b-2: the start of the program, stage by stage.
 root Terraria.Main.Initialize
@@ -38,17 +36,9 @@ skip Terraria.Initializers.ChatInitializer.Load
 # 15b-3 (files), 15b-9 (what the program is started with).
 later Terraria.IO.FavoritesFile.Load
 later Terraria.Main.FindAnnouncementBoxStatus
-# 15b-2d: tables behind interfaces.
-later Terraria.ID.ContentSamples.RebuildBestiarySortingIDsByBestiaryDatabaseContents
-later Terraria.GameContent.NPCInteractions.Initialize
-later Terraria.GameContent.Bestiary
-later Terraria.GameContent.Bestiary.BestiaryEntry.new
-later Terraria.GameContent.ItemDropRules.ItemDropDatabase
-later Terraria.GameContent.ItemDropRules.ItemDropResolver
-later Terraria.GameContent.FishDropRules
-later Terraria.GameContent.ShopHelper
-later Terraria.GameContent.ShopHelper.new
-later Terraria.GameContent.ConditionalDialogue
+# The bestiary window's filters and orders.
+skip Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.RegisterSortSteps
+skip Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.RegisterFilters
 # 15b-5: what armour sets and mounts do to a player; the tables hold the methods' names.
 later Terraria.DataStructures.ArmorSetBonuses.Benefits
 later Terraria.DelegateMethods.Minecart

@@ -10,11 +10,13 @@ pub const KIND_ONE_TIME_DIALOGUE: u16 = 2;
 pub struct Object {
     /// The class the object was made as.
     pub kind: Var<u16>,
+    pub conditions_met: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<npc::Object>) -> bool>>,
     pub one_time_dialogue_rewards: Var<List<Ref<item::Object>>>,
     pub show_indicator: Var<bool>,
 }
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        f("ConditionsMet", &self.conditions_met);
         if matches!(self.kind.get(), KIND_ONE_TIME_DIALOGUE) {
             f("Rewards", &self.one_time_dialogue_rewards);
         }
@@ -51,7 +53,45 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
-/// Not translated yet: `Terraria.GameContent.ConditionalDialogue.Init`.
-pub fn init<'a>(g: &'a Gen) {
-    cut("later: Terraria.GameContent.ConditionalDialogue.Init")
+/// `GameContent.ConditionalDialogue.Init` (ConditionalDialogue.cs:113).
+#[inline]
+pub fn init_<'a>(g: &'a Gen) {
+    conditional_dialogue::register_i32(g, &conditional_dialogue_free_cake_dialogue::new(g), 208i32);
+}
+
+/// `GameContent.ConditionalDialogue..ctor` (ConditionalDialogue.cs:95).
+pub fn init<'a>(g: &'a Gen, this: &Ref<conditional_dialogue::Object>, mut condition: Fun<dyn for<'x> Fn(&'x Gen, Ref<npc::Object>) -> bool>) {
+    this.show_indicator.set(true);
+    this.conditions_met.set({
+        let c_ = condition.clone();
+        if c_.is_null() {
+            {
+                Fun::Known(Rc::new(move |g: &Gen, mut p0_: Ref<npc::Object>| -> bool {
+                    return true;
+                }))
+            }
+        } else {
+            c_
+        }
+    });
+}
+
+/// `GameContent.ConditionalDialogue.Register` (ConditionalDialogue.cs:108).
+#[inline]
+pub fn register_i32<'a>(g: &'a Gen, this: &Ref<conditional_dialogue::Object>, mut npc_type: i32) {
+    conditional_dialogue::register_i32_conditional_dialogue(g, npc_type, this.clone());
+}
+
+/// `GameContent.ConditionalDialogue.Register` (ConditionalDialogue.cs:66).
+#[inline]
+pub fn register_i32_conditional_dialogue<'a>(g: &'a Gen, mut npc_type: i32, mut dialogue: Ref<conditional_dialogue::Object>) {
+    let mut list: List<Ref<conditional_dialogue::Object>> = unsafe { g.conditional_dialogue.registry.r() }.at((npc_type) as usize).get();
+    if list.is_null() {
+        list = {
+            let x_ = List::<Ref<conditional_dialogue::Object>>::new();
+            g.conditional_dialogue.registry.get().at((npc_type) as usize).set(x_.clone());
+            x_
+        };
+    }
+    list.add(dialogue.clone());
 }

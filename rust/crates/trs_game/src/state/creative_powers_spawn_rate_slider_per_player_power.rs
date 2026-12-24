@@ -3,28 +3,53 @@ use super::*;
 
 /// `GameContent.Creative.CreativePowers+SpawnRateSliderPerPlayerPower.GetIsUnlocked` (CreativePowers.cs:1735).
 #[inline]
-pub fn get_is_unlocked<'a>(g: &'a Gen, this: &Ref<creative_powers_a_per_player_slider_power::Object>) -> bool {
+pub fn get_is_unlocked<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) -> bool {
     return true;
 }
 
 /// `GameContent.Creative.CreativePowers+SpawnRateSliderPerPlayerPower.GetShouldDisableSpawnsFor` (CreativePowers.cs:1607).
 #[inline]
-pub fn get_should_disable_spawns_for<'a>(g: &'a Gen, this: &Ref<creative_powers_a_per_player_slider_power::Object>, mut player_index: i32) -> bool {
+pub fn get_should_disable_spawns_for<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, mut player_index: i32) -> bool {
     if !{
         let k_ = player_index;
-        k_ >= 0 && k_ < this.cache_per_player.get().len()
+        k_ >= 0 && k_ < this.creative_powers_a_per_player_slider_power_cache_per_player.get().len()
     } {
         return false;
     }
     if (player_index == g.main.my_player.get()) {
-        return (this.slider_current_value_cache.get() == 0.0f32);
+        return (this.creative_powers_a_per_player_slider_power_slider_current_value_cache.get() == 0.0f32);
     }
-    return (unsafe { this.cache_per_player.r() }.at((player_index) as usize).get() == 0.0f32);
+    return (unsafe { this.creative_powers_a_per_player_slider_power_cache_per_player.r() }.at((player_index) as usize).get() == 0.0f32);
+}
+
+/// Whether the object is a `GameContent.Creative.CreativePowers+SpawnRateSliderPerPlayerPower`.
+pub fn is(o: &Ref<i_creative_power::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), i_creative_power::KIND_CREATIVE_POWERS_SPAWN_RATE_SLIDER_PER_PLAYER_POWER)
+}
+
+/// `GameContent.Creative.CreativePowers+SpawnRateSliderPerPlayerPower..ctor` (CreativePowers.cs:1600).
+pub fn init<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
+    this.creative_powers_a_per_player_slider_power_power_name_key.set(Str::new("CreativePowers.NPCSpawnRateSlider"));
+    this.creative_powers_a_per_player_slider_power_slider_default_value.set(0.5f32);
+    this.creative_powers_a_per_player_slider_power_icon_location.set(g.creative_powers_helper_creative_power_icon_locations.enemy_spawn_rate.get());
+}
+
+/// `GameContent.Creative.CreativePowers+SpawnRateSliderPerPlayerPower..ctor` (CreativePowers.cs:1600).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<i_creative_power::Object> {
+    let o_ = {
+        let o_ = Ref::new(i_creative_power::Object::default());
+        o_.kind.set(i_creative_power::KIND_CREATIVE_POWERS_SPAWN_RATE_SLIDER_PER_PLAYER_POWER);
+        o_.creative_powers_a_per_player_slider_power_cache_per_player.set(Arr::<f32>::new(256i32));
+        o_
+    };
+    init(g, &o_);
+    o_
 }
 
 /// `GameContent.Creative.CreativePowers+SpawnRateSliderPerPlayerPower.RemapSliderValueToPowerValue` (CreativePowers.cs:1624).
 #[inline]
-pub fn remap_slider_value_to_power_value<'a>(g: &'a Gen, this: &Ref<creative_powers_a_per_player_slider_power::Object>, mut slider_value: f32) -> f32 {
+pub fn remap_slider_value_to_power_value<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, mut slider_value: f32) -> f32 {
     if (slider_value < 0.5f32) {
         return utils::remap_f32_f32_f32_f32_f32_bool(g, slider_value, 0.0f32, 0.5f32, 0.1f32, 1.0f32, true);
     }

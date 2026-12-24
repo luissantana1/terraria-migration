@@ -35,11 +35,9 @@ fn main() {
     std::process::exit(code);
 }
 
-/// Start values that belong to a later part of 15b-2.
-const LATER: [(&str, &str); 2] = [
-    ("Terraria.GameContent.Creative.CreativePowerManager.Instance", "15b-2d: the journey mode powers, objects behind an interface"),
-    ("Terraria.GameContent.TownNPCProfiles.Instance", "15b-2d: the townspeople's looks, objects behind an interface"),
-];
+/// Fields whose last stage belongs to a later part.
+const LATER: [(&str, &str); 2] =
+    [("Terraria.Main.travelShop", "15b-7: the travelling merchant's goods"), ("Terraria.Main.rand", "15b-7: the numbers the goods draw; the stream itself is checked below")];
 
 fn check() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -118,6 +116,26 @@ fn check() -> i32 {
         let made = g.main.recipe.get().at(3000).get().create_item.get();
         let stack = made.stack.get();
         found("how many a recipe makes", &|| made.stack.set(stack + 1), &|| made.stack.set(stack));
+        // The tables behind interfaces (15b-2d).
+        let rules = g.main.item_drops_db.get().entries_by_npc_net_id.get();
+        let common = rules.to_vec().into_iter().flat_map(|(_, l)| l.to_vec()).find(|r| r.common_drop_chance_denominator.get() > 1).expect("a rule with a chance");
+        let chance = common.common_drop_chance_denominator.get();
+        found("the chance of a drop", &|| common.common_drop_chance_denominator.set(chance + 1), &|| common.common_drop_chance_denominator.set(chance));
+        let class = common.kind.get();
+        found("the class of a drop rule", &|| common.kind.set(trs_game::state::i_item_drop_rule::KIND_DROP_NOTHING), &|| common.kind.set(class));
+        let fish = g.main.fish_drops_db.get().rules.get().get(20);
+        let fishing = fish.chance_denominator.get();
+        found("the chance of a catch", &|| fish.chance_denominator.set(fishing + 1), &|| fish.chance_denominator.set(fishing));
+        let likes = g.main.shop_helper.get().database.get().personality_profiles.get().get(&22).shop_modifiers.get().get(0);
+        let first = likes.biome_preference_list_trait_preferences.get().get(0);
+        let how = first.affection.get();
+        found("what the Guide likes", &|| first.affection.set(how + 1), &|| first.affection.set(how));
+        let order = g.content_samples.npc_bestiary_sorting_id.get();
+        let place = order.get(&50);
+        found("the King Slime's place in the bestiary", &|| order.set(50, place + 1), &|| order.set(50, place));
+        let god = g.creative_power_manager.instance.get().powers_by_name.get().get(&trs_worldgen::rt::Str::new("godmode"));
+        let id = god.creative_powers_a_per_player_toggle_power_power_id.get();
+        found("a Journey power's number", &|| god.creative_powers_a_per_player_toggle_power_power_id.set(id + 1), &|| god.creative_powers_a_per_player_toggle_power_power_id.set(id));
     } else {
         // One wrong value at a time must be found as exactly one more difference.
         let count = || g.differences(&s).len();
@@ -135,7 +153,7 @@ fn check() -> i32 {
     }
     let un = g.unstarted.borrow();
     let mut waiting = 0;
-    for (name, why) in un.iter().filter(|(n, _)| !LATER.iter().any(|l| l.0 == *n)) {
+    for (name, why) in un.iter() {
         if why.starts_with("later: ") || why.contains(": a field of the window") {
             waiting += 1;
             if on("--all") {
@@ -146,7 +164,7 @@ fn check() -> i32 {
         println!("a start value stopped on the way: {name}: {why:.160}");
         bad = true;
     }
-    for l in include_str!("../state/unstarted.txt").lines().filter(|l| !LATER.iter().any(|x| l.starts_with(x.0))) {
+    for l in include_str!("../state/unstarted.txt").lines() {
         println!("a start value that is not translated: {l:.200}");
         bad = true;
     }

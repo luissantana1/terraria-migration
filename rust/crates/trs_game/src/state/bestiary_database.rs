@@ -16,7 +16,86 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
-/// Not translated yet: `Terraria.GameContent.Bestiary.BestiaryDatabase.Merge`.
-pub fn merge<'a>(g: &'a Gen, this: &Ref<bestiary_database::Object>, drops_database: Ref<item_drop_database::Object>) {
-    cut("later: Terraria.GameContent.Bestiary.BestiaryDatabase.Merge")
+/// `GameContent.Bestiary.BestiaryDatabase.ApplyPass` (BestiaryDatabase.cs:90).
+#[inline]
+pub fn apply_pass<'a>(g: &'a Gen, this: &Ref<bestiary_database::Object>, mut pass: Fun<dyn for<'x> Fn(&'x Gen, Ref<bestiary_entry::Object>)>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.entries.r() }.count()) {
+            pass.f()(g, unsafe { this.entries.r() }.get(i));
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Bestiary.BestiaryDatabase.ExtractDropsForNPC` (BestiaryDatabase.cs:70).
+#[inline]
+pub fn extract_drops_for_npc<'a>(g: &'a Gen, this: &Ref<bestiary_database::Object>, mut drops_database: Ref<item_drop_database::Object>, mut npc_id: i32) {
+    let mut bestiary_entry: Ref<bestiary_entry::Object> = bestiary_database::find_entry_by_npcid(g, this, npc_id);
+    if bestiary_entry.is_null() {
+        return;
+    }
+    let mut rules_for_npcid: List<Ref<i_item_drop_rule::Object>> = item_drop_database::get_rules_for_npcid(g, &drops_database, npc_id, false);
+    let mut list: List<drop_rate_info::Struct> = List::<drop_rate_info::Struct>::new();
+    let mut rates_info: drop_rate_info_chain_feed::Struct = drop_rate_info_chain_feed::new(g, 1.0f32);
+    {
+        let s1_ = rules_for_npcid.clone();
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<i_item_drop_rule::Object> = s1_.get(i1_);
+            i_item_drop_rule::v_report_droprates(g, &item, list.clone(), rates_info.clone());
+        }
+    }
+    {
+        let s2_ = list.clone();
+        for i2_ in 0..s2_.count() {
+            let mut item2: drop_rate_info::Struct = s2_.get(i2_);
+            bestiary_entry.info.get().add(item_drop_bestiary_info_element::new(g, item2.clone()));
+        }
+    }
+}
+
+/// `GameContent.Bestiary.BestiaryDatabase.FindEntryByNPCID` (BestiaryDatabase.cs:52).
+#[inline]
+pub fn find_entry_by_npcid<'a>(g: &'a Gen, this: &Ref<bestiary_database::Object>, mut npc_net_id: i32) -> Ref<bestiary_entry::Object> {
+    let mut value: Ref<bestiary_entry::Object> = Default::default();
+    if this.by_npc_id.get().try_get_value(&npc_net_id, &mut value) {
+        return value.clone();
+    }
+    this.trash_entry.get().info.get().clear();
+    return this.trash_entry.get();
+}
+
+/// `GameContent.Bestiary.BestiaryDatabase.Merge` (BestiaryDatabase.cs:62).
+#[inline]
+pub fn merge<'a>(g: &'a Gen, this: &Ref<bestiary_database::Object>, mut drops_database: Ref<item_drop_database::Object>) {
+    {
+        let mut i: i32 = (-65i32);
+        while (i < (g.npcid.count.get() as i32)) {
+            bestiary_database::extract_drops_for_npc(g, this, drops_database.clone(), i);
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Bestiary.BestiaryDatabase.Register` (BestiaryDatabase.cs:27).
+#[inline]
+pub fn register_bestiary_entry<'a>(g: &'a Gen, this: &Ref<bestiary_database::Object>, mut entry: Ref<bestiary_entry::Object>) -> Ref<bestiary_entry::Object> {
+    this.entries.get().add(entry.clone());
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { entry.info.r() }.count()) {
+            let mut n_pc_net_id_bestiary_info_element: Ref<i_bestiary_info_element::Object> = Default::default();
+            if {
+                let p2_ = unsafe { entry.info.r() }.get(i);
+                npc_net_id_bestiary_info_element::is(&p2_) && {
+                    n_pc_net_id_bestiary_info_element = p2_.clone();
+                    true
+                }
+            } {
+                this.by_npc_id.get().set(n_pc_net_id_bestiary_info_element.npc_net_id_bestiary_info_element_net_id.get(), entry.clone());
+            }
+            i += 1;
+        }
+    }
+    return entry.clone();
 }

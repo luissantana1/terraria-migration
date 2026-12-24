@@ -3,9 +3,13 @@ use super::*;
 
 /// `Terraria.GameContent.TownNPCProfiles`: the fields the translated code uses.
 #[derive(Default)]
-pub struct Object {}
+pub struct Object {
+    pub town_npc_profiles: Var<Map<i32, Ref<i_town_npc_profile::Object>>>,
+}
 impl trs_worldgen::check::Fields for Object {
-    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {}
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        f("_townNPCProfiles", &self.town_npc_profiles);
+    }
 }
 
 /// The static fields of `Terraria.GameContent.TownNPCProfiles` the translated code uses.
@@ -44,4 +48,163 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.TownNPCProfiles.SlimeHeadIDs", || {
         g.town_npc_profiles.slime_head_i_ds.set(Arr::<i32>::from_vec(vec![46i32, 47i32, 48i32, 49i32, 50i32, 51i32, 52i32, 53i32]))
     });
+    main::class_start(g);
+    g.starting("Terraria.GameContent.TownNPCProfiles.Instance", || {
+        g.town_npc_profiles.instance.set({
+            let o_ = Ref::new(town_npc_profiles::Object::default());
+            o_.town_npc_profiles.set({
+                let mut o_ = Map::<i32, Ref<i_town_npc_profile::Object>>::new();
+                o_.add(22i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Guide"), 1i32, 72i32, false, false));
+                o_.add(20i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Dryad"), 5i32, 73i32, false, false));
+                o_.add(19i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("ArmsDealer"), 6i32, 74i32, false, false));
+                o_.add(107i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("GoblinTinkerer"), 9i32, 75i32, false, false));
+                o_.add(160i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Truffle"), 12i32, 76i32, false, false));
+                o_.add(208i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("PartyGirl"), 15i32, 77i32, false, false));
+                o_.add(228i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("WitchDoctor"), 18i32, 78i32, false, false));
+                o_.add(550i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Tavernkeep"), 24i32, 79i32, false, false));
+                o_.add(369i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Angler"), 22i32, 55i32, true, false));
+                o_.add(54i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Clothier"), 7i32, 57i32, true, false));
+                o_.add(209i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Cyborg"), 16i32, 58i32, true, true));
+                o_.add(38i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Demolitionist"), 4i32, 59i32, true, true));
+                o_.add(207i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("DyeTrader"), 14i32, 60i32, true, true));
+                o_.add(588i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Golfer"), 25i32, 61i32, true, false));
+                o_.add(124i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Mechanic"), 8i32, 62i32, true, true));
+                o_.add(17i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Merchant"), 2i32, 63i32, true, true));
+                o_.add(18i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Nurse"), 3i32, 64i32, true, true));
+                o_.add(227i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Painter"), 17i32, 65i32, true, false));
+                o_.add(229i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Pirate"), 19i32, 66i32, true, true));
+                o_.add(142i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Santa"), 11i32, 67i32, true, true));
+                o_.add(178i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Steampunker"), 13i32, 68i32, true, false));
+                o_.add(353i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Stylist"), 20i32, 69i32, true, true));
+                o_.add(441i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("TaxCollector"), 23i32, 70i32, true, true));
+                o_.add(108i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Wizard"), 10i32, 71i32, true, true));
+                o_.add(663i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("Princess"), 45i32, 54i32, true, true));
+                o_.add(633i32, town_npc_profiles::transformable_with_simple_shimmer(g, Str::new("BestiaryGirl"), 26i32, 56i32, true, false));
+                o_.add(37i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("OldMan"), (-1i32), (-1i32), false, false));
+                o_.add(453i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("SkeletonMerchant"), (-1i32), (-1i32), true, true));
+                o_.add(368i32, town_npc_profiles::legacy_with_simple_shimmer(g, Str::new("TravelingMerchant"), 21i32, 80i32, true, true));
+                o_.add(
+                    637i32,
+                    profiles_variant_npc_profile::new(
+                        g,
+                        Str::new("Images/TownNPCs/Cat"),
+                        Str::new("Cat"),
+                        g.town_npc_profiles.cat_head_i_ds.get(),
+                        Arr::<Str>::from_vec(vec![
+                            Str::new("Siamese"),
+                            Str::new("Black"),
+                            Str::new("OrangeTabby"),
+                            Str::new("RussianBlue"),
+                            Str::new("Silver"),
+                            Str::new("White"),
+                        ]),
+                    ),
+                );
+                o_.add(
+                    638i32,
+                    profiles_variant_npc_profile::new(
+                        g,
+                        Str::new("Images/TownNPCs/Dog"),
+                        Str::new("Dog"),
+                        g.town_npc_profiles.dog_head_i_ds.get(),
+                        Arr::<Str>::from_vec(vec![
+                            Str::new("Labrador"),
+                            Str::new("PitBull"),
+                            Str::new("Beagle"),
+                            Str::new("Corgi"),
+                            Str::new("Dalmation"),
+                            Str::new("Husky"),
+                        ]),
+                    ),
+                );
+                o_.add(
+                    656i32,
+                    profiles_variant_npc_profile::new(
+                        g,
+                        Str::new("Images/TownNPCs/Bunny"),
+                        Str::new("Bunny"),
+                        g.town_npc_profiles.bunny_head_i_ds.get(),
+                        Arr::<Str>::from_vec(vec![
+                            Str::new("White"),
+                            Str::new("Angora"),
+                            Str::new("Dutch"),
+                            Str::new("Flemish"),
+                            Str::new("Lop"),
+                            Str::new("Silver"),
+                        ]),
+                    ),
+                );
+                o_.add(670i32, profiles_legacy_npc_profile::new(g, Str::new("Images/TownNPCs/SlimeBlue"), 46i32, true, false));
+                o_.add(678i32, profiles_legacy_npc_profile::new(g, Str::new("Images/TownNPCs/SlimeGreen"), 47i32, true, true));
+                o_.add(679i32, profiles_legacy_npc_profile::new(g, Str::new("Images/TownNPCs/SlimeOld"), 48i32, true, true));
+                o_.add(680i32, profiles_legacy_npc_profile::new(g, Str::new("Images/TownNPCs/SlimePurple"), 49i32, true, true));
+                o_.add(681i32, profiles_legacy_npc_profile::new(g, Str::new("Images/TownNPCs/SlimeRainbow"), 50i32, true, true));
+                o_.add(682i32, profiles_legacy_npc_profile::new(g, Str::new("Images/TownNPCs/SlimeRed"), 51i32, true, true));
+                o_.add(683i32, profiles_legacy_npc_profile::new(g, Str::new("Images/TownNPCs/SlimeYellow"), 52i32, true, true));
+                o_.add(684i32, profiles_legacy_npc_profile::new(g, Str::new("Images/TownNPCs/SlimeCopper"), 53i32, true, true));
+                o_
+            });
+            o_
+        })
+    });
+}
+
+/// `GameContent.TownNPCProfiles.LegacyWithSimpleShimmer` (TownNPCProfiles.cs:190).
+#[inline]
+pub fn legacy_with_simple_shimmer<'a>(
+    g: &'a Gen,
+    mut sub_path: Str,
+    mut head_id_normal: i32,
+    mut head_id_shimmered: i32,
+    mut unique_party_texture: bool,
+    mut unique_party_texture_shimmered: bool,
+) -> Ref<i_town_npc_profile::Object> {
+    return profiles_stacked_npc_profile::new(
+        g,
+        Arr::<Ref<i_town_npc_profile::Object>>::from_vec(vec![
+            profiles_legacy_npc_profile::new(
+                g,
+                crate::given::join(&[&Str::new("Images/TownNPCs/"), &sub_path.clone()]),
+                head_id_normal,
+                true,
+                unique_party_texture,
+            ),
+            profiles_legacy_npc_profile::new(
+                g,
+                crate::given::join(&[&Str::new("Images/TownNPCs/Shimmered/"), &sub_path.clone()]),
+                head_id_shimmered,
+                true,
+                unique_party_texture_shimmered,
+            ),
+        ]),
+    );
+}
+
+/// `GameContent.TownNPCProfiles.TransformableWithSimpleShimmer` (TownNPCProfiles.cs:195).
+#[inline]
+pub fn transformable_with_simple_shimmer<'a>(
+    g: &'a Gen,
+    mut sub_path: Str,
+    mut head_id_normal: i32,
+    mut head_id_shimmered: i32,
+    mut unique_credit_texture: bool,
+    mut unique_credit_texture_shimmered: bool,
+) -> Ref<i_town_npc_profile::Object> {
+    return profiles_stacked_npc_profile::new(
+        g,
+        Arr::<Ref<i_town_npc_profile::Object>>::from_vec(vec![
+            profiles_transformable_npc_profile::new(
+                g,
+                crate::given::join(&[&Str::new("Images/TownNPCs/"), &sub_path.clone()]),
+                head_id_normal,
+                unique_credit_texture,
+            ),
+            profiles_transformable_npc_profile::new(
+                g,
+                crate::given::join(&[&Str::new("Images/TownNPCs/Shimmered/"), &sub_path.clone()]),
+                head_id_shimmered,
+                unique_credit_texture_shimmered,
+            ),
+        ]),
+    );
 }

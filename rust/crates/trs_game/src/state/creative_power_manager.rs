@@ -4,10 +4,14 @@ use super::*;
 /// `Terraria.GameContent.Creative.CreativePowerManager`: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
+    pub powers_by_id: Var<Map<u16, Ref<i_creative_power::Object>>>,
+    pub powers_by_name: Var<Map<Str, Ref<i_creative_power::Object>>>,
     pub powers_count: Var<u16>,
 }
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        f("_powersById", &self.powers_by_id);
+        f("_powersByName", &self.powers_by_name);
         f("_powersCount", &self.powers_count);
     }
 }
@@ -34,15 +38,253 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.Creative.CreativePowerManager._initialized", || g.creative_power_manager.initialized.set(false));
 }
 
-/// Not translated yet: `Terraria.GameContent.Creative.CreativePowerManager.Initialize`.
+/// `GameContent.Creative.CreativePowerManager.Initialize` (CreativePowerManager.cs:86).
 pub fn initialize<'a>(g: &'a Gen) {
-    cut("later: Terraria.GameContent.Creative.CreativePowerManager.Initialize")
+    if !g.creative_power_manager.initialized.get() {
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = {
+                let o_ = Ref::new(i_creative_power::Object::default());
+                o_.kind.set(i_creative_power::KIND_CREATIVE_POWERS_FREEZE_TIME);
+                o_
+            };
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("time_setfrozen");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = {
+                let o_ = Ref::new(i_creative_power::Object::default());
+                o_.kind.set(i_creative_power::KIND_CREATIVE_POWERS_START_DAY_IMMEDIATELY);
+                o_
+            };
+            creative_powers_a_shared_button_power::init(g, &p_);
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("time_setdawn");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = {
+                let o_ = Ref::new(i_creative_power::Object::default());
+                o_.kind.set(i_creative_power::KIND_CREATIVE_POWERS_START_NOON_IMMEDIATELY);
+                o_
+            };
+            creative_powers_a_shared_button_power::init(g, &p_);
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("time_setnoon");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = {
+                let o_ = Ref::new(i_creative_power::Object::default());
+                o_.kind.set(i_creative_power::KIND_CREATIVE_POWERS_START_NIGHT_IMMEDIATELY);
+                o_
+            };
+            creative_powers_a_shared_button_power::init(g, &p_);
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("time_setdusk");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = {
+                let o_ = Ref::new(i_creative_power::Object::default());
+                o_.kind.set(i_creative_power::KIND_CREATIVE_POWERS_START_MIDNIGHT_IMMEDIATELY);
+                o_
+            };
+            creative_powers_a_shared_button_power::init(g, &p_);
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("time_setmidnight");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = creative_powers_godmode_power::new(g);
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("godmode");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = creative_powers_modify_wind_direction_and_strength::new(g);
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("wind_setstrength");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = creative_powers_modify_rain_power::new(g);
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("rain_setstrength");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = creative_powers_modify_time_rate::new(g);
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("time_setspeed");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = {
+                let o_ = Ref::new(i_creative_power::Object::default());
+                o_.kind.set(i_creative_power::KIND_CREATIVE_POWERS_FREEZE_RAIN_POWER);
+                o_
+            };
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("rain_setfrozen");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = {
+                let o_ = Ref::new(i_creative_power::Object::default());
+                o_.kind.set(i_creative_power::KIND_CREATIVE_POWERS_FREEZE_WIND_DIRECTION_AND_STRENGTH);
+                o_
+            };
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("wind_setfrozen");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = creative_powers_far_placement_range_power::new(g);
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("increaseplacementrange");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = creative_powers_difficulty_slider_power::new(g);
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("setdifficulty");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = {
+                let o_ = Ref::new(i_creative_power::Object::default());
+                o_.kind.set(i_creative_power::KIND_CREATIVE_POWERS_STOP_BIOME_SPREAD_POWER);
+                o_
+            };
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("biomespread_setfrozen");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        {
+            let m_ = g.creative_power_manager.instance.get();
+            let p_ = creative_powers_spawn_rate_slider_per_player_power::new(g);
+            i_creative_power::v_set_default_permission_level(g, &p_, 2);
+            i_creative_power::v_set_current_permission_level(g, &p_, 2);
+            let n_ = m_.powers_count.get();
+            let s_ = Str::new("setspawnrate");
+            m_.powers_by_id.get().set(n_, p_.clone());
+            m_.powers_by_name.get().set(s_.clone(), p_.clone());
+            i_creative_power::v_set_power_id(g, &p_, n_);
+            i_creative_power::v_set_server_config_name(g, &p_, s_.clone());
+            m_.powers_count.set(n_ + 1);
+        };
+        g.creative_power_manager.initialized.set(true);
+    }
 }
 
 /// `GameContent.Creative.CreativePowerManager..ctor` (CreativePowerManager.cs:31).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<creative_power_manager::Object> {
-    let this_ = Ref::new(creative_power_manager::Object::default());
+    let this_ = {
+        let o_ = Ref::new(creative_power_manager::Object::default());
+        o_.powers_by_id.set(Map::<u16, Ref<i_creative_power::Object>>::new());
+        o_.powers_by_name.set(Map::<Str, Ref<i_creative_power::Object>>::new());
+        o_
+    };
     let this = &this_;
 
     this_.clone()

@@ -60,20 +60,22 @@ Terraria.GameContent.AssetSourceController.ActiveResourcePackList	outside: Terra
 Terraria.GameContent.AssetSourceController.OnResourcePackChange	an event
 Terraria.GameContent.AssetSourceController._assetRepository	outside: ReLogic.Content.IAssetRepository
 Terraria.GameContent.AssetSourceController._staticSources	outside: System.Collections.Generic.List<ReLogic.Content.Sources.IContentSource>
-Terraria.GameContent.Bestiary.BestiaryDatabase._filters	the type Terraria.GameContent.Bestiary.IBestiaryEntryFilter
-Terraria.GameContent.Bestiary.BestiaryDatabase._sortSteps	the type Terraria.GameContent.Bestiary.IBestiarySortStep
-Terraria.GameContent.Bestiary.BestiaryEntry.Icon	the type Terraria.GameContent.Bestiary.IEntryIcon
-Terraria.GameContent.Bestiary.BestiaryEntry.Info	the type Terraria.GameContent.Bestiary.IBestiaryInfoElement
-Terraria.GameContent.Bestiary.BestiaryEntry.UIInfoProvider	the type Terraria.GameContent.Bestiary.IBestiaryUICollectionInfoProvider
+Terraria.GameContent.Bestiary.BestiaryDatabase._filters	outside: System.Collections.Generic.List<Terraria.GameContent.Bestiary.IBestiaryEntryFilter>
+Terraria.GameContent.Bestiary.BestiaryDatabase._sortSteps	outside: System.Collections.Generic.List<Terraria.GameContent.Bestiary.IBestiarySortStep>
+Terraria.GameContent.Bestiary.BestiaryEntry.Icon	outside: Terraria.GameContent.Bestiary.IEntryIcon
 Terraria.GameContent.Bestiary.NPCKillsTracker._entryCreationLock	outside: object
-Terraria.GameContent.Bestiary.NPCStatsReportInfoElement.OnRefreshStats	an event
 Terraria.GameContent.Bestiary.NPCWasChatWithTracker._entryCreationLock	outside: object
 Terraria.GameContent.Bestiary.NPCWasNearPlayerTracker._entryCreationLock	outside: object
+Terraria.GameContent.Bestiary.UnlockProgressDisplayBestiaryInfoElement._text1	outside: Terraria.UI.UIElement
+Terraria.GameContent.Bestiary.UnlockProgressDisplayBestiaryInfoElement._text2	outside: Terraria.UI.UIElement
 Terraria.GameContent.CoinLossRevengeSystem._markersLock	outside: object
-Terraria.GameContent.ConditionalDialogue+FreeCakeDialogue.ConditionsMet	a delegate
-Terraria.GameContent.ConditionalDialogue.ConditionsMet	a delegate
-Terraria.GameContent.Creative.CreativePowerManager._powersById	the type Terraria.GameContent.Creative.ICreativePower
-Terraria.GameContent.Creative.CreativePowerManager._powersByName	the type Terraria.GameContent.Creative.ICreativePower
+Terraria.GameContent.Creative.CreativePowers+APerPlayerSliderPower._nextTimeWeCanPush	the clock: when a client sends its slider again
+Terraria.GameContent.Creative.CreativePowers+ASharedSliderPower._nextTimeWeCanPush	the clock: when a client sends its slider again
+Terraria.GameContent.Creative.CreativePowers+DifficultySliderPower._nextTimeWeCanPush	the clock: when a client sends its slider again
+Terraria.GameContent.Creative.CreativePowers+ModifyRainPower._nextTimeWeCanPush	the clock: when a client sends its slider again
+Terraria.GameContent.Creative.CreativePowers+ModifyTimeRate._nextTimeWeCanPush	the clock: when a client sends its slider again
+Terraria.GameContent.Creative.CreativePowers+ModifyWindDirectionAndStrength._nextTimeWeCanPush	the clock: when a client sends its slider again
+Terraria.GameContent.Creative.CreativePowers+SpawnRateSliderPerPlayerPower._nextTimeWeCanPush	the clock: when a client sends its slider again
 Terraria.GameContent.Creative.CreativeUI._buttonBorderTexture	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
 Terraria.GameContent.Creative.CreativeUI._buttonTexture	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
 Terraria.GameContent.Creative.CreativeUI._powersUI	outside: Terraria.UI.UserInterface
@@ -84,13 +86,9 @@ Terraria.GameContent.Dyes.TeamArmorShaderData.dustShaderData	outside: Terraria.G
 Terraria.GameContent.EmergencyStacking+Group.Conditions	a delegate
 Terraria.GameContent.Events.MoonlordDeathDrama+MoonlordExplosion._texture	outside: Microsoft.Xna.Framework.Graphics.Texture2D
 Terraria.GameContent.Events.MoonlordDeathDrama+MoonlordPiece._texture	outside: Microsoft.Xna.Framework.Graphics.Texture2D
-Terraria.GameContent.FishDropRules.AFishDropRulePopulator+DelegateFishingCondition._condition	a delegate
-Terraria.GameContent.FishDropRules.AFishDropRulePopulator+DelegateFishingRarityCondition._condition	a delegate
 Terraria.GameContent.Golf.FancyGolfPredictionLine._drawer	outside: ReLogic.Graphics.BasicDebugDrawer
 Terraria.GameContent.Golf.FancyGolfPredictionLine._entity	an entity of any kind
 Terraria.GameContent.InvasionDamageTracker._name	outside: Terraria.Localization.LocalizedText
-Terraria.GameContent.ItemDropRules.ItemDropDatabase._entriesByNpcNetId	the type Terraria.GameContent.ItemDropRules.IItemDropRule
-Terraria.GameContent.ItemDropRules.ItemDropDatabase._globalEntries	the type Terraria.GameContent.ItemDropRules.IItemDropRule
 Terraria.GameContent.Items.ItemVariant.Description	outside: Terraria.Localization.NetworkText
 Terraria.GameContent.Items.ItemVariantCondition.Description	outside: Terraria.Localization.NetworkText
 Terraria.GameContent.Items.ItemVariantCondition.IsMet	a delegate
@@ -122,11 +120,14 @@ Terraria.GameContent.ObjectInteractions.SmartInteractSystem._blockProviders	the 
 Terraria.GameContent.ObjectInteractions.SmartInteractSystem._candidateProvidersByOrderOfPriority	the type Terraria.GameContent.ObjectInteractions.ISmartInteractCandidateProvider
 Terraria.GameContent.ObjectInteractions.SmartInteractSystem._candidates	the type Terraria.GameContent.ObjectInteractions.ISmartInteractCandidate
 Terraria.GameContent.OneTimeDialogue.ChatText	outside: Terraria.Localization.LocalizedText
-Terraria.GameContent.OneTimeDialogue.ConditionsMet	a delegate
-Terraria.GameContent.Personalities.PersonalityProfile.ShopModifiers	the type Terraria.GameContent.Personalities.IShopPersonalityTrait
 Terraria.GameContent.PressurePlateHelper.EntityCreationLock	outside: object
+Terraria.GameContent.Profiles+LegacyNPCProfile._defaultNoAlt	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
+Terraria.GameContent.Profiles+LegacyNPCProfile._defaultParty	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
+Terraria.GameContent.Profiles+TransformableNPCProfile._defaultCredits	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
+Terraria.GameContent.Profiles+TransformableNPCProfile._defaultNoAlt	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
+Terraria.GameContent.Profiles+TransformableNPCProfile._defaultTransformed	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
+Terraria.GameContent.Profiles+VariantNPCProfile._variantTextures	outside: System.Collections.Generic.Dictionary<string, ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>>
 Terraria.GameContent.Tile_Entities.TEDisplayDoll._playerRenderer	outside: Terraria.Graphics.Renderers.LegacyPlayerRenderer
-Terraria.GameContent.TownNPCProfiles._townNPCProfiles	the type Terraria.GameContent.ITownNPCProfile
 Terraria.GameContent.TownRoomManager.EntityCreationLock	outside: object
 Terraria.GetItemSettings.GiftRecieved	a delegate
 Terraria.GetItemSettings.ItemCreatedFromItemUsage	a delegate

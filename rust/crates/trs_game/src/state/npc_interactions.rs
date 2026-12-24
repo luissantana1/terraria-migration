@@ -20,7 +20,133 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.NPCInteractions.All", || g.npc_interactions.all.set(List::<Ref<npc_interaction::Object>>::new()));
 }
 
-/// Not translated yet: `Terraria.GameContent.NPCInteractions.Initialize`.
+/// `GameContent.NPCInteractions.Initialize` (NPCInteractions.cs:487).
 pub fn initialize<'a>(g: &'a Gen) {
-    cut("later: Terraria.GameContent.NPCInteractions.Initialize")
+    npc_interactions::shop(g, 17i32, 1i32, Default::default());
+    npc_interactions::shop(g, 19i32, 2i32, Default::default());
+    npc_interactions::shop(g, 20i32, 3i32, Default::default());
+    npc_interactions::shop(g, 38i32, 4i32, Default::default());
+    npc_interactions::shop(g, 54i32, 5i32, Default::default());
+    npc_interactions::shop(g, 107i32, 6i32, Default::default());
+    npc_interactions::shop(g, 108i32, 7i32, Default::default());
+    npc_interactions::shop(g, 124i32, 8i32, Default::default());
+    npc_interactions::shop(g, 142i32, 9i32, Default::default());
+    npc_interactions::shop(g, 160i32, 10i32, Default::default());
+    npc_interactions::shop(g, 178i32, 11i32, Default::default());
+    npc_interactions::shop(g, 207i32, 12i32, Default::default());
+    npc_interactions::shop(g, 208i32, 13i32, Default::default());
+    npc_interactions::shop(g, 209i32, 14i32, Default::default());
+    npc_interactions::shop(g, 227i32, 15i32, Default::default());
+    npc_interactions::shop(g, 228i32, 16i32, Default::default());
+    npc_interactions::shop(g, 229i32, 17i32, Default::default());
+    npc_interactions::shop(g, 353i32, 18i32, Default::default());
+    npc_interactions::shop(g, 368i32, 19i32, Default::default());
+    npc_interactions::shop(g, 453i32, 20i32, Default::default());
+    npc_interactions::shop(g, 550i32, 21i32, Default::default());
+    npc_interactions::shop(g, 588i32, 22i32, Default::default());
+    npc_interactions::shop(g, 633i32, 23i32, Default::default());
+    npc_interactions::shop(g, 663i32, 24i32, Default::default());
+    npc_interactions::shop(g, 227i32, 25i32, Str::new("GameUI.PainterDecor"));
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAX_COLLECTOR_COLLECT_TAXES);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_NURSE_HEAL);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_CLOSE_CHAT);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OPEN_SIGN);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STARDEW_VALLEY_BIT);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DRYAD_PURIFICATION);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_ANGLER_QUEST);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PET_ANIMAL);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_OLD_MAN_CURSE);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_TIP);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_PARTY_GIRL_MUSIC_SWAP);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_GUIDE_REVERSE_CRAFTING);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TINKERER_REFORGE);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_STYLIST_HAIR_WINDOW);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_DYE_TRADER_RARE_PLANT);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_TAVERNKEEP_ADVICE);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REPORT_HAPPINESS);
+        o_
+    });
+    npc_interactions::register(g, {
+        let o_ = Ref::new(npc_interaction::Object::default());
+        o_.kind.set(npc_interaction::KIND_NPC_INTERACTIONS_ACTIONS_REQUEST_HOME);
+        o_
+    });
+}
+
+/// `GameContent.NPCInteractions.Register` (NPCInteractions.cs:539).
+#[inline]
+pub fn register<'a>(g: &'a Gen, mut interaction: Ref<npc_interaction::Object>) {
+    g.npc_interactions.all.get().add(interaction.clone());
+}
+
+/// `GameContent.NPCInteractions.Shop` (NPCInteractions.cs:534).
+#[inline]
+pub fn shop<'a>(g: &'a Gen, mut npc_type: i32, mut shop_index: i32, mut custom_text_key: Str) {
+    npc_interactions::register(g, npc_interactions_actions_open_shop::new(g, npc_type, shop_index, custom_text_key.clone()));
 }

@@ -13,3 +13,40 @@ impl trs_worldgen::check::Fields for Object {
         f("_trashEntry", &self.trash_entry);
     }
 }
+
+/// `GameContent.Personalities.PersonalityDatabase..ctor` (PersonalityDatabase.cs:11).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<personality_database::Object> {
+    let this_ = {
+        let o_ = Ref::new(personality_database::Object::default());
+        o_.trash_entry.set({
+            let o_ = Ref::new(personality_profile::Object::default());
+            o_.shop_modifiers.set(List::<Ref<i_shop_personality_trait::Object>>::new());
+            o_
+        });
+        o_
+    };
+    let this = &this_;
+
+    this.personality_profiles.set(Map::<i32, Ref<personality_profile::Object>>::new());
+
+    this_.clone()
+}
+
+/// `GameContent.Personalities.PersonalityDatabase.Register` (PersonalityDatabase.cs:16).
+#[inline]
+pub fn register_i32_i_shop_personality_trait<'a>(
+    g: &'a Gen,
+    this: &Ref<personality_database::Object>,
+    mut npc_id: i32,
+    mut trait_: Ref<i_shop_personality_trait::Object>,
+) {
+    if !this.personality_profiles.get().contains_key(&npc_id) {
+        this.personality_profiles.get().set(npc_id, {
+            let o_ = Ref::new(personality_profile::Object::default());
+            o_.shop_modifiers.set(List::<Ref<i_shop_personality_trait::Object>>::new());
+            o_
+        });
+    }
+    this.personality_profiles.get().get(&npc_id).shop_modifiers.get().add(trait_.clone());
+}

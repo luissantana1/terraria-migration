@@ -60,7 +60,23 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
-/// Not translated yet: `Terraria.GameContent.ConditionalDialogue.ItemGroups.PostSetupContent`.
+/// `GameContent.ConditionalDialogue+ItemGroups.PostSetupContent` (ConditionalDialogue.cs:23).
+#[inline]
 pub fn post_setup_content<'a>(g: &'a Gen) {
-    cut("later: Terraria.GameContent.ConditionalDialogue.ItemGroups.PostSetupContent")
+    'l1: for e_ in g.content_samples.items_by_type.get().to_list().to_vec() {
+        let mut value = e_.value;
+        {
+            if unsafe { g.projectile_id_sets.is_a_whip.r() }.at((value.shoot.get()) as usize).get() {
+                recipe_group::add(g, &g.conditional_dialogue_item_groups.whips.get(), value.type_.get(), Default::default());
+            }
+        }
+    }
+    'l2: for e_ in g.content_samples.items_by_type.get().to_list().to_vec() {
+        let mut value2 = e_.value;
+        {
+            if (value2.mount_type.get() != (-1i32)) {
+                recipe_group::add(g, &g.conditional_dialogue_item_groups.mounts.get(), value2.type_.get(), Default::default());
+            }
+        }
+    }
 }

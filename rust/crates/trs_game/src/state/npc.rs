@@ -672,6 +672,15 @@ pub fn any_np_cs<'a>(g: &'a Gen, mut type_: i32) -> bool {
     return false;
 }
 
+/// `NPC.BannerID` (NPC.cs:7679).
+#[inline]
+pub fn banner_id<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> i32 {
+    if (this.net_id.get() >= (-10i32)) {
+        return this.net_id.get();
+    }
+    return this.type_.get();
+}
+
 /// `NPC.CanReleaseNPCs` (NPC.cs:81052).
 pub fn can_release_np_cs<'a>(g: &'a Gen, mut who: i32) -> bool {
     let mut num: f32 = 0.7f32;
@@ -1013,10 +1022,34 @@ pub fn get_available_npc_slot<'a>(g: &'a Gen, mut type_: i32, mut start_index: i
     return (-1i32);
 }
 
+/// `NPC.GetBestiaryCreditId` (NPC.cs:96795).
+#[inline]
+pub fn get_bestiary_credit_id<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
+    return g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().get(&this.net_id.get());
+}
+
 /// `NPC.GetBossSpawnSource` (NPC.cs:81645).
 #[inline]
 pub fn get_boss_spawn_source<'a>(g: &'a Gen, mut target_player_index: i32) -> Source {
     return Source("EntitySource_BossSpawn");
+}
+
+/// `NPC.get_CountsAsACritter` (NPC.cs:6920).
+#[inline]
+pub fn get_counts_as_a_critter<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> bool {
+    if (((this.life_max.get() <= 5i32) && (this.damage.get() == 0i32)) && (this.type_.get() != 594i32)) {
+        return (this.type_.get() != 686i32);
+    }
+    return false;
+}
+
+/// `NPC.GetEaterOfWorldsSegmentsCount` (NPC.cs:51532).
+#[inline]
+pub fn get_eater_of_worlds_segments_count<'a>(g: &'a Gen) -> i32 {
+    if !main::get_expert_mode(g) {
+        return 65i32;
+    }
+    return 70i32;
 }
 
 /// `NPC.getGoodAdjustments` (NPC.cs:17978).

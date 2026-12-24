@@ -80,3 +80,874 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
     g.starting("Terraria.GameContent.BannerSystem.newBanner", || g.banner_system.new_banner.set(Arr::<bool>::new(g.banner_system.max_banner_types.get())));
 }
+
+/// `GameContent.BannerSystem.NPCtoBanner` (BannerSystem.cs:403).
+pub fn np_cto_banner<'a>(g: &'a Gen, mut i: i32) -> i32 {
+    match i {
+        102i32 => {
+            return 1i32;
+        }
+        250i32 => {
+            return 2i32;
+        }
+        257i32 => {
+            return 3i32;
+        }
+        69i32 => {
+            return 4i32;
+        }
+        157i32 => {
+            return 5i32;
+        }
+        77i32 => {
+            return 6i32;
+        }
+        49i32 => {
+            return 7i32;
+        }
+        74i32 | 297i32 | 298i32 => {
+            return 8i32;
+        }
+        163i32 | 238i32 => {
+            return 9i32;
+        }
+        241i32 => {
+            return 10i32;
+        }
+        242i32 => {
+            return 11i32;
+        }
+        239i32 | 240i32 => {
+            return 12i32;
+        }
+        39i32 | 40i32 | 41i32 => {
+            return 13i32;
+        }
+        46i32 | 303i32 | 337i32 | 540i32 => {
+            return 14i32;
+        }
+        120i32 => {
+            return 15i32;
+        }
+        85i32 | 629i32 => {
+            return 16i32;
+        }
+        109i32 | 378i32 => {
+            return 17i32;
+        }
+        47i32 => {
+            return 18i32;
+        }
+        57i32 => {
+            return 19i32;
+        }
+        67i32 => {
+            return 20i32;
+        }
+        173i32 => {
+            return 21i32;
+        }
+        179i32 => {
+            return 22i32;
+        }
+        83i32 => {
+            return 23i32;
+        }
+        62i32 | 66i32 => {
+            return 24i32;
+        }
+        2i32 | 190i32 | 191i32 | 192i32 | 193i32 | 194i32 | 317i32 | 318i32 => {
+            return 25i32;
+        }
+        177i32 => {
+            return 26i32;
+        }
+        6i32 => {
+            return 27i32;
+        }
+        84i32 => {
+            return 28i32;
+        }
+        161i32 | 431i32 => {
+            return 29i32;
+        }
+        181i32 => {
+            return 30i32;
+        }
+        182i32 => {
+            return 31i32;
+        }
+        224i32 => {
+            return 32i32;
+        }
+        226i32 => {
+            return 33i32;
+        }
+        162i32 => {
+            return 34i32;
+        }
+        259i32 | 260i32 | 261i32 => {
+            return 35i32;
+        }
+        256i32 => {
+            return 36i32;
+        }
+        122i32 => {
+            return 37i32;
+        }
+        27i32 => {
+            return 38i32;
+        }
+        29i32 | 30i32 => {
+            return 39i32;
+        }
+        26i32 => {
+            return 40i32;
+        }
+        73i32 => {
+            return 41i32;
+        }
+        28i32 => {
+            return 42i32;
+        }
+        55i32 | 230i32 => {
+            return 43i32;
+        }
+        48i32 => {
+            return 44i32;
+        }
+        60i32 => {
+            return 45i32;
+        }
+        174i32 => {
+            return 46i32;
+        }
+        42i32 | 231i32 | 232i32 | 233i32 | 234i32 | 235i32 => {
+            return 47i32;
+        }
+        169i32 => {
+            return 48i32;
+        }
+        206i32 => {
+            return 49i32;
+        }
+        24i32 | 25i32 => {
+            return 50i32;
+        }
+        63i32 => {
+            return 51i32;
+        }
+        236i32 | 237i32 => {
+            return 52i32;
+        }
+        198i32 | 199i32 => {
+            return 53i32;
+        }
+        43i32 => {
+            return 54i32;
+        }
+        23i32 => {
+            return 55i32;
+        }
+        205i32 => {
+            return 56i32;
+        }
+        78i32 => {
+            return 57i32;
+        }
+        258i32 => {
+            return 58i32;
+        }
+        252i32 => {
+            return 59i32;
+        }
+        170i32 | 171i32 | 180i32 => {
+            return 60i32;
+        }
+        58i32 => {
+            return 61i32;
+        }
+        212i32 => {
+            return 62i32;
+        }
+        75i32 => {
+            return 63i32;
+        }
+        223i32 => {
+            return 64i32;
+        }
+        253i32 => {
+            return 65i32;
+        }
+        65i32 => {
+            return 66i32;
+        }
+        21i32 | 201i32 | 202i32 | 203i32 | 322i32 | 323i32 | 324i32 | 449i32 | 450i32 | 451i32 | 452i32 => {
+            return 67i32;
+        }
+        32i32 | 33i32 => {
+            return 68i32;
+        }
+        1i32 | 302i32 | 333i32 | 334i32 | 335i32 | 336i32 => {
+            return 69i32;
+        }
+        185i32 => {
+            return 70i32;
+        }
+        164i32 | 165i32 => {
+            return 71i32;
+        }
+        254i32 | 255i32 => {
+            return 72i32;
+        }
+        166i32 => {
+            return 73i32;
+        }
+        153i32 => {
+            return 74i32;
+        }
+        141i32 => {
+            return 75i32;
+        }
+        225i32 => {
+            return 76i32;
+        }
+        86i32 => {
+            return 77i32;
+        }
+        158i32 | 159i32 => {
+            return 78i32;
+        }
+        61i32 => {
+            return 79i32;
+        }
+        195i32 | 196i32 => {
+            return 80i32;
+        }
+        104i32 => {
+            return 81i32;
+        }
+        155i32 => {
+            return 82i32;
+        }
+        98i32 | 99i32 | 100i32 => {
+            return 83i32;
+        }
+        10i32 | 11i32 | 12i32 | 95i32 | 96i32 | 97i32 => {
+            return 84i32;
+        }
+        82i32 => {
+            return 85i32;
+        }
+        87i32 | 88i32 | 89i32 | 90i32 | 91i32 | 92i32 => {
+            return 86i32;
+        }
+        3i32 | 132i32 | 186i32 | 187i32 | 188i32 | 189i32 | 200i32 | 319i32 | 320i32 | 321i32 | 331i32 | 332i32 | 430i32 | 432i32 | 433i32 | 434i32
+        | 435i32 | 436i32 | 590i32 | 591i32 | 632i32 | 691i32 => {
+            return 87i32;
+        }
+        175i32 => {
+            return 88i32;
+        }
+        197i32 => {
+            return 89i32;
+        }
+        273i32 | 274i32 | 275i32 | 276i32 => {
+            return 91i32;
+        }
+        379i32 => {
+            return 92i32;
+        }
+        438i32 => {
+            return 93i32;
+        }
+        287i32 => {
+            return 95i32;
+        }
+        101i32 => {
+            return 96i32;
+        }
+        217i32 => {
+            return 97i32;
+        }
+        168i32 => {
+            return 98i32;
+        }
+        (-1i32) | 81i32 => {
+            return 99i32;
+        }
+        94i32 | 112i32 => {
+            return 100i32;
+        }
+        183i32 => {
+            return 101i32;
+        }
+        34i32 => {
+            return 102i32;
+        }
+        218i32 => {
+            return 103i32;
+        }
+        7i32 | 8i32 | 9i32 => {
+            return 104i32;
+        }
+        285i32 | 286i32 => {
+            return 105i32;
+        }
+        52i32 => {
+            return 106i32;
+        }
+        71i32 => {
+            return 107i32;
+        }
+        288i32 => {
+            return 108i32;
+        }
+        350i32 => {
+            return 109i32;
+        }
+        347i32 => {
+            return 110i32;
+        }
+        251i32 => {
+            return 111i32;
+        }
+        352i32 => {
+            return 112i32;
+        }
+        316i32 => {
+            return 113i32;
+        }
+        93i32 => {
+            return 114i32;
+        }
+        289i32 => {
+            return 115i32;
+        }
+        152i32 => {
+            return 116i32;
+        }
+        342i32 => {
+            return 117i32;
+        }
+        111i32 => {
+            return 118i32;
+        }
+        315i32 => {
+            return 120i32;
+        }
+        277i32 | 278i32 | 279i32 | 280i32 => {
+            return 121i32;
+        }
+        329i32 => {
+            return 122i32;
+        }
+        304i32 => {
+            return 123i32;
+        }
+        150i32 => {
+            return 124i32;
+        }
+        243i32 => {
+            return 125i32;
+        }
+        147i32 => {
+            return 126i32;
+        }
+        268i32 => {
+            return 127i32;
+        }
+        137i32 => {
+            return 128i32;
+        }
+        138i32 => {
+            return 129i32;
+        }
+        51i32 => {
+            return 130i32;
+        }
+        351i32 => {
+            return 132i32;
+        }
+        219i32 => {
+            return 133i32;
+        }
+        151i32 => {
+            return 134i32;
+        }
+        59i32 => {
+            return 135i32;
+        }
+        381i32 => {
+            return 136i32;
+        }
+        388i32 => {
+            return 137i32;
+        }
+        386i32 => {
+            return 138i32;
+        }
+        389i32 => {
+            return 139i32;
+        }
+        385i32 => {
+            return 140i32;
+        }
+        383i32 | 384i32 => {
+            return 141i32;
+        }
+        382i32 => {
+            return 142i32;
+        }
+        390i32 => {
+            return 143i32;
+        }
+        387i32 => {
+            return 144i32;
+        }
+        144i32 => {
+            return 145i32;
+        }
+        (-5i32) | 16i32 => {
+            return 146i32;
+        }
+        283i32 | 284i32 => {
+            return 147i32;
+        }
+        348i32 | 349i32 => {
+            return 148i32;
+        }
+        290i32 => {
+            return 149i32;
+        }
+        148i32 | 149i32 => {
+            return 150i32;
+        }
+        (-4i32) => {
+            return 151i32;
+        }
+        330i32 => {
+            return 152i32;
+        }
+        140i32 => {
+            return 153i32;
+        }
+        341i32 => {
+            return 154i32;
+        }
+        281i32 | 282i32 => {
+            return 156i32;
+        }
+        244i32 => {
+            return 157i32;
+        }
+        301i32 => {
+            return 158i32;
+        }
+        172i32 => {
+            return 160i32;
+        }
+        269i32 | 270i32 | 271i32 | 272i32 => {
+            return 161i32;
+        }
+        305i32 | 306i32 | 307i32 | 308i32 | 309i32 | 310i32 | 311i32 | 312i32 | 313i32 | 314i32 => {
+            return 162i32;
+        }
+        391i32 => {
+            return 163i32;
+        }
+        110i32 => {
+            return 164i32;
+        }
+        293i32 => {
+            return 165i32;
+        }
+        291i32 => {
+            return 166i32;
+        }
+        (-2i32) | 121i32 => {
+            return 167i32;
+        }
+        56i32 => {
+            return 168i32;
+        }
+        145i32 => {
+            return 169i32;
+        }
+        143i32 => {
+            return 170i32;
+        }
+        184i32 => {
+            return 171i32;
+        }
+        204i32 => {
+            return 172i32;
+        }
+        326i32 => {
+            return 173i32;
+        }
+        221i32 => {
+            return 174i32;
+        }
+        292i32 => {
+            return 175i32;
+        }
+        53i32 => {
+            return 176i32;
+        }
+        45i32 | 665i32 => {
+            return 177i32;
+        }
+        44i32 => {
+            return 178i32;
+        }
+        167i32 => {
+            return 179i32;
+        }
+        380i32 => {
+            return 180i32;
+        }
+        343i32 => {
+            return 184i32;
+        }
+        338i32 | 339i32 | 340i32 => {
+            return 185i32;
+        }
+        (-6i32) => {
+            return 90i32;
+        }
+        (-3i32) => {
+            return 119i32;
+        }
+        (-10i32) => {
+            return 131i32;
+        }
+        (-7i32) => {
+            return 155i32;
+        }
+        (-8i32) => {
+            return 159i32;
+        }
+        (-9i32) => {
+            return 183i32;
+        }
+        471i32 | 472i32 => {
+            return 186i32;
+        }
+        498i32 | 499i32 | 500i32 | 501i32 | 502i32 | 503i32 | 504i32 | 505i32 | 506i32 => {
+            return 187i32;
+        }
+        496i32 | 497i32 => {
+            return 188i32;
+        }
+        494i32 | 495i32 => {
+            return 189i32;
+        }
+        462i32 => {
+            return 190i32;
+        }
+        461i32 => {
+            return 191i32;
+        }
+        468i32 => {
+            return 192i32;
+        }
+        477i32 | 478i32 | 479i32 => {
+            return 193i32;
+        }
+        469i32 => {
+            return 195i32;
+        }
+        460i32 => {
+            return 196i32;
+        }
+        466i32 => {
+            return 197i32;
+        }
+        467i32 => {
+            return 198i32;
+        }
+        463i32 => {
+            return 199i32;
+        }
+        480i32 => {
+            return 201i32;
+        }
+        481i32 => {
+            return 202i32;
+        }
+        483i32 => {
+            return 203i32;
+        }
+        482i32 => {
+            return 204i32;
+        }
+        489i32 => {
+            return 205i32;
+        }
+        490i32 => {
+            return 206i32;
+        }
+        513i32 | 514i32 | 515i32 => {
+            return 207i32;
+        }
+        510i32 | 511i32 | 512i32 => {
+            return 208i32;
+        }
+        509i32 | 581i32 => {
+            return 209i32;
+        }
+        508i32 | 580i32 => {
+            return 210i32;
+        }
+        524i32 | 525i32 | 526i32 | 527i32 => {
+            return 211i32;
+        }
+        528i32 | 529i32 => {
+            return 212i32;
+        }
+        533i32 => {
+            return 213i32;
+        }
+        532i32 => {
+            return 214i32;
+        }
+        530i32 | 531i32 => {
+            return 215i32;
+        }
+        411i32 => {
+            return 216i32;
+        }
+        402i32 | 403i32 | 404i32 => {
+            return 217i32;
+        }
+        407i32 | 408i32 => {
+            return 218i32;
+        }
+        409i32 | 410i32 => {
+            return 219i32;
+        }
+        406i32 => {
+            return 220i32;
+        }
+        405i32 => {
+            return 221i32;
+        }
+        418i32 => {
+            return 222i32;
+        }
+        417i32 => {
+            return 223i32;
+        }
+        412i32 | 413i32 | 414i32 => {
+            return 224i32;
+        }
+        416i32 | 518i32 => {
+            return 225i32;
+        }
+        415i32 | 516i32 => {
+            return 226i32;
+        }
+        419i32 => {
+            return 227i32;
+        }
+        424i32 => {
+            return 228i32;
+        }
+        421i32 => {
+            return 229i32;
+        }
+        420i32 => {
+            return 230i32;
+        }
+        423i32 => {
+            return 231i32;
+        }
+        428i32 => {
+            return 232i32;
+        }
+        426i32 => {
+            return 233i32;
+        }
+        427i32 => {
+            return 234i32;
+        }
+        429i32 => {
+            return 235i32;
+        }
+        425i32 => {
+            return 236i32;
+        }
+        216i32 => {
+            return 237i32;
+        }
+        214i32 => {
+            return 238i32;
+        }
+        213i32 => {
+            return 239i32;
+        }
+        215i32 => {
+            return 240i32;
+        }
+        520i32 => {
+            return 241i32;
+        }
+        156i32 => {
+            return 242i32;
+        }
+        64i32 => {
+            return 243i32;
+        }
+        103i32 => {
+            return 244i32;
+        }
+        79i32 => {
+            return 245i32;
+        }
+        80i32 => {
+            return 246i32;
+        }
+        31i32 | 294i32 | 295i32 | 296i32 => {
+            return 247i32;
+        }
+        154i32 => {
+            return 248i32;
+        }
+        537i32 => {
+            return 249i32;
+        }
+        220i32 => {
+            return 250i32;
+        }
+        541i32 => {
+            return 251i32;
+        }
+        542i32 => {
+            return 252i32;
+        }
+        543i32 => {
+            return 253i32;
+        }
+        544i32 => {
+            return 254i32;
+        }
+        545i32 => {
+            return 255i32;
+        }
+        546i32 => {
+            return 256i32;
+        }
+        555i32 | 556i32 | 557i32 => {
+            return 257i32;
+        }
+        552i32 | 553i32 | 554i32 => {
+            return 258i32;
+        }
+        566i32 | 567i32 => {
+            return 259i32;
+        }
+        570i32 | 571i32 => {
+            return 260i32;
+        }
+        574i32 | 575i32 => {
+            return 261i32;
+        }
+        572i32 | 573i32 => {
+            return 262i32;
+        }
+        568i32 | 569i32 => {
+            return 263i32;
+        }
+        558i32 | 559i32 | 560i32 => {
+            return 264i32;
+        }
+        561i32 | 562i32 | 563i32 => {
+            return 265i32;
+        }
+        578i32 => {
+            return 266i32;
+        }
+        536i32 => {
+            return 267i32;
+        }
+        586i32 => {
+            return 268i32;
+        }
+        587i32 => {
+            return 269i32;
+        }
+        619i32 => {
+            return 270i32;
+        }
+        621i32 | 622i32 | 623i32 => {
+            return 271i32;
+        }
+        620i32 => {
+            return 272i32;
+        }
+        618i32 => {
+            return 273i32;
+        }
+        628i32 => {
+            return 274i32;
+        }
+        624i32 => {
+            return 275i32;
+        }
+        631i32 => {
+            return 276i32;
+        }
+        630i32 => {
+            return 277i32;
+        }
+        635i32 => {
+            return 278i32;
+        }
+        634i32 => {
+            return 279i32;
+        }
+        582i32 => {
+            return 280i32;
+        }
+        464i32 => {
+            return 281i32;
+        }
+        465i32 => {
+            return 282i32;
+        }
+        470i32 => {
+            return 283i32;
+        }
+        473i32 => {
+            return 284i32;
+        }
+        474i32 => {
+            return 285i32;
+        }
+        475i32 => {
+            return 286i32;
+        }
+        176i32 => {
+            return 287i32;
+        }
+        133i32 => {
+            return 288i32;
+        }
+        676i32 => {
+            return 289i32;
+        }
+        692i32 => {
+            return 290i32;
+        }
+        693i32 => {
+            return 291i32;
+        }
+        694i32 => {
+            return 292i32;
+        }
+        _ => {
+            return 0i32;
+        }
+    }
+}

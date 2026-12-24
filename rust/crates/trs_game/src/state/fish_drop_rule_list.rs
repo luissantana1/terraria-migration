@@ -11,3 +11,18 @@ impl trs_worldgen::check::Fields for Object {
         f("_rules", &self.rules);
     }
 }
+
+/// `GameContent.FishDropRules.FishDropRuleList.Add` (FishDropRuleList.cs:48).
+#[inline]
+pub fn add<'a>(g: &'a Gen, this: &Ref<fish_drop_rule_list::Object>, mut rule: Ref<fish_drop_rule::Object>) {
+    fish_drop_rule_list::validate(g, this, rule.clone());
+    this.rules.get().add(rule.clone());
+}
+
+/// `GameContent.FishDropRules.FishDropRuleList.Validate` (FishDropRuleList.cs:54).
+#[inline]
+pub fn validate<'a>(g: &'a Gen, this: &Ref<fish_drop_rule_list::Object>, mut rule: Ref<fish_drop_rule::Object>) {
+    if (rule.chance_denominator.get() <= 0i32) {
+        throw("ArgumentOutOfRangeException");
+    }
+}

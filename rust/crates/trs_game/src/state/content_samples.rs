@@ -77,6 +77,22 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `ID.ContentSamples.CreateBestiarySortingIds` (ContentSamples.cs:1069).
+#[inline]
+pub fn create_bestiary_sorting_ids<'a>(g: &'a Gen, mut database: Ref<bestiary_database::Object>) {
+    let mut sorted_bestiary_entries_list: List<KeyValue<i32, Ref<npc::Object>>> =
+        content_samples_bestiary_helper::get_sorted_bestiary_entries_list(g, database.clone());
+    let mut num: i32 = 1i32;
+    {
+        let s1_ = sorted_bestiary_entries_list.clone();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<i32, Ref<npc::Object>> = s1_.get(i1_);
+            g.content_samples.npc_bestiary_sorting_id.get().set(item.key.clone(), num);
+            num += 1;
+        }
+    }
+}
+
 /// `ID.ContentSamples.CreateCreativeItemSortingIds` (ContentSamples.cs:1295).
 #[inline]
 pub fn create_creative_item_sorting_ids<'a>(g: &'a Gen) {
@@ -511,9 +527,11 @@ pub fn modify_npc_ids<'a>(g: &'a Gen) {
     npc_bestiary_credit_ids_by_npc_net_ids.set(314i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&305i32));
 }
 
-/// Not translated yet: `Terraria.ID.ContentSamples.RebuildBestiarySortingIDsByBestiaryDatabaseContents`.
-pub fn rebuild_bestiary_sorting_i_ds_by_bestiary_database_contents<'a>(g: &'a Gen, database: Ref<bestiary_database::Object>) {
-    cut("later: Terraria.ID.ContentSamples.RebuildBestiarySortingIDsByBestiaryDatabaseContents")
+/// `ID.ContentSamples.RebuildBestiarySortingIDsByBestiaryDatabaseContents` (ContentSamples.cs:937).
+#[inline]
+pub fn rebuild_bestiary_sorting_i_ds_by_bestiary_database_contents<'a>(g: &'a Gen, mut database: Ref<bestiary_database::Object>) {
+    g.content_samples.npc_bestiary_sorting_id.get().clear();
+    content_samples::create_bestiary_sorting_ids(g, database.clone());
 }
 
 /// `ID.ContentSamples.RebuildItemCreativeSortingIDsAfterRecipesAreSetUp` (ContentSamples.cs:943).

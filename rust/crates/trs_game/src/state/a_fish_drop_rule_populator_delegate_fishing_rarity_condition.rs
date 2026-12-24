@@ -7,6 +7,7 @@ pub fn init<'a>(
     this: &Ref<fish_rarity_condition::Object>,
     mut inner_condition: Fun<dyn for<'x> Fn(&'x Gen, Ref<fishing_context::Object>) -> bool>,
 ) {
+    this.a_fish_drop_rule_populator_delegate_fishing_rarity_condition_condition.set(inner_condition.clone());
 }
 
 /// `GameContent.FishDropRules.AFishDropRulePopulator+DelegateFishingRarityCondition..ctor` (AFishDropRulePopulator.cs:30).
