@@ -40,7 +40,7 @@ Rust (3,000-5,000 lines). Vanilla's network code is not ported at all.
 |---|---|---:|---:|---|---|
 | **15b-0** | **The state and the empty host.** Who owns what: players, NPCs, projectiles, items, chests, signs, tile entities, world values, sets, the sync event list. **DONE 2026-12-24, status below.** New crate for it; decide the one tile store and the one copy of frames, collision and liquid; the state writer in the C# host and the compare tool; list of the calls with the owner of each answer | | 2,000-3,000 | 1.5-2 h | alone |
 | **15b-1** | **The translator for gameplay,** proven on wiring and logic sensors: classes with Rust records behind them, `Main.*` values, events, sync entries. **DONE 2026-12-24, status below** | 3,500 | 1,000-1,500 | 1.5-2.5 h | alone |
-| **15b-2** | **Data tables:** NPC defaults and scaling, tile and NPC sets, `TileObjectData`, mounts, minecart, bestiary, banners, drop database, dyes, achievements, shop preferences, `ContentSamples` | 27,000 | 500-1,000 | 1.5-2.5 h | A |
+| **15b-2** | **Data tables:** NPC defaults and scaling, tile and NPC sets, `TileObjectData`, mounts, minecart, bestiary, banners, drop database, dyes, achievements, shop preferences, `ContentSamples`. **Split into 15b-2a to 2e, see "15b-2 split"** | about 74,000 (27,000 planned) | 500-1,000 | 2.3-3.8 h | A |
 | **15b-3** | **Files:** world load and save, character load and save, favourites, settings and server config. Creating a character writes its file (gap since 10a) | 5,500 | 500-800 | 1-1.5 h | A |
 | **15b-4** | **The living world:** grass, trees, herbs, corruption, hard mode, falling blocks, pots, orbs, tile item drops, tile framing in play, weather growth. Reuses `trs_worldgen` | 18,000 (+24,800 there) | 500-1,000 | 1.5-2.5 h | A |
 | **15b-5** | **Players and items, the rest:** spawn, sitting, sleeping, smart cursor, quick stack, crafting leftovers, world items, mounts, portals | 16,000 | 500-1,000 | 1.5-2.5 h | B |
@@ -58,6 +58,48 @@ Waves A and B with three agents each: **about 13-22 h**. (First estimate given t
 ```
 15b-0 -> 15b-1 -> A: 15b-2 | 15b-3 | 15b-4 -> B: 15b-5 | 15b-6 | 15b-7 -> 15b-8 | 15b-9 -> 15b-10 -> 15b-11 -> 15b-12
 ```
+
+## 15b-2 split (planned 2026-12-24 after a probe with the translator)
+
+**What it is:** a Rust host has to start with the tables vanilla fills in `Main.Initialize` (`Initialize_AlmostEverything`, Main.cs:6683) and in its static fields. Today the Rust state only gets them from a file the C# host writes.
+
+**Way:** translate vanilla's own start-up code, not a stored copy of the finished tables: code can be compared with vanilla, and mods can add rows to it later.
+**Check for all sub-steps:** the C# host writes its state right after `Initialize`; `Game::start()` must build the same one. The number of fields still different is the meter. `ContentSamples` holds one of every item, NPC and projectile, so all their defaults are
+compared by themselves.
+
+**Probe** (each group given to today's translator, output thrown away):
+
+| Group | C# lines | Stops today |
+|---|---:|---|
+| NPC defaults and scaling | 10,000 | 0 |
+| Projectile defaults | 10,000 | 0 |
+| Tile, wall and frame tables in `Main` | 3,800 | 0 |
+| Fishing rules | 500 | 0 |
+| `TileObjectData` | 5,300 | 102 in 1,088 methods; few are its own: placement delegates, `Array` conversions. It pulls in the placement hooks (chests, tile entities), which 15b-4 needs anyway |
+| Mounts, minecart, wings | 8,500 | 44: textures (sizes only) and delegates |
+| Recipes and groups | 16,800 | 14: item names, one generic helper |
+| `ContentSamples`, research counts | 1,400 | 12: sorting by name, a text file read with `Regex` |
+| Drop rules | 4,500 | 555, one cause: rules and conditions behind interfaces |
+| Bestiary | 5,100 | 853, one cause: entries behind interfaces |
+| Happiness, dyes, achievements | 2,000 | 25, the same cause |
+| Start values of static fields: about 3,000 held, 526 of them sets made by `SetFactory` | about 6,000 | not probed: the translator reads them from a state file today and has no code for them |
+
+About 74,000 lines instead of the 27,000 estimated: recipes, item and projectile tables were not counted before. More lines do not mean more work here; the work is in the last four rows and `TileObjectData`.
+
+| Step | What | Time | Needs |
+|---|---|---|---|
+| **15b-2a** | **Start values and the check.** The start state from the C# host, `Game::start()`, start values of all static fields in C#'s order (a class starts when first used), `SetFactory` and all `Sets`, the empty entities | 40-60 min | - |
+| **15b-2b** | **Tiles, NPCs, projectiles.** The four groups without stops, `TileObjectData` with its delegates (the style hook of `given.rs` goes away) | 25-45 min | 2a |
+| **15b-2c** | **Items and what players use.** `ContentSamples`, recipes, research counts, mounts, minecart, wings, dyes, armour sets, item animations | 25-40 min | 2a |
+| **15b-2d** | **Tables behind interfaces.** Interfaces in the translator (as the class families of step 15), then happiness, fishing, achievements, drop rules, bestiary | 35-60 min | 2a |
+| **15b-2e** | **Close.** Every field of the start state equal or on a list with its reason and step; one copy of each table; docs | 15-20 min | 2b-2d |
+
+Total 2.3-3.8 h (planned: 1.5-2.5 h). Basis: 15b-1 took about 55 minutes by the commit times, planned were 1.5-2.5 h. Stop and report after each.
+
+- **Not side by side:** 2a, 2b, 2c and 2d all change the translator, and it has one owner at a time. Agents would not save time here. 15b-3 (files) can run beside them if it leaves the translator alone.
+- **One copy:** items, recipes, drops, projectile defaults and minecarts already exist as native tables in `terraria_rs`. 2b to 2d compare both; which one stays is decided per table in 2e. Until then the native modules keep theirs.
+- **Outside:** names and texts (15b-7), sounds and textures (client), Journey powers (15b-7), shop contents (they depend on the running world; the native shop table stays).
+- **Largest risk:** 2a, the order in which C# starts its classes. If the start state is not equal within about 1.5 hours of work, stop and ask; the way out is a stored start state for the fields that remain, as `base.bin` does for world generation.
 
 ## Parallel work
 
