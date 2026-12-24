@@ -22,6 +22,28 @@ pub struct PassList {
 }
 
 impl PassList {
+    /// `WorldGen.AddPasses` and `DisablePassesForSpecialSeeds`: vanilla's passes for a started world (the seeds are known after `Reset`).
+    pub fn vanilla(g: &Gen) -> PassList {
+        let (sky, dual) = (g.world_gen.skyblock_world_gen.get(), g.world_gen_secret_seed.dual_dungeons.get().enabled.get());
+        let rows = include_str!("../data/passes.txt").lines().skip(1).map(|l| l.split_once('\t').unwrap());
+        let there = |name: &str| match name {
+            "Skyblock" => sky,
+            "Jungle" => !sky,
+            "Dual Dungeons Dither Snake" => dual && !sky,
+            _ => true,
+        };
+        // A dungeon of all biomes takes the place of these.
+        const NOT_DUAL: [&str; 12] = [
+            "Generate Ice Biome", "Jungle", "Full Desert", "Corruption", "Shimmer", "Jungle Temple", "Hives", "Jungle Chests", "Jungle Chests Placement", "Temple", "Larva", "Lihzahrd Altars",
+        ];
+        let pass = |(weight, name): (&str, &str)| Pass {
+            name: name.into(),
+            weight: weight.parse().unwrap(),
+            enabled: !dual || !NOT_DUAL.contains(&name),
+            run: crate::generated::passes::native(name).unwrap_or_else(|| panic!("no pass {name}")),
+        };
+        PassList { passes: rows.filter(|r| there(r.1)).map(pass).collect() }
+    }
     pub fn find(&self, name: &str) -> Option<usize> {
         self.passes.iter().position(|p| p.name == name)
     }

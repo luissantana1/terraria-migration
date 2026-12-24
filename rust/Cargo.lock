@@ -518,6 +518,7 @@ dependencies = [
  "trs_saveguard",
  "trs_ui",
  "trs_world",
+ "trs_worldgen",
 ]
 
 [[package]]
@@ -599,6 +600,7 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "terraria_rs",
+ "trs_world",
 ]
 
 [[package]]

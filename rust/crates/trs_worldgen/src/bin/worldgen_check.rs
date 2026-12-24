@@ -14,7 +14,9 @@ use trs_worldgen::rt::Ref;
 use trs_worldgen::dump::{Object, State, Value};
 use trs_worldgen::generated::{passes, statics::{Gen, FACTS}};
 use trs_worldgen::probe;
-use trs_worldgen::run::{message, run_pass, Pass};
+use trs_worldgen::create;
+use trs_worldgen::run::{message, run_pass, Pass, PassList, PassResult};
+use trs_worldgen::wld::{self, Header};
 use trs_worldgen::start::{self, Choices};
 
 fn main() {
@@ -26,12 +28,13 @@ fn main() {
 fn check() -> i32 {
     let mut args = std::env::args().skip(1);
     let (mut dir, mut only, mut changes, mut spoil) = (None, HashSet::new(), false, String::new());
-    let mut ends = false;
+    let (mut ends, mut with_a_mod) = (false, false);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--pass" => drop(only.insert(args.next().expect("--pass NAME"))),
             "--changes" => changes = true,
             "--ends" => ends = true,
+            "--with-a-mod" => with_a_mod = true,
             "--write-base" => {
                 let from = args.next().expect("--write-base CLEARED.BIN OUT");
                 let data = start::write_base(&State::from_bytes(&std::fs::read(&from).unwrap()));
@@ -73,7 +76,7 @@ fn check() -> i32 {
         }
     }
     if ends {
-        return bad as i32 | check_ends(dir, &mut s, chain.map(|c| c.0), &list, &manifest, seed);
+        return bad as i32 | check_ends(dir, &mut s, chain.map(|c| c.0), &list, &manifest, seed, with_a_mod);
     }
     for (i, (enabled, weight, name)) in list.iter().enumerate() {
         if !enabled {
@@ -184,16 +187,40 @@ fn check() -> i32 {
 }
 
 /// A world of which only the start and the end are written (WORLDGEN_ENDS=1): all passes in a row. Vanilla's random fingerprints name the first pass that goes another way.
-fn check_ends(dir: &Path, s: &mut State, g: Option<Gen>, list: &[(bool, f64, String)], manifest: &[Vec<String>], seed: i32) -> i32 {
+fn check_ends(dir: &Path, s: &mut State, g: Option<Gen>, list: &[(bool, f64, String)], manifest: &[Vec<String>], seed: i32, with_a_mod: bool) -> i32 {
     let Some(g) = g else { return 1 };
     let vanilla_errors = std::fs::read_to_string(dir.join("exceptions.txt")).unwrap_or_default();
     let (mut bad, mut first, mut passed, mut ms) = (0, true, 0, 0.0);
-    for (i, (_, weight, name)) in list.iter().enumerate().filter(|p| p.1.0) {
-        let Some(run) = passes::native(name) else {
-            println!("DIFFERENT {name}: not native");
-            return 1;
-        };
-        let r = run_pass(&g, &Pass { name: name.clone(), weight: *weight, enabled: true, run }, seed);
+    let mut skip = 0;
+    // The game's own list of passes.
+    let mine = PassList::vanilla(&g);
+    if !mine.passes.iter().map(|p| (p.enabled, p.weight, &p.name)).eq(list.iter().map(|p| (p.0, p.1, &p.2))) {
+        println!("DIFFERENT the list of passes");
+        return 1;
+    }
+    if with_a_mod {
+        // A pass of a mod in the middle that draws random numbers and builds nothing: every pass has a stream of its own, so vanilla's world stays the same.
+        let mut l = mine.clone();
+        assert!(l.insert_after("Dirt Layer Caves", Pass { name: "A mod's pass".into(), weight: 5.0, enabled: true, run: |g| drop((0..99).map(|_| g.rand.next()).max()) }));
+        let i = l.find("A mod's pass").unwrap();
+        l.passes[..i].iter().for_each(|p| drop(run_pass(&g, p, seed)));
+        let r = run_pass(&g, &l.passes[i], seed);
+        println!("same      a mod's pass ran, {:?}", r.error);
+        skip = i;
+    }
+    let mut results = Vec::new();
+    for (i, pass) in mine.passes.iter().enumerate() {
+        let name = &pass.name;
+        if i < skip {
+            let r = manifest[i][2].clone();
+            results.push(PassResult { name: name.clone(), rand_next: u32::from_str_radix(&r, 16).ok().map(|r| r as i32), millis: 0.0, error: None, not_ported: None });
+            continue;
+        }
+        let r = run_pass(&g, pass, seed);
+        results.push(r.clone());
+        if !pass.enabled {
+            continue;
+        }
         passed += 1;
         ms += r.millis;
         let threw = vanilla_errors.lines().any(|l| l.split('\t').next() == Some(name));
@@ -210,9 +237,60 @@ fn check_ends(dir: &Path, s: &mut State, g: Option<Gen>, list: &[(bool, f64, Str
     }
     s.advance().expect("the finished world");
     bad += check_chain(dir, s, &g, &format!("the finished world: the native start and all {passed} passes ({ms:.0} ms)"), true).1;
+    let d = check_file(dir, &g, create::manifest(&results, s.hash()));
+    println!("{} the world file", if d.is_empty() { "same     " } else { "DIFFERENT" });
+    d.iter().for_each(|d| println!("    {d}"));
+    bad += !d.is_empty() as usize;
     let (mine, vanilla) = (format!("{:08X}", s.hash()), &manifest.last().unwrap()[1]);
     println!("{}", if bad == 0 && &mine == vanilla { "all same".into() } else { format!("{bad} different, hash {mine}, vanilla {vanilla}") });
     (bad > 0 || &mine != vanilla) as i32
+}
+
+/// The world file, byte for byte. The name, the seed's text, the times and the number of the file are taken from vanilla's; passes take another time.
+fn check_file(dir: &Path, g: &Gen, manifest: String) -> Vec<String> {
+    let Ok(v) = std::fs::read(dir.join("world.wld")) else { return vec!["no world.wld: tools/worldgen-seeds.sh --make makes it".into()] };
+    let int = |at: usize| i32::from_le_bytes(v[at..at + 4].try_into().unwrap()) as usize;
+    let long = |at: usize| i64::from_le_bytes(v[at..at + 8].try_into().unwrap());
+    let ends: Vec<usize> = (0..11).map(|i| int(26 + 4 * i)).collect();
+    let mut at = ends[0];
+    // The two texts are short: one byte of length.
+    let mut text = || {
+        let s = String::from_utf8(v[at + 1..at + 1 + v[at] as usize].to_vec()).unwrap();
+        at += 1 + s.len();
+        s
+    };
+    let (name, seed_text) = (text(), text());
+    let json = ends[0] + v[ends[0]..ends[1]].windows(2).position(|w| w == b"{\"").unwrap();
+    let theirs = String::from_utf8(v[json..ends[1]].to_vec()).unwrap();
+    let times = at + 8 + 16 + 4 + 16 + 8 + 4 + 9;
+    let words: std::collections::HashMap<String, String> = ["people.txt", "texts.txt"].iter().flat_map(|f| {
+        let t = std::fs::read_to_string(dir.join(f)).unwrap();
+        t.lines().filter(|l| !l.starts_with("names")).flat_map(|l| {
+            let l: Vec<&str> = l.split('\t').collect();
+            if l[0] == "person" {
+                let mut names = l[7].split('|');
+                let name = names.next().unwrap();
+                return names.map(|n| (n.to_string(), name.to_string())).collect();
+            }
+            vec![(l[0].to_string(), l[1].replace("\\n", "\n"))]
+        }).collect::<Vec<_>>()
+    }).collect();
+    let header = Header { name, seed_text, id: v[at + 8..at + 24].try_into().unwrap(), created: long(times), saved: long(times + 8), manifest: theirs.clone() };
+    let n = wld::write(g, &header, &|s| words.get(s).cloned().unwrap_or_else(|| format!("no words for {s}")));
+    let mut d = Vec::new();
+    // Without the time each pass took.
+    let timeless = |s: &str| s.split("\"DurationMs\":").map(|p| p.trim_start_matches(|c: char| c.is_ascii_digit()).to_string()).collect::<Vec<_>>();
+    if let Some((a, b)) = timeless(&manifest).iter().zip(&timeless(&theirs)).find(|(a, b)| a != b) {
+        d.push(format!("manifest: native {a}, vanilla {b}"));
+    }
+    if n != v {
+        // The table of places at the start only follows from the rest.
+        let i = n.iter().zip(&v).enumerate().position(|(i, (a, b))| a != b && !(26..70).contains(&i)).unwrap_or(n.len().min(v.len()));
+        let part = ends.iter().take_while(|&&e| e <= i).count();
+        let show = |b: &[u8]| b[i.saturating_sub(4).min(b.len())..(i + 12).min(b.len())].iter().map(|b| format!("{b:02x}")).collect::<String>();
+        d.push(format!("{} bytes, vanilla {}; first difference at {i}, section {part} (from {}): native {}, vanilla {}", n.len(), v.len(), ends[part.max(1) - 1], show(&n), show(&v)));
+    }
+    d
 }
 
 /// The world that came from the native start alone against vanilla's state at this point; the numbers of equal and different answers.

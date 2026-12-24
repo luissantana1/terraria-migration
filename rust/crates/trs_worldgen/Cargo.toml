@@ -11,3 +11,6 @@ publish.workspace = true
 terraria_rs = { path = "../terraria_rs" }
 # data/base.bin is deflated.
 flate2 = "1.1.10"
+
+[dev-dependencies]
+trs_world = { path = "../trs_world" }

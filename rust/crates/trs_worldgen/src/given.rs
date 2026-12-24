@@ -44,6 +44,11 @@ pub fn name_count(category: &str) -> i32 {
     line.unwrap_or_else(|| panic!("no names {category}")).parse().unwrap()
 }
 
+/// Whether names or texts are drawn from this category.
+pub fn is_category(category: &str) -> bool {
+    include_str!("generated/names.txt").lines().any(|l| l.split('\t').next() == Some(category))
+}
+
 /// `Language.RandomFromCategory(category, genRand).Value`: the text's category and number, like the names of people. The words depend on the language.
 pub fn random_text(g: &Gen, category: &str) -> Str {
     Str::new(&format!("{category}:{}", g.rand.next_i32(name_count(category))))
@@ -154,7 +159,7 @@ pub fn replace_people(g: &Gen, kind: i32, who: impl Fn(i32) -> bool) {
 }
 
 /// The small animals of `kill_tile_drop_bait` and the ghost: no townsfolk.
-fn is_critter(kind: i32) -> bool {
+pub fn is_critter(kind: i32) -> bool {
     matches!(kind, 316 | 357 | 377 | 446 | 448 | 485..=487 | 653 | 654)
 }
 

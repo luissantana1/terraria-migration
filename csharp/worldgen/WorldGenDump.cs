@@ -98,6 +98,10 @@ namespace Terraria.PortDiag
 				var lm = Terraria.Localization.LanguageManager.Instance;
 				var cats = (Dictionary<string, List<string>>)typeof(Terraria.Localization.LanguageManager).GetField("_categoryGroupedKeys", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(lm);
 				File.WriteAllLines(Path.Combine(Dir, "texts.txt"), cats["Epitaph"].Select((k, i) => "Epitaph:" + i + "\t" + lm.GetTextValue("Epitaph." + k).Replace("\r", "").Replace("\n", "\\n")).ToArray());
+				// world.wld: the world file vanilla writes for this world (`SaveNewWorld`), for the check of the native writer.
+				Terraria.IO.WorldFile.SetTempToOngoing();
+				typeof(Terraria.IO.WorldFile).GetMethod("ResetTempsToDayTime", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+				using (var w = new BinaryWriter(File.Create(Path.Combine(Dir, "world.wld")))) Terraria.IO.WorldFile.SaveWorld_Version2(w);
 				code = 0;
 			}
 			catch (Exception e) { Console.Error.WriteLine("WORLDGEN DUMP FAILED: " + e); }

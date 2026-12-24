@@ -64,4 +64,6 @@ ERRORS=$(grep -cE ': error ' "$REPORTS/rebuild-server.log" || true)
 WARNINGS=$(grep -cE ': warning ' "$REPORTS/rebuild-server.log" || true)
 echo "csc exit=$STATUS errors=$ERRORS warnings=$WARNINGS"
 echo "log: $REPORTS/rebuild-server.log"
+# Plan 74, 15-9: the native world generator runs beside the game (csharp/common/PortDiag/WorldGenBridge.cs); without it the managed one is used.
+G="$MIG_ROOT/rust/target/release/trs_worldgen"; [ ! -x "$G" ] || cp "$G" "$MIG_ROOT/runtime/"
 exit $STATUS

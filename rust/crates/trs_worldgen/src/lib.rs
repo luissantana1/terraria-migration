@@ -2,6 +2,7 @@
 //! `generated`; the rest of the crate is what they stand on and the check against vanilla's own state after every pass.
 
 pub mod check;
+pub mod create;
 pub mod dump;
 pub mod generated;
 pub mod given;
@@ -13,3 +14,4 @@ pub mod run;
 pub mod start;
 pub mod tile;
 pub mod vals;
+pub mod wld;

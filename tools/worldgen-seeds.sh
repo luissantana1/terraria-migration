@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Plan 74, 15-8: whole worlds of the special and secret seeds, native against vanilla. Only the start and the finished world are kept of each
+# Plan 74, 15-8: whole worlds of the special and secret seeds, native against vanilla. Since 15-9 the world file too, byte for byte. Only the start and the finished world are kept of each
 # ($WORLDGEN_DIR, default ~/.cache/trs-worldgen-seeds); vanilla's random fingerprint after each pass names the first pass that goes another way.
 #   tools/worldgen-seeds.sh [--make] [NAME]...    exit 0: everything same. --make makes the worlds that are missing (three at a time, about 1 minute each).
 # To look into one: tools/worldgen-dump.sh with the same settings writes every state, and worldgen_check compares pass by pass.
@@ -39,7 +39,7 @@ MAKE=; [ "${1:-}" != --make ] || { MAKE=1; shift; }
 if [ $# -gt 0 ]; then W=(); for l in "${LIST[@]}"; do for a in "$@"; do [ "${l%% *}" != "$a" ] || W+=("$l"); done; done; LIST=("${W[@]}"); fi
 if [ -n "$MAKE" ]; then
   printf '%s\n' "${LIST[@]}" | xargs -P 3 -d '\n' -I{} bash -c '
-    read -r n z s special secret mode <<<"$1"; [ -s "$WORLDGEN_DIR/$n/people.txt" ] && exit 0
+    read -r n z s special secret mode <<<"$1"; [ -s "$WORLDGEN_DIR/$n/people.txt" ] && [ -s "$WORLDGEN_DIR/$n/world.wld" ] && exit 0
     [ "$special" = - ] || export WORLDGEN_SPECIAL="$special"; [ "$secret" = - ] || export WORLDGEN_SECRET="$secret"
     [ "$mode" = 0 ] || export WORLDGEN_MODE="$mode"
     WORLDGEN_ENDS=1 WORLDGEN_NUMBER="$s" "$2/tools/worldgen-dump.sh" "$n" "$s" "$z" || true' _ {} "$M"
