@@ -55,3 +55,13 @@ pub fn try_get_camera_tracking_position<'a>(g: &'a Gen, this: &Ref<golf_state::O
     (*camera_position) = Default::default();
     return false;
 }
+
+/// `GameContent.Golf.GolfState.WorldClear` (GolfState.cs:69).
+#[inline]
+pub fn world_clear<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) {
+    this.last_hit_golf_ball.set(Default::default());
+    this.last_recorded_ball_location.set(Default::default());
+    this.last_recorded_ball_time.set(0.0f64);
+    this.last_recorded_swing_count.set(0i32);
+    this.waiting_for_ball_to_settle.set(false);
+}

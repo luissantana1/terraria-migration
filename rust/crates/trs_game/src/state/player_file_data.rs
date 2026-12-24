@@ -18,3 +18,9 @@ pub fn new<'a>(g: &'a Gen) -> Ref<file_data::Object> {
     init(g, &o_);
     o_
 }
+
+/// `IO.PlayerFileData.SetPlayTime` (PlayerFileData.cs:209).
+#[inline]
+pub fn set_play_time<'a>(g: &'a Gen, this: &Ref<file_data::Object>, mut time: TimeSpan) {
+    this.player_file_data_play_time.set(time);
+}

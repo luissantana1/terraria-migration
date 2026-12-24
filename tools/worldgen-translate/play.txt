@@ -47,3 +47,44 @@ later Terraria.Mount.Meowcart*
 # 15b-7: what the shops hold depends on the running world.
 later Terraria.Chest.SetupTravelShop
 later Terraria.Chest.SetupShop
+
+# 15b-3: the world's file, section by section. Files, backups and errors: trs_game's files.rs.
+root Terraria.IO.WorldFile.LoadWorld_Version2
+root Terraria.IO.WorldFile.LoadWorld_Version1_Old_BeforeRelease88
+root Terraria.IO.WorldFile.SaveWorld_Version2
+root Terraria.IO.WorldFile.ValidateWorld
+root Terraria.IO.WorldFile.CheckSavedOreTiers
+root Terraria.IO.WorldFile.ConvertOldTileEntities
+root Terraria.IO.WorldFile.ClearTempTiles
+root Terraria.IO.WorldFile.SetTempToOngoing
+root Terraria.IO.WorldFile.ResetTempsToDayTime
+root Terraria.IO.WorldFile.SetOngoingToTemps
+root Terraria.IO.WorldFile.ResetTemps
+# The client's map and tile drawing.
+skip Terraria.Main.ClearCachedTileDraws
+skip Terraria.Map.WorldMap.Clear
+skip Terraria.Map.PingMapLayer.Clear
+root Terraria.IO.WorldFile.GetAllMetadata
+root Terraria.IO.WorldFile.CreateMetadata
+
+# 15b-3: a character's file.
+root Terraria.Player.Serialize
+root Terraria.Player.Deserialize
+root Terraria.Player.LoadPlayer_LastMinuteFixes
+root Terraria.Player.SetPlayerDataToOutOfClassFields
+# What files.rs calls around the two.
+root Terraria.Main.checkXMas
+root Terraria.Main.checkHalloween
+root Terraria.Liquid.QuickWater
+root Terraria.Liquid.UpdateLiquid
+root Terraria.WorldGen.WaterCheck
+root Terraria.Cloud.resetClouds
+root Terraria.NPC.setFireFlyChance
+root Terraria.NPC.SetWorldSpecificMonstersByWorldID
+root Terraria.WorldGen+Skyblock.ScanTiles
+root Terraria.Main.StartSlimeRain
+root Terraria.IO.WorldFile.ResetTempsToDayTime
+root Terraria.IO.FileMetadata.FromCurrentSettings
+root Terraria.IO.FileMetadata.Read
+root Terraria.IO.FileMetadata.Write
+root Terraria.GameContent.Creative.CreativePowerManager.ResetDataForNewPlayer

@@ -16,6 +16,20 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `IO.FavoritesFile.IsFavorite` (FavoritesFile.cs:48).
+#[inline]
+pub fn is_favorite<'a>(g: &'a Gen, this: &Ref<favorites_file::Object>, mut file_data: Ref<file_data::Object>) -> bool {
+    if !this.data.get().contains_key(&file_data.type_.get()) {
+        return false;
+    }
+    let mut file_name: Str = file_data::get_file_name(g, &file_data, true);
+    let mut value: bool = Default::default();
+    if this.data.get().get(&file_data.type_.get()).try_get_value(&file_name.clone(), &mut value) {
+        return value;
+    }
+    return false;
+}
+
 /// Not translated yet: `Terraria.IO.FavoritesFile.Load`.
 pub fn load<'a>(g: &'a Gen, this: &Ref<favorites_file::Object>) {
     cut("later: Terraria.IO.FavoritesFile.Load")
@@ -35,4 +49,18 @@ pub fn new<'a>(g: &'a Gen, mut path: Str, mut is_cloud: bool) -> Ref<favorites_f
     this.is_cloud_save.set(is_cloud);
 
     this_.clone()
+}
+
+/// `IO.FavoritesFile.SaveFavorite` (FavoritesFile.cs:27).
+#[inline]
+pub fn save_favorite<'a>(g: &'a Gen, this: &Ref<favorites_file::Object>, mut file_data: Ref<file_data::Object>) {
+    {
+        let n1_: bool = (file_data::get_is_cloud_save2(g, &file_data) == this.is_cloud_save.get());
+        crate::given::note(g, "Testing.Invariant.Assert", &[n1_ as u8 as f64]);
+    };
+    if !this.data.get().contains_key(&file_data.type_.get()) {
+        this.data.get().add(file_data.type_.get(), Map::<Str, bool>::new());
+    }
+    this.data.get().get(&file_data.type_.get()).set(file_data::get_file_name(g, &file_data, true), file_data::get_is_favorite2(g, &file_data));
+    crate::files::save_favorites(&this);
 }

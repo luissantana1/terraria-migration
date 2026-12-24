@@ -38,6 +38,12 @@ pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i
     return tile_entity::place(g, (x - 1i32), (y - 2i32), crate::given::entity_id::TE_TRAINING_DUMMY);
 }
 
+/// `GameContent.Tile_Entities.TETrainingDummy.IsTileValidForEntity` (TETrainingDummy.cs:31).
+#[inline]
+pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) -> bool {
+    return te_training_dummy::valid_tile(g, x, y);
+}
+
 /// `GameContent.Tile_Entities.TETrainingDummy..ctor` (TETrainingDummy.cs:102).
 pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     this.te_training_dummy_npc.set((-1i32));
@@ -56,8 +62,31 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     o_
 }
 
+/// `GameContent.Tile_Entities.TETrainingDummy.ReadExtraData` (TETrainingDummy.cs:124).
+#[inline]
+pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {
+    this.te_training_dummy_npc.set((reader.read_int16() as i32));
+}
+
 /// `GameContent.Tile_Entities.TETrainingDummy.RegisterTileEntityID` (TETrainingDummy.cs:20).
 #[inline]
 pub fn register_tile_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut assigned_id: i32) {
     ();
+}
+
+/// `GameContent.Tile_Entities.TETrainingDummy.ValidTile` (TETrainingDummy.cs:93).
+#[inline]
+pub fn valid_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (((!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 378i32)) || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32))
+        || (((g.grid.at(x, y).frame_x.get() as i32) % 36i32) != 0i32))
+    {
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.Tile_Entities.TETrainingDummy.WriteExtraData` (TETrainingDummy.cs:119).
+#[inline]
+pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut writer: Stream, mut network_send: bool) {
+    writer.write_i16((this.te_training_dummy_npc.get() as i16));
 }

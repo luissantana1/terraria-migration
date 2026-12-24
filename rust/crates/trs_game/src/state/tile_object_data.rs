@@ -285,6 +285,17 @@ pub fn calculate<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) {
     }
 }
 
+/// `ObjectData.TileObjectData.CalculatePlacementStyle` (TileObjectData.cs:1990).
+#[inline]
+pub fn calculate_placement_style<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut style: i32, mut alternate: i32, mut random: i32) -> i32 {
+    let mut num: i32 = (style * tile_object_data::get_style_multiplier(g, this));
+    num = (num + tile_object_data::get_style(g, this));
+    if (random >= 0i32) {
+        num = (num + random);
+    }
+    return num;
+}
+
 /// `ObjectData.TileObjectData.CheckLavaDeath` (TileObjectData.cs:5108).
 #[inline]
 pub fn check_lava_death_tile<'a>(g: &'a Gen, mut check_tile: TileRef<'a>) -> bool {
@@ -373,6 +384,57 @@ pub fn get_alternates2<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> 
     return this.alternates.get().data.get();
 }
 
+/// `ObjectData.TileObjectData.get_AlternatesCount` (TileObjectData.cs:1671).
+#[inline]
+pub fn get_alternates_count<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> i32 {
+    return tile_object_data::get_alternates2(g, this).count();
+}
+
+/// `ObjectData.TileObjectData.get_AnchorBottom` (TileObjectData.cs:226).
+#[inline]
+pub fn get_anchor_bottom<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> anchor_data::Struct {
+    if this.anchor.get().is_null() {
+        return tile_object_data::get_anchor_bottom(g, &g.tile_object_data.base_object.get());
+    }
+    return this.anchor.get().bottom.get();
+}
+
+/// `ObjectData.TileObjectData.get_AnchorLeft` (TileObjectData.cs:259).
+#[inline]
+pub fn get_anchor_left<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> anchor_data::Struct {
+    if this.anchor.get().is_null() {
+        return tile_object_data::get_anchor_left(g, &g.tile_object_data.base_object.get());
+    }
+    return this.anchor.get().left.get();
+}
+
+/// `ObjectData.TileObjectData.get_AnchorRight` (TileObjectData.cs:292).
+#[inline]
+pub fn get_anchor_right<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> anchor_data::Struct {
+    if this.anchor.get().is_null() {
+        return tile_object_data::get_anchor_right(g, &g.tile_object_data.base_object.get());
+    }
+    return this.anchor.get().right.get();
+}
+
+/// `ObjectData.TileObjectData.get_AnchorTop` (TileObjectData.cs:193).
+#[inline]
+pub fn get_anchor_top<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> anchor_data::Struct {
+    if this.anchor.get().is_null() {
+        return tile_object_data::get_anchor_top(g, &g.tile_object_data.base_object.get());
+    }
+    return this.anchor.get().top.get();
+}
+
+/// `ObjectData.TileObjectData.get_AnchorWall` (TileObjectData.cs:325).
+#[inline]
+pub fn get_anchor_wall<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> bool {
+    if this.anchor.get().is_null() {
+        return tile_object_data::get_anchor_wall(g, &g.tile_object_data.base_object.get());
+    }
+    return this.anchor.get().wall.get();
+}
+
 /// `ObjectData.TileObjectData.get_CoordinateFullHeight` (TileObjectData.cs:1623).
 #[inline]
 pub fn get_coordinate_full_height<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> i32 {
@@ -424,6 +486,15 @@ pub fn get_coordinate_width<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>
     return this.tile_object_coords.get().width.get();
 }
 
+/// `ObjectData.TileObjectData.get_Direction` (TileObjectData.cs:1287).
+#[inline]
+pub fn get_direction<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> i32 {
+    if this.tile_object_base.get().is_null() {
+        return tile_object_data::get_direction(g, &g.tile_object_data.base_object.get());
+    }
+    return this.tile_object_base.get().direction.get();
+}
+
 /// `ObjectData.TileObjectData.get_DrawFrameOffsets` (TileObjectData.cs:1462).
 #[inline]
 pub fn get_draw_frame_offsets<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> Arr2<Rectangle> {
@@ -431,6 +502,15 @@ pub fn get_draw_frame_offsets<'a>(g: &'a Gen, this: &Ref<tile_object_data::Objec
         return tile_object_data::get_draw_frame_offsets(g, &g.tile_object_data.base_object.get());
     }
     return this.tile_object_coords.get().draw_frame_offsets.get();
+}
+
+/// `ObjectData.TileObjectData.get_FlattenAnchors` (TileObjectData.cs:1386).
+#[inline]
+pub fn get_flatten_anchors<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> bool {
+    if this.tile_object_base.get().is_null() {
+        return tile_object_data::get_flatten_anchors(g, &g.tile_object_data.base_object.get());
+    }
+    return this.tile_object_base.get().flatten_anchors.get();
 }
 
 /// `ObjectData.TileObjectData.get_GetStyleOverride` (TileObjectData.cs:730).
@@ -454,6 +534,24 @@ pub fn get_height<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> i32 {
     return this.tile_object_base.get().height.get();
 }
 
+/// `ObjectData.TileObjectData.get_HookCheckIfCanPlace` (TileObjectData.cs:642).
+#[inline]
+pub fn get_hook_check_if_can_place<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> placement_hook::Struct {
+    if this.placement_hooks.get().is_null() {
+        return tile_object_data::get_hook_check_if_can_place(g, &g.tile_object_data.base_object.get());
+    }
+    return this.placement_hooks.get().check.get();
+}
+
+/// `ObjectData.TileObjectData.get_HookPlaceOverride` (TileObjectData.cs:708).
+#[inline]
+pub fn get_hook_place_override<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> placement_hook::Struct {
+    if this.placement_hooks.get().is_null() {
+        return tile_object_data::get_hook_place_override(g, &g.tile_object_data.base_object.get());
+    }
+    return this.placement_hooks.get().place_override.get();
+}
+
 /// `ObjectData.TileObjectData.get_LavaDeath` (TileObjectData.cs:543).
 #[inline]
 pub fn get_lava_death<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> bool {
@@ -461,6 +559,15 @@ pub fn get_lava_death<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> b
         return tile_object_data::get_lava_death(g, &g.tile_object_data.base_object.get());
     }
     return this.liquid_death.get().lava.get();
+}
+
+/// `ObjectData.TileObjectData.get_LavaPlacement` (TileObjectData.cs:609).
+#[inline]
+pub fn get_lava_placement<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> i32 {
+    if this.liquid_placement.get().is_null() {
+        return tile_object_data::get_lava_placement(g, &g.tile_object_data.base_object.get());
+    }
+    return this.liquid_placement.get().lava.get();
 }
 
 /// `ObjectData.TileObjectData.get_Origin` (TileObjectData.cs:1254).
@@ -479,6 +586,15 @@ pub fn get_random_style_range<'a>(g: &'a Gen, this: &Ref<tile_object_data::Objec
         return tile_object_data::get_random_style_range(g, &g.tile_object_data.base_object.get());
     }
     return this.tile_object_base.get().random_range.get();
+}
+
+/// `ObjectData.TileObjectData.get_SpecificRandomStyles` (TileObjectData.cs:1353).
+#[inline]
+pub fn get_specific_random_styles<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> Arr<i32> {
+    if this.tile_object_base.get().is_null() {
+        return tile_object_data::get_specific_random_styles(g, &g.tile_object_data.base_object.get());
+    }
+    return this.tile_object_base.get().specific_random_styles.get();
 }
 
 /// `ObjectData.TileObjectData.get_Style` (TileObjectData.cs:978).
@@ -673,6 +789,15 @@ pub fn get_water_death<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> 
         return tile_object_data::get_water_death(g, &g.tile_object_data.base_object.get());
     }
     return this.liquid_death.get().water.get();
+}
+
+/// `ObjectData.TileObjectData.get_WaterPlacement` (TileObjectData.cs:576).
+#[inline]
+pub fn get_water_placement<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> i32 {
+    if this.liquid_placement.get().is_null() {
+        return tile_object_data::get_water_placement(g, &g.tile_object_data.base_object.get());
+    }
+    return this.liquid_placement.get().water.get();
 }
 
 /// `ObjectData.TileObjectData.get_Width` (TileObjectData.cs:1176).
@@ -4544,6 +4669,130 @@ pub fn initialize<'a>(g: &'a Gen) {
         tile_object_data::add_tile(g, 165i32);
         g.tile_object_data.read_only_data.set(true);
     });
+}
+
+/// `ObjectData.TileObjectData.isValidAlternateAnchor` (TileObjectData.cs:1969).
+#[inline]
+pub fn is_valid_alternate_anchor<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut type_: i32) -> bool {
+    if this.anchor_tiles.get().is_null() {
+        return false;
+    }
+    let mut tile_alternates: Arr<i32> = this.anchor_tiles.get().tile_alternates.get();
+    if tile_alternates.is_null() {
+        return false;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < tile_alternates.len()) {
+            if (type_ == tile_alternates.at((i) as usize).get()) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `ObjectData.TileObjectData.isValidTileAnchor` (TileObjectData.cs:1910).
+pub fn is_valid_tile_anchor<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut type_: i32) -> bool {
+    let mut array: Arr<i32> = Default::default();
+    let mut array2: Arr<i32> = Default::default();
+    if this.anchor_tiles.get().is_null() {
+        array = Default::default();
+        array2 = Default::default();
+    } else {
+        array = this.anchor_tiles.get().tile_valid.get();
+        array2 = this.anchor_tiles.get().tile_invalid.get();
+    }
+    if !array2.is_null() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < array2.len()) {
+                if (type_ == array2.at((i) as usize).get()) {
+                    return false;
+                }
+                i += 1;
+            }
+        }
+    }
+    if array.is_null() {
+        return true;
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < array.len()) {
+            if (type_ == array.at((j) as usize).get()) {
+                return true;
+            }
+            j += 1;
+        }
+    }
+    return false;
+}
+
+/// `ObjectData.TileObjectData.isValidWallAnchor` (TileObjectData.cs:1948).
+#[inline]
+pub fn is_valid_wall_anchor<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut type_: i32) -> bool {
+    let mut array: Arr<i32> = (if !this.anchor_tiles.get().is_null() { this.anchor_tiles.get().wall_valid.get() } else { Default::default() });
+    if array.is_null() {
+        if (type_ == 0i32) {
+            return false;
+        }
+        return true;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            if (type_ == array.at((i) as usize).get()) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `ObjectData.TileObjectData.LiquidPlace` (TileObjectData.cs:1853).
+pub fn liquid_place_tile<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut check_tile: TileRef<'a>) -> bool {
+    if check_tile.is_null() {
+        return false;
+    }
+    if ((check_tile.liquid.get() as i32) > 0i32) {
+        match tile::liquid_type(g, check_tile) {
+            1u8 => {
+                if (tile_object_data::get_lava_placement(g, this) == 1i32) {
+                    return false;
+                }
+                if ((tile_object_data::get_lava_placement(g, this) == 3i32) && ((check_tile.liquid.get() as i32) != 255i32)) {
+                    return false;
+                }
+            }
+            0u8 | 2u8 | 3u8 => {
+                if (tile_object_data::get_water_placement(g, this) == 1i32) {
+                    return false;
+                }
+                if ((tile_object_data::get_water_placement(g, this) == 3i32) && ((check_tile.liquid.get() as i32) != 255i32)) {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    } else {
+        match tile::liquid_type(g, check_tile) {
+            1u8 => {
+                if ((tile_object_data::get_lava_placement(g, this) == 3i32) || (tile_object_data::get_lava_placement(g, this) == 2i32)) {
+                    return false;
+                }
+            }
+            0u8 | 2u8 | 3u8 => {
+                if ((tile_object_data::get_water_placement(g, this) == 3i32) || (tile_object_data::get_water_placement(g, this) == 2i32)) {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    return true;
 }
 
 /// `ObjectData.TileObjectData..ctor` (TileObjectData.cs:1673).

@@ -24,6 +24,12 @@ pub fn drop_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     this.te_weapons_rack_item.set(item::new(g));
 }
 
+/// `GameContent.Tile_Entities.TEWeaponsRack.FixLoadedData` (TEWeaponsRack.cs:235).
+#[inline]
+pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    item::fix_against_exploit(g, &this.te_weapons_rack_item.get());
+}
+
 /// `GameContent.Tile_Entities.TEWeaponsRack.Framing_CheckTile` (TEWeaponsRack.cs:74).
 pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     let mut num: i32 = 3i32;
@@ -106,6 +112,12 @@ pub fn is(o: &Ref<tile_entity::Object>) -> bool {
     !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_WEAPONS_RACK)
 }
 
+/// `GameContent.Tile_Entities.TEWeaponsRack.IsTileValidForEntity` (TEWeaponsRack.cs:29).
+#[inline]
+pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) -> bool {
+    return te_weapons_rack::valid_tile(g, x, y);
+}
+
 /// `GameContent.Tile_Entities.TEWeaponsRack..ctor` (TEWeaponsRack.cs:13).
 pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     this.te_weapons_rack_item.set(item::new(g));
@@ -121,4 +133,65 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     };
     init(g, &o_);
     o_
+}
+
+/// `GameContent.Tile_Entities.TEWeaponsRack.ReadExtraData` (TEWeaponsRack.cs:61).
+#[inline]
+pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {
+    this.te_weapons_rack_item.set(item::new(g));
+    item::net_defaults(g, &this.te_weapons_rack_item.get(), (reader.read_int16() as i32));
+    crate::given::item_prefix_i32(g, &this.te_weapons_rack_item.get(), (reader.read_byte() as i32));
+    this.te_weapons_rack_item.get().stack.set((reader.read_int16() as i32));
+}
+
+/// `GameContent.Tile_Entities.TEWeaponsRack.TryPlacing` (TEWeaponsRack.cs:136).
+#[inline]
+pub fn try_placing<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut prefix: i32, mut stack: i32) {
+    world_gen::range_frame(g, x, y, (x + 3i32), (y + 3i32));
+    let mut result: Ref<tile_entity::Object> = Default::default();
+    if !crate::given::tile_entity_at(g, x, y, &mut result, te_weapons_rack::is) {
+        item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+            g,
+            Source("EntitySource_TileBreak"),
+            (x * 16i32),
+            (y * 16i32),
+            16i32,
+            16i32,
+            type_,
+            stack,
+            false,
+            prefix,
+            0i32,
+            Default::default(),
+            Default::default(),
+        );
+        return;
+    }
+    if (result.te_weapons_rack_item.get().stack.get() > 0i32) {
+        te_weapons_rack::drop_item(g, &result);
+    }
+    result.te_weapons_rack_item.set(item::new(g));
+    crate::given::item_set_defaults(g, &result.te_weapons_rack_item.get(), type_, Default::default());
+    crate::given::item_prefix_i32(g, &result.te_weapons_rack_item.get(), prefix);
+    result.te_weapons_rack_item.get().stack.set(stack);
+    crate::sync::send_data(g, 86i32, (-1i32), (-1i32), Default::default(), result.id.get(), (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+}
+
+/// `GameContent.Tile_Entities.TEWeaponsRack.ValidTile` (TEWeaponsRack.cs:34).
+#[inline]
+pub fn valid_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (((!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 471i32)) || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32))
+        || (((g.grid.at(x, y).frame_x.get() as i32) % 54i32) != 0i32))
+    {
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.Tile_Entities.TEWeaponsRack.WriteExtraData` (TEWeaponsRack.cs:54).
+#[inline]
+pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut writer: Stream, mut network_send: bool) {
+    writer.write_i16((this.te_weapons_rack_item.get().type_.get() as i16));
+    writer.write_u8(this.te_weapons_rack_item.get().prefix.get());
+    writer.write_i16((this.te_weapons_rack_item.get().stack.get() as i16));
 }

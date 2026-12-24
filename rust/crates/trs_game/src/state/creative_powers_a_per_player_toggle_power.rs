@@ -12,3 +12,28 @@ pub fn is_enabled_for_player<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object
     }
     return unsafe { this.creative_powers_a_per_player_toggle_power_per_player_is_enabled.r() }.at((player_index) as usize).get();
 }
+
+/// `GameContent.Creative.CreativePowers+APerPlayerTogglePower.RequestUse` (CreativePowers.cs:122).
+#[inline]
+pub fn request_use<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
+    let mut packet: Cut = cut::<Cut>("GameContent.NetModules.NetCreativePowersModule.PreparePacket");
+    cut::<Stream>("Net.NetPacket.Writer").write_u8(1u8);
+    cut::<Stream>("Net.NetPacket.Writer").write_u8((g.main.my_player.get() as u8));
+    cut::<Stream>("Net.NetPacket.Writer")
+        .write_bool(!unsafe { this.creative_powers_a_per_player_toggle_power_per_player_is_enabled.r() }.at((g.main.my_player.get()) as usize).get());
+    cut::<()>("Net.NetManager.SendToServerOrLoopback");
+}
+
+/// `GameContent.Creative.CreativePowers+APerPlayerTogglePower.Reset` (CreativePowers.cs:131).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.creative_powers_a_per_player_toggle_power_per_player_is_enabled.r() }.len()) {
+            unsafe { this.creative_powers_a_per_player_toggle_power_per_player_is_enabled.r() }
+                .at((i) as usize)
+                .set(this.creative_powers_a_per_player_toggle_power_default_toggle_state.get());
+            i += 1;
+        }
+    }
+}

@@ -37,6 +37,7 @@ pub struct Object {
     pub world_file_data_seed: Var<i32>,
     pub world_file_data_seed_text: Var<Str>,
     pub world_file_data_skyblock_world: Var<bool>,
+    pub world_file_data_unique_id: Var<Guid>,
     pub world_file_data_world_generator_version: Var<u64>,
     pub world_file_data_world_id: Var<i32>,
     pub world_file_data_world_size_x: Var<i32>,
@@ -115,6 +116,9 @@ impl trs_worldgen::check::Fields for Object {
             f("SkyblockWorld", &self.world_file_data_skyblock_world);
         }
         if matches!(self.kind.get(), KIND_WORLD_FILE_DATA) {
+            f("UniqueId", &self.world_file_data_unique_id);
+        }
+        if matches!(self.kind.get(), KIND_WORLD_FILE_DATA) {
             f("WorldGeneratorVersion", &self.world_file_data_world_generator_version);
         }
         if matches!(self.kind.get(), KIND_WORLD_FILE_DATA) {
@@ -139,7 +143,56 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `IO.FileData.GetFileName` (FileData.cs:43).
+#[inline]
+pub fn get_file_name<'a>(g: &'a Gen, this: &Ref<file_data::Object>, mut include_extension: bool) -> Str {
+    return crate::files::get_file_name(&file_data::get_path2(g, this), include_extension);
+}
+
+/// `IO.FileData.get_IsCloudSave` (FileData.cs:21).
+#[inline]
+pub fn get_is_cloud_save2<'a>(g: &'a Gen, this: &Ref<file_data::Object>) -> bool {
+    return this.is_cloud_save.get();
+}
+
+/// `IO.FileData.get_IsFavorite` (FileData.cs:23).
+#[inline]
+pub fn get_is_favorite2<'a>(g: &'a Gen, this: &Ref<file_data::Object>) -> bool {
+    return this.is_favorite.get();
+}
+
+/// `IO.FileData.get_Path` (FileData.cs:19).
+#[inline]
+pub fn get_path2<'a>(g: &'a Gen, this: &Ref<file_data::Object>) -> Str {
+    return this.path.get();
+}
+
 /// `IO.FileData..ctor` (FileData.cs:25).
 pub fn init_string<'a>(g: &'a Gen, this: &Ref<file_data::Object>, mut type_: Str) {
     this.type_.set(type_.clone());
+}
+
+/// `IO.FileData..ctor` (FileData.cs:30).
+pub fn init_string_string_bool<'a>(g: &'a Gen, this: &Ref<file_data::Object>, mut type_: Str, mut path: Str, mut is_cloud: bool) {
+    this.type_.set(type_.clone());
+    this.path.set(path.clone());
+    this.is_cloud_save.set(is_cloud);
+    this.is_favorite.set(favorites_file::is_favorite(
+        g,
+        &(if is_cloud { g.main.cloud_favorites_data.get() } else { g.main.local_favorite_data.get() }),
+        this.clone(),
+    ));
+}
+
+/// `IO.FileData.SetFavorite` (FileData.cs:48).
+#[inline]
+pub fn set_favorite<'a>(g: &'a Gen, this: &Ref<file_data::Object>, mut favorite: bool, mut save_changes: bool) {
+    this.is_favorite.set(favorite);
+    if save_changes {
+        favorites_file::save_favorite(
+            g,
+            &(if file_data::get_is_cloud_save2(g, this) { g.main.cloud_favorites_data.get() } else { g.main.local_favorite_data.get() }),
+            this.clone(),
+        );
+    }
 }

@@ -9,7 +9,7 @@ pub fn broadcast_change<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
         crate::given::note(g, "Net.NetModule.CreatePacket", &[n1_ as f64]);
         Cut
     };
-    cut::<()>("System.IO.BinaryWriter.Write");
-    cut::<()>("System.IO.BinaryWriter.Write");
+    cut::<Stream>("Net.NetPacket.Writer").write_u8((player.who_am_i.get() as u8));
+    cut::<Stream>("Net.NetPacket.Writer").write_bool(player.inside_unbreakable_walls.get());
     cut::<()>("Net.NetManager.Broadcast");
 }

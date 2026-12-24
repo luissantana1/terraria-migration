@@ -68,12 +68,15 @@ internal static class ProfileActions
 
 	private static PlayerFileData FindPlayer(string path)
 	{
-		foreach (PlayerFileData p in Main.PlayerList) if (p.Path == path) return p;
-		return null;
+		int i = FindPlayerIndex(path);
+		return i < 0 ? null : Main.PlayerList[i];
 	}
 
 	private static int FindPlayerIndex(string path)
 	{
+		for (int i = 0; i < Main.PlayerList.Count; i++) if (Main.PlayerList[i].Path == path) return i;
+		// Plan 75, 15b-3: a character the client made since the list was read.
+		Main.LoadPlayers();
 		for (int i = 0; i < Main.PlayerList.Count; i++) if (Main.PlayerList[i].Path == path) return i;
 		return -1;
 	}

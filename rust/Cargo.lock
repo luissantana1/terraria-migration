@@ -509,6 +509,7 @@ dependencies = [
  "terraria_rs",
  "trs_assets",
  "trs_audio",
+ "trs_game",
  "trs_input",
  "trs_lang",
  "trs_platform",
@@ -526,6 +527,9 @@ name = "trs_game"
 version = "0.1.0"
 dependencies = [
  "terraria_rs",
+ "trs_input",
+ "trs_saveguard",
+ "trs_world",
  "trs_worldgen",
 ]
 

@@ -4,12 +4,14 @@ use super::*;
 /// The static fields of `Terraria.Utils` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
+    pub flood_fill_bitset: Var<BitSet2D>,
     pub flood_fill_queue1: Var<List<Point>>,
     pub flood_fill_queue2: Var<List<Point>>,
     pub max_float_int: Var<i32>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        f("Terraria.Utils._floodFillBitset", &self.flood_fill_bitset);
         f("Terraria.Utils._floodFillQueue1", &self.flood_fill_queue1);
         f("Terraria.Utils._floodFillQueue2", &self.flood_fill_queue2);
         f("Terraria.Utils.MaxFloatInt", &self.max_float_int);
@@ -56,6 +58,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Utils.MaxFloatInt", || g.utils.max_float_int.set(16777216i32));
     g.starting("Terraria.Utils._floodFillQueue1", || g.utils.flood_fill_queue1.set(List::<Point>::new()));
     g.starting("Terraria.Utils._floodFillQueue2", || g.utils.flood_fill_queue2.set(List::<Point>::new()));
+    g.starting("Terraria.Utils._floodFillBitset", || g.utils.flood_fill_bitset.set(BitSet2D::new()));
 }
 
 /// `Utils.CoinsCount` (Utils.cs:1054).
@@ -505,6 +508,18 @@ pub fn poof_of_smoke<'a>(g: &'a Gen, mut position: Vector2) {
     }
 }
 
+/// `Utils.ReadRGB` (Utils.cs:1432).
+#[inline]
+pub fn read_rgb<'a>(g: &'a Gen, mut bb: Stream) -> Color {
+    return Color::new_i32_i32_i32((bb.read_byte() as i32), (bb.read_byte() as i32), (bb.read_byte() as i32));
+}
+
+/// `Utils.ReadVector2` (Utils.cs:1437).
+#[inline]
+pub fn read_vector2<'a>(g: &'a Gen, mut bb: Stream) -> Vector2 {
+    return Vector2::new_f32_f32(bb.read_single(), bb.read_single());
+}
+
 /// `Utils.Remap` (Utils.cs:345).
 #[inline]
 pub fn remap_f32_f32_f32_f32_f32_bool<'a>(
@@ -647,27 +662,27 @@ pub fn top_left<'a>(g: &'a Gen, mut r: Rectangle) -> Vector2 {
 
 /// `Utils.Write7BitEncodedInt` (Utils.cs:1451).
 #[inline]
-pub fn write7_bit_encoded_int<'a>(g: &'a Gen, mut writer: Cut, mut value: i32) {
+pub fn write7_bit_encoded_int<'a>(g: &'a Gen, mut writer: Stream, mut value: i32) {
     let mut num: u32 = Default::default();
     {
         num = (value as u32);
         while (num > 127u32) {
-            cut::<()>("System.IO.BinaryWriter.Write");
+            writer.write_u8(((num | 4294967168u32) as u8));
             num = num.wrapping_shr(7i32 as u32);
         }
     }
-    cut::<()>("System.IO.BinaryWriter.Write");
+    writer.write_u8((num as u8));
 }
 
 /// `Utils.WritePackedVector2` (Utils.cs:1427).
 #[inline]
-pub fn write_packed_vector2<'a>(g: &'a Gen, mut bb: Cut, mut v: Vector2) {
-    cut::<()>("System.IO.BinaryWriter.Write");
+pub fn write_packed_vector2<'a>(g: &'a Gen, mut bb: Stream, mut v: Vector2) {
+    bb.write_u32(cut::<u32>("Microsoft.Xna.Framework.Graphics.PackedVector.HalfVector2.PackedValue"));
 }
 
 /// `Utils.WriteVector2` (Utils.cs:1421).
 #[inline]
-pub fn write_vector2<'a>(g: &'a Gen, mut bb: Cut, mut v: Vector2) {
-    cut::<()>("System.IO.BinaryWriter.Write");
-    cut::<()>("System.IO.BinaryWriter.Write");
+pub fn write_vector2<'a>(g: &'a Gen, mut bb: Stream, mut v: Vector2) {
+    bb.write_f32(v.x);
+    bb.write_f32(v.y);
 }

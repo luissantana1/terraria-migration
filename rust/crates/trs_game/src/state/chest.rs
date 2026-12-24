@@ -106,10 +106,31 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Chest._chestInUse", || g.chest.chest_in_use.set(Set::<i32>::new()));
 }
 
+/// `Chest.Clear` (Chest.cs:92).
+#[inline]
+pub fn clear<'a>(g: &'a Gen) {
+    g.main.chest.get().clear_range(0i32, unsafe { g.main.chest.r() }.len());
+    g.chest.chests_by_coords.get().clear();
+}
+
 /// `Chest.CreateBank` (Chest.cs:136).
 #[inline]
 pub fn create_bank<'a>(g: &'a Gen, mut index: i32) -> Ref<chest::Object> {
     return chest::new(g, index, 0i32, 0i32, true, 40i32);
+}
+
+/// `Chest.CreateChest` (Chest.cs:584).
+#[inline]
+pub fn create_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut id: i32) -> i32 {
+    let mut num: i32 = id;
+    if (num == (-1i32)) {
+        num = chest::find_empty_chest(g, x, y, 21i32, 0i32, 1i32, 0i32);
+        if (num == (-1i32)) {
+            return (-1i32);
+        }
+    }
+    chest::create_world_chest(g, num, x, y);
+    return num;
 }
 
 /// `Chest.CreateShop` (Chest.cs:141).
@@ -197,6 +218,19 @@ pub fn find_empty_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, 
     return num;
 }
 
+/// `Chest.FixLoadedData` (Chest.cs:3667).
+#[inline]
+pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<chest::Object>) {
+    let mut array: Arr<Ref<item::Object>> = this.item.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            item::fix_against_exploit(g, &array.at((i) as usize).get());
+            i += 1;
+        }
+    }
+}
+
 /// `Chest.Initialize` (Chest.cs:223).
 pub fn initialize<'a>(g: &'a Gen) {
     let mut array: Arr<i32> = g.chest.chest_type_to_icon.get();
@@ -264,6 +298,28 @@ pub fn is_locked_tile<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
     return false;
 }
 
+/// `Chest.NearOtherChests` (Chest.cs:537).
+#[inline]
+pub fn near_other_chests<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    {
+        let mut i: i32 = (x - 25i32);
+        while (i < (x + 25i32)) {
+            {
+                let mut j: i32 = (y - 8i32);
+                while (j < (y + 8i32)) {
+                    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, i, j);
+                    if (tile::active(g, tile_safely) && unsafe { g.tile_id_sets.basic_chest.r() }.at((tile_safely.type_.get() as i32) as usize).get()) {
+                        return true;
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
 /// `Chest..ctor` (Chest.cs:185).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut index: i32, mut x: i32, mut y: i32, mut bank: bool, mut max_items: i32) -> Ref<chest::Object> {
@@ -289,6 +345,26 @@ pub fn remove_chest<'a>(g: &'a Gen, mut chest_index: i32) {
         g.chest.chests_by_coords.get().remove(&Point::new(chest.x.get(), chest.y.get()));
     }
     unsafe { g.main.chest.r() }.at((chest_index) as usize).set(Default::default());
+}
+
+/// `Chest.Resize` (Chest.cs:112).
+#[inline]
+pub fn resize<'a>(g: &'a Gen, this: &Ref<chest::Object>, mut new_size: i32) {
+    let mut num: i32 = this.max_items.get();
+    this.max_items.set(new_size);
+    {
+        let z_ = this.item.get().resized(new_size);
+        this.item.set(z_);
+    };
+    if this.items_got_set.get() {
+        {
+            let mut i: i32 = num;
+            while (i < new_size) {
+                this.item.get().at((i) as usize).set(item::new(g));
+                i += 1;
+            }
+        }
+    }
 }
 
 /// Not translated yet: `Terraria.Chest.SetupTravelShop`.

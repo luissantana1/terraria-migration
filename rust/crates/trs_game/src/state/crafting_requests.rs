@@ -21,3 +21,31 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.crafting_requests.pending_crafts.set(Queue::<crafting_requests_remote_craft_request::Struct>::new())
     });
 }
+
+/// `GameContent.CraftingRequests.SavePossibleRefunds` (CraftingRequests.cs:354).
+#[inline]
+pub fn save_possible_refunds<'a>(g: &'a Gen, mut writer: Stream) {
+    let mut value: i32 = {
+        let q1_ = g.crafting_requests.pending_crafts.get().to_list();
+        let f1_: Fun<dyn for<'x> Fn(&'x Gen, crafting_requests_remote_craft_request::Struct) -> i32> = {
+            Fun::Known(Rc::new(move |g: &Gen, mut c: crafting_requests_remote_craft_request::Struct| -> i32 {
+                return c.consumed.count();
+            }))
+        };
+        q1_.sum_i32(|x_| f1_.f()(g, x_))
+    };
+    writer.write_i32(value);
+    {
+        let s2_ = g.crafting_requests.pending_crafts.get().to_list();
+        for i2_ in 0..s2_.count() {
+            let mut pending_craft: crafting_requests_remote_craft_request::Struct = s2_.get(i2_);
+            {
+                let s3_ = pending_craft.consumed.clone();
+                for i3_ in 0..s3_.count() {
+                    let mut item: Ref<item::Object> = s3_.get(i3_);
+                    item::serialize(g, &item, writer.clone(), false);
+                }
+            }
+        }
+    }
+}

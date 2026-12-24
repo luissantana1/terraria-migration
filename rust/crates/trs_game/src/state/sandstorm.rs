@@ -24,3 +24,9 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
 }
+
+/// `GameContent.Events.Sandstorm.WorldClear` (Sandstorm.cs:27).
+#[inline]
+pub fn world_clear<'a>(g: &'a Gen) {
+    g.sandstorm.happening.set(false);
+}

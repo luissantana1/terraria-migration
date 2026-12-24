@@ -884,6 +884,37 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.NPC.RerollDryadText", || g.npc.reroll_dryad_text.set(0i32));
 }
 
+/// `NPC.ClearAll` (NPC.cs:8393).
+#[inline]
+pub fn clear_all<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            g.main.npc.get().at((i) as usize).set({
+                let mut o_ = npc::new(g);
+                o_.who_am_i.set(i);
+                o_
+            });
+            unsafe { g.npc.spawn_slot_protected.r() }.at((i) as usize).set(0i32);
+            npc::reset_npc_slot_data(g, i);
+            i += 1;
+        }
+    }
+    g.npc.pending_damages.get().clear();
+}
+
+/// `NPC.ClearFoundActiveNPCs` (NPC.cs:7255).
+#[inline]
+pub fn clear_found_active_np_cs<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.npc.npcs_found_for_check_active.r() }.len()) {
+            unsafe { g.npc.npcs_found_for_check_active.r() }.at((i) as usize).set(false);
+            i += 1;
+        }
+    }
+}
+
 /// `NPC.ClearTarget` (NPC.cs:43406).
 #[inline]
 pub fn clear_target<'a>(g: &'a Gen, this: &Ref<npc::Object>) {
@@ -1050,6 +1081,12 @@ pub fn get_eater_of_worlds_segments_count<'a>(g: &'a Gen) -> i32 {
         return 65i32;
     }
     return 70i32;
+}
+
+/// `NPC.get_GivenName` (NPC.cs:6788).
+#[inline]
+pub fn get_given_name2<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
+    return this.given_name.get();
 }
 
 /// `NPC.getGoodAdjustments` (NPC.cs:17978).
@@ -1277,6 +1314,16 @@ pub fn get_s_height<'a>(g: &'a Gen) -> i32 {
 #[inline]
 pub fn get_s_width<'a>(g: &'a Gen) -> i32 {
     return 1920i32;
+}
+
+/// `NPC.get_ShieldStrengthTowerMax` (NPC.cs:6828).
+#[inline]
+pub fn get_shield_strength_tower_max<'a>(g: &'a Gen) -> i32 {
+    let mut num: i32 = g.npc.lunar_shield_power_normal.get();
+    if g.npc.downed_moonlord.get() {
+        num = (num / 2i32);
+    }
+    return num;
 }
 
 /// `NPC.GetSpawnSource_NPCRelease` (NPC.cs:92031).
@@ -1730,6 +1777,13 @@ pub fn release_npc<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut s
         }
     }
     return num;
+}
+
+/// `NPC.ResetBadgerHatTime` (NPC.cs:79906).
+#[inline]
+pub fn reset_badger_hat_time<'a>(g: &'a Gen) {
+    g.npc.eo_c_killed_today.set(false);
+    g.npc.wo_f_killed_today.set(false);
 }
 
 /// `NPC.ResetNetOffsets` (NPC.cs:91539).
@@ -9911,6 +9965,40 @@ pub fn set_defaults_from_net_id<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut id:
     }
 }
 
+/// `NPC.setFireFlyChance` (NPC.cs:94676).
+pub fn set_fire_fly_chance<'a>(g: &'a Gen) {
+    if (g.rand().next_i32(9i32) == 0i32) {
+        g.npc.fire_fly_chance.set(g.rand().next_i32_i32(5i32, 10i32));
+        g.npc.fire_fly_friendly.set(g.rand().next_i32_i32(1i32, 4i32));
+        g.npc.fire_fly_multiple.set(g.rand().next_i32_i32(3i32, 8i32));
+    } else if (g.rand().next_i32(3i32) == 0i32) {
+        g.npc.fire_fly_chance.set(999999i32);
+        g.npc.fire_fly_friendly.set(999999i32);
+        g.npc.fire_fly_multiple.set(999999i32);
+    } else {
+        g.npc.fire_fly_chance.set(g.rand().next_i32_i32(10i32, 60i32));
+        g.npc.fire_fly_friendly.set(g.rand().next_i32_i32(2i32, 15i32));
+        g.npc.fire_fly_multiple.set(g.rand().next_i32_i32(6i32, 30i32));
+    }
+    if (g.rand().next_i32(3i32) == 0i32) {
+        g.npc.butterfly_chance.set(999999i32);
+        g.npc.stink_bug_chance.set(g.rand().next_i32_i32(1i32, 14i32));
+        if (g.rand().next_i32(5i32) == 0i32) {
+            g.npc.stink_bug_chance.set(999999i32);
+        }
+    } else {
+        g.npc.stink_bug_chance.set(999999i32);
+        g.npc.butterfly_chance.set(g.rand().next_i32_i32(1i32, 21i32));
+        if (g.rand().next_i32(5i32) == 0i32) {
+            g.npc.butterfly_chance.set(999999i32);
+        }
+    }
+    if g.main.tenth_anniversary_world.get() {
+        g.npc.fire_fly_chance.set(math::max_i32(1i32, i32_f64((((g.npc.fire_fly_chance.get() as f32) * 0.5f32) as f64))));
+        g.npc.butterfly_chance.set(math::max_i32(1i32, i32_f64((((g.npc.butterfly_chance.get() as f32) * 0.5f32) as f64))));
+    }
+}
+
 /// `NPC.set_GivenName` (NPC.cs:6792).
 #[inline]
 pub fn set_given_name2<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut value: Str) {
@@ -9922,6 +10010,35 @@ pub fn set_given_name2<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut value: Str) 
             c_
         }
     });
+}
+
+/// `NPC.setNPCName` (NPC.cs:7406).
+#[inline]
+pub fn set_npc_name<'a>(g: &'a Gen, mut new_name: Str, mut npc_type: i32, mut reset_extras: bool) {
+    let mut flag: bool = false;
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < g.main.max_np_cs.get()) {
+            'c1: {
+                if (!unsafe { g.main.npc.r() }.at((i) as usize).get().active.get()
+                    || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() != npc_type))
+                {
+                    break 'c1;
+                }
+                if flag {
+                    npc::set_given_name2(g, &unsafe { g.main.npc.r() }.at((i) as usize).get(), npc::get_new_npc_name(g, npc_type));
+                    unsafe { g.main.npc.r() }.at((i) as usize).get().needs_unique_info_update.set(true);
+                    break 'c1;
+                }
+                npc::set_given_name2(g, &unsafe { g.main.npc.r() }.at((i) as usize).get(), new_name.clone());
+                if !reset_extras {
+                    break 'l1;
+                }
+                flag = true;
+            }
+            i += 1;
+        }
+    }
 }
 
 /// `NPC.set_Opacity` (NPC.cs:6857).
@@ -10008,6 +10125,43 @@ pub fn set_target_tracking_values<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut f
         this.net_update.set(true);
     }
     this.target_set_frame.set(g.main.ever_lasting_ticker.get());
+}
+
+/// `NPC.SetWorldSpecificMonstersByWorldID` (NPC.cs:18141).
+pub fn set_world_specific_monsters_by_world_id<'a>(g: &'a Gen) {
+    let mut unified_random: Ref<Rand> = Ref::new(Rand::new(main::get_world_id(g)));
+    let mut num: i32 = unified_random.next_i32(3i32);
+    let mut num2: i32 = unified_random.next_i32(3i32);
+    while (num == num2) {
+        num = unified_random.next_i32(3i32);
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < 2i32) {
+            let mut num3: i32 = num;
+            if (i == 1i32) {
+                num3 = num2;
+            }
+            {
+                let mut j: i32 = 0i32;
+                while (j < 3i32) {
+                    match num3 {
+                        0i32 => {
+                            g.npc.cavern_monster_type.get().at((i) as i32, (j) as i32).set(unified_random.next_i32_i32(494i32, 496i32));
+                        }
+                        1i32 => {
+                            g.npc.cavern_monster_type.get().at((i) as i32, (j) as i32).set(unified_random.next_i32_i32(496i32, 498i32));
+                        }
+                        _ => {
+                            g.npc.cavern_monster_type.get().at((i) as i32, (j) as i32).set(unified_random.next_i32_i32(498i32, 507i32));
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
 }
 
 /// `NPC.SpawnBoss` (NPC.cs:81650).

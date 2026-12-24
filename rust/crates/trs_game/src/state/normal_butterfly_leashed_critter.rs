@@ -34,10 +34,10 @@ pub fn class_start<'a>(g: &'a Gen) {
 
 /// `GameContent.LeashedEntities.NormalButterflyLeashedCritter.NetSend` (NormalButterflyLeashedCritter.cs:23).
 #[inline]
-pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Cut, mut full: bool) {
-    leashed_critter::net_send(g, this, writer, full);
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {
+    leashed_critter::net_send(g, this, writer.clone(), full);
     if full {
-        cut::<()>("System.IO.BinaryWriter.Write");
+        writer.write_u8(this.normal_butterfly_leashed_critter_variant.get());
     }
 }
 

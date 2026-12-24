@@ -24,6 +24,12 @@ pub fn drop_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     this.te_item_frame_item.set(item::new(g));
 }
 
+/// `GameContent.Tile_Entities.TEItemFrame.FixLoadedData` (TEItemFrame.cs:172).
+#[inline]
+pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    item::fix_against_exploit(g, &this.te_item_frame_item.get());
+}
+
 /// `GameContent.Tile_Entities.TEItemFrame.Hook_AfterPlacement` (TEItemFrame.cs:20).
 #[inline]
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
@@ -33,6 +39,12 @@ pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i
 /// Whether the object is a `GameContent.Tile_Entities.TEItemFrame`.
 pub fn is(o: &Ref<tile_entity::Object>) -> bool {
     !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_ITEM_FRAME)
+}
+
+/// `GameContent.Tile_Entities.TEItemFrame.IsTileValidForEntity` (TEItemFrame.cs:15).
+#[inline]
+pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) -> bool {
+    return te_item_frame::valid_tile(g, x, y);
 }
 
 /// `GameContent.Tile_Entities.TEItemFrame..ctor` (TEItemFrame.cs:10).
@@ -50,4 +62,32 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     };
     init(g, &o_);
     o_
+}
+
+/// `GameContent.Tile_Entities.TEItemFrame.ReadExtraData` (TEItemFrame.cs:47).
+#[inline]
+pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {
+    this.te_item_frame_item.set(item::new(g));
+    item::net_defaults(g, &this.te_item_frame_item.get(), (reader.read_int16() as i32));
+    crate::given::item_prefix_i32(g, &this.te_item_frame_item.get(), (reader.read_byte() as i32));
+    this.te_item_frame_item.get().stack.set((reader.read_int16() as i32));
+}
+
+/// `GameContent.Tile_Entities.TEItemFrame.ValidTile` (TEItemFrame.cs:31).
+#[inline]
+pub fn valid_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (((!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 395i32)) || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32))
+        || (((g.grid.at(x, y).frame_x.get() as i32) % 36i32) != 0i32))
+    {
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.Tile_Entities.TEItemFrame.WriteExtraData` (TEItemFrame.cs:40).
+#[inline]
+pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut writer: Stream, mut network_send: bool) {
+    writer.write_i16((this.te_item_frame_item.get().type_.get() as i16));
+    writer.write_u8(this.te_item_frame_item.get().prefix.get());
+    writer.write_i16((this.te_item_frame_item.get().stack.get() as i16));
 }

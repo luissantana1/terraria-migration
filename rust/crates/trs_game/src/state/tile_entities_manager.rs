@@ -27,6 +27,15 @@ pub fn assign_new_id<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Object>) 
     };
 }
 
+/// `DataStructures.TileEntitiesManager.CheckValidTile` (TileEntitiesManager.cs:48).
+#[inline]
+pub fn check_valid_tile<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Object>, mut id: i32, mut x: i32, mut y: i32) -> bool {
+    if tile_entities_manager::invalid_entity_id(g, this, id) {
+        return false;
+    }
+    return tile_entity::v_is_tile_valid_for_entity(g, &this.types.get().get(&id), x, y);
+}
+
 /// `DataStructures.TileEntitiesManager.GenerateInstance` (TileEntitiesManager.cs:65).
 #[inline]
 pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Object>, mut id: i32) -> Ref<tile_entity::Object> {

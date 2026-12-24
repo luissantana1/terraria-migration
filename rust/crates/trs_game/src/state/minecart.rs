@@ -870,3 +870,26 @@ pub fn initialize<'a>(g: &'a Gen) {
         }
     }
 }
+
+/// `Minecart.PlaceTrack` (Minecart.cs:1503).
+#[inline]
+pub fn place_track<'a>(g: &'a Gen, mut track_cache: TileRef<'a>, mut style: i32) {
+    tile::active_bool(g, track_cache, true);
+    track_cache.type_.set(314u16);
+    track_cache.frame_y.set((-1i16));
+    match style {
+        0i32 => {
+            track_cache.frame_x.set((-1i16));
+        }
+        1i32 => {
+            track_cache.frame_x.set(g.minecart.first_pressure_frame.get());
+        }
+        2i32 => {
+            track_cache.frame_x.set(g.minecart.first_left_boost_frame.get());
+        }
+        3i32 => {
+            track_cache.frame_x.set(g.minecart.first_right_boost_frame.get());
+        }
+        _ => {}
+    }
+}

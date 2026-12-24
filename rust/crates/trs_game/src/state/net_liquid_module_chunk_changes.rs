@@ -15,3 +15,16 @@ impl trs_worldgen::check::Fields for Object {
         f("DirtiedPackedTileCoords", &self.dirtied_packed_tile_coords);
     }
 }
+
+/// `GameContent.NetModules.NetLiquidModule+ChunkChanges..ctor` (NetLiquidModule.cs:18).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<net_liquid_module_chunk_changes::Object> {
+    let this_ = Ref::new(net_liquid_module_chunk_changes::Object::default());
+    let this = &this_;
+
+    this.chunk_x.set(x);
+    this.chunk_y.set(y);
+    this.dirtied_packed_tile_coords.set(Set::<i32>::new());
+
+    this_.clone()
+}

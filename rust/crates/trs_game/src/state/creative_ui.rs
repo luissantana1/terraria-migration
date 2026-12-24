@@ -18,6 +18,15 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Creative.CreativeUI.GetItemByIndex` (CreativeUI.cs:129).
+#[inline]
+pub fn get_item_by_index<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>, mut item_slot_context: i32) -> Ref<item::Object> {
+    if (item_slot_context != 0i32) {
+        return Default::default();
+    }
+    return unsafe { this.item_slots_for_ui.r() }.at((item_slot_context) as usize).get();
+}
+
 /// `GameContent.Creative.CreativeUI..ctor` (CreativeUI.cs:67).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<creative_ui::Object> {
@@ -37,4 +46,26 @@ pub fn new<'a>(g: &'a Gen) -> Ref<creative_ui::Object> {
     }
 
     this_.clone()
+}
+
+/// `GameContent.Creative.CreativeUI.Reset` (CreativeUI.cs:331).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.item_slots_for_ui.r() }.len()) {
+            item::turn_to_air(g, &unsafe { this.item_slots_for_ui.r() }.at((i) as usize).get());
+            i += 1;
+        }
+    }
+    this.initialized.set(false);
+    this.enabled.set(false);
+}
+
+/// `GameContent.Creative.CreativeUI.SetItembyIndex` (CreativeUI.cs:138).
+#[inline]
+pub fn set_itemby_index<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>, mut item: Ref<item::Object>, mut item_slot_context: i32) {
+    if (item_slot_context == 0i32) {
+        unsafe { this.item_slots_for_ui.r() }.at((item_slot_context) as usize).set(item.clone());
+    }
 }

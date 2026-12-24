@@ -60,6 +60,56 @@ impl Statics {
     }
 }
 
+/// `IO.WorldFile.CheckSavedOreTiers` (WorldFile.cs:811).
+pub fn check_saved_ore_tiers<'a>(g: &'a Gen) {
+    if ((((g.world_gen_saved_ore_tiers.copper.get() != (-1i32)) && (g.world_gen_saved_ore_tiers.iron.get() != (-1i32)))
+        && (g.world_gen_saved_ore_tiers.silver.get() != (-1i32)))
+        && (g.world_gen_saved_ore_tiers.gold.get() != (-1i32)))
+    {
+        return;
+    }
+    let mut array: Arr<i32> = world_gen::count_tile_types_in_world(g, Arr::<i32>::from_vec(vec![7i32, 166i32, 6i32, 167i32, 9i32, 168i32, 8i32, 169i32]));
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            let mut num: i32 = array.at((i) as usize).get();
+            let mut num2: i32 = array.at((i + 1i32) as usize).get();
+            match i {
+                0i32 => {
+                    if (num > num2) {
+                        g.world_gen_saved_ore_tiers.copper.set(7i32);
+                    } else {
+                        g.world_gen_saved_ore_tiers.copper.set(166i32);
+                    }
+                }
+                2i32 => {
+                    if (num > num2) {
+                        g.world_gen_saved_ore_tiers.iron.set(6i32);
+                    } else {
+                        g.world_gen_saved_ore_tiers.iron.set(167i32);
+                    }
+                }
+                4i32 => {
+                    if (num > num2) {
+                        g.world_gen_saved_ore_tiers.silver.set(9i32);
+                    } else {
+                        g.world_gen_saved_ore_tiers.silver.set(168i32);
+                    }
+                }
+                6i32 => {
+                    if (num > num2) {
+                        g.world_gen_saved_ore_tiers.gold.set(8i32);
+                    } else {
+                        g.world_gen_saved_ore_tiers.gold.set(169i32);
+                    }
+                }
+                _ => {}
+            }
+            i = (i + 2i32);
+        }
+    }
+}
+
 /// What `Terraria.IO.WorldFile` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.IO.WorldFile") {
@@ -78,4 +128,3258 @@ pub fn class_start<'a>(g: &'a Gen) {
     cultist_ritual::class_start(g);
     g.starting("Terraria.IO.WorldFile._tempCultistDelay", || g.world_file.temp_cultist_delay.set(g.cultist_ritual.delay.get()));
     g.starting("Terraria.IO.WorldFile.TempPartyCelebratingNPCs", || g.world_file.temp_party_celebrating_np_cs.set(List::<i32>::new()));
+}
+
+/// `IO.WorldFile.ClearTempTiles` (WorldFile.cs:632).
+#[inline]
+pub fn clear_temp_tiles<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_tiles_x.get()) {
+            {
+                let mut j: i32 = 0i32;
+                while (j < g.main.max_tiles_y.get()) {
+                    if (((g.grid.at(i, j).type_.get() as i32) == 127i32) || ((g.grid.at(i, j).type_.get() as i32) == 504i32)) {
+                        world_gen::kill_tile(g, i, j, false, false, false);
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `IO.WorldFile.ConvertIlluminantPaintToNewField` (WorldFile.cs:2839).
+#[inline]
+pub fn convert_illuminant_paint_to_new_field<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_tiles_x.get()) {
+            {
+                let mut j: i32 = 0i32;
+                while (j < g.main.max_tiles_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if (tile::active(g, tile) && ((tile::color(g, tile) as i32) == 31i32)) {
+                        tile::color_u8(g, tile, 0u8);
+                        tile::fullbright_block_bool(g, tile, true);
+                    }
+                    if ((tile::wall_color(g, tile) as i32) == 31i32) {
+                        tile::wall_color_u8(g, tile, 0u8);
+                        tile::fullbright_wall_bool(g, tile, true);
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `IO.WorldFile.ConvertOldTileEntities` (WorldFile.cs:1085).
+pub fn convert_old_tile_entities<'a>(g: &'a Gen) {
+    let mut list: List<Point> = List::<Point>::new();
+    let mut list2: List<Point> = List::<Point>::new();
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_tiles_x.get()) {
+            {
+                let mut j: i32 = 0i32;
+                while (j < g.main.max_tiles_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if (((((tile.type_.get() as i32) == 128i32) || ((tile.type_.get() as i32) == 269i32)) && ((tile.frame_y.get() as i32) == 0i32))
+                        && ((((tile.frame_x.get() as i32) % 100i32) == 0i32) || (((tile.frame_x.get() as i32) % 100i32) == 36i32)))
+                    {
+                        list.add(Point::new(i, j));
+                    }
+                    if ((((tile.type_.get() as i32) == 334i32) && ((tile.frame_y.get() as i32) == 0i32)) && (((tile.frame_x.get() as i32) % 54i32) == 0i32)) {
+                        list2.add(Point::new(i, j));
+                    }
+                    if (((tile.type_.get() as i32) == 49i32) && (((tile.frame_x.get() as i32) == (-1i32)) || ((tile.frame_y.get() as i32) == (-1i32)))) {
+                        tile.frame_x.set(0i16);
+                        tile.frame_y.set(0i16);
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let s3_ = list.clone();
+        'l3: for i3_ in 0..s3_.count() {
+            let mut item: Point = s3_.get(i3_);
+            if !world_gen::in_world_i32_i32_i32(g, item.x, item.y, 5i32) {
+                continue 'l3;
+            }
+            let mut frame_x: i32 = (g.grid.at(item.x, item.y).frame_x.get() as i32);
+            let mut frame_x2: i32 = (g.grid.at(item.x, (item.y + 1i32)).frame_x.get() as i32);
+            let mut frame_x3: i32 = (g.grid.at(item.x, (item.y + 2i32)).frame_x.get() as i32);
+            {
+                let mut k: i32 = 0i32;
+                while (k < 2i32) {
+                    {
+                        let mut l: i32 = 0i32;
+                        while (l < 3i32) {
+                            let mut tile2: TileRef<'a> = g.grid.at((item.x + k), (item.y + l));
+                            tile2.frame_x.set((((tile2.frame_x.get() as i32) % 100i32) as i16));
+                            if ((tile2.type_.get() as i32) == 269i32) {
+                                tile2.frame_x.set((((tile2.frame_x.get() as i32) + 72i32) as i16));
+                            }
+                            tile2.type_.set(470u16);
+                            l += 1;
+                        }
+                    }
+                    k += 1;
+                }
+            }
+            let mut num: i32 = tile_entity::place(g, item.x, item.y, crate::given::entity_id::TE_DISPLAY_DOLL);
+            if (num != (-1i32)) {
+                let mut result: Ref<tile_entity::Object> = Default::default();
+                crate::given::tile_entity_by_id(g, num, &mut result, te_display_doll::is);
+                te_display_doll::set_inventory_from_mannequin(g, &result, frame_x, frame_x2, frame_x3);
+            }
+        }
+    }
+    {
+        let s6_ = list2.clone();
+        'l6: for i6_ in 0..s6_.count() {
+            let mut item2: Point = s6_.get(i6_);
+            if !world_gen::in_world_i32_i32_i32(g, item2.x, item2.y, 5i32) {
+                continue 'l6;
+            }
+            let mut flag: bool = ((g.grid.at(item2.x, item2.y).frame_x.get() as i32) >= 54i32);
+            let mut frame_x4: i16 = g.grid.at(item2.x, (item2.y + 1i32)).frame_x.get();
+            let mut frame_x5: i32 = (g.grid.at((item2.x + 1i32), (item2.y + 1i32)).frame_x.get() as i32);
+            let mut flag2: bool = ((frame_x4 as i32) >= 5000i32);
+            let mut num2: i32 = ((frame_x4 as i32) % 5000i32);
+            num2 = (num2 - 100i32);
+            let mut prefix: i32 = (frame_x5 - (if (frame_x5 >= 25000i32) { 25000i32 } else { 10000i32 }));
+            {
+                let mut m: i32 = 0i32;
+                while (m < 3i32) {
+                    {
+                        let mut n: i32 = 0i32;
+                        while (n < 3i32) {
+                            let mut tile3: TileRef<'a> = g.grid.at((item2.x + m), (item2.y + n));
+                            tile3.type_.set(471u16);
+                            tile3.frame_x.set((((if flag { 54i32 } else { 0i32 }) + (m * 18i32)) as i16));
+                            tile3.frame_y.set(((n * 18i32) as i16));
+                            n += 1;
+                        }
+                    }
+                    m += 1;
+                }
+            }
+            if ((tile_entity::place(g, item2.x, item2.y, crate::given::entity_id::TE_WEAPONS_RACK) != (-1i32)) & flag2) {
+                te_weapons_rack::try_placing(g, item2.x, item2.y, num2, prefix, 1i32);
+            }
+        }
+    }
+}
+
+/// `IO.WorldFile.CreateMetadata` (WorldFile.cs:593).
+#[inline]
+pub fn create_metadata<'a>(g: &'a Gen, mut name: Str, mut cloud_save: bool, mut game_mode: i32) -> Ref<file_data::Object> {
+    let mut world_file_data: Ref<file_data::Object> = world_file_data::new_string_bool(g, crate::files::get_world_path_from_name(g, &name.clone()), cloud_save);
+    if (!g.main.auto_gen_file_location.get().is_null() && (g.main.auto_gen_file_location.get() != Str::new(""))) {
+        world_file_data = world_file_data::new_string_bool(g, g.main.auto_gen_file_location.get(), cloud_save);
+        g.main.auto_gen_file_location.set(Default::default());
+    }
+    world_file_data.name.set(name.clone());
+    world_file_data.world_file_data_game_mode.set(game_mode);
+    world_file_data.world_file_data_creation_time.set(DateTime::now());
+    world_file_data.metadata.set(file_metadata::from_current_settings(g, 2u8));
+    file_data::set_favorite(g, &world_file_data, false, true);
+    world_file_data.world_file_data_world_generator_version.set(1400159338497u64);
+    world_file_data.world_file_data_unique_id.set(Guid::random());
+    if (g.main.default_seed.get() == Str::new("")) {
+        world_file_data::set_seed_to_random(g, &world_file_data);
+    } else {
+        world_file_data::set_seed(g, &world_file_data, g.main.default_seed.get());
+    }
+    return world_file_data.clone();
+}
+
+/// `IO.WorldFile.FixAgainstExploits` (WorldFile.cs:1890).
+pub fn fix_against_exploits<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 8000i32) {
+            {
+                let a2_ = unsafe { g.main.chest.r() }.at((i) as usize).get();
+                if !a2_.is_null() {
+                    chest::fix_loaded_data(g, &a2_);
+                }
+            };
+            i += 1;
+        }
+    }
+    'l3: for e_ in g.tile_entity.by_id.get().to_list().to_vec() {
+        let mut value = e_.value;
+        {
+            let mut fix_loaded_data: Ref<tile_entity::Object> = Default::default();
+            if {
+                let p4_ = value.clone();
+                i_fix_loaded_data::is(&p4_) && {
+                    fix_loaded_data = p4_.clone();
+                    true
+                }
+            } {
+                i_fix_loaded_data::v_fix_loaded_data(g, &fix_loaded_data);
+            }
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { g.main.npc.r() }.len()) {
+            'c5: {
+                let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((j) as usize).get();
+                if ((((!n_pc.active.get() || !n_pc.town_npc.get()) || (n_pc.type_.get() == 368i32)) || (n_pc.type_.get() == 37i32)) || n_pc.homeless.get()) {
+                    break 'c5;
+                }
+                let mut flag: bool = world_gen::start_room_check(g, n_pc.home_tile_x.get(), (n_pc.home_tile_y.get() - 1i32), Some(false));
+                if !flag {
+                    let mut room_position: Point = Default::default();
+                    if town_room_manager::has_room(g, &g.world_gen.town_manager.get(), n_pc.type_.get(), &mut room_position) {
+                        n_pc.home_tile_x.set(room_position.x);
+                        n_pc.home_tile_y.set(room_position.y);
+                        flag = world_gen::start_room_check(g, n_pc.home_tile_x.get(), (n_pc.home_tile_y.get() - 1i32), Some(false));
+                    }
+                    if !flag {
+                        town_room_manager::kick_out_npc(g, &g.world_gen.town_manager.get(), n_pc.clone());
+                        n_pc.homeless.set(true);
+                    }
+                }
+            }
+            j += 1;
+        }
+    }
+}
+
+/// `IO.WorldFile.FixDresserChests` (WorldFile.cs:3303).
+#[inline]
+pub fn fix_dresser_chests<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_tiles_x.get()) {
+            {
+                let mut j: i32 = 0i32;
+                while (j < g.main.max_tiles_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if (((tile::active(g, tile) && ((tile.type_.get() as i32) == 88i32)) && (((tile.frame_x.get() as i32) % 54i32) == 0i32))
+                        && (((tile.frame_y.get() as i32) % 36i32) == 0i32))
+                    {
+                        chest::create_chest(g, i, j, (-1i32));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `IO.WorldFile.FixEndlessRainWorlds` (WorldFile.cs:3318).
+#[inline]
+pub fn fix_endless_rain_worlds<'a>(g: &'a Gen) {
+    if ((g.world_file.version_number.get() > 317i32) || (g.world_file.temp_rain_time.get() < 5184000i32)) {
+        return;
+    }
+    {
+        let s1_ = world_file_data::get_secret_seed_codes(g, &g.main.active_world_file_data.get());
+        for i1_ in 0..s1_.count() {
+            let mut secret_seed_code: Str = s1_.get(i1_);
+            if crate::given::is_secret_seed(&g.world_gen_secret_seed.rains_for_a_year.get(), &secret_seed_code.clone()) {
+                return;
+            }
+        }
+    }
+    g.world_file.temp_raining.set(false);
+    g.world_file.temp_rain_time.set(0i32);
+    g.world_file.temp_max_rain.set(0.0f32);
+}
+
+/// `IO.WorldFile.GetAllMetadata` (WorldFile.cs:186).
+pub fn get_all_metadata<'a>(g: &'a Gen, mut file: Str, mut cloud_save: bool) -> Ref<file_data::Object> {
+    match attempt(|| -> Flow<Ref<file_data::Object>> {
+        if !crate::files::exists(&file.clone()) {
+            throw("FileNotFoundException");
+        }
+        let mut stream: Stream = crate::files::open(&file.clone());
+        let mut binary_reader: Stream = stream.clone();
+        let mut num: i32 = binary_reader.read_int32();
+        if (num > 326i32) {
+            return Flow::Return(world_file_data::from_invalid_world(g, file.clone(), cloud_save, g.status_id.later_version.get(), Cut));
+        }
+        let mut world_file_data: Ref<file_data::Object> = world_file_data::new_string_bool(g, file.clone(), cloud_save);
+        if (num >= 135i32) {
+            world_file_data.metadata.set(file_metadata::read_binary_reader_file_type(g, binary_reader.clone(), 2u8));
+        } else {
+            world_file_data.metadata.set(file_metadata::from_current_settings(g, 2u8));
+        }
+        if (num >= 88i32) {
+            binary_reader.read_int16();
+            stream.set_position((binary_reader.read_int32() as i64));
+        }
+        world_file_data.name.set(binary_reader.read_string());
+        if (num >= 179i32) {
+            let mut seed: Str = (if (num != 179i32) { binary_reader.read_string() } else { Str::new(&(binary_reader.read_int32()).to_string()) });
+            world_file_data::set_seed(g, &world_file_data, seed.clone());
+            world_file_data.world_file_data_world_generator_version.set(binary_reader.read_u_int64());
+        } else {
+            world_file_data::set_seed_to_empty(g, &world_file_data);
+            world_file_data.world_file_data_world_generator_version.set(0u64);
+        }
+        if (num >= 181i32) {
+            world_file_data.world_file_data_unique_id.set(Guid::new(binary_reader.read_bytes(16i32)));
+        } else {
+            world_file_data.world_file_data_unique_id.set(Guid::default());
+        }
+        world_file_data.world_file_data_world_id.set(binary_reader.read_int32());
+        binary_reader.read_int32();
+        binary_reader.read_int32();
+        binary_reader.read_int32();
+        binary_reader.read_int32();
+        let mut y: i32 = binary_reader.read_int32();
+        let mut x: i32 = binary_reader.read_int32();
+        world_file_data::set_world_size(g, &world_file_data, x, y);
+        if (num >= 209i32) {
+            world_file_data.world_file_data_game_mode.set(binary_reader.read_int32());
+            if (num >= 222i32) {
+                world_file_data.world_file_data_drunk_world.set(binary_reader.read_boolean());
+                if (num >= 227i32) {
+                    world_file_data.world_file_data_for_the_worthy.set(binary_reader.read_boolean());
+                }
+                if (num >= 238i32) {
+                    world_file_data.world_file_data_anniversary.set(binary_reader.read_boolean());
+                }
+                if (num >= 239i32) {
+                    world_file_data.world_file_data_dont_starve.set(binary_reader.read_boolean());
+                }
+                if (num >= 241i32) {
+                    world_file_data.world_file_data_not_the_bees.set(binary_reader.read_boolean());
+                }
+                if (num >= 249i32) {
+                    world_file_data.world_file_data_remix_world.set(binary_reader.read_boolean());
+                }
+                if (num >= 266i32) {
+                    world_file_data.world_file_data_no_traps_world.set(binary_reader.read_boolean());
+                }
+                if (num >= 267i32) {
+                    world_file_data.world_file_data_zenith_world.set(binary_reader.read_boolean());
+                } else {
+                    world_file_data
+                        .world_file_data_zenith_world
+                        .set((world_file_data.world_file_data_drunk_world.get() && world_file_data.world_file_data_remix_world.get()));
+                    if world_file_data.world_file_data_zenith_world.get() {
+                        world_file_data.world_file_data_no_traps_world.set(true);
+                    }
+                }
+                if (num >= 302i32) {
+                    world_file_data.world_file_data_skyblock_world.set(binary_reader.read_boolean());
+                }
+            }
+        } else if (num >= 112i32) {
+            if binary_reader.read_boolean() {
+                world_file_data.world_file_data_game_mode.set(1i32);
+            } else {
+                world_file_data.world_file_data_game_mode.set(0i32);
+            }
+        }
+        if (num >= 141i32) {
+            world_file_data.world_file_data_creation_time.set(DateTime::from_binary(binary_reader.read_int64()));
+        } else if !cloud_save {
+            world_file_data.world_file_data_creation_time.set(crate::files::get_creation_time(&file.clone()));
+        } else {
+            world_file_data.world_file_data_creation_time.set(DateTime::now());
+        }
+        if (num >= 284i32) {
+            world_file_data.world_file_data_last_played.set(DateTime::from_binary(binary_reader.read_int64()));
+        } else if !cloud_save {
+            world_file_data.world_file_data_last_played.set(crate::files::get_last_write_time_utc(&file.clone()));
+        } else {
+            world_file_data.world_file_data_last_played.set(Default::default());
+        }
+        if (num >= 63i32) {
+            binary_reader.read_byte();
+        }
+        if (num >= 44i32) {
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+        }
+        if (num >= 60i32) {
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+        }
+        if (num >= 61i32) {
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+        }
+        binary_reader.read_int32();
+        binary_reader.read_int32();
+        binary_reader.read_double();
+        binary_reader.read_double();
+        binary_reader.read_double();
+        binary_reader.read_boolean();
+        binary_reader.read_int32();
+        binary_reader.read_boolean();
+        if (num >= 70i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        binary_reader.read_int32();
+        binary_reader.read_int32();
+        world_file_data::set_has_crimson(g, &world_file_data, ((num >= 56i32) && binary_reader.read_boolean()));
+        binary_reader.read_boolean();
+        binary_reader.read_boolean();
+        binary_reader.read_boolean();
+        if (num >= 66i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 44i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 44i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 44i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 44i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 64i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 64i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 118i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 29i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 29i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 34i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 29i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 32i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 37i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (num >= 56i32) {
+            binary_reader.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        binary_reader.read_boolean();
+        binary_reader.read_boolean();
+        binary_reader.read_byte();
+        if (num >= 23i32) {
+            binary_reader.read_int32();
+        }
+        world_file_data.world_file_data_is_hard_mode.set(((num >= 23i32) && binary_reader.read_boolean()));
+        if (num >= 257i32) {
+            binary_reader.read_boolean();
+        }
+        binary_reader.read_int32();
+        binary_reader.read_int32();
+        binary_reader.read_int32();
+        binary_reader.read_double();
+        if (num >= 118i32) {
+            binary_reader.read_double();
+        }
+        if (num >= 113i32) {
+            binary_reader.read_byte();
+        }
+        if (num >= 53i32) {
+            binary_reader.read_boolean();
+            binary_reader.read_int32();
+            binary_reader.read_single();
+        }
+        if (num >= 54i32) {
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+            binary_reader.read_int32();
+        }
+        if (num >= 55i32) {
+            binary_reader.read_byte();
+            binary_reader.read_byte();
+            binary_reader.read_byte();
+        }
+        if (num >= 60i32) {
+            binary_reader.read_byte();
+            binary_reader.read_byte();
+            binary_reader.read_byte();
+            binary_reader.read_byte();
+            binary_reader.read_byte();
+        }
+        if (num >= 60i32) {
+            binary_reader.read_int32();
+        }
+        if (num >= 62i32) {
+            binary_reader.read_int16();
+        }
+        if (num >= 88i32) {
+            binary_reader.read_single();
+        }
+        if (num < 95i32) {
+            return Flow::Return(world_file_data.clone());
+        }
+        {
+            let mut num2: i32 = binary_reader.read_int32();
+            while (num2 > 0i32) {
+                binary_reader.read_string();
+                num2 -= 1;
+            }
+        }
+        if (num < 99i32) {
+            return Flow::Return(world_file_data.clone());
+        }
+        binary_reader.read_boolean();
+        if (num < 101i32) {
+            return Flow::Return(world_file_data.clone());
+        }
+        binary_reader.read_int32();
+        if (num < 104i32) {
+            return Flow::Return(world_file_data.clone());
+        }
+        binary_reader.read_boolean();
+        if (num >= 129i32) {
+            binary_reader.read_boolean();
+        }
+        if (num >= 201i32) {
+            binary_reader.read_boolean();
+        }
+        if (num >= 107i32) {
+            binary_reader.read_int32();
+        }
+        if (num >= 108i32) {
+            binary_reader.read_int32();
+        }
+        if (num < 109i32) {
+            return Flow::Return(world_file_data.clone());
+        }
+        banner_system::validate_world(g, binary_reader.clone(), num);
+        if (num < 128i32) {
+            return Flow::Return(world_file_data.clone());
+        }
+        binary_reader.read_boolean();
+        if (num < 131i32) {
+            return Flow::Return(world_file_data.clone());
+        }
+        binary_reader.read_boolean();
+        binary_reader.read_boolean();
+        binary_reader.read_boolean();
+        world_file_data.world_file_data_defeated_moonlord.set(binary_reader.read_boolean());
+        return Flow::Return(world_file_data.clone());
+        Flow::Next
+    }) {
+        Some(Flow::Return(v_)) => {
+            return v_;
+        }
+        Some(_) => unreachable!(),
+        None => {
+            let exception = Cut;
+            {
+                return world_file_data::from_invalid_world(g, file.clone(), cloud_save, g.status_id.unknown_error.get(), exception.clone());
+            }
+        }
+    }
+}
+
+/// `IO.WorldFile.LoadBestiary` (WorldFile.cs:3436).
+#[inline]
+pub fn load_bestiary<'a>(g: &'a Gen, mut reader: Stream, mut load_version_number: i32) {
+    bestiary_unlocks_tracker::load(g, &g.main.bestiary_tracker.get(), reader.clone(), load_version_number);
+}
+
+/// `IO.WorldFile.LoadBestiaryForVersionsBefore210` (WorldFile.cs:3441).
+#[inline]
+pub fn load_bestiary_for_versions_before210<'a>(g: &'a Gen) {
+    bestiary_unlocks_tracker::fill_based_on_version_before210(g, &g.main.bestiary_tracker.get());
+}
+
+/// `IO.WorldFile.LoadChests` (WorldFile.cs:2752).
+pub fn load_chests<'a>(g: &'a Gen, mut reader: Stream) {
+    let mut num: i32 = (reader.read_int16() as i32);
+    let mut num2: i32 = 0i32;
+    if (g.world_file.version_number.get() < 294i32) {
+        num2 = (reader.read_int16() as i32);
+    }
+    let mut i: i32 = Default::default();
+    {
+        i = 0i32;
+        while (i < num) {
+            let mut x: i32 = reader.read_int32();
+            let mut y: i32 = reader.read_int32();
+            let mut chest: Ref<chest::Object> = chest::create_world_chest(g, i, x, y);
+            chest.name.set(reader.read_string());
+            if (g.world_file.version_number.get() >= 294i32) {
+                let mut num3: i32 = reader.read_int32();
+                chest::resize(g, &chest, num3);
+                num2 = num3;
+            }
+            let mut num4: i32 = Default::default();
+            let mut num5: i32 = Default::default();
+            if (num2 < chest.max_items.get()) {
+                num4 = num2;
+                num5 = 0i32;
+            } else {
+                num4 = chest.max_items.get();
+                num5 = (num2 - chest.max_items.get());
+            }
+            {
+                let mut j: i32 = 0i32;
+                while (j < num4) {
+                    let mut num6: i16 = reader.read_int16();
+                    let mut item: Ref<item::Object> = item::new(g);
+                    if ((num6 as i32) > 0i32) {
+                        item::net_defaults(g, &item, reader.read_int32());
+                        item.stack.set((num6 as i32));
+                        crate::given::item_prefix_i32(g, &item, (reader.read_byte() as i32));
+                    } else if ((num6 as i32) < 0i32) {
+                        item::net_defaults(g, &item, reader.read_int32());
+                        crate::given::item_prefix_i32(g, &item, (reader.read_byte() as i32));
+                        item.stack.set(1i32);
+                    }
+                    unsafe { chest.item.r() }.at((j) as usize).set(item.clone());
+                    j += 1;
+                }
+            }
+            {
+                let mut k: i32 = 0i32;
+                while (k < num5) {
+                    let mut num6: i16 = reader.read_int16();
+                    if ((num6 as i32) > 0i32) {
+                        reader.read_int32();
+                        reader.read_byte();
+                    }
+                    k += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    let mut list: List<point16::Struct> = List::<point16::Struct>::new();
+    {
+        let mut l: i32 = 0i32;
+        while (l < i) {
+            if !unsafe { g.main.chest.r() }.at((l) as usize).get().is_null() {
+                let mut item2: point16::Struct = point16::new_i32_i32(
+                    g,
+                    unsafe { g.main.chest.r() }.at((l) as usize).get().x.get(),
+                    unsafe { g.main.chest.r() }.at((l) as usize).get().y.get(),
+                );
+                if list.contains(&item2) {
+                    chest::remove_chest(g, l);
+                } else {
+                    list.add(item2);
+                }
+            }
+            l += 1;
+        }
+    }
+    {
+        while (i < 8000i32) {
+            chest::remove_chest(g, i);
+            i += 1;
+        }
+    }
+    if (g.world_file.version_number.get() < 115i32) {
+        world_file::fix_dresser_chests(g);
+    }
+}
+
+/// `IO.WorldFile.LoadCreativePowers` (WorldFile.cs:3452).
+#[inline]
+pub fn load_creative_powers<'a>(g: &'a Gen, mut reader: Stream, mut load_version_number: i32) {
+    creative_power_manager::load_from_world(g, &g.creative_power_manager.instance.get(), reader.clone(), load_version_number);
+}
+
+/// `IO.WorldFile.LoadDummies` (WorldFile.cs:2906).
+#[inline]
+pub fn load_dummies<'a>(g: &'a Gen, mut reader: Stream) {
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            reader.read_int16();
+            reader.read_int16();
+            i += 1;
+        }
+    }
+}
+
+/// `IO.WorldFile.LoadFileFormatHeader` (WorldFile.cs:1928).
+pub fn load_file_format_header<'a>(g: &'a Gen, mut reader: Stream, importance: &mut Arr<bool>, positions: &mut Arr<i32>) -> bool {
+    (*importance) = Default::default();
+    (*positions) = Default::default();
+    if ({
+        let x_ = reader.read_int32();
+        g.world_file.version_number.set(x_);
+        x_
+    } >= 135i32)
+    {
+        match attempt_of("FormatException", || -> Flow<bool> {
+            g.main.world_file_metadata.set(file_metadata::read_binary_reader_file_type(g, reader.clone(), 2u8));
+            Flow::Next
+        }) {
+            Some(_) => {}
+            None => {
+                return false;
+            }
+        }
+    } else {
+        g.main.world_file_metadata.set(file_metadata::from_current_settings(g, 2u8));
+    }
+    let mut num: i16 = reader.read_int16();
+    (*positions) = Arr::<i32>::new((num as i32));
+    {
+        let mut i: i32 = 0i32;
+        while (i < (num as i32)) {
+            (*positions).at((i) as usize).set(reader.read_int32());
+            i += 1;
+        }
+    }
+    let mut num2: u16 = reader.read_u_int16();
+    (*importance) = Arr::<bool>::new((num2 as i32));
+    let mut b: u8 = 0u8;
+    let mut b2: u8 = 128u8;
+    {
+        let mut i: i32 = 0i32;
+        while (i < (num2 as i32)) {
+            if ((b2 as i32) == 128i32) {
+                b = reader.read_byte();
+                b2 = 1u8;
+            } else {
+                b2 = ((b2 as i32).wrapping_shl(1i32 as u32) as u8);
+            }
+            if (((b as i32) & (b2 as i32)) == (b2 as i32)) {
+                (*importance).at((i) as usize).set(true);
+            }
+            i += 1;
+        }
+    }
+    return true;
+}
+
+/// `IO.WorldFile.LoadFooter` (WorldFile.cs:3022).
+#[inline]
+pub fn load_footer<'a>(g: &'a Gen, mut reader: Stream) -> i32 {
+    if !reader.read_boolean() {
+        return g.status_id.bad_footer.get();
+    }
+    if (reader.read_string() != g.main.world_name.get()) {
+        return g.status_id.bad_footer.get();
+    }
+    if (reader.read_int32() != g.main.active_world_file_data.get().world_file_data_world_id.get()) {
+        return g.status_id.bad_footer.get();
+    }
+    return g.status_id.ok.get();
+}
+
+/// `IO.WorldFile.LoadHeader` (WorldFile.cs:1978).
+#[inline]
+pub fn load_header<'a>(g: &'a Gen, mut reader: Stream) {
+    let mut version_number: i32 = g.world_file.version_number.get();
+    g.main.world_name.set(reader.read_string());
+    if (version_number >= 179i32) {
+        let mut seed: Str = (if (version_number != 179i32) { reader.read_string() } else { Str::new(&(reader.read_int32()).to_string()) });
+        world_file_data::set_seed(g, &g.main.active_world_file_data.get(), seed.clone());
+        g.main.active_world_file_data.get().world_file_data_world_generator_version.set(reader.read_u_int64());
+    }
+    if (version_number >= 181i32) {
+        g.main.active_world_file_data.get().world_file_data_unique_id.set(Guid::new(reader.read_bytes(16i32)));
+    } else {
+        g.main.active_world_file_data.get().world_file_data_unique_id.set(Guid::random());
+    }
+    g.main.active_world_file_data.get().world_file_data_world_id.set(reader.read_int32());
+    g.main.left_world.set((reader.read_int32() as f32));
+    g.main.right_world.set((reader.read_int32() as f32));
+    g.main.top_world.set((reader.read_int32() as f32));
+    g.main.bottom_world.set((reader.read_int32() as f32));
+    g.main.max_tiles_y.set(reader.read_int32());
+    g.main.max_tiles_x.set(reader.read_int32());
+    world_gen::clear_world(g);
+    world_file::load_world_flags(g, reader.clone(), version_number);
+}
+
+/// `IO.WorldFile.LoadNPCs` (WorldFile.cs:2916).
+pub fn load_np_cs<'a>(g: &'a Gen, mut reader: Stream) {
+    if (g.world_file.version_number.get() >= 268i32) {
+        let mut num: i32 = reader.read_int32();
+        while ({
+            let o_ = num;
+            num = o_ - 1;
+            o_
+        } > 0i32)
+        {
+            g.npc.shimmered_town_np_cs.get().at((reader.read_int32()) as usize).set(true);
+        }
+    }
+    let mut num2: i32 = 0i32;
+    let mut flag: bool = reader.read_boolean();
+    while flag {
+        let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((num2) as usize).get();
+        if (g.world_file.version_number.get() >= 190i32) {
+            npc::set_defaults(g, &n_pc, reader.read_int32(), Default::default());
+        } else {
+            npc::set_defaults(g, &n_pc, npcid::from_legacy_name(g, reader.read_string()), Default::default());
+        }
+        npc::set_given_name2(g, &n_pc, reader.read_string());
+        {
+            let v_ = &n_pc.position;
+            let w_ = reader.read_single();
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &n_pc.position;
+            let w_ = reader.read_single();
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        n_pc.homeless.set(reader.read_boolean());
+        n_pc.home_tile_x.set(reader.read_int32());
+        n_pc.home_tile_y.set(reader.read_int32());
+        if ((g.world_file.version_number.get() >= 213i32) && bits_byte::get_item(g, &mut { bits_byte::op_implicit_u8(g, reader.read_byte()) }, 0i32)) {
+            n_pc.town_npc_variation_index.set(reader.read_int32());
+        }
+        if (g.world_file.version_number.get() >= 315i32) {
+            n_pc.homeless_despawn.set(reader.read_boolean());
+        }
+        num2 += 1;
+        flag = reader.read_boolean();
+    }
+    if (g.world_file.version_number.get() >= 140i32) {
+        flag = reader.read_boolean();
+        while flag {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((num2) as usize).get();
+            if (g.world_file.version_number.get() >= 190i32) {
+                npc::set_defaults(g, &n_pc, reader.read_int32(), Default::default());
+            } else {
+                npc::set_defaults(g, &n_pc, npcid::from_legacy_name(g, reader.read_string()), Default::default());
+            }
+            n_pc.position.set(utils::read_vector2(g, reader.clone()));
+            num2 += 1;
+            flag = reader.read_boolean();
+        }
+    }
+    if (g.world_file.version_number.get() < 251i32) {
+        g.npc.unlocked_merchant_spawn.set(npc::any_np_cs(g, 17i32));
+        g.npc.unlocked_demolitionist_spawn.set(npc::any_np_cs(g, 38i32));
+        g.npc.unlocked_party_girl_spawn.set(npc::any_np_cs(g, 208i32));
+        g.npc.unlocked_dye_trader_spawn.set(npc::any_np_cs(g, 207i32));
+        g.npc.unlocked_truffle_spawn.set(npc::any_np_cs(g, 160i32));
+        g.npc.unlocked_arms_dealer_spawn.set(npc::any_np_cs(g, 19i32));
+        g.npc.unlocked_nurse_spawn.set(npc::any_np_cs(g, 18i32));
+        g.npc.unlocked_princess_spawn.set(npc::any_np_cs(g, 663i32));
+    }
+}
+
+/// `IO.WorldFile.LoadSigns` (WorldFile.cs:2860).
+pub fn load_signs<'a>(g: &'a Gen, mut reader: Stream) {
+    let mut num: i16 = reader.read_int16();
+    let mut i: i32 = Default::default();
+    {
+        i = 0i32;
+        while (i < (num as i32)) {
+            let mut text: Str = reader.read_string();
+            let mut num2: i32 = reader.read_int32();
+            let mut num3: i32 = reader.read_int32();
+            let mut tile: TileRef<'a> = g.grid.at(num2, num3);
+            let mut sign: Ref<sign::Object> = Default::default();
+            if (tile::active(g, tile) && unsafe { g.main.tile_sign.r() }.at((tile.type_.get() as i32) as usize).get()) {
+                sign = Ref::new(sign::Object::default());
+                sign.text.set(text.clone());
+                sign.x.set(num2);
+                sign.y.set(num3);
+            } else {
+                sign = Default::default();
+            }
+            unsafe { g.main.sign.r() }.at((i) as usize).set(sign.clone());
+            i += 1;
+        }
+    }
+    let mut list: List<point16::Struct> = List::<point16::Struct>::new();
+    {
+        let mut j: i32 = 0i32;
+        while (j < 32000i32) {
+            if !unsafe { g.main.sign.r() }.at((j) as usize).get().is_null() {
+                let mut item: point16::Struct = point16::new_i32_i32(
+                    g,
+                    unsafe { g.main.sign.r() }.at((j) as usize).get().x.get(),
+                    unsafe { g.main.sign.r() }.at((j) as usize).get().y.get(),
+                );
+                if list.contains(&item) {
+                    unsafe { g.main.sign.r() }.at((j) as usize).set(Default::default());
+                } else {
+                    list.add(item);
+                }
+            }
+            j += 1;
+        }
+    }
+    {
+        while (i < 32000i32) {
+            unsafe { g.main.sign.r() }.at((i) as usize).set(Default::default());
+            i += 1;
+        }
+    }
+}
+
+/// `IO.WorldFile.LoadTileEntities` (WorldFile.cs:3349).
+pub fn load_tile_entities<'a>(g: &'a Gen, mut reader: Stream) {
+    tile_entity::clear(g);
+    let mut num: i32 = reader.read_int32();
+    let mut num2: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut tile_entity: Ref<tile_entity::Object> = tile_entity::read(g, reader.clone(), g.world_file.version_number.get(), false);
+            tile_entity.id.set({
+                let o_ = num2;
+                num2 = o_ + 1;
+                o_
+            });
+            let mut result: Ref<tile_entity::Object> = Default::default();
+            if crate::given::tile_entity_at(g, (tile_entity.position.get().x as i32), (tile_entity.position.get().y as i32), &mut result, tile_entity::is) {
+                tile_entity::remove(g, result.clone(), false);
+            }
+            tile_entity::add(g, tile_entity.clone());
+            i += 1;
+        }
+    }
+    g.tile_entity.tile_entities_next_id.set(num);
+    let mut list: List<Ref<tile_entity::Object>> = List::<Ref<tile_entity::Object>>::new();
+    {
+        let s2_ = g.tile_entity.by_position.get().to_list();
+        for i2_ in 0..s2_.count() {
+            let mut item: KeyValue<point16::Struct, Ref<tile_entity::Object>> = s2_.get(i2_);
+            if !world_gen::in_world_i32_i32_i32(g, (item.value.clone().position.get().x as i32), (item.value.clone().position.get().y as i32), 1i32) {
+                list.add(item.value.clone());
+            } else if !tile_entities_manager::check_valid_tile(
+                g,
+                &g.tile_entity.manager.get(),
+                (item.value.clone().type_.get() as i32),
+                (item.value.clone().position.get().x as i32),
+                (item.value.clone().position.get().y as i32),
+            ) {
+                list.add(item.value.clone());
+            }
+        }
+    }
+    match attempt(|| -> Flow<()> {
+        {
+            let s4_ = list.clone();
+            for i4_ in 0..s4_.count() {
+                let mut item2: Ref<tile_entity::Object> = s4_.get(i4_);
+                tile_entity::remove(g, item2.clone(), false);
+            }
+        }
+        Flow::Next
+    }) {
+        Some(_) => {}
+        None => {}
+    }
+    'l5: for e_ in g.tile_entity.by_id.get().to_list().to_vec() {
+        let mut value = e_.value;
+        {
+            tile_entity::v_on_world_loaded(g, &value);
+        }
+    }
+}
+
+/// `IO.WorldFile.LoadTownManager` (WorldFile.cs:3425).
+#[inline]
+pub fn load_town_manager<'a>(g: &'a Gen, mut reader: Stream) {
+    town_room_manager::load(g, &g.world_gen.town_manager.get(), reader.clone());
+}
+
+/// `IO.WorldFile.LoadWeightedPressurePlates` (WorldFile.cs:3407).
+#[inline]
+pub fn load_weighted_pressure_plates<'a>(g: &'a Gen, mut reader: Stream) {
+    pressure_plate_helper::reset(g);
+    g.pressure_plate_helper.needs_first_update.set(true);
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut key: Point = Point::new(reader.read_int32(), reader.read_int32());
+            g.pressure_plate_helper.pressure_plates_pressed.get().add(key, Arr::<bool>::new(255i32));
+            i += 1;
+        }
+    }
+}
+
+/// `IO.WorldFile.LoadWorldFlags` (WorldFile.cs:2007).
+pub fn load_world_flags<'a>(g: &'a Gen, mut reader: Stream, mut version: i32) {
+    if (version >= 209i32) {
+        main::set_game_mode(g, reader.read_int32());
+        if (version >= 222i32) {
+            g.main.drunk_world.set(reader.read_boolean());
+        }
+        if (version >= 227i32) {
+            g.main.get_good_world.set(reader.read_boolean());
+        }
+        if (version >= 238i32) {
+            g.main.tenth_anniversary_world.set(reader.read_boolean());
+        }
+        if (version >= 239i32) {
+            g.main.dont_starve_world.set(reader.read_boolean());
+        }
+        if (version >= 241i32) {
+            g.main.not_the_bees_world.set(reader.read_boolean());
+        }
+        if (version >= 249i32) {
+            g.main.remix_world.set(reader.read_boolean());
+        }
+        if (version >= 266i32) {
+            g.main.no_traps_world.set(reader.read_boolean());
+        }
+        if (version >= 267i32) {
+            g.main.zenith_world.set(reader.read_boolean());
+        } else {
+            g.main.zenith_world.set((g.main.remix_world.get() && g.main.drunk_world.get()));
+        }
+        if (version >= 302i32) {
+            g.main.skyblock_world.set(reader.read_boolean());
+        }
+    } else {
+        if (version >= 112i32) {
+            main::set_game_mode(g, (if reader.read_boolean() { 1i32 } else { 0i32 }));
+        } else {
+            main::set_game_mode(g, 0i32);
+        }
+        if ((version == 208i32) && reader.read_boolean()) {
+            main::set_game_mode(g, 2i32);
+        }
+    }
+    if (version >= 141i32) {
+        g.main.active_world_file_data.get().world_file_data_creation_time.set(DateTime::from_binary(reader.read_int64()));
+    }
+    if (version >= 284i32) {
+        g.main.active_world_file_data.get().world_file_data_last_played.set(DateTime::from_binary(reader.read_int64()));
+    }
+    g.main.moon_type.set((reader.read_byte() as i32));
+    g.main.tree_x.get().at((0i32) as usize).set(reader.read_int32());
+    g.main.tree_x.get().at((1i32) as usize).set(reader.read_int32());
+    g.main.tree_x.get().at((2i32) as usize).set(reader.read_int32());
+    g.main.tree_style.get().at((0i32) as usize).set(reader.read_int32());
+    g.main.tree_style.get().at((1i32) as usize).set(reader.read_int32());
+    g.main.tree_style.get().at((2i32) as usize).set(reader.read_int32());
+    g.main.tree_style.get().at((3i32) as usize).set(reader.read_int32());
+    g.main.cave_back_x.get().at((0i32) as usize).set(reader.read_int32());
+    g.main.cave_back_x.get().at((1i32) as usize).set(reader.read_int32());
+    g.main.cave_back_x.get().at((2i32) as usize).set(reader.read_int32());
+    g.main.cave_back_style.get().at((0i32) as usize).set(reader.read_int32());
+    g.main.cave_back_style.get().at((1i32) as usize).set(reader.read_int32());
+    g.main.cave_back_style.get().at((2i32) as usize).set(reader.read_int32());
+    g.main.cave_back_style.get().at((3i32) as usize).set(reader.read_int32());
+    g.main.ice_back_style.set(reader.read_int32());
+    g.main.jungle_back_style.set(reader.read_int32());
+    g.main.hell_back_style.set(reader.read_int32());
+    g.main.spawn_tile_x.set(reader.read_int32());
+    g.main.spawn_tile_y.set(reader.read_int32());
+    g.main.world_surface.set(reader.read_double());
+    g.main.rock_layer.set(reader.read_double());
+    g.world_file.temp_time.set(reader.read_double());
+    g.world_file.temp_day_time.set(reader.read_boolean());
+    g.world_file.temp_moon_phase.set(reader.read_int32());
+    g.world_file.temp_blood_moon.set(reader.read_boolean());
+    g.world_file.temp_eclipse.set(reader.read_boolean());
+    g.main.eclipse.set(g.world_file.temp_eclipse.get());
+    g.main.dungeon_x.set(reader.read_int32());
+    g.main.dungeon_y.set(reader.read_int32());
+    g.world_gen.crimson.set(reader.read_boolean());
+    g.npc.downed_boss1.set(reader.read_boolean());
+    g.npc.downed_boss2.set(reader.read_boolean());
+    g.npc.downed_boss3.set(reader.read_boolean());
+    g.npc.downed_queen_bee.set(reader.read_boolean());
+    g.npc.downed_mech_boss1.set(reader.read_boolean());
+    g.npc.downed_mech_boss2.set(reader.read_boolean());
+    g.npc.downed_mech_boss3.set(reader.read_boolean());
+    g.npc.downed_mech_boss_any.set(reader.read_boolean());
+    g.npc.downed_plant_boss.set(reader.read_boolean());
+    g.npc.downed_golem_boss.set(reader.read_boolean());
+    if (version >= 118i32) {
+        g.npc.downed_slime_king.set(reader.read_boolean());
+    }
+    g.npc.saved_goblin.set(reader.read_boolean());
+    g.npc.saved_wizard.set(reader.read_boolean());
+    g.npc.saved_mech.set(reader.read_boolean());
+    g.npc.downed_goblins.set(reader.read_boolean());
+    g.npc.downed_clown.set(reader.read_boolean());
+    g.npc.downed_frost.set(reader.read_boolean());
+    g.npc.downed_pirates.set(reader.read_boolean());
+    g.world_gen.shadow_orb_smashed.set(reader.read_boolean());
+    g.world_gen.spawn_meteor.set(reader.read_boolean());
+    g.world_gen.shadow_orb_count.set((reader.read_byte() as i32));
+    g.world_gen.altar_count.set(reader.read_int32());
+    g.main.hard_mode.set(reader.read_boolean());
+    if (version >= 257i32) {
+        g.main.after_party_of_doom.set(reader.read_boolean());
+    } else {
+        g.main.after_party_of_doom.set(false);
+    }
+    g.main.invasion_delay.set(reader.read_int32());
+    g.main.invasion_size.set(reader.read_int32());
+    g.main.invasion_type.set(reader.read_int32());
+    g.main.invasion_x.set(reader.read_double());
+    if (version >= 118i32) {
+        g.main.slime_rain_time.set(reader.read_double());
+    }
+    if (version >= 113i32) {
+        g.main.sundial_cooldown.set((reader.read_byte() as i32));
+    }
+    g.world_file.temp_raining.set(reader.read_boolean());
+    g.world_file.temp_rain_time.set(reader.read_int32());
+    g.world_file.temp_max_rain.set(reader.read_single());
+    world_file::fix_endless_rain_worlds(g);
+    g.world_gen_saved_ore_tiers.cobalt.set(reader.read_int32());
+    g.world_gen_saved_ore_tiers.mythril.set(reader.read_int32());
+    g.world_gen_saved_ore_tiers.adamantite.set(reader.read_int32());
+    world_gen::set_bg(g, 0i32, (reader.read_byte() as i32));
+    world_gen::set_bg(g, 1i32, (reader.read_byte() as i32));
+    world_gen::set_bg(g, 2i32, (reader.read_byte() as i32));
+    world_gen::set_bg(g, 3i32, (reader.read_byte() as i32));
+    world_gen::set_bg(g, 4i32, (reader.read_byte() as i32));
+    world_gen::set_bg(g, 5i32, (reader.read_byte() as i32));
+    world_gen::set_bg(g, 6i32, (reader.read_byte() as i32));
+    world_gen::set_bg(g, 7i32, (reader.read_byte() as i32));
+    g.main.cloud_bg_active.set((reader.read_int32() as f32));
+    g.main.cloud_bg_alpha.set((if ((g.main.cloud_bg_active.get() as f64) < 1.0f64) { 0.0f32 } else { 1.0f32 }));
+    g.main.cloud_bg_active.set(((-g.rand().next_i32_i32(8640i32, 86400i32)) as f32));
+    g.main.num_clouds.set((reader.read_int16() as i32));
+    g.main.wind_speed_target.set(reader.read_single());
+    g.main.wind_speed_current.set(g.main.wind_speed_target.get());
+    if (version < 95i32) {
+        return;
+    }
+    g.main.angler_who_finished_today.get().clear();
+    {
+        let mut num: i32 = reader.read_int32();
+        while (num > 0i32) {
+            g.main.angler_who_finished_today.get().add(reader.read_string());
+            num -= 1;
+        }
+    }
+    if (version < 99i32) {
+        return;
+    }
+    g.npc.saved_angler.set(reader.read_boolean());
+    if (version < 101i32) {
+        return;
+    }
+    g.main.angler_quest.set(reader.read_int32());
+    if (version < 104i32) {
+        return;
+    }
+    g.npc.saved_stylist.set(reader.read_boolean());
+    if (version >= 129i32) {
+        g.npc.saved_tax_collector.set(reader.read_boolean());
+    }
+    if (version >= 201i32) {
+        g.npc.saved_golfer.set(reader.read_boolean());
+    }
+    if (version < 107i32) {
+        if ((g.main.invasion_type.get() > 0i32) && (g.main.invasion_size.get() > 0i32)) {
+            main::fake_load_invasion_start(g);
+        }
+    } else {
+        g.main.invasion_size_start.set(reader.read_int32());
+    }
+    if (version < 108i32) {
+        g.world_file.temp_cultist_delay.set(86400i32);
+    } else {
+        g.world_file.temp_cultist_delay.set(reader.read_int32());
+    }
+    if (version < 109i32) {
+        return;
+    }
+    banner_system::load(g, reader.clone(), version);
+    if (version < 128i32) {
+        return;
+    }
+    g.main.fast_forward_time_to_dawn.set(reader.read_boolean());
+    if (version < 131i32) {
+        return;
+    }
+    g.npc.downed_fishron.set(reader.read_boolean());
+    g.npc.downed_martians.set(reader.read_boolean());
+    g.npc.downed_ancient_cultist.set(reader.read_boolean());
+    g.npc.downed_moonlord.set(reader.read_boolean());
+    g.npc.downed_halloween_king.set(reader.read_boolean());
+    g.npc.downed_halloween_tree.set(reader.read_boolean());
+    g.npc.downed_christmas_ice_queen.set(reader.read_boolean());
+    g.npc.downed_christmas_santank.set(reader.read_boolean());
+    g.npc.downed_christmas_tree.set(reader.read_boolean());
+    if (version < 140i32) {
+        return;
+    }
+    g.npc.downed_tower_solar.set(reader.read_boolean());
+    g.npc.downed_tower_vortex.set(reader.read_boolean());
+    g.npc.downed_tower_nebula.set(reader.read_boolean());
+    g.npc.downed_tower_stardust.set(reader.read_boolean());
+    g.npc.tower_active_solar.set(reader.read_boolean());
+    g.npc.tower_active_vortex.set(reader.read_boolean());
+    g.npc.tower_active_nebula.set(reader.read_boolean());
+    g.npc.tower_active_stardust.set(reader.read_boolean());
+    g.npc.lunar_apocalypse_is_up.set(reader.read_boolean());
+    if g.npc.tower_active_solar.get() {
+        g.npc.shield_strength_tower_solar.set(npc::get_shield_strength_tower_max(g));
+    }
+    if g.npc.tower_active_vortex.get() {
+        g.npc.shield_strength_tower_vortex.set(npc::get_shield_strength_tower_max(g));
+    }
+    if g.npc.tower_active_nebula.get() {
+        g.npc.shield_strength_tower_nebula.set(npc::get_shield_strength_tower_max(g));
+    }
+    if g.npc.tower_active_stardust.get() {
+        g.npc.shield_strength_tower_stardust.set(npc::get_shield_strength_tower_max(g));
+    }
+    if (version < 170i32) {
+        g.world_file.temp_party_manual.set(false);
+        g.world_file.temp_party_genuine.set(false);
+        g.world_file.temp_party_cooldown.set(0i32);
+        g.world_file.temp_party_celebrating_np_cs.get().clear();
+    } else {
+        g.world_file.temp_party_manual.set(reader.read_boolean());
+        g.world_file.temp_party_genuine.set(reader.read_boolean());
+        g.world_file.temp_party_cooldown.set(reader.read_int32());
+        let mut num2: i32 = reader.read_int32();
+        g.world_file.temp_party_celebrating_np_cs.get().clear();
+        {
+            let mut i: i32 = 0i32;
+            while (i < num2) {
+                g.world_file.temp_party_celebrating_np_cs.get().add(reader.read_int32());
+                i += 1;
+            }
+        }
+    }
+    if (version < 174i32) {
+        g.world_file.temp_sandstorm_happening.set(false);
+        g.world_file.temp_sandstorm_time_left.set(0i32);
+        g.world_file.temp_sandstorm_severity.set(0.0f32);
+        g.world_file.temp_sandstorm_intended_severity.set(0.0f32);
+    } else {
+        g.world_file.temp_sandstorm_happening.set(reader.read_boolean());
+        g.world_file.temp_sandstorm_time_left.set(reader.read_int32());
+        g.world_file.temp_sandstorm_severity.set(reader.read_single());
+        g.world_file.temp_sandstorm_intended_severity.set(reader.read_single());
+    }
+    dd2_event::load(g, reader.clone(), version);
+    if (version > 194i32) {
+        world_gen::set_bg(g, 8i32, (reader.read_byte() as i32));
+    } else {
+        world_gen::set_bg(g, 8i32, 0i32);
+    }
+    if (version >= 215i32) {
+        world_gen::set_bg(g, 9i32, (reader.read_byte() as i32));
+    } else {
+        world_gen::set_bg(g, 9i32, 0i32);
+    }
+    if (version > 195i32) {
+        world_gen::set_bg(g, 10i32, (reader.read_byte() as i32));
+        world_gen::set_bg(g, 11i32, (reader.read_byte() as i32));
+        world_gen::set_bg(g, 12i32, (reader.read_byte() as i32));
+    } else {
+        world_gen::set_bg(g, 10i32, g.world_gen.tree_bg1.get());
+        world_gen::set_bg(g, 11i32, g.world_gen.tree_bg1.get());
+        world_gen::set_bg(g, 12i32, g.world_gen.tree_bg1.get());
+    }
+    if (version >= 204i32) {
+        g.npc.combat_book_was_used.set(reader.read_boolean());
+    }
+    if (version < 207i32) {
+        g.world_file.temp_lantern_night_cooldown.set(0i32);
+        g.world_file.temp_lantern_night_genuine.set(false);
+        g.world_file.temp_lantern_night_manual.set(false);
+        g.world_file.temp_lantern_night_next_night_is_genuine.set(false);
+    } else {
+        g.world_file.temp_lantern_night_cooldown.set(reader.read_int32());
+        g.world_file.temp_lantern_night_genuine.set(reader.read_boolean());
+        g.world_file.temp_lantern_night_manual.set(reader.read_boolean());
+        g.world_file.temp_lantern_night_next_night_is_genuine.set(reader.read_boolean());
+    }
+    tree_tops_info::load(g, &g.world_gen.tree_tops.get(), reader.clone(), version);
+    if (version >= 212i32) {
+        g.main.force_halloween_for_today.set(reader.read_boolean());
+        g.main.force_x_mas_for_today.set(reader.read_boolean());
+    } else {
+        g.main.force_halloween_for_today.set(false);
+        g.main.force_x_mas_for_today.set(false);
+    }
+    if (version >= 216i32) {
+        g.world_gen_saved_ore_tiers.copper.set(reader.read_int32());
+        g.world_gen_saved_ore_tiers.iron.set(reader.read_int32());
+        g.world_gen_saved_ore_tiers.silver.set(reader.read_int32());
+        g.world_gen_saved_ore_tiers.gold.set(reader.read_int32());
+    } else {
+        g.world_gen_saved_ore_tiers.copper.set((-1i32));
+        g.world_gen_saved_ore_tiers.iron.set((-1i32));
+        g.world_gen_saved_ore_tiers.silver.set((-1i32));
+        g.world_gen_saved_ore_tiers.gold.set((-1i32));
+    }
+    if (version >= 217i32) {
+        g.npc.bought_cat.set(reader.read_boolean());
+        g.npc.bought_dog.set(reader.read_boolean());
+        g.npc.bought_bunny.set(reader.read_boolean());
+    } else {
+        g.npc.bought_cat.set(false);
+        g.npc.bought_dog.set(false);
+        g.npc.bought_bunny.set(false);
+    }
+    if (version >= 223i32) {
+        g.npc.downed_empress_of_light.set(reader.read_boolean());
+        g.npc.downed_queen_slime.set(reader.read_boolean());
+    } else {
+        g.npc.downed_empress_of_light.set(false);
+        g.npc.downed_queen_slime.set(false);
+    }
+    if (version >= 240i32) {
+        g.npc.downed_deerclops.set(reader.read_boolean());
+    } else {
+        g.npc.downed_deerclops.set(false);
+    }
+    if (version >= 250i32) {
+        g.npc.unlocked_slime_blue_spawn.set(reader.read_boolean());
+    } else {
+        g.npc.unlocked_slime_blue_spawn.set(false);
+    }
+    if (version >= 251i32) {
+        g.npc.unlocked_merchant_spawn.set(reader.read_boolean());
+        g.npc.unlocked_demolitionist_spawn.set(reader.read_boolean());
+        g.npc.unlocked_party_girl_spawn.set(reader.read_boolean());
+        g.npc.unlocked_dye_trader_spawn.set(reader.read_boolean());
+        g.npc.unlocked_truffle_spawn.set(reader.read_boolean());
+        g.npc.unlocked_arms_dealer_spawn.set(reader.read_boolean());
+        g.npc.unlocked_nurse_spawn.set(reader.read_boolean());
+        g.npc.unlocked_princess_spawn.set(reader.read_boolean());
+    } else {
+        g.npc.unlocked_merchant_spawn.set(false);
+        g.npc.unlocked_demolitionist_spawn.set(false);
+        g.npc.unlocked_party_girl_spawn.set(false);
+        g.npc.unlocked_dye_trader_spawn.set(false);
+        g.npc.unlocked_truffle_spawn.set(false);
+        g.npc.unlocked_arms_dealer_spawn.set(false);
+        g.npc.unlocked_nurse_spawn.set(false);
+        g.npc.unlocked_princess_spawn.set(false);
+    }
+    if (version >= 259i32) {
+        g.npc.combat_book_volume_two_was_used.set(reader.read_boolean());
+    } else {
+        g.npc.combat_book_volume_two_was_used.set(false);
+    }
+    if (version >= 260i32) {
+        g.npc.peddlers_satchel_was_used.set(reader.read_boolean());
+    } else {
+        g.npc.peddlers_satchel_was_used.set(false);
+    }
+    if (version >= 261i32) {
+        g.npc.unlocked_slime_green_spawn.set(reader.read_boolean());
+        g.npc.unlocked_slime_old_spawn.set(reader.read_boolean());
+        g.npc.unlocked_slime_purple_spawn.set(reader.read_boolean());
+        g.npc.unlocked_slime_rainbow_spawn.set(reader.read_boolean());
+        g.npc.unlocked_slime_red_spawn.set(reader.read_boolean());
+        g.npc.unlocked_slime_yellow_spawn.set(reader.read_boolean());
+        g.npc.unlocked_slime_copper_spawn.set(reader.read_boolean());
+    } else {
+        g.npc.unlocked_slime_green_spawn.set(false);
+        g.npc.unlocked_slime_old_spawn.set(false);
+        g.npc.unlocked_slime_purple_spawn.set(false);
+        g.npc.unlocked_slime_rainbow_spawn.set(false);
+        g.npc.unlocked_slime_red_spawn.set(false);
+        g.npc.unlocked_slime_yellow_spawn.set(false);
+        g.npc.unlocked_slime_copper_spawn.set(false);
+    }
+    if (version >= 264i32) {
+        g.main.fast_forward_time_to_dusk.set(reader.read_boolean());
+        g.main.moondial_cooldown.set((reader.read_byte() as i32));
+    } else {
+        g.main.fast_forward_time_to_dusk.set(false);
+        g.main.moondial_cooldown.set(0i32);
+    }
+    if (version >= 287i32) {
+        g.main.force_halloween_forever.set(reader.read_boolean());
+        g.main.force_x_mas_forever.set(reader.read_boolean());
+    } else {
+        g.main.force_halloween_forever.set(false);
+        g.main.force_x_mas_forever.set(false);
+    }
+    if (version >= 288i32) {
+        g.main.vampire_seed.set(reader.read_boolean());
+    } else {
+        g.main.vampire_seed.set(false);
+    }
+    if (version >= 296i32) {
+        g.main.infected_seed.set(reader.read_boolean());
+    } else {
+        g.main.infected_seed.set(false);
+    }
+    if (version >= 291i32) {
+        g.world_file.temp_meteor_shower_count.set(reader.read_int32());
+        g.world_file.temp_coin_rain.set(reader.read_int32());
+    } else {
+        g.world_file.temp_meteor_shower_count.set(0i32);
+        g.world_file.temp_coin_rain.set(0i32);
+    }
+    if (version >= 297i32) {
+        g.main.team_based_spawns_seed.set(reader.read_boolean());
+        extra_spawn_point_manager::read(g, reader.clone(), false);
+    } else {
+        g.main.team_based_spawns_seed.set(false);
+        extra_spawn_point_manager::clear(g);
+    }
+    g.main.dual_dungeons_seed.set(((version >= 304i32) && reader.read_boolean()));
+    g.main.more_lightning_seed.set(((version >= 323i32) && reader.read_boolean()));
+    g.main.no_lightning_seed.set(((version >= 323i32) && reader.read_boolean()));
+    main::update_time_rate(g);
+    if ((version >= 299i32) && (version < 313i32)) {
+        reader.read_u_int32();
+    }
+    g.set_manifest((if (version < 299i32) { Str::new("") } else { reader.read_string() }));
+}
+
+/// `IO.WorldFile.LoadWorld_LastMinuteFixes` (WorldFile.cs:1881).
+#[inline]
+pub fn load_world_last_minute_fixes<'a>(g: &'a Gen) {
+    if (g.world_file.version_number.get() < 258i32) {
+        world_file::convert_illuminant_paint_to_new_field(g);
+    }
+    world_file::fix_against_exploits(g);
+}
+
+/// `IO.WorldFile.LoadWorldTiles` (WorldFile.cs:2545).
+pub fn load_world_tiles<'a>(g: &'a Gen, mut reader: Stream, mut importance: Arr<bool>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_tiles_x.get()) {
+            let mut num: f32 = ((i as f32) / (g.main.max_tiles_x.get() as f32));
+            {
+                let mut j: i32 = 0i32;
+                while (j < g.main.max_tiles_y.get()) {
+                    let mut num2: i32 = (-1i32);
+                    let mut b2: u8 = Default::default();
+                    let mut b3: u8 = Default::default();
+                    let mut b: u8 = {
+                        let x_ = {
+                            let x_ = 0u8;
+                            b3 = x_;
+                            x_
+                        };
+                        b2 = x_;
+                        x_
+                    };
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    let mut b4: u8 = reader.read_byte();
+                    let mut flag: bool = false;
+                    if (((b4 as i32) & 1i32) == 1i32) {
+                        flag = true;
+                        b = reader.read_byte();
+                    }
+                    let mut flag2: bool = false;
+                    if (flag && (((b as i32) & 1i32) == 1i32)) {
+                        flag2 = true;
+                        b2 = reader.read_byte();
+                    }
+                    if (flag2 && (((b2 as i32) & 1i32) == 1i32)) {
+                        b3 = reader.read_byte();
+                    }
+                    let mut b5: u8 = Default::default();
+                    if (((b4 as i32) & 2i32) == 2i32) {
+                        tile::active_bool(g, tile, true);
+                        if (((b4 as i32) & 32i32) == 32i32) {
+                            b5 = reader.read_byte();
+                            num2 = (reader.read_byte() as i32);
+                            num2 = (num2.wrapping_shl(8i32 as u32) | (b5 as i32));
+                        } else {
+                            num2 = (reader.read_byte() as i32);
+                        }
+                        tile.type_.set((num2 as u16));
+                        if importance.at((num2) as usize).get() {
+                            tile.frame_x.set(reader.read_int16());
+                            tile.frame_y.set(reader.read_int16());
+                            if ((tile.type_.get() as i32) == 144i32) {
+                                tile.frame_y.set(0i16);
+                            }
+                        } else {
+                            tile.frame_x.set((-1i16));
+                            tile.frame_y.set((-1i16));
+                        }
+                        if (((b2 as i32) & 8i32) == 8i32) {
+                            tile::color_u8(g, tile, reader.read_byte());
+                        }
+                    }
+                    if (((b4 as i32) & 4i32) == 4i32) {
+                        tile.wall.set((reader.read_byte() as u16));
+                        if ((tile.wall.get() as i32) >= (g.wall_id.count.get() as i32)) {
+                            tile.wall.set(0u16);
+                        }
+                        if (((b2 as i32) & 16i32) == 16i32) {
+                            tile::wall_color_u8(g, tile, reader.read_byte());
+                        }
+                    }
+                    b5 = (((b4 as i32) & 24i32).wrapping_shr(3i32 as u32) as u8);
+                    if ((b5 as i32) != 0i32) {
+                        tile.liquid.set(reader.read_byte());
+                        if (((b2 as i32) & 128i32) == 128i32) {
+                            tile::shimmer_bool(g, tile, true);
+                        } else if ((b5 as i32) > 1i32) {
+                            if ((b5 as i32) == 2i32) {
+                                tile::lava_bool(g, tile, true);
+                            } else {
+                                tile::honey_bool(g, tile, true);
+                            }
+                        }
+                    }
+                    if ((b as i32) > 1i32) {
+                        if (((b as i32) & 2i32) == 2i32) {
+                            tile::wire_bool(g, tile, true);
+                        }
+                        if (((b as i32) & 4i32) == 4i32) {
+                            tile::wire2_bool(g, tile, true);
+                        }
+                        if (((b as i32) & 8i32) == 8i32) {
+                            tile::wire3_bool(g, tile, true);
+                        }
+                        b5 = (((b as i32) & 112i32).wrapping_shr(4i32 as u32) as u8);
+                        if (((b5 as i32) != 0i32) && unsafe { g.tile_id_sets.save_slopes.r() }.at((tile.type_.get() as i32) as usize).get()) {
+                            if ((b5 as i32) == 1i32) {
+                                tile::half_brick_bool(g, tile, true);
+                            } else {
+                                tile::slope_u8(g, tile, (((b5 as i32) - 1i32) as u8));
+                            }
+                        }
+                    }
+                    if ((b2 as i32) > 1i32) {
+                        if (((b2 as i32) & 2i32) == 2i32) {
+                            tile::actuator_bool(g, tile, true);
+                        }
+                        if (((b2 as i32) & 4i32) == 4i32) {
+                            tile::in_active_bool(g, tile, true);
+                        }
+                        if (((b2 as i32) & 32i32) == 32i32) {
+                            tile::wire4_bool(g, tile, true);
+                        }
+                        if (((b2 as i32) & 64i32) == 64i32) {
+                            b5 = reader.read_byte();
+                            tile.wall.set((((b5 as i32).wrapping_shl(8i32 as u32) | (tile.wall.get() as i32)) as u16));
+                            if ((tile.wall.get() as i32) >= (g.wall_id.count.get() as i32)) {
+                                tile.wall.set(0u16);
+                            }
+                        }
+                    }
+                    if ((b3 as i32) > 1i32) {
+                        if (((b3 as i32) & 2i32) == 2i32) {
+                            tile::invisible_block_bool(g, tile, true);
+                        }
+                        if (((b3 as i32) & 4i32) == 4i32) {
+                            tile::invisible_wall_bool(g, tile, true);
+                        }
+                        if (((b3 as i32) & 8i32) == 8i32) {
+                            tile::fullbright_block_bool(g, tile, true);
+                        }
+                        if (((b3 as i32) & 16i32) == 16i32) {
+                            tile::fullbright_wall_bool(g, tile, true);
+                        }
+                    }
+                    let mut num3: i32 = (match (((b4 as i32) & 192i32).wrapping_shr(6i32 as u32) as u8) {
+                        0u8 => 0i32,
+                        1u8 => (reader.read_byte() as i32),
+                        _ => (reader.read_int16() as i32),
+                    });
+                    if (num2 != (-1i32)) {
+                        if ((j as f64) <= g.main.world_surface.get()) {
+                            if (((j + num3) as f64) <= g.main.world_surface.get()) {
+                                {
+                                    let v_ = &unsafe { g.world_gen.tile_counts.r() }.at((num2) as usize);
+                                    let n_ = (v_.get() + ((num3 + 1i32) * 5i32));
+                                    v_.set(n_);
+                                }
+                            } else {
+                                let mut num4: i32 = i32_f64(((g.main.world_surface.get() - (j as f64)) + 1.0f64));
+                                let mut num5: i32 = ((num3 + 1i32) - num4);
+                                {
+                                    let v_ = &unsafe { g.world_gen.tile_counts.r() }.at((num2) as usize);
+                                    let n_ = (v_.get() + ((num4 * 5i32) + num5));
+                                    v_.set(n_);
+                                }
+                            }
+                        } else {
+                            {
+                                let v_ = &unsafe { g.world_gen.tile_counts.r() }.at((num2) as usize);
+                                let n_ = (v_.get() + (num3 + 1i32));
+                                v_.set(n_);
+                            }
+                        }
+                    }
+                    while (num3 > 0i32) {
+                        j += 1;
+                        tile::copy_from(g, g.grid.at(i, j), tile);
+                        num3 -= 1;
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    world_gen::add_up_alignment_counts(g, true);
+    if (g.world_file.version_number.get() < 105i32) {
+        world_gen::fix_hearts(g);
+    }
+}
+
+/// `IO.WorldFile.LoadWorld_Version1_Old_BeforeRelease88` (WorldFile.cs:3457).
+pub fn load_world_version1_old_before_release88<'a>(g: &'a Gen, mut file_io: Stream) -> i32 {
+    g.main.world_file_metadata.set(file_metadata::from_current_settings(g, 2u8));
+    let mut version_number: i32 = g.world_file.version_number.get();
+    if (version_number > 326i32) {
+        return g.status_id.later_version.get();
+    }
+    g.main.world_name.set(file_io.read_string());
+    g.main.active_world_file_data.get().world_file_data_world_id.set(file_io.read_int32());
+    g.main.left_world.set((file_io.read_int32() as f32));
+    g.main.right_world.set((file_io.read_int32() as f32));
+    g.main.top_world.set((file_io.read_int32() as f32));
+    g.main.bottom_world.set((file_io.read_int32() as f32));
+    g.main.max_tiles_y.set(file_io.read_int32());
+    g.main.max_tiles_x.set(file_io.read_int32());
+    if (version_number >= 112i32) {
+        main::set_game_mode(g, (if file_io.read_boolean() { 1i32 } else { 0i32 }));
+    } else {
+        main::set_game_mode(g, 0i32);
+    }
+    if (version_number >= 63i32) {
+        g.main.moon_type.set((file_io.read_byte() as i32));
+    } else {
+        world_gen::randomize_moon_state(g, g.rand().clone(), false);
+    }
+    world_gen::clear_world(g);
+    if (version_number >= 44i32) {
+        g.main.tree_x.get().at((0i32) as usize).set(file_io.read_int32());
+        g.main.tree_x.get().at((1i32) as usize).set(file_io.read_int32());
+        g.main.tree_x.get().at((2i32) as usize).set(file_io.read_int32());
+        g.main.tree_style.get().at((0i32) as usize).set(file_io.read_int32());
+        g.main.tree_style.get().at((1i32) as usize).set(file_io.read_int32());
+        g.main.tree_style.get().at((2i32) as usize).set(file_io.read_int32());
+        g.main.tree_style.get().at((3i32) as usize).set(file_io.read_int32());
+    }
+    if (version_number >= 60i32) {
+        g.main.cave_back_x.get().at((0i32) as usize).set(file_io.read_int32());
+        g.main.cave_back_x.get().at((1i32) as usize).set(file_io.read_int32());
+        g.main.cave_back_x.get().at((2i32) as usize).set(file_io.read_int32());
+        g.main.cave_back_style.get().at((0i32) as usize).set(file_io.read_int32());
+        g.main.cave_back_style.get().at((1i32) as usize).set(file_io.read_int32());
+        g.main.cave_back_style.get().at((2i32) as usize).set(file_io.read_int32());
+        g.main.cave_back_style.get().at((3i32) as usize).set(file_io.read_int32());
+        g.main.ice_back_style.set(file_io.read_int32());
+        if (version_number >= 61i32) {
+            g.main.jungle_back_style.set(file_io.read_int32());
+            g.main.hell_back_style.set(file_io.read_int32());
+        }
+    } else {
+        world_gen::randomize_cave_backgrounds(g);
+    }
+    g.main.spawn_tile_x.set(file_io.read_int32());
+    g.main.spawn_tile_y.set(file_io.read_int32());
+    g.main.world_surface.set(file_io.read_double());
+    g.main.rock_layer.set(file_io.read_double());
+    g.world_file.temp_time.set(file_io.read_double());
+    g.world_file.temp_day_time.set(file_io.read_boolean());
+    g.world_file.temp_moon_phase.set(file_io.read_int32());
+    g.world_file.temp_blood_moon.set(file_io.read_boolean());
+    if (version_number >= 70i32) {
+        g.world_file.temp_eclipse.set(file_io.read_boolean());
+        g.main.eclipse.set(g.world_file.temp_eclipse.get());
+    }
+    g.main.dungeon_x.set(file_io.read_int32());
+    g.main.dungeon_y.set(file_io.read_int32());
+    if (version_number >= 56i32) {
+        g.world_gen.crimson.set(file_io.read_boolean());
+    } else {
+        g.world_gen.crimson.set(false);
+    }
+    g.npc.downed_boss1.set(file_io.read_boolean());
+    g.npc.downed_boss2.set(file_io.read_boolean());
+    g.npc.downed_boss3.set(file_io.read_boolean());
+    if (version_number >= 66i32) {
+        g.npc.downed_queen_bee.set(file_io.read_boolean());
+    }
+    if (version_number >= 44i32) {
+        g.npc.downed_mech_boss1.set(file_io.read_boolean());
+        g.npc.downed_mech_boss2.set(file_io.read_boolean());
+        g.npc.downed_mech_boss3.set(file_io.read_boolean());
+        g.npc.downed_mech_boss_any.set(file_io.read_boolean());
+    }
+    if (version_number >= 64i32) {
+        g.npc.downed_plant_boss.set(file_io.read_boolean());
+        g.npc.downed_golem_boss.set(file_io.read_boolean());
+    }
+    if (version_number >= 29i32) {
+        g.npc.saved_goblin.set(file_io.read_boolean());
+        g.npc.saved_wizard.set(file_io.read_boolean());
+        if (version_number >= 34i32) {
+            g.npc.saved_mech.set(file_io.read_boolean());
+            if (version_number >= 80i32) {
+                g.npc.saved_stylist.set(file_io.read_boolean());
+            }
+        }
+        if (version_number >= 129i32) {
+            g.npc.saved_tax_collector.set(file_io.read_boolean());
+        }
+        if (version_number >= 201i32) {
+            g.npc.saved_golfer.set(file_io.read_boolean());
+        }
+        g.npc.downed_goblins.set(file_io.read_boolean());
+    }
+    if (version_number >= 32i32) {
+        g.npc.downed_clown.set(file_io.read_boolean());
+    }
+    if (version_number >= 37i32) {
+        g.npc.downed_frost.set(file_io.read_boolean());
+    }
+    if (version_number >= 56i32) {
+        g.npc.downed_pirates.set(file_io.read_boolean());
+    }
+    g.world_gen.shadow_orb_smashed.set(file_io.read_boolean());
+    g.world_gen.spawn_meteor.set(file_io.read_boolean());
+    g.world_gen.shadow_orb_count.set((file_io.read_byte() as i32));
+    if (version_number >= 23i32) {
+        g.world_gen.altar_count.set(file_io.read_int32());
+        g.main.hard_mode.set(file_io.read_boolean());
+    }
+    g.main.invasion_delay.set(file_io.read_int32());
+    g.main.invasion_size.set(file_io.read_int32());
+    g.main.invasion_type.set(file_io.read_int32());
+    g.main.invasion_x.set(file_io.read_double());
+    if (version_number >= 113i32) {
+        g.main.sundial_cooldown.set((file_io.read_byte() as i32));
+    }
+    if (version_number >= 53i32) {
+        g.world_file.temp_raining.set(file_io.read_boolean());
+        g.world_file.temp_rain_time.set(file_io.read_int32());
+        g.world_file.temp_max_rain.set(file_io.read_single());
+    }
+    if (version_number >= 54i32) {
+        g.world_gen_saved_ore_tiers.cobalt.set(file_io.read_int32());
+        g.world_gen_saved_ore_tiers.mythril.set(file_io.read_int32());
+        g.world_gen_saved_ore_tiers.adamantite.set(file_io.read_int32());
+    } else if ((version_number >= 23i32) && (g.world_gen.altar_count.get() == 0i32)) {
+        g.world_gen_saved_ore_tiers.cobalt.set((-1i32));
+        g.world_gen_saved_ore_tiers.mythril.set((-1i32));
+        g.world_gen_saved_ore_tiers.adamantite.set((-1i32));
+    } else {
+        g.world_gen_saved_ore_tiers.cobalt.set(107i32);
+        g.world_gen_saved_ore_tiers.mythril.set(108i32);
+        g.world_gen_saved_ore_tiers.adamantite.set(111i32);
+    }
+    let mut style: i32 = 0i32;
+    let mut style2: i32 = 0i32;
+    let mut style3: i32 = 0i32;
+    let mut style4: i32 = 0i32;
+    let mut style5: i32 = 0i32;
+    let mut style6: i32 = 0i32;
+    let mut style7: i32 = 0i32;
+    let mut style8: i32 = 0i32;
+    let mut style9: i32 = 0i32;
+    let mut style10: i32 = 0i32;
+    if (version_number >= 55i32) {
+        style = (file_io.read_byte() as i32);
+        style2 = (file_io.read_byte() as i32);
+        style3 = (file_io.read_byte() as i32);
+    }
+    if (version_number >= 60i32) {
+        style4 = (file_io.read_byte() as i32);
+        style5 = (file_io.read_byte() as i32);
+        style6 = (file_io.read_byte() as i32);
+        style7 = (file_io.read_byte() as i32);
+        style8 = (file_io.read_byte() as i32);
+    }
+    world_gen::set_bg(g, 0i32, style);
+    world_gen::set_bg(g, 1i32, style2);
+    world_gen::set_bg(g, 2i32, style3);
+    world_gen::set_bg(g, 3i32, style4);
+    world_gen::set_bg(g, 4i32, style5);
+    world_gen::set_bg(g, 5i32, style6);
+    world_gen::set_bg(g, 6i32, style7);
+    world_gen::set_bg(g, 7i32, style8);
+    world_gen::set_bg(g, 8i32, style9);
+    world_gen::set_bg(g, 9i32, style10);
+    world_gen::set_bg(g, 10i32, style);
+    world_gen::set_bg(g, 11i32, style);
+    world_gen::set_bg(g, 12i32, style);
+    if (version_number >= 60i32) {
+        g.main.cloud_bg_active.set((file_io.read_int32() as f32));
+        if (g.main.cloud_bg_active.get() >= 1.0f32) {
+            g.main.cloud_bg_alpha.set(1.0f32);
+        } else {
+            g.main.cloud_bg_alpha.set(0.0f32);
+        }
+    } else {
+        g.main.cloud_bg_active.set(((-g.rand().next_i32_i32(8640i32, 86400i32)) as f32));
+    }
+    if (version_number >= 62i32) {
+        g.main.num_clouds.set((file_io.read_int16() as i32));
+        g.main.wind_speed_target.set(file_io.read_single());
+        g.main.wind_speed_current.set(g.main.wind_speed_target.get());
+    } else {
+        world_gen::randomize_weather(g);
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_tiles_x.get()) {
+            let mut num: f32 = ((i as f32) / (g.main.max_tiles_x.get() as f32));
+            {
+                let mut j: i32 = 0i32;
+                while (j < g.main.max_tiles_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    let mut num2: i32 = (-1i32);
+                    tile::active_bool(g, tile, file_io.read_boolean());
+                    if tile::active(g, tile) {
+                        num2 = ((if (version_number <= 77i32) { (file_io.read_byte() as u16) } else { file_io.read_u_int16() }) as i32);
+                        tile.type_.set((num2 as u16));
+                        if (((tile.type_.get() as i32) == 127i32) || ((tile.type_.get() as i32) == 504i32)) {
+                            tile::active_bool(g, tile, false);
+                        }
+                        if ((version_number < 72i32)
+                            && ((((((tile.type_.get() as i32) == 35i32) || ((tile.type_.get() as i32) == 36i32)) || ((tile.type_.get() as i32) == 170i32))
+                                || ((tile.type_.get() as i32) == 171i32))
+                                || ((tile.type_.get() as i32) == 172i32)))
+                        {
+                            tile.frame_x.set(file_io.read_int16());
+                            tile.frame_y.set(file_io.read_int16());
+                        } else if unsafe { g.main.tile_frame_important.r() }.at((num2) as usize).get() {
+                            if ((version_number < 28i32) && (num2 == 4i32)) {
+                                tile.frame_x.set(0i16);
+                                tile.frame_y.set(0i16);
+                            } else if ((version_number < 40i32) && ((tile.type_.get() as i32) == 19i32)) {
+                                tile.frame_x.set(0i16);
+                                tile.frame_y.set(0i16);
+                            } else if ((version_number < 195i32) && ((tile.type_.get() as i32) == 49i32)) {
+                                tile.frame_x.set(0i16);
+                                tile.frame_y.set(0i16);
+                            } else {
+                                tile.frame_x.set(file_io.read_int16());
+                                tile.frame_y.set(file_io.read_int16());
+                                if ((tile.type_.get() as i32) == 144i32) {
+                                    tile.frame_y.set(0i16);
+                                }
+                            }
+                        } else {
+                            tile.frame_x.set((-1i16));
+                            tile.frame_y.set((-1i16));
+                        }
+                        if ((version_number >= 48i32) && file_io.read_boolean()) {
+                            tile::color_u8(g, tile, file_io.read_byte());
+                        }
+                    }
+                    if (version_number <= 25i32) {
+                        file_io.read_boolean();
+                    }
+                    if file_io.read_boolean() {
+                        tile.wall.set((file_io.read_byte() as u16));
+                        if ((tile.wall.get() as i32) >= (g.wall_id.count.get() as i32)) {
+                            tile.wall.set(0u16);
+                        }
+                        if ((version_number >= 48i32) && file_io.read_boolean()) {
+                            tile::wall_color_u8(g, tile, file_io.read_byte());
+                        }
+                    }
+                    if file_io.read_boolean() {
+                        tile.liquid.set(file_io.read_byte());
+                        tile::lava_bool(g, tile, file_io.read_boolean());
+                        if (version_number >= 51i32) {
+                            tile::honey_bool(g, tile, file_io.read_boolean());
+                        }
+                    }
+                    if (version_number >= 33i32) {
+                        tile::wire_bool(g, tile, file_io.read_boolean());
+                    }
+                    if (version_number >= 43i32) {
+                        tile::wire2_bool(g, tile, file_io.read_boolean());
+                        tile::wire3_bool(g, tile, file_io.read_boolean());
+                    }
+                    if (version_number >= 41i32) {
+                        tile::half_brick_bool(g, tile, file_io.read_boolean());
+                        if !unsafe { g.tile_id_sets.save_slopes.r() }.at((tile.type_.get() as i32) as usize).get() {
+                            tile::half_brick_bool(g, tile, false);
+                        }
+                        if (version_number >= 49i32) {
+                            tile::slope_u8(g, tile, file_io.read_byte());
+                            if !unsafe { g.tile_id_sets.save_slopes.r() }.at((tile.type_.get() as i32) as usize).get() {
+                                tile::slope_u8(g, tile, 0u8);
+                            }
+                        }
+                    }
+                    if (version_number >= 42i32) {
+                        tile::actuator_bool(g, tile, file_io.read_boolean());
+                        tile::in_active_bool(g, tile, file_io.read_boolean());
+                    }
+                    let mut num3: i32 = 0i32;
+                    if (version_number >= 25i32) {
+                        num3 = (file_io.read_int16() as i32);
+                    }
+                    if (num2 != (-1i32)) {
+                        if ((j as f64) <= g.main.world_surface.get()) {
+                            if (((j + num3) as f64) <= g.main.world_surface.get()) {
+                                {
+                                    let v_ = &unsafe { g.world_gen.tile_counts.r() }.at((num2) as usize);
+                                    let n_ = (v_.get() + ((num3 + 1i32) * 5i32));
+                                    v_.set(n_);
+                                }
+                            } else {
+                                let mut num4: i32 = i32_f64(((g.main.world_surface.get() - (j as f64)) + 1.0f64));
+                                let mut num5: i32 = ((num3 + 1i32) - num4);
+                                {
+                                    let v_ = &unsafe { g.world_gen.tile_counts.r() }.at((num2) as usize);
+                                    let n_ = (v_.get() + ((num4 * 5i32) + num5));
+                                    v_.set(n_);
+                                }
+                            }
+                        } else {
+                            {
+                                let v_ = &unsafe { g.world_gen.tile_counts.r() }.at((num2) as usize);
+                                let n_ = (v_.get() + (num3 + 1i32));
+                                v_.set(n_);
+                            }
+                        }
+                    }
+                    if (num3 > 0i32) {
+                        {
+                            let mut k: i32 = (j + 1i32);
+                            while (k < ((j + num3) + 1i32)) {
+                                tile::copy_from(g, g.grid.at(i, k), g.grid.at(i, j));
+                                k += 1;
+                            }
+                        }
+                        j = (j + num3);
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    world_gen::add_up_alignment_counts(g, true);
+    if (version_number < 67i32) {
+        world_gen::fix_sunflowers(g);
+    }
+    if (version_number < 72i32) {
+        world_gen::fix_chands(g);
+    }
+    let mut num6: i32 = 40i32;
+    if (version_number < 58i32) {
+        num6 = 20i32;
+    }
+    let mut num7: i32 = 1000i32;
+    {
+        let mut l: i32 = 0i32;
+        while (l < num7) {
+            'c4: {
+                if !file_io.read_boolean() {
+                    break 'c4;
+                }
+                let mut x: i32 = file_io.read_int32();
+                let mut y: i32 = file_io.read_int32();
+                let mut chest: Ref<chest::Object> = chest::create_world_chest(g, l, x, y);
+                if (version_number >= 85i32) {
+                    chest.name.set(crate::given::trim_user_string(file_io.read_string(), 20i32));
+                }
+                {
+                    let mut m: i32 = 0i32;
+                    while (m < 40i32) {
+                        'c5: {
+                            if (m >= num6) {
+                                break 'c5;
+                            }
+                            let mut num8: i32 = 0i32;
+                            num8 = ((if (version_number < 59i32) { (file_io.read_byte() as i16) } else { file_io.read_int16() }) as i32);
+                            if (num8 > 0i32) {
+                                if (version_number >= 38i32) {
+                                    item::net_defaults(g, &unsafe { chest.item.r() }.at((m) as usize).get(), file_io.read_int32());
+                                } else {
+                                    let mut type_: i16 = item_id::from_legacy_name(g, file_io.read_string(), version_number);
+                                    crate::given::item_set_defaults(g, &unsafe { chest.item.r() }.at((m) as usize).get(), (type_ as i32), Default::default());
+                                }
+                                unsafe { chest.item.r() }.at((m) as usize).get().stack.set(num8);
+                                if (version_number >= 36i32) {
+                                    crate::given::item_prefix_i32(g, &unsafe { chest.item.r() }.at((m) as usize).get(), (file_io.read_byte() as i32));
+                                }
+                            }
+                        }
+                        m += 1;
+                    }
+                }
+            }
+            l += 1;
+        }
+    }
+    {
+        let mut n: i32 = 0i32;
+        while (n < 1000i32) {
+            if file_io.read_boolean() {
+                let mut text: Str = file_io.read_string();
+                let mut num9: i32 = file_io.read_int32();
+                let mut num10: i32 = file_io.read_int32();
+                if (tile::active(g, g.grid.at(num9, num10))
+                    && (((g.grid.at(num9, num10).type_.get() as i32) == 55i32) || ((g.grid.at(num9, num10).type_.get() as i32) == 85i32)))
+                {
+                    g.main.sign.get().at((n) as usize).set(Ref::new(sign::Object::default()));
+                    unsafe { g.main.sign.r() }.at((n) as usize).get().x.set(num9);
+                    unsafe { g.main.sign.r() }.at((n) as usize).get().y.set(num10);
+                    unsafe { g.main.sign.r() }.at((n) as usize).get().text.set(text.clone());
+                }
+            }
+            n += 1;
+        }
+    }
+    let mut flag: bool = file_io.read_boolean();
+    let mut num11: i32 = 0i32;
+    while flag {
+        if (version_number >= 190i32) {
+            npc::set_defaults(g, &unsafe { g.main.npc.r() }.at((num11) as usize).get(), file_io.read_int32(), Default::default());
+        } else {
+            npc::set_defaults(g, &unsafe { g.main.npc.r() }.at((num11) as usize).get(), npcid::from_legacy_name(g, file_io.read_string()), Default::default());
+        }
+        if (version_number >= 83i32) {
+            npc::set_given_name2(g, &unsafe { g.main.npc.r() }.at((num11) as usize).get(), file_io.read_string());
+        }
+        {
+            let v_ = &unsafe { g.main.npc.r() }.at((num11) as usize).get().position;
+            let w_ = file_io.read_single();
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &unsafe { g.main.npc.r() }.at((num11) as usize).get().position;
+            let w_ = file_io.read_single();
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        unsafe { g.main.npc.r() }.at((num11) as usize).get().homeless.set(file_io.read_boolean());
+        unsafe { g.main.npc.r() }.at((num11) as usize).get().home_tile_x.set(file_io.read_int32());
+        unsafe { g.main.npc.r() }.at((num11) as usize).get().home_tile_y.set(file_io.read_int32());
+        flag = file_io.read_boolean();
+        num11 += 1;
+    }
+    if ((version_number >= 31i32) && (version_number <= 83i32)) {
+        npc::set_npc_name(g, file_io.read_string(), 17i32, true);
+        npc::set_npc_name(g, file_io.read_string(), 18i32, true);
+        npc::set_npc_name(g, file_io.read_string(), 19i32, true);
+        npc::set_npc_name(g, file_io.read_string(), 20i32, true);
+        npc::set_npc_name(g, file_io.read_string(), 22i32, true);
+        npc::set_npc_name(g, file_io.read_string(), 54i32, true);
+        npc::set_npc_name(g, file_io.read_string(), 38i32, true);
+        npc::set_npc_name(g, file_io.read_string(), 107i32, true);
+        npc::set_npc_name(g, file_io.read_string(), 108i32, true);
+        if (version_number >= 35i32) {
+            npc::set_npc_name(g, file_io.read_string(), 124i32, true);
+            if (version_number >= 65i32) {
+                npc::set_npc_name(g, file_io.read_string(), 160i32, true);
+                npc::set_npc_name(g, file_io.read_string(), 178i32, true);
+                npc::set_npc_name(g, file_io.read_string(), 207i32, true);
+                npc::set_npc_name(g, file_io.read_string(), 208i32, true);
+                npc::set_npc_name(g, file_io.read_string(), 209i32, true);
+                npc::set_npc_name(g, file_io.read_string(), 227i32, true);
+                npc::set_npc_name(g, file_io.read_string(), 228i32, true);
+                npc::set_npc_name(g, file_io.read_string(), 229i32, true);
+                if (version_number >= 79i32) {
+                    npc::set_npc_name(g, file_io.read_string(), 353i32, true);
+                }
+            }
+        }
+    }
+    if ((g.main.invasion_type.get() > 0i32) && (g.main.invasion_size.get() > 0i32)) {
+        main::fake_load_invasion_start(g);
+    }
+    if (version_number >= 7i32) {
+        let mut flag2: bool = file_io.read_boolean();
+        let mut text2: Str = file_io.read_string();
+        let mut num12: i32 = file_io.read_int32();
+        if (flag2 && ((text2.clone() == g.main.world_name.get()) || (num12 == main::get_world_id(g)))) {
+            return g.status_id.ok.get();
+        }
+        return g.status_id.unknown_error.get();
+    }
+    return g.status_id.ok.get();
+}
+
+/// `IO.WorldFile.LoadWorld_Version2` (WorldFile.cs:1786).
+pub fn load_world_version2<'a>(g: &'a Gen, mut reader: Stream) -> i32 {
+    reader.clone().set_position(0i64);
+    let mut importance: Arr<bool> = Default::default();
+    let mut positions: Arr<i32> = Default::default();
+    if !world_file::load_file_format_header(g, reader.clone(), &mut importance, &mut positions) {
+        return g.status_id.bad_section_pointer.get();
+    }
+    if (reader.clone().position() != (positions.at((0i32) as usize).get() as i64)) {
+        return g.status_id.bad_section_pointer.get();
+    }
+    world_file::load_header(g, reader.clone());
+    if (reader.clone().position() != (positions.at((1i32) as usize).get() as i64)) {
+        return g.status_id.bad_section_pointer.get();
+    }
+    world_file::load_world_tiles(g, reader.clone(), importance.clone());
+    if (reader.clone().position() != (positions.at((2i32) as usize).get() as i64)) {
+        return g.status_id.bad_section_pointer.get();
+    }
+    world_file::load_chests(g, reader.clone());
+    if (reader.clone().position() != (positions.at((3i32) as usize).get() as i64)) {
+        return g.status_id.bad_section_pointer.get();
+    }
+    world_file::load_signs(g, reader.clone());
+    if (reader.clone().position() != (positions.at((4i32) as usize).get() as i64)) {
+        return g.status_id.bad_section_pointer.get();
+    }
+    world_file::load_np_cs(g, reader.clone());
+    if (reader.clone().position() != (positions.at((5i32) as usize).get() as i64)) {
+        return g.status_id.bad_section_pointer.get();
+    }
+    if (g.world_file.version_number.get() >= 116i32) {
+        if (g.world_file.version_number.get() < 122i32) {
+            world_file::load_dummies(g, reader.clone());
+            if (reader.clone().position() != (positions.at((6i32) as usize).get() as i64)) {
+                return g.status_id.bad_section_pointer.get();
+            }
+        } else {
+            world_file::load_tile_entities(g, reader.clone());
+            if (reader.clone().position() != (positions.at((6i32) as usize).get() as i64)) {
+                return g.status_id.bad_section_pointer.get();
+            }
+        }
+    }
+    if (g.world_file.version_number.get() >= 170i32) {
+        world_file::load_weighted_pressure_plates(g, reader.clone());
+        if (reader.clone().position() != (positions.at((7i32) as usize).get() as i64)) {
+            return g.status_id.bad_section_pointer.get();
+        }
+    }
+    if (g.world_file.version_number.get() >= 189i32) {
+        world_file::load_town_manager(g, reader.clone());
+        if (reader.clone().position() != (positions.at((8i32) as usize).get() as i64)) {
+            return g.status_id.bad_section_pointer.get();
+        }
+    }
+    if (g.world_file.version_number.get() >= 210i32) {
+        world_file::load_bestiary(g, reader.clone(), g.world_file.version_number.get());
+        if (reader.clone().position() != (positions.at((9i32) as usize).get() as i64)) {
+            return g.status_id.bad_section_pointer.get();
+        }
+    } else {
+        world_file::load_bestiary_for_versions_before210(g);
+    }
+    if (g.world_file.version_number.get() >= 220i32) {
+        world_file::load_creative_powers(g, reader.clone(), g.world_file.version_number.get());
+        if (reader.clone().position() != (positions.at((10i32) as usize).get() as i64)) {
+            return g.status_id.bad_section_pointer.get();
+        }
+    }
+    world_file::load_world_last_minute_fixes(g);
+    return world_file::load_footer(g, reader.clone());
+}
+
+/// `IO.WorldFile.ResetTemps` (WorldFile.cs:619).
+#[inline]
+pub fn reset_temps<'a>(g: &'a Gen) {
+    g.world_file.temp_raining.set(false);
+    g.world_file.temp_max_rain.set(0.0f32);
+    g.world_file.temp_rain_time.set(0i32);
+    g.world_file.temp_day_time.set(true);
+    g.world_file.temp_blood_moon.set(false);
+    g.world_file.temp_eclipse.set(false);
+    g.world_file.temp_moon_phase.set(0i32);
+    g.main.angler_who_finished_today.get().clear();
+    g.main.angler_quest_finished.set(false);
+}
+
+/// `IO.WorldFile.ResetTempsToDayTime` (WorldFile.cs:1023).
+pub fn reset_temps_to_day_time<'a>(g: &'a Gen) {
+    g.world_file.temp_day_time.set(true);
+    g.world_file.temp_time.set(13500.0f64);
+    g.world_file.temp_moon_phase.set(0i32);
+    g.world_file.temp_blood_moon.set(false);
+    g.world_file.temp_eclipse.set(false);
+    g.world_file.temp_cultist_delay.set(86400i32);
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.graveyard_bloodmoon_start.get()) {
+        g.world_file.temp_day_time.set(false);
+        g.world_file.temp_blood_moon.set(true);
+        g.world_file.temp_time.set(1.0f64);
+    }
+    g.world_file.temp_party_manual.set(false);
+    g.world_file.temp_party_genuine.set(false);
+    if (g.main.tenth_anniversary_world.get() && !g.main.skyblock_world.get()) {
+        g.world_file.temp_party_genuine.set(true);
+    }
+    g.world_file.temp_party_cooldown.set(0i32);
+    g.world_file.temp_party_celebrating_np_cs.get().clear();
+    g.world_file.temp_sandstorm_happening.set(false);
+    g.world_file.temp_sandstorm_time_left.set(0i32);
+    g.world_file.temp_sandstorm_severity.set(0.0f32);
+    g.world_file.temp_sandstorm_intended_severity.set(0.0f32);
+    g.world_file.temp_lantern_night_cooldown.set(0i32);
+    g.world_file.temp_lantern_night_genuine.set(false);
+    g.world_file.temp_lantern_night_manual.set(false);
+    g.world_file.temp_lantern_night_next_night_is_genuine.set(false);
+    g.world_file.temp_meteor_shower_count.set(0i32);
+    g.world_file.temp_coin_rain.set(0i32);
+}
+
+/// `IO.WorldFile.SaveBestiary` (WorldFile.cs:3430).
+#[inline]
+pub fn save_bestiary<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    bestiary_unlocks_tracker::save(g, &g.main.bestiary_tracker.get(), writer.clone());
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveChests` (WorldFile.cs:1632).
+pub fn save_chests<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    let mut num: i16 = 0i16;
+    {
+        let mut i: i32 = 0i32;
+        while (i < 8000i32) {
+            'c1: {
+                let mut chest: Ref<chest::Object> = unsafe { g.main.chest.r() }.at((i) as usize).get();
+                if chest.is_null() {
+                    break 'c1;
+                }
+                let mut flag: bool = false;
+                {
+                    let mut j: i32 = chest.x.get();
+                    while (j <= (chest.x.get() + 1i32)) {
+                        {
+                            let mut k: i32 = chest.y.get();
+                            'l3: while (k <= (chest.y.get() + 1i32)) {
+                                if ((((j < 0i32) || (k < 0i32)) || (j >= g.main.max_tiles_x.get())) || (k >= g.main.max_tiles_y.get())) {
+                                    flag = true;
+                                    break 'l3;
+                                }
+                                let mut tile: TileRef<'a> = g.grid.at(j, k);
+                                if (!tile::active(g, tile) || !unsafe { g.main.tile_container.r() }.at((tile.type_.get() as i32) as usize).get()) {
+                                    flag = true;
+                                    break 'l3;
+                                }
+                                k += 1;
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                if flag {
+                    chest::remove_chest(g, i);
+                } else {
+                    num += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    writer.write_i16(num);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 8000i32) {
+            'c4: {
+                let mut chest: Ref<chest::Object> = unsafe { g.main.chest.r() }.at((i) as usize).get();
+                if chest.is_null() {
+                    break 'c4;
+                }
+                writer.write_i32(chest.x.get());
+                writer.write_i32(chest.y.get());
+                writer.write_str(chest.name.get());
+                writer.write_i32(chest.max_items.get());
+                {
+                    let mut l: i32 = 0i32;
+                    while (l < chest.max_items.get()) {
+                        'c5: {
+                            let mut item: Ref<item::Object> = unsafe { chest.item.r() }.at((l) as usize).get();
+                            if (item.is_null() || unsafe { g.item_id_sets.items_that_should_not_be_in_inventory.r() }.at((item.type_.get()) as usize).get()) {
+                                writer.write_i16(0i16);
+                                break 'c5;
+                            }
+                            if (item.stack.get() < 0i32) {
+                                item.stack.set(1i32);
+                            }
+                            writer.write_i16((item.stack.get() as i16));
+                            if (item.stack.get() > 0i32) {
+                                writer.write_i32(item.type_.get());
+                                writer.write_u8(item.prefix.get());
+                            }
+                        }
+                        l += 1;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveCreativePowers` (WorldFile.cs:3446).
+#[inline]
+pub fn save_creative_powers<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    creative_power_manager::save_to_world(g, &g.creative_power_manager.instance.get(), writer.clone());
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveFileFormatHeader` (WorldFile.cs:1188).
+pub fn save_file_format_header<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    let mut count: u16 = g.tile_id.count.get();
+    let mut num: i16 = 11i16;
+    writer.write_i32(326i32);
+    file_metadata::increment_and_write(g, &g.main.world_file_metadata.get(), writer.clone());
+    writer.write_i16(num);
+    {
+        let mut i: i32 = 0i32;
+        while (i < (num as i32)) {
+            writer.write_i32(0i32);
+            i += 1;
+        }
+    }
+    writer.write_u16(count);
+    let mut b: u8 = 0u8;
+    let mut b2: u8 = 1u8;
+    {
+        let mut i: i32 = 0i32;
+        while (i < (count as i32)) {
+            if unsafe { g.main.tile_frame_important.r() }.at((i) as usize).get() {
+                b = (((b as i32) | (b2 as i32)) as u8);
+            }
+            if ((b2 as i32) == 128i32) {
+                writer.write_u8(b);
+                b = 0u8;
+                b2 = 1u8;
+            } else {
+                b2 = ((b2 as i32).wrapping_shl(1i32 as u32) as u8);
+            }
+            i += 1;
+        }
+    }
+    if ((b2 as i32) != 1i32) {
+        writer.write_u8(b);
+    }
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveFooter` (WorldFile.cs:1778).
+#[inline]
+pub fn save_footer<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    writer.write_bool(true);
+    writer.write_str(g.main.world_name.get());
+    writer.write_i32(g.main.active_world_file_data.get().world_file_data_world_id.get());
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveHeaderPointers` (WorldFile.cs:1226).
+#[inline]
+pub fn save_header_pointers<'a>(g: &'a Gen, mut writer: Stream, mut pointers: Arr<i32>) -> i32 {
+    writer.clone().set_position(0i64);
+    writer.write_i32(326i32);
+    writer.clone().set_position(writer.clone().position() + 20i64);
+    writer.write_i16((pointers.len() as i16));
+    {
+        let mut i: i32 = 0i32;
+        while (i < pointers.len()) {
+            writer.write_i32(pointers.at((i) as usize).get());
+            i += 1;
+        }
+    }
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveNPCs` (WorldFile.cs:1729).
+pub fn save_np_cs<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    let mut array: Arr<bool> = g.npc.shimmered_town_np_cs.get().copy();
+    writer.write_i32(crate::given::count(&array.clone(), true));
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            if array.at((i) as usize).get() {
+                writer.write_i32(i);
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { g.main.npc.r() }.len()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((j) as usize).get();
+            if ((n_pc.active.get() && n_pc.town_npc.get()) && (n_pc.type_.get() != 368i32)) {
+                writer.write_bool(n_pc.active.get());
+                writer.write_i32(n_pc.net_id.get());
+                writer.write_str(npc::get_given_name2(g, &n_pc));
+                writer.write_f32(n_pc.position.get().x);
+                writer.write_f32(n_pc.position.get().y);
+                writer.write_bool(n_pc.homeless.get());
+                writer.write_i32(n_pc.home_tile_x.get());
+                writer.write_i32(n_pc.home_tile_y.get());
+                let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, 0u8);
+                bits_byte::set_item(g, &mut bits_byte, 0i32, n_pc.town_npc.get());
+                writer.write_u8(bits_byte::op_implicit_bits_byte(g, bits_byte));
+                if bits_byte::get_item(g, &mut bits_byte, 0i32) {
+                    writer.write_i32(n_pc.town_npc_variation_index.get());
+                }
+                writer.write_bool(n_pc.homeless_despawn.get());
+            }
+            j += 1;
+        }
+    }
+    writer.write_bool(false);
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { g.main.npc.r() }.len()) {
+            let mut n_pc2: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((k) as usize).get();
+            if (n_pc2.active.get() && unsafe { g.npcid_sets.saves_and_loads.r() }.at((n_pc2.type_.get()) as usize).get()) {
+                writer.write_bool(n_pc2.active.get());
+                writer.write_i32(n_pc2.net_id.get());
+                utils::write_vector2(g, writer.clone(), n_pc2.position.get());
+            }
+            k += 1;
+        }
+    }
+    writer.write_bool(false);
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveSigns` (WorldFile.cs:1704).
+pub fn save_signs<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    let mut num: i16 = 0i16;
+    {
+        let mut i: i32 = 0i32;
+        while (i < 32000i32) {
+            let mut sign: Ref<sign::Object> = unsafe { g.main.sign.r() }.at((i) as usize).get();
+            if (!sign.is_null() && !sign.text.get().is_null()) {
+                num += 1;
+            }
+            i += 1;
+        }
+    }
+    writer.write_i16(num);
+    {
+        let mut j: i32 = 0i32;
+        while (j < 32000i32) {
+            let mut sign: Ref<sign::Object> = unsafe { g.main.sign.r() }.at((j) as usize).get();
+            if (!sign.is_null() && !sign.text.get().is_null()) {
+                writer.write_str(sign.text.get());
+                writer.write_i32(sign.x.get());
+                writer.write_i32(sign.y.get());
+            }
+            j += 1;
+        }
+    }
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveTileEntities` (WorldFile.cs:3336).
+#[inline]
+pub fn save_tile_entities<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    {
+        writer.write_i32(unsafe { g.tile_entity.by_id.r() }.count());
+        {
+            let s1_ = g.tile_entity.by_id.get().to_list();
+            for i1_ in 0..s1_.count() {
+                let mut item: KeyValue<i32, Ref<tile_entity::Object>> = s1_.get(i1_);
+                tile_entity::write(g, writer.clone(), item.value.clone(), false);
+            }
+        }
+    }
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveTownManager` (WorldFile.cs:3419).
+#[inline]
+pub fn save_town_manager<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    town_room_manager::save(g, &g.world_gen.town_manager.get(), writer.clone());
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveWeightedPressurePlates` (WorldFile.cs:3393).
+#[inline]
+pub fn save_weighted_pressure_plates<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    {
+        writer.write_i32(unsafe { g.pressure_plate_helper.pressure_plates_pressed.r() }.count());
+        {
+            let s1_ = g.pressure_plate_helper.pressure_plates_pressed.get().to_list();
+            for i1_ in 0..s1_.count() {
+                let mut item: KeyValue<Point, Arr<bool>> = s1_.get(i1_);
+                writer.write_i32(item.key.clone().x);
+                writer.write_i32(item.key.clone().y);
+            }
+        }
+    }
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveWorldFlags` (WorldFile.cs:1256).
+pub fn save_world_flags<'a>(g: &'a Gen, mut writer: Stream) {
+    writer.write_i32(main::get_game_mode(g));
+    writer.write_bool(g.main.drunk_world.get());
+    writer.write_bool(g.main.get_good_world.get());
+    writer.write_bool(g.main.tenth_anniversary_world.get());
+    writer.write_bool(g.main.dont_starve_world.get());
+    writer.write_bool(g.main.not_the_bees_world.get());
+    writer.write_bool(g.main.remix_world.get());
+    writer.write_bool(g.main.no_traps_world.get());
+    writer.write_bool(g.main.zenith_world.get());
+    writer.write_bool(g.main.skyblock_world.get());
+    writer.write_i64(g.main.active_world_file_data.get().world_file_data_creation_time.get().to_binary());
+    writer.write_i64(DateTime::utc_now().to_binary());
+    writer.write_u8((g.main.moon_type.get() as u8));
+    writer.write_i32(unsafe { g.main.tree_x.r() }.at((0i32) as usize).get());
+    writer.write_i32(unsafe { g.main.tree_x.r() }.at((1i32) as usize).get());
+    writer.write_i32(unsafe { g.main.tree_x.r() }.at((2i32) as usize).get());
+    writer.write_i32(unsafe { g.main.tree_style.r() }.at((0i32) as usize).get());
+    writer.write_i32(unsafe { g.main.tree_style.r() }.at((1i32) as usize).get());
+    writer.write_i32(unsafe { g.main.tree_style.r() }.at((2i32) as usize).get());
+    writer.write_i32(unsafe { g.main.tree_style.r() }.at((3i32) as usize).get());
+    writer.write_i32(unsafe { g.main.cave_back_x.r() }.at((0i32) as usize).get());
+    writer.write_i32(unsafe { g.main.cave_back_x.r() }.at((1i32) as usize).get());
+    writer.write_i32(unsafe { g.main.cave_back_x.r() }.at((2i32) as usize).get());
+    writer.write_i32(unsafe { g.main.cave_back_style.r() }.at((0i32) as usize).get());
+    writer.write_i32(unsafe { g.main.cave_back_style.r() }.at((1i32) as usize).get());
+    writer.write_i32(unsafe { g.main.cave_back_style.r() }.at((2i32) as usize).get());
+    writer.write_i32(unsafe { g.main.cave_back_style.r() }.at((3i32) as usize).get());
+    writer.write_i32(g.main.ice_back_style.get());
+    writer.write_i32(g.main.jungle_back_style.get());
+    writer.write_i32(g.main.hell_back_style.get());
+    writer.write_i32(g.main.spawn_tile_x.get());
+    writer.write_i32(g.main.spawn_tile_y.get());
+    writer.write_f64(g.main.world_surface.get());
+    writer.write_f64(g.main.rock_layer.get());
+    writer.write_f64(g.world_file.temp_time.get());
+    writer.write_bool(g.world_file.temp_day_time.get());
+    writer.write_i32(g.world_file.temp_moon_phase.get());
+    writer.write_bool(g.world_file.temp_blood_moon.get());
+    writer.write_bool(g.world_file.temp_eclipse.get());
+    writer.write_i32(g.main.dungeon_x.get());
+    writer.write_i32(g.main.dungeon_y.get());
+    writer.write_bool(g.world_gen.crimson.get());
+    writer.write_bool(g.npc.downed_boss1.get());
+    writer.write_bool(g.npc.downed_boss2.get());
+    writer.write_bool(g.npc.downed_boss3.get());
+    writer.write_bool(g.npc.downed_queen_bee.get());
+    writer.write_bool(g.npc.downed_mech_boss1.get());
+    writer.write_bool(g.npc.downed_mech_boss2.get());
+    writer.write_bool(g.npc.downed_mech_boss3.get());
+    writer.write_bool(g.npc.downed_mech_boss_any.get());
+    writer.write_bool(g.npc.downed_plant_boss.get());
+    writer.write_bool(g.npc.downed_golem_boss.get());
+    writer.write_bool(g.npc.downed_slime_king.get());
+    writer.write_bool(g.npc.saved_goblin.get());
+    writer.write_bool(g.npc.saved_wizard.get());
+    writer.write_bool(g.npc.saved_mech.get());
+    writer.write_bool(g.npc.downed_goblins.get());
+    writer.write_bool(g.npc.downed_clown.get());
+    writer.write_bool(g.npc.downed_frost.get());
+    writer.write_bool(g.npc.downed_pirates.get());
+    writer.write_bool(g.world_gen.shadow_orb_smashed.get());
+    writer.write_bool(g.world_gen.spawn_meteor.get());
+    writer.write_u8((g.world_gen.shadow_orb_count.get() as u8));
+    writer.write_i32(g.world_gen.altar_count.get());
+    writer.write_bool(g.main.hard_mode.get());
+    writer.write_bool(g.main.after_party_of_doom.get());
+    writer.write_i32(g.main.invasion_delay.get());
+    writer.write_i32(g.main.invasion_size.get());
+    writer.write_i32(g.main.invasion_type.get());
+    writer.write_f64(g.main.invasion_x.get());
+    writer.write_f64(g.main.slime_rain_time.get());
+    writer.write_u8((g.main.sundial_cooldown.get() as u8));
+    writer.write_bool(g.world_file.temp_raining.get());
+    writer.write_i32(g.world_file.temp_rain_time.get());
+    writer.write_f32(g.world_file.temp_max_rain.get());
+    writer.write_i32(g.world_gen_saved_ore_tiers.cobalt.get());
+    writer.write_i32(g.world_gen_saved_ore_tiers.mythril.get());
+    writer.write_i32(g.world_gen_saved_ore_tiers.adamantite.get());
+    writer.write_u8((g.world_gen.tree_bg1.get() as u8));
+    writer.write_u8((g.world_gen.corrupt_bg.get() as u8));
+    writer.write_u8((g.world_gen.jungle_bg.get() as u8));
+    writer.write_u8((g.world_gen.snow_bg.get() as u8));
+    writer.write_u8((g.world_gen.hallow_bg.get() as u8));
+    writer.write_u8((g.world_gen.crimson_bg.get() as u8));
+    writer.write_u8((g.world_gen.desert_bg.get() as u8));
+    writer.write_u8((g.world_gen.ocean_bg.get() as u8));
+    writer.write_i32(i32_f64((g.main.cloud_bg_active.get() as f64)));
+    writer.write_i16((g.main.num_clouds.get() as i16));
+    writer.write_f32(g.main.wind_speed_target.get());
+    writer.write_i32(unsafe { g.main.angler_who_finished_today.r() }.count());
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.main.angler_who_finished_today.r() }.count()) {
+            writer.write_str(unsafe { g.main.angler_who_finished_today.r() }.get(i));
+            i += 1;
+        }
+    }
+    writer.write_bool(g.npc.saved_angler.get());
+    writer.write_i32(g.main.angler_quest.get());
+    writer.write_bool(g.npc.saved_stylist.get());
+    writer.write_bool(g.npc.saved_tax_collector.get());
+    writer.write_bool(g.npc.saved_golfer.get());
+    writer.write_i32(g.main.invasion_size_start.get());
+    writer.write_i32(g.world_file.temp_cultist_delay.get());
+    banner_system::save(g, writer.clone());
+    writer.write_bool(g.main.fast_forward_time_to_dawn.get());
+    writer.write_bool(g.npc.downed_fishron.get());
+    writer.write_bool(g.npc.downed_martians.get());
+    writer.write_bool(g.npc.downed_ancient_cultist.get());
+    writer.write_bool(g.npc.downed_moonlord.get());
+    writer.write_bool(g.npc.downed_halloween_king.get());
+    writer.write_bool(g.npc.downed_halloween_tree.get());
+    writer.write_bool(g.npc.downed_christmas_ice_queen.get());
+    writer.write_bool(g.npc.downed_christmas_santank.get());
+    writer.write_bool(g.npc.downed_christmas_tree.get());
+    writer.write_bool(g.npc.downed_tower_solar.get());
+    writer.write_bool(g.npc.downed_tower_vortex.get());
+    writer.write_bool(g.npc.downed_tower_nebula.get());
+    writer.write_bool(g.npc.downed_tower_stardust.get());
+    writer.write_bool(g.npc.tower_active_solar.get());
+    writer.write_bool(g.npc.tower_active_vortex.get());
+    writer.write_bool(g.npc.tower_active_nebula.get());
+    writer.write_bool(g.npc.tower_active_stardust.get());
+    writer.write_bool(g.npc.lunar_apocalypse_is_up.get());
+    writer.write_bool(g.world_file.temp_party_manual.get());
+    writer.write_bool(g.world_file.temp_party_genuine.get());
+    writer.write_i32(g.world_file.temp_party_cooldown.get());
+    writer.write_i32(unsafe { g.world_file.temp_party_celebrating_np_cs.r() }.count());
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { g.world_file.temp_party_celebrating_np_cs.r() }.count()) {
+            writer.write_i32(unsafe { g.world_file.temp_party_celebrating_np_cs.r() }.get(j));
+            j += 1;
+        }
+    }
+    writer.write_bool(g.world_file.temp_sandstorm_happening.get());
+    writer.write_i32(g.world_file.temp_sandstorm_time_left.get());
+    writer.write_f32(g.world_file.temp_sandstorm_severity.get());
+    writer.write_f32(g.world_file.temp_sandstorm_intended_severity.get());
+    writer.write_bool(g.npc.saved_bartender.get());
+    dd2_event::save(g, writer.clone());
+    writer.write_u8((g.world_gen.mushroom_bg.get() as u8));
+    writer.write_u8((g.world_gen.underworld_bg.get() as u8));
+    writer.write_u8((g.world_gen.tree_bg2.get() as u8));
+    writer.write_u8((g.world_gen.tree_bg3.get() as u8));
+    writer.write_u8((g.world_gen.tree_bg4.get() as u8));
+    writer.write_bool(g.npc.combat_book_was_used.get());
+    writer.write_i32(g.world_file.temp_lantern_night_cooldown.get());
+    writer.write_bool(g.world_file.temp_lantern_night_genuine.get());
+    writer.write_bool(g.world_file.temp_lantern_night_manual.get());
+    writer.write_bool(g.world_file.temp_lantern_night_next_night_is_genuine.get());
+    tree_tops_info::save(g, &g.world_gen.tree_tops.get(), writer.clone());
+    writer.write_bool(g.main.force_halloween_for_today.get());
+    writer.write_bool(g.main.force_x_mas_for_today.get());
+    writer.write_i32(g.world_gen_saved_ore_tiers.copper.get());
+    writer.write_i32(g.world_gen_saved_ore_tiers.iron.get());
+    writer.write_i32(g.world_gen_saved_ore_tiers.silver.get());
+    writer.write_i32(g.world_gen_saved_ore_tiers.gold.get());
+    writer.write_bool(g.npc.bought_cat.get());
+    writer.write_bool(g.npc.bought_dog.get());
+    writer.write_bool(g.npc.bought_bunny.get());
+    writer.write_bool(g.npc.downed_empress_of_light.get());
+    writer.write_bool(g.npc.downed_queen_slime.get());
+    writer.write_bool(g.npc.downed_deerclops.get());
+    writer.write_bool(g.npc.unlocked_slime_blue_spawn.get());
+    writer.write_bool(g.npc.unlocked_merchant_spawn.get());
+    writer.write_bool(g.npc.unlocked_demolitionist_spawn.get());
+    writer.write_bool(g.npc.unlocked_party_girl_spawn.get());
+    writer.write_bool(g.npc.unlocked_dye_trader_spawn.get());
+    writer.write_bool(g.npc.unlocked_truffle_spawn.get());
+    writer.write_bool(g.npc.unlocked_arms_dealer_spawn.get());
+    writer.write_bool(g.npc.unlocked_nurse_spawn.get());
+    writer.write_bool(g.npc.unlocked_princess_spawn.get());
+    writer.write_bool(g.npc.combat_book_volume_two_was_used.get());
+    writer.write_bool(g.npc.peddlers_satchel_was_used.get());
+    writer.write_bool(g.npc.unlocked_slime_green_spawn.get());
+    writer.write_bool(g.npc.unlocked_slime_old_spawn.get());
+    writer.write_bool(g.npc.unlocked_slime_purple_spawn.get());
+    writer.write_bool(g.npc.unlocked_slime_rainbow_spawn.get());
+    writer.write_bool(g.npc.unlocked_slime_red_spawn.get());
+    writer.write_bool(g.npc.unlocked_slime_yellow_spawn.get());
+    writer.write_bool(g.npc.unlocked_slime_copper_spawn.get());
+    writer.write_bool(g.main.fast_forward_time_to_dusk.get());
+    writer.write_u8((g.main.moondial_cooldown.get() as u8));
+    writer.write_bool(g.main.force_halloween_forever.get());
+    writer.write_bool(g.main.force_x_mas_forever.get());
+    writer.write_bool(g.main.vampire_seed.get());
+    writer.write_bool(g.main.infected_seed.get());
+    writer.write_i32(g.world_file.temp_meteor_shower_count.get());
+    writer.write_i32(g.world_file.temp_coin_rain.get());
+    writer.write_bool(g.main.team_based_spawns_seed.get());
+    extra_spawn_point_manager::write(g, writer.clone(), false);
+    writer.write_bool(g.main.dual_dungeons_seed.get());
+    writer.write_bool(g.main.more_lightning_seed.get());
+    writer.write_bool(g.main.no_lightning_seed.get());
+    writer.write_str(g.manifest());
+}
+
+/// `IO.WorldFile.SaveWorldHeader` (WorldFile.cs:1239).
+#[inline]
+pub fn save_world_header<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    writer.write_str(g.main.world_name.get());
+    writer.write_str(world_file_data::get_seed_text2(g, &g.main.active_world_file_data.get()));
+    writer.write_u64(g.main.active_world_file_data.get().world_file_data_world_generator_version.get());
+    writer.write_bytes(&g.main.active_world_file_data.get().world_file_data_unique_id.get().to_byte_array());
+    writer.write_i32(g.main.active_world_file_data.get().world_file_data_world_id.get());
+    writer.write_i32(i32_f64((g.main.left_world.get() as f64)));
+    writer.write_i32(i32_f64((g.main.right_world.get() as f64)));
+    writer.write_i32(i32_f64((g.main.top_world.get() as f64)));
+    writer.write_i32(i32_f64((g.main.bottom_world.get() as f64)));
+    writer.write_i32(g.main.max_tiles_y.get());
+    writer.write_i32(g.main.max_tiles_x.get());
+    world_file::save_world_flags(g, writer.clone());
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveWorldTiles` (WorldFile.cs:1450).
+pub fn save_world_tiles<'a>(g: &'a Gen, mut writer: Stream) -> i32 {
+    let mut array: Arr<u8> = Arr::<u8>::new(16i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_tiles_x.get()) {
+            let mut num: f32 = ((i as f32) / (g.main.max_tiles_x.get() as f32));
+            let mut num2: i32 = Default::default();
+            {
+                num2 = 0i32;
+                while (num2 < g.main.max_tiles_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, num2);
+                    let mut num3: i32 = 4i32;
+                    let mut b3: u8 = Default::default();
+                    let mut b4: u8 = Default::default();
+                    let mut b2: u8 = Default::default();
+                    let mut b: u8 = {
+                        let x_ = {
+                            let x_ = {
+                                let x_ = 0u8;
+                                b4 = x_;
+                                x_
+                            };
+                            b3 = x_;
+                            x_
+                        };
+                        b2 = x_;
+                        x_
+                    };
+                    let mut flag: bool = false;
+                    if tile::active(g, tile) {
+                        flag = true;
+                    }
+                    if flag {
+                        b = (((b as i32) | 2i32) as u8);
+                        array.at((num3) as usize).set((tile.type_.get() as u8));
+                        num3 += 1;
+                        if ((tile.type_.get() as i32) > 255i32) {
+                            array.at((num3) as usize).set(((tile.type_.get() as i32).wrapping_shr(8i32 as u32) as u8));
+                            num3 += 1;
+                            b = (((b as i32) | 32i32) as u8);
+                        }
+                        if unsafe { g.main.tile_frame_important.r() }.at((tile.type_.get() as i32) as usize).get() {
+                            array.at((num3) as usize).set((((tile.frame_x.get() as i32) & 255i32) as u8));
+                            num3 += 1;
+                            array.at((num3) as usize).set((((tile.frame_x.get() as i32) & 65280i32).wrapping_shr(8i32 as u32) as u8));
+                            num3 += 1;
+                            array.at((num3) as usize).set((((tile.frame_y.get() as i32) & 255i32) as u8));
+                            num3 += 1;
+                            array.at((num3) as usize).set((((tile.frame_y.get() as i32) & 65280i32).wrapping_shr(8i32 as u32) as u8));
+                            num3 += 1;
+                        }
+                        if ((tile::color(g, tile) as i32) != 0i32) {
+                            b3 = (((b3 as i32) | 8i32) as u8);
+                            array.at((num3) as usize).set(tile::color(g, tile));
+                            num3 += 1;
+                        }
+                    }
+                    if ((tile.wall.get() as i32) != 0i32) {
+                        b = (((b as i32) | 4i32) as u8);
+                        array.at((num3) as usize).set((tile.wall.get() as u8));
+                        num3 += 1;
+                        if ((tile::wall_color(g, tile) as i32) != 0i32) {
+                            b3 = (((b3 as i32) | 16i32) as u8);
+                            array.at((num3) as usize).set(tile::wall_color(g, tile));
+                            num3 += 1;
+                        }
+                    }
+                    if ((tile.liquid.get() as i32) != 0i32) {
+                        if !tile::shimmer(g, tile) {
+                            if tile::lava(g, tile) {
+                                b = (((b as i32) | 16i32) as u8);
+                            } else {
+                                b = (if !tile::honey(g, tile) { (((b as i32) | 8i32) as u8) } else { (((b as i32) | 24i32) as u8) });
+                            }
+                        } else {
+                            b3 = (((b3 as i32) | 128i32) as u8);
+                            b = (((b as i32) | 8i32) as u8);
+                        }
+                        array.at((num3) as usize).set(tile.liquid.get());
+                        num3 += 1;
+                    }
+                    if tile::wire(g, tile) {
+                        b2 = (((b2 as i32) | 2i32) as u8);
+                    }
+                    if tile::wire2(g, tile) {
+                        b2 = (((b2 as i32) | 4i32) as u8);
+                    }
+                    if tile::wire3(g, tile) {
+                        b2 = (((b2 as i32) | 8i32) as u8);
+                    }
+                    let mut num4: i32 = (if tile::half_brick(g, tile) {
+                        16i32
+                    } else {
+                        (if ((tile::slope(g, tile) as i32) != 0i32) { ((tile::slope(g, tile) as i32) + 1i32).wrapping_shl(4i32 as u32) } else { 0i32 })
+                    });
+                    b2 = (((b2 as i32) | ((num4 as u8) as i32)) as u8);
+                    if tile::actuator(g, tile) {
+                        b3 = (((b3 as i32) | 2i32) as u8);
+                    }
+                    if tile::in_active(g, tile) {
+                        b3 = (((b3 as i32) | 4i32) as u8);
+                    }
+                    if tile::wire4(g, tile) {
+                        b3 = (((b3 as i32) | 32i32) as u8);
+                    }
+                    if ((tile.wall.get() as i32) > 255i32) {
+                        array.at((num3) as usize).set(((tile.wall.get() as i32).wrapping_shr(8i32 as u32) as u8));
+                        num3 += 1;
+                        b3 = (((b3 as i32) | 64i32) as u8);
+                    }
+                    if tile::invisible_block(g, tile) {
+                        b4 = (((b4 as i32) | 2i32) as u8);
+                    }
+                    if tile::invisible_wall(g, tile) {
+                        b4 = (((b4 as i32) | 4i32) as u8);
+                    }
+                    if tile::fullbright_block(g, tile) {
+                        b4 = (((b4 as i32) | 8i32) as u8);
+                    }
+                    if tile::fullbright_wall(g, tile) {
+                        b4 = (((b4 as i32) | 16i32) as u8);
+                    }
+                    let mut num5: i32 = 3i32;
+                    if ((b4 as i32) != 0i32) {
+                        b3 = (((b3 as i32) | 1i32) as u8);
+                        array.at((num5) as usize).set(b4);
+                        num5 -= 1;
+                    }
+                    if ((b3 as i32) != 0i32) {
+                        b2 = (((b2 as i32) | 1i32) as u8);
+                        array.at((num5) as usize).set(b3);
+                        num5 -= 1;
+                    }
+                    if ((b2 as i32) != 0i32) {
+                        b = (((b as i32) | 1i32) as u8);
+                        array.at((num5) as usize).set(b2);
+                        num5 -= 1;
+                    }
+                    let mut num6: i16 = 0i16;
+                    let mut num7: i32 = (num2 + 1i32);
+                    let mut num8: i32 = ((g.main.max_tiles_y.get() - num2) - 1i32);
+                    while (((num8 > 0i32) && tile::is_the_same_as(g, tile, g.grid.at(i, num7)))
+                        && unsafe { g.tile_id_sets.allows_save_compression_batching.r() }.at((tile.type_.get() as i32) as usize).get())
+                    {
+                        num6 += 1;
+                        num8 -= 1;
+                        num7 += 1;
+                    }
+                    num2 = (num2 + (num6 as i32));
+                    if ((num6 as i32) > 0i32) {
+                        array.at((num3) as usize).set((((num6 as i32) & 255i32) as u8));
+                        num3 += 1;
+                        if ((num6 as i32) > 255i32) {
+                            b = (((b as i32) | 128i32) as u8);
+                            array.at((num3) as usize).set((((num6 as i32) & 65280i32).wrapping_shr(8i32 as u32) as u8));
+                            num3 += 1;
+                        } else {
+                            b = (((b as i32) | 64i32) as u8);
+                        }
+                    }
+                    array.at((num5) as usize).set(b);
+                    writer.write_part(&array.clone(), num5, (num3 - num5));
+                    num2 += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return (writer.clone().position() as i32);
+}
+
+/// `IO.WorldFile.SaveWorld_Version2` (WorldFile.cs:1168).
+#[inline]
+pub fn save_world_version2<'a>(g: &'a Gen, mut writer: Stream) {
+    let mut pointers: Arr<i32> = Arr::<i32>::from_vec(vec![
+        world_file::save_file_format_header(g, writer.clone()),
+        world_file::save_world_header(g, writer.clone()),
+        world_file::save_world_tiles(g, writer.clone()),
+        world_file::save_chests(g, writer.clone()),
+        world_file::save_signs(g, writer.clone()),
+        world_file::save_np_cs(g, writer.clone()),
+        world_file::save_tile_entities(g, writer.clone()),
+        world_file::save_weighted_pressure_plates(g, writer.clone()),
+        world_file::save_town_manager(g, writer.clone()),
+        world_file::save_bestiary(g, writer.clone()),
+        world_file::save_creative_powers(g, writer.clone()),
+    ]);
+    world_file::save_footer(g, writer.clone());
+    world_file::save_header_pointers(g, writer.clone(), pointers.clone());
+}
+
+/// `IO.WorldFile.SetOngoingToTemps` (WorldFile.cs:152).
+pub fn set_ongoing_to_temps<'a>(g: &'a Gen) {
+    g.main.day_time.set(g.world_file.temp_day_time.get());
+    g.main.time.set(g.world_file.temp_time.get());
+    g.main.moon_phase.set(g.world_file.temp_moon_phase.get());
+    g.main.blood_moon.set(g.world_file.temp_blood_moon.get());
+    g.main.eclipse.set(g.world_file.temp_eclipse.get());
+    g.main.raining.set(g.world_file.temp_raining.get());
+    g.main.rain_time.set(g.world_file.temp_rain_time.get());
+    g.main.max_raining.set(g.world_file.temp_max_rain.get());
+    g.main.cloud_alpha.set(g.world_file.temp_max_rain.get());
+    g.cultist_ritual.delay.set(g.world_file.temp_cultist_delay.get());
+    g.birthday_party.manual_party.set(g.world_file.temp_party_manual.get());
+    g.birthday_party.genuine_party.set(g.world_file.temp_party_genuine.get());
+    g.birthday_party.party_days_on_cooldown.set(g.world_file.temp_party_cooldown.get());
+    g.birthday_party.celebrating_np_cs.get().clear();
+    g.birthday_party.celebrating_np_cs.get().add_range(g.world_file.temp_party_celebrating_np_cs.get());
+    g.sandstorm.happening.set(g.world_file.temp_sandstorm_happening.get());
+    g.sandstorm.time_left.set(g.world_file.temp_sandstorm_time_left.get());
+    g.sandstorm.severity.set(g.world_file.temp_sandstorm_severity.get());
+    g.sandstorm.intended_severity.set(g.world_file.temp_sandstorm_intended_severity.get());
+    g.lantern_night.genuine_lanterns.set(g.world_file.temp_lantern_night_genuine.get());
+    g.lantern_night.lantern_nights_on_cooldown.set(g.world_file.temp_lantern_night_cooldown.get());
+    g.lantern_night.manual_lanterns.set(g.world_file.temp_lantern_night_manual.get());
+    g.lantern_night.next_night_is_lantern_night.set(g.world_file.temp_lantern_night_next_night_is_genuine.get());
+    g.world_gen.meteor_shower_count.set(g.world_file.temp_meteor_shower_count.get());
+    g.main.coin_rain.set(g.world_file.temp_coin_rain.get());
+}
+
+/// `IO.WorldFile.SetTempToOngoing` (WorldFile.cs:1057).
+pub fn set_temp_to_ongoing<'a>(g: &'a Gen) {
+    g.world_file.temp_day_time.set(g.main.day_time.get());
+    g.world_file.temp_time.set(g.main.time.get());
+    g.world_file.temp_moon_phase.set(g.main.moon_phase.get());
+    g.world_file.temp_blood_moon.set(g.main.blood_moon.get());
+    g.world_file.temp_eclipse.set(g.main.eclipse.get());
+    g.world_file.temp_cultist_delay.set(g.cultist_ritual.delay.get());
+    g.world_file.temp_party_manual.set(g.birthday_party.manual_party.get());
+    g.world_file.temp_party_genuine.set(g.birthday_party.genuine_party.get());
+    g.world_file.temp_party_cooldown.set(g.birthday_party.party_days_on_cooldown.get());
+    g.world_file.temp_party_celebrating_np_cs.get().clear();
+    g.world_file.temp_party_celebrating_np_cs.get().add_range(g.birthday_party.celebrating_np_cs.get());
+    g.world_file.temp_sandstorm_happening.set(g.sandstorm.happening.get());
+    g.world_file.temp_sandstorm_time_left.set(g.sandstorm.time_left.get());
+    g.world_file.temp_sandstorm_severity.set(g.sandstorm.severity.get());
+    g.world_file.temp_sandstorm_intended_severity.set(g.sandstorm.intended_severity.get());
+    g.world_file.temp_raining.set(g.main.raining.get());
+    g.world_file.temp_rain_time.set(g.main.rain_time.get());
+    g.world_file.temp_max_rain.set(g.main.max_raining.get());
+    g.world_file.temp_lantern_night_cooldown.set(g.lantern_night.lantern_nights_on_cooldown.get());
+    g.world_file.temp_lantern_night_genuine.set(g.lantern_night.genuine_lanterns.get());
+    g.world_file.temp_lantern_night_manual.set(g.lantern_night.manual_lanterns.get());
+    g.world_file.temp_lantern_night_next_night_is_genuine.set(g.lantern_night.next_night_is_lantern_night.get());
+    g.world_file.temp_meteor_shower_count.set(g.world_gen.meteor_shower_count.get());
+    g.world_file.temp_coin_rain.set(g.main.coin_rain.get());
+}
+
+/// `IO.WorldFile.ValidateLoadNPCs` (WorldFile.cs:2988).
+pub fn validate_load_np_cs<'a>(g: &'a Gen, mut file_io: Stream) {
+    let mut num: i32 = file_io.read_int32();
+    while ({
+        let o_ = num;
+        num = o_ - 1;
+        o_
+    } > 0i32)
+    {
+        file_io.read_int32();
+    }
+    let mut flag: bool = file_io.read_boolean();
+    while flag {
+        file_io.read_int32();
+        file_io.read_string();
+        file_io.read_single();
+        file_io.read_single();
+        file_io.read_boolean();
+        file_io.read_int32();
+        file_io.read_int32();
+        if bits_byte::get_item(g, &mut { bits_byte::op_implicit_u8(g, file_io.read_byte()) }, 0i32) {
+            file_io.read_int32();
+        }
+        file_io.read_boolean();
+        flag = file_io.read_boolean();
+    }
+    flag = file_io.read_boolean();
+    while flag {
+        file_io.read_int32();
+        file_io.read_single();
+        file_io.read_single();
+        flag = file_io.read_boolean();
+    }
+}
+
+/// `IO.WorldFile.ValidateWorld` (WorldFile.cs:3039).
+pub fn validate_world<'a>(g: &'a Gen, mut file_io: Stream) -> bool {
+    match attempt(|| -> Flow<bool> {
+        let mut base_stream: Stream = file_io.clone();
+        let mut num: i32 = file_io.read_int32();
+        if ((num == 0i32) || (num > 326i32)) {
+            return Flow::Return(false);
+        }
+        base_stream.set_position(0i64);
+        let mut importance: Arr<bool> = Default::default();
+        let mut positions: Arr<i32> = Default::default();
+        if !world_file::load_file_format_header(g, file_io.clone(), &mut importance, &mut positions) {
+            return Flow::Return(false);
+        }
+        let mut text: Str = file_io.read_string();
+        if (num >= 179i32) {
+            if (num == 179i32) {
+                file_io.read_int32();
+            } else {
+                file_io.read_string();
+            }
+            file_io.read_u_int64();
+        }
+        if (num >= 181i32) {
+            file_io.read_bytes(16i32);
+        }
+        let mut num2: i32 = file_io.read_int32();
+        file_io.read_int32();
+        file_io.read_int32();
+        file_io.read_int32();
+        file_io.read_int32();
+        let mut num3: i32 = file_io.read_int32();
+        let mut num4: i32 = file_io.read_int32();
+        base_stream.set_position((positions.at((1i32) as usize).get() as i64));
+        {
+            let mut i: i32 = 0i32;
+            while (i < num4) {
+                let mut num5: f32 = ((i as f32) / (g.main.max_tiles_x.get() as f32));
+                let mut num6: i32 = Default::default();
+                {
+                    num6 = 0i32;
+                    while (num6 < num3) {
+                        let mut b2: u8 = Default::default();
+                        let mut b: u8 = {
+                            let x_ = 0u8;
+                            b2 = x_;
+                            x_
+                        };
+                        let mut b3: u8 = file_io.read_byte();
+                        let mut flag: bool = false;
+                        if (((b3 as i32) & 1i32) == 1i32) {
+                            flag = true;
+                            b = file_io.read_byte();
+                        }
+                        let mut flag2: bool = false;
+                        if (flag && (((b as i32) & 1i32) == 1i32)) {
+                            flag2 = true;
+                            b2 = file_io.read_byte();
+                        }
+                        if (flag2 && (((b2 as i32) & 1i32) == 1i32)) {
+                            file_io.read_byte();
+                        }
+                        if (((b3 as i32) & 2i32) == 2i32) {
+                            let mut num7: i32 = Default::default();
+                            if (((b3 as i32) & 32i32) == 32i32) {
+                                let mut b4: u8 = file_io.read_byte();
+                                num7 = (file_io.read_byte() as i32);
+                                num7 = (num7.wrapping_shl(8i32 as u32) | (b4 as i32));
+                            } else {
+                                num7 = (file_io.read_byte() as i32);
+                            }
+                            if importance.at((num7) as usize).get() {
+                                file_io.read_int16();
+                                file_io.read_int16();
+                            }
+                            if (((b2 as i32) & 8i32) == 8i32) {
+                                file_io.read_byte();
+                            }
+                        }
+                        if (((b3 as i32) & 4i32) == 4i32) {
+                            file_io.read_byte();
+                            if (((b2 as i32) & 16i32) == 16i32) {
+                                file_io.read_byte();
+                            }
+                        }
+                        if (((b3 as i32) & 24i32).wrapping_shr(3i32 as u32) != 0i32) {
+                            file_io.read_byte();
+                        }
+                        if (((b2 as i32) & 64i32) == 64i32) {
+                            file_io.read_byte();
+                        }
+                        num6 = (num6
+                            + (match (((b3 as i32) & 192i32).wrapping_shr(6i32 as u32) as u8) {
+                                0u8 => 0i32,
+                                1u8 => (file_io.read_byte() as i32),
+                                _ => (file_io.read_int16() as i32),
+                            }));
+                        num6 += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+        if (base_stream.position() != (positions.at((2i32) as usize).get() as i64)) {
+            return Flow::Return(false);
+        }
+        let mut num8: i32 = (file_io.read_int16() as i32);
+        let mut num9: i32 = 0i32;
+        if (num < 294i32) {
+            num9 = (file_io.read_int16() as i32);
+        }
+        {
+            let mut j: i32 = 0i32;
+            while (j < num8) {
+                file_io.read_int32();
+                file_io.read_int32();
+                file_io.read_string();
+                if (num >= 294i32) {
+                    num9 = file_io.read_int32();
+                }
+                {
+                    let mut k: i32 = 0i32;
+                    while (k < num9) {
+                        if ((file_io.read_int16() as i32) > 0i32) {
+                            file_io.read_int32();
+                            file_io.read_byte();
+                        }
+                        k += 1;
+                    }
+                }
+                j += 1;
+            }
+        }
+        if (base_stream.position() != (positions.at((3i32) as usize).get() as i64)) {
+            return Flow::Return(false);
+        }
+        let mut num10: i32 = (file_io.read_int16() as i32);
+        {
+            let mut l: i32 = 0i32;
+            while (l < num10) {
+                file_io.read_string();
+                file_io.read_int32();
+                file_io.read_int32();
+                l += 1;
+            }
+        }
+        if (base_stream.position() != (positions.at((4i32) as usize).get() as i64)) {
+            return Flow::Return(false);
+        }
+        world_file::validate_load_np_cs(g, file_io.clone());
+        if (base_stream.position() != (positions.at((5i32) as usize).get() as i64)) {
+            return Flow::Return(false);
+        }
+        if ((g.world_file.version_number.get() >= 116i32) && (g.world_file.version_number.get() <= 121i32)) {
+            let mut num11: i32 = file_io.read_int32();
+            {
+                let mut m: i32 = 0i32;
+                while (m < num11) {
+                    file_io.read_int16();
+                    file_io.read_int16();
+                    m += 1;
+                }
+            }
+            if (base_stream.position() != (positions.at((6i32) as usize).get() as i64)) {
+                return Flow::Return(false);
+            }
+        }
+        if (g.world_file.version_number.get() >= 122i32) {
+            let mut num12: i32 = file_io.read_int32();
+            {
+                let mut n: i32 = 0i32;
+                while (n < num12) {
+                    tile_entity::read(g, file_io.clone(), g.world_file.version_number.get(), false);
+                    n += 1;
+                }
+            }
+        }
+        if (g.world_file.version_number.get() >= 170i32) {
+            let mut num13: i32 = file_io.read_int32();
+            {
+                let mut num14: i32 = 0i32;
+                while (num14 < num13) {
+                    file_io.read_int64();
+                    num14 += 1;
+                }
+            }
+        }
+        if (g.world_file.version_number.get() >= 189i32) {
+            let mut num15: i32 = file_io.read_int32();
+            file_io.read_bytes((12i32 * num15));
+        }
+        if (g.world_file.version_number.get() >= 210i32) {
+            bestiary_unlocks_tracker::validate_world(g, &g.main.bestiary_tracker.get(), file_io.clone(), g.world_file.version_number.get());
+        }
+        if (g.world_file.version_number.get() >= 220i32) {
+            creative_power_manager::validate_world(g, &g.creative_power_manager.instance.get(), file_io.clone(), g.world_file.version_number.get());
+        }
+        let mut flag3: bool = file_io.read_boolean();
+        let mut text2: Str = file_io.read_string();
+        let mut num16: i32 = file_io.read_int32();
+        let mut result: bool = false;
+        if (flag3 && ((text2.clone() == text.clone()) || (num16 == num2))) {
+            result = true;
+        }
+        return Flow::Return(result);
+        Flow::Next
+    }) {
+        Some(Flow::Return(v_)) => {
+            return v_;
+        }
+        Some(_) => unreachable!(),
+        None => {
+            return false;
+        }
+    }
 }

@@ -21,6 +21,15 @@ pub struct Game {
     /// Tiles that are not in the world (`new Tile()`).
     pub loose: trs_worldgen::tile::LooseTiles,
     save_path: String,
+    /// `WorldGen.Manifest`: what each pass of the generation did, as the JSON text of the world's file.
+    manifest: RefCell<trs_worldgen::rt::Str>,
+    /// `GenVars.waterLine` and `lavaLine`, which the settling of a loaded world's water reads.
+    pub water_line: std::cell::Cell<i32>,
+    pub lava_line: std::cell::Cell<i32>,
+    /// `PlayerFileData._timer` of the active character: since when it runs.
+    pub play_timer: std::cell::Cell<Option<std::time::Instant>>,
+    /// `WorldFile.LastThrownLoadException` as text.
+    pub load_error: RefCell<Option<String>>,
     /// The classes that have started (their C# names).
     started: RefCell<HashSet<&'static str>>,
     /// Start values that could not be made: C# name and reason.
@@ -42,7 +51,7 @@ impl Game {
 
     /// An empty world; every static field is zero or null.
     pub fn new(width: i32, height: i32) -> Game {
-        Game { grid: Grid::new(width, height), statics: Statics::default(), sync: Default::default(), effects: Default::default(), loose: Default::default(), save_path: String::new(), started: Default::default(), unstarted: Default::default() }
+        Game { grid: Grid::new(width, height), statics: Statics::default(), sync: Default::default(), effects: Default::default(), loose: Default::default(), save_path: String::new(), manifest: Default::default(), water_line: Default::default(), lava_line: Default::default(), play_timer: Default::default(), load_error: Default::default(), started: Default::default(), unstarted: Default::default() }
     }
 
     /// The game without a world: every class has started (plan 75, 15b-2a).
@@ -57,6 +66,20 @@ impl Game {
     /// `Program.SavePath`: the folder of the saves.
     pub fn save_path(&self) -> trs_worldgen::rt::Str {
         trs_worldgen::rt::Str::new(&self.save_path)
+    }
+
+    /// `WorldGen.Manifest.Serialize()`.
+    pub fn manifest(&self) -> trs_worldgen::rt::Str {
+        if self.manifest.borrow().is_null() {
+            self.set_manifest(Default::default());
+        }
+        self.manifest.borrow().clone()
+    }
+
+    /// `WorldManifest.Deserialize`: what is no manifest becomes an empty one.
+    pub fn set_manifest(&self, json: trs_worldgen::rt::Str) {
+        let fits = json.0.as_deref().is_some_and(|j| j.starts_with('{') && j.ends_with('}'));
+        *self.manifest.borrow_mut() = if fits { json } else { trs_worldgen::rt::Str::new(r#"{"GenPassResults":[],"Version":null,"GitSHA":null,"FinalHash":null}"#) };
     }
 
     /// What `Main.DedServ` does up to vanilla's `Main.Initialize`, and that. Stages that belong to a later step are listed in `unstarted`.

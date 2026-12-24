@@ -15,3 +15,78 @@ impl trs_worldgen::check::Fields for Object {
         f("Type", &self.type_);
     }
 }
+
+/// `IO.FileMetadata.FromCurrentSettings` (FileMetadata.cs:35).
+#[inline]
+pub fn from_current_settings<'a>(g: &'a Gen, mut type_: u8) -> Ref<file_metadata::Object> {
+    return {
+        let mut o_ = file_metadata::new(g);
+        o_.type_.set(type_);
+        o_.revision.set(0u32);
+        o_.is_favorite.set(false);
+        o_
+    };
+}
+
+/// `IO.FileMetadata.IncrementAndWrite` (FileMetadata.cs:29).
+#[inline]
+pub fn increment_and_write<'a>(g: &'a Gen, this: &Ref<file_metadata::Object>, mut writer: Stream) {
+    this.revision.set(this.revision.get() + 1);
+    file_metadata::write(g, this, writer.clone());
+}
+
+/// `IO.FileMetadata..ctor` (FileMetadata.cs:18).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<file_metadata::Object> {
+    let this_ = Ref::new(file_metadata::Object::default());
+    let this = &this_;
+
+    this_.clone()
+}
+
+/// `IO.FileMetadata.Read` (FileMetadata.cs:56).
+pub fn read_binary_reader<'a>(g: &'a Gen, this: &Ref<file_metadata::Object>, mut reader: Stream) {
+    let mut num: u64 = reader.read_u_int64();
+    if ((num & 72057594037927935u64) != 27981915666277746u64) {
+        throw("FormatException");
+    }
+    let mut b: u8 = ((num.wrapping_shr(56i32 as u32) & 255u64) as u8);
+    let mut file_type: u8 = 0u8;
+    let mut array: Arr<u8> = Arr::<u8>::from_vec(vec![0, 1, 2, 3]);
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < array.len()) {
+            if ((array.at((i) as usize).get() as u32) == (b as u32)) {
+                file_type = array.at((i) as usize).get();
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    if (file_type == 0u8) {
+        throw("FormatException");
+    }
+    this.type_.set(file_type);
+    this.revision.set(reader.read_u_int32());
+    let mut num2: u64 = reader.read_u_int64();
+    this.is_favorite.set(((num2 & 1u64) == 1u64));
+}
+
+/// `IO.FileMetadata.Read` (FileMetadata.cs:45).
+#[inline]
+pub fn read_binary_reader_file_type<'a>(g: &'a Gen, mut reader: Stream, mut expected_type: u8) -> Ref<file_metadata::Object> {
+    let mut file_metadata: Ref<file_metadata::Object> = file_metadata::new(g);
+    file_metadata::read_binary_reader(g, &file_metadata, reader.clone());
+    if (file_metadata.type_.get() != expected_type) {
+        throw("FormatException");
+    }
+    return file_metadata.clone();
+}
+
+/// `IO.FileMetadata.Write` (FileMetadata.cs:22).
+#[inline]
+pub fn write<'a>(g: &'a Gen, this: &Ref<file_metadata::Object>, mut writer: Stream) {
+    writer.write_u64((27981915666277746u64 | (this.type_.get() as u64).wrapping_shl(56i32 as u32)));
+    writer.write_u32(this.revision.get());
+    writer.write_u64((((utils::to_int(g, this.is_favorite.get()) & 1i32) | 0i32) as u64));
+}

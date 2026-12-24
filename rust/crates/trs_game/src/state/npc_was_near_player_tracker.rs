@@ -16,6 +16,20 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Bestiary.NPCWasNearPlayerTracker.Load` (NPCWasNearPlayerTracker.cs:77).
+#[inline]
+pub fn load<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut item: Str = reader.read_string();
+            this.was_near_player.get().add(item.clone());
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.Bestiary.NPCWasNearPlayerTracker..ctor` (NPCWasNearPlayerTracker.cs:25).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<npc_was_near_player_tracker::Object> {
@@ -27,4 +41,40 @@ pub fn new<'a>(g: &'a Gen) -> Ref<npc_was_near_player_tracker::Object> {
     this.was_seen_near_player_by_net_id.set(List::<i32>::new());
 
     this_.clone()
+}
+
+/// `GameContent.Bestiary.NPCWasNearPlayerTracker.Reset` (NPCWasNearPlayerTracker.cs:96).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>) {
+    this.was_near_player.get().clear();
+    this.player_hitboxes_for_bestiary.get().clear();
+    this.was_seen_near_player_by_net_id.get().clear();
+}
+
+/// `GameContent.Bestiary.NPCWasNearPlayerTracker.Save` (NPCWasNearPlayerTracker.cs:65).
+#[inline]
+pub fn save<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut writer: Stream) {
+    {
+        writer.write_i32(unsafe { this.was_near_player.r() }.count());
+        {
+            let s1_ = this.was_near_player.get().to_list();
+            for i1_ in 0..s1_.count() {
+                let mut item: Str = s1_.get(i1_);
+                writer.write_str(item.clone());
+            }
+        }
+    }
+}
+
+/// `GameContent.Bestiary.NPCWasNearPlayerTracker.ValidateWorld` (NPCWasNearPlayerTracker.cs:87).
+#[inline]
+pub fn validate_world<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            reader.read_string();
+            i += 1;
+        }
+    }
 }

@@ -38,6 +38,15 @@ pub fn is(o: &Ref<tile_entity::Object>) -> bool {
     !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_KITE_ANCHOR | tile_entity::KIND_TE_CRITTER_ANCHOR)
 }
 
+/// `GameContent.Tile_Entities.TELeashedEntityAnchorWithItem.OnWorldLoaded` (TELeashedEntityAnchorWithItem.cs:38).
+#[inline]
+pub fn on_world_loaded<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    if !te_leashed_entity_anchor_with_item::v_fits_item(g, this, this.te_leashed_entity_anchor_with_item_item_type.get()) {
+        this.te_leashed_entity_anchor_with_item_item_type.set(0i32);
+    }
+    te_leashed_entity_anchor::on_world_loaded(g, this);
+}
+
 /// `GameContent.Tile_Entities.TELeashedEntityAnchorWithItem.PlaceFromPlayerPlacementHook` (TELeashedEntityAnchorWithItem.cs:49).
 #[inline]
 pub fn place_from_player_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) -> i32 {
@@ -71,4 +80,25 @@ pub fn place_from_player_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, 
         );
     }
     return num;
+}
+
+/// `GameContent.Tile_Entities.TELeashedEntityAnchorWithItem.ReadExtraData` (TELeashedEntityAnchorWithItem.cs:15).
+#[inline]
+pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {
+    this.te_leashed_entity_anchor_with_item_item_type.set((reader.read_int16() as i32));
+}
+
+/// The virtual `GameContent.Tile_Entities.TELeashedEntityAnchorWithItem.FitsItem`.
+pub fn v_fits_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, item_type: i32) -> bool {
+    match this.kind.get() {
+        tile_entity::KIND_TE_KITE_ANCHOR => te_kite_anchor::fits_item(g, this, item_type),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => te_critter_anchor::fits_item(g, this, item_type),
+        _ => cut("TELeashedEntityAnchorWithItem.FitsItem of a class the generator does not make"),
+    }
+}
+
+/// `GameContent.Tile_Entities.TELeashedEntityAnchorWithItem.WriteExtraData` (TELeashedEntityAnchorWithItem.cs:10).
+#[inline]
+pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut writer: Stream, mut network_send: bool) {
+    writer.write_i16((this.te_leashed_entity_anchor_with_item_item_type.get() as i16));
 }

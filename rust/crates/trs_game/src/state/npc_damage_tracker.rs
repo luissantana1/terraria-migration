@@ -120,6 +120,13 @@ pub fn register_mobs_for_boss<'a>(g: &'a Gen, mut boss_type: i32, mut mob_types:
     }
 }
 
+/// `GameContent.NPCDamageTracker.Reset` (NPCDamageTracker.cs:256).
+#[inline]
+pub fn reset<'a>(g: &'a Gen) {
+    g.npc_damage_tracker.active_trackers.get().clear();
+    g.npc_damage_tracker.recent_finished_trackers.get().clear();
+}
+
 /// `GameContent.NPCDamageTracker..cctor` (NPCDamageTracker.cs:131).
 pub fn static_new<'a>(g: &'a Gen) {
     g.npc_damage_tracker.custom_boss_definitions.set(crate::given::custom_set(&g.npcid_sets.factory.get(), Default::default(), vec![]));

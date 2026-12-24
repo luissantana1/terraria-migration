@@ -19,6 +19,53 @@ pub fn get_remapped_slider_value_for<'a>(g: &'a Gen, this: &Ref<i_creative_power
     return true;
 }
 
+/// `GameContent.Creative.CreativePowers+APerPlayerSliderPower.PushChange` (CreativePowers.cs:343).
+#[inline]
+pub fn push_change<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, mut new_slider_value: f32) {
+    this.creative_powers_a_per_player_slider_power_needs_to_commit_change.set(false);
+    this.creative_powers_a_per_player_slider_power_slider_current_value_cache.set(new_slider_value);
+    let mut packet: Cut = cut::<Cut>("GameContent.NetModules.NetCreativePowersModule.PreparePacket");
+    cut::<Stream>("Net.NetPacket.Writer").write_u8((g.main.my_player.get() as u8));
+    cut::<Stream>("Net.NetPacket.Writer").write_f32(new_slider_value);
+    cut::<()>("Net.NetManager.SendToServerOrLoopback");
+}
+
+/// `GameContent.Creative.CreativePowers+APerPlayerSliderPower.PushChangeAndSetSlider` (CreativePowers.cs:301).
+#[inline]
+pub fn push_change_and_set_slider<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, mut value: f32) {
+    if creative_powers_helper::is_available_for_player(g, this.clone(), g.main.my_player.get()) {
+        value = math_helper::clamp(value, 0.0f32, 1.0f32);
+        this.creative_powers_a_per_player_slider_power_slider_current_value_cache.set(value);
+        this.creative_powers_a_per_player_slider_power_current_target_value.set(value);
+        creative_powers_a_per_player_slider_power::push_change(g, this, value);
+    }
+}
+
+/// `GameContent.Creative.CreativePowers+APerPlayerSliderPower.Reset` (CreativePowers.cs:354).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.creative_powers_a_per_player_slider_power_cache_per_player.r() }.len()) {
+            creative_powers_a_per_player_slider_power::v_reset_for_player(g, this, i);
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Creative.CreativePowers+APerPlayerSliderPower.ResetForPlayer` (CreativePowers.cs:362).
+#[inline]
+pub fn reset_for_player<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, mut player_index: i32) {
+    unsafe { this.creative_powers_a_per_player_slider_power_cache_per_player.r() }
+        .at((player_index) as usize)
+        .set(this.creative_powers_a_per_player_slider_power_slider_default_value.get());
+    if (player_index == g.main.my_player.get()) {
+        this.creative_powers_a_per_player_slider_power_slider_current_value_cache
+            .set(this.creative_powers_a_per_player_slider_power_slider_default_value.get());
+        this.creative_powers_a_per_player_slider_power_current_target_value.set(this.creative_powers_a_per_player_slider_power_slider_default_value.get());
+    }
+}
+
 /// The virtual `GameContent.Creative.CreativePowers+APerPlayerSliderPower.GetIsUnlocked`.
 pub fn v_get_is_unlocked<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) -> bool {
     match this.kind.get() {
@@ -36,5 +83,15 @@ pub fn v_remap_slider_value_to_power_value<'a>(g: &'a Gen, this: &Ref<i_creative
             creative_powers_spawn_rate_slider_per_player_power::remap_slider_value_to_power_value(g, this, slider_value)
         }
         _ => cut("APerPlayerSliderPower.RemapSliderValueToPowerValue of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.Creative.CreativePowers+APerPlayerSliderPower.ResetForPlayer`.
+pub fn v_reset_for_player<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, player_index: i32) {
+    match this.kind.get() {
+        i_creative_power::KIND_CREATIVE_POWERS_SPAWN_RATE_SLIDER_PER_PLAYER_POWER => {
+            creative_powers_a_per_player_slider_power::reset_for_player(g, this, player_index)
+        }
+        _ => cut("APerPlayerSliderPower.ResetForPlayer of a class the generator does not make"),
     }
 }

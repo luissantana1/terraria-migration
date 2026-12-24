@@ -511,6 +511,16 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.ID.NPCID.Count", || g.npcid.count.set(697i16));
 }
 
+/// `ID.NPCID.FromLegacyName` (NPCID.cs:12469).
+#[inline]
+pub fn from_legacy_name<'a>(g: &'a Gen, mut name: Str) -> i32 {
+    let mut value: i32 = Default::default();
+    if g.npcid.legacy_name_to_id_map.get().try_get_value(&name.clone(), &mut value) {
+        return value;
+    }
+    return 0i32;
+}
+
 /// `ID.NPCID.FromNetId` (NPCID.cs:12478).
 #[inline]
 pub fn from_net_id<'a>(g: &'a Gen, mut id: i32) -> i32 {

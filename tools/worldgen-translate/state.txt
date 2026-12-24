@@ -39,6 +39,7 @@ out Terraria.Localization.
 out Terraria.Initializers.
 out Terraria.Utilities.
 in Terraria.Utilities.UnifiedRandom
+in Terraria.Utilities.FastRandom
 in Terraria.Utilities.Terraria.Utilities.FloatRange
 out Terraria.DataStructures.IEntitySource
 out Microsoft.Xna.Framework.Graphics.

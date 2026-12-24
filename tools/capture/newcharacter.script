@@ -1,0 +1,29 @@
+# Plan 75, 15b-3 (tools/new-world-check.sh tools/capture/newcharacter.script OUT): Single Player, New, Create, the name, the new character's Play, the
+# world's Play, a walk to the right. The new character stands first in the list.
+12 move 640 248
+22 mouse left down
+24 mouse left up
+60 grab list
+62 move 808 650
+72 mouse left down
+74 mouse left up
+110 grab creation
+112 move 740 534
+122 mouse left down
+124 mouse left up
+150 grab naming
+152 text Annie
+160 key enter down
+162 key enter up
+200 grab after
+202 move 348 310
+212 mouse left down
+214 mouse left up
+240 grab worlds
+242 mouse left down
+244 mouse left up
+1000 grab world
+1010 key d down
+1070 key d up
+1100 grab walk
+1110 end

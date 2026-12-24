@@ -106,6 +106,16 @@ thread_local! {
 /// Runs the body of a `try`; none when it threw. All recursion of the tile checks goes through here (`TileFrame` has a `try`), so this is also
 /// where endless recursion ends: vanilla has a few cases, and its process dies there (Mono throws a StackOverflowException that the `catch` takes).
 pub fn attempt<R>(f: impl FnOnce() -> Flow<R>) -> Option<Flow<R>> {
+    caught(None, f)
+}
+
+/// The same for a `catch` of one class of exceptions; the others go on.
+pub fn attempt_of<R>(class: &str, f: impl FnOnce() -> Flow<R>) -> Option<Flow<R>> {
+    caught(Some(class), f)
+}
+
+#[inline(always)]
+fn caught<R>(class: Option<&str>, f: impl FnOnce() -> Flow<R>) -> Option<Flow<R>> {
     let depth = DEPTH.get();
     if depth > 10_000 {
         cut::<()>("endless recursion");
@@ -115,7 +125,7 @@ pub fn attempt<R>(f: impl FnOnce() -> Flow<R>) -> Option<Flow<R>> {
     DEPTH.set(depth);
     match r {
         Ok(r) => Some(r),
-        Err(e) if e.is::<NotPorted>() => std::panic::resume_unwind(e),
+        Err(e) if e.is::<NotPorted>() || class.is_some_and(|c| e.downcast_ref::<Exception>().is_none_or(|x| x.0 != c)) => std::panic::resume_unwind(e),
         Err(_) => None,
     }
 }
@@ -487,6 +497,9 @@ impl<T: Clone> List<T> {
     pub fn min_i32(&self, f: impl FnMut(T) -> i32) -> i32 {
         self.to_vec().into_iter().map(f).min().unwrap_or_else(|| throw("InvalidOperationException: no elements"))
     }
+    pub fn sum_i32(&self, f: impl FnMut(T) -> i32) -> i32 {
+        self.to_vec().into_iter().map(f).sum()
+    }
     pub fn max_i32(&self, f: impl FnMut(T) -> i32) -> i32 {
         self.to_vec().into_iter().map(f).max().unwrap_or_else(|| throw("InvalidOperationException: no elements"))
     }
@@ -733,6 +746,9 @@ impl<T: Clone> Queue<T> {
     pub fn to_vec(&self) -> Vec<T> {
         self.with(|v| v.iter().cloned().collect())
     }
+    pub fn to_list(&self) -> List<T> {
+        List::from_vec(self.to_vec())
+    }
     pub(crate) fn address(&self) -> usize {
         self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
     }
@@ -843,6 +859,9 @@ pub struct KeyValue<K, V> {
 }
 impl<K: Clone + Eq + std::hash::Hash, V: Clone + Default> Map<K, V> {
     /// The entries a `foreach` sees. None of the generator's loops changes the dictionary it walks (in C# that throws).
+    pub fn to_array(&self) -> Arr<KeyValue<K, V>> {
+        Arr::from_vec(self.to_list().to_vec())
+    }
     pub fn to_list(&self) -> List<KeyValue<K, V>> {
         List::from_vec(self.to_vec().into_iter().map(|(key, value)| KeyValue { key, value }).collect())
     }

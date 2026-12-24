@@ -15,6 +15,12 @@ pub fn on_removed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     te_leashed_entity_anchor::despawn_leashed_entity(g, this);
 }
 
+/// `GameContent.Tile_Entities.TELeashedEntityAnchor.OnWorldLoaded` (TELeashedEntityAnchor.cs:31).
+#[inline]
+pub fn on_world_loaded<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    te_leashed_entity_anchor::respawn_leashed_entity(g, this);
+}
+
 /// `GameContent.Tile_Entities.TELeashedEntityAnchor.PlaceFromPlayerPlacementHook` (TELeashedEntityAnchor.cs:20).
 #[inline]
 pub fn place_from_player_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) -> i32 {

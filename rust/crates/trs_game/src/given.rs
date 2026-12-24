@@ -376,3 +376,67 @@ pub fn build_set_lookup(g: &Game) {
     table.at(0).set(none);
     g.armor_set_bonuses.sets_containing.set(table);
 }
+
+/// `string.Split(char)`.
+pub fn split(s: &Str, c: u16) -> Arr<Str> {
+    let c = char::from_u32(c as u32).unwrap_or_else(|| throw("half a letter"));
+    Arr::from_vec(s.0.as_deref().unwrap_or_else(|| throw("NullReferenceException")).split(c).map(Str::new).collect())
+}
+
+/// `Utils.Count(array, value)`.
+pub fn count<T: Clone + PartialEq>(a: &Arr<T>, value: T) -> i32 {
+    (0..a.len() as usize).filter(|i| a.at(*i).get() == value).count() as i32
+}
+
+/// `Utils.TrimUserString`: the first `length` UTF-16 units; a letter that needs two is not cut in half.
+pub fn trim_user_string(s: Str, length: i32) -> Str {
+    let mut left = length.max(0) as usize;
+    let text = s.0.as_deref().unwrap_or_else(|| throw("NullReferenceException"));
+    let fits = |c: &char| {
+        let n = c.len_utf16();
+        let ok = left >= n;
+        left = if ok { left - n } else { 0 };
+        ok
+    };
+    Str::new(&text.chars().take_while(fits).collect::<String>())
+}
+
+/// `WorldFileData.TranslateSeed`: the number a seed text stands for.
+pub fn translate_seed(text: Str) -> i32 {
+    terraria_rs::secret_seed::translate_seed(text.0.as_deref().unwrap_or(""))
+}
+
+/// `SecretSeed.Check`: whether a word of the seed text is this secret seed.
+pub fn is_secret_seed(seed: &Ref<crate::state::world_gen_secret_seed::Object>, code: &Str) -> bool {
+    use terraria_rs::secret_seed::{normalise, to_secret};
+    let word = normalise(code.0.as_deref().unwrap_or(""));
+    !word.is_empty() && seed.code.get().0.as_deref() == Some(to_secret(&word).as_str())
+}
+
+/// `ItemSlot.CanEquipInArmorSlot`: of the body slots vanilla looks at the player of this computer (`Main.LocalPlayer`), of the accessories at `player`.
+pub fn can_equip_in_armor_slot(g: &Game, player: &Ref<crate::state::player::Object>, item: &Ref<item::Object>, slot: i32) -> bool {
+    use crate::state::player as pl;
+    let incompatible = |t: i32| g.item_id_sets.accessory_incompatibility_type.get().at(t as usize).get();
+    let same = |of: &Ref<pl::Object>, slots: std::ops::Range<usize>| {
+        !item::get_is_air(g, item) && {
+            let mine = incompatible(item.type_.get());
+            slots.into_iter().any(|i| {
+                let other = of.armor.get().at(i).get().type_.get();
+                other == item.type_.get() || mine != -1 && mine == incompatible(other)
+            })
+        }
+    };
+    let functional = slot < 10;
+    if slot % 10 < 3 {
+        let fits = match slot % 10 {
+            0 => item.head_slot.get() >= 0,
+            1 => item.body_slot.get() >= 0,
+            _ => item.leg_slot.get() >= 0,
+        };
+        let me = g.main.player.get().at(g.main.my_player.get() as usize).get();
+        return fits && (g.item_id_sets.dual_equip_armor.get().at(item.type_.get() as usize).get() || !same(&me, if functional { 10..13 } else { 0..3 }));
+    }
+    let (own, other) = if functional { (3..10, 13..20) } else { (13..20, 3..10) };
+    let taken = own.into_iter().find(|i| !crate::state::item_slot::can_equip_both_accessories(g, player.armor.get().at(*i).get(), item.clone(), !functional));
+    item.accessory.get() && taken.is_none_or(|i| i as i32 == slot) && !same(player, other)
+}

@@ -71,6 +71,7 @@ pub mod item_inputs;
 pub mod lights;
 pub mod loading;
 pub mod native_world;
+pub mod new_character;
 pub mod new_world;
 pub mod npc_ported_draw;
 pub mod npcs;

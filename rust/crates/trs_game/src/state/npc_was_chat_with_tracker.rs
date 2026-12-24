@@ -12,6 +12,20 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Bestiary.NPCWasChatWithTracker.Load` (NPCWasChatWithTracker.cs:66).
+#[inline]
+pub fn load<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut item: Str = reader.read_string();
+            this.chatted_with_player.get().add(item.clone());
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.Bestiary.NPCWasChatWithTracker..ctor` (NPCWasChatWithTracker.cs:16).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<npc_was_chat_with_tracker::Object> {
@@ -21,4 +35,38 @@ pub fn new<'a>(g: &'a Gen) -> Ref<npc_was_chat_with_tracker::Object> {
     this.chatted_with_player.set(Set::<Str>::new());
 
     this_.clone()
+}
+
+/// `GameContent.Bestiary.NPCWasChatWithTracker.Reset` (NPCWasChatWithTracker.cs:85).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>) {
+    this.chatted_with_player.get().clear();
+}
+
+/// `GameContent.Bestiary.NPCWasChatWithTracker.Save` (NPCWasChatWithTracker.cs:54).
+#[inline]
+pub fn save<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut writer: Stream) {
+    {
+        writer.write_i32(unsafe { this.chatted_with_player.r() }.count());
+        {
+            let s1_ = this.chatted_with_player.get().to_list();
+            for i1_ in 0..s1_.count() {
+                let mut item: Str = s1_.get(i1_);
+                writer.write_str(item.clone());
+            }
+        }
+    }
+}
+
+/// `GameContent.Bestiary.NPCWasChatWithTracker.ValidateWorld` (NPCWasChatWithTracker.cs:76).
+#[inline]
+pub fn validate_world<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            reader.read_string();
+            i += 1;
+        }
+    }
 }

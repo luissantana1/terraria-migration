@@ -678,6 +678,44 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Projectile._CompanionCubeScreamCooldown", || g.projectile.companion_cube_scream_cooldown.set(Arr::<f32>::new(255i32)));
 }
 
+/// `Projectile.ClearAll` (Projectile.cs:646).
+pub fn clear_all<'a>(g: &'a Gen) {
+    g.projectile.slot_generations.get().clear_range(0i32, unsafe { g.projectile.slot_generations.r() }.len());
+    g.projectile.key_to_index.get().clear_range(0i32, unsafe { g.projectile.key_to_index.r() }.len());
+    {
+        let mut i: i32 = 0i32;
+        while (i < 1000i32) {
+            g.main.projectile.get().at((i) as usize).set({
+                let o_ = Ref::new(projectile::Object::default());
+                o_.owner_hit_check_distance.set(1000.0f32);
+                o_.scale.set(1.0f32);
+                o_.owner.set(255i32);
+                o_.ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+                o_.local_ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+                o_.step_speed.set(1.0f32);
+                o_.sprite_direction.set(1i32);
+                o_.penetrate.set(1i32);
+                o_.local_npc_immunity.set(Arr::<i32>::new(g.main.max_np_cs.get()));
+                o_.max_penetrate.set(1i32);
+                o_.net_sync_skipped_for_player.set(Arr::<bool>::new(255i32));
+                o_.old_pos.set(Arr::<Vector2>::new(10i32));
+                o_.old_rot.set(Arr::<f32>::new(10i32));
+                o_.old_sprite_direction.set(Arr::<i32>::new(10i32));
+                o_.player_immune.set(Arr::<i32>::new(255i32));
+                o_.misc_text.set(Str::new(""));
+                o_.local_npc_hit_cooldown.set((-2i32));
+                o_.id_static_npc_hit_cooldown.set((-1i32));
+                o_.hostile_damage_scaling.set(g.game_difficulty_data.hostile_projectile_damage_multiplier.get());
+                o_.whip_points_for_collision.set(List::<Vector2>::new());
+                o_.direction.set(1i32);
+                o_
+            });
+            unsafe { g.main.projectile.r() }.at((i) as usize).get().who_am_i.set(i);
+            i += 1;
+        }
+    }
+}
+
 /// `Projectile.CreateGroundExplosion` (Projectile.cs:54349).
 pub fn create_ground_explosion<'a>(
     g: &'a Gen,

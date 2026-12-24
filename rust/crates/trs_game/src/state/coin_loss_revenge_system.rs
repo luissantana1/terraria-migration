@@ -59,3 +59,12 @@ pub fn new<'a>(g: &'a Gen) -> Ref<coin_loss_revenge_system::Object> {
 
     this_.clone()
 }
+
+/// `GameContent.CoinLossRevengeSystem.Reset` (CoinLossRevengeSystem.cs:397).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system::Object>) {
+    {
+        this.markers.get().clear();
+    }
+    this.game_time.set(0i32);
+}

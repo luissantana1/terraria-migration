@@ -20,3 +20,13 @@ pub fn new<'a>(g: &'a Gen) -> Ref<i_creative_power::Object> {
     init(g, &o_);
     o_
 }
+
+/// `GameContent.Creative.CreativePowers+ModifyRainPower.UpdateInfoFromSliderValueCache` (CreativePowers.cs:1339).
+#[inline]
+pub fn update_info_from_slider_value_cache<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
+    if (this.creative_powers_a_shared_slider_power_slider_current_value_cache.get() == 0.0f32) {
+        main::stop_rain(g, true);
+    } else {
+        main::start_rain(g, true, Some(this.creative_powers_a_shared_slider_power_slider_current_value_cache.get()), false);
+    }
+}

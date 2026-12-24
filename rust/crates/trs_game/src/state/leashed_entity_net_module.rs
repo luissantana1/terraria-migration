@@ -9,14 +9,14 @@ pub fn sync<'a>(g: &'a Gen, mut entity: Ref<leashed_entity::Object>, mut full: b
         crate::given::note(g, "Net.NetModule.CreatePacket", &[n1_ as f64]);
         Cut
     };
-    cut::<()>("System.IO.BinaryWriter.Write");
-    utils::write7_bit_encoded_int(g, Cut, entity.who_am_i.get());
-    utils::write7_bit_encoded_int(g, Cut, entity.type_.get());
+    cut::<Stream>("Net.NetPacket.Writer").write_u8(((if full { 1u32 } else { 2u32 }) as u8));
+    utils::write7_bit_encoded_int(g, cut::<Stream>("Net.NetPacket.Writer"), entity.who_am_i.get());
+    utils::write7_bit_encoded_int(g, cut::<Stream>("Net.NetPacket.Writer"), entity.type_.get());
     if full {
-        cut::<()>("System.IO.BinaryWriter.Write");
-        cut::<()>("System.IO.BinaryWriter.Write");
+        cut::<Stream>("Net.NetPacket.Writer").write_i16(entity.anchor_position.get().x);
+        cut::<Stream>("Net.NetPacket.Writer").write_i16(entity.anchor_position.get().y);
     }
-    leashed_entity::v_net_send(g, &entity, Cut, full);
+    leashed_entity::v_net_send(g, &entity, cut::<Stream>("Net.NetPacket.Writer"), full);
     if (to_client >= 0i32) {
         cut::<()>("Net.NetManager.SendToClient");
         return;

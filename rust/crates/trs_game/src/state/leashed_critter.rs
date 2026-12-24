@@ -58,22 +58,22 @@ pub fn is(o: &Ref<leashed_entity::Object>) -> bool {
 
 /// `GameContent.LeashedEntities.LeashedCritter.NetSend` (LeashedCritter.cs:63).
 #[inline]
-pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Cut, mut full: bool) {
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {
     if full {
-        utils::write7_bit_encoded_int(g, writer, this.leashed_critter_npc_type.get());
-        utils::write_vector2(g, writer, leashed_entity::get_size(g, this));
+        utils::write7_bit_encoded_int(g, writer.clone(), this.leashed_critter_npc_type.get());
+        utils::write_vector2(g, writer.clone(), leashed_entity::get_size(g, this));
     }
     utils::write_packed_vector2(
         g,
-        writer,
+        writer.clone(),
         Vector2::op_subtraction(this.position.get(), utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32)),
     );
-    cut::<()>("System.IO.BinaryWriter.Write");
-    cut::<()>("System.IO.BinaryWriter.Write");
-    cut::<()>("System.IO.BinaryWriter.Write");
-    cut::<()>("System.IO.BinaryWriter.Write");
-    cut::<()>("System.IO.BinaryWriter.Write");
-    cut::<()>("System.IO.BinaryWriter.Write");
+    writer.write_bool((this.direction.get() > 0i32));
+    writer.write_u32(cut::<u32>("Utilities.LCG32Random.state"));
+    writer.write_i16(this.leashed_critter_wait_time.get());
+    writer.write_u8(this.leashed_critter_state.get());
+    writer.write_i8((((this.leashed_critter_target_position.get().x as i32) - (this.anchor_position.get().x as i32)) as i8));
+    writer.write_i8((((this.leashed_critter_target_position.get().y as i32) - (this.anchor_position.get().y as i32)) as i8));
 }
 
 /// `GameContent.LeashedEntities.LeashedCritter.SetDefaults` (LeashedCritter.cs:51).

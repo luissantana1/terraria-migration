@@ -33,11 +33,38 @@ pub fn actuator_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut actuator: bool) {
     }
 }
 
+/// `Tile.anyHoney` (Tile.cs:421).
+#[inline]
+pub fn any_honey<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    if ((this.liquid.get() as i32) > 0i32) {
+        return tile::honey(g, this);
+    }
+    return false;
+}
+
 /// `Tile.anyLava` (Tile.cs:412).
 #[inline]
 pub fn any_lava<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
     if ((this.liquid.get() as i32) > 0i32) {
         return tile::lava(g, this);
+    }
+    return false;
+}
+
+/// `Tile.anyShimmer` (Tile.cs:430).
+#[inline]
+pub fn any_shimmer<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    if ((this.liquid.get() as i32) > 0i32) {
+        return tile::shimmer(g, this);
+    }
+    return false;
+}
+
+/// `Tile.anyWater` (Tile.cs:403).
+#[inline]
+pub fn any_water<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    if ((this.liquid.get() as i32) > 0i32) {
+        return tile::water(g, this);
     }
     return false;
 }
@@ -102,12 +129,66 @@ pub fn checking_liquid_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut checking_liqu
     }
 }
 
+/// `Tile.Clear` (Tile.cs:746).
+pub fn clear<'a>(g: &'a Gen, this: TileRef<'a>, mut types: i32) {
+    if ((types & 1i32) != 0i32) {
+        this.type_.set(0u16);
+        tile::active_bool(g, this, false);
+        this.frame_x.set(0i16);
+        this.frame_y.set(0i16);
+    }
+    if ((types & 4i32) != 0i32) {
+        this.wall.set(0u16);
+        tile::wall_frame_x_i32(g, this, 0i32);
+        tile::wall_frame_y_i32(g, this, 0i32);
+    }
+    if ((types & 2i32) != 0i32) {
+        tile::clear_block_paint_and_coating(g, this);
+    }
+    if ((types & 8i32) != 0i32) {
+        tile::clear_wall_paint_and_coating(g, this);
+    }
+    if ((types & 16i32) != 0i32) {
+        this.liquid.set(0u8);
+        tile::liquid_type_i32(g, this, 0i32);
+        tile::checking_liquid_bool(g, this, false);
+    }
+    if ((types & 128i32) != 0i32) {
+        tile::slope_u8(g, this, 0u8);
+        tile::half_brick_bool(g, this, false);
+    }
+    if ((types & 32i32) != 0i32) {
+        tile::wire_bool(g, this, false);
+        tile::wire2_bool(g, this, false);
+        tile::wire3_bool(g, this, false);
+        tile::wire4_bool(g, this, false);
+    }
+    if ((types & 64i32) != 0i32) {
+        tile::actuator_bool(g, this, false);
+        tile::in_active_bool(g, this, false);
+    }
+}
+
 /// `Tile.ClearBlockPaintAndCoating` (Tile.cs:906).
 #[inline]
 pub fn clear_block_paint_and_coating<'a>(g: &'a Gen, this: TileRef<'a>) {
     tile::color_u8(g, this, 0u8);
     tile::fullbright_block_bool(g, this, false);
     tile::invisible_block_bool(g, this, false);
+}
+
+/// `Tile.ClearEverything` (Tile.cs:112).
+#[inline]
+pub fn clear_everything<'a>(g: &'a Gen, this: TileRef<'a>) {
+    this.type_.set(0u16);
+    this.wall.set(0u16);
+    this.liquid.set(0u8);
+    this.s_tile_header.set(0u16);
+    this.b_tile_header.set(0u8);
+    this.b_tile_header2.set(0u8);
+    this.b_tile_header3.set(0u8);
+    this.frame_x.set(0i16);
+    this.frame_y.set(0i16);
 }
 
 /// `Tile.ClearSlope` (Tile.cs:132).
@@ -145,6 +226,28 @@ pub fn color_u8<'a>(g: &'a Gen, this: TileRef<'a>, mut color: u8) {
     this.s_tile_header.set(((((this.s_tile_header.get() as i32) & 65504i32) | (color as i32)) as u16));
 }
 
+/// `Tile.CopyFrom` (Tile.cs:144).
+#[inline]
+pub fn copy_from<'a>(g: &'a Gen, this: TileRef<'a>, mut from: TileRef<'a>) {
+    this.type_.set(from.type_.get());
+    this.wall.set(from.wall.get());
+    this.liquid.set(from.liquid.get());
+    this.s_tile_header.set(from.s_tile_header.get());
+    this.b_tile_header.set(from.b_tile_header.get());
+    this.b_tile_header2.set(from.b_tile_header2.get());
+    this.b_tile_header3.set(from.b_tile_header3.get());
+    this.frame_x.set(from.frame_x.get());
+    this.frame_y.set(from.frame_y.get());
+}
+
+/// `Tile.CopyPaintAndCoating` (Tile.cs:869).
+#[inline]
+pub fn copy_paint_and_coating<'a>(g: &'a Gen, this: TileRef<'a>, mut other: TileRef<'a>) {
+    tile::color_u8(g, this, tile::color(g, other));
+    tile::invisible_block_bool(g, this, tile::invisible_block(g, other));
+    tile::fullbright_block_bool(g, this, tile::fullbright_block(g, other));
+}
+
 /// `Tile.frameNumber` (Tile.cs:466).
 #[inline]
 pub fn frame_number<'a>(g: &'a Gen, this: TileRef<'a>) -> u8 {
@@ -171,6 +274,12 @@ pub fn fullbright_block_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut fullbright_b
     } else {
         this.b_tile_header3.set((((this.b_tile_header3.get() as i32) & (-129i32)) as u8));
     }
+}
+
+/// `Tile.fullbrightWall` (Tile.cs:720).
+#[inline]
+pub fn fullbright_wall<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    return (((this.s_tile_header.get() as i32) & 32768i32) == 32768i32);
 }
 
 /// `Tile.fullbrightWall` (Tile.cs:725).
@@ -269,6 +378,46 @@ pub fn invisible_wall_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut invisible_wall
     }
 }
 
+/// `Tile.isTheSameAs` (Tile.cs:157).
+pub fn is_the_same_as<'a>(g: &'a Gen, this: TileRef<'a>, mut comp_tile: TileRef<'a>) -> bool {
+    if comp_tile.is_null() {
+        return false;
+    }
+    if ((this.s_tile_header.get() as i32) != (comp_tile.s_tile_header.get() as i32)) {
+        return false;
+    }
+    if tile::active(g, this) {
+        if ((this.type_.get() as i32) != (comp_tile.type_.get() as i32)) {
+            return false;
+        }
+        if (unsafe { g.main.tile_frame_important.r() }.at((this.type_.get() as i32) as usize).get()
+            && (((this.frame_x.get() as i32) != (comp_tile.frame_x.get() as i32)) || ((this.frame_y.get() as i32) != (comp_tile.frame_y.get() as i32))))
+        {
+            return false;
+        }
+    }
+    if (((this.wall.get() as i32) != (comp_tile.wall.get() as i32)) || ((this.liquid.get() as i32) != (comp_tile.liquid.get() as i32))) {
+        return false;
+    }
+    if ((comp_tile.liquid.get() as i32) == 0i32) {
+        if ((tile::wall_color(g, this) as i32) != (tile::wall_color(g, comp_tile) as i32)) {
+            return false;
+        }
+        if (tile::wire4(g, this) != tile::wire4(g, comp_tile)) {
+            return false;
+        }
+    } else if ((this.b_tile_header.get() as i32) != (comp_tile.b_tile_header.get() as i32)) {
+        return false;
+    }
+    if ((((tile::invisible_block(g, this) != tile::invisible_block(g, comp_tile)) || (tile::invisible_wall(g, this) != tile::invisible_wall(g, comp_tile)))
+        || (tile::fullbright_block(g, this) != tile::fullbright_block(g, comp_tile)))
+        || (tile::fullbright_wall(g, this) != tile::fullbright_wall(g, comp_tile)))
+    {
+        return false;
+    }
+    return true;
+}
+
 /// `Tile.lava` (Tile.cs:347).
 #[inline]
 pub fn lava<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
@@ -356,6 +505,12 @@ pub fn shimmer_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut shimmer: bool) {
     }
 }
 
+/// `Tile.skipLiquid` (Tile.cs:513).
+#[inline]
+pub fn skip_liquid<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    return (((this.b_tile_header3.get() as i32) & 16i32) == 16i32);
+}
+
 /// `Tile.skipLiquid` (Tile.cs:518).
 #[inline]
 pub fn skip_liquid_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut skip_liquid: bool) {
@@ -428,6 +583,12 @@ pub fn wall_frame_x_i32<'a>(g: &'a Gen, this: TileRef<'a>, mut wall_frame_x: i32
 #[inline]
 pub fn wall_frame_y_i32<'a>(g: &'a Gen, this: TileRef<'a>, mut wall_frame_y: i32) {
     this.b_tile_header3.set(((((this.b_tile_header3.get() as i32) & 248i32) | ((wall_frame_y / 36i32) & 7i32)) as u8));
+}
+
+/// `Tile.water` (Tile.cs:398).
+#[inline]
+pub fn water<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
+    return ((tile::liquid_type(g, this) as i32) == 0i32);
 }
 
 /// `Tile.wire` (Tile.cs:625).

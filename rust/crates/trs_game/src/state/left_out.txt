@@ -140,32 +140,31 @@ Terraria.GetItemSettings.ReturnItemFromSlot	a delegate	15b-5
 Terraria.GetItemSettings.ReturnItemShowAsNew	a delegate	15b-5
 Terraria.GetItemSettings.ReturnItemShowAsNewNoCoinMerge	a delegate	15b-5
 Terraria.ID.BuffID+Sets.BuffTextHandlers	the type Terraria.DataStructures.IBuffTextHandler	client
-Terraria.ID.BuffID.Search	outside: ReLogic.Reflection.IdDictionary	15b-3
-Terraria.ID.ItemID.Search	outside: ReLogic.Reflection.IdDictionary	15b-3
+Terraria.ID.BuffID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
+Terraria.ID.ItemID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
 Terraria.ID.NPCID+Sets.NPCPortraits	the type Terraria.ID.NPCID.Sets.NPCPortraitProvider	client
-Terraria.ID.NPCID.Search	outside: ReLogic.Reflection.IdDictionary	15b-3
+Terraria.ID.NPCID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
 Terraria.ID.ProjectileID+Sets.ExtendedCanHitCheckSearch	outside: Terraria.WorldBuilding.GenSearch[]	15b-6
-Terraria.ID.ProjectileID.Search	outside: ReLogic.Reflection.IdDictionary	15b-3
+Terraria.ID.ProjectileID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
 Terraria.ID.SetFactory._queueLock	outside: object	never: a lock between threads
-Terraria.ID.StatusID.Search	outside: ReLogic.Reflection.IdDictionary	15b-3
-Terraria.ID.SurfaceBackgroundID.Search	outside: ReLogic.Reflection.IdDictionary	15b-3
-Terraria.ID.TileID.Search	outside: ReLogic.Reflection.IdDictionary	15b-3
+Terraria.ID.StatusID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
+Terraria.ID.SurfaceBackgroundID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
+Terraria.ID.TileID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
 Terraria.ID.TorchID._lights	the type Terraria.ID.TorchID.ITorchLightProvider	client
-Terraria.ID.WallID.Search	outside: ReLogic.Reflection.IdDictionary	15b-3
-Terraria.IO.FavoritesFile._ourEncoder	the type System.Text.UTF8Encoding	15b-3
-Terraria.IO.PlayerFileData._timer	the type System.Diagnostics.Stopwatch	15b-3
-Terraria.IO.Preferences.OnLoad	an event	15b-3
-Terraria.IO.Preferences.OnProcessText	an event	15b-3
-Terraria.IO.Preferences.OnSave	an event	15b-3
-Terraria.IO.Preferences._data	outside: System.Collections.Generic.Dictionary<string, object>	15b-3
+Terraria.ID.WallID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
+Terraria.IO.FavoritesFile._ourEncoder	the type System.Text.UTF8Encoding	done: files.rs (settings: trs_client config_file.rs)
+Terraria.IO.PlayerFileData._timer	the type System.Diagnostics.Stopwatch	done: files.rs (settings: trs_client config_file.rs)
+Terraria.IO.Preferences.OnLoad	an event	done: files.rs (settings: trs_client config_file.rs)
+Terraria.IO.Preferences.OnProcessText	an event	done: files.rs (settings: trs_client config_file.rs)
+Terraria.IO.Preferences.OnSave	an event	done: files.rs (settings: trs_client config_file.rs)
+Terraria.IO.Preferences._data	outside: System.Collections.Generic.Dictionary<string, object>	done: files.rs (settings: trs_client config_file.rs)
 Terraria.IO.Preferences._lock	outside: object	never: a lock between threads
-Terraria.IO.Preferences._serializerSettings	the type Newtonsoft.Json.JsonSerializerSettings	15b-3
+Terraria.IO.Preferences._serializerSettings	the type Newtonsoft.Json.JsonSerializerSettings	done: files.rs (settings: trs_client config_file.rs)
 Terraria.IO.WorldFile.IOLock	outside: object	never: a lock between threads
-Terraria.IO.WorldFile.LastThrownLoadException	the type System.Exception	15b-3
-Terraria.IO.WorldFileData.LoadException	the type System.Exception	15b-3
-Terraria.IO.WorldFileData.UniqueId	the type System.Guid	15b-3
-Terraria.IO.WorldFileData._worldSizeName	outside: Terraria.Localization.LocalizedText	15b-3
-Terraria.IO.WorldFileData.seedOptionsInOrder	outside: System.Collections.Generic.List<Terraria.WorldBuilding.AWorldGenerationOption>	15b-3
+Terraria.IO.WorldFile.LastThrownLoadException	the type System.Exception	done: files.rs (settings: trs_client config_file.rs)
+Terraria.IO.WorldFileData.LoadException	the type System.Exception	done: files.rs (settings: trs_client config_file.rs)
+Terraria.IO.WorldFileData._worldSizeName	outside: Terraria.Localization.LocalizedText	done: files.rs (settings: trs_client config_file.rs)
+Terraria.IO.WorldFileData.seedOptionsInOrder	outside: System.Collections.Generic.List<Terraria.WorldBuilding.AWorldGenerationOption>	done: files.rs (settings: trs_client config_file.rs)
 Terraria.Item.ToolTip	outside: Terraria.UI.ItemTooltip	client
 Terraria.Item.UseSound	outside: Terraria.Audio.LegacySoundStyle	client
 Terraria.Lang._buffDescriptionCache	outside: Terraria.Localization.LocalizedText[]	client
@@ -325,7 +324,6 @@ Terraria.Server.Game.Activated	an event	never: the window's events
 Terraria.Server.Game.Deactivated	an event	never: the window's events
 Terraria.Server.Game.Disposed	an event	never: the window's events
 Terraria.Server.Game.Exiting	an event	never: the window's events
-Terraria.Utils._floodFillBitset	outside: Terraria.Utilities.BitSet2D	15b-4
 Terraria.Utils._substitutionRegex	the type System.Text.RegularExpressions.Regex	15b-7
 Terraria.Utils.charLengths	outside: System.Collections.Generic.Dictionary<ReLogic.Graphics.DynamicSpriteFont, float[]>	client
 Terraria.WorldGen+CheckTreeSettings.IsGroundValid	a delegate	15b-4
@@ -340,10 +338,8 @@ Terraria.WorldGen+GrowTreeSettings+Profiles.Tree_Ash	a delegate	15b-4
 Terraria.WorldGen+GrowTreeSettings+Profiles.VanityTree_Sakura	a delegate	15b-4
 Terraria.WorldGen+GrowTreeSettings+Profiles.VanityTree_Willow	a delegate	15b-4
 Terraria.WorldGen+Hooks.OnWorldGenConfigProcess	an event	never: for other programs
-Terraria.WorldGen+Hooks.OnWorldLoad	an event	15b-3
+Terraria.WorldGen+Hooks.OnWorldLoad	an event	15b-7
 Terraria.WorldGen+SecretSeed._sound	outside: Terraria.Audio.LegacySoundStyle	client
-Terraria.WorldGen.Manifest	outside: Terraria.WorldBuilding.WorldManifest	15b-3
+Terraria.WorldGen.Manifest	outside: Terraria.WorldBuilding.WorldManifest	done: game.rs, manifest
 Terraria.WorldGen._generator	outside: Terraria.WorldBuilding.WorldGenerator	done: trs_worldgen
-Terraria.WorldGen._roomCheckStack	the type System.Collections.Generic.Stack<Microsoft.Xna.Framework.Point>	15b-4
 Terraria.WorldGen.bitStrip	outside: Terraria.Utilities.Vertical64BitStrips	15b-4
-Terraria.WorldGen.roomTiles	outside: Terraria.Utilities.BitSet2D	15b-6

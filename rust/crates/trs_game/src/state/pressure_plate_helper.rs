@@ -93,6 +93,19 @@ pub fn poke_location<'a>(g: &'a Gen, mut location: Point) {
     }
 }
 
+/// `GameContent.PressurePlateHelper.Reset` (PressurePlateHelper.cs:33).
+#[inline]
+pub fn reset<'a>(g: &'a Gen) {
+    g.pressure_plate_helper.pressure_plates_pressed.get().clear();
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.pressure_plate_helper.player_last_position.r() }.len()) {
+            unsafe { g.pressure_plate_helper.player_last_position.r() }.at((i) as usize).set(Vector2::zero());
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.PressurePlateHelper.UpdatePlayerPosition` (PressurePlateHelper.cs:51).
 pub fn update_player_position<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
     let mut p: Point = Point::new(1i32, 1i32);

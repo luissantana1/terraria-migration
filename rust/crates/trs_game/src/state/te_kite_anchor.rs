@@ -41,6 +41,12 @@ pub fn create_leashed_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) ->
     return leashed_kite.clone();
 }
 
+/// `GameContent.Tile_Entities.TEKiteAnchor.FitsItem` (TEKiteAnchor.cs:46).
+#[inline]
+pub fn fits_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut item_type: i32) -> bool {
+    return unsafe { g.item_id_sets.is_a_kite.r() }.at((item_type) as usize).get();
+}
+
 /// `GameContent.Tile_Entities.TEKiteAnchor.GenerateInstance` (TEKiteAnchor.cs:31).
 #[inline]
 pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {
@@ -51,6 +57,16 @@ pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref
 #[inline]
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
     return te_leashed_entity_anchor_with_item::place_from_player_placement_hook(g, x, y, (g.te_kite_anchor.my_entity_id.get() as i32));
+}
+
+/// `GameContent.Tile_Entities.TEKiteAnchor.IsTileValidForEntity` (TEKiteAnchor.cs:21).
+#[inline]
+pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) -> bool {
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if tile::active(g, tile) {
+        return ((tile.type_.get() as i32) == 723i32);
+    }
+    return false;
 }
 
 /// `GameContent.Tile_Entities.TEKiteAnchor.Kill` (TEKiteAnchor.cs:36).

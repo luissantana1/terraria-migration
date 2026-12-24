@@ -60,6 +60,34 @@ pub fn contains_items<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> bool {
     return false;
 }
 
+/// `GameContent.Tile_Entities.TEDisplayDoll.FixLoadedData` (TEDisplayDoll.cs:966).
+pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    let mut equip: Arr<Ref<item::Object>> = this.te_display_doll_equip.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < equip.len()) {
+            item::fix_against_exploit(g, &equip.at((i) as usize).get());
+            i += 1;
+        }
+    }
+    equip = this.te_display_doll_dyes.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < equip.len()) {
+            item::fix_against_exploit(g, &equip.at((i) as usize).get());
+            i += 1;
+        }
+    }
+    equip = this.te_display_doll_misc.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < equip.len()) {
+            item::fix_against_exploit(g, &equip.at((i) as usize).get());
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.Tile_Entities.TEDisplayDoll.Framing_CheckTile` (TEDisplayDoll.cs:285).
 pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     if g.world_gen.destroy_object.get() {
@@ -173,6 +201,17 @@ pub fn is_breakable<'a>(g: &'a Gen, mut click_x: i32, mut click_y: i32) -> bool 
     return true;
 }
 
+/// `GameContent.Tile_Entities.TEDisplayDoll.IsTileValidForEntity` (TEDisplayDoll.cs:863).
+#[inline]
+pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) -> bool {
+    if (((!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 470i32)) || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32))
+        || (((g.grid.at(x, y).frame_x.get() as i32) % 36i32) != 0i32))
+    {
+        return false;
+    }
+    return true;
+}
+
 /// `GameContent.Tile_Entities.TEDisplayDoll..ctor` (TEDisplayDoll.cs:101).
 pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     this.te_display_doll_equip.set(Arr::<Ref<item::Object>>::new(9i32));
@@ -217,6 +256,72 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     o_
 }
 
+/// `GameContent.Tile_Entities.TEDisplayDoll.ReadExtraData` (TEDisplayDoll.cs:217).
+pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {
+    let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, reader.read_byte());
+    let mut bits_byte2: bits_byte::Struct = bits_byte::op_implicit_u8(g, reader.read_byte());
+    if (game_version >= 307i32) {
+        this.te_display_doll_pose.set(reader.read_byte());
+    }
+    let mut bits_byte3: bits_byte::Struct = bits_byte::op_implicit_u8(g, 0u8);
+    if (game_version >= 308i32) {
+        bits_byte3 = bits_byte::op_implicit_u8(g, reader.read_byte());
+    }
+    let mut flag: bool = false;
+    if (game_version == 311i32) {
+        flag = bits_byte::get_item(g, &mut bits_byte3, 1i32);
+        bits_byte::set_item(g, &mut bits_byte3, 1i32, false);
+    }
+    let mut num: i32 = ((bits_byte::op_implicit_bits_byte(g, bits_byte) as i32) | (if bits_byte::get_item(g, &mut bits_byte3, 1i32) { 256i32 } else { 0i32 }));
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.te_display_doll_equip.r() }.len()) {
+            this.te_display_doll_equip.get().at((i) as usize).set(item::new(g));
+            let mut item: Ref<item::Object> = unsafe { this.te_display_doll_equip.r() }.at((i) as usize).get();
+            if ((num & 1i32.wrapping_shl(i as u32)) != 0i32) {
+                item::net_defaults(g, &item, (reader.read_int16() as i32));
+                crate::given::item_prefix_i32(g, &item, (reader.read_byte() as i32));
+                item.stack.set((reader.read_int16() as i32));
+            }
+            i += 1;
+        }
+    }
+    let mut num2: i64 =
+        (((bits_byte::op_implicit_bits_byte(g, bits_byte2) as i32) | (if bits_byte::get_item(g, &mut bits_byte3, 2i32) { 256i32 } else { 0i32 })) as i64);
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { this.te_display_doll_dyes.r() }.len()) {
+            this.te_display_doll_dyes.get().at((j) as usize).set(item::new(g));
+            let mut item2: Ref<item::Object> = unsafe { this.te_display_doll_dyes.r() }.at((j) as usize).get();
+            if ((num2 & (1i32.wrapping_shl(j as u32) as i64)) != 0i64) {
+                item::net_defaults(g, &item2, (reader.read_int16() as i32));
+                crate::given::item_prefix_i32(g, &item2, (reader.read_byte() as i32));
+                item2.stack.set((reader.read_int16() as i32));
+            }
+            j += 1;
+        }
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { this.te_display_doll_misc.r() }.len()) {
+            this.te_display_doll_misc.get().at((k) as usize).set(item::new(g));
+            let mut item3: Ref<item::Object> = unsafe { this.te_display_doll_misc.r() }.at((k) as usize).get();
+            if bits_byte::get_item(g, &mut bits_byte3, k) {
+                item::net_defaults(g, &item3, (reader.read_int16() as i32));
+                crate::given::item_prefix_i32(g, &item3, (reader.read_byte() as i32));
+                item3.stack.set((reader.read_int16() as i32));
+            }
+            k += 1;
+        }
+    }
+    if flag {
+        let mut obj: Ref<item::Object> = unsafe { this.te_display_doll_equip.r() }.at((8i32) as usize).get();
+        item::net_defaults(g, &obj, (reader.read_int16() as i32));
+        crate::given::item_prefix_i32(g, &obj, (reader.read_byte() as i32));
+        obj.stack.set((reader.read_int16() as i32));
+    }
+}
+
 /// `GameContent.Tile_Entities.TEDisplayDoll.RegisterUsePose` (TEDisplayDoll.cs:86).
 #[inline]
 pub fn register_use_pose<'a>(g: &'a Gen, mut use_style: i32, mut pose: i32, mut use_percent: f32, mut use_aim: Option<f32>) {
@@ -232,6 +337,38 @@ pub fn register_use_pose<'a>(g: &'a Gen, mut use_style: i32, mut pose: i32, mut 
         o_.item_aim_radians = use_aim;
         o_
     });
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.SetInventoryFromMannequin` (TEDisplayDoll.cs:872).
+#[inline]
+pub fn set_inventory_from_mannequin<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut head_frame: i32, mut shirt_frame: i32, mut leg_frame: i32) {
+    head_frame = (head_frame / 100i32);
+    shirt_frame = (shirt_frame / 100i32);
+    leg_frame = (leg_frame / 100i32);
+    if ((head_frame >= 0i32) && (head_frame < unsafe { g.item.head_type.r() }.len())) {
+        crate::given::item_set_defaults(
+            g,
+            &unsafe { this.te_display_doll_equip.r() }.at((0i32) as usize).get(),
+            unsafe { g.item.head_type.r() }.at((head_frame) as usize).get(),
+            Default::default(),
+        );
+    }
+    if ((shirt_frame >= 0i32) && (shirt_frame < unsafe { g.item.body_type.r() }.len())) {
+        crate::given::item_set_defaults(
+            g,
+            &unsafe { this.te_display_doll_equip.r() }.at((1i32) as usize).get(),
+            unsafe { g.item.body_type.r() }.at((shirt_frame) as usize).get(),
+            Default::default(),
+        );
+    }
+    if ((leg_frame >= 0i32) && (leg_frame < unsafe { g.item.leg_type.r() }.len())) {
+        crate::given::item_set_defaults(
+            g,
+            &unsafe { this.te_display_doll_equip.r() }.at((2i32) as usize).get(),
+            unsafe { g.item.leg_type.r() }.at((leg_frame) as usize).get(),
+            Default::default(),
+        );
+    }
 }
 
 /// `GameContent.Tile_Entities.TEDisplayDoll..cctor` (TEDisplayDoll.cs:50).
@@ -291,4 +428,70 @@ pub fn static_new<'a>(g: &'a Gen) {
     te_display_doll::register_use_pose(g, 13i32, 8i32, 0.5f32, Some(1.5707964f32));
     te_display_doll::register_use_pose(g, 14i32, 4i32, 0.5f32, Default::default());
     te_display_doll::register_use_pose(g, 15i32, 4i32, 0.5f32, Default::default());
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.WriteExtraData` (TEDisplayDoll.cs:157).
+pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut writer: Stream, mut network_send: bool) {
+    let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, 0u8);
+    bits_byte::set_item(g, &mut bits_byte, 0i32, !item::get_is_air(g, &unsafe { this.te_display_doll_equip.r() }.at((0i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte, 1i32, !item::get_is_air(g, &unsafe { this.te_display_doll_equip.r() }.at((1i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte, 2i32, !item::get_is_air(g, &unsafe { this.te_display_doll_equip.r() }.at((2i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte, 3i32, !item::get_is_air(g, &unsafe { this.te_display_doll_equip.r() }.at((3i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte, 4i32, !item::get_is_air(g, &unsafe { this.te_display_doll_equip.r() }.at((4i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte, 5i32, !item::get_is_air(g, &unsafe { this.te_display_doll_equip.r() }.at((5i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte, 6i32, !item::get_is_air(g, &unsafe { this.te_display_doll_equip.r() }.at((6i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte, 7i32, !item::get_is_air(g, &unsafe { this.te_display_doll_equip.r() }.at((7i32) as usize).get()));
+    let mut bits_byte2: bits_byte::Struct = bits_byte::op_implicit_u8(g, 0u8);
+    bits_byte::set_item(g, &mut bits_byte2, 0i32, !item::get_is_air(g, &unsafe { this.te_display_doll_dyes.r() }.at((0i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte2, 1i32, !item::get_is_air(g, &unsafe { this.te_display_doll_dyes.r() }.at((1i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte2, 2i32, !item::get_is_air(g, &unsafe { this.te_display_doll_dyes.r() }.at((2i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte2, 3i32, !item::get_is_air(g, &unsafe { this.te_display_doll_dyes.r() }.at((3i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte2, 4i32, !item::get_is_air(g, &unsafe { this.te_display_doll_dyes.r() }.at((4i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte2, 5i32, !item::get_is_air(g, &unsafe { this.te_display_doll_dyes.r() }.at((5i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte2, 6i32, !item::get_is_air(g, &unsafe { this.te_display_doll_dyes.r() }.at((6i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte2, 7i32, !item::get_is_air(g, &unsafe { this.te_display_doll_dyes.r() }.at((7i32) as usize).get()));
+    let mut bits_byte3: bits_byte::Struct = bits_byte::op_implicit_u8(g, 0u8);
+    bits_byte::set_item(g, &mut bits_byte3, 0i32, !item::get_is_air(g, &unsafe { this.te_display_doll_misc.r() }.at((0i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte3, 1i32, !item::get_is_air(g, &unsafe { this.te_display_doll_equip.r() }.at((8i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte3, 2i32, !item::get_is_air(g, &unsafe { this.te_display_doll_dyes.r() }.at((8i32) as usize).get()));
+    writer.write_u8(bits_byte::op_implicit_bits_byte(g, bits_byte));
+    writer.write_u8(bits_byte::op_implicit_bits_byte(g, bits_byte2));
+    writer.write_u8(this.te_display_doll_pose.get());
+    writer.write_u8(bits_byte::op_implicit_bits_byte(g, bits_byte3));
+    let mut equip: Arr<Ref<item::Object>> = this.te_display_doll_equip.get();
+    {
+        let s1_ = equip.clone();
+        for i1_ in 0..s1_.len() {
+            let mut item: Ref<item::Object> = s1_.at(i1_ as usize).get();
+            if !item::get_is_air(g, &item) {
+                writer.write_i16((item.type_.get() as i16));
+                writer.write_u8(item.prefix.get());
+                writer.write_i16((item.stack.get() as i16));
+            }
+        }
+    }
+    equip = this.te_display_doll_dyes.get();
+    {
+        let s2_ = equip.clone();
+        for i2_ in 0..s2_.len() {
+            let mut item2: Ref<item::Object> = s2_.at(i2_ as usize).get();
+            if !item::get_is_air(g, &item2) {
+                writer.write_i16((item2.type_.get() as i16));
+                writer.write_u8(item2.prefix.get());
+                writer.write_i16((item2.stack.get() as i16));
+            }
+        }
+    }
+    equip = this.te_display_doll_misc.get();
+    {
+        let s3_ = equip.clone();
+        for i3_ in 0..s3_.len() {
+            let mut item3: Ref<item::Object> = s3_.at(i3_ as usize).get();
+            if !item::get_is_air(g, &item3) {
+                writer.write_i16((item3.type_.get() as i16));
+                writer.write_u8(item3.prefix.get());
+                writer.write_i16((item3.stack.get() as i16));
+            }
+        }
+    }
 }

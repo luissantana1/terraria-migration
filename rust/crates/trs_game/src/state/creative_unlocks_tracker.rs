@@ -11,3 +11,15 @@ impl trs_worldgen::check::Fields for Object {
         f("ItemSacrifices", &self.item_sacrifices);
     }
 }
+
+/// `GameContent.Creative.CreativeUnlocksTracker.Load` (CreativeUnlocksTracker.cs:14).
+#[inline]
+pub fn load<'a>(g: &'a Gen, this: &Ref<creative_unlocks_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
+    items_sacrificed_unlocks_tracker::load(g, &this.item_sacrifices.get(), reader.clone(), game_version_save_was_made_on);
+}
+
+/// `GameContent.Creative.CreativeUnlocksTracker.Save` (CreativeUnlocksTracker.cs:9).
+#[inline]
+pub fn save<'a>(g: &'a Gen, this: &Ref<creative_unlocks_tracker::Object>, mut writer: Stream) {
+    items_sacrificed_unlocks_tracker::save(g, &this.item_sacrifices.get(), writer.clone());
+}

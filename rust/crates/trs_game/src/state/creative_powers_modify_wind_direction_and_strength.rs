@@ -20,3 +20,13 @@ pub fn new<'a>(g: &'a Gen) -> Ref<i_creative_power::Object> {
     init(g, &o_);
     o_
 }
+
+/// `GameContent.Creative.CreativePowers+ModifyWindDirectionAndStrength.UpdateInfoFromSliderValueCache` (CreativePowers.cs:1207).
+#[inline]
+pub fn update_info_from_slider_value_cache<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
+    g.main.wind_speed_current.set({
+        let x_ = math_helper::lerp((-0.8f32), 0.8f32, this.creative_powers_a_shared_slider_power_slider_current_value_cache.get());
+        g.main.wind_speed_target.set(x_);
+        x_
+    });
+}

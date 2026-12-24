@@ -28,6 +28,8 @@ pub mod item_sorting;
 pub mod item_sorting_layers;
 pub mod item_sorting_tables;
 pub mod chest_store;
+pub mod secret_seed;
+pub mod secret_seed_tables;
 pub mod liquid;
 pub mod liquid_bridge;
 pub mod liquid_scheduler;

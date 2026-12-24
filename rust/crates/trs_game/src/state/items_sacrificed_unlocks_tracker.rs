@@ -22,6 +22,35 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Creative.ItemsSacrificedUnlocksTracker.Load` (ItemsSacrificedUnlocksTracker.cs:171).
+pub fn load<'a>(g: &'a Gen, this: &Ref<items_sacrificed_unlocks_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
+    if (game_version_save_was_made_on >= 282i32) {
+        reader.read_boolean();
+    }
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut key: Str = reader.read_string();
+            let mut value: i32 = reader.read_int32();
+            let mut value2: i32 = Default::default();
+            if g.content_samples.item_net_ids_by_persistent_ids.get().try_get_value(&key.clone(), &mut value2) {
+                let mut value3: i32 = Default::default();
+                if g.content_samples.creative_research_item_persistent_id_override.get().try_get_value(&value2, &mut value3) {
+                    value2 = value3;
+                }
+                this.sacrifices_count_by_item_id_cache.get().set(value2, value);
+                let mut value4: Str = Default::default();
+                if g.content_samples.item_persistent_ids_by_net_ids.get().try_get_value(&value2, &mut value4) {
+                    key = value4.clone();
+                }
+            }
+            this.sacrifice_count_by_item_persistent_id.get().set(key.clone(), value);
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.Creative.ItemsSacrificedUnlocksTracker..ctor` (ItemsSacrificedUnlocksTracker.cs:30).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<items_sacrificed_unlocks_tracker::Object> {
@@ -35,4 +64,22 @@ pub fn new<'a>(g: &'a Gen) -> Ref<items_sacrificed_unlocks_tracker::Object> {
     this.last_edit_id.set(0i32);
 
     this_.clone()
+}
+
+/// `GameContent.Creative.ItemsSacrificedUnlocksTracker.Save` (ItemsSacrificedUnlocksTracker.cs:157).
+#[inline]
+pub fn save<'a>(g: &'a Gen, this: &Ref<items_sacrificed_unlocks_tracker::Object>, mut writer: Stream) {
+    writer.write_bool(false);
+    let mut array: Arr<KeyValue<Str, i32>> = this.sacrifice_count_by_item_persistent_id.get().to_array();
+    writer.write_i32(array.len());
+    let mut array2: Arr<KeyValue<Str, i32>> = array.clone();
+    {
+        let mut i: i32 = 0i32;
+        while (i < array2.len()) {
+            let mut key_value_pair: KeyValue<Str, i32> = array2.at((i) as usize).get();
+            writer.write_str(key_value_pair.key.clone());
+            writer.write_i32(key_value_pair.value.clone());
+            i += 1;
+        }
+    }
 }

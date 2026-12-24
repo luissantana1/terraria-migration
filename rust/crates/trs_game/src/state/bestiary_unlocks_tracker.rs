@@ -15,3 +15,39 @@ impl trs_worldgen::check::Fields for Object {
         f("Sights", &self.sights);
     }
 }
+
+/// `GameContent.Bestiary.BestiaryUnlocksTracker.FillBasedOnVersionBefore210` (BestiaryUnlocksTracker.cs:48).
+#[inline]
+pub fn fill_based_on_version_before210<'a>(g: &'a Gen, this: &Ref<bestiary_unlocks_tracker::Object>) {}
+
+/// `GameContent.Bestiary.BestiaryUnlocksTracker.Load` (BestiaryUnlocksTracker.cs:20).
+#[inline]
+pub fn load<'a>(g: &'a Gen, this: &Ref<bestiary_unlocks_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
+    npc_kills_tracker::load(g, &this.kills.get(), reader.clone(), game_version_save_was_made_on);
+    npc_was_near_player_tracker::load(g, &this.sights.get(), reader.clone(), game_version_save_was_made_on);
+    npc_was_chat_with_tracker::load(g, &this.chats.get(), reader.clone(), game_version_save_was_made_on);
+}
+
+/// `GameContent.Bestiary.BestiaryUnlocksTracker.Reset` (BestiaryUnlocksTracker.cs:34).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<bestiary_unlocks_tracker::Object>) {
+    npc_kills_tracker::reset(g, &this.kills.get());
+    npc_was_near_player_tracker::reset(g, &this.sights.get());
+    npc_was_chat_with_tracker::reset(g, &this.chats.get());
+}
+
+/// `GameContent.Bestiary.BestiaryUnlocksTracker.Save` (BestiaryUnlocksTracker.cs:13).
+#[inline]
+pub fn save<'a>(g: &'a Gen, this: &Ref<bestiary_unlocks_tracker::Object>, mut writer: Stream) {
+    npc_kills_tracker::save(g, &this.kills.get(), writer.clone());
+    npc_was_near_player_tracker::save(g, &this.sights.get(), writer.clone());
+    npc_was_chat_with_tracker::save(g, &this.chats.get(), writer.clone());
+}
+
+/// `GameContent.Bestiary.BestiaryUnlocksTracker.ValidateWorld` (BestiaryUnlocksTracker.cs:27).
+#[inline]
+pub fn validate_world<'a>(g: &'a Gen, this: &Ref<bestiary_unlocks_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
+    npc_kills_tracker::validate_world(g, &this.kills.get(), reader.clone(), game_version_save_was_made_on);
+    npc_was_near_player_tracker::validate_world(g, &this.sights.get(), reader.clone(), game_version_save_was_made_on);
+    npc_was_chat_with_tracker::validate_world(g, &this.chats.get(), reader.clone(), game_version_save_was_made_on);
+}

@@ -243,3 +243,18 @@ Drop rules, fishing rules, bestiary and its order, shop preferences, townspeople
 - **Two differences that are right:** the projectile table's `correctSlopeCollision` is `Main.projPet`, which vanilla fills after it makes its samples; six projectiles get a random size. The test accounts for both.
 - **Not compared:** what a fishing condition tests (only that the same one stands in the same places); the shop, loot bag and travelling merchant tables, which have no counterpart in the state (15b-5, 15b-7); the client's bestiary, tooltip, dye shader and other drawing tables; `BANNER_TO_NPC` and `NPC_TO_BANNER`.
 - **Checks:** both translator outputs up to date; crate tests; ten generated worlds; `game_state_check` on `new` and `played`; `game_start_check` with and without `--initialize`; `tools/game-calls.sh` with seeds 12345 and 777; server, host and client build.
+
+## 15b-3 status (2026-12-24): done
+
+**The native game loads and saves worlds and characters with vanilla's bytes, and the Create button of the character screen writes the character's file.**
+
+- **How:** the translator does the sections of both files (`WorldFile`, `Player.Serialize`/`Deserialize`, metadata, tile entities); `trs_game/src/files.rs` (by hand) does the files themselves: encryption (`trs_world/src/aes.rs`), backups, the order of load and save, names of new files, favourites. Every write goes through `trs_saveguard`.
+- **Creation:** `trs_client/src/new_character.rs` -> `files::new_character` (a `Game` of its own in a thread). Only with a host that has `-savedirectory`, as for new worlds. The host reads its list again when the client picks a character it does not know (`ProfileActions.cs`).
+- **Favourites:** `load_favorites`, `save_favorites`. **Settings:** native already (`trs_client/src/config_file.rs`). **Server config:** `files::ServerConfig` (`Main.LoadDedConfig`), `apply` puts it into the state; port, password, bans, priority, language and the making of a world wait for whoever starts the server (15b-9). Nothing calls it yet.
+- **Compared with vanilla:** `tools/file-state.sh NAME WORLD PLAYER` lets vanilla load and save copies, `game_file_check [--spoil] DIR` does the same natively. Ten cases (six special seeds, a played world with a full character, a cut file, a file of a later version, a character made by the client): same state after the load, same files after the save, backups included, but for the time of the save. Spoiled values are found. Loading takes 50-400 ms (vanilla 1,600-2,500), saving 20-95 ms (375-600).
+- **In the client:** `tools/new-world-check.sh tools/capture/newcharacter.script OUT` makes a character by clicks, picks it and walks in a world; the host loads and saves it.
+- **One difference, on purpose:** when a save fails half way (a game without a world), vanilla has emptied the character's file already; the native code writes nothing.
+- **Not covered:** files of older versions (no samples: the code is translated, never run); the config and favourites have unit tests only, not a comparison with vanilla; the pose after a load (`PlayerFrame`, the client's).
+- **For later steps:** the handlers of `OnWorldLoad` (Halloween, Christmas, the mystic logs, the game counter) are not called by `load_world` (15b-7). The game of today still loads and saves through C#: the switch is 15b-10.
+- **Moved:** `secret_seed.rs` and its tables from `trs_ui` to `terraria_rs` (`trs_ui` passes them on).
+- **Checks:** 4,554 crate tests; both translator outputs up to date; ten generated worlds; `game_state_check` on `new` and `played`; `game_start_check` with and without `--initialize` (0 and 2 fields, as before); `tools/game-calls.sh` 12345 and 777 (1,533 calls the same); server, host and client build.

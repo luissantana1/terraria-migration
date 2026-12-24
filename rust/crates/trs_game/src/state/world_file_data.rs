@@ -20,6 +20,43 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.IO.WorldFileData.MAX_USER_SEED_TEXT_LENGTH", || g.world_file_data.max_user_seed_text_length.set(40i32));
 }
 
+/// `IO.WorldFileData.FromInvalidWorld` (WorldFileData.cs:363).
+#[inline]
+pub fn from_invalid_world<'a>(g: &'a Gen, mut path: Str, mut cloud_save: bool, mut status_code: i32, mut exception: Cut) -> Ref<file_data::Object> {
+    let mut world_file_data: Ref<file_data::Object> = world_file_data::new_string_bool(g, path.clone(), cloud_save);
+    world_file_data.world_file_data_game_mode.set(0i32);
+    world_file_data::set_seed_to_empty(g, &world_file_data);
+    world_file_data.world_file_data_world_generator_version.set(0u64);
+    world_file_data.metadata.set(file_metadata::from_current_settings(g, 2u8));
+    world_file_data::set_world_size(g, &world_file_data, 1i32, 1i32);
+    world_file_data.world_file_data_has_corruption.set(true);
+    world_file_data.world_file_data_is_hard_mode.set(false);
+    world_file_data.world_file_data_load_status.set(status_code);
+    world_file_data.name.set(crate::files::get_file_name(&path.clone(), false));
+    world_file_data.world_file_data_unique_id.set(Guid::default());
+    if !cloud_save {
+        world_file_data.world_file_data_creation_time.set(crate::files::get_creation_time(&path.clone()));
+    } else {
+        world_file_data.world_file_data_creation_time.set(DateTime::now());
+    }
+    return world_file_data.clone();
+}
+
+/// `IO.WorldFileData.GetSecretSeedCodes` (WorldFileData.cs:212).
+#[inline]
+pub fn get_secret_seed_codes<'a>(g: &'a Gen, this: &Ref<file_data::Object>) -> List<Str> {
+    if this.world_file_data_seed_text.get().is_null_or_white_space() {
+        return List::<Str>::new();
+    }
+    return crate::given::split(&this.world_file_data_seed_text.get(), 124u16).to_list().copy();
+}
+
+/// `IO.WorldFileData.get_SeedText` (WorldFileData.cs:84).
+#[inline]
+pub fn get_seed_text2<'a>(g: &'a Gen, this: &Ref<file_data::Object>) -> Str {
+    return this.world_file_data_seed_text.get();
+}
+
 /// `IO.WorldFileData..ctor` (WorldFileData.cs:323).
 pub fn init<'a>(g: &'a Gen, this: &Ref<file_data::Object>) {
     file_data::init_string(g, this, Str::new("World"));
@@ -38,4 +75,62 @@ pub fn new<'a>(g: &'a Gen) -> Ref<file_data::Object> {
     };
     init(g, &o_);
     o_
+}
+
+/// `IO.WorldFileData..ctor` (WorldFileData.cs:328).
+pub fn init_string_bool<'a>(g: &'a Gen, this: &Ref<file_data::Object>, mut path: Str, mut cloud_save: bool) {
+    file_data::init_string_string_bool(g, this, Str::new("World"), path.clone(), cloud_save);
+}
+
+/// `IO.WorldFileData..ctor` (WorldFileData.cs:328).
+#[inline]
+pub fn new_string_bool<'a>(g: &'a Gen, mut path: Str, mut cloud_save: bool) -> Ref<file_data::Object> {
+    let o_ = {
+        let o_ = Ref::new(file_data::Object::default());
+        o_.kind.set(file_data::KIND_WORLD_FILE_DATA);
+        o_.world_file_data_seed_text.set(Str::new(""));
+        o_.world_file_data_load_status.set(g.status_id.ok.get());
+        o_.world_file_data_has_corruption.set(true);
+        o_
+    };
+    init_string_bool(g, &o_, path, cloud_save);
+    o_
+}
+
+/// `IO.WorldFileData.set_HasCrimson` (WorldFileData.cs:98).
+#[inline]
+pub fn set_has_crimson<'a>(g: &'a Gen, this: &Ref<file_data::Object>, mut value: bool) {
+    this.world_file_data_has_corruption.set(!value);
+}
+
+/// `IO.WorldFileData.SetSeed` (WorldFileData.cs:393).
+#[inline]
+pub fn set_seed<'a>(g: &'a Gen, this: &Ref<file_data::Object>, mut seed_text: Str) {
+    this.world_file_data_seed_text.set(seed_text.clone());
+    this.world_file_data_seed.set(crate::given::translate_seed(seed_text.clone()));
+}
+
+/// `IO.WorldFileData.SetSeedToEmpty` (WorldFileData.cs:388).
+#[inline]
+pub fn set_seed_to_empty<'a>(g: &'a Gen, this: &Ref<file_data::Object>) {
+    world_file_data::set_seed(g, this, Str::new(""));
+}
+
+/// `IO.WorldFileData.SetSeedToRandom` (WorldFileData.cs:412).
+#[inline]
+pub fn set_seed_to_random<'a>(g: &'a Gen, this: &Ref<file_data::Object>) {
+    world_file_data::set_seed(g, this, Str::new(&(Ref::new(crate::given::clock_random()).next()).to_string()));
+}
+
+/// `IO.WorldFileData.SetWorldSize` (WorldFileData.cs:342).
+#[inline]
+pub fn set_world_size<'a>(g: &'a Gen, this: &Ref<file_data::Object>, mut x: i32, mut y: i32) {
+    this.world_file_data_world_size_x.set(x);
+    this.world_file_data_world_size_y.set(y);
+    match x {
+        4200i32 => {}
+        6400i32 => {}
+        8400i32 => {}
+        _ => {}
+    }
 }

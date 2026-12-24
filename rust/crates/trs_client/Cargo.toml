@@ -12,6 +12,8 @@ trs_assets = { path = "../trs_assets" }
 trs_world = { path = "../trs_world" }
 # Plan 74, 15-9: new worlds are made by the client itself.
 trs_worldgen = { path = "../trs_worldgen" }
+# Plan 75, 15b-3: and new characters.
+trs_game = { path = "../trs_game" }
 trs_present = { path = "../trs_present" }
 terraria_rs = { path = "../terraria_rs" }
 trs_ui = { path = "../trs_ui" }

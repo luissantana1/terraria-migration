@@ -70,3 +70,44 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.Events.DD2Event.LaneSpawnRate", || g.dd2_event.lane_spawn_rate.set(60i32));
     g.starting("Terraria.GameContent.Events.DD2Event._deadGoblinSpots", || g.dd2_event.dead_goblin_spots.set(List::<Vector2>::new()));
 }
+
+/// `GameContent.Events.DD2Event.Load` (DD2Event.cs:158).
+#[inline]
+pub fn load<'a>(g: &'a Gen, mut reader: Stream, mut game_version_number: i32) {
+    if (game_version_number < 178i32) {
+        g.npc.saved_bartender.set(false);
+        dd2_event::reset_progress_entirely(g);
+        return;
+    }
+    g.npc.saved_bartender.set(reader.read_boolean());
+    g.dd2_event.downed_invasion_t1.set(reader.read_boolean());
+    g.dd2_event.downed_invasion_t2.set(reader.read_boolean());
+    g.dd2_event.downed_invasion_t3.set(reader.read_boolean());
+}
+
+/// `GameContent.Events.DD2Event.ResetProgressEntirely` (DD2Event.cs:172).
+#[inline]
+pub fn reset_progress_entirely<'a>(g: &'a Gen) {
+    g.dd2_event.downed_invasion_t1.set({
+        let x_ = {
+            let x_ = false;
+            g.dd2_event.downed_invasion_t3.set(x_);
+            x_
+        };
+        g.dd2_event.downed_invasion_t2.set(x_);
+        x_
+    });
+    g.dd2_event.ongoing.set(false);
+    g.dd2_event.arena_hitbox.set(Default::default());
+    g.dd2_event.arena_hitboxing_cooldown.set(0i32);
+    g.dd2_event.time_left_until_spawning_begins.set(0i32);
+    g.dd2_event.damage_tracker.set(Default::default());
+}
+
+/// `GameContent.Events.DD2Event.Save` (DD2Event.cs:151).
+#[inline]
+pub fn save<'a>(g: &'a Gen, mut writer: Stream) {
+    writer.write_bool(g.dd2_event.downed_invasion_t1.get());
+    writer.write_bool(g.dd2_event.downed_invasion_t2.get());
+    writer.write_bool(g.dd2_event.downed_invasion_t3.get());
+}

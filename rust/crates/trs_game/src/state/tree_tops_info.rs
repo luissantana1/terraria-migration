@@ -12,8 +12,56 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.TreeTopsInfo.CopyExistingWorldInfo` (TreeTopsInfo.cs:217).
+#[inline]
+pub fn copy_existing_world_info<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>) {
+    unsafe { this.variations.r() }.at((0i32) as usize).set(unsafe { g.main.tree_style.r() }.at((0i32) as usize).get());
+    unsafe { this.variations.r() }.at((1i32) as usize).set(unsafe { g.main.tree_style.r() }.at((1i32) as usize).get());
+    unsafe { this.variations.r() }.at((2i32) as usize).set(unsafe { g.main.tree_style.r() }.at((2i32) as usize).get());
+    unsafe { this.variations.r() }.at((3i32) as usize).set(unsafe { g.main.tree_style.r() }.at((3i32) as usize).get());
+    unsafe { this.variations.r() }.at((4i32) as usize).set(g.world_gen.corrupt_bg.get());
+    unsafe { this.variations.r() }.at((5i32) as usize).set(g.world_gen.jungle_bg.get());
+    unsafe { this.variations.r() }.at((6i32) as usize).set(g.world_gen.snow_bg.get());
+    unsafe { this.variations.r() }.at((7i32) as usize).set(g.world_gen.hallow_bg.get());
+    unsafe { this.variations.r() }.at((8i32) as usize).set(g.world_gen.crimson_bg.get());
+    unsafe { this.variations.r() }.at((9i32) as usize).set(g.world_gen.desert_bg.get());
+    unsafe { this.variations.r() }.at((10i32) as usize).set(g.world_gen.ocean_bg.get());
+    unsafe { this.variations.r() }.at((11i32) as usize).set(g.world_gen.mushroom_bg.get());
+    unsafe { this.variations.r() }.at((12i32) as usize).set(g.world_gen.underworld_bg.get());
+}
+
 /// `GameContent.TreeTopsInfo.GetTreeStyle` (TreeTopsInfo.cs:86).
 #[inline]
 pub fn get_tree_style<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut area_id: i32) -> i32 {
     return unsafe { this.variations.r() }.at((area_id) as usize).get();
+}
+
+/// `GameContent.TreeTopsInfo.Load` (TreeTopsInfo.cs:51).
+#[inline]
+pub fn load<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut reader: Stream, mut load_version: i32) {
+    if (load_version < 211i32) {
+        tree_tops_info::copy_existing_world_info(g, this);
+        return;
+    }
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while ((i < num) && (i < unsafe { this.variations.r() }.len())) {
+            this.variations.get().at((i) as usize).set(reader.read_int32());
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.TreeTopsInfo.Save` (TreeTopsInfo.cs:42).
+#[inline]
+pub fn save<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut writer: Stream) {
+    writer.write_i32(unsafe { this.variations.r() }.len());
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.variations.r() }.len()) {
+            writer.write_i32(unsafe { this.variations.r() }.at((i) as usize).get());
+            i += 1;
+        }
+    }
 }

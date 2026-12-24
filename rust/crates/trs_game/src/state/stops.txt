@@ -2,6 +2,15 @@ Terraria.Achievements.AchievementCondition.Complete 42	AchievementCondition.cs:4
 Terraria.Chest.SetupTravelShop	later
 Terraria.GameContent.Achievements.CustomFloatCondition.Complete 70	CustomFloatCondition.cs:70 `_tracker`: a field the state leaves out (the type Terraria.Achievements.IAchievementTracker)
 Terraria.GameContent.Achievements.CustomIntCondition.Complete 70	CustomIntCondition.cs:70 `_tracker`: a field the state leaves out (the type Terraria.Achievements.IAchievementTracker)
+Terraria.GameContent.Creative.CreativePowers.APerPlayerSliderPower.PushChange 348	outside: Terraria.GameContent.NetModules.NetCreativePowersModule.PreparePacket(ushort, int)
+Terraria.GameContent.Creative.CreativePowers.APerPlayerSliderPower.PushChange 349	outside: Net.NetPacket.Writer
+Terraria.GameContent.Creative.CreativePowers.APerPlayerSliderPower.PushChange 350	outside: Net.NetPacket.Writer
+Terraria.GameContent.Creative.CreativePowers.APerPlayerSliderPower.PushChange 351	outside: Terraria.Net.NetManager.SendToServerOrLoopback(Terraria.Net.NetPacket)
+Terraria.GameContent.Creative.CreativePowers.APerPlayerTogglePower.RequestUse 124	outside: Terraria.GameContent.NetModules.NetCreativePowersModule.PreparePacket(ushort, int)
+Terraria.GameContent.Creative.CreativePowers.APerPlayerTogglePower.RequestUse 125	outside: Net.NetPacket.Writer
+Terraria.GameContent.Creative.CreativePowers.APerPlayerTogglePower.RequestUse 126	outside: Net.NetPacket.Writer
+Terraria.GameContent.Creative.CreativePowers.APerPlayerTogglePower.RequestUse 127	outside: Net.NetPacket.Writer
+Terraria.GameContent.Creative.CreativePowers.APerPlayerTogglePower.RequestUse 128	outside: Terraria.Net.NetManager.SendToServerOrLoopback(Terraria.Net.NetPacket)
 Terraria.GameContent.EmergencyStacking.Group.Contains 67	EmergencyStacking.cs:67 `Conditions`: a field the state leaves out (a delegate)
 Terraria.GameContent.Golf.GolfState.TryGetCameraTrackingPosition 60	GolfState.cs:60 `Main.gameTimeCache.TotalGameTime.TotalSeconds`: the property System.TimeSpan.TotalSeconds (PropertyReference)
 Terraria.GameContent.LeashedEntities.FlyerLeashedCritter.PickNewTarget 54	outside: Terraria.Utilities.LCG32Random.Next(int)
@@ -9,44 +18,37 @@ Terraria.GameContent.LeashedEntities.FlyerLeashedCritter.PickNewTarget 55	outsid
 Terraria.GameContent.LeashedEntities.JumperLeashedCritter.PickNewTarget 217	outside: Terraria.Utilities.LCG32Random.Next(int)
 Terraria.GameContent.LeashedEntities.JumperLeashedCritter.PickNewTarget 219	outside: Terraria.Utilities.LCG32Random.Next(int, int)
 Terraria.GameContent.LeashedEntities.JumperLeashedCritter.SetJumpCooldown 101	outside: Terraria.Utilities.LCG32Random.Next(int, int)
-Terraria.GameContent.LeashedEntities.LeashedCritter.NetSend 71	outside: System.IO.BinaryWriter.Write(bool)
-Terraria.GameContent.LeashedEntities.LeashedCritter.NetSend 72	outside: System.IO.BinaryWriter.Write(uint)
-Terraria.GameContent.LeashedEntities.LeashedCritter.NetSend 73	outside: System.IO.BinaryWriter.Write(short)
-Terraria.GameContent.LeashedEntities.LeashedCritter.NetSend 74	outside: System.IO.BinaryWriter.Write(byte)
-Terraria.GameContent.LeashedEntities.LeashedCritter.NetSend 75	outside: System.IO.BinaryWriter.Write(sbyte)
-Terraria.GameContent.LeashedEntities.LeashedCritter.NetSend 76	outside: System.IO.BinaryWriter.Write(sbyte)
+Terraria.GameContent.LeashedEntities.LeashedCritter.NetSend 72	outside: Utilities.LCG32Random.state
 Terraria.GameContent.LeashedEntities.LeashedKite.MoveKite 230	LeashedKite.cs:230 `Utils.Shift(oldPos, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)
 Terraria.GameContent.LeashedEntities.LeashedKite.MoveKite 231	LeashedKite.cs:231 `Utils.Shift(oldRot, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)
 Terraria.GameContent.LeashedEntities.LeashedKite.MoveKite 232	LeashedKite.cs:232 `Utils.Shift(oldSpriteDirection, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)
-Terraria.GameContent.LeashedEntities.LeashedKite.NetSend 66	outside: System.IO.BinaryWriter.Write(byte)
-Terraria.GameContent.LeashedEntities.LeashedKite.NetSend 67	outside: System.IO.BinaryWriter.Write(float)
-Terraria.GameContent.LeashedEntities.LeashedKite.NetSend 68	outside: System.IO.BinaryWriter.Write(float)
-Terraria.GameContent.LeashedEntities.LeashedKite.NetSend 69	outside: System.IO.BinaryWriter.Write(float)
-Terraria.GameContent.LeashedEntities.NormalButterflyLeashedCritter.NetSend 28	outside: System.IO.BinaryWriter.Write(byte)
-Terraria.GameContent.LeashedEntities.ShimmerFlyLeashedCritter.NetSend 29	outside: System.IO.BinaryWriter.Write(byte)
-Terraria.GameContent.LeashedEntity.NetModule.Sync 59	outside: System.IO.BinaryWriter.Write(byte)
-Terraria.GameContent.LeashedEntity.NetModule.Sync 64	outside: System.IO.BinaryWriter.Write(short)
-Terraria.GameContent.LeashedEntity.NetModule.Sync 65	outside: System.IO.BinaryWriter.Write(short)
+Terraria.GameContent.LeashedEntity.NetModule.Sync 59	outside: Net.NetPacket.Writer
+Terraria.GameContent.LeashedEntity.NetModule.Sync 60	outside: Net.NetPacket.Writer
+Terraria.GameContent.LeashedEntity.NetModule.Sync 61	outside: Net.NetPacket.Writer
+Terraria.GameContent.LeashedEntity.NetModule.Sync 64	outside: Net.NetPacket.Writer
+Terraria.GameContent.LeashedEntity.NetModule.Sync 65	outside: Net.NetPacket.Writer
+Terraria.GameContent.LeashedEntity.NetModule.Sync 67	outside: Net.NetPacket.Writer
 Terraria.GameContent.LeashedEntity.NetModule.Sync 70	outside: Terraria.Net.NetManager.SendToClient(Terraria.Net.NetPacket, int)
 Terraria.GameContent.LeashedEntity.NetModule.Sync 73	outside: Terraria.Net.NetManager.Broadcast(Terraria.Net.NetPacket, Terraria.Net.NetManager.BroadcastCondition, int)
 Terraria.GameContent.LeashedEntity.NewInstance 534	LeashedEntity.cs:534 `(LeashedEntity)Activator.CreateInstance(GetType(), nonPublic: true)`: a conversion from object to Terraria.GameContent.LeashedEntity (Conversion)
 Terraria.GameContent.LeashedEntity.get_SectionCoordinates 301	outside: Terraria.Netplay.GetSectionY(int)
+Terraria.GameContent.NetModules.NetLiquidModule.DistributeChangesIntoChunks 139	outside: Terraria.Netplay.GetSectionX(int)
+Terraria.GameContent.NetModules.NetLiquidModule.DistributeChangesIntoChunks 140	outside: Terraria.Netplay.GetSectionY(int)
+Terraria.GameContent.NetModules.NetLiquidModule.PrepareAndSendToEachPlayerSeparately 103	outside: Terraria.RemoteClient.IsConnected()
+Terraria.GameContent.NetModules.NetLiquidModule.PrepareAndSendToEachPlayerSeparately 105	outside: Terraria.Net.NetManager.SendToClient(Terraria.Net.NetPacket, int)
 Terraria.GameContent.PortalHelper.SupportedTilesAreFine 501	PortalHelper.cs:501 `"Broken portal! (over4s = " + num + " , " + portalAngle`: a sum of strings (Binary)
 Terraria.GameContent.TeleportPylonsSystem.UpdatePylonsListAndBroadcastChanges 76	TeleportPylonsSystem.cs:76 `_pylonsOld.Except(_pylons)`: the query Except/v (Invocation)
 Terraria.GameContent.TeleportPylonsSystem.UpdatePylonsListAndBroadcastChanges 77	TeleportPylonsSystem.cs:77 `_pylons.Except(_pylonsOld)`: the query Except/v (Invocation)
 Terraria.GameContent.TeleportPylonsSystem.UpdatePylonsListAndBroadcastChanges 79	outside: Terraria.Net.NetManager.BroadcastOrLoopback(Terraria.Net.NetPacket)
 Terraria.GameContent.TeleportPylonsSystem.UpdatePylonsListAndBroadcastChanges 83	outside: Terraria.Net.NetManager.BroadcastOrLoopback(Terraria.Net.NetPacket)
-Terraria.GameContent.Tile_Entities.TELogicSensor.ReadExtraData 394	outside: System.IO.BinaryReader.ReadByte()
-Terraria.GameContent.Tile_Entities.TELogicSensor.ReadExtraData 395	outside: System.IO.BinaryReader.ReadBoolean()
 Terraria.GameContent.Tile_Entities.TELogicSensor.ToString 401	TELogicSensor.cs:401 `Position.X + "x  " + Position.Y + "y " + logicCheck`: a sum of strings (Binary)
-Terraria.GameContent.Tile_Entities.TELogicSensor.WriteExtraData 385	outside: System.IO.BinaryWriter.Write(byte)
-Terraria.GameContent.Tile_Entities.TELogicSensor.WriteExtraData 386	outside: System.IO.BinaryWriter.Write(bool)
-Terraria.GameContent.UnbreakableWallScan.NetModule.BroadcastChange 24	outside: System.IO.BinaryWriter.Write(byte)
-Terraria.GameContent.UnbreakableWallScan.NetModule.BroadcastChange 25	outside: System.IO.BinaryWriter.Write(bool)
+Terraria.GameContent.UnbreakableWallScan.NetModule.BroadcastChange 24	outside: Net.NetPacket.Writer
+Terraria.GameContent.UnbreakableWallScan.NetModule.BroadcastChange 25	outside: Net.NetPacket.Writer
 Terraria.GameContent.UnbreakableWallScan.NetModule.BroadcastChange 26	outside: Terraria.Net.NetManager.Broadcast(Terraria.Net.NetPacket, int)
 Terraria.IO.FavoritesFile.Load	later
 Terraria.Lang.GetNPCNameValue 177	outside: Localization.LocalizedText.Value
 Terraria.Lighting.Clear 181	outside: Terraria.Graphics.Light.ILightingEngine.Clear()
+Terraria.Liquid.UpdateLiquid 1057	outside: Netplay.Clients[j].TileSections[k, l]
 Terraria.Main.FindAnnouncementBoxStatus	later
 Terraria.Main.GetAreaToLight 65310	outside: Graphics.Camera.ScaledPosition
 Terraria.Main.GetAreaToLight 65311	outside: Graphics.Camera.ScaledSize
@@ -63,9 +65,12 @@ Terraria.NPCSpawningFlagsForDualDungeons.ScanZonesFor 160	outside: Terraria.Game
 Terraria.NPCSpawningFlagsForDualDungeons.ScanZonesFor 169	outside: GameContent.Generation.Dungeon.DungeonGenerationStyleData.BrickWallType
 Terraria.NPCSpawningFlagsForDualDungeons.ScanZonesFor 94	outside: Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyleData.WallIsInStyle(int, bool, bool)
 Terraria.Player.CanDoWireStuffHere 47426	outside: Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyleData.WallIsInStyle(int, bool, bool)
+Terraria.Projectile.ApplyStatsFromSource 11124	outside: later: what an EntitySource_ItemUse says
 Terraria.Projectile.ApplyStatsFromSource 11132	Projectile.cs:11132 `entitySource_ItemUse.Entity`: the type Terraria.IEntitySourceTarget
 Terraria.Projectile.ApplyStatsFromSource 11134	Projectile.cs:11134 `entitySource_ItemUse.Entity`: the type Terraria.IEntitySourceTarget
+Terraria.Projectile.ApplyStatsFromSource 11138	outside: later: what an EntitySource_Parent says
 Terraria.Projectile.Damage	later
+Terraria.Projectile.FindBannerToAssociateTo 11109	outside: later: what an EntitySource_Parent says
 Terraria.Projectile.FindBannerToAssociateTo 11111	Projectile.cs:11111 `entitySource_Parent.Entity`: the type Terraria.IEntitySourceTarget
 Terraria.Projectile.HandleMovement 17902	Projectile.cs:17902 `this`: a conversion from Terraria.Projectile to Terraria.Entity (Conversion)
 Terraria.Projectile.HandleMovement 18132	Projectile.cs:18132 `FindTargetWithLineOfSight(2400f)`: the type System.Collections.Generic.ICollection<int>
@@ -80,12 +85,9 @@ Terraria.Projectile.KiteLogic 49471	Projectile.cs:49471 `Center += vector3`: a c
 Terraria.Projectile.RainbowBoulder_PerformSmartBounce 20238	Projectile.cs:20238 `float.PositiveInfinity`: a float constant (FieldReference)
 Terraria.Projectile.RainbowBoulder_PerformSmartBounce 20239	Projectile.cs:20239 `float.PositiveInfinity`: a float constant (FieldReference)
 Terraria.Projectile.RainbowBoulder_PerformSmartBounce 20245	Projectile.cs:20245 `this`: the construct (Conversion)
+Terraria.Projectile.TrackMinionSpawnSource 11149	outside: later: what an EntitySource_ItemUse says
 Terraria.Projectile.TrackMinionSpawnSource 11151	outside: DataStructures.EntitySource_ItemUse.Item
-Terraria.Utils.Write7BitEncodedInt 1456	outside: System.IO.BinaryWriter.Write(byte)
-Terraria.Utils.Write7BitEncodedInt 1458	outside: System.IO.BinaryWriter.Write(byte)
-Terraria.Utils.WritePackedVector2 1429	outside: System.IO.BinaryWriter.Write(uint)
-Terraria.Utils.WriteVector2 1423	outside: System.IO.BinaryWriter.Write(float)
-Terraria.Utils.WriteVector2 1424	outside: System.IO.BinaryWriter.Write(float)
+Terraria.Utils.WritePackedVector2 1429	outside: Microsoft.Xna.Framework.Graphics.PackedVector.HalfVector2.PackedValue
 Terraria.WorldGen.TileFrameImportant 87495	WorldGen.cs:87497 `IsGroundValid = GemTreeGroundTest`: a field the state leaves out (a delegate)
 Terraria.WorldGen.TileFrameImportant 87501	WorldGen.cs:87503 `IsGroundValid = VanityTreeGroundTest`: a field the state leaves out (a delegate)
 Terraria.WorldGen.TileFrameImportant 87507	WorldGen.cs:87509 `IsGroundValid = VanityTreeGroundTest`: a field the state leaves out (a delegate)

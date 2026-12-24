@@ -32,6 +32,92 @@ impl Statics {
     }
 }
 
+/// `WorldGen+Skyblock.Calculate` (WorldGen.cs:3115).
+pub fn calculate<'a>(g: &'a Gen) {
+    g.world_gen_skyblock.no_altars.set(true);
+    g.world_gen_skyblock.no_dungeon.set(true);
+    g.world_gen_skyblock.no_temple.set(true);
+    g.world_gen_skyblock.no_hellstone.set(true);
+    g.world_gen_skyblock.no_fossils.set(true);
+    g.world_gen_skyblock.no_life_crystals.set(true);
+    g.world_gen_skyblock.no_hellforge.set(true);
+    {
+        let mut i: i32 = 0i32;
+        while (i < (g.tile_id.count.get() as i32)) {
+            if unsafe { g.world_gen_skyblock.has_tile.r() }.at((i) as usize).get() {
+                if unsafe { g.main.tile_dungeon.r() }.at((i) as usize).get() {
+                    g.world_gen_skyblock.no_dungeon.set(false);
+                }
+                if (i == 26i32) {
+                    g.world_gen_skyblock.no_altars.set(false);
+                }
+                if (i == 226i32) {
+                    g.world_gen_skyblock.no_temple.set(false);
+                }
+                if (i == 58i32) {
+                    g.world_gen_skyblock.no_hellstone.set(false);
+                }
+                if (i == 404i32) {
+                    g.world_gen_skyblock.no_fossils.set(false);
+                }
+                if (i == 12i32) {
+                    g.world_gen_skyblock.no_life_crystals.set(false);
+                }
+                if (i == 77i32) {
+                    g.world_gen_skyblock.no_hellforge.set(false);
+                }
+                if (i == 133i32) {
+                    g.world_gen_skyblock.no_hellforge.set(false);
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < (g.wall_id.count.get() as i32)) {
+            if unsafe { g.world_gen_skyblock.has_wall.r() }.at((j) as usize).get() {
+                if unsafe { g.main.wall_dungeon.r() }.at((j) as usize).get() {
+                    g.world_gen_skyblock.no_dungeon.set(false);
+                }
+                if (j == 87i32) {
+                    g.world_gen_skyblock.no_temple.set(false);
+                }
+            }
+            j += 1;
+        }
+    }
+    let mut num: i32 = (g.main.max_tiles_x.get() * g.main.max_tiles_y.get());
+    let mut num2: f32 = ((g.world_gen_skyblock.current_active_tiles.get() as f32) / (num as f32));
+    g.world_gen_skyblock.current_active_tiles.set(0i32);
+    let mut flag: bool = g.world_gen_skyblock.low_tiles.get();
+    g.world_gen_skyblock.low_tiles.set(false);
+    if ((num2 < 0.1f32) && g.main.skyblock_world.get()) {
+        g.world_gen_skyblock.low_tiles.set(true);
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < (g.tile_id.count.get() as i32)) {
+            unsafe { g.world_gen_skyblock.has_tile.r() }.at((k) as usize).set(false);
+            k += 1;
+        }
+    }
+    {
+        let mut l: i32 = 0i32;
+        while (l < (g.wall_id.count.get() as i32)) {
+            unsafe { g.world_gen_skyblock.has_wall.r() }.at((l) as usize).set(false);
+            l += 1;
+        }
+    }
+    if g.world_gen_skyblock.no_dungeon.get() {
+        g.main.dungeon_x.set((-1i32));
+        g.main.dungeon_y.set((-1i32));
+    }
+    if (g.world_gen_skyblock.low_tiles.get() != flag) {
+        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
 /// What `Terraria.WorldGen+Skyblock` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.WorldGen+Skyblock") {
@@ -50,4 +136,44 @@ pub fn class_start<'a>(g: &'a Gen) {
     wall_id::class_start(g);
     g.starting("Terraria.WorldGen+Skyblock.hasWall", || g.world_gen_skyblock.has_wall.set(Arr::<bool>::new((g.wall_id.count.get() as i32))));
     g.starting("Terraria.WorldGen+Skyblock.currentActiveTiles", || g.world_gen_skyblock.current_active_tiles.set(0i32));
+}
+
+/// `WorldGen+Skyblock.ScanTiles` (WorldGen.cs:3204).
+pub fn scan_tiles<'a>(g: &'a Gen) {
+    g.world_gen_skyblock.current_active_tiles.set(0i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < (g.tile_id.count.get() as i32)) {
+            unsafe { g.world_gen_skyblock.has_tile.r() }.at((i) as usize).set(false);
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < (g.wall_id.count.get() as i32)) {
+            unsafe { g.world_gen_skyblock.has_wall.r() }.at((j) as usize).set(false);
+            j += 1;
+        }
+    }
+    let mut num: i32 = (g.main.max_tiles_x.get() - 40i32);
+    let mut num2: i32 = 40i32;
+    let mut num3: i32 = (g.main.max_tiles_y.get() - 40i32);
+    {
+        let mut k: i32 = 40i32;
+        while (k < num) {
+            {
+                let mut l: i32 = num2;
+                while (l < num3) {
+                    if tile::active(g, g.grid.at(k, l)) {
+                        g.world_gen_skyblock.current_active_tiles.set(g.world_gen_skyblock.current_active_tiles.get() + 1);
+                        unsafe { g.world_gen_skyblock.has_tile.r() }.at((g.grid.at(k, l).type_.get() as i32) as usize).set(true);
+                    }
+                    unsafe { g.world_gen_skyblock.has_wall.r() }.at((g.grid.at(k, l).wall.get() as i32) as usize).set(true);
+                    l += 1;
+                }
+            }
+            k += 1;
+        }
+    }
+    world_gen_skyblock::calculate(g);
 }

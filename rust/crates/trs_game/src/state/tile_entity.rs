@@ -188,6 +188,15 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.DataStructures.TileEntity.ByPosition", || g.tile_entity.by_position.set(Map::<point16::Struct, Ref<tile_entity::Object>>::new()));
 }
 
+/// `DataStructures.TileEntity.Clear` (TileEntity.cs:44).
+#[inline]
+pub fn clear<'a>(g: &'a Gen) {
+    g.tile_entity.by_id.get().clear();
+    g.tile_entity.by_position.get().clear();
+    g.tile_entity.update_entities.get().clear();
+    g.tile_entity.tile_entities_next_id.set(0i32);
+}
+
 /// `DataStructures.TileEntity.GenerateInstance` (TileEntity.cs:328).
 #[inline]
 pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {
@@ -203,6 +212,25 @@ pub fn initialize_all<'a>(g: &'a Gen) {
         o_
     });
     tile_entities_manager::register_all(g, &g.tile_entity.manager.get());
+}
+
+/// Whether the object is a `DataStructures.TileEntity`.
+pub fn is(o: &Ref<tile_entity::Object>) -> bool {
+    !o.is_null()
+        && matches!(
+            o.kind.get(),
+            tile_entity::KIND_TE_ITEM_FRAME
+                | tile_entity::KIND_TE_TRAINING_DUMMY
+                | tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR
+                | tile_entity::KIND_TE_KITE_ANCHOR
+                | tile_entity::KIND_TE_CRITTER_ANCHOR
+                | tile_entity::KIND_TE_FOOD_PLATTER
+                | tile_entity::KIND_TE_TELEPORTATION_PYLON
+                | tile_entity::KIND_TE_DISPLAY_DOLL
+                | tile_entity::KIND_TE_HAT_RACK
+                | tile_entity::KIND_TE_WEAPONS_RACK
+                | tile_entity::KIND_TE_LOGIC_SENSOR
+        )
 }
 
 /// `DataStructures.TileEntity.Kill` (TileEntity.cs:110).
@@ -222,6 +250,10 @@ pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
 #[inline]
 pub fn on_removed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
 
+/// `DataStructures.TileEntity.OnWorldLoaded` (TileEntity.cs:333).
+#[inline]
+pub fn on_world_loaded<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
+
 /// `DataStructures.TileEntity.Place` (TileEntity.cs:99).
 #[inline]
 pub fn place<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) -> i32 {
@@ -232,6 +264,30 @@ pub fn place<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) -> i32 {
     tile_entity::add(g, tile_entity.clone());
     tile_entity::v_on_placed(g, &tile_entity);
     return tile_entity.id.get();
+}
+
+/// `DataStructures.TileEntity.Read` (TileEntity.cs:179).
+#[inline]
+pub fn read<'a>(g: &'a Gen, mut reader: Stream, mut game_version: i32, mut network_send: bool) -> Ref<tile_entity::Object> {
+    let mut id: u8 = reader.read_byte();
+    let mut tile_entity: Ref<tile_entity::Object> = tile_entities_manager::generate_instance(g, &g.tile_entity.manager.get(), (id as i32));
+    tile_entity.type_.set(id);
+    tile_entity::read_inner(g, &tile_entity, reader.clone(), game_version, network_send);
+    return tile_entity.clone();
+}
+
+/// `DataStructures.TileEntity.ReadExtraData` (TileEntity.cs:213).
+#[inline]
+pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {}
+
+/// `DataStructures.TileEntity.ReadInner` (TileEntity.cs:199).
+#[inline]
+pub fn read_inner<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {
+    if !network_send {
+        this.id.set(reader.read_int32());
+    }
+    this.position.set(point16::new_i16_i16(g, reader.read_int16(), reader.read_int16()));
+    tile_entity::v_read_extra_data(g, this, reader.clone(), game_version, network_send);
 }
 
 /// `DataStructures.TileEntity.RegisterTileEntityID` (TileEntity.cs:315).
@@ -277,18 +333,40 @@ pub fn update_start<'a>(g: &'a Gen) {
 /// The virtual `DataStructures.TileEntity.GenerateInstance`.
 pub fn v_generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {
     match this.kind.get() {
-        tile_entity::KIND_TE_ITEM_FRAME => tile_entity::generate_instance(g, this),
-        tile_entity::KIND_TE_TRAINING_DUMMY => tile_entity::generate_instance(g, this),
-        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => tile_entity::generate_instance(g, this),
+        tile_entity::KIND_TE_ITEM_FRAME => te_item_frame::new(g),
+        tile_entity::KIND_TE_TRAINING_DUMMY => te_training_dummy::new(g),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => te_dead_cells_display_jar::new(g),
         tile_entity::KIND_TE_KITE_ANCHOR => te_kite_anchor::generate_instance(g, this),
         tile_entity::KIND_TE_CRITTER_ANCHOR => te_critter_anchor::generate_instance(g, this),
-        tile_entity::KIND_TE_FOOD_PLATTER => tile_entity::generate_instance(g, this),
-        tile_entity::KIND_TE_TELEPORTATION_PYLON => tile_entity::generate_instance(g, this),
-        tile_entity::KIND_TE_DISPLAY_DOLL => tile_entity::generate_instance(g, this),
-        tile_entity::KIND_TE_HAT_RACK => tile_entity::generate_instance(g, this),
-        tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::generate_instance(g, this),
-        tile_entity::KIND_TE_LOGIC_SENSOR => tile_entity::generate_instance(g, this),
+        tile_entity::KIND_TE_FOOD_PLATTER => te_food_platter::new(g),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => {
+            let o_ = Ref::new(tile_entity::Object::default());
+            o_.kind.set(tile_entity::KIND_TE_TELEPORTATION_PYLON);
+            o_
+        }
+        tile_entity::KIND_TE_DISPLAY_DOLL => te_display_doll::new(g),
+        tile_entity::KIND_TE_HAT_RACK => te_hat_rack::new(g),
+        tile_entity::KIND_TE_WEAPONS_RACK => te_weapons_rack::new(g),
+        tile_entity::KIND_TE_LOGIC_SENSOR => te_logic_sensor::new(g),
         _ => cut("TileEntity.GenerateInstance of a class the generator does not make"),
+    }
+}
+
+/// The virtual `DataStructures.TileEntity.IsTileValidForEntity`.
+pub fn v_is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, x: i32, y: i32) -> bool {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => te_item_frame::is_tile_valid_for_entity(g, this, x, y),
+        tile_entity::KIND_TE_TRAINING_DUMMY => te_training_dummy::is_tile_valid_for_entity(g, this, x, y),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => te_dead_cells_display_jar::is_tile_valid_for_entity(g, this, x, y),
+        tile_entity::KIND_TE_KITE_ANCHOR => te_kite_anchor::is_tile_valid_for_entity(g, this, x, y),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => te_critter_anchor::is_tile_valid_for_entity(g, this, x, y),
+        tile_entity::KIND_TE_FOOD_PLATTER => te_food_platter::is_tile_valid_for_entity(g, this, x, y),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => te_teleportation_pylon::is_tile_valid_for_entity(g, this, x, y),
+        tile_entity::KIND_TE_DISPLAY_DOLL => te_display_doll::is_tile_valid_for_entity(g, this, x, y),
+        tile_entity::KIND_TE_HAT_RACK => te_hat_rack::is_tile_valid_for_entity(g, this, x, y),
+        tile_entity::KIND_TE_WEAPONS_RACK => te_weapons_rack::is_tile_valid_for_entity(g, this, x, y),
+        tile_entity::KIND_TE_LOGIC_SENSOR => te_logic_sensor::is_tile_valid_for_entity(g, this, x, y),
+        _ => cut("TileEntity.IsTileValidForEntity of a class the generator does not make"),
     }
 }
 
@@ -328,20 +406,96 @@ pub fn v_on_removed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     }
 }
 
+/// The virtual `DataStructures.TileEntity.OnWorldLoaded`.
+pub fn v_on_world_loaded<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => tile_entity::on_world_loaded(g, this),
+        tile_entity::KIND_TE_TRAINING_DUMMY => tile_entity::on_world_loaded(g, this),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => tile_entity::on_world_loaded(g, this),
+        tile_entity::KIND_TE_KITE_ANCHOR => te_leashed_entity_anchor_with_item::on_world_loaded(g, this),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => te_leashed_entity_anchor_with_item::on_world_loaded(g, this),
+        tile_entity::KIND_TE_FOOD_PLATTER => tile_entity::on_world_loaded(g, this),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => tile_entity::on_world_loaded(g, this),
+        tile_entity::KIND_TE_DISPLAY_DOLL => tile_entity::on_world_loaded(g, this),
+        tile_entity::KIND_TE_HAT_RACK => tile_entity::on_world_loaded(g, this),
+        tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::on_world_loaded(g, this),
+        tile_entity::KIND_TE_LOGIC_SENSOR => tile_entity::on_world_loaded(g, this),
+        _ => cut("TileEntity.OnWorldLoaded of a class the generator does not make"),
+    }
+}
+
+/// The virtual `DataStructures.TileEntity.ReadExtraData`.
+pub fn v_read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, reader: Stream, game_version: i32, network_send: bool) {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => te_item_frame::read_extra_data(g, this, reader, game_version, network_send),
+        tile_entity::KIND_TE_TRAINING_DUMMY => te_training_dummy::read_extra_data(g, this, reader, game_version, network_send),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => te_dead_cells_display_jar::read_extra_data(g, this, reader, game_version, network_send),
+        tile_entity::KIND_TE_KITE_ANCHOR => te_leashed_entity_anchor_with_item::read_extra_data(g, this, reader, game_version, network_send),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => te_leashed_entity_anchor_with_item::read_extra_data(g, this, reader, game_version, network_send),
+        tile_entity::KIND_TE_FOOD_PLATTER => te_food_platter::read_extra_data(g, this, reader, game_version, network_send),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => tile_entity::read_extra_data(g, this, reader, game_version, network_send),
+        tile_entity::KIND_TE_DISPLAY_DOLL => te_display_doll::read_extra_data(g, this, reader, game_version, network_send),
+        tile_entity::KIND_TE_HAT_RACK => te_hat_rack::read_extra_data(g, this, reader, game_version, network_send),
+        tile_entity::KIND_TE_WEAPONS_RACK => te_weapons_rack::read_extra_data(g, this, reader, game_version, network_send),
+        tile_entity::KIND_TE_LOGIC_SENSOR => te_logic_sensor::read_extra_data(g, this, reader, game_version, network_send),
+        _ => cut("TileEntity.ReadExtraData of a class the generator does not make"),
+    }
+}
+
 /// The virtual `DataStructures.TileEntity.RegisterTileEntityID`.
 pub fn v_register_tile_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, assigned_id: i32) {
     match this.kind.get() {
-        tile_entity::KIND_TE_ITEM_FRAME => tile_entity::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_ITEM_FRAME => (),
         tile_entity::KIND_TE_TRAINING_DUMMY => te_training_dummy::register_tile_entity_id(g, this, assigned_id),
-        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => tile_entity::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => (),
         tile_entity::KIND_TE_KITE_ANCHOR => te_kite_anchor::register_tile_entity_id(g, this, assigned_id),
         tile_entity::KIND_TE_CRITTER_ANCHOR => te_critter_anchor::register_tile_entity_id(g, this, assigned_id),
-        tile_entity::KIND_TE_FOOD_PLATTER => tile_entity::register_tile_entity_id(g, this, assigned_id),
-        tile_entity::KIND_TE_TELEPORTATION_PYLON => tile_entity::register_tile_entity_id(g, this, assigned_id),
-        tile_entity::KIND_TE_DISPLAY_DOLL => tile_entity::register_tile_entity_id(g, this, assigned_id),
-        tile_entity::KIND_TE_HAT_RACK => tile_entity::register_tile_entity_id(g, this, assigned_id),
-        tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_FOOD_PLATTER => (),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => (),
+        tile_entity::KIND_TE_DISPLAY_DOLL => (),
+        tile_entity::KIND_TE_HAT_RACK => (),
+        tile_entity::KIND_TE_WEAPONS_RACK => (),
         tile_entity::KIND_TE_LOGIC_SENSOR => te_logic_sensor::register_tile_entity_id(g, this, assigned_id),
         _ => cut("TileEntity.RegisterTileEntityID of a class the generator does not make"),
     }
+}
+
+/// The virtual `DataStructures.TileEntity.WriteExtraData`.
+pub fn v_write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, writer: Stream, network_send: bool) {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => te_item_frame::write_extra_data(g, this, writer, network_send),
+        tile_entity::KIND_TE_TRAINING_DUMMY => te_training_dummy::write_extra_data(g, this, writer, network_send),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => te_dead_cells_display_jar::write_extra_data(g, this, writer, network_send),
+        tile_entity::KIND_TE_KITE_ANCHOR => te_leashed_entity_anchor_with_item::write_extra_data(g, this, writer, network_send),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => te_leashed_entity_anchor_with_item::write_extra_data(g, this, writer, network_send),
+        tile_entity::KIND_TE_FOOD_PLATTER => te_food_platter::write_extra_data(g, this, writer, network_send),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => tile_entity::write_extra_data(g, this, writer, network_send),
+        tile_entity::KIND_TE_DISPLAY_DOLL => te_display_doll::write_extra_data(g, this, writer, network_send),
+        tile_entity::KIND_TE_HAT_RACK => te_hat_rack::write_extra_data(g, this, writer, network_send),
+        tile_entity::KIND_TE_WEAPONS_RACK => te_weapons_rack::write_extra_data(g, this, writer, network_send),
+        tile_entity::KIND_TE_LOGIC_SENSOR => te_logic_sensor::write_extra_data(g, this, writer, network_send),
+        _ => cut("TileEntity.WriteExtraData of a class the generator does not make"),
+    }
+}
+
+/// `DataStructures.TileEntity.Write` (TileEntity.cs:173).
+#[inline]
+pub fn write<'a>(g: &'a Gen, mut writer: Stream, mut ent: Ref<tile_entity::Object>, mut network_send: bool) {
+    writer.write_u8(ent.type_.get());
+    tile_entity::write_inner(g, &ent, writer.clone(), network_send);
+}
+
+/// `DataStructures.TileEntity.WriteExtraData` (TileEntity.cs:209).
+#[inline]
+pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut writer: Stream, mut network_send: bool) {}
+
+/// `DataStructures.TileEntity.WriteInner` (TileEntity.cs:188).
+#[inline]
+pub fn write_inner<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut writer: Stream, mut network_send: bool) {
+    if !network_send {
+        writer.write_i32(this.id.get());
+    }
+    writer.write_i16(this.position.get().x);
+    writer.write_i16(this.position.get().y);
+    tile_entity::v_write_extra_data(g, this, writer.clone(), network_send);
 }

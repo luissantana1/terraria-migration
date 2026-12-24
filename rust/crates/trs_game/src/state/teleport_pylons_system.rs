@@ -42,6 +42,13 @@ pub fn request_immediate_update<'a>(g: &'a Gen, this: &Ref<teleport_pylons_syste
     }
 }
 
+/// `GameContent.TeleportPylonsSystem.Reset` (TeleportPylonsSystem.cs:324).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>) {
+    this.pylons.get().clear();
+    this.cooldown_for_updating_pylons_list.set(0i32);
+}
+
 /// `GameContent.TeleportPylonsSystem.SpawnInWorldDust` (TeleportPylonsSystem.cs:338).
 pub fn spawn_in_world_dust<'a>(g: &'a Gen, mut tile_style: i32, mut dust_box: Rectangle) {
     let mut r: f32 = 1.0f32;

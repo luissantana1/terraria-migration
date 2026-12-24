@@ -81,6 +81,44 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.BannerSystem.newBanner", || g.banner_system.new_banner.set(Arr::<bool>::new(g.banner_system.max_banner_types.get())));
 }
 
+/// `GameContent.BannerSystem.Clear` (BannerSystem.cs:164).
+#[inline]
+pub fn clear<'a>(g: &'a Gen) {
+    g.banner_system.kill_count.get().clear_range(0i32, unsafe { g.banner_system.kill_count.r() }.len());
+    g.banner_system.claimable_banners.get().clear_range(0i32, unsafe { g.banner_system.claimable_banners.r() }.len());
+    g.banner_system.new_banner.get().clear_range(0i32, unsafe { g.banner_system.new_banner.r() }.len());
+    g.banner_system.any_new_claimable_banners.set(false);
+}
+
+/// `GameContent.BannerSystem.Load` (BannerSystem.cs:188).
+pub fn load<'a>(g: &'a Gen, mut reader: Stream, mut version: i32) {
+    let mut num: i32 = (reader.read_int16() as i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut num2: i32 = reader.read_int32();
+            if (i < unsafe { g.banner_system.kill_count.r() }.len()) {
+                unsafe { g.banner_system.kill_count.r() }.at((i) as usize).set(num2);
+            }
+            i += 1;
+        }
+    }
+    if (version < 289i32) {
+        return;
+    }
+    num = (reader.read_int16() as i32);
+    {
+        let mut j: i32 = 0i32;
+        while (j < num) {
+            let mut num3: u16 = reader.read_u_int16();
+            if (j < unsafe { g.banner_system.claimable_banners.r() }.len()) {
+                unsafe { g.banner_system.claimable_banners.r() }.at((j) as usize).set(num3);
+            }
+            j += 1;
+        }
+    }
+}
+
 /// `GameContent.BannerSystem.NPCtoBanner` (BannerSystem.cs:403).
 pub fn np_cto_banner<'a>(g: &'a Gen, mut i: i32) -> i32 {
     match i {
@@ -948,6 +986,52 @@ pub fn np_cto_banner<'a>(g: &'a Gen, mut i: i32) -> i32 {
         }
         _ => {
             return 0i32;
+        }
+    }
+}
+
+/// `GameContent.BannerSystem.Save` (BannerSystem.cs:172).
+#[inline]
+pub fn save<'a>(g: &'a Gen, mut writer: Stream) {
+    writer.write_i16((unsafe { g.banner_system.kill_count.r() }.len() as i16));
+    let mut array: Arr<i32> = g.banner_system.kill_count.get();
+    {
+        let s1_ = array.clone();
+        for i1_ in 0..s1_.len() {
+            let mut value: i32 = s1_.at(i1_ as usize).get();
+            writer.write_i32(value);
+        }
+    }
+    writer.write_i16((unsafe { g.banner_system.claimable_banners.r() }.len() as i16));
+    let mut array2: Arr<u16> = g.banner_system.claimable_banners.get();
+    {
+        let s2_ = array2.clone();
+        for i2_ in 0..s2_.len() {
+            let mut value2: u16 = s2_.at(i2_ as usize).get();
+            writer.write_u16(value2);
+        }
+    }
+}
+
+/// `GameContent.BannerSystem.ValidateWorld` (BannerSystem.cs:214).
+#[inline]
+pub fn validate_world<'a>(g: &'a Gen, mut reader: Stream, mut version: i32) {
+    let mut num: i32 = (reader.read_int16() as i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            reader.read_int32();
+            i += 1;
+        }
+    }
+    if (version >= 289i32) {
+        num = (reader.read_int16() as i32);
+        {
+            let mut j: i32 = 0i32;
+            while (j < num) {
+                reader.read_u_int16();
+                j += 1;
+            }
         }
     }
 }

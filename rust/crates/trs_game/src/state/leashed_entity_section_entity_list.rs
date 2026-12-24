@@ -20,6 +20,28 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.LeashedEntity+SectionEntityList.Activate` (LeashedEntity.cs:221).
+#[inline]
+pub fn activate<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Object>) {
+    if this.active.get() {
+        return;
+    }
+    this.active.set(true);
+    {
+        let mut array: Arr<Ref<leashed_entity::Object>> = this.list.get();
+        {
+            let s1_ = array.clone();
+            for i1_ in 0..s1_.len() {
+                let mut leashed_entity: Ref<leashed_entity::Object> = s1_.at(i1_ as usize).get();
+                if (!leashed_entity.is_null() && leashed_entity.active.get()) {
+                    leashed_entity::v_spawn(g, &leashed_entity, false);
+                }
+            }
+        }
+    }
+    g.leashed_entity.active_section_list.get().add(this.clone());
+}
+
 /// `GameContent.LeashedEntity+SectionEntityList.Add` (LeashedEntity.cs:183).
 #[inline]
 pub fn add<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Object>, mut e: Ref<leashed_entity::Object>) {

@@ -59,3 +59,13 @@ pub fn toggle_manual_party<'a>(g: &'a Gen) {
         birthday_party::check_for_achievement(g);
     }
 }
+
+/// `GameContent.Events.BirthdayParty.WorldClear` (BirthdayParty.cs:174).
+#[inline]
+pub fn world_clear<'a>(g: &'a Gen) {
+    g.birthday_party.manual_party.set(false);
+    g.birthday_party.genuine_party.set(false);
+    g.birthday_party.party_days_on_cooldown.set(0i32);
+    g.birthday_party.celebrating_np_cs.get().clear();
+    g.birthday_party.was_celebrating.set(false);
+}

@@ -370,6 +370,54 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// The virtual `GameContent.Creative.ICreativePower.get_CurrentPermissionLevel`.
+pub fn v_get_current_permission_level<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) -> i32 {
+    match this.kind.get() {
+        i_creative_power::KIND_CREATIVE_POWERS_GODMODE_POWER => this.creative_powers_a_per_player_toggle_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_FAR_PLACEMENT_RANGE_POWER => this.creative_powers_a_per_player_toggle_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_START_DAY_IMMEDIATELY => this.creative_powers_a_shared_button_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_START_NIGHT_IMMEDIATELY => this.creative_powers_a_shared_button_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_START_NOON_IMMEDIATELY => this.creative_powers_a_shared_button_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_START_MIDNIGHT_IMMEDIATELY => this.creative_powers_a_shared_button_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_MODIFY_TIME_RATE => this.creative_powers_a_shared_slider_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_DIFFICULTY_SLIDER_POWER => this.creative_powers_a_shared_slider_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_MODIFY_WIND_DIRECTION_AND_STRENGTH => this.creative_powers_a_shared_slider_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_MODIFY_RAIN_POWER => this.creative_powers_a_shared_slider_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_TIME => this.creative_powers_a_shared_toggle_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_WIND_DIRECTION_AND_STRENGTH => this.creative_powers_a_shared_toggle_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_RAIN_POWER => this.creative_powers_a_shared_toggle_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_STOP_BIOME_SPREAD_POWER => this.creative_powers_a_shared_toggle_power_current_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_SPAWN_RATE_SLIDER_PER_PLAYER_POWER => {
+            this.creative_powers_a_per_player_slider_power_current_permission_level.get()
+        }
+        _ => cut("ICreativePower.get_CurrentPermissionLevel of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.Creative.ICreativePower.get_DefaultPermissionLevel`.
+pub fn v_get_default_permission_level<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) -> i32 {
+    match this.kind.get() {
+        i_creative_power::KIND_CREATIVE_POWERS_GODMODE_POWER => this.creative_powers_a_per_player_toggle_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_FAR_PLACEMENT_RANGE_POWER => this.creative_powers_a_per_player_toggle_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_START_DAY_IMMEDIATELY => this.creative_powers_a_shared_button_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_START_NIGHT_IMMEDIATELY => this.creative_powers_a_shared_button_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_START_NOON_IMMEDIATELY => this.creative_powers_a_shared_button_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_START_MIDNIGHT_IMMEDIATELY => this.creative_powers_a_shared_button_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_MODIFY_TIME_RATE => this.creative_powers_a_shared_slider_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_DIFFICULTY_SLIDER_POWER => this.creative_powers_a_shared_slider_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_MODIFY_WIND_DIRECTION_AND_STRENGTH => this.creative_powers_a_shared_slider_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_MODIFY_RAIN_POWER => this.creative_powers_a_shared_slider_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_TIME => this.creative_powers_a_shared_toggle_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_WIND_DIRECTION_AND_STRENGTH => this.creative_powers_a_shared_toggle_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_RAIN_POWER => this.creative_powers_a_shared_toggle_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_STOP_BIOME_SPREAD_POWER => this.creative_powers_a_shared_toggle_power_default_permission_level.get(),
+        i_creative_power::KIND_CREATIVE_POWERS_SPAWN_RATE_SLIDER_PER_PLAYER_POWER => {
+            this.creative_powers_a_per_player_slider_power_default_permission_level.get()
+        }
+        _ => cut("ICreativePower.get_DefaultPermissionLevel of a class the generator does not make"),
+    }
+}
+
 /// The virtual `GameContent.Creative.ICreativePower.set_CurrentPermissionLevel`.
 pub fn v_set_current_permission_level<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, value: i32) {
     match this.kind.get() {

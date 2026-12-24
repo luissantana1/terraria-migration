@@ -27,3 +27,41 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.extra_spawn_point_manager.list_of_landmasses.set(List::<landmass_data::Struct>::new())
     });
 }
+
+/// `GameContent.ExtraSpawnPointManager.Clear` (ExtraSpawnPointManager.cs:430).
+#[inline]
+pub fn clear<'a>(g: &'a Gen) {
+    g.extra_spawn_point_manager.extra_spawn_points.set(Arr::<Point>::new(0i32));
+    g.extra_spawn_point_manager.settings.set(Default::default());
+    g.extra_spawn_point_manager.list_of_landmasses.get().clear();
+}
+
+/// `GameContent.ExtraSpawnPointManager.Read` (ExtraSpawnPointManager.cs:437).
+#[inline]
+pub fn read<'a>(g: &'a Gen, mut reader: Stream, mut networking: bool) {
+    let mut b: u8 = reader.read_byte();
+    g.extra_spawn_point_manager.extra_spawn_points.set(Arr::<Point>::new((b as i32)));
+    {
+        let mut i: i32 = 0i32;
+        while (i < (b as i32)) {
+            let mut x: i32 = (reader.read_int16() as i32);
+            let mut y: i32 = (reader.read_int16() as i32);
+            g.extra_spawn_point_manager.extra_spawn_points.get().at((i) as usize).set(Point::new(x, y));
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.ExtraSpawnPointManager.Write` (ExtraSpawnPointManager.cs:449).
+#[inline]
+pub fn write<'a>(g: &'a Gen, mut writer: Stream, mut networking: bool) {
+    writer.write_u8((unsafe { g.extra_spawn_point_manager.extra_spawn_points.r() }.len() as u8));
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.extra_spawn_point_manager.extra_spawn_points.r() }.len()) {
+            writer.write_i16((unsafe { g.extra_spawn_point_manager.extra_spawn_points.r() }.at((i) as usize).get().x as i16));
+            writer.write_i16((unsafe { g.extra_spawn_point_manager.extra_spawn_points.r() }.at((i) as usize).get().y as i16));
+            i += 1;
+        }
+    }
+}

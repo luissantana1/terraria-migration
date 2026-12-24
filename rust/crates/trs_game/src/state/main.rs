@@ -5588,6 +5588,74 @@ pub fn black_fade_camera_teleport<'a>(g: &'a Gen) {
     g.cloud.last_camera_center.set(Default::default());
 }
 
+/// `Main.ChangeRain` (Main.cs:66211).
+#[inline]
+pub fn change_rain<'a>(g: &'a Gen, mut instant: bool, mut strength_override: Option<f32>) {
+    let mut val: f32 = Default::default();
+    if strength_override.is_some() {
+        val = strength_override.expect("InvalidOperationException");
+    } else if ((g.main.cloud_bg_active.get() >= 1.0f32) || ((g.main.num_clouds.get() as f64) > 150.0f64)) {
+        val = (if (g.rand().next_i32(3i32) != 0i32) {
+            ((g.rand().next_i32_i32(40i32, 91i32) as f32) * 0.01f32)
+        } else {
+            ((g.rand().next_i32_i32(20i32, 91i32) as f32) * 0.01f32)
+        });
+    } else if ((g.main.num_clouds.get() as f64) > 100.0f64) {
+        val = (if (g.rand().next_i32(3i32) != 0i32) {
+            ((g.rand().next_i32_i32(20i32, 61i32) as f32) * 0.01f32)
+        } else {
+            ((g.rand().next_i32_i32(10i32, 71i32) as f32) * 0.01f32)
+        });
+    } else {
+        val = (if (g.rand().next_i32(3i32) != 0i32) {
+            ((g.rand().next_i32_i32(5i32, 31i32) as f32) * 0.01f32)
+        } else {
+            ((g.rand().next_i32_i32(5i32, 41i32) as f32) * 0.01f32)
+        });
+    }
+    if main::get_is_raining_forever(g) {
+        val = math::max_f32(val, 0.1f32);
+    }
+    g.main.max_raining.set(val);
+    if instant {
+        g.main.cloud_alpha.set(g.main.max_raining.get());
+    }
+}
+
+/// `Main.checkHalloween` (Main.cs:13336).
+#[inline]
+pub fn check_halloween<'a>(g: &'a Gen) {
+    g.main.halloween.set(false);
+    if main::is_halloween_date_now(g) {
+        g.main.halloween.set(true);
+    }
+    if g.main.force_halloween_for_today.get() {
+        g.main.halloween.set(true);
+    }
+    if g.main.force_halloween_forever.get() {
+        g.main.halloween.set(true);
+    }
+}
+
+/// `Main.checkXMas` (Main.cs:13297).
+#[inline]
+pub fn check_x_mas<'a>(g: &'a Gen) {
+    let mut now: DateTime = DateTime::now();
+    let mut day: i32 = now.day();
+    let mut month: i32 = now.month();
+    if ((day >= 15i32) && (month == 12i32)) {
+        g.main.x_mas.set(true);
+    } else {
+        g.main.x_mas.set(false);
+    }
+    if g.main.force_x_mas_for_today.get() {
+        g.main.x_mas.set(true);
+    }
+    if g.main.force_x_mas_forever.get() {
+        g.main.x_mas.set(true);
+    }
+}
+
 /// What `Terraria.Main` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.Main") {
@@ -6294,6 +6362,53 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Main", || static_new(g));
 }
 
+/// `Main.ClearWorldSeedFlags` (Main.cs:53357).
+#[inline]
+pub fn clear_world_seed_flags<'a>(g: &'a Gen) {
+    g.main.get_good_world.set(false);
+    g.main.drunk_world.set(false);
+    g.main.tenth_anniversary_world.set(false);
+    g.main.dont_starve_world.set(false);
+    g.main.not_the_bees_world.set(false);
+    g.main.remix_world.set(false);
+    g.main.no_traps_world.set(false);
+    g.main.zenith_world.set(false);
+    g.main.skyblock_world.set(false);
+    g.main.vampire_seed.set(false);
+    g.main.infected_seed.set(false);
+    g.main.team_based_spawns_seed.set(false);
+    g.main.dual_dungeons_seed.set(false);
+    g.main.more_lightning_seed.set(false);
+    g.main.no_lightning_seed.set(false);
+}
+
+/// `Main.FakeLoadInvasionStart` (Main.cs:65970).
+#[inline]
+pub fn fake_load_invasion_start<'a>(g: &'a Gen) {
+    let mut num: i32 = 0i32;
+    let mut num2: i32 = 0i32;
+    match g.main.invasion_type.get() {
+        1i32 | 2i32 => {
+            num = 80i32;
+            num2 = 40i32;
+        }
+        3i32 => {
+            num = 120i32;
+            num2 = 60i32;
+        }
+        4i32 => {
+            num = 160i32;
+            num2 = 40i32;
+        }
+        _ => {}
+    }
+    let mut num3: i32 = i32_f64(math::ceiling(((((g.main.invasion_size.get() - num) as f32) / (num2 as f32)) as f64)));
+    g.main.invasion_size_start.set(num);
+    if (num3 > 0i32) {
+        g.main.invasion_size_start.set((g.main.invasion_size_start.get() + (num3 * num2)));
+    }
+}
+
 /// Not translated yet: `Terraria.Main.FindAnnouncementBoxStatus`.
 pub fn find_announcement_box_status<'a>(g: &'a Gen) {
     cut("later: Terraria.Main.FindAnnouncementBoxStatus")
@@ -6379,6 +6494,12 @@ pub fn get_is_journey_mode<'a>(g: &'a Gen) -> bool {
     return (main::get_game_mode(g) == 3i32);
 }
 
+/// `Main.get_IsRainingForever` (Main.cs:3140).
+#[inline]
+pub fn get_is_raining_forever<'a>(g: &'a Gen) -> bool {
+    return (g.main.rain_time.get() >= 5184000i32);
+}
+
 /// `Main.get_isThereAWorldSurface` (Main.cs:2884).
 #[inline]
 pub fn get_is_there_a_world_surface<'a>(g: &'a Gen) -> bool {
@@ -6416,6 +6537,15 @@ pub fn get_object_tracking_camera_pan<'a>(g: &'a Gen, tracked_position: &mut Vec
     }
     if golf_state::try_get_camera_tracking_position(g, &g.main.local_golf_state.get(), &mut (*tracked_position)) {
         return true;
+    }
+    return false;
+}
+
+/// `Main.get_onlyShimmerOceanWorlds` (Main.cs:2761).
+#[inline]
+pub fn get_only_shimmer_ocean_worlds<'a>(g: &'a Gen) -> bool {
+    if (((g.main.drunk_world.get() && g.main.tenth_anniversary_world.get()) && !g.main.remix_world.get()) && !g.main.zenith_world.get()) {
+        return !g.main.not_the_bees_world.get();
     }
     return false;
 }
@@ -6517,6 +6647,12 @@ pub fn get_underworld_layer<'a>(g: &'a Gen) -> i32 {
 #[inline]
 pub fn get_wind_for_visuals<'a>(g: &'a Gen) -> f32 {
     return g.main.wind_speed_current.get();
+}
+
+/// `Main.get_worldID` (Main.cs:2882).
+#[inline]
+pub fn get_world_id<'a>(g: &'a Gen) -> i32 {
+    return g.main.active_world_file_data.get().world_file_data_world_id.get();
 }
 
 /// `Main.hslToRgb` (Main.cs:48995).
@@ -11049,6 +11185,30 @@ pub fn initialize_tile_and_npc_data2<'a>(g: &'a Gen) {
     });
 }
 
+/// `Main.IsFastForwardingTime` (Main.cs:6302).
+#[inline]
+pub fn is_fast_forwarding_time<'a>(g: &'a Gen) -> bool {
+    if !g.main.fast_forward_time_to_dawn.get() {
+        return g.main.fast_forward_time_to_dusk.get();
+    }
+    return true;
+}
+
+/// `Main.isHalloweenDateNow` (Main.cs:13320).
+#[inline]
+pub fn is_halloween_date_now<'a>(g: &'a Gen) -> bool {
+    let mut now: DateTime = DateTime::now();
+    let mut day: i32 = now.day();
+    let mut month: i32 = now.month();
+    if ((day < 10i32) || (month != 10i32)) {
+        if (day <= 1i32) {
+            return (month == 11i32);
+        }
+        return false;
+    }
+    return true;
+}
+
 /// `Main.Moondialing` (Main.cs:6326).
 #[inline]
 pub fn moondialing<'a>(g: &'a Gen) {
@@ -11086,12 +11246,30 @@ pub fn register_item_animation<'a>(g: &'a Gen, mut index: i32, mut animation: Re
     unsafe { g.main.item_animations.r() }.at((index) as usize).set(animation.clone());
 }
 
+/// `Main.ResetWindCounter` (Main.cs:59995).
+#[inline]
+pub fn reset_wind_counter<'a>(g: &'a Gen, mut reset_extreme: bool) {
+    let mut fast_random: fast_random::Struct = fast_random::create_with_random_seed(g);
+    g.main.wind_counter.set(fast_random::next_i32_i32(g, &mut fast_random, 900i32, 2701i32));
+    if reset_extreme {
+        g.main.extreme_wind_counter.set(fast_random::next_i32_i32(g, &mut fast_random, 10i32, 31i32));
+    }
+}
+
 /// `Main.SetCameraLerp` (Main.cs:3235).
 #[inline]
 pub fn set_camera_lerp<'a>(g: &'a Gen, mut lerp: f32, mut time: i32) {
     g.main.camera_lerp.set(lerp);
     g.main.camera_lerp_timer.set(0i32);
     g.main.camera_lerp_time_toggle.set(time);
+}
+
+/// `Main.set_GameMode` (Main.cs:2710).
+#[inline]
+pub fn set_game_mode<'a>(g: &'a Gen, mut value: i32) {
+    if game_mode_id::is_valid(g, value) {
+        g.main.active_world_file_data.get().world_file_data_game_mode.set(value);
+    }
 }
 
 /// `Main.SetTileValue` (Main.cs:6545).
@@ -11194,6 +11372,88 @@ pub fn start_camera_transition_for_player_teleport<'a>(g: &'a Gen, mut old_posit
     }
     main::black_fade_camera_teleport(g);
     g.main.screen_position.set(main::player_focused_screen_position(g));
+}
+
+/// `Main.StartRain` (Main.cs:66141).
+pub fn start_rain<'a>(g: &'a Gen, mut instant: bool, mut strength_override: Option<f32>, mut guarantee_coin_rain: bool) {
+    if ((!g.main.remix_world.get() && main::get_is_there_a_world_surface(g)) && !g.main.raining.get()) {
+        let mut range: i32 = 25i32;
+        if (g.main.tenth_anniversary_world.get() && !g.main.get_good_world.get()) {
+            range = 5i32;
+        }
+        range = player::roll_luck(g, &player::get_player_with_highest_luck(g), range);
+        if ((range == 0i32) | guarantee_coin_rain) {
+            let mut num: f32 = ((g.main.max_tiles_x.get() as f32) / 4200.0f32);
+            {
+                let _ = Color::new_i32_i32_i32(255i32, 200i32, 150i32);
+                let n1_: i32 = (-1i32);
+                crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n1_ as f64]);
+            };
+            g.main.coin_rain.set(((g.rand().next_i32_i32(75i32, 151i32) * 100i32) * 100i32));
+            g.main.coin_rain.set(i32_f64((((g.main.coin_rain.get() as f32) * num) as f64)));
+        }
+    }
+    let mut num2: i32 = 86400i32;
+    let mut num3: i32 = (num2 / 24i32);
+    let mut num4: i32 = g.rand().next_i32_i32((num3 * 8i32), num2);
+    if (g.rand().next_i32(3i32) == 0i32) {
+        num4 = (num4 + g.rand().next_i32_i32(0i32, num3));
+    }
+    if (g.rand().next_i32(4i32) == 0i32) {
+        num4 = (num4 + g.rand().next_i32_i32(0i32, (num3 * 2i32)));
+    }
+    if (g.rand().next_i32(5i32) == 0i32) {
+        num4 = (num4 + g.rand().next_i32_i32(0i32, (num3 * 2i32)));
+    }
+    if (g.rand().next_i32(6i32) == 0i32) {
+        num4 = (num4 + g.rand().next_i32_i32(0i32, (num3 * 3i32)));
+    }
+    if (g.rand().next_i32(7i32) == 0i32) {
+        num4 = (num4 + g.rand().next_i32_i32(0i32, (num3 * 4i32)));
+    }
+    if (g.rand().next_i32(8i32) == 0i32) {
+        num4 = (num4 + g.rand().next_i32_i32(0i32, (num3 * 5i32)));
+    }
+    let mut num5: f32 = 1.0f32;
+    if (g.rand().next_i32(2i32) == 0i32) {
+        num5 = (num5 + 0.05f32);
+    }
+    if (g.rand().next_i32(3i32) == 0i32) {
+        num5 = (num5 + 0.1f32);
+    }
+    if (g.rand().next_i32(4i32) == 0i32) {
+        num5 = (num5 + 0.15f32);
+    }
+    if (g.rand().next_i32(5i32) == 0i32) {
+        num5 = (num5 + 0.2f32);
+    }
+    if !main::get_is_raining_forever(g) {
+        g.main.rain_time.set(i32_f64((((num4 as f32) * num5) as f64)));
+    }
+    main::change_rain(g, instant, strength_override);
+    g.main.raining.set(true);
+}
+
+/// `Main.StartSlimeRain` (Main.cs:66241).
+#[inline]
+pub fn start_slime_rain<'a>(g: &'a Gen, mut announce: bool) {
+    if ((g.main.remix_world.get() || !main::get_is_there_a_world_surface(g)) || g.main.slime_rain.get()) {
+        return;
+    }
+    {
+        if g.main.raining.get() {
+            return;
+        }
+        if (g.main.slime_rain_time.get() <= 0.0f64) {
+            g.main.slime_rain_time.set((g.rand().next_i32_i32(32400i32, 54000i32) as f64));
+        }
+        g.main.slime_rain.set(true);
+        g.main.slime_rain_kill_count.set(0i32);
+        if announce {
+            g.main.slime_warning_time.set(g.main.slime_warning_delay.get());
+            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
 }
 
 /// `Main..cctor` (Main.cs:68006).
@@ -11403,6 +11663,20 @@ pub fn static_new<'a>(g: &'a Gen) {
     g.main.stars_hit.set(0i32);
     g.main.lady_bug_rain_boost.set(0i32);
     g.main.is_resizing_and_remaking_targets.set(false);
+}
+
+/// `Main.StopRain` (Main.cs:66126).
+#[inline]
+pub fn stop_rain<'a>(g: &'a Gen, mut instant: bool) {
+    if !main::get_is_raining_forever(g) {
+        g.main.rain_time.set(0i32);
+        g.main.raining.set(false);
+        g.main.max_raining.set(0.0f32);
+        g.main.coin_rain.set(0i32);
+        if instant {
+            g.main.cloud_alpha.set(g.main.max_raining.get());
+        }
+    }
 }
 
 /// `Main.Sundialing` (Main.cs:6311).
@@ -11980,4 +12254,30 @@ pub fn update_scene_metrics<'a>(g: &'a Gen) {
         o_.perspective_player = perspective_player.clone();
         o_
     });
+}
+
+/// `Main.UpdateTimeRate` (Main.cs:6341).
+#[inline]
+pub fn update_time_rate<'a>(g: &'a Gen) {
+    if main::is_fast_forwarding_time(g) {
+        g.main.day_rate.set(60i32);
+        g.main.desired_world_tiles_update_rate.set(1i32);
+        return;
+    }
+    let mut enabled: bool =
+        crate::given::power(&g.creative_power_manager.instance.get(), creative_powers_freeze_time::is).creative_powers_a_shared_toggle_power_enabled.get();
+    let mut target_time_rate: i32 = crate::given::power(&g.creative_power_manager.instance.get(), creative_powers_modify_time_rate::is)
+        .creative_powers_modify_time_rate_target_time_rate
+        .get();
+    let mut flag: bool = ((g.main_current_frame_flags.sleeping_players_count.get() == g.main_current_frame_flags.active_players_count.get())
+        && (g.main_current_frame_flags.sleeping_players_count.get() > 0i32));
+    let mut num: i32 = target_time_rate;
+    if (true & flag) {
+        num = (num * 5i32);
+    }
+    if enabled {
+        num = 0i32;
+    }
+    g.main.day_rate.set(num);
+    g.main.desired_world_tiles_update_rate.set(num);
 }

@@ -73,3 +73,11 @@ pub fn scan_whole_overworld_for_logs<'a>(g: &'a Gen, this: &Ref<mystic_log_fairi
         }
     }
 }
+
+/// `GameContent.Events.MysticLogFairiesEvent.WorldClear` (MysticLogFairiesEvent.cs:19).
+#[inline]
+pub fn world_clear<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
+    this.can_spawn_fairies.set(false);
+    this.delay_until_next_attempt.set(0i32);
+    this.stump_coords.get().clear();
+}

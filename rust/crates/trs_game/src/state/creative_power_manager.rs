@@ -29,6 +29,27 @@ impl Statics {
     }
 }
 
+/// `GameContent.Creative.CreativePowerManager.ApplyLoadedDataToPlayer` (CreativePowerManager.cs:217).
+#[inline]
+pub fn apply_loaded_data_to_player<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>, mut player: Ref<player::Object>) {
+    {
+        let s1_ = this.powers_by_id.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<u16, Ref<i_creative_power::Object>> = s1_.get(i1_);
+            let mut persistent_per_player_content: Ref<i_creative_power::Object> = Default::default();
+            if {
+                let p2_ = item.value.clone();
+                i_persistent_per_player_content::is(&p2_) && {
+                    persistent_per_player_content = p2_.clone();
+                    true
+                }
+            } {
+                i_persistent_per_player_content::v_apply_loaded_data_to_out_of_player_fields(g, &persistent_per_player_content, player.clone());
+            }
+        }
+    }
+}
+
 /// What `Terraria.GameContent.Creative.CreativePowerManager` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.Creative.CreativePowerManager") {
@@ -276,6 +297,58 @@ pub fn initialize<'a>(g: &'a Gen) {
     }
 }
 
+/// `GameContent.Creative.CreativePowerManager.LoadFromWorld` (CreativePowerManager.cs:139).
+#[inline]
+pub fn load_from_world<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>, mut reader: Stream, mut version_game_was_last_saved_on: i32) {
+    'l1: while reader.read_boolean() {
+        let mut key: u16 = reader.read_u_int16();
+        let mut value: Ref<i_creative_power::Object> = Default::default();
+        let mut persistent_per_world_content: Ref<i_creative_power::Object> = Default::default();
+        if (this.powers_by_id.get().try_get_value(&key, &mut value) && {
+            let p2_ = value.clone();
+            i_persistent_per_world_content::is(&p2_) && {
+                persistent_per_world_content = p2_.clone();
+                true
+            }
+        }) {
+            i_persistent_per_world_content::v_load(g, &persistent_per_world_content, reader.clone(), version_game_was_last_saved_on);
+            continue 'l1;
+        }
+        break 'l1;
+    }
+}
+
+/// `GameContent.Creative.CreativePowerManager.LoadToPlayer` (CreativePowerManager.cs:197).
+#[inline]
+pub fn load_to_player<'a>(
+    g: &'a Gen,
+    this: &Ref<creative_power_manager::Object>,
+    mut player: Ref<player::Object>,
+    mut reader: Stream,
+    mut version_game_was_last_saved_on: i32,
+) {
+    'l1: while reader.read_boolean() {
+        let mut key: u16 = reader.read_u_int16();
+        let mut value: Ref<i_creative_power::Object> = Default::default();
+        if !this.powers_by_id.get().try_get_value(&key, &mut value) {
+            break 'l1;
+        }
+        let mut persistent_per_player_content: Ref<i_creative_power::Object> = Default::default();
+        if {
+            let p2_ = value.clone();
+            i_persistent_per_player_content::is(&p2_) && {
+                persistent_per_player_content = p2_.clone();
+                true
+            }
+        } {
+            i_persistent_per_player_content::v_load(g, &persistent_per_player_content, player.clone(), reader.clone(), version_game_was_last_saved_on);
+        }
+    }
+    if ((player.difficulty.get() as i32) != 3i32) {
+        creative_power_manager::reset_powers_for_player(g, this, player.clone());
+    }
+}
+
 /// `GameContent.Creative.CreativePowerManager..ctor` (CreativePowerManager.cs:31).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<creative_power_manager::Object> {
@@ -288,4 +361,147 @@ pub fn new<'a>(g: &'a Gen) -> Ref<creative_power_manager::Object> {
     let this = &this_;
 
     this_.clone()
+}
+
+/// `GameContent.Creative.CreativePowerManager.Reset` (CreativePowerManager.cs:109).
+pub fn reset<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>) {
+    {
+        let s1_ = this.powers_by_id.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<u16, Ref<i_creative_power::Object>> = s1_.get(i1_);
+            i_creative_power::v_set_current_permission_level(g, &item.value.clone(), i_creative_power::v_get_default_permission_level(g, &item.value.clone()));
+            let mut persistent_per_world_content: Ref<i_creative_power::Object> = Default::default();
+            if {
+                let p2_ = item.value.clone();
+                i_persistent_per_world_content::is(&p2_) && {
+                    persistent_per_world_content = p2_.clone();
+                    true
+                }
+            } {
+                i_persistent_per_world_content::v_reset(g, &persistent_per_world_content);
+            }
+            let mut persistent_per_player_content: Ref<i_creative_power::Object> = Default::default();
+            if {
+                let p3_ = item.value.clone();
+                i_persistent_per_player_content::is(&p3_) && {
+                    persistent_per_player_content = p3_.clone();
+                    true
+                }
+            } {
+                i_persistent_per_player_content::v_reset(g, &persistent_per_player_content);
+            }
+        }
+    }
+}
+
+/// `GameContent.Creative.CreativePowerManager.ResetDataForNewPlayer` (CreativePowerManager.cs:239).
+#[inline]
+pub fn reset_data_for_new_player<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>, mut player: Ref<player::Object>) {
+    {
+        let s1_ = this.powers_by_id.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<u16, Ref<i_creative_power::Object>> = s1_.get(i1_);
+            let mut persistent_per_player_content: Ref<i_creative_power::Object> = Default::default();
+            if {
+                let p2_ = item.value.clone();
+                i_persistent_per_player_content::is(&p2_) && {
+                    persistent_per_player_content = p2_.clone();
+                    true
+                }
+            } {
+                i_persistent_per_player_content::v_reset(g, &persistent_per_player_content);
+                i_persistent_per_player_content::v_reset_data_for_new_player(g, &persistent_per_player_content, player.clone());
+            }
+        }
+    }
+}
+
+/// `GameContent.Creative.CreativePowerManager.ResetPowersForPlayer` (CreativePowerManager.cs:228).
+#[inline]
+pub fn reset_powers_for_player<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>, mut player: Ref<player::Object>) {
+    {
+        let s1_ = this.powers_by_id.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<u16, Ref<i_creative_power::Object>> = s1_.get(i1_);
+            let mut persistent_per_player_content: Ref<i_creative_power::Object> = Default::default();
+            if {
+                let p2_ = item.value.clone();
+                i_persistent_per_player_content::is(&p2_) && {
+                    persistent_per_player_content = p2_.clone();
+                    true
+                }
+            } {
+                i_persistent_per_player_content::v_reset_data_for_new_player(g, &persistent_per_player_content, player.clone());
+            }
+        }
+    }
+}
+
+/// `GameContent.Creative.CreativePowerManager.SaveToPlayer` (CreativePowerManager.cs:183).
+#[inline]
+pub fn save_to_player<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>, mut player: Ref<player::Object>, mut writer: Stream) {
+    {
+        let s1_ = this.powers_by_id.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<u16, Ref<i_creative_power::Object>> = s1_.get(i1_);
+            let mut persistent_per_player_content: Ref<i_creative_power::Object> = Default::default();
+            if {
+                let p2_ = item.value.clone();
+                i_persistent_per_player_content::is(&p2_) && {
+                    persistent_per_player_content = p2_.clone();
+                    true
+                }
+            } {
+                writer.write_bool(true);
+                writer.write_u16(item.key.clone());
+                i_persistent_per_player_content::v_save(g, &persistent_per_player_content, player.clone(), writer.clone());
+            }
+        }
+    }
+    writer.write_bool(false);
+}
+
+/// `GameContent.Creative.CreativePowerManager.SaveToWorld` (CreativePowerManager.cs:125).
+#[inline]
+pub fn save_to_world<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>, mut writer: Stream) {
+    {
+        let s1_ = this.powers_by_id.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<u16, Ref<i_creative_power::Object>> = s1_.get(i1_);
+            let mut persistent_per_world_content: Ref<i_creative_power::Object> = Default::default();
+            if {
+                let p2_ = item.value.clone();
+                i_persistent_per_world_content::is(&p2_) && {
+                    persistent_per_world_content = p2_.clone();
+                    true
+                }
+            } {
+                writer.write_bool(true);
+                writer.write_u16(item.key.clone());
+                i_persistent_per_world_content::v_save(g, &persistent_per_world_content, writer.clone());
+            }
+        }
+    }
+    writer.write_bool(false);
+}
+
+/// `GameContent.Creative.CreativePowerManager.ValidateWorld` (CreativePowerManager.cs:153).
+#[inline]
+pub fn validate_world<'a>(g: &'a Gen, this: &Ref<creative_power_manager::Object>, mut reader: Stream, mut version_game_was_last_saved_on: i32) {
+    'l1: while reader.read_boolean() {
+        let mut key: u16 = reader.read_u_int16();
+        let mut value: Ref<i_creative_power::Object> = Default::default();
+        let mut persistent_per_world_content: Ref<i_creative_power::Object> = Default::default();
+        if (this.powers_by_id.get().try_get_value(&key, &mut value) && {
+            let p2_ = value.clone();
+            i_persistent_per_world_content::is(&p2_) && {
+                persistent_per_world_content = p2_.clone();
+                true
+            }
+        }) {
+            i_persistent_per_world_content::v_validate_world(g, &persistent_per_world_content, reader.clone(), version_game_was_last_saved_on);
+            continue 'l1;
+        }
+        break 'l1;
+    }
 }

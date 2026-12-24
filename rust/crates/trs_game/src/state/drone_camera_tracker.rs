@@ -29,3 +29,10 @@ pub fn try_tracking<'a>(g: &'a Gen, this: &Ref<drone_camera_tracker::Object>, ca
     (*camera_position) = projectile::entity_get_center(g, &this.tracked_projectile.get());
     return true;
 }
+
+/// `DataStructures.DroneCameraTracker.WorldClear` (DroneCameraTracker.cs:17).
+#[inline]
+pub fn world_clear<'a>(g: &'a Gen, this: &Ref<drone_camera_tracker::Object>) {
+    this.last_tracked_type.set(0i32);
+    this.tracked_projectile.set(Default::default());
+}

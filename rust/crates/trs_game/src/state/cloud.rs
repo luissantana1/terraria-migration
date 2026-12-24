@@ -54,3 +54,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     }
     g.starting("Terraria.Cloud.rand", || g.cloud.rand.set(Ref::new(crate::given::clock_random())));
 }
+
+/// `Cloud.resetClouds` (Cloud.cs:39).
+#[inline]
+pub fn reset_clouds<'a>(g: &'a Gen) {}

@@ -30,3 +30,18 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.dont_starve_darkness_damage_dealer.last_frame_was_too_bright.set(true)
     });
 }
+
+/// `GameContent.DontStarveDarknessDamageDealer.Reset` (DontStarveDarknessDamageDealer.cs:20).
+#[inline]
+pub fn reset<'a>(g: &'a Gen) {
+    dont_starve_darkness_damage_dealer::reset_timer(g);
+    g.dont_starve_darkness_damage_dealer.said_message.set(false);
+    g.dont_starve_darkness_damage_dealer.last_frame_was_too_bright.set(true);
+}
+
+/// `GameContent.DontStarveDarknessDamageDealer.ResetTimer` (DontStarveDarknessDamageDealer.cs:27).
+#[inline]
+pub fn reset_timer<'a>(g: &'a Gen) {
+    g.dont_starve_darkness_damage_dealer.darkness_timer.set((-1i32));
+    g.dont_starve_darkness_damage_dealer.darkness_hit_timer.set(0i32);
+}

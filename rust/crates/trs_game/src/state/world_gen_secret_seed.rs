@@ -414,6 +414,12 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.WorldGen+SecretSeed.activeSecretSeedCount", || g.world_gen_secret_seed.active_secret_seed_count.set(0i32));
 }
 
+/// `WorldGen+SecretSeed.get_Enabled` (WorldGen.cs:431).
+#[inline]
+pub fn get_enabled2<'a>(g: &'a Gen, this: &Ref<world_gen_secret_seed::Object>) -> bool {
+    return this.enabled.get();
+}
+
 /// `WorldGen+SecretSeed..ctor` (WorldGen.cs:461).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut localization: Str, mut sound: Cut, mut code: Str) -> Ref<world_gen_secret_seed::Object> {

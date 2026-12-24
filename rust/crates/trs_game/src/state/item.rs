@@ -673,6 +673,25 @@ pub fn can_fill_empty_ammo_slot<'a>(g: &'a Gen, this: &Ref<item::Object>) -> boo
     return false;
 }
 
+/// `Item.CanRollPrefix` (Item.cs:621).
+#[inline]
+pub fn can_roll_prefix<'a>(g: &'a Gen, this: &Ref<item::Object>, mut prefix: i32) -> bool {
+    let mut rollable_prefixes: Arr<i32> = item::get_rollable_prefixes(g, this);
+    if rollable_prefixes.is_null() {
+        return false;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < rollable_prefixes.len()) {
+            if (rollable_prefixes.at((i) as usize).get() == prefix) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
 /// `Item.CanStack` (Item.cs:49877).
 #[inline]
 pub fn can_stack<'a>(g: &'a Gen, mut item1: Ref<item::Object>, mut item2: Ref<item::Object>) -> bool {
@@ -717,6 +736,20 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `Item.DeserializeFrom` (Item.cs:49933).
+#[inline]
+pub fn deserialize_from<'a>(g: &'a Gen, this: &Ref<item::Object>, mut reader: Stream, mut read_favorite: bool) {
+    item::net_defaults(g, this, reader.read_int32());
+    this.stack.set(reader.read_int32());
+    crate::given::item_prefix_i32(g, this, (reader.read_byte() as i32));
+    if read_favorite {
+        this.favorited.set(reader.read_boolean());
+    }
+    if (this.type_.get() >= (g.item_id.count.get() as i32)) {
+        item::turn_to_air(g, this);
+    }
+}
+
 /// `Item.DropCache` (Item.cs:457).
 #[inline]
 pub fn drop_cache<'a>(g: &'a Gen, mut reason: Source, mut pos: Vector2, mut spread: Vector2, mut t: i32, mut stop_caching: bool) {
@@ -748,6 +781,21 @@ pub fn drop_cache<'a>(g: &'a Gen, mut reason: Source, mut pos: Vector2, mut spre
             Default::default(),
         );
         num = (num - num2);
+    }
+}
+
+/// `Item.FixAgainstExploit` (Item.cs:49500).
+#[inline]
+pub fn fix_against_exploit<'a>(g: &'a Gen, this: &Ref<item::Object>) {
+    if unsafe { g.item_id_sets.items_that_should_not_be_in_inventory.r() }.at((this.type_.get()) as usize).get() {
+        item::turn_to_air(g, this);
+        return;
+    }
+    if (this.stack.get() > this.max_stack.get()) {
+        this.stack.set(this.max_stack.get());
+    }
+    if (((this.prefix.get() as i32) != 0i32) && !item::can_roll_prefix(g, this, (this.prefix.get() as i32))) {
+        item::reset_prefix(g, this);
     }
 }
 
@@ -889,6 +937,45 @@ pub fn get_phase_color_direct<'a>(g: &'a Gen, mut projectile_type: i32) -> Color
     return Color::new_f32_f32_f32(num, num2, num3);
 }
 
+/// `Item.GetRollablePrefixes` (Item.cs:1102).
+pub fn get_rollable_prefixes<'a>(g: &'a Gen, this: &Ref<item::Object>) -> Arr<i32> {
+    let _ = this.type_.get();
+    if unsafe { g.prefix_legacy_item_sets.swords_hammers_axes_picks.r() }.at((this.type_.get()) as usize).get() {
+        return g.prefix_legacy_prefixes.prefixes_for_swords.get();
+    }
+    if unsafe { g.prefix_legacy_item_sets.spears_maces_chainsaws_drills_punch_cannon.r() }.at((this.type_.get()) as usize).get() {
+        return g.prefix_legacy_prefixes.prefixes_for_spears.get();
+    }
+    if unsafe { g.prefix_legacy_item_sets.guns_bows.r() }.at((this.type_.get()) as usize).get() {
+        return g.prefix_legacy_prefixes.prefixes_for_guns_bows.get();
+    }
+    if unsafe { g.prefix_legacy_item_sets.magic.r() }.at((this.type_.get()) as usize).get() {
+        return g.prefix_legacy_prefixes.prefixes_for_magic.get();
+    }
+    if unsafe { g.prefix_legacy_item_sets.summon.r() }.at((this.type_.get()) as usize).get() {
+        return g.prefix_legacy_prefixes.prefixes_for_summons.get();
+    }
+    if unsafe { g.prefix_legacy_item_sets.boomerangs_chakrams.r() }.at((this.type_.get()) as usize).get() {
+        return g.prefix_legacy_prefixes.prefixes_for_boomerans_and_chakrums.get();
+    }
+    if unsafe { g.prefix_legacy_item_sets.items_that_can_have_legendary2.r() }.at((this.type_.get()) as usize).get() {
+        return g.prefix_legacy_prefixes.prefixes_for_boomerans_and_chakrums_terrarian_yoyo.get();
+    }
+    if item::is_a_prefixable_accessory(g, this) {
+        return g.prefix_legacy_prefixes.prefixes_for_accessories.get();
+    }
+    return Default::default();
+}
+
+/// `Item.IsAPrefixableAccessory` (Item.cs:1151).
+#[inline]
+pub fn is_a_prefixable_accessory<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
+    if (this.accessory.get() && !this.vanity.get()) {
+        return unsafe { g.item_id_sets.can_get_prefixes.r() }.at((this.type_.get()) as usize).get();
+    }
+    return false;
+}
+
 /// `Item.MechSpawn` (Item.cs:49396).
 pub fn mech_spawn<'a>(g: &'a Gen, mut x: f32, mut y: f32, mut type_: i32) -> bool {
     let mut num: i32 = 0i32;
@@ -918,6 +1005,161 @@ pub fn mech_spawn<'a>(g: &'a Gen, mut x: f32, mut y: f32, mut type_: i32) -> boo
         return false;
     }
     return true;
+}
+
+/// `Item.netDefaults` (Item.cs:1212).
+pub fn net_defaults<'a>(g: &'a Gen, this: &Ref<item::Object>, mut type_: i32) {
+    if (type_ < 0i32) {
+        match type_ {
+            (-1i32) => {
+                crate::given::item_set_defaults(g, this, 3521i32, Default::default());
+            }
+            (-2i32) => {
+                crate::given::item_set_defaults(g, this, 3520i32, Default::default());
+            }
+            (-3i32) => {
+                crate::given::item_set_defaults(g, this, 3519i32, Default::default());
+            }
+            (-4i32) => {
+                crate::given::item_set_defaults(g, this, 3518i32, Default::default());
+            }
+            (-5i32) => {
+                crate::given::item_set_defaults(g, this, 3517i32, Default::default());
+            }
+            (-6i32) => {
+                crate::given::item_set_defaults(g, this, 3516i32, Default::default());
+            }
+            (-7i32) => {
+                crate::given::item_set_defaults(g, this, 3515i32, Default::default());
+            }
+            (-8i32) => {
+                crate::given::item_set_defaults(g, this, 3514i32, Default::default());
+            }
+            (-9i32) => {
+                crate::given::item_set_defaults(g, this, 3513i32, Default::default());
+            }
+            (-10i32) => {
+                crate::given::item_set_defaults(g, this, 3512i32, Default::default());
+            }
+            (-11i32) => {
+                crate::given::item_set_defaults(g, this, 3511i32, Default::default());
+            }
+            (-12i32) => {
+                crate::given::item_set_defaults(g, this, 3510i32, Default::default());
+            }
+            (-13i32) => {
+                crate::given::item_set_defaults(g, this, 3509i32, Default::default());
+            }
+            (-14i32) => {
+                crate::given::item_set_defaults(g, this, 3508i32, Default::default());
+            }
+            (-15i32) => {
+                crate::given::item_set_defaults(g, this, 3507i32, Default::default());
+            }
+            (-16i32) => {
+                crate::given::item_set_defaults(g, this, 3506i32, Default::default());
+            }
+            (-17i32) => {
+                crate::given::item_set_defaults(g, this, 3505i32, Default::default());
+            }
+            (-18i32) => {
+                crate::given::item_set_defaults(g, this, 3504i32, Default::default());
+            }
+            (-19i32) => {
+                crate::given::item_set_defaults(g, this, 3764i32, Default::default());
+            }
+            (-20i32) => {
+                crate::given::item_set_defaults(g, this, 3765i32, Default::default());
+            }
+            (-21i32) => {
+                crate::given::item_set_defaults(g, this, 3766i32, Default::default());
+            }
+            (-22i32) => {
+                crate::given::item_set_defaults(g, this, 3767i32, Default::default());
+            }
+            (-23i32) => {
+                crate::given::item_set_defaults(g, this, 3768i32, Default::default());
+            }
+            (-24i32) => {
+                crate::given::item_set_defaults(g, this, 3769i32, Default::default());
+            }
+            (-25i32) => {
+                crate::given::item_set_defaults(g, this, 3503i32, Default::default());
+            }
+            (-26i32) => {
+                crate::given::item_set_defaults(g, this, 3502i32, Default::default());
+            }
+            (-27i32) => {
+                crate::given::item_set_defaults(g, this, 3501i32, Default::default());
+            }
+            (-28i32) => {
+                crate::given::item_set_defaults(g, this, 3500i32, Default::default());
+            }
+            (-29i32) => {
+                crate::given::item_set_defaults(g, this, 3499i32, Default::default());
+            }
+            (-30i32) => {
+                crate::given::item_set_defaults(g, this, 3498i32, Default::default());
+            }
+            (-31i32) => {
+                crate::given::item_set_defaults(g, this, 3497i32, Default::default());
+            }
+            (-32i32) => {
+                crate::given::item_set_defaults(g, this, 3496i32, Default::default());
+            }
+            (-33i32) => {
+                crate::given::item_set_defaults(g, this, 3495i32, Default::default());
+            }
+            (-34i32) => {
+                crate::given::item_set_defaults(g, this, 3494i32, Default::default());
+            }
+            (-35i32) => {
+                crate::given::item_set_defaults(g, this, 3493i32, Default::default());
+            }
+            (-36i32) => {
+                crate::given::item_set_defaults(g, this, 3492i32, Default::default());
+            }
+            (-37i32) => {
+                crate::given::item_set_defaults(g, this, 3491i32, Default::default());
+            }
+            (-38i32) => {
+                crate::given::item_set_defaults(g, this, 3490i32, Default::default());
+            }
+            (-39i32) => {
+                crate::given::item_set_defaults(g, this, 3489i32, Default::default());
+            }
+            (-40i32) => {
+                crate::given::item_set_defaults(g, this, 3488i32, Default::default());
+            }
+            (-41i32) => {
+                crate::given::item_set_defaults(g, this, 3487i32, Default::default());
+            }
+            (-42i32) => {
+                crate::given::item_set_defaults(g, this, 3486i32, Default::default());
+            }
+            (-43i32) => {
+                crate::given::item_set_defaults(g, this, 3485i32, Default::default());
+            }
+            (-44i32) => {
+                crate::given::item_set_defaults(g, this, 3484i32, Default::default());
+            }
+            (-45i32) => {
+                crate::given::item_set_defaults(g, this, 3483i32, Default::default());
+            }
+            (-46i32) => {
+                crate::given::item_set_defaults(g, this, 3482i32, Default::default());
+            }
+            (-47i32) => {
+                crate::given::item_set_defaults(g, this, 3481i32, Default::default());
+            }
+            (-48i32) => {
+                crate::given::item_set_defaults(g, this, 3480i32, Default::default());
+            }
+            _ => {}
+        }
+    } else {
+        crate::given::item_set_defaults(g, this, type_, Default::default());
+    }
 }
 
 /// `Item..ctor` (Item.cs:48664).
@@ -1008,6 +1250,9 @@ pub fn new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_
     mut modifier: Fun<dyn for<'x> Fn(&'x Gen, Ref<world_item::Object>)>,
     mut no_broadcast: bool,
 ) -> i32 {
+    if g.world_gen.is_generating_or_loading_world.get() {
+        return 0i32;
+    }
     if (stack <= 0i32) {
         return 400i32;
     }
@@ -1259,10 +1504,30 @@ pub fn request_new_item<'a>(
     );
 }
 
+/// `Item.ResetPrefix` (Item.cs:49948).
+#[inline]
+pub fn reset_prefix<'a>(g: &'a Gen, this: &Ref<item::Object>) {
+    if ((this.prefix.get() as i32) != 0i32) {
+        this.prefix.set(0u8);
+        item::refresh(g, this, false);
+    }
+}
+
 /// `Item.sellPrice` (Item.cs:49433).
 #[inline]
 pub fn sell_price<'a>(g: &'a Gen, mut platinum: i32, mut gold: i32, mut silver: i32, mut copper: i32) -> i32 {
     return ((((copper + (silver * 100i32)) + ((gold * 100i32) * 100i32)) + (((platinum * 100i32) * 100i32) * 100i32)) * 5i32);
+}
+
+/// `Item.Serialize` (Item.cs:49922).
+#[inline]
+pub fn serialize<'a>(g: &'a Gen, this: &Ref<item::Object>, mut writer: Stream, mut write_favorite: bool) {
+    writer.write_i32(this.type_.get());
+    writer.write_i32(this.stack.get());
+    writer.write_u8(this.prefix.get());
+    if write_favorite {
+        writer.write_bool(this.favorited.get());
+    }
 }
 
 /// `Item.StartCachingType` (Item.cs:449).

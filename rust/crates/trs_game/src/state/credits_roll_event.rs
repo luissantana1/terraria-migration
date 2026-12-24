@@ -18,3 +18,9 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
 }
+
+/// `GameContent.Events.CreditsRollEvent.Reset` (CreditsRollEvent.cs:40).
+#[inline]
+pub fn reset<'a>(g: &'a Gen) {
+    g.credits_roll_event.credits_roll_remaining_time.set(0i32);
+}

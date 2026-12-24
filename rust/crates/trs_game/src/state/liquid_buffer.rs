@@ -49,3 +49,23 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
 }
+
+/// `LiquidBuffer.DelBuffer` (LiquidBuffer.cs:22).
+#[inline]
+pub fn del_buffer<'a>(g: &'a Gen, mut l: i32) {
+    g.liquid_buffer.num_liquid_buffer.set(g.liquid_buffer.num_liquid_buffer.get() - 1);
+    {
+        let v_ = &unsafe { g.main.liquid_buffer.r() }.at((l) as usize);
+        let w_ = unsafe { g.main.liquid_buffer.r() }.at((g.liquid_buffer.num_liquid_buffer.get()) as usize).get().x;
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.main.liquid_buffer.r() }.at((l) as usize);
+        let w_ = unsafe { g.main.liquid_buffer.r() }.at((g.liquid_buffer.num_liquid_buffer.get()) as usize).get().y;
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+}

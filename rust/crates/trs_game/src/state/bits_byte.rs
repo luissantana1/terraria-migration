@@ -59,6 +59,12 @@ pub fn new<'a>(
     this
 }
 
+/// `BitsByte.op_Implicit` (BitsByte.cs:101).
+#[inline]
+pub fn op_implicit_bits_byte<'a>(g: &'a Gen, mut bb: bits_byte::Struct) -> u8 {
+    return bb.value;
+}
+
 /// `BitsByte.op_Implicit` (BitsByte.cs:106).
 #[inline]
 pub fn op_implicit_u8<'a>(g: &'a Gen, mut b: u8) -> bits_byte::Struct {

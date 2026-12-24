@@ -26,3 +26,12 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
 }
+
+/// `GameContent.Events.LanternNight.WorldClear` (LanternNight.cs:119).
+#[inline]
+pub fn world_clear<'a>(g: &'a Gen) {
+    g.lantern_night.manual_lanterns.set(false);
+    g.lantern_night.genuine_lanterns.set(false);
+    g.lantern_night.lantern_nights_on_cooldown.set(0i32);
+    g.lantern_night.was_lantern_night.set(false);
+}

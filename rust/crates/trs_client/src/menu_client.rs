@@ -127,7 +127,7 @@ pub struct WorldRecord {
 }
 
 /// The character creation's record (client-kept): the appearance the screen last reported, and the created character with its
-/// starting kit (the `.plr` write is owed to 10a.12; nothing is written here).
+/// starting kit (`new_character` writes the file).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CreationRecord {
     pub appearance: Option<PendingCharacter>,
@@ -364,6 +364,8 @@ pub struct MenuClient {
     pub making: Option<Making>,
     /// The worlds made in this run: the host reads its list only now and then.
     made: Vec<trs_ui::world_list_item::WorldIn>,
+    /// The characters made in this run, for the same reason.
+    made_characters: Vec<trs_ui::character_list_item::PlayerIn>,
     /// `UIWorldSelect.NewlyGeneratedWorld`.
     newly_generated: Option<String>,
     /// `Main.statusText` while the host opens another world (mode 10); the menu waits.
@@ -451,6 +453,7 @@ impl MenuClient {
             want_make: None,
             making: None,
             made: Vec::new(),
+            made_characters: Vec::new(),
             newly_generated: None,
             opening: None,
             escape: false,
@@ -751,6 +754,11 @@ impl MenuClient {
         self.frame_time = FrameTime { total_ms: self.frame_time.total_ms + MENU_TICK_MS, elapsed_ms: MENU_TICK_MS };
         if let Some(l) = lists {
             self.lists = l.clone();
+            for p in &self.made_characters {
+                if !self.lists.players.iter().any(|x| x.file_name == p.file_name) {
+                    self.lists.players.push(p.clone());
+                }
+            }
             for w in &self.made {
                 if !self.lists.worlds.iter().any(|x| x.file_name == w.file_name) {
                     self.lists.worlds.push(w.clone());
@@ -956,9 +964,21 @@ impl MenuClient {
                 }
             }
             CreationOut::Create { player, kit } => {
+                match self.worlds_folder.as_ref().and_then(|w| w.parent()) {
+                    Some(folder) => match crate::new_character::make(folder, &player, &kit) {
+                        Ok(row) => {
+                            self.lists.players.push(row.clone());
+                            self.made_characters.push(row);
+                        }
+                        Err(why) => {
+                            eprintln!("[client] no new character: {why}");
+                            self.note("the character was not saved (see the log)");
+                        }
+                    },
+                    None => self.note("a new character needs a host with -savedirectory"),
+                }
                 self.record.created = Some((player, kit));
                 self.creation = None;
-                self.note("CreateAndSave: the .plr write (owed to 10a.12; nothing is written)");
                 self.state.menu_mode = mode::CHARACTER_SELECT;
             }
         }
@@ -1335,6 +1355,7 @@ impl MenuClient {
                 MenuEvent::PlayWorld => self.outcome = Some(MenuOutcome::Play),
                 MenuEvent::ErasePlayer(i) => {
                     if let Some(p) = self.lists.players.get(*i) {
+                        self.made_characters.retain(|m| m.id != p.id);
                         self.host_actions.push(crate::profile_actions::ProfileAction::DeleteCharacter(p.id.clone()));
                     }
                 }
@@ -1755,8 +1776,16 @@ mod tests {
         let player = PendingCharacter { name: "Ann".into(), ..PendingCharacter::default() };
         c.apply_creation_out(CreationOut::Create { player: player.clone(), kit: kit.clone() });
         assert_eq!(c.state.menu_mode, mode::CHARACTER_SELECT, "Create: the character list (menuMode 1)");
-        assert_eq!(c.record.created, Some((player, kit)), "the creation record is kept; nothing is written");
-        assert!(c.unapplied.iter().any(|t| t.contains("CreateAndSave")));
+        assert_eq!(c.record.created, Some((player.clone(), kit.clone())));
+        assert!(c.unapplied.iter().any(|t| t.contains("-savedirectory")), "without a save folder nothing is written, and it says so");
+        // With one: the file is there, and the list has the character before the host reads its own again.
+        let folder = std::env::temp_dir().join(format!("trs_client-character-{}", std::process::id()));
+        c.worlds_folder = Some(folder.join("Worlds"));
+        c.apply_creation_out(CreationOut::Create { player, kit });
+        let row = c.lists.players.last().expect("a row").clone();
+        assert_eq!((row.name.as_str(), row.id.as_str()), ("Ann", folder.join("Players/Ann.plr").to_str().unwrap()));
+        assert!(std::path::Path::new(&row.id).is_file());
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

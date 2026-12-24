@@ -125,9 +125,45 @@ pub fn decrypt_cbc(data: &[u8], key: &[u8; 16], iv: &[u8; 16]) -> Vec<u8> {
     out
 }
 
+/// Encrypts `data` with AES-128 in CBC mode. PKCS7 padding, `RijndaelManaged`'s default: always at least one byte, the count in every one.
+pub fn encrypt_cbc(data: &[u8], key: &[u8; 16], iv: &[u8; 16]) -> Vec<u8> {
+    let sb = sbox();
+    let rk = expand(key, &sb);
+    let pad = 16 - data.len() % 16;
+    let mut out = data.to_vec();
+    out.resize(data.len() + pad, pad as u8);
+    let mut prev = *iv;
+    for block in out.chunks_exact_mut(16) {
+        let mut s: [u8; 16] = core::array::from_fn(|i| block[i] ^ prev[i]);
+        add_round_key(&mut s, &rk[0]);
+        for (round, k) in rk.iter().enumerate().skip(1) {
+            // SubBytes and ShiftRows (row r rotates left by r), then MixColumns but for the last round.
+            let t: [u8; 16] = core::array::from_fn(|i| sb[s[(i + 4 * (i % 4)) % 16] as usize]);
+            s = if round == 10 { t } else { core::array::from_fn(|i| { let (c, r) = (i / 4 * 4, i % 4); gmul(t[i], 2) ^ gmul(t[c + (r + 1) % 4], 3) ^ t[c + (r + 2) % 4] ^ t[c + (r + 3) % 4] }) };
+            add_round_key(&mut s, k);
+        }
+        block.copy_from_slice(&s);
+        prev = s;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The FIPS 197 block and the SP 800-38A chain the other way, each with its padding block; and every length comes back.
+    #[test]
+    fn encryption_undoes_decryption() {
+        let key: [u8; 16] = core::array::from_fn(|i| i as u8);
+        let pt: Vec<u8> = (0..16).map(|i| (i * 0x11) as u8).collect();
+        assert_eq!(encrypt_cbc(&pt, &key, &[0; 16])[..16], [0x69, 0xc4, 0xe0, 0xd8, 0x6a, 0x7b, 0x04, 0x30, 0xd8, 0xcd, 0xb7, 0x80, 0x70, 0xb4, 0xc5, 0x5a]);
+        for n in 0..50usize {
+            let d: Vec<u8> = (0..n).map(|i| (i * 7) as u8).collect();
+            let back = decrypt_cbc(&encrypt_cbc(&d, &key, &key), &key, &key);
+            assert!(back[..n] == d[..] && back.len() == n / 16 * 16 + 16 && back[n..].iter().all(|b| *b as usize == back.len() - n));
+        }
+    }
 
     #[test]
     fn the_sbox_is_the_standard_one() {

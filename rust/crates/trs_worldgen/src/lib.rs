@@ -6,6 +6,7 @@ pub mod create;
 pub mod dump;
 pub mod generated;
 pub mod given;
+pub mod io;
 pub mod items;
 pub mod probe;
 pub mod progress;

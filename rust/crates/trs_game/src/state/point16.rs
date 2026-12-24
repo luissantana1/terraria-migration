@@ -31,6 +31,17 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.DataStructures.Point16.NegativeOne", || g.point16.negative_one.set(point16::new_i32_i32(g, (-1i32), (-1i32))));
 }
 
+/// `DataStructures.Point16..ctor` (Point16.cs:27).
+#[inline]
+pub fn new_i16_i16<'a>(g: &'a Gen, mut x: i16, mut y: i16) -> point16::Struct {
+    let mut this = Struct::default();
+
+    this.x = x;
+    this.y = y;
+
+    this
+}
+
 /// `DataStructures.Point16..ctor` (Point16.cs:21).
 #[inline]
 pub fn new_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> point16::Struct {

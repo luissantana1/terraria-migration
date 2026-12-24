@@ -66,10 +66,12 @@ internal static class StateDump
 	/// STATE_DUMP_TICKS=start or initialize (plan 75, 15b-2; tools/start-state.sh): the state without a world; then the process ends.
 	/// state_000: `Program.RunGame` has set the server flag and the language, and every class has started, in the order of their names.
 	/// state_001: start: after `Main.Initialize_Entities` alone; initialize: after vanilla's whole `Main.Initialize`.
+	/// load (15b-3; tools/file-state.sh): state_001 as for initialize, then the character STATE_PLAYER is loaded and active (002), the world STATE_WORLD is
+	/// loaded with Main.rand of seed 777 (003); then vanilla saves both, with nobody playing.
 	internal static void Start()
 	{
 		string until = Environment.GetEnvironmentVariable("STATE_DUMP_TICKS");
-		if (Dir == null || until != "start" && until != "initialize") return;
+		if (Dir == null || until != "start" && until != "initialize" && until != "load") return;
 		int code = 0;
 		try
 		{
@@ -94,12 +96,32 @@ internal static class StateDump
 			Main.showSplash = false;
 			typeof(Main).GetMethod("Initialize", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(main, null);
 			Write();
+			if (until == "load") Load();
 		}
 		catch (Exception e) { Console.Error.WriteLine("[STATE] FAILED: " + e); code = 3; }
 		Console.Out.Flush();
 		Environment.Exit(code);
 	}
 	private static bool _noTiles;
+
+	private static void Load()
+	{
+		IO.PlayerFileData player = Player.GetFileData(Environment.GetEnvironmentVariable("STATE_PLAYER"), cloudSave: false);
+		player.SetAsActive();
+		Write();
+		Main.rand = new Utilities.UnifiedRandom(777);
+		Main.ActiveWorldFileData = IO.WorldFile.GetAllMetadata(Environment.GetEnvironmentVariable("STATE_WORLD"), cloudSave: false);
+		var time = System.Diagnostics.Stopwatch.StartNew();
+		IO.WorldFile.LoadWorld();
+		Console.WriteLine($"[STATE] load: {time.ElapsedMilliseconds} ms, failed: {WorldGen.loadFailed} {IO.WorldFile.LastThrownLoadException}");
+		_noTiles = false;
+		Write();
+		// Without the achievements and the map, which a server does not have.
+		typeof(Player).GetMethod("InternalSavePlayerFile", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { player });
+		time.Restart();
+		IO.WorldFile.SaveWorld();
+		Console.WriteLine($"[STATE] save: {time.ElapsedMilliseconds} ms");
+	}
 
 	private static bool Outside(Type t)
 	{

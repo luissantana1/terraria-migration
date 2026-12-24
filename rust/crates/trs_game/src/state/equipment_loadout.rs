@@ -30,6 +30,52 @@ pub fn create_item_array<'a>(g: &'a Gen, this: &Ref<equipment_loadout::Object>, 
     return array.clone();
 }
 
+/// `EquipmentLoadout.Deserialize` (EquipmentLoadout.cs:47).
+#[inline]
+pub fn deserialize<'a>(g: &'a Gen, this: &Ref<equipment_loadout::Object>, mut reader: Stream, mut game_version: i32) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.armor.r() }.len()) {
+            item::deserialize_from(g, &unsafe { this.armor.r() }.at((i) as usize).get(), reader.clone(), (game_version >= 322i32));
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { this.dye.r() }.len()) {
+            item::deserialize_from(g, &unsafe { this.dye.r() }.at((j) as usize).get(), reader.clone(), (game_version >= 322i32));
+            j += 1;
+        }
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { this.hide.r() }.len()) {
+            this.hide.get().at((k) as usize).set(reader.read_boolean());
+            k += 1;
+        }
+    }
+}
+
+/// `EquipmentLoadout.FixLoadedData` (EquipmentLoadout.cs:94).
+#[inline]
+pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<equipment_loadout::Object>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.armor.r() }.len()) {
+            item::fix_against_exploit(g, &unsafe { this.armor.r() }.at((i) as usize).get());
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { this.dye.r() }.len()) {
+            item::fix_against_exploit(g, &unsafe { this.dye.r() }.at((j) as usize).get());
+            j += 1;
+        }
+    }
+    player::fix_loaded_data_eliminiate_duplicate_accessories(g, this.armor.get());
+}
+
 /// `EquipmentLoadout..ctor` (EquipmentLoadout.cs:14).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<equipment_loadout::Object> {
@@ -41,4 +87,30 @@ pub fn new<'a>(g: &'a Gen) -> Ref<equipment_loadout::Object> {
     this.hide.set(Arr::<bool>::new(10i32));
 
     this_.clone()
+}
+
+/// `EquipmentLoadout.Serialize` (EquipmentLoadout.cs:31).
+#[inline]
+pub fn serialize<'a>(g: &'a Gen, this: &Ref<equipment_loadout::Object>, mut writer: Stream) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.armor.r() }.len()) {
+            item::serialize(g, &unsafe { this.armor.r() }.at((i) as usize).get(), writer.clone(), true);
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { this.dye.r() }.len()) {
+            item::serialize(g, &unsafe { this.dye.r() }.at((j) as usize).get(), writer.clone(), true);
+            j += 1;
+        }
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { this.hide.r() }.len()) {
+            writer.write_bool(unsafe { this.hide.r() }.at((k) as usize).get());
+            k += 1;
+        }
+    }
 }

@@ -26,3 +26,59 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.net_liquid_module.changes_by_chunk_coords.set(Map::<Point, Ref<net_liquid_module_chunk_changes::Object>>::new())
     });
 }
+
+/// `GameContent.NetModules.NetLiquidModule.CreateAndBroadcastByChunk` (NetLiquidModule.cs:93).
+#[inline]
+pub fn create_and_broadcast_by_chunk<'a>(g: &'a Gen, mut dirtied_packed_tile_coords: Set<i32>) {
+    net_liquid_module::prepare_chunks(g, dirtied_packed_tile_coords.clone());
+    net_liquid_module::prepare_and_send_to_each_player_separately(g);
+}
+
+/// `GameContent.NetModules.NetLiquidModule.DistributeChangesIntoChunks` (NetLiquidModule.cs:132).
+#[inline]
+pub fn distribute_changes_into_chunks<'a>(g: &'a Gen, mut dirtied_packed_tile_coords: Set<i32>) {
+    let mut key: Point = Default::default();
+    {
+        let s1_ = dirtied_packed_tile_coords.clone().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut dirtied_packed_tile_coord: i32 = s1_.get(i1_);
+            let mut x: i32 = (dirtied_packed_tile_coord.wrapping_shr(16i32 as u32) & 65535i32);
+            let mut y: i32 = (dirtied_packed_tile_coord & 65535i32);
+            key.x = cut::<i32>("Netplay.GetSectionX");
+            key.y = cut::<i32>("Netplay.GetSectionY");
+            let mut value: Ref<net_liquid_module_chunk_changes::Object> = Default::default();
+            if !g.net_liquid_module.changes_by_chunk_coords.get().try_get_value(&key, &mut value) {
+                value = net_liquid_module_chunk_changes::new(g, key.x, key.y);
+                g.net_liquid_module.changes_by_chunk_coords.get().set(key, value.clone());
+            }
+            value.dirtied_packed_tile_coords.get().add(dirtied_packed_tile_coord);
+        }
+    }
+}
+
+/// `GameContent.NetModules.NetLiquidModule.PrepareAndSendToEachPlayerSeparately` (NetLiquidModule.cs:99).
+#[inline]
+pub fn prepare_and_send_to_each_player_separately<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 256i32) {
+            if cut::<bool>("RemoteClient.IsConnected") {
+                cut::<()>("Net.NetManager.SendToClient");
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.NetModules.NetLiquidModule.PrepareChunks` (NetLiquidModule.cs:118).
+#[inline]
+pub fn prepare_chunks<'a>(g: &'a Gen, mut dirtied_packed_tile_coords: Set<i32>) {
+    {
+        let s1_ = g.net_liquid_module.changes_by_chunk_coords.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut changes_by_chunk_coord: KeyValue<Point, Ref<net_liquid_module_chunk_changes::Object>> = s1_.get(i1_);
+            changes_by_chunk_coord.value.clone().dirtied_packed_tile_coords.get().clear();
+        }
+    }
+    net_liquid_module::distribute_changes_into_chunks(g, dirtied_packed_tile_coords.clone());
+}

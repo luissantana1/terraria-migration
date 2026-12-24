@@ -20,3 +20,95 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
 }
+
+/// `GameContent.TownRoomManager.Clear` (TownRoomManager.cs:121).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>) {
+    this.room_location_pairs.get().clear();
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.has_room.r() }.len()) {
+            unsafe { this.has_room.r() }.at((i) as usize).set(false);
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.TownRoomManager.HasRoom` (TownRoomManager.cs:38).
+#[inline]
+pub fn has_room<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut npc_id: i32, room_position: &mut Point) -> bool {
+    if !unsafe { this.has_room.r() }.at((npc_id) as usize).get() {
+        (*room_position) = Point::new(0i32, 0i32);
+        return false;
+    }
+    {
+        let s1_ = this.room_location_pairs.get();
+        for i1_ in 0..s1_.count() {
+            let mut room_location_pair: Ref<Pair<i32, Point>> = s1_.get(i1_);
+            if (room_location_pair.item1.get() == npc_id) {
+                (*room_position) = room_location_pair.item2.get();
+                return true;
+            }
+        }
+    }
+    (*room_position) = Point::new(0i32, 0i32);
+    return false;
+}
+
+/// `GameContent.TownRoomManager.KickOut` (TownRoomManager.cs:78).
+#[inline]
+pub fn kick_out_i32<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut npc_type: i32) {
+    {
+        {
+            let q1_ = this.room_location_pairs.get();
+            let f1_: Fun<dyn for<'x> Fn(&'x Gen, Ref<Pair<i32, Point>>) -> bool> = {
+                let npc_type = npc_type.clone();
+                Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<Pair<i32, Point>>| -> bool {
+                    return (x.item1.get() == npc_type);
+                }))
+            };
+            q1_.remove_all(|x_| f1_.f()(g, x_))
+        };
+    }
+}
+
+/// `GameContent.TownRoomManager.KickOut` (TownRoomManager.cs:72).
+#[inline]
+pub fn kick_out_npc<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut n: Ref<npc::Object>) {
+    town_room_manager::kick_out_i32(g, this, n.type_.get());
+    unsafe { this.has_room.r() }.at((n.type_.get()) as usize).set(false);
+}
+
+/// `GameContent.TownRoomManager.Load` (TownRoomManager.cs:108).
+#[inline]
+pub fn load<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut reader: Stream) {
+    town_room_manager::clear(g, this);
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut num2: i32 = reader.read_int32();
+            let mut item: Point = Point::new(reader.read_int32(), reader.read_int32());
+            this.room_location_pairs.get().add(Ref::new(Pair { item1: Var::new(num2), item2: Var::new(item) }));
+            unsafe { this.has_room.r() }.at((num2) as usize).set(true);
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.TownRoomManager.Save` (TownRoomManager.cs:94).
+#[inline]
+pub fn save<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut writer: Stream) {
+    {
+        writer.write_i32(unsafe { this.room_location_pairs.r() }.count());
+        {
+            let s1_ = this.room_location_pairs.get();
+            for i1_ in 0..s1_.count() {
+                let mut room_location_pair: Ref<Pair<i32, Point>> = s1_.get(i1_);
+                writer.write_i32(room_location_pair.item1.get());
+                writer.write_i32(room_location_pair.item2.get().x);
+                writer.write_i32(room_location_pair.item2.get().y);
+            }
+        }
+    }
+}

@@ -2508,6 +2508,34 @@ pub fn can_pull_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut item: Ref<w
     return false;
 }
 
+/// `Player.CanShareArmor` (Player.cs:5706).
+pub fn can_share_armor<'a>(g: &'a Gen, this: &Ref<player::Object>, mut share_item: Ref<item::Object>, mut slot: i32) -> bool {
+    if !crate::given::can_equip_in_armor_slot(g, &this.clone(), &share_item.clone(), slot) {
+        return false;
+    }
+    let mut vanity: bool = (slot >= 10i32);
+    'l1: while ((slot % 10i32) > 3i32) {
+        slot -= 1;
+        if !item::get_is_air(g, &unsafe { this.armor.r() }.at((slot) as usize).get()) {
+            continue 'l1;
+        }
+        {
+            let mut i: i32 = 0i32;
+            'l2: while (i < unsafe { this.loadouts.r() }.len()) {
+                let mut item: Ref<item::Object> = unsafe { unsafe { this.loadouts.r() }.at((i) as usize).get().armor.r() }.at((slot) as usize).get();
+                if (!item::get_is_air(g, &item) && item.favorited.get()) {
+                    if item_slot::can_equip_both_accessories(g, share_item.clone(), item.clone(), vanity) {
+                        break 'l2;
+                    }
+                    return false;
+                }
+                i += 1;
+            }
+        }
+    }
+    return true;
+}
+
 /// `Player.CanSpectate` (Player.cs:17245).
 #[inline]
 pub fn can_spectate<'a>(g: &'a Gen, this: &Ref<player::Object>, mut who: i32) -> bool {
@@ -2728,6 +2756,648 @@ pub fn del_buff<'a>(g: &'a Gen, this: &Ref<player::Object>, mut b: i32) {
     }
 }
 
+/// `Player.Deserialize` (Player.cs:55922).
+pub fn deserialize<'a>(
+    g: &'a Gen,
+    mut data: Ref<file_data::Object>,
+    mut new_player: Ref<player::Object>,
+    mut file_io: Stream,
+    mut release: i32,
+    got_to_read_name: &mut bool,
+) {
+    (*got_to_read_name) = false;
+    new_player.name.set(file_io.read_string());
+    (*got_to_read_name) = true;
+    if (release >= 10i32) {
+        if (release >= 17i32) {
+            new_player.difficulty.set(file_io.read_byte());
+        } else if file_io.read_boolean() {
+            new_player.difficulty.set(2u8);
+        }
+    }
+    if (release >= 138i32) {
+        player_file_data::set_play_time(g, &data, TimeSpan { ticks: file_io.read_int64() });
+    } else {
+        player_file_data::set_play_time(g, &data, TimeSpan::default());
+    }
+    new_player.hair.set(file_io.read_int32());
+    if (new_player.hair.get() >= 228i32) {
+        new_player.hair.set(0i32);
+    }
+    if (release >= 82i32) {
+        new_player.hair_dye.set(file_io.read_byte());
+    }
+    if (release >= 283i32) {
+        new_player.team.set((file_io.read_byte() as i32));
+    }
+    if (release >= 124i32) {
+        let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, file_io.read_byte());
+        {
+            let mut i: i32 = 0i32;
+            while (i < 8i32) {
+                new_player.hide_visible_accessory.get().at((i) as usize).set(bits_byte::get_item(g, &mut bits_byte, i));
+                i += 1;
+            }
+        }
+        bits_byte = bits_byte::op_implicit_u8(g, file_io.read_byte());
+        {
+            let mut j: i32 = 0i32;
+            while (j < 2i32) {
+                new_player.hide_visible_accessory.get().at((j + 8i32) as usize).set(bits_byte::get_item(g, &mut bits_byte, j));
+                j += 1;
+            }
+        }
+    } else if (release >= 83i32) {
+        let mut bits_byte2: bits_byte::Struct = bits_byte::op_implicit_u8(g, file_io.read_byte());
+        {
+            let mut k: i32 = 0i32;
+            while (k < 8i32) {
+                new_player.hide_visible_accessory.get().at((k) as usize).set(bits_byte::get_item(g, &mut bits_byte2, k));
+                k += 1;
+            }
+        }
+    }
+    if (release >= 119i32) {
+        new_player.hide_misc.set(bits_byte::op_implicit_u8(g, file_io.read_byte()));
+    }
+    if (release <= 17i32) {
+        if ((((new_player.hair.get() == 5i32) || (new_player.hair.get() == 6i32)) || (new_player.hair.get() == 9i32)) || (new_player.hair.get() == 11i32)) {
+            player::set_male(g, &new_player, false);
+        } else {
+            player::set_male(g, &new_player, true);
+        }
+    } else if (release < 107i32) {
+        player::set_male(g, &new_player, file_io.read_boolean());
+    } else {
+        new_player.skin_variant.set((file_io.read_byte() as i32));
+    }
+    if ((release < 161i32) && (new_player.skin_variant.get() == 7i32)) {
+        new_player.skin_variant.set(9i32);
+    }
+    new_player.stat_life.set(file_io.read_int32());
+    new_player.stat_life_max.set(file_io.read_int32());
+    if (new_player.stat_life_max.get() > 500i32) {
+        new_player.stat_life_max.set(500i32);
+    }
+    new_player.stat_mana.set(file_io.read_int32());
+    new_player.stat_mana_max.set(file_io.read_int32());
+    if (new_player.stat_mana_max.get() > 200i32) {
+        new_player.stat_mana_max.set(200i32);
+    }
+    if (new_player.stat_mana.get() > 400i32) {
+        new_player.stat_mana.set(400i32);
+    }
+    if (release >= 125i32) {
+        new_player.extra_accessory.set(file_io.read_boolean());
+    }
+    if (release >= 229i32) {
+        new_player.unlocked_biome_torches.set(file_io.read_boolean());
+        player::set_using_biome_torches(g, &new_player, file_io.read_boolean());
+        if (release >= 256i32) {
+            new_player.ate_artisan_bread.set(file_io.read_boolean());
+        }
+        if (release >= 324i32) {
+            file_io.read_boolean();
+        } else {
+            let _ = 0i32;
+        }
+        if (release >= 260i32) {
+            new_player.used_aegis_crystal.set(file_io.read_boolean());
+            new_player.used_aegis_fruit.set(file_io.read_boolean());
+            new_player.used_arcane_crystal.set(file_io.read_boolean());
+            new_player.used_galaxy_pearl.set(file_io.read_boolean());
+            new_player.used_gummy_worm.set(file_io.read_boolean());
+            new_player.used_ambrosia.set(file_io.read_boolean());
+        }
+    }
+    if (release >= 182i32) {
+        new_player.downed_dd2_event_any_difficulty.set(file_io.read_boolean());
+    }
+    if (release >= 128i32) {
+        new_player.tax_money.set(file_io.read_int32());
+    }
+    if (release >= 254i32) {
+        new_player.number_of_deaths_pve.set(file_io.read_int32());
+    }
+    if (release >= 254i32) {
+        new_player.number_of_deaths_pvp.set(file_io.read_int32());
+    }
+    new_player.hair_color.set(utils::read_rgb(g, file_io.clone()));
+    new_player.skin_color.set(utils::read_rgb(g, file_io.clone()));
+    new_player.eye_color.set(utils::read_rgb(g, file_io.clone()));
+    new_player.shirt_color.set(utils::read_rgb(g, file_io.clone()));
+    new_player.under_shirt_color.set(utils::read_rgb(g, file_io.clone()));
+    new_player.pants_color.set(utils::read_rgb(g, file_io.clone()));
+    new_player.shoe_color.set(utils::read_rgb(g, file_io.clone()));
+    if (release >= 38i32) {
+        if (release < 124i32) {
+            let mut num: i32 = 11i32;
+            if (release >= 81i32) {
+                num = 16i32;
+            }
+            {
+                let mut l: i32 = 0i32;
+                while (l < num) {
+                    let mut num2: i32 = l;
+                    if (num2 >= 8i32) {
+                        num2 = (num2 + 2i32);
+                    }
+                    item::net_defaults(g, &unsafe { new_player.armor.r() }.at((num2) as usize).get(), file_io.read_int32());
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.armor.r() }.at((num2) as usize).get(), (file_io.read_byte() as i32));
+                    l += 1;
+                }
+            }
+        } else {
+            let mut num3: i32 = 20i32;
+            {
+                let mut m: i32 = 0i32;
+                while (m < num3) {
+                    item::net_defaults(g, &unsafe { new_player.armor.r() }.at((m) as usize).get(), file_io.read_int32());
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.armor.r() }.at((m) as usize).get(), (file_io.read_byte() as i32));
+                    if (release >= 322i32) {
+                        unsafe { new_player.armor.r() }.at((m) as usize).get().favorited.set(file_io.read_boolean());
+                    }
+                    m += 1;
+                }
+            }
+        }
+        if (release >= 47i32) {
+            let mut num4: i32 = 3i32;
+            if (release >= 81i32) {
+                num4 = 8i32;
+            }
+            if (release >= 124i32) {
+                num4 = 10i32;
+            }
+            {
+                let mut n: i32 = 0i32;
+                while (n < num4) {
+                    let mut num5: i32 = n;
+                    item::net_defaults(g, &unsafe { new_player.dye.r() }.at((num5) as usize).get(), file_io.read_int32());
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.dye.r() }.at((num5) as usize).get(), (file_io.read_byte() as i32));
+                    if (release >= 322i32) {
+                        unsafe { new_player.dye.r() }.at((n) as usize).get().favorited.set(file_io.read_boolean());
+                    }
+                    n += 1;
+                }
+            }
+        }
+        if (release >= 58i32) {
+            {
+                let mut num6: i32 = 0i32;
+                while (num6 < 58i32) {
+                    let mut num7: i32 = file_io.read_int32();
+                    if (num7 >= (g.item_id.count.get() as i32)) {
+                        item::net_defaults(g, &unsafe { new_player.inventory.r() }.at((num6) as usize).get(), 0i32);
+                        file_io.read_int32();
+                        file_io.read_byte();
+                        if (release >= 114i32) {
+                            file_io.read_boolean();
+                        }
+                    } else {
+                        item::net_defaults(g, &unsafe { new_player.inventory.r() }.at((num6) as usize).get(), num7);
+                        unsafe { new_player.inventory.r() }.at((num6) as usize).get().stack.set(file_io.read_int32());
+                        crate::given::item_prefix_i32(g, &unsafe { new_player.inventory.r() }.at((num6) as usize).get(), (file_io.read_byte() as i32));
+                        if (release >= 114i32) {
+                            unsafe { new_player.inventory.r() }.at((num6) as usize).get().favorited.set(file_io.read_boolean());
+                        }
+                    }
+                    num6 += 1;
+                }
+            }
+        } else {
+            {
+                let mut num8: i32 = 0i32;
+                while (num8 < 48i32) {
+                    let mut num9: i32 = file_io.read_int32();
+                    if (num9 >= (g.item_id.count.get() as i32)) {
+                        item::net_defaults(g, &unsafe { new_player.inventory.r() }.at((num8) as usize).get(), 0i32);
+                        file_io.read_int32();
+                        file_io.read_byte();
+                    } else {
+                        item::net_defaults(g, &unsafe { new_player.inventory.r() }.at((num8) as usize).get(), num9);
+                        unsafe { new_player.inventory.r() }.at((num8) as usize).get().stack.set(file_io.read_int32());
+                        crate::given::item_prefix_i32(g, &unsafe { new_player.inventory.r() }.at((num8) as usize).get(), (file_io.read_byte() as i32));
+                    }
+                    num8 += 1;
+                }
+            }
+        }
+        if (release >= 117i32) {
+            if (release < 136i32) {
+                {
+                    let mut num10: i32 = 0i32;
+                    while (num10 < 5i32) {
+                        if (num10 != 1i32) {
+                            let mut num11: i32 = file_io.read_int32();
+                            if (num11 >= (g.item_id.count.get() as i32)) {
+                                item::net_defaults(g, &unsafe { new_player.misc_equips.r() }.at((num10) as usize).get(), 0i32);
+                                file_io.read_byte();
+                            } else {
+                                item::net_defaults(g, &unsafe { new_player.misc_equips.r() }.at((num10) as usize).get(), num11);
+                                crate::given::item_prefix_i32(
+                                    g,
+                                    &unsafe { new_player.misc_equips.r() }.at((num10) as usize).get(),
+                                    (file_io.read_byte() as i32),
+                                );
+                            }
+                            num11 = file_io.read_int32();
+                            if (num11 >= (g.item_id.count.get() as i32)) {
+                                item::net_defaults(g, &unsafe { new_player.misc_dyes.r() }.at((num10) as usize).get(), 0i32);
+                                file_io.read_byte();
+                            } else {
+                                item::net_defaults(g, &unsafe { new_player.misc_dyes.r() }.at((num10) as usize).get(), num11);
+                                crate::given::item_prefix_i32(g, &unsafe { new_player.misc_dyes.r() }.at((num10) as usize).get(), (file_io.read_byte() as i32));
+                            }
+                        }
+                        num10 += 1;
+                    }
+                }
+            } else {
+                {
+                    let mut num12: i32 = 0i32;
+                    while (num12 < 5i32) {
+                        let mut num13: i32 = file_io.read_int32();
+                        if (num13 >= (g.item_id.count.get() as i32)) {
+                            item::net_defaults(g, &unsafe { new_player.misc_equips.r() }.at((num12) as usize).get(), 0i32);
+                            file_io.read_byte();
+                        } else {
+                            item::net_defaults(g, &unsafe { new_player.misc_equips.r() }.at((num12) as usize).get(), num13);
+                            crate::given::item_prefix_i32(g, &unsafe { new_player.misc_equips.r() }.at((num12) as usize).get(), (file_io.read_byte() as i32));
+                        }
+                        num13 = file_io.read_int32();
+                        if (num13 >= (g.item_id.count.get() as i32)) {
+                            item::net_defaults(g, &unsafe { new_player.misc_dyes.r() }.at((num12) as usize).get(), 0i32);
+                            file_io.read_byte();
+                        } else {
+                            item::net_defaults(g, &unsafe { new_player.misc_dyes.r() }.at((num12) as usize).get(), num13);
+                            crate::given::item_prefix_i32(g, &unsafe { new_player.misc_dyes.r() }.at((num12) as usize).get(), (file_io.read_byte() as i32));
+                        }
+                        num12 += 1;
+                    }
+                }
+            }
+        }
+        if (release >= 58i32) {
+            {
+                let mut num14: i32 = 0i32;
+                while (num14 < 40i32) {
+                    item::net_defaults(g, &unsafe { new_player.bank.get().item.r() }.at((num14) as usize).get(), file_io.read_int32());
+                    unsafe { new_player.bank.get().item.r() }.at((num14) as usize).get().stack.set(file_io.read_int32());
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.bank.get().item.r() }.at((num14) as usize).get(), (file_io.read_byte() as i32));
+                    num14 += 1;
+                }
+            }
+            {
+                let mut num15: i32 = 0i32;
+                while (num15 < 40i32) {
+                    item::net_defaults(g, &unsafe { new_player.bank2.get().item.r() }.at((num15) as usize).get(), file_io.read_int32());
+                    unsafe { new_player.bank2.get().item.r() }.at((num15) as usize).get().stack.set(file_io.read_int32());
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.bank2.get().item.r() }.at((num15) as usize).get(), (file_io.read_byte() as i32));
+                    num15 += 1;
+                }
+            }
+        } else {
+            {
+                let mut num16: i32 = 0i32;
+                while (num16 < 20i32) {
+                    item::net_defaults(g, &unsafe { new_player.bank.get().item.r() }.at((num16) as usize).get(), file_io.read_int32());
+                    unsafe { new_player.bank.get().item.r() }.at((num16) as usize).get().stack.set(file_io.read_int32());
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.bank.get().item.r() }.at((num16) as usize).get(), (file_io.read_byte() as i32));
+                    num16 += 1;
+                }
+            }
+            {
+                let mut num17: i32 = 0i32;
+                while (num17 < 20i32) {
+                    item::net_defaults(g, &unsafe { new_player.bank2.get().item.r() }.at((num17) as usize).get(), file_io.read_int32());
+                    unsafe { new_player.bank2.get().item.r() }.at((num17) as usize).get().stack.set(file_io.read_int32());
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.bank2.get().item.r() }.at((num17) as usize).get(), (file_io.read_byte() as i32));
+                    num17 += 1;
+                }
+            }
+        }
+        if (release >= 182i32) {
+            {
+                let mut num18: i32 = 0i32;
+                while (num18 < 40i32) {
+                    item::net_defaults(g, &unsafe { new_player.bank3.get().item.r() }.at((num18) as usize).get(), file_io.read_int32());
+                    unsafe { new_player.bank3.get().item.r() }.at((num18) as usize).get().stack.set(file_io.read_int32());
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.bank3.get().item.r() }.at((num18) as usize).get(), (file_io.read_byte() as i32));
+                    num18 += 1;
+                }
+            }
+        }
+        if (release >= 198i32) {
+            {
+                let mut num19: i32 = 0i32;
+                while (num19 < 40i32) {
+                    item::net_defaults(g, &unsafe { new_player.bank4.get().item.r() }.at((num19) as usize).get(), file_io.read_int32());
+                    unsafe { new_player.bank4.get().item.r() }.at((num19) as usize).get().stack.set(file_io.read_int32());
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.bank4.get().item.r() }.at((num19) as usize).get(), (file_io.read_byte() as i32));
+                    if (release >= 255i32) {
+                        unsafe { new_player.bank4.get().item.r() }.at((num19) as usize).get().favorited.set(file_io.read_boolean());
+                    }
+                    num19 += 1;
+                }
+            }
+        }
+        if (release >= 199i32) {
+            new_player.void_vault_info.set(bits_byte::op_implicit_u8(g, file_io.read_byte()));
+        }
+    } else {
+        {
+            let mut num20: i32 = 0i32;
+            while (num20 < 8i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &unsafe { new_player.armor.r() }.at((num20) as usize).get(),
+                    (item_id::from_legacy_name(g, file_io.read_string(), release) as i32),
+                    Default::default(),
+                );
+                if (release >= 36i32) {
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.armor.r() }.at((num20) as usize).get(), (file_io.read_byte() as i32));
+                }
+                num20 += 1;
+            }
+        }
+        if (release >= 6i32) {
+            {
+                let mut num21: i32 = 10i32;
+                while (num21 < 13i32) {
+                    crate::given::item_set_defaults(
+                        g,
+                        &unsafe { new_player.armor.r() }.at((num21) as usize).get(),
+                        (item_id::from_legacy_name(g, file_io.read_string(), release) as i32),
+                        Default::default(),
+                    );
+                    if (release >= 36i32) {
+                        crate::given::item_prefix_i32(g, &unsafe { new_player.armor.r() }.at((num21) as usize).get(), (file_io.read_byte() as i32));
+                    }
+                    num21 += 1;
+                }
+            }
+        }
+        {
+            let mut num22: i32 = 0i32;
+            while (num22 < 44i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &unsafe { new_player.inventory.r() }.at((num22) as usize).get(),
+                    (item_id::from_legacy_name(g, file_io.read_string(), release) as i32),
+                    Default::default(),
+                );
+                unsafe { new_player.inventory.r() }.at((num22) as usize).get().stack.set(file_io.read_int32());
+                if (release >= 36i32) {
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.inventory.r() }.at((num22) as usize).get(), (file_io.read_byte() as i32));
+                }
+                num22 += 1;
+            }
+        }
+        if (release >= 15i32) {
+            {
+                let mut num23: i32 = 44i32;
+                while (num23 < 48i32) {
+                    crate::given::item_set_defaults(
+                        g,
+                        &unsafe { new_player.inventory.r() }.at((num23) as usize).get(),
+                        (item_id::from_legacy_name(g, file_io.read_string(), release) as i32),
+                        Default::default(),
+                    );
+                    unsafe { new_player.inventory.r() }.at((num23) as usize).get().stack.set(file_io.read_int32());
+                    if (release >= 36i32) {
+                        crate::given::item_prefix_i32(g, &unsafe { new_player.inventory.r() }.at((num23) as usize).get(), (file_io.read_byte() as i32));
+                    }
+                    num23 += 1;
+                }
+            }
+        }
+        {
+            let mut num24: i32 = 0i32;
+            while (num24 < 20i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &unsafe { new_player.bank.get().item.r() }.at((num24) as usize).get(),
+                    (item_id::from_legacy_name(g, file_io.read_string(), release) as i32),
+                    Default::default(),
+                );
+                unsafe { new_player.bank.get().item.r() }.at((num24) as usize).get().stack.set(file_io.read_int32());
+                if (release >= 36i32) {
+                    crate::given::item_prefix_i32(g, &unsafe { new_player.bank.get().item.r() }.at((num24) as usize).get(), (file_io.read_byte() as i32));
+                }
+                num24 += 1;
+            }
+        }
+        if (release >= 20i32) {
+            {
+                let mut num25: i32 = 0i32;
+                while (num25 < 20i32) {
+                    crate::given::item_set_defaults(
+                        g,
+                        &unsafe { new_player.bank2.get().item.r() }.at((num25) as usize).get(),
+                        (item_id::from_legacy_name(g, file_io.read_string(), release) as i32),
+                        Default::default(),
+                    );
+                    unsafe { new_player.bank2.get().item.r() }.at((num25) as usize).get().stack.set(file_io.read_int32());
+                    if (release >= 36i32) {
+                        crate::given::item_prefix_i32(g, &unsafe { new_player.bank2.get().item.r() }.at((num25) as usize).get(), (file_io.read_byte() as i32));
+                    }
+                    num25 += 1;
+                }
+            }
+        }
+    }
+    if (release < 58i32) {
+        {
+            let mut num26: i32 = 40i32;
+            while (num26 < 48i32) {
+                new_player.inventory.get().at((num26 + 10i32) as usize).set(unsafe { new_player.inventory.r() }.at((num26) as usize).get().copy());
+                crate::given::item_set_defaults(g, &unsafe { new_player.inventory.r() }.at((num26) as usize).get(), 0i32, Default::default());
+                num26 += 1;
+            }
+        }
+    }
+    if (release >= 11i32) {
+        let mut num27: i32 = 22i32;
+        if (release < 74i32) {
+            num27 = 10i32;
+        }
+        if (release >= 252i32) {
+            num27 = 44i32;
+        }
+        {
+            let mut num28: i32 = 0i32;
+            while (num28 < num27) {
+                new_player.buff_type.get().at((num28) as usize).set(file_io.read_int32());
+                new_player.buff_time.get().at((num28) as usize).set(file_io.read_int32());
+                if (unsafe { new_player.buff_type.r() }.at((num28) as usize).get() == 0i32) {
+                    num28 -= 1;
+                    num27 -= 1;
+                }
+                num28 += 1;
+            }
+        }
+    }
+    {
+        let mut num29: i32 = 0i32;
+        'l25: while (num29 < 200i32) {
+            let mut num30: i32 = file_io.read_int32();
+            if (num30 == (-1i32)) {
+                break 'l25;
+            }
+            unsafe { new_player.sp_x.r() }.at((num29) as usize).set(num30);
+            new_player.sp_y.get().at((num29) as usize).set(file_io.read_int32());
+            new_player.sp_i.get().at((num29) as usize).set(file_io.read_int32());
+            new_player.sp_n.get().at((num29) as usize).set(file_io.read_string());
+            num29 += 1;
+        }
+    }
+    if (release >= 16i32) {
+        new_player.hb_locked.set(file_io.read_boolean());
+    }
+    if (release >= 115i32) {
+        let mut num31: i32 = 13i32;
+        {
+            let mut num32: i32 = 0i32;
+            while (num32 < num31) {
+                new_player.hide_info.get().at((num32) as usize).set(file_io.read_boolean());
+                num32 += 1;
+            }
+        }
+    }
+    if (release >= 98i32) {
+        new_player.angler_quests_finished.set(file_io.read_int32());
+    }
+    if (release >= 162i32) {
+        {
+            let mut num33: i32 = 0i32;
+            while (num33 < 4i32) {
+                new_player.dpad_radial.get().bindings.get().at((num33) as usize).set(file_io.read_int32());
+                num33 += 1;
+            }
+        }
+    }
+    if (release >= 164i32) {
+        let mut num34: i32 = 8i32;
+        if (release >= 167i32) {
+            num34 = 10i32;
+        }
+        if (release >= 197i32) {
+            num34 = 11i32;
+        }
+        if (release >= 230i32) {
+            num34 = 12i32;
+        }
+        {
+            let mut num35: i32 = 0i32;
+            while (num35 < num34) {
+                new_player.builder_acc_status.get().at((num35) as usize).set(file_io.read_int32());
+                num35 += 1;
+            }
+        }
+        if (release < 210i32) {
+            unsafe { new_player.builder_acc_status.r() }.at((0i32) as usize).set(1i32);
+        }
+        if (release < 249i32) {
+            let mut flag: bool = false;
+            {
+                let mut num36: i32 = 0i32;
+                'l29: while (num36 < 58i32) {
+                    if (unsafe { new_player.inventory.r() }.at((num36) as usize).get().type_.get() == 3611i32) {
+                        flag = true;
+                        break 'l29;
+                    }
+                    num36 += 1;
+                }
+            }
+            if flag {
+                unsafe { new_player.builder_acc_status.r() }.at((1i32) as usize).set(1i32);
+            }
+        }
+    }
+    if (release >= 181i32) {
+        new_player.bartender_quest_log.set(file_io.read_int32());
+    }
+    if (release >= 200i32) {
+        new_player.dead.set(file_io.read_boolean());
+        if new_player.dead.get() {
+            new_player.respawn_timer.set(math::clamp(file_io.read_int32(), 0i32, 60000i32));
+        }
+    }
+    new_player.last_time_player_was_saved.set(0i64);
+    if (release >= 202i32) {
+        new_player.last_time_player_was_saved.set(file_io.read_int64());
+    }
+    if (release >= 206i32) {
+        new_player.golfer_score_accumulated.set(file_io.read_int32());
+    }
+    if (release >= 218i32) {
+        creative_unlocks_tracker::load(g, &new_player.creative_tracker.get(), file_io.clone(), release);
+    }
+    if (release >= 214i32) {
+        player::load_temporary_item_slot_contents(g, &new_player, file_io.clone());
+    }
+    new_player.saved_per_player_fields_that_arent_in_the_player_class.set(Ref::new(player_saved_player_data_with_annoying_rules::Object::default()));
+    creative_power_manager::reset_data_for_new_player(g, &g.creative_power_manager.instance.get(), new_player.clone());
+    if (release >= 220i32) {
+        creative_power_manager::load_to_player(g, &g.creative_power_manager.instance.get(), new_player.clone(), file_io.clone(), release);
+    }
+    if (release >= 253i32) {
+        let mut bits_byte3: bits_byte::Struct = bits_byte::op_implicit_u8(g, file_io.read_byte());
+        new_player.unlocked_super_cart.set(bits_byte::get_item(g, &mut bits_byte3, 0i32));
+        new_player.enabled_super_cart.set(bits_byte::get_item(g, &mut bits_byte3, 1i32));
+    } else {
+        new_player.unlocked_super_cart.set(player::has_item_in_any_inventory(g, &new_player, 3353i32));
+    }
+    if (release >= 262i32) {
+        let mut value: i32 = file_io.read_int32();
+        new_player.current_loadout_index.set(math::clamp(value, 0i32, (unsafe { new_player.loadouts.r() }.len() - 1i32)));
+        {
+            let mut num37: i32 = 0i32;
+            while (num37 < unsafe { new_player.loadouts.r() }.len()) {
+                equipment_loadout::deserialize(g, &unsafe { new_player.loadouts.r() }.at((num37) as usize).get(), file_io.clone(), release);
+                num37 += 1;
+            }
+        }
+    }
+    if (release >= 280i32) {
+        new_player.voice_variant.set((file_io.read_byte() as i32));
+    } else {
+        new_player
+            .skin_variant
+            .set(i32_f64((math_helper::clamp((new_player.skin_variant.get() as f32), 0.0f32, ((g.player_variant_id.count.get() - 1i32) as f32)) as f64)));
+        new_player.voice_variant.set((if player::get_male(g, &new_player) { 1i32 } else { 2i32 }));
+        new_player.voice_pitch_offset.set(0.0f32);
+    }
+    if (release >= 281i32) {
+        new_player.voice_pitch_offset.set(file_io.read_single());
+    } else {
+        new_player.voice_pitch_offset.set(0.0f32);
+    }
+    if (release >= 300i32) {
+        new_player.pending_refunds.set(Arr::<Ref<item::Object>>::new(file_io.read_int32()));
+        {
+            let mut num38: i32 = 0i32;
+            while (num38 < unsafe { new_player.pending_refunds.r() }.len()) {
+                new_player.pending_refunds.get().at((num38) as usize).set(item::new(g));
+                item::deserialize_from(g, &unsafe { new_player.pending_refunds.r() }.at((num38) as usize).get(), file_io.clone(), false);
+                num38 += 1;
+            }
+        }
+    }
+    if (release >= 310i32) {
+        let mut num39: i32 = file_io.read_int32();
+        {
+            let mut num40: i32 = 0i32;
+            while (num40 < num39) {
+                new_player.one_time_dialogues_seen.get().add(file_io.read_string());
+                num40 += 1;
+            }
+        }
+    }
+    player::load_player_last_minute_fixes(g, new_player.clone());
+}
+
 /// `Player.DoUnbreakableWallScan` (Player.cs:28848).
 #[inline]
 pub fn do_unbreakable_wall_scan<'a>(g: &'a Gen, this: &Ref<player::Object>, mut force: bool) {
@@ -2852,6 +3522,70 @@ pub fn find_closest<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut h
     return result;
 }
 
+/// `Player.FixLoadedData` (Player.cs:56569).
+#[inline]
+pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    player::fix_loaded_data_items(g, this, this.armor.get());
+    player::fix_loaded_data_items(g, this, this.dye.get());
+    player::fix_loaded_data_items(g, this, this.inventory.get());
+    player::fix_loaded_data_items(g, this, this.misc_equips.get());
+    player::fix_loaded_data_items(g, this, this.misc_dyes.get());
+    player::fix_loaded_data_items(g, this, this.bank.get().item.get());
+    player::fix_loaded_data_items(g, this, this.bank2.get().item.get());
+    player::fix_loaded_data_items(g, this, this.bank3.get().item.get());
+    player::fix_loaded_data_items(g, this, this.bank4.get().item.get());
+    player::fix_loaded_data_items(g, this, this.temporary_item_slots.get());
+    player::fix_loaded_data_eliminiate_duplicate_accessories(g, this.armor.get());
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.loadouts.r() }.len()) {
+            equipment_loadout::fix_loaded_data(g, &unsafe { this.loadouts.r() }.at((i) as usize).get());
+            i += 1;
+        }
+    }
+}
+
+/// `Player.FixLoadedData_EliminiateDuplicateAccessories` (Player.cs:56588).
+#[inline]
+pub fn fix_loaded_data_eliminiate_duplicate_accessories<'a>(g: &'a Gen, mut armor_array: Arr<Ref<item::Object>>) {
+    {
+        let mut i: i32 = 3i32;
+        while (i < 10i32) {
+            'c1: {
+                let mut item: Ref<item::Object> = armor_array.at((i) as usize).get();
+                if item::get_is_air(g, &item) {
+                    break 'c1;
+                }
+                {
+                    let mut j: i32 = (i + 1i32);
+                    while (j < 10i32) {
+                        let mut item2: Ref<item::Object> = armor_array.at((j) as usize).get();
+                        if (item2.type_.get() == item.type_.get()) {
+                            item::turn_to_air(g, &item2);
+                        }
+                        j += 1;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Player.FixLoadedData_Items` (Player.cs:56608).
+#[inline]
+pub fn fix_loaded_data_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut items: Arr<Ref<item::Object>>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < items.len()) {
+            if !items.at((i) as usize).get().is_null() {
+                item::fix_against_exploit(g, &items.at((i) as usize).get());
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `Player.get_BaseHeight` (Player.cs:3319).
 #[inline]
 pub fn get_base_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
@@ -2872,6 +3606,41 @@ pub fn get_closest_roll_luck_i32_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32,
         &g.main.player.get().at((player::find_closest(g, Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32)), 1i32, 1i32) as i32) as usize).get(),
         range,
     ) as f32);
+}
+
+/// `Player.GetEffectiveArmor` (Player.cs:5678).
+#[inline]
+pub fn get_effective_armor_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut slot: i32) -> Ref<item::Object> {
+    let mut shared_from_loadout: Option<i32> = Default::default();
+    return player::get_effective_armor_i32_ref_nullable_i32(g, this, slot, &mut shared_from_loadout);
+}
+
+/// `Player.GetEffectiveArmor` (Player.cs:5684).
+#[inline]
+pub fn get_effective_armor_i32_ref_nullable_i32<'a>(
+    g: &'a Gen,
+    this: &Ref<player::Object>,
+    mut slot: i32,
+    shared_from_loadout: &mut Option<i32>,
+) -> Ref<item::Object> {
+    if item::get_is_air(g, &unsafe { this.armor.r() }.at((slot) as usize).get()) {
+        {
+            let mut i: i32 = 0i32;
+            'l1: while (i < unsafe { this.loadouts.r() }.len()) {
+                let mut item: Ref<item::Object> = unsafe { unsafe { this.loadouts.r() }.at((i) as usize).get().armor.r() }.at((slot) as usize).get();
+                if (!item::get_is_air(g, &item) && item.favorited.get()) {
+                    if !player::can_share_armor(g, this, item.clone(), slot) {
+                        break 'l1;
+                    }
+                    (*shared_from_loadout) = Some(i);
+                    return item.clone();
+                }
+                i += 1;
+            }
+        }
+    }
+    (*shared_from_loadout) = Default::default();
+    return unsafe { this.armor.r() }.at((slot) as usize).get();
 }
 
 /// `Player.get_HeightOffsetBoost` (Player.cs:3267).
@@ -2952,6 +3721,12 @@ pub fn get_item_grab_range_world_item<'a>(g: &'a Gen, this: &Ref<player::Object>
     return player::get_item_grab_range_item(g, this, item.inner.get());
 }
 
+/// `Player.get_Male` (Player.cs:3391).
+#[inline]
+pub fn get_male<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return unsafe { g.player_variant_id_sets.male.r() }.at((this.skin_variant.get()) as usize).get();
+}
+
 /// `Player.get_miscCounterNormalized` (Player.cs:3373).
 #[inline]
 pub fn get_misc_counter_normalized<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
@@ -2965,6 +3740,26 @@ pub fn get_mounted_center<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2
         (this.position.get().x + ((this.width.get() / 2i32) as f32)),
         ((this.position.get().y + (player::get_base_height(g, this) / 2.0f32)) + player::get_height_offset_hitbox_center(g, this)),
     );
+}
+
+/// `Player.GetPlayerWithHighestLuck` (Player.cs:18327).
+#[inline]
+pub fn get_player_with_highest_luck<'a>(g: &'a Gen) -> Ref<player::Object> {
+    let mut player: Ref<player::Object> = Default::default();
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            let mut player2: Ref<player::Object> = unsafe { g.main.player.r() }.at((i) as usize).get();
+            if (player2.active.get() && (player.is_null() || (player.luck.get() < player2.luck.get()))) {
+                player = player2.clone();
+            }
+            i += 1;
+        }
+    }
+    if player.is_null() {
+        player = player::new(g);
+    }
+    return player.clone();
 }
 
 /// `Player.getRect` (Player.cs:42525).
@@ -3009,6 +3804,15 @@ pub fn get_tile_cut_ignorance<'a>(g: &'a Gen, this: &Ref<player::Object>, mut al
         result = g.tile_id_sets_tile_cut_ignore.ignore_dont_hurt_nature.get();
     }
     return result.clone();
+}
+
+/// `Player.get_UsingBiomeTorches` (Player.cs:3936).
+#[inline]
+pub fn get_using_biome_torches<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    if !this.unlocked_biome_torches.get() {
+        return false;
+    }
+    return (unsafe { this.builder_acc_status.r() }.at((11i32) as usize).get() == 0i32);
 }
 
 /// `Player.get_ZoneBeach` (Player.cs:3665).
@@ -3100,6 +3904,53 @@ pub fn has_item_i32<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) 
     return false;
 }
 
+/// `Player.HasItem` (Player.cs:56697).
+#[inline]
+pub fn has_item_i32_items<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32, mut collection: Arr<Ref<item::Object>>) -> bool {
+    {
+        let mut i: i32 = 0i32;
+        while (i < collection.len()) {
+            if ((type_ == collection.at((i) as usize).get().type_.get()) && (collection.at((i) as usize).get().stack.get() > 0i32)) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `Player.HasItemInAnyInventory` (Player.cs:56722).
+pub fn has_item_in_any_inventory<'a>(g: &'a Gen, this: &Ref<player::Object>, mut type_: i32) -> bool {
+    if player::has_item_i32_items(g, this, type_, this.inventory.get()) {
+        return true;
+    }
+    if player::has_item_i32_items(g, this, type_, this.armor.get()) {
+        return true;
+    }
+    if player::has_item_i32_items(g, this, type_, this.dye.get()) {
+        return true;
+    }
+    if player::has_item_i32_items(g, this, type_, this.misc_equips.get()) {
+        return true;
+    }
+    if player::has_item_i32_items(g, this, type_, this.misc_dyes.get()) {
+        return true;
+    }
+    if player::has_item_i32_items(g, this, type_, this.bank.get().item.get()) {
+        return true;
+    }
+    if player::has_item_i32_items(g, this, type_, this.bank2.get().item.get()) {
+        return true;
+    }
+    if player::has_item_i32_items(g, this, type_, this.bank3.get().item.get()) {
+        return true;
+    }
+    if player::has_item_i32_items(g, this, type_, this.bank4.get().item.get()) {
+        return true;
+    }
+    return false;
+}
+
 /// Whether the object is a `Player`.
 pub fn is(o: &Ref<player::Object>) -> bool {
     !o.is_null() && false
@@ -3181,6 +4032,62 @@ pub fn item_space_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item:
 #[inline]
 pub fn item_space_world_item<'a>(g: &'a Gen, this: &Ref<player::Object>, mut new_item: Ref<world_item::Object>) -> player_item_space_status::Struct {
     return player::item_space_item(g, this, new_item.inner.get());
+}
+
+/// `Player.LoadPlayer_LastMinuteFixes` (Player.cs:56619).
+pub fn load_player_last_minute_fixes<'a>(g: &'a Gen, mut new_player: Ref<player::Object>) {
+    new_player
+        .skin_variant
+        .set(i32_f64((math_helper::clamp((new_player.skin_variant.get() as f32), 0.0f32, ((g.player_variant_id.count.get() - 1i32) as f32)) as f64)));
+    new_player.voice_variant.set(math::clamp(new_player.voice_variant.get(), 1i32, 4i32));
+    {
+        let mut i: i32 = 3i32;
+        while (i < 10i32) {
+            let mut effective_armor: Ref<item::Object> = player::get_effective_armor_i32(g, &new_player, i);
+            let mut type_: i32 = effective_armor.type_.get();
+            if ((type_ == 908i32) || (type_ == 5000i32)) {
+                new_player.lava_max.set((new_player.lava_max.get() + 420i32));
+            }
+            if ((((type_ == 906i32) || (type_ == 4038i32)) || (type_ == 3999i32)) || (type_ == 4003i32)) {
+                new_player.lava_max.set((new_player.lava_max.get() + 420i32));
+            }
+            if ((new_player.wings_logic.get() == 0i32) && ((effective_armor.wing_slot.get() as i32) >= 0i32)) {
+                new_player.wings_logic.set((effective_armor.wing_slot.get() as i32));
+                new_player.has_wings.set(true);
+            }
+            if (((((type_ == 158i32) || (type_ == 396i32)) || (type_ == 1250i32)) || (type_ == 1251i32)) || (type_ == 1252i32)) {
+                new_player.no_fall_dmg.set(true);
+            }
+            if ((type_ == 860i32) || (type_ == 535i32)) {
+                new_player.p_stone.set(true);
+            }
+            new_player.lava_time.set(new_player.lava_max.get());
+            i += 1;
+        }
+    }
+    player::fix_loaded_data(g, &new_player);
+}
+
+/// `Player.LoadTemporaryItemSlotContents` (Player.cs:55751).
+#[inline]
+pub fn load_temporary_item_slot_contents<'a>(g: &'a Gen, this: &Ref<player::Object>, mut reader: Stream) {
+    let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, reader.read_byte());
+    if bits_byte::get_item(g, &mut bits_byte, 0i32) {
+        this.temporary_item_slots.get().at((0i32) as usize).set(item::new(g));
+        item::deserialize_from(g, &unsafe { this.temporary_item_slots.r() }.at((0i32) as usize).get(), reader.clone(), false);
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 1i32) {
+        this.temporary_item_slots.get().at((1i32) as usize).set(item::new(g));
+        item::deserialize_from(g, &unsafe { this.temporary_item_slots.r() }.at((1i32) as usize).get(), reader.clone(), false);
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 2i32) {
+        this.temporary_item_slots.get().at((2i32) as usize).set(item::new(g));
+        item::deserialize_from(g, &unsafe { this.temporary_item_slots.r() }.at((2i32) as usize).get(), reader.clone(), false);
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 3i32) {
+        this.temporary_item_slots.get().at((3i32) as usize).set(item::new(g));
+        item::deserialize_from(g, &unsafe { this.temporary_item_slots.r() }.at((3i32) as usize).get(), reader.clone(), false);
+    }
 }
 
 /// `Player..ctor` (Player.cs:56827).
@@ -3548,6 +4455,275 @@ pub fn roll_luck<'a>(g: &'a Gen, this: &Ref<player::Object>, mut range: i32) -> 
     return luck::roll_luck(g, this.luck.get(), range);
 }
 
+/// `Player.SaveTemporaryItemSlotContents` (Player.cs:55724).
+#[inline]
+pub fn save_temporary_item_slot_contents<'a>(g: &'a Gen, this: &Ref<player::Object>, mut writer: Stream) {
+    let mut item_by_index: Ref<item::Object> = creative_ui::get_item_by_index(g, &g.main.creative_menu.get(), 0i32);
+    let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, 0u8);
+    bits_byte::set_item(g, &mut bits_byte, 0i32, !item::get_is_air(g, &g.main.mouse_item.get()));
+    bits_byte::set_item(g, &mut bits_byte, 1i32, !item::get_is_air(g, &item_by_index));
+    bits_byte::set_item(g, &mut bits_byte, 2i32, !item::get_is_air(g, &g.main.guide_item.get()));
+    bits_byte::set_item(g, &mut bits_byte, 3i32, !item::get_is_air(g, &g.main.reforge_item.get()));
+    writer.write_u8(bits_byte::op_implicit_bits_byte(g, bits_byte));
+    if bits_byte::get_item(g, &mut bits_byte, 0i32) {
+        item::serialize(g, &g.main.mouse_item.get(), writer.clone(), false);
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 1i32) {
+        item::serialize(g, &item_by_index, writer.clone(), false);
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 2i32) {
+        item::serialize(g, &g.main.guide_item.get(), writer.clone(), false);
+    }
+    if bits_byte::get_item(g, &mut bits_byte, 3i32) {
+        item::serialize(g, &g.main.reforge_item.get(), writer.clone(), false);
+    }
+}
+
+/// `Player.Serialize` (Player.cs:55538).
+pub fn serialize<'a>(g: &'a Gen, mut player_file: Ref<file_data::Object>, mut new_player: Ref<player::Object>, mut file_io: Stream) {
+    file_io.write_str(new_player.name.get());
+    file_io.write_u8(new_player.difficulty.get());
+    file_io.write_i64(crate::files::get_play_time(g, &player_file.clone()).ticks);
+    file_io.write_i32(new_player.hair.get());
+    file_io.write_u8(new_player.hair_dye.get());
+    file_io.write_u8((new_player.team.get() as u8));
+    let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, 0u8);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 8i32) {
+            bits_byte::set_item(g, &mut bits_byte, i, unsafe { new_player.hide_visible_accessory.r() }.at((i) as usize).get());
+            i += 1;
+        }
+    }
+    file_io.write_u8(bits_byte::op_implicit_bits_byte(g, bits_byte));
+    bits_byte = bits_byte::op_implicit_u8(g, 0u8);
+    {
+        let mut j: i32 = 0i32;
+        while (j < 2i32) {
+            bits_byte::set_item(g, &mut bits_byte, j, unsafe { new_player.hide_visible_accessory.r() }.at((j + 8i32) as usize).get());
+            j += 1;
+        }
+    }
+    file_io.write_u8(bits_byte::op_implicit_bits_byte(g, bits_byte));
+    file_io.write_u8(bits_byte::op_implicit_bits_byte(g, new_player.hide_misc.get()));
+    file_io.write_u8((new_player.skin_variant.get() as u8));
+    file_io.write_i32(new_player.stat_life.get());
+    file_io.write_i32(new_player.stat_life_max.get());
+    file_io.write_i32(new_player.stat_mana.get());
+    file_io.write_i32(new_player.stat_mana_max.get());
+    file_io.write_bool(new_player.extra_accessory.get());
+    file_io.write_bool(new_player.unlocked_biome_torches.get());
+    file_io.write_bool(player::get_using_biome_torches(g, &new_player));
+    file_io.write_bool(new_player.ate_artisan_bread.get());
+    file_io.write_bool(false);
+    file_io.write_bool(new_player.used_aegis_crystal.get());
+    file_io.write_bool(new_player.used_aegis_fruit.get());
+    file_io.write_bool(new_player.used_arcane_crystal.get());
+    file_io.write_bool(new_player.used_galaxy_pearl.get());
+    file_io.write_bool(new_player.used_gummy_worm.get());
+    file_io.write_bool(new_player.used_ambrosia.get());
+    file_io.write_bool(new_player.downed_dd2_event_any_difficulty.get());
+    file_io.write_i32(new_player.tax_money.get());
+    file_io.write_i32(new_player.number_of_deaths_pve.get());
+    file_io.write_i32(new_player.number_of_deaths_pvp.get());
+    file_io.write_u8(new_player.hair_color.get().r());
+    file_io.write_u8(new_player.hair_color.get().g_());
+    file_io.write_u8(new_player.hair_color.get().b());
+    file_io.write_u8(new_player.skin_color.get().r());
+    file_io.write_u8(new_player.skin_color.get().g_());
+    file_io.write_u8(new_player.skin_color.get().b());
+    file_io.write_u8(new_player.eye_color.get().r());
+    file_io.write_u8(new_player.eye_color.get().g_());
+    file_io.write_u8(new_player.eye_color.get().b());
+    file_io.write_u8(new_player.shirt_color.get().r());
+    file_io.write_u8(new_player.shirt_color.get().g_());
+    file_io.write_u8(new_player.shirt_color.get().b());
+    file_io.write_u8(new_player.under_shirt_color.get().r());
+    file_io.write_u8(new_player.under_shirt_color.get().g_());
+    file_io.write_u8(new_player.under_shirt_color.get().b());
+    file_io.write_u8(new_player.pants_color.get().r());
+    file_io.write_u8(new_player.pants_color.get().g_());
+    file_io.write_u8(new_player.pants_color.get().b());
+    file_io.write_u8(new_player.shoe_color.get().r());
+    file_io.write_u8(new_player.shoe_color.get().g_());
+    file_io.write_u8(new_player.shoe_color.get().b());
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { new_player.armor.r() }.len()) {
+            file_io.write_i32(unsafe { new_player.armor.r() }.at((k) as usize).get().type_.get());
+            file_io.write_u8(unsafe { new_player.armor.r() }.at((k) as usize).get().prefix.get());
+            file_io.write_bool(unsafe { new_player.armor.r() }.at((k) as usize).get().favorited.get());
+            k += 1;
+        }
+    }
+    {
+        let mut l: i32 = 0i32;
+        while (l < unsafe { new_player.dye.r() }.len()) {
+            file_io.write_i32(unsafe { new_player.dye.r() }.at((l) as usize).get().type_.get());
+            file_io.write_u8(unsafe { new_player.dye.r() }.at((l) as usize).get().prefix.get());
+            file_io.write_bool(unsafe { new_player.dye.r() }.at((l) as usize).get().favorited.get());
+            l += 1;
+        }
+    }
+    {
+        let mut m: i32 = 0i32;
+        while (m < 58i32) {
+            file_io.write_i32(unsafe { new_player.inventory.r() }.at((m) as usize).get().type_.get());
+            file_io.write_i32(unsafe { new_player.inventory.r() }.at((m) as usize).get().stack.get());
+            file_io.write_u8(unsafe { new_player.inventory.r() }.at((m) as usize).get().prefix.get());
+            file_io.write_bool(unsafe { new_player.inventory.r() }.at((m) as usize).get().favorited.get());
+            m += 1;
+        }
+    }
+    {
+        let mut n: i32 = 0i32;
+        while (n < unsafe { new_player.misc_equips.r() }.len()) {
+            file_io.write_i32(unsafe { new_player.misc_equips.r() }.at((n) as usize).get().type_.get());
+            file_io.write_u8(unsafe { new_player.misc_equips.r() }.at((n) as usize).get().prefix.get());
+            file_io.write_i32(unsafe { new_player.misc_dyes.r() }.at((n) as usize).get().type_.get());
+            file_io.write_u8(unsafe { new_player.misc_dyes.r() }.at((n) as usize).get().prefix.get());
+            n += 1;
+        }
+    }
+    {
+        let mut num: i32 = 0i32;
+        while (num < new_player.bank.get().max_items.get()) {
+            file_io.write_i32(unsafe { new_player.bank.get().item.r() }.at((num) as usize).get().type_.get());
+            file_io.write_i32(unsafe { new_player.bank.get().item.r() }.at((num) as usize).get().stack.get());
+            file_io.write_u8(unsafe { new_player.bank.get().item.r() }.at((num) as usize).get().prefix.get());
+            num += 1;
+        }
+    }
+    {
+        let mut num2: i32 = 0i32;
+        while (num2 < new_player.bank2.get().max_items.get()) {
+            file_io.write_i32(unsafe { new_player.bank2.get().item.r() }.at((num2) as usize).get().type_.get());
+            file_io.write_i32(unsafe { new_player.bank2.get().item.r() }.at((num2) as usize).get().stack.get());
+            file_io.write_u8(unsafe { new_player.bank2.get().item.r() }.at((num2) as usize).get().prefix.get());
+            num2 += 1;
+        }
+    }
+    {
+        let mut num3: i32 = 0i32;
+        while (num3 < new_player.bank3.get().max_items.get()) {
+            file_io.write_i32(unsafe { new_player.bank3.get().item.r() }.at((num3) as usize).get().type_.get());
+            file_io.write_i32(unsafe { new_player.bank3.get().item.r() }.at((num3) as usize).get().stack.get());
+            file_io.write_u8(unsafe { new_player.bank3.get().item.r() }.at((num3) as usize).get().prefix.get());
+            num3 += 1;
+        }
+    }
+    {
+        let mut num4: i32 = 0i32;
+        while (num4 < new_player.bank4.get().max_items.get()) {
+            file_io.write_i32(unsafe { new_player.bank4.get().item.r() }.at((num4) as usize).get().type_.get());
+            file_io.write_i32(unsafe { new_player.bank4.get().item.r() }.at((num4) as usize).get().stack.get());
+            file_io.write_u8(unsafe { new_player.bank4.get().item.r() }.at((num4) as usize).get().prefix.get());
+            file_io.write_bool(unsafe { new_player.bank4.get().item.r() }.at((num4) as usize).get().favorited.get());
+            num4 += 1;
+        }
+    }
+    file_io.write_u8(bits_byte::op_implicit_bits_byte(g, new_player.void_vault_info.get()));
+    {
+        let mut num5: i32 = 0i32;
+        while (num5 < g.player.max_buffs.get()) {
+            if unsafe { g.main.buff_no_save.r() }.at((unsafe { new_player.buff_type.r() }.at((num5) as usize).get()) as usize).get() {
+                file_io.write_i32(0i32);
+                file_io.write_i32(0i32);
+            } else {
+                file_io.write_i32(unsafe { new_player.buff_type.r() }.at((num5) as usize).get());
+                file_io.write_i32(unsafe { new_player.buff_time.r() }.at((num5) as usize).get());
+            }
+            num5 += 1;
+        }
+    }
+    {
+        let mut num6: i32 = 0i32;
+        'l12: while (num6 < 200i32) {
+            if unsafe { new_player.sp_n.r() }.at((num6) as usize).get().is_null() {
+                file_io.write_i32((-1i32));
+                break 'l12;
+            }
+            file_io.write_i32(unsafe { new_player.sp_x.r() }.at((num6) as usize).get());
+            file_io.write_i32(unsafe { new_player.sp_y.r() }.at((num6) as usize).get());
+            file_io.write_i32(unsafe { new_player.sp_i.r() }.at((num6) as usize).get());
+            file_io.write_str(unsafe { new_player.sp_n.r() }.at((num6) as usize).get());
+            num6 += 1;
+        }
+    }
+    file_io.write_bool(new_player.hb_locked.get());
+    {
+        let mut num7: i32 = 0i32;
+        while (num7 < unsafe { new_player.hide_info.r() }.len()) {
+            file_io.write_bool(unsafe { new_player.hide_info.r() }.at((num7) as usize).get());
+            num7 += 1;
+        }
+    }
+    file_io.write_i32(new_player.angler_quests_finished.get());
+    {
+        let mut num8: i32 = 0i32;
+        while (num8 < unsafe { new_player.dpad_radial.get().bindings.r() }.len()) {
+            file_io.write_i32(unsafe { new_player.dpad_radial.get().bindings.r() }.at((num8) as usize).get());
+            num8 += 1;
+        }
+    }
+    {
+        let mut num9: i32 = 0i32;
+        while (num9 < unsafe { new_player.builder_acc_status.r() }.len()) {
+            file_io.write_i32(unsafe { new_player.builder_acc_status.r() }.at((num9) as usize).get());
+            num9 += 1;
+        }
+    }
+    file_io.write_i32(new_player.bartender_quest_log.get());
+    file_io.write_bool(new_player.dead.get());
+    if new_player.dead.get() {
+        file_io.write_i32(new_player.respawn_timer.get());
+    }
+    let mut value: i64 = DateTime::utc_now().to_binary();
+    file_io.write_i64(value);
+    file_io.write_i32(new_player.golfer_score_accumulated.get());
+    creative_unlocks_tracker::save(g, &new_player.creative_tracker.get(), file_io.clone());
+    player::save_temporary_item_slot_contents(g, &new_player, file_io.clone());
+    creative_power_manager::save_to_player(g, &g.creative_power_manager.instance.get(), new_player.clone(), file_io.clone());
+    file_io.write_u8(bits_byte::op_implicit_bits_byte(g, {
+        let mut o_ = bits_byte::Struct::default();
+        bits_byte::set_item(g, &mut o_, 0i32, new_player.unlocked_super_cart.get());
+        bits_byte::set_item(g, &mut o_, 1i32, new_player.enabled_super_cart.get());
+        o_
+    }));
+    file_io.write_i32(new_player.current_loadout_index.get());
+    {
+        let mut num10: i32 = 0i32;
+        while (num10 < unsafe { new_player.loadouts.r() }.len()) {
+            equipment_loadout::serialize(g, &unsafe { new_player.loadouts.r() }.at((num10) as usize).get(), file_io.clone());
+            num10 += 1;
+        }
+    }
+    file_io.write_u8((new_player.voice_variant.get() as u8));
+    file_io.write_f32(new_player.voice_pitch_offset.get());
+    crafting_requests::save_possible_refunds(g, file_io.clone());
+    let mut list: List<Str> = new_player.one_time_dialogues_seen.get().to_list().copy();
+    file_io.write_i32(list.count());
+    {
+        let s17_ = list.clone();
+        for i17_ in 0..s17_.count() {
+            let mut item: Str = s17_.get(i17_);
+            file_io.write_str(item.clone());
+        }
+    }
+}
+
+/// `Player.set_Male` (Player.cs:3395).
+#[inline]
+pub fn set_male<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    if value {
+        if !player::get_male(g, this) {
+            this.skin_variant.set(unsafe { g.player_variant_id_sets.alt_gender_reference.r() }.at((this.skin_variant.get()) as usize).get());
+        }
+    } else if player::get_male(g, this) {
+        this.skin_variant.set(unsafe { g.player_variant_id_sets.alt_gender_reference.r() }.at((this.skin_variant.get()) as usize).get());
+    }
+}
+
 /// `Player.SetOrRequestSpectating` (Player.cs:17344).
 #[inline]
 pub fn set_or_request_spectating<'a>(g: &'a Gen, this: &Ref<player::Object>, mut target: i32) {
@@ -3573,6 +4749,38 @@ pub fn set_or_request_spectating<'a>(g: &'a Gen, this: &Ref<player::Object>, mut
         }
         crate::sync::send_data(g, 150i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), (target as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
+}
+
+/// `Player.SetPlayerDataToOutOfClassFields` (Player.cs:55776).
+#[inline]
+pub fn set_player_data_to_out_of_class_fields<'a>(g: &'a Gen, this: &Ref<player::Object>) {
+    let mut mouse_item: Ref<item::Object> = item::new(g);
+    if !unsafe { this.temporary_item_slots.r() }.at((0i32) as usize).get().is_null() {
+        mouse_item = unsafe { this.temporary_item_slots.r() }.at((0i32) as usize).get().copy();
+    }
+    g.main.mouse_item.set(mouse_item.clone());
+    mouse_item = item::new(g);
+    if !unsafe { this.temporary_item_slots.r() }.at((1i32) as usize).get().is_null() {
+        mouse_item = unsafe { this.temporary_item_slots.r() }.at((1i32) as usize).get().copy();
+    }
+    creative_ui::set_itemby_index(g, &g.main.creative_menu.get(), mouse_item.clone(), 0i32);
+    mouse_item = item::new(g);
+    if !unsafe { this.temporary_item_slots.r() }.at((2i32) as usize).get().is_null() {
+        mouse_item = unsafe { this.temporary_item_slots.r() }.at((2i32) as usize).get().copy();
+    }
+    g.main.guide_item.set(mouse_item.clone());
+    mouse_item = item::new(g);
+    if !unsafe { this.temporary_item_slots.r() }.at((3i32) as usize).get().is_null() {
+        mouse_item = unsafe { this.temporary_item_slots.r() }.at((3i32) as usize).get().copy();
+    }
+    g.main.reforge_item.set(mouse_item.clone());
+    creative_power_manager::apply_loaded_data_to_player(g, &g.creative_power_manager.instance.get(), this.clone());
+}
+
+/// `Player.set_UsingBiomeTorches` (Player.cs:3944).
+#[inline]
+pub fn set_using_biome_torches<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: bool) {
+    unsafe { this.builder_acc_status.r() }.at((11i32) as usize).set((if !value { 1i32 } else { 0i32 }));
 }
 
 /// `Player.set_ZoneBeach` (Player.cs:3669).

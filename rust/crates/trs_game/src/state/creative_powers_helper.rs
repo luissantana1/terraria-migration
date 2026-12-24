@@ -21,3 +21,19 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.creative_powers_helper.common_selected_color.set(Color::new_i32_i32_i32(152i32, 175i32, 235i32))
     });
 }
+
+/// `GameContent.Creative.CreativePowersHelper.IsAvailableForPlayer` (CreativePowersHelper.cs:182).
+#[inline]
+pub fn is_available_for_player<'a>(g: &'a Gen, mut power: Ref<i_creative_power::Object>, mut player_index: i32) -> bool {
+    match i_creative_power::v_get_current_permission_level(g, &power) {
+        1i32 => {
+            return unsafe { g.main.counts_as_host_for_gameplay.r() }.at((player_index) as usize).get();
+        }
+        2i32 => {
+            return true;
+        }
+        _ => {
+            return false;
+        }
+    }
+}

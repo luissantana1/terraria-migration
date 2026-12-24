@@ -62,6 +62,12 @@ pub fn create_leashed_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) ->
     return leashed_critter.clone();
 }
 
+/// `GameContent.Tile_Entities.TECritterAnchor.FitsItem` (TECritterAnchor.cs:48).
+#[inline]
+pub fn fits_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut item_type: i32) -> bool {
+    return ((g.content_samples.items_by_type.get().get(&item_type).make_npc.get() as i32) > 0i32);
+}
+
 /// `GameContent.Tile_Entities.TECritterAnchor.GenerateInstance` (TECritterAnchor.cs:33).
 #[inline]
 pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {
@@ -80,6 +86,16 @@ pub fn get_leashed_critter_prototype<'a>(g: &'a Gen, mut item_type: i32) -> Ref<
 #[inline]
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
     return te_leashed_entity_anchor_with_item::place_from_player_placement_hook(g, x, y, (g.te_critter_anchor.my_entity_id.get() as i32));
+}
+
+/// `GameContent.Tile_Entities.TECritterAnchor.IsTileValidForEntity` (TECritterAnchor.cs:23).
+#[inline]
+pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) -> bool {
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if tile::active(g, tile) {
+        return ((tile.type_.get() as i32) == 724i32);
+    }
+    return false;
 }
 
 /// `GameContent.Tile_Entities.TECritterAnchor.Kill` (TECritterAnchor.cs:38).

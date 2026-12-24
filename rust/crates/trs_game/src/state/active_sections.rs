@@ -14,6 +14,12 @@ impl Statics {
     }
 }
 
+/// `DataStructures.ActiveSections.ClampSectionCoords` (ActiveSections.cs:53).
+#[inline]
+pub fn clamp_section_coords<'a>(g: &'a Gen, mut point: Point) -> Point {
+    return Point::new(math::clamp(point.x, 0i32, g.main.max_sections_x.get()), math::clamp(point.y, 0i32, g.main.max_sections_y.get()));
+}
+
 /// What `Terraria.DataStructures.ActiveSections` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.DataStructures.ActiveSections") {
@@ -24,4 +30,19 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.DataStructures.ActiveSections.LastActiveTime", || {
         g.active_sections.last_active_time.set(Arr2::<u32>::new(((g.main.max_tiles_x.get() / 200i32) + 1i32), ((g.main.max_tiles_y.get() / 150i32) + 1i32)))
     });
+}
+
+/// `DataStructures.ActiveSections.IsSectionActive` (ActiveSections.cs:36).
+#[inline]
+pub fn is_section_active<'a>(g: &'a Gen, mut section_coords: Point) -> bool {
+    section_coords = active_sections::clamp_section_coords(g, section_coords);
+    return ((unsafe { g.active_sections.last_active_time.r() }.at((section_coords.x) as i32, (section_coords.y) as i32).get()
+        + g.active_sections.section_inactive_time.get())
+        >= main::get_game_update_count2(g));
+}
+
+/// `DataStructures.ActiveSections.Reset` (ActiveSections.cs:48).
+#[inline]
+pub fn reset<'a>(g: &'a Gen) {
+    g.active_sections.last_active_time.get().clear_range(0i32, unsafe { g.active_sections.last_active_time.r() }.len());
 }

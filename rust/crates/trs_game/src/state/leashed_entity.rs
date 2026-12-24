@@ -830,6 +830,32 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.LeashedEntity", || static_new(g));
 }
 
+/// `GameContent.LeashedEntity.Clear` (LeashedEntity.cs:347).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, mut keep_active_sections: bool) {
+    g.leashed_entity.by_section.get().clear_range(0i32, unsafe { g.leashed_entity.by_section.r() }.len());
+    g.leashed_entity.by_who_am_i.get().clear();
+    g.leashed_entity.active_section_list.get().clear();
+    if !keep_active_sections {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.leashed_entity.by_section.r() }.get_length(0i32)) {
+            {
+                let mut j: i32 = 0i32;
+                while (j < unsafe { g.leashed_entity.by_section.r() }.get_length(1i32)) {
+                    if active_sections::is_section_active(g, Point::new(i, j)) {
+                        leashed_entity_section_entity_list::activate(g, &leashed_entity::get_section(g, Point::new(i, j)));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.LeashedEntity.get_Center` (LeashedEntity.cs:305).
 #[inline]
 pub fn get_center<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
@@ -873,7 +899,7 @@ pub fn nearby_sections_missing<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object
 
 /// `GameContent.LeashedEntity.NetSend` (LeashedEntity.cs:555).
 #[inline]
-pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Cut, mut full: bool) {}
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {}
 
 /// `GameContent.LeashedEntity.NewInstance` (LeashedEntity.cs:532).
 #[inline]
@@ -912,7 +938,7 @@ pub fn static_new<'a>(g: &'a Gen) {
 }
 
 /// The virtual `GameContent.LeashedEntity.NetSend`.
-pub fn v_net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, writer: Cut, full: bool) {
+pub fn v_net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, writer: Stream, full: bool) {
     match this.kind.get() {
         leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
         leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),

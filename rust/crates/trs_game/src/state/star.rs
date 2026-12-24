@@ -60,3 +60,124 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Star.starfallBoost", || g.star.starfall_boost.set(1.0f32));
     g.starting("Terraria.Star.starFallCount", || g.star.star_fall_count.set(0i32));
 }
+
+/// `Star.SpawnStars` (Star.cs:86).
+pub fn spawn_stars<'a>(g: &'a Gen, mut s: i32) {
+    let mut fast_random: fast_random::Struct = fast_random::create_with_random_seed(g);
+    let mut num: i32 = fast_random::next_i32_i32(g, &mut fast_random, 200i32, 400i32);
+    let mut num2: i32 = 0i32;
+    let mut num3: i32 = num;
+    if (s >= 0i32) {
+        num2 = s;
+        num3 = (s + 1i32);
+    }
+    {
+        let mut i: i32 = num2;
+        while (i < num3) {
+            g.main.star.get().at((i) as usize).set(Ref::new(star::Object::default()));
+            if (s >= 0i32) {
+                unsafe { g.main.star.r() }.at((i) as usize).get().fade_in.set(1.0f32);
+                let mut num4: i32 = 10i32;
+                let mut num5: i32 = (-2000i32);
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < num4) {
+                        let mut num6: f32 = (fast_random::next_i32(g, &mut fast_random, 1921i32) as f32);
+                        let mut num7: i32 = 2000i32;
+                        {
+                            let mut k: i32 = 0i32;
+                            while (k < g.main.num_stars.get()) {
+                                if (((k != s) && !unsafe { g.main.star.r() }.at((k) as usize).get().hidden.get())
+                                    && !unsafe { g.main.star.r() }.at((k) as usize).get().falling.get())
+                                {
+                                    let mut num8: i32 =
+                                        i32_f64((math::abs_f32((num6 - unsafe { g.main.star.r() }.at((k) as usize).get().position.get().x)) as f64));
+                                    if (num8 < num7) {
+                                        num7 = num8;
+                                    }
+                                }
+                                k += 1;
+                            }
+                        }
+                        if ((s == 0i32) || (num7 > num5)) {
+                            num5 = num7;
+                            {
+                                let v_ = &unsafe { g.main.star.r() }.at((i) as usize).get().position;
+                                let w_ = num6;
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+            } else {
+                {
+                    let v_ = &unsafe { g.main.star.r() }.at((i) as usize).get().position;
+                    let w_ = (fast_random::next_i32(g, &mut fast_random, 1921i32) as f32);
+                    let mut t_ = v_.get();
+                    t_.x = w_;
+                    v_.set(t_);
+                }
+            }
+            {
+                let v_ = &unsafe { g.main.star.r() }.at((i) as usize).get().position;
+                let w_ = (fast_random::next_i32(g, &mut fast_random, 1201i32) as f32);
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+            unsafe { g.main.star.r() }.at((i) as usize).get().rotation.set(((fast_random::next_i32(g, &mut fast_random, 628i32) as f32) * 0.01f32));
+            unsafe { g.main.star.r() }.at((i) as usize).get().scale.set(((fast_random::next_i32_i32(g, &mut fast_random, 70i32, 130i32) as f32) * 0.006f32));
+            unsafe { g.main.star.r() }.at((i) as usize).get().type_.set(fast_random::next_i32_i32(g, &mut fast_random, 0i32, 4i32));
+            unsafe { g.main.star.r() }.at((i) as usize).get().twinkle.set(((fast_random::next_i32_i32(g, &mut fast_random, 60i32, 101i32) as f32) * 0.01f32));
+            unsafe { g.main.star.r() }
+                .at((i) as usize)
+                .get()
+                .twinkle_speed
+                .set(((fast_random::next_i32_i32(g, &mut fast_random, 30i32, 110i32) as f32) * 0.0001f32));
+            unsafe { g.main.star.r() }
+                .at((i) as usize)
+                .get()
+                .velocity
+                .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.star.r() }.at((i) as usize).get().velocity.get(), 0.0f32));
+            if (fast_random::next_i32(g, &mut fast_random, 2i32) == 0i32) {
+                unsafe { g.main.star.r() }
+                    .at((i) as usize)
+                    .get()
+                    .twinkle_speed
+                    .set((unsafe { g.main.star.r() }.at((i) as usize).get().twinkle_speed.get() * (-1.0f32)));
+            }
+            unsafe { g.main.star.r() }
+                .at((i) as usize)
+                .get()
+                .rotation_speed
+                .set(((fast_random::next_i32_i32(g, &mut fast_random, 5i32, 50i32) as f32) * 0.0001f32));
+            if (fast_random::next_i32(g, &mut fast_random, 2i32) == 0i32) {
+                unsafe { g.main.star.r() }
+                    .at((i) as usize)
+                    .get()
+                    .rotation_speed
+                    .set((unsafe { g.main.star.r() }.at((i) as usize).get().rotation_speed.get() * (-1.0f32)));
+            }
+            if (fast_random::next_i32(g, &mut fast_random, 40i32) == 0i32) {
+                unsafe { g.main.star.r() }.at((i) as usize).get().scale.set((unsafe { g.main.star.r() }.at((i) as usize).get().scale.get() * 2.0f32));
+                unsafe { g.main.star.r() }
+                    .at((i) as usize)
+                    .get()
+                    .twinkle_speed
+                    .set((unsafe { g.main.star.r() }.at((i) as usize).get().twinkle_speed.get() / 2.0f32));
+                unsafe { g.main.star.r() }
+                    .at((i) as usize)
+                    .get()
+                    .rotation_speed
+                    .set((unsafe { g.main.star.r() }.at((i) as usize).get().rotation_speed.get() / 2.0f32));
+            }
+            i += 1;
+        }
+    }
+    if (s == (-1i32)) {
+        g.main.num_stars.set(num);
+    }
+}

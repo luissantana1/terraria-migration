@@ -111,6 +111,17 @@ pub fn is(o: &Ref<tile_entity::Object>) -> bool {
     !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_TELEPORTATION_PYLON)
 }
 
+/// `GameContent.Tile_Entities.TETeleportationPylon.IsTileValidForEntity` (TETeleportationPylon.cs:134).
+#[inline]
+pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) -> bool {
+    if (((!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 597i32)) || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32))
+        || (((g.grid.at(x, y).frame_x.get() as i32) % 54i32) != 0i32))
+    {
+        return false;
+    }
+    return true;
+}
+
 /// `GameContent.Tile_Entities.TETeleportationPylon.OnPlaced` (TETeleportationPylon.cs:43).
 #[inline]
 pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {

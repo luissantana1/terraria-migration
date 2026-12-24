@@ -106,7 +106,7 @@ pub fn add_water<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     {
         liquid::net_send_liquid(g, x, y);
     }
-    if !tile::active(g, tile) {
+    if (!tile::active(g, tile) || g.world_gen.is_generating_or_loading_world.get()) {
         return;
     }
     let mut flag: bool = false;
@@ -125,6 +125,93 @@ pub fn add_water<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     }
 }
 
+/// `Liquid.AttemptToMoveHoney` (Liquid.cs:291).
+pub fn attempt_to_move_honey<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_at_xy_has_honey: bool) {
+    if (((g.grid.at((x - 1i32), y).liquid.get() as i32) > 0i32) && (tile::honey(g, g.grid.at((x - 1i32), y)) != tile_at_xy_has_honey)) {
+        if tile_at_xy_has_honey {
+            liquid::honey_check(g, x, y);
+        } else {
+            liquid::honey_check(g, (x - 1i32), y);
+        }
+    } else if (((g.grid.at((x + 1i32), y).liquid.get() as i32) > 0i32) && (tile::honey(g, g.grid.at((x + 1i32), y)) != tile_at_xy_has_honey)) {
+        if tile_at_xy_has_honey {
+            liquid::honey_check(g, x, y);
+        } else {
+            liquid::honey_check(g, (x + 1i32), y);
+        }
+    } else if (((g.grid.at(x, (y - 1i32)).liquid.get() as i32) > 0i32) && (tile::honey(g, g.grid.at(x, (y - 1i32))) != tile_at_xy_has_honey)) {
+        if tile_at_xy_has_honey {
+            liquid::honey_check(g, x, y);
+        } else {
+            liquid::honey_check(g, x, (y - 1i32));
+        }
+    } else if (((g.grid.at(x, (y + 1i32)).liquid.get() as i32) > 0i32) && (tile::honey(g, g.grid.at(x, (y + 1i32))) != tile_at_xy_has_honey)) {
+        if tile_at_xy_has_honey {
+            liquid::honey_check(g, x, y);
+        } else {
+            liquid::honey_check(g, x, (y + 1i32));
+        }
+    }
+}
+
+/// `Liquid.AttemptToMoveLava` (Liquid.cs:339).
+pub fn attempt_to_move_lava<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_at_xy_has_lava: bool) {
+    if (((g.grid.at((x - 1i32), y).liquid.get() as i32) > 0i32) && (tile::lava(g, g.grid.at((x - 1i32), y)) != tile_at_xy_has_lava)) {
+        if tile_at_xy_has_lava {
+            liquid::lava_check(g, x, y);
+        } else {
+            liquid::lava_check(g, (x - 1i32), y);
+        }
+    } else if (((g.grid.at((x + 1i32), y).liquid.get() as i32) > 0i32) && (tile::lava(g, g.grid.at((x + 1i32), y)) != tile_at_xy_has_lava)) {
+        if tile_at_xy_has_lava {
+            liquid::lava_check(g, x, y);
+        } else {
+            liquid::lava_check(g, (x + 1i32), y);
+        }
+    } else if (((g.grid.at(x, (y - 1i32)).liquid.get() as i32) > 0i32) && (tile::lava(g, g.grid.at(x, (y - 1i32))) != tile_at_xy_has_lava)) {
+        if tile_at_xy_has_lava {
+            liquid::lava_check(g, x, y);
+        } else {
+            liquid::lava_check(g, x, (y - 1i32));
+        }
+    } else if (((g.grid.at(x, (y + 1i32)).liquid.get() as i32) > 0i32) && (tile::lava(g, g.grid.at(x, (y + 1i32))) != tile_at_xy_has_lava)) {
+        if tile_at_xy_has_lava {
+            liquid::lava_check(g, x, y);
+        } else {
+            liquid::lava_check(g, x, (y + 1i32));
+        }
+    }
+}
+
+/// `Liquid.AttemptToMoveShimmer` (Liquid.cs:387).
+pub fn attempt_to_move_shimmer<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_at_xy_has_shimmer: bool) {
+    if (((g.grid.at((x - 1i32), y).liquid.get() as i32) > 0i32) && (tile::shimmer(g, g.grid.at((x - 1i32), y)) != tile_at_xy_has_shimmer)) {
+        if tile_at_xy_has_shimmer {
+            liquid::shimmer_check(g, x, y);
+        } else {
+            liquid::shimmer_check(g, (x - 1i32), y);
+        }
+    } else if (((g.grid.at((x + 1i32), y).liquid.get() as i32) > 0i32) && (tile::shimmer(g, g.grid.at((x + 1i32), y)) != tile_at_xy_has_shimmer)) {
+        if tile_at_xy_has_shimmer {
+            liquid::shimmer_check(g, x, y);
+        } else {
+            liquid::shimmer_check(g, (x + 1i32), y);
+        }
+    } else if (((g.grid.at(x, (y - 1i32)).liquid.get() as i32) > 0i32) && (tile::shimmer(g, g.grid.at(x, (y - 1i32))) != tile_at_xy_has_shimmer)) {
+        if tile_at_xy_has_shimmer {
+            liquid::shimmer_check(g, x, y);
+        } else {
+            liquid::shimmer_check(g, x, (y - 1i32));
+        }
+    } else if (((g.grid.at(x, (y + 1i32)).liquid.get() as i32) > 0i32) && (tile::shimmer(g, g.grid.at(x, (y + 1i32))) != tile_at_xy_has_shimmer)) {
+        if tile_at_xy_has_shimmer {
+            liquid::shimmer_check(g, x, y);
+        } else {
+            liquid::shimmer_check(g, x, (y + 1i32));
+        }
+    }
+}
+
 /// What `Terraria.Liquid` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.Liquid") {
@@ -138,10 +225,1303 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Liquid._swapNetChangeSet", || g.liquid.swap_net_change_set.set(Set::<i32>::new()));
 }
 
+/// `Liquid.CreateLiquidMergeTile` (Liquid.cs:1336).
+pub fn create_liquid_merge_tile<'a>(
+    g: &'a Gen,
+    mut x: i32,
+    mut y: i32,
+    mut this_liquid_type: i32,
+    mut liquid_merge_type: i32,
+    mut liquid_merge_tile_type: i32,
+    mut create_merge_tiles_during_gen: bool,
+) {
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    let mut liquid_change_type: u8 = world_gen::get_liquid_change_type(g, this_liquid_type, liquid_merge_type);
+    if (g.world_gen.is_generating_or_loading_world.get() && !create_merge_tiles_during_gen) {
+        let mut liquid_type: i32 = (-1i32);
+        match liquid_merge_tile_type {
+            229i32 => {
+                liquid_type = 0i32;
+            }
+            230i32 => {
+                liquid_type = 1i32;
+            }
+            56i32 => {
+                liquid_type = 1i32;
+            }
+            659i32 => {
+                liquid_type = 3i32;
+            }
+            _ => {}
+        }
+        if (y >= main::get_underworld_layer(g)) {
+            liquid_type = 1i32;
+        }
+        liquid::liquid_overwrite_strip(g, x, y, liquid_type);
+    } else {
+        if !g.world_gen.is_generating_or_loading_world.get() {
+            world_gen::play_liquid_change_sound(g, liquid_change_type, x, y, 1i32);
+        }
+        let mut t: bool = true;
+        {
+            let s_ = t;
+            let w_ = unsafe { g.main.tile_solid.r() }.at((546i32) as usize).get();
+            t = w_;
+            unsafe { g.main.tile_solid.r() }.at((546i32) as usize).set(s_);
+        };
+        if (!tile::active(g, tile) || !world_gen::replace_tile(g, x, y, liquid_merge_tile_type, 0i32)) {
+            world_gen::kill_tile(g, x, y, false, false, false);
+            world_gen::place_tile(g, x, y, liquid_merge_tile_type, true, true, (-1i32), 0i32);
+        }
+        world_gen::square_tile_frame(g, x, y, true);
+        unsafe { g.main.tile_solid.r() }.at((546i32) as usize).set(t);
+        {
+            net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), (x - 1i32), (y - 1i32), 3i32, liquid_change_type);
+        }
+    }
+}
+
+/// `Liquid.DelWater` (Liquid.cs:1481).
+pub fn del_water<'a>(g: &'a Gen, mut l: i32) {
+    let mut num: i32 = unsafe { g.main.liquid.r() }.at((l) as usize).get().x;
+    let mut num2: i32 = unsafe { g.main.liquid.r() }.at((l) as usize).get().y;
+    let mut tile: TileRef<'a> = g.grid.at((num - 1i32), num2);
+    let mut tile2: TileRef<'a> = g.grid.at((num + 1i32), num2);
+    let mut tile3: TileRef<'a> = g.grid.at(num, (num2 + 1i32));
+    let mut tile4: TileRef<'a> = g.grid.at(num, num2);
+    let mut b: u8 = 2u8;
+    if ((tile4.liquid.get() as i32) < (b as i32)) {
+        tile4.liquid.set(0u8);
+        if ((tile.liquid.get() as i32) < (b as i32)) {
+            tile.liquid.set(0u8);
+        } else {
+            liquid::add_water(g, (num - 1i32), num2);
+        }
+        if ((tile2.liquid.get() as i32) < (b as i32)) {
+            tile2.liquid.set(0u8);
+        } else {
+            liquid::add_water(g, (num + 1i32), num2);
+        }
+    } else if ((tile4.liquid.get() as i32) < 20i32) {
+        if (((((tile.liquid.get() as i32) < (tile4.liquid.get() as i32))
+            && ((!tile::nactive(g, tile) || !unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get()))
+            || (((tile2.liquid.get() as i32) < (tile4.liquid.get() as i32))
+                && ((!tile::nactive(g, tile2) || !unsafe { g.main.tile_solid.r() }.at((tile2.type_.get() as i32) as usize).get())
+                    || unsafe { g.main.tile_solid_top.r() }.at((tile2.type_.get() as i32) as usize).get())))
+            || (((tile3.liquid.get() as i32) < 255i32)
+                && ((!tile::nactive(g, tile3) || !unsafe { g.main.tile_solid.r() }.at((tile3.type_.get() as i32) as usize).get())
+                    || unsafe { g.main.tile_solid_top.r() }.at((tile3.type_.get() as i32) as usize).get())))
+        {
+            tile4.liquid.set(0u8);
+        }
+    } else if (((((tile3.liquid.get() as i32) < 255i32)
+        && ((!tile::nactive(g, tile3) || !unsafe { g.main.tile_solid.r() }.at((tile3.type_.get() as i32) as usize).get())
+            || unsafe { g.main.tile_solid_top.r() }.at((tile3.type_.get() as i32) as usize).get()))
+        && !g.liquid.stuck.get())
+        && ((!tile::nactive(g, g.grid.at(num, num2)) || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num, num2).type_.get() as i32) as usize).get())
+            || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num, num2).type_.get() as i32) as usize).get()))
+    {
+        {
+            let v_ = &unsafe { g.main.liquid.r() }.at((l) as usize);
+            let w_ = 0i32;
+            let mut t_ = v_.get();
+            t_.kill = w_;
+            v_.set(t_);
+        }
+        return;
+    }
+    if (((tile4.liquid.get() as i32) < 250i32) && ((g.grid.at(num, (num2 - 1i32)).liquid.get() as i32) > 0i32)) {
+        liquid::add_water(g, num, (num2 - 1i32));
+    }
+    if ((tile4.liquid.get() as i32) == 0i32) {
+        tile::liquid_type_i32(g, tile4, 0i32);
+    } else {
+        if (((((tile2.liquid.get() as i32) > 0i32) && ((tile2.liquid.get() as i32) < 250i32))
+            && ((!tile::nactive(g, tile2) || !unsafe { g.main.tile_solid.r() }.at((tile2.type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((tile2.type_.get() as i32) as usize).get()))
+            && ((tile4.liquid.get() as i32) != (tile2.liquid.get() as i32)))
+        {
+            liquid::add_water(g, (num + 1i32), num2);
+        }
+        if (((((tile.liquid.get() as i32) > 0i32) && ((tile.liquid.get() as i32) < 250i32))
+            && ((!tile::nactive(g, tile) || !unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get()))
+            && ((tile4.liquid.get() as i32) != (tile.liquid.get() as i32)))
+        {
+            liquid::add_water(g, (num - 1i32), num2);
+        }
+        if tile::lava(g, tile4) {
+            liquid::lava_check(g, num, num2);
+            {
+                let mut i: i32 = (num - 1i32);
+                while (i <= (num + 1i32)) {
+                    {
+                        let mut j: i32 = (num2 - 1i32);
+                        while (j <= (num2 + 1i32)) {
+                            'c2: {
+                                let mut tile5: TileRef<'a> = g.grid.at(i, j);
+                                if !tile::active(g, tile5) {
+                                    break 'c2;
+                                }
+                                if (((((((tile5.type_.get() as i32) == 2i32) || ((tile5.type_.get() as i32) == 23i32))
+                                    || ((tile5.type_.get() as i32) == 109i32))
+                                    || ((tile5.type_.get() as i32) == 199i32))
+                                    || ((tile5.type_.get() as i32) == 477i32))
+                                    || ((tile5.type_.get() as i32) == 492i32))
+                                {
+                                    tile5.type_.set(0u16);
+                                    world_gen::square_tile_frame(g, i, j, true);
+                                    {
+                                        net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), num, num2, 3i32, 0u8);
+                                    }
+                                } else if (((((tile5.type_.get() as i32) == 60i32) || ((tile5.type_.get() as i32) == 70i32))
+                                    || ((tile5.type_.get() as i32) == 661i32))
+                                    || ((tile5.type_.get() as i32) == 662i32))
+                                {
+                                    tile5.type_.set(59u16);
+                                    world_gen::square_tile_frame(g, i, j, true);
+                                    {
+                                        net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), num, num2, 3i32, 0u8);
+                                    }
+                                }
+                            }
+                            j += 1;
+                        }
+                    }
+                    i += 1;
+                }
+            }
+        } else if tile::honey(g, tile4) {
+            liquid::honey_check(g, num, num2);
+        } else if tile::shimmer(g, tile4) {
+            liquid::shimmer_check(g, num, num2);
+        }
+    }
+    {
+        liquid::net_send_liquid(g, num, num2);
+    }
+    g.liquid.num_liquid.set(g.liquid.num_liquid.get() - 1);
+    tile::checking_liquid_bool(
+        g,
+        g.grid.at(unsafe { g.main.liquid.r() }.at((l) as usize).get().x, unsafe { g.main.liquid.r() }.at((l) as usize).get().y),
+        false,
+    );
+    {
+        let v_ = &unsafe { g.main.liquid.r() }.at((l) as usize);
+        let w_ = unsafe { g.main.liquid.r() }.at((g.liquid.num_liquid.get()) as usize).get().x;
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.main.liquid.r() }.at((l) as usize);
+        let w_ = unsafe { g.main.liquid.r() }.at((g.liquid.num_liquid.get()) as usize).get().y;
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &unsafe { g.main.liquid.r() }.at((l) as usize);
+        let w_ = unsafe { g.main.liquid.r() }.at((g.liquid.num_liquid.get()) as usize).get().kill;
+        let mut t_ = v_.get();
+        t_.kill = w_;
+        v_.set(t_);
+    }
+    if unsafe { g.main.tile_alch.r() }.at((tile4.type_.get() as i32) as usize).get() {
+        world_gen::check_alch(g, num, num2);
+    } else if ((tile4.type_.get() as i32) == 518i32) {
+        if g.liquid.quick_fall.get() {
+            world_gen::check_lily_pad(g, num, num2);
+        } else if (((g.grid.at(num, (num2 + 1i32)).liquid.get() as i32) < 255i32) || ((g.grid.at(num, (num2 - 1i32)).liquid.get() as i32) > 0i32)) {
+            world_gen::square_tile_frame(g, num, num2, true);
+        } else {
+            world_gen::check_lily_pad(g, num, num2);
+        }
+    }
+}
+
+/// `Liquid.GetLiquidMergeTypes` (Liquid.cs:1386).
+pub fn get_liquid_merge_types<'a>(
+    g: &'a Gen,
+    mut this_liquid_type: i32,
+    liquid_merge_tile_type: &mut i32,
+    liquid_merge_type: &mut i32,
+    mut water_nearby: bool,
+    mut lava_nearby: bool,
+    mut honey_nearby: bool,
+    mut shimmer_nearby: bool,
+) {
+    (*liquid_merge_tile_type) = 56i32;
+    (*liquid_merge_type) = this_liquid_type;
+    if ((this_liquid_type != 0i32) & water_nearby) {
+        match this_liquid_type {
+            1i32 => {
+                (*liquid_merge_tile_type) = 56i32;
+            }
+            2i32 => {
+                (*liquid_merge_tile_type) = 229i32;
+            }
+            3i32 => {
+                (*liquid_merge_tile_type) = 659i32;
+            }
+            _ => {}
+        }
+        (*liquid_merge_type) = 0i32;
+    }
+    if ((this_liquid_type != 1i32) & lava_nearby) {
+        match this_liquid_type {
+            0i32 => {
+                (*liquid_merge_tile_type) = 56i32;
+            }
+            2i32 => {
+                (*liquid_merge_tile_type) = 230i32;
+            }
+            3i32 => {
+                (*liquid_merge_tile_type) = 659i32;
+            }
+            _ => {}
+        }
+        (*liquid_merge_type) = 1i32;
+    }
+    if ((this_liquid_type != 2i32) & honey_nearby) {
+        match this_liquid_type {
+            0i32 => {
+                (*liquid_merge_tile_type) = 229i32;
+            }
+            1i32 => {
+                (*liquid_merge_tile_type) = 230i32;
+            }
+            3i32 => {
+                (*liquid_merge_tile_type) = 659i32;
+            }
+            _ => {}
+        }
+        (*liquid_merge_type) = 2i32;
+    }
+    if ((this_liquid_type != 3i32) & shimmer_nearby) {
+        match this_liquid_type {
+            0i32 => {
+                (*liquid_merge_tile_type) = 659i32;
+            }
+            1i32 => {
+                (*liquid_merge_tile_type) = 659i32;
+            }
+            2i32 => {
+                (*liquid_merge_tile_type) = 659i32;
+            }
+            _ => {}
+        }
+        (*liquid_merge_type) = 3i32;
+    }
+}
+
+/// `Liquid.HoneyCheck` (Liquid.cs:1471).
+#[inline]
+pub fn honey_check<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    liquid::liquid_check(g, x, y, 2i32, false);
+}
+
+/// `Liquid.LavaCheck` (Liquid.cs:1456).
+#[inline]
+pub fn lava_check<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    liquid::liquid_check(g, x, y, 1i32, false);
+}
+
+/// `Liquid.LiquidCheck` (Liquid.cs:1234).
+pub fn liquid_check<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut this_liquid_type: i32, mut create_merge_tiles_during_gen: bool) {
+    if (!world_gen::in_world_i32_i32_i32(g, x, y, 1i32) || world_gen::solid_tile_i32_i32_bool(g, x, y, false)) {
+        return;
+    }
+    let mut tile: TileRef<'a> = g.grid.at((x - 1i32), y);
+    let mut tile2: TileRef<'a> = g.grid.at((x + 1i32), y);
+    let mut tile3: TileRef<'a> = g.grid.at(x, (y - 1i32));
+    let mut tile4: TileRef<'a> = g.grid.at(x, (y + 1i32));
+    let mut tile5: TileRef<'a> = g.grid.at(x, y);
+    if (((((tile.liquid.get() as i32) > 0i32) && ((tile::liquid_type(g, tile) as i32) != this_liquid_type))
+        || (((tile2.liquid.get() as i32) > 0i32) && ((tile::liquid_type(g, tile2) as i32) != this_liquid_type)))
+        || (((tile3.liquid.get() as i32) > 0i32) && ((tile::liquid_type(g, tile3) as i32) != this_liquid_type)))
+    {
+        let mut water_nearby: bool = ((tile::any_water(g, tile) || tile::any_water(g, tile2)) || tile::any_water(g, tile3));
+        let mut lava_nearby: bool = ((tile::any_lava(g, tile) || tile::any_lava(g, tile2)) || tile::any_lava(g, tile3));
+        let mut honey_nearby: bool = ((tile::any_honey(g, tile) || tile::any_honey(g, tile2)) || tile::any_honey(g, tile3));
+        let mut shimmer_nearby: bool = ((tile::any_shimmer(g, tile) || tile::any_shimmer(g, tile2)) || tile::any_shimmer(g, tile3));
+        let mut num: i32 = 0i32;
+        if ((tile::liquid_type(g, tile) as i32) != this_liquid_type) {
+            num = (num + (tile.liquid.get() as i32));
+            tile.liquid.set(0u8);
+        }
+        if ((tile::liquid_type(g, tile2) as i32) != this_liquid_type) {
+            num = (num + (tile2.liquid.get() as i32));
+            tile2.liquid.set(0u8);
+        }
+        if ((tile::liquid_type(g, tile3) as i32) != this_liquid_type) {
+            num = (num + (tile3.liquid.get() as i32));
+            tile3.liquid.set(0u8);
+        }
+        let mut liquid_merge_tile_type: i32 = 56i32;
+        let mut liquid_merge_type: i32 = 0i32;
+        liquid::get_liquid_merge_types(
+            g,
+            this_liquid_type,
+            &mut liquid_merge_tile_type,
+            &mut liquid_merge_type,
+            water_nearby,
+            lava_nearby,
+            honey_nearby,
+            shimmer_nearby,
+        );
+        if (((num >= 24i32) && (liquid_merge_type != this_liquid_type))
+            && (!tile::active(g, tile5) || unsafe { g.main.tile_obsidian_kill.r() }.at((tile5.type_.get() as i32) as usize).get()))
+        {
+            tile5.liquid.set(0u8);
+            liquid::create_liquid_merge_tile(g, x, y, this_liquid_type, liquid_merge_type, liquid_merge_tile_type, create_merge_tiles_during_gen);
+        }
+    } else {
+        if (((tile4.liquid.get() as i32) <= 0i32) || ((tile::liquid_type(g, tile4) as i32) == this_liquid_type)) {
+            return;
+        }
+        let mut flag: bool = false;
+        if ((tile::active(g, tile5) && unsafe { g.tile_id_sets.is_a_container.r() }.at((tile5.type_.get() as i32) as usize).get())
+            && !unsafe { g.tile_id_sets.is_a_container.r() }.at((tile4.type_.get() as i32) as usize).get())
+        {
+            flag = true;
+        }
+        if ((this_liquid_type != 0i32) && unsafe { g.main.tile_cut.r() }.at((tile4.type_.get() as i32) as usize).get()) {
+            world_gen::kill_tile(g, x, (y + 1i32), false, false, false);
+            {
+                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), ((y + 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
+            }
+        }
+        if !((!tile::active(g, tile4) || unsafe { g.main.tile_obsidian_kill.r() }.at((tile4.type_.get() as i32) as usize).get()) | flag) {
+            return;
+        }
+        if ((tile5.liquid.get() as i32) < 24i32) {
+            tile5.liquid.set(0u8);
+            tile::liquid_type_i32(g, tile5, 0i32);
+            {
+                net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), (x - 1i32), y, 3i32, 0u8);
+            }
+            return;
+        }
+        let mut liquid_merge_tile_type2: i32 = 56i32;
+        let mut liquid_merge_type2: i32 = 0i32;
+        let mut water_nearby2: bool = tile::water(g, tile4);
+        let mut lava_nearby2: bool = tile::lava(g, tile4);
+        let mut honey_nearby2: bool = tile::honey(g, tile4);
+        let mut shimmer_nearby2: bool = tile::shimmer(g, tile4);
+        liquid::get_liquid_merge_types(
+            g,
+            this_liquid_type,
+            &mut liquid_merge_tile_type2,
+            &mut liquid_merge_type2,
+            water_nearby2,
+            lava_nearby2,
+            honey_nearby2,
+            shimmer_nearby2,
+        );
+        tile5.liquid.set(0u8);
+        tile4.liquid.set(0u8);
+        liquid::create_liquid_merge_tile(g, x, (y + 1i32), this_liquid_type, liquid_merge_type2, liquid_merge_tile_type2, create_merge_tiles_during_gen);
+    }
+}
+
+/// `Liquid.LiquidOverwriteStrip` (Liquid.cs:1322).
+#[inline]
+pub fn liquid_overwrite_strip<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut liquid_type: i32) {
+    let mut num: i32 = x;
+    while ((num >= 0i32) && ((g.grid.at(num, y).liquid.get() as i32) > 0i32)) {
+        tile::liquid_type_i32(g, g.grid.at(num, y), liquid_type);
+        num -= 1;
+    }
+    {
+        let mut i: i32 = x;
+        while ((i < g.main.max_tiles_x.get()) && ((g.grid.at(i, y).liquid.get() as i32) > 0i32)) {
+            tile::liquid_type_i32(g, g.grid.at(i, y), liquid_type);
+            i += 1;
+        }
+    }
+}
+
 /// `Liquid.NetSendLiquid` (Liquid.cs:57).
 #[inline]
 pub fn net_send_liquid<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    if g.world_gen.is_generating_or_loading_world.get() {
+        return;
+    }
     {
         g.liquid.net_change_set.get().add(((x & 65535i32).wrapping_shl(16i32 as u32) | (y & 65535i32)));
+    }
+}
+
+/// `Liquid.QuickWater` (Liquid.cs:104).
+pub fn quick_water<'a>(g: &'a Gen, mut verbose: i32, mut min_y: i32, mut max_y: i32) {
+    if g.world_gen.is_generating_or_loading_world.get() {
+        world_gen::shimmer_remove_water(g);
+        if g.world_gen.no_traps_world_gen.get() {
+            world_gen::set_boulder_solidity(g, false);
+        }
+    }
+    unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(true);
+    liquid::tiles_ignore_water(g, true);
+    if (min_y == (-1i32)) {
+        min_y = 3i32;
+    }
+    if (max_y == (-1i32)) {
+        max_y = (g.main.max_tiles_y.get() - 3i32);
+    }
+    {
+        let mut num: i32 = max_y;
+        while (num >= min_y) {
+            liquid::update_progress_display(g, verbose, min_y, max_y, num);
+            {
+                let mut i: i32 = 4i32;
+                while (i < (g.main.max_tiles_x.get() - 4i32)) {
+                    if ((g.grid.at(i, num).liquid.get() as i32) != 0i32) {
+                        liquid::settle_water_at(g, i, num);
+                    }
+                    i += 1;
+                }
+            }
+            num -= 1;
+        }
+    }
+    liquid::tiles_ignore_water(g, false);
+    if g.world_gen.is_generating_or_loading_world.get() {
+        world_gen::shimmer_remove_water(g);
+        if g.world_gen.no_traps_world_gen.get() {
+            world_gen::set_boulder_solidity(g, true);
+        }
+    }
+}
+
+/// `Liquid.SettleWaterAt` (Liquid.cs:150).
+pub fn settle_water_at<'a>(g: &'a Gen, mut origin_x: i32, mut origin_y: i32) {
+    let mut tile: TileRef<'a> = g.grid.at(origin_x, origin_y);
+    liquid::tiles_ignore_water(g, true);
+    if (((tile.liquid.get() as i32) == 0i32) || (tile::active(g, tile) && ((tile.type_.get() as i32) == 379i32))) {
+        return;
+    }
+    let mut num: i32 = origin_x;
+    let mut num2: i32 = origin_y;
+    let mut tile_at_xy_has_lava: bool = tile::lava(g, tile);
+    let mut flag: bool = tile::honey(g, tile);
+    let mut flag2: bool = tile::shimmer(g, tile);
+    let mut num3: i32 = (tile.liquid.get() as i32);
+    let mut b: u8 = tile::liquid_type(g, tile);
+    tile.liquid.set(0u8);
+    let mut flag3: bool = true;
+    'l1: loop {
+        let mut tile2: TileRef<'a> = g.grid.at(num, (num2 + 1i32));
+        let mut flag4: bool = false;
+        while (((num2 < (g.main.max_tiles_y.get() - 5i32)) && ((tile2.liquid.get() as i32) == 0i32))
+            && ((!tile::nactive(g, tile2) || !unsafe { g.main.tile_solid.r() }.at((tile2.type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((tile2.type_.get() as i32) as usize).get()))
+        {
+            num2 += 1;
+            flag4 = true;
+            flag3 = false;
+            tile2 = g.grid.at(num, (num2 + 1i32));
+        }
+        if (((g.world_gen.is_generating_or_loading_world.get() & flag4) && !flag) && !flag2) {
+            if g.world_gen.remix_world_gen.get() {
+                b = (if (((num2 > g.lava_line.get())
+                    && (((num2 as f64) < (g.main.rock_layer.get() - 80.0f64)) || (num2 > (g.main.max_tiles_y.get() - 350i32))))
+                    && !world_gen::ocean_depths(g, num, num2))
+                {
+                    1u8
+                } else {
+                    0u8
+                });
+            } else if (num2 > g.water_line.get()) {
+                b = 1u8;
+            }
+        }
+        let mut num4: i32 = (-1i32);
+        let mut num5: i32 = 0i32;
+        let mut num6: i32 = (-1i32);
+        let mut num7: i32 = 0i32;
+        let mut flag5: bool = false;
+        let mut flag6: bool = false;
+        let mut flag7: bool = false;
+        'l3: loop {
+            if ((g.grid.at((num + (num5 * num4)), num2).liquid.get() as i32) == 0i32) {
+                num6 = num4;
+                num7 = num5;
+            }
+            if ((num4 == (-1i32)) && ((num + (num5 * num4)) < 5i32)) {
+                flag6 = true;
+            } else if ((num4 == 1i32) && ((num + (num5 * num4)) > (g.main.max_tiles_x.get() - 5i32))) {
+                flag5 = true;
+            }
+            tile2 = g.grid.at((num + (num5 * num4)), (num2 + 1i32));
+            if ((((tile2.liquid.get() as i32) != 0i32) && ((tile2.liquid.get() as i32) != 255i32)) && ((tile::liquid_type(g, tile2) as i32) == (b as i32))) {
+                let mut num8: i32 = (255i32 - (tile2.liquid.get() as i32));
+                if (num8 > num3) {
+                    num8 = num3;
+                }
+                tile2.liquid.set((((tile2.liquid.get() as i32) + ((num8 as u8) as i32)) as u8));
+                num3 = (num3 - num8);
+                if (num3 == 0i32) {
+                    break 'l3;
+                }
+            }
+            if (((num2 < (g.main.max_tiles_y.get() - 5i32)) && ((tile2.liquid.get() as i32) == 0i32))
+                && ((!tile::nactive(g, tile2) || !unsafe { g.main.tile_solid.r() }.at((tile2.type_.get() as i32) as usize).get())
+                    || unsafe { g.main.tile_solid_top.r() }.at((tile2.type_.get() as i32) as usize).get()))
+            {
+                flag7 = true;
+                break 'l3;
+            }
+            let mut tile3: TileRef<'a> = g.grid.at((num + ((num5 + 1i32) * num4)), num2);
+            if ((((tile3.liquid.get() as i32) != 0i32) && (!flag3 || (num4 != 1i32)))
+                || ((tile::nactive(g, tile3) && unsafe { g.main.tile_solid.r() }.at((tile3.type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((tile3.type_.get() as i32) as usize).get()))
+            {
+                if (num4 == 1i32) {
+                    flag5 = true;
+                } else {
+                    flag6 = true;
+                }
+            }
+            if (flag6 & flag5) {
+                break 'l3;
+            }
+            if flag5 {
+                num4 = (-1i32);
+                num5 += 1;
+            } else if flag6 {
+                if (num4 == 1i32) {
+                    num5 += 1;
+                }
+                num4 = 1i32;
+            } else {
+                if (num4 == 1i32) {
+                    num5 += 1;
+                }
+                num4 = (-num4);
+            }
+        }
+        num = (num + (num7 * num6));
+        if ((num3 == 0i32) || !flag7) {
+            break 'l1;
+        }
+        num2 += 1;
+    }
+    g.grid.at(num, num2).liquid.set((num3 as u8));
+    tile::liquid_type_i32(g, g.grid.at(num, num2), (b as i32));
+    if ((g.grid.at(num, num2).liquid.get() as i32) > 0i32) {
+        liquid::attempt_to_move_lava(g, num, num2, tile_at_xy_has_lava);
+        liquid::attempt_to_move_honey(g, num, num2, flag);
+        liquid::attempt_to_move_shimmer(g, num, num2, flag2);
+    }
+    liquid::tiles_ignore_water(g, false);
+}
+
+/// `Liquid.ShimmerCheck` (Liquid.cs:1476).
+#[inline]
+pub fn shimmer_check<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    liquid::liquid_check(g, x, y, 3i32, false);
+}
+
+/// `Liquid.StartPanic` (Liquid.cs:975).
+#[inline]
+pub fn start_panic<'a>(g: &'a Gen) {
+    if !g.liquid.panic_mode.get() {
+        g.water_line.set(g.main.max_tiles_y.get());
+        g.liquid.num_liquid.set(0i32);
+        g.liquid_buffer.num_liquid_buffer.set(0i32);
+        g.liquid.panic_counter.set(0i32);
+        g.liquid.panic_mode.set(true);
+        g.liquid.panic_y.set((g.main.max_tiles_y.get() - 3i32));
+        {}
+    }
+}
+
+/// `Liquid.tilesIgnoreWater` (Liquid.cs:69).
+#[inline]
+pub fn tiles_ignore_water<'a>(g: &'a Gen, mut ignore_solids: bool) {
+    world_gen::set_boulder_solidity(g, !ignore_solids);
+    unsafe { g.main.tile_solid.r() }.at((546i32) as usize).set(!ignore_solids);
+}
+
+/// `Liquid.Update` (Liquid.cs:451).
+pub fn update<'a>(g: &'a Gen, this: &mut liquid::Struct) {
+    unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(true);
+    let mut tile: TileRef<'a> = g.grid.at((this.x - 1i32), this.y);
+    let mut tile2: TileRef<'a> = g.grid.at((this.x + 1i32), this.y);
+    let mut tile3: TileRef<'a> = g.grid.at(this.x, (this.y - 1i32));
+    let mut tile4: TileRef<'a> = g.grid.at(this.x, (this.y + 1i32));
+    let mut tile5: TileRef<'a> = g.grid.at(this.x, this.y);
+    if ((tile::nactive(g, tile5) && unsafe { g.main.tile_solid.r() }.at((tile5.type_.get() as i32) as usize).get())
+        && !unsafe { g.main.tile_solid_top.r() }.at((tile5.type_.get() as i32) as usize).get())
+    {
+        let _ = tile5.type_.get();
+        let _ = 10i32;
+        this.kill = 999i32;
+        return;
+    }
+    let mut liquid: u8 = tile5.liquid.get();
+    let mut num: f32 = 0.0f32;
+    if (((this.y > main::get_underworld_layer(g)) && ((tile::liquid_type(g, tile5) as i32) == 0i32)) && ((tile5.liquid.get() as i32) > 0i32)) {
+        let mut b: u8 = 2u8;
+        if ((tile5.liquid.get() as i32) < (b as i32)) {
+            b = tile5.liquid.get();
+        }
+        tile5.liquid.set((((tile5.liquid.get() as i32) - (b as i32)) as u8));
+    }
+    if ((tile5.liquid.get() as i32) == 0i32) {
+        this.kill = 999i32;
+        return;
+    }
+    if tile::lava(g, tile5) {
+        liquid::lava_check(g, this.x, this.y);
+        if !g.liquid.quick_fall.get() {
+            if (this.delay < 5i32) {
+                this.delay += 1;
+                return;
+            }
+            this.delay = 0i32;
+        }
+    } else {
+        if tile::lava(g, tile) {
+            liquid::add_water(g, (this.x - 1i32), this.y);
+        }
+        if tile::lava(g, tile2) {
+            liquid::add_water(g, (this.x + 1i32), this.y);
+        }
+        if tile::lava(g, tile3) {
+            liquid::add_water(g, this.x, (this.y - 1i32));
+        }
+        if tile::lava(g, tile4) {
+            liquid::add_water(g, this.x, (this.y + 1i32));
+        }
+        if tile::honey(g, tile5) {
+            liquid::honey_check(g, this.x, this.y);
+            if !g.liquid.quick_fall.get() {
+                if (this.delay < 10i32) {
+                    this.delay += 1;
+                    return;
+                }
+                this.delay = 0i32;
+            }
+        } else {
+            if tile::honey(g, tile) {
+                liquid::add_water(g, (this.x - 1i32), this.y);
+            }
+            if tile::honey(g, tile2) {
+                liquid::add_water(g, (this.x + 1i32), this.y);
+            }
+            if tile::honey(g, tile3) {
+                liquid::add_water(g, this.x, (this.y - 1i32));
+            }
+            if tile::honey(g, tile4) {
+                liquid::add_water(g, this.x, (this.y + 1i32));
+            }
+            if tile::shimmer(g, tile5) {
+                liquid::shimmer_check(g, this.x, this.y);
+            } else {
+                if tile::shimmer(g, tile) {
+                    liquid::add_water(g, (this.x - 1i32), this.y);
+                }
+                if tile::shimmer(g, tile2) {
+                    liquid::add_water(g, (this.x + 1i32), this.y);
+                }
+                if tile::shimmer(g, tile3) {
+                    liquid::add_water(g, this.x, (this.y - 1i32));
+                }
+                if tile::shimmer(g, tile4) {
+                    liquid::add_water(g, this.x, (this.y + 1i32));
+                }
+            }
+        }
+    }
+    if ((((!tile::nactive(g, tile4) || !unsafe { g.main.tile_solid.r() }.at((tile4.type_.get() as i32) as usize).get())
+        || unsafe { g.main.tile_solid_top.r() }.at((tile4.type_.get() as i32) as usize).get())
+        && (((tile4.liquid.get() as i32) <= 0i32) || ((tile::liquid_type(g, tile4) as i32) == (tile::liquid_type(g, tile5) as i32))))
+        && ((tile4.liquid.get() as i32) < 255i32))
+    {
+        let mut flag: bool = false;
+        num = ((255i32 - (tile4.liquid.get() as i32)) as f32);
+        if (num > ((tile5.liquid.get() as i32) as f32)) {
+            num = ((tile5.liquid.get() as i32) as f32);
+        }
+        if ((num == 1.0f32) && ((tile5.liquid.get() as i32) == 255i32)) {
+            flag = true;
+        }
+        if !flag {
+            tile5.liquid.set((((tile5.liquid.get() as i32) - ((i32_f64((num as f64)) as u8) as i32)) as u8));
+        }
+        tile4.liquid.set((((tile4.liquid.get() as i32) + ((i32_f64((num as f64)) as u8) as i32)) as u8));
+        tile::liquid_type_i32(g, tile4, (tile::liquid_type(g, tile5) as i32));
+        liquid::add_water(g, this.x, (this.y + 1i32));
+        tile::skip_liquid_bool(g, tile4, true);
+        tile::skip_liquid_bool(g, tile5, true);
+        if (g.liquid.quick_settle.get() && ((tile5.liquid.get() as i32) > 250i32)) {
+            tile5.liquid.set(255u8);
+        } else if !flag {
+            liquid::add_water(g, (this.x - 1i32), this.y);
+            liquid::add_water(g, (this.x + 1i32), this.y);
+        }
+    }
+    if ((tile5.liquid.get() as i32) > 0i32) {
+        let mut flag2: bool = true;
+        let mut flag3: bool = true;
+        let mut flag4: bool = true;
+        let mut flag5: bool = true;
+        if ((tile::nactive(g, tile) && unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+            && !unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get())
+        {
+            flag2 = false;
+        } else if (((tile.liquid.get() as i32) > 0i32) && ((tile::liquid_type(g, tile) as i32) != (tile::liquid_type(g, tile5) as i32))) {
+            flag2 = false;
+        } else if ((tile::nactive(g, g.grid.at((this.x - 2i32), this.y))
+            && unsafe { g.main.tile_solid.r() }.at((g.grid.at((this.x - 2i32), this.y).type_.get() as i32) as usize).get())
+            && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((this.x - 2i32), this.y).type_.get() as i32) as usize).get())
+        {
+            flag4 = false;
+        } else if ((g.grid.at((this.x - 2i32), this.y).liquid.get() as i32) == 0i32) {
+            flag4 = false;
+        } else if (((g.grid.at((this.x - 2i32), this.y).liquid.get() as i32) > 0i32)
+            && ((tile::liquid_type(g, g.grid.at((this.x - 2i32), this.y)) as i32) != (tile::liquid_type(g, tile5) as i32)))
+        {
+            flag4 = false;
+        }
+        if ((tile::nactive(g, tile2) && unsafe { g.main.tile_solid.r() }.at((tile2.type_.get() as i32) as usize).get())
+            && !unsafe { g.main.tile_solid_top.r() }.at((tile2.type_.get() as i32) as usize).get())
+        {
+            flag3 = false;
+        } else if (((tile2.liquid.get() as i32) > 0i32) && ((tile::liquid_type(g, tile2) as i32) != (tile::liquid_type(g, tile5) as i32))) {
+            flag3 = false;
+        } else if ((tile::nactive(g, g.grid.at((this.x + 2i32), this.y))
+            && unsafe { g.main.tile_solid.r() }.at((g.grid.at((this.x + 2i32), this.y).type_.get() as i32) as usize).get())
+            && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((this.x + 2i32), this.y).type_.get() as i32) as usize).get())
+        {
+            flag5 = false;
+        } else if ((g.grid.at((this.x + 2i32), this.y).liquid.get() as i32) == 0i32) {
+            flag5 = false;
+        } else if (((g.grid.at((this.x + 2i32), this.y).liquid.get() as i32) > 0i32)
+            && ((tile::liquid_type(g, g.grid.at((this.x + 2i32), this.y)) as i32) != (tile::liquid_type(g, tile5) as i32)))
+        {
+            flag5 = false;
+        }
+        let mut num2: i32 = 0i32;
+        if ((tile5.liquid.get() as i32) < 3i32) {
+            num2 = (-1i32);
+        }
+        if ((tile5.liquid.get() as i32) > 250i32) {
+            flag4 = false;
+            flag5 = false;
+        }
+        if (flag2 & flag3) {
+            if (flag4 & flag5) {
+                let mut flag6: bool = true;
+                let mut flag7: bool = true;
+                if ((tile::nactive(g, g.grid.at((this.x - 3i32), this.y))
+                    && unsafe { g.main.tile_solid.r() }.at((g.grid.at((this.x - 3i32), this.y).type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((this.x - 3i32), this.y).type_.get() as i32) as usize).get())
+                {
+                    flag6 = false;
+                } else if ((g.grid.at((this.x - 3i32), this.y).liquid.get() as i32) == 0i32) {
+                    flag6 = false;
+                } else if ((tile::liquid_type(g, g.grid.at((this.x - 3i32), this.y)) as i32) != (tile::liquid_type(g, tile5) as i32)) {
+                    flag6 = false;
+                }
+                if ((tile::nactive(g, g.grid.at((this.x + 3i32), this.y))
+                    && unsafe { g.main.tile_solid.r() }.at((g.grid.at((this.x + 3i32), this.y).type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((this.x + 3i32), this.y).type_.get() as i32) as usize).get())
+                {
+                    flag7 = false;
+                } else if ((g.grid.at((this.x + 3i32), this.y).liquid.get() as i32) == 0i32) {
+                    flag7 = false;
+                } else if ((tile::liquid_type(g, g.grid.at((this.x + 3i32), this.y)) as i32) != (tile::liquid_type(g, tile5) as i32)) {
+                    flag7 = false;
+                }
+                if (flag6 & flag7) {
+                    num = (((((((((tile.liquid.get() as i32) + (tile2.liquid.get() as i32)) + (g.grid.at((this.x - 2i32), this.y).liquid.get() as i32))
+                        + (g.grid.at((this.x + 2i32), this.y).liquid.get() as i32))
+                        + (g.grid.at((this.x - 3i32), this.y).liquid.get() as i32))
+                        + (g.grid.at((this.x + 3i32), this.y).liquid.get() as i32))
+                        + (tile5.liquid.get() as i32))
+                        + num2) as f32);
+                    num = (math::round(((num / 7.0f32) as f64)) as f32);
+                    let mut num3: i32 = 0i32;
+                    tile::liquid_type_i32(g, tile, (tile::liquid_type(g, tile5) as i32));
+                    if ((tile.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                        tile.liquid.set((i32_f64((num as f64)) as u8));
+                        liquid::add_water(g, (this.x - 1i32), this.y);
+                    } else {
+                        num3 += 1;
+                    }
+                    tile::liquid_type_i32(g, tile2, (tile::liquid_type(g, tile5) as i32));
+                    if ((tile2.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                        tile2.liquid.set((i32_f64((num as f64)) as u8));
+                        liquid::add_water(g, (this.x + 1i32), this.y);
+                    } else {
+                        num3 += 1;
+                    }
+                    tile::liquid_type_i32(g, g.grid.at((this.x - 2i32), this.y), (tile::liquid_type(g, tile5) as i32));
+                    if ((g.grid.at((this.x - 2i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                        g.grid.at((this.x - 2i32), this.y).liquid.set((i32_f64((num as f64)) as u8));
+                        liquid::add_water(g, (this.x - 2i32), this.y);
+                    } else {
+                        num3 += 1;
+                    }
+                    tile::liquid_type_i32(g, g.grid.at((this.x + 2i32), this.y), (tile::liquid_type(g, tile5) as i32));
+                    if ((g.grid.at((this.x + 2i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                        g.grid.at((this.x + 2i32), this.y).liquid.set((i32_f64((num as f64)) as u8));
+                        liquid::add_water(g, (this.x + 2i32), this.y);
+                    } else {
+                        num3 += 1;
+                    }
+                    tile::liquid_type_i32(g, g.grid.at((this.x - 3i32), this.y), (tile::liquid_type(g, tile5) as i32));
+                    if ((g.grid.at((this.x - 3i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                        g.grid.at((this.x - 3i32), this.y).liquid.set((i32_f64((num as f64)) as u8));
+                        liquid::add_water(g, (this.x - 3i32), this.y);
+                    } else {
+                        num3 += 1;
+                    }
+                    tile::liquid_type_i32(g, g.grid.at((this.x + 3i32), this.y), (tile::liquid_type(g, tile5) as i32));
+                    if ((g.grid.at((this.x + 3i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                        g.grid.at((this.x + 3i32), this.y).liquid.set((i32_f64((num as f64)) as u8));
+                        liquid::add_water(g, (this.x + 3i32), this.y);
+                    } else {
+                        num3 += 1;
+                    }
+                    if (((tile.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                        || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                    {
+                        liquid::add_water(g, (this.x - 1i32), this.y);
+                    }
+                    if (((tile2.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                        || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                    {
+                        liquid::add_water(g, (this.x + 1i32), this.y);
+                    }
+                    if (((g.grid.at((this.x - 2i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                        || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                    {
+                        liquid::add_water(g, (this.x - 2i32), this.y);
+                    }
+                    if (((g.grid.at((this.x + 2i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                        || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                    {
+                        liquid::add_water(g, (this.x + 2i32), this.y);
+                    }
+                    if (((g.grid.at((this.x - 3i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                        || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                    {
+                        liquid::add_water(g, (this.x - 3i32), this.y);
+                    }
+                    if (((g.grid.at((this.x + 3i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                        || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                    {
+                        liquid::add_water(g, (this.x + 3i32), this.y);
+                    }
+                    if ((num3 != 6i32) || ((tile3.liquid.get() as i32) <= 0i32)) {
+                        tile5.liquid.set((i32_f64((num as f64)) as u8));
+                    }
+                } else {
+                    let mut num4: i32 = 0i32;
+                    num = (((((((tile.liquid.get() as i32) + (tile2.liquid.get() as i32)) + (g.grid.at((this.x - 2i32), this.y).liquid.get() as i32))
+                        + (g.grid.at((this.x + 2i32), this.y).liquid.get() as i32))
+                        + (tile5.liquid.get() as i32))
+                        + num2) as f32);
+                    num = (math::round(((num / 5.0f32) as f64)) as f32);
+                    tile::liquid_type_i32(g, tile, (tile::liquid_type(g, tile5) as i32));
+                    if ((tile.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                        tile.liquid.set((i32_f64((num as f64)) as u8));
+                        liquid::add_water(g, (this.x - 1i32), this.y);
+                    } else {
+                        num4 += 1;
+                    }
+                    tile::liquid_type_i32(g, tile2, (tile::liquid_type(g, tile5) as i32));
+                    if ((tile2.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                        tile2.liquid.set((i32_f64((num as f64)) as u8));
+                        liquid::add_water(g, (this.x + 1i32), this.y);
+                    } else {
+                        num4 += 1;
+                    }
+                    tile::liquid_type_i32(g, g.grid.at((this.x - 2i32), this.y), (tile::liquid_type(g, tile5) as i32));
+                    if ((g.grid.at((this.x - 2i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                        g.grid.at((this.x - 2i32), this.y).liquid.set((i32_f64((num as f64)) as u8));
+                        liquid::add_water(g, (this.x - 2i32), this.y);
+                    } else {
+                        num4 += 1;
+                    }
+                    tile::liquid_type_i32(g, g.grid.at((this.x + 2i32), this.y), (tile::liquid_type(g, tile5) as i32));
+                    if ((g.grid.at((this.x + 2i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                        g.grid.at((this.x + 2i32), this.y).liquid.set((i32_f64((num as f64)) as u8));
+                        liquid::add_water(g, (this.x + 2i32), this.y);
+                    } else {
+                        num4 += 1;
+                    }
+                    if (((tile.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                        || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                    {
+                        liquid::add_water(g, (this.x - 1i32), this.y);
+                    }
+                    if (((tile2.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                        || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                    {
+                        liquid::add_water(g, (this.x + 1i32), this.y);
+                    }
+                    if (((g.grid.at((this.x - 2i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                        || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                    {
+                        liquid::add_water(g, (this.x - 2i32), this.y);
+                    }
+                    if (((g.grid.at((this.x + 2i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                        || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                    {
+                        liquid::add_water(g, (this.x + 2i32), this.y);
+                    }
+                    if ((num4 != 4i32) || ((tile3.liquid.get() as i32) <= 0i32)) {
+                        tile5.liquid.set((i32_f64((num as f64)) as u8));
+                    }
+                }
+            } else if flag4 {
+                num = ((((((tile.liquid.get() as i32) + (tile2.liquid.get() as i32)) + (g.grid.at((this.x - 2i32), this.y).liquid.get() as i32))
+                    + (tile5.liquid.get() as i32))
+                    + num2) as f32);
+                num = (math::round(((num / 4.0f32) as f64)) as f32);
+                tile::liquid_type_i32(g, tile, (tile::liquid_type(g, tile5) as i32));
+                if (((tile.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                    || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                {
+                    tile.liquid.set((i32_f64((num as f64)) as u8));
+                    liquid::add_water(g, (this.x - 1i32), this.y);
+                }
+                tile::liquid_type_i32(g, tile2, (tile::liquid_type(g, tile5) as i32));
+                if (((tile2.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                    || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                {
+                    tile2.liquid.set((i32_f64((num as f64)) as u8));
+                    liquid::add_water(g, (this.x + 1i32), this.y);
+                }
+                tile::liquid_type_i32(g, g.grid.at((this.x - 2i32), this.y), (tile::liquid_type(g, tile5) as i32));
+                if (((g.grid.at((this.x - 2i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                    || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                {
+                    g.grid.at((this.x - 2i32), this.y).liquid.set((i32_f64((num as f64)) as u8));
+                    liquid::add_water(g, (this.x - 2i32), this.y);
+                }
+                tile5.liquid.set((i32_f64((num as f64)) as u8));
+            } else if flag5 {
+                num = ((((((tile.liquid.get() as i32) + (tile2.liquid.get() as i32)) + (g.grid.at((this.x + 2i32), this.y).liquid.get() as i32))
+                    + (tile5.liquid.get() as i32))
+                    + num2) as f32);
+                num = (math::round(((num / 4.0f32) as f64)) as f32);
+                tile::liquid_type_i32(g, tile, (tile::liquid_type(g, tile5) as i32));
+                if (((tile.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                    || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                {
+                    tile.liquid.set((i32_f64((num as f64)) as u8));
+                    liquid::add_water(g, (this.x - 1i32), this.y);
+                }
+                tile::liquid_type_i32(g, tile2, (tile::liquid_type(g, tile5) as i32));
+                if (((tile2.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                    || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                {
+                    tile2.liquid.set((i32_f64((num as f64)) as u8));
+                    liquid::add_water(g, (this.x + 1i32), this.y);
+                }
+                tile::liquid_type_i32(g, g.grid.at((this.x + 2i32), this.y), (tile::liquid_type(g, tile5) as i32));
+                if (((g.grid.at((this.x + 2i32), this.y).liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                    || ((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+                {
+                    g.grid.at((this.x + 2i32), this.y).liquid.set((i32_f64((num as f64)) as u8));
+                    liquid::add_water(g, (this.x + 2i32), this.y);
+                }
+                tile5.liquid.set((i32_f64((num as f64)) as u8));
+            } else {
+                num = (((((tile.liquid.get() as i32) + (tile2.liquid.get() as i32)) + (tile5.liquid.get() as i32)) + num2) as f32);
+                num = (math::round(((num / 3.0f32) as f64)) as f32);
+                if ((num == 254.0f32) && (g.rand().next_i32(30i32) == 0i32)) {
+                    num = 255.0f32;
+                }
+                tile::liquid_type_i32(g, tile, (tile::liquid_type(g, tile5) as i32));
+                if ((tile.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                    tile.liquid.set((i32_f64((num as f64)) as u8));
+                    liquid::add_water(g, (this.x - 1i32), this.y);
+                }
+                tile::liquid_type_i32(g, tile2, (tile::liquid_type(g, tile5) as i32));
+                if ((tile2.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                    tile2.liquid.set((i32_f64((num as f64)) as u8));
+                    liquid::add_water(g, (this.x + 1i32), this.y);
+                }
+                tile5.liquid.set((i32_f64((num as f64)) as u8));
+            }
+        } else if flag2 {
+            num = ((((tile.liquid.get() as i32) + (tile5.liquid.get() as i32)) + num2) as f32);
+            num = (math::round(((num / 2.0f32) as f64)) as f32);
+            if ((tile.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                tile.liquid.set((i32_f64((num as f64)) as u8));
+            }
+            tile::liquid_type_i32(g, tile, (tile::liquid_type(g, tile5) as i32));
+            if (((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                || ((tile.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+            {
+                liquid::add_water(g, (this.x - 1i32), this.y);
+            }
+            tile5.liquid.set((i32_f64((num as f64)) as u8));
+        } else if flag3 {
+            num = ((((tile2.liquid.get() as i32) + (tile5.liquid.get() as i32)) + num2) as f32);
+            num = (math::round(((num / 2.0f32) as f64)) as f32);
+            if ((tile2.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)) {
+                tile2.liquid.set((i32_f64((num as f64)) as u8));
+            }
+            tile::liquid_type_i32(g, tile2, (tile::liquid_type(g, tile5) as i32));
+            if (((tile5.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32))
+                || ((tile2.liquid.get() as i32) != ((i32_f64((num as f64)) as u8) as i32)))
+            {
+                liquid::add_water(g, (this.x + 1i32), this.y);
+            }
+            tile5.liquid.set((i32_f64((num as f64)) as u8));
+        }
+    }
+    if ((tile5.liquid.get() as i32) != (liquid as i32)) {
+        if (((tile5.liquid.get() as i32) == 254i32) && ((liquid as i32) == 255i32)) {
+            if g.liquid.quick_settle.get() {
+                tile5.liquid.set(255u8);
+                this.kill += 1;
+            } else {
+                this.kill += 1;
+            }
+        } else {
+            liquid::add_water(g, this.x, (this.y - 1i32));
+            this.kill = 0i32;
+        }
+    } else {
+        this.kill += 1;
+    }
+}
+
+/// `Liquid.UpdateLiquid` (Liquid.cs:992).
+pub fn update_liquid<'a>(g: &'a Gen) {
+    let mut num: i32 = 8i32;
+    liquid::tiles_ignore_water(g, true);
+    if !g.world_gen.is_generating_or_loading_world.get() {
+        let mut num2: i32 = 0i32;
+        {
+            let mut i: i32 = 0i32;
+            while (i < 15i32) {
+                if unsafe { g.main.player.r() }.at((i) as usize).get().active.get() {
+                    num2 += 1;
+                }
+                i += 1;
+            }
+        }
+        g.liquid.cycles.set((10i32 + (num2 / 3i32)));
+        g.liquid.cur_max_liquid.set((g.liquid.max_liquid.get() - (num2 * 250i32)));
+        num = (10i32 + (num2 / 3i32));
+        if g.main.setting_use_reduced_max_liquids.get() {
+            g.liquid.cur_max_liquid.set(5000i32);
+        }
+    }
+    if !g.world_gen.is_generating_or_loading_world.get() {
+        if !g.liquid.panic_mode.get() {
+            if ((g.liquid_buffer.num_liquid_buffer.get() as f64) >= ((g.liquid.max_liquid_buffer.get() as f64) * 0.9f64)) {
+                g.liquid.panic_counter.set(g.liquid.panic_counter.get() + 1);
+                if (g.liquid.panic_counter.get() > 3600i32) {
+                    liquid::start_panic(g);
+                }
+            } else {
+                g.liquid.panic_counter.set(0i32);
+            }
+        }
+        if g.liquid.panic_mode.get() {
+            let mut num3: i32 = 0i32;
+            'l2: while ((g.liquid.panic_y.get() >= 3i32) && (num3 < 5i32)) {
+                num3 += 1;
+                liquid::quick_water(g, 0i32, g.liquid.panic_y.get(), g.liquid.panic_y.get());
+                g.liquid.panic_y.set(g.liquid.panic_y.get() - 1);
+                if (g.liquid.panic_y.get() >= 3i32) {
+                    continue 'l2;
+                }
+                g.liquid.panic_counter.set(0i32);
+                g.liquid.panic_mode.set(false);
+                world_gen::water_check(g);
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < 255i32) {
+                        {
+                            let mut k: i32 = 0i32;
+                            while (k < g.main.max_sections_x.get()) {
+                                {
+                                    let mut l: i32 = 0i32;
+                                    while (l < g.main.max_sections_y.get()) {
+                                        cut::<()>("Netplay.Clients[j].TileSections[k, l]");
+                                        l += 1;
+                                    }
+                                }
+                                k += 1;
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+            }
+            return;
+        }
+    }
+    let mut flag: bool = g.liquid.quick_settle.get();
+    if g.main.setting_use_reduced_max_liquids.get() {
+        flag = (flag | (g.liquid.num_liquid.get() > 2000i32));
+    }
+    if flag {
+        g.liquid.quick_fall.set(true);
+    } else {
+        g.liquid.quick_fall.set(false);
+    }
+    g.liquid.wet_counter.set(g.liquid.wet_counter.get() + 1);
+    let mut num4: i32 = (g.liquid.cur_max_liquid.get() / g.liquid.cycles.get());
+    let mut num5: i32 = (num4 * (g.liquid.wet_counter.get() - 1i32));
+    let mut num6: i32 = (num4 * g.liquid.wet_counter.get());
+    if (g.liquid.wet_counter.get() == g.liquid.cycles.get()) {
+        num6 = g.liquid.num_liquid.get();
+    }
+    if (num6 > g.liquid.num_liquid.get()) {
+        num6 = g.liquid.num_liquid.get();
+        let _ = 2i32;
+        g.liquid.wet_counter.set(g.liquid.cycles.get());
+    }
+    if g.liquid.quick_fall.get() {
+        {
+            let mut m: i32 = num5;
+            while (m < num6) {
+                {
+                    let v_ = &unsafe { g.main.liquid.r() }.at((m) as usize);
+                    let w_ = 10i32;
+                    let mut t_ = v_.get();
+                    t_.delay = w_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &unsafe { g.main.liquid.r() }.at((m) as usize);
+                    let mut t_ = v_.get();
+                    liquid::update(g, &mut t_);
+                    v_.set(t_);
+                };
+                tile::skip_liquid_bool(
+                    g,
+                    g.grid.at(unsafe { g.main.liquid.r() }.at((m) as usize).get().x, unsafe { g.main.liquid.r() }.at((m) as usize).get().y),
+                    false,
+                );
+                m += 1;
+            }
+        }
+    } else {
+        {
+            let mut n: i32 = num5;
+            while (n < num6) {
+                if !tile::skip_liquid(
+                    g,
+                    g.grid.at(unsafe { g.main.liquid.r() }.at((n) as usize).get().x, unsafe { g.main.liquid.r() }.at((n) as usize).get().y),
+                ) {
+                    {
+                        let v_ = &unsafe { g.main.liquid.r() }.at((n) as usize);
+                        let mut t_ = v_.get();
+                        liquid::update(g, &mut t_);
+                        v_.set(t_);
+                    };
+                } else {
+                    tile::skip_liquid_bool(
+                        g,
+                        g.grid.at(unsafe { g.main.liquid.r() }.at((n) as usize).get().x, unsafe { g.main.liquid.r() }.at((n) as usize).get().y),
+                        false,
+                    );
+                }
+                n += 1;
+            }
+        }
+    }
+    if (g.liquid.wet_counter.get() >= g.liquid.cycles.get()) {
+        g.liquid.wet_counter.set(0i32);
+        {
+            let mut num7: i32 = (g.liquid.num_liquid.get() - 1i32);
+            while (num7 >= 0i32) {
+                if (unsafe { g.main.liquid.r() }.at((num7) as usize).get().kill >= num) {
+                    if ((g
+                        .grid
+                        .at(unsafe { g.main.liquid.r() }.at((num7) as usize).get().x, unsafe { g.main.liquid.r() }.at((num7) as usize).get().y)
+                        .liquid
+                        .get() as i32)
+                        == 254i32)
+                    {
+                        g.grid
+                            .at(unsafe { g.main.liquid.r() }.at((num7) as usize).get().x, unsafe { g.main.liquid.r() }.at((num7) as usize).get().y)
+                            .liquid
+                            .set(255u8);
+                    }
+                    liquid::del_water(g, num7);
+                }
+                num7 -= 1;
+            }
+        }
+        let mut num8: i32 = (g.liquid.cur_max_liquid.get() - (g.liquid.cur_max_liquid.get() - g.liquid.num_liquid.get()));
+        if (num8 > g.liquid_buffer.num_liquid_buffer.get()) {
+            num8 = g.liquid_buffer.num_liquid_buffer.get();
+        }
+        {
+            let mut num9: i32 = 0i32;
+            while (num9 < num8) {
+                tile::checking_liquid_bool(
+                    g,
+                    g.grid.at(unsafe { g.main.liquid_buffer.r() }.at((0i32) as usize).get().x, unsafe { g.main.liquid_buffer.r() }.at((0i32) as usize).get().y),
+                    false,
+                );
+                liquid::add_water(
+                    g,
+                    unsafe { g.main.liquid_buffer.r() }.at((0i32) as usize).get().x,
+                    unsafe { g.main.liquid_buffer.r() }.at((0i32) as usize).get().y,
+                );
+                liquid_buffer::del_buffer(g, 0i32);
+                num9 += 1;
+            }
+        }
+        if (((g.liquid.num_liquid.get() > 0i32) && (g.liquid.num_liquid.get() > (g.liquid.stuck_amount.get() - 50i32)))
+            && (g.liquid.num_liquid.get() < (g.liquid.stuck_amount.get() + 50i32)))
+        {
+            g.liquid.stuck_count.set(g.liquid.stuck_count.get() + 1);
+            if (g.liquid.stuck_count.get() >= 10000i32) {
+                g.liquid.stuck.set(true);
+                {
+                    let mut num10: i32 = (g.liquid.num_liquid.get() - 1i32);
+                    while (num10 >= 0i32) {
+                        liquid::del_water(g, num10);
+                        num10 -= 1;
+                    }
+                }
+                g.liquid.stuck.set(false);
+                g.liquid.stuck_count.set(0i32);
+            }
+        } else {
+            g.liquid.stuck_count.set(0i32);
+            g.liquid.stuck_amount.set(g.liquid.num_liquid.get());
+        }
+    }
+    if (!g.world_gen.is_generating_or_loading_world.get() && (unsafe { g.liquid.net_change_set.r() }.count() > 0i32)) {
+        {
+            let s_ = g.liquid.net_change_set.get();
+            let w_ = g.liquid.swap_net_change_set.get();
+            g.liquid.net_change_set.set(w_);
+            g.liquid.swap_net_change_set.set(s_);
+        };
+        net_liquid_module::create_and_broadcast_by_chunk(g, g.liquid.swap_net_change_set.get());
+        g.liquid.swap_net_change_set.get().clear();
+    }
+    liquid::tiles_ignore_water(g, false);
+}
+
+/// `Liquid.UpdateProgressDisplay` (Liquid.cs:435).
+#[inline]
+pub fn update_progress_display<'a>(g: &'a Gen, mut verbose: i32, mut min_y: i32, mut max_y: i32, mut y: i32) {
+    if (verbose > 0i32) {
+        let mut num: f32 = (((max_y - y) as f32) / (((max_y - min_y) + 1i32) as f32));
+        num = (num / (verbose as f32));
+    } else if (verbose < 0i32) {
+        let mut num2: f32 = (((max_y - y) as f32) / (((max_y - min_y) + 1i32) as f32));
+        num2 = (num2 / ((-verbose) as f32));
     }
 }

@@ -6,6 +6,7 @@
 Terraria.Main.tile	done: the tile store (15b-0)
 Terraria.GameContent.Items.ItemVariantCondition.IsMet	done: given.rs, variant_wanted
 Terraria.WorldGen._generator	done: trs_worldgen
+Terraria.WorldGen.Manifest	done: game.rs, manifest
 Terraria.Main.AutogenProgress	done: trs_worldgen
 
 # Never needed
@@ -19,15 +20,12 @@ Terraria.Main.OnTickForThirdPartySoftwareOnly	never: for other programs
 Terraria.WorldGen+Hooks.OnWorldGenConfigProcess	never: for other programs
 
 # Files
-Terraria.IO.*	15b-3
-Terraria.WorldGen.Manifest	15b-3
-Terraria.WorldGen+Hooks.OnWorldLoad	15b-3
+Terraria.IO.*	done: files.rs (settings: trs_client config_file.rs)
+Terraria.WorldGen+Hooks.OnWorldLoad	15b-7
 
 # The world
 Terraria.WorldGen+SecretSeed._sound	client
-Terraria.WorldGen.roomTiles	15b-6
 Terraria.WorldGen*	15b-4
-Terraria.Utils._floodFillBitset	15b-4
 
 # Players and items
 Terraria.GetItemSettings.*	15b-5
@@ -65,7 +63,7 @@ Terraria.Main.OnEngine*	15b-9
 Terraria.Main.tServer	13
 
 # Names of kinds as text, used by the files
-=outside: ReLogic.Reflection.IdDictionary	15b-3
+=outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
 
 # The client's: only drawing, sound, texts, input and menus
 =outside: Microsoft.Xna.	client

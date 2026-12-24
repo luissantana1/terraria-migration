@@ -306,10 +306,10 @@ pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
 
 /// `GameContent.Tile_Entities.TELogicSensor.ReadExtraData` (TELogicSensor.cs:390).
 #[inline]
-pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Cut, mut game_version: i32, mut network_send: bool) {
+pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {
     if !network_send {
-        this.te_logic_sensor_logic_check.set((cut::<u8>("System.IO.BinaryReader.ReadByte") as i32));
-        this.te_logic_sensor_on.set(cut::<bool>("System.IO.BinaryReader.ReadBoolean"));
+        this.te_logic_sensor_logic_check.set((reader.read_byte() as i32));
+        this.te_logic_sensor_on.set(reader.read_boolean());
     }
 }
 
@@ -423,9 +423,9 @@ pub fn valid_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
 
 /// `GameContent.Tile_Entities.TELogicSensor.WriteExtraData` (TELogicSensor.cs:381).
 #[inline]
-pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut writer: Cut, mut network_send: bool) {
+pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut writer: Stream, mut network_send: bool) {
     if !network_send {
-        cut::<()>("System.IO.BinaryWriter.Write");
-        cut::<()>("System.IO.BinaryWriter.Write");
+        writer.write_u8((this.te_logic_sensor_logic_check.get() as u8));
+        writer.write_bool(this.te_logic_sensor_on.get());
     }
 }

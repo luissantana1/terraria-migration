@@ -36,6 +36,27 @@ pub fn contains_items<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> bool {
     return false;
 }
 
+/// `GameContent.Tile_Entities.TEHatRack.FixLoadedData` (TEHatRack.cs:441).
+#[inline]
+pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    let mut items: Arr<Ref<item::Object>> = this.te_hat_rack_items.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < items.len()) {
+            item::fix_against_exploit(g, &items.at((i) as usize).get());
+            i += 1;
+        }
+    }
+    items = this.te_hat_rack_dyes.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < items.len()) {
+            item::fix_against_exploit(g, &items.at((i) as usize).get());
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.Tile_Entities.TEHatRack.Framing_CheckTile` (TEHatRack.cs:118).
 pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     if g.world_gen.destroy_object.get() {
@@ -131,6 +152,17 @@ pub fn is_breakable<'a>(g: &'a Gen, mut click_x: i32, mut click_y: i32) -> bool 
     return true;
 }
 
+/// `GameContent.Tile_Entities.TEHatRack.IsTileValidForEntity` (TEHatRack.cs:407).
+#[inline]
+pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut x: i32, mut y: i32) -> bool {
+    if (((!tile::active(g, g.grid.at(x, y)) || ((g.grid.at(x, y).type_.get() as i32) != 475i32)) || ((g.grid.at(x, y).frame_y.get() as i32) != 0i32))
+        || (((g.grid.at(x, y).frame_x.get() as i32) % 54i32) != 0i32))
+    {
+        return false;
+    }
+    return true;
+}
+
 /// `GameContent.Tile_Entities.TEHatRack..ctor` (TEHatRack.cs:27).
 pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     this.te_hat_rack_items.set(Arr::<Ref<item::Object>>::new(2i32));
@@ -165,4 +197,69 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     };
     init(g, &o_);
     o_
+}
+
+/// `GameContent.Tile_Entities.TEHatRack.ReadExtraData` (TEHatRack.cs:86).
+pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {
+    let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, reader.read_byte());
+    {
+        let mut i: i32 = 0i32;
+        while (i < 2i32) {
+            this.te_hat_rack_items.get().at((i) as usize).set(item::new(g));
+            let mut item: Ref<item::Object> = unsafe { this.te_hat_rack_items.r() }.at((i) as usize).get();
+            if bits_byte::get_item(g, &mut bits_byte, i) {
+                item::net_defaults(g, &item, (reader.read_int16() as i32));
+                crate::given::item_prefix_i32(g, &item, (reader.read_byte() as i32));
+                item.stack.set((reader.read_int16() as i32));
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < 2i32) {
+            this.te_hat_rack_dyes.get().at((j) as usize).set(item::new(g));
+            let mut item2: Ref<item::Object> = unsafe { this.te_hat_rack_dyes.r() }.at((j) as usize).get();
+            if bits_byte::get_item(g, &mut bits_byte, (j + 2i32)) {
+                item::net_defaults(g, &item2, (reader.read_int16() as i32));
+                crate::given::item_prefix_i32(g, &item2, (reader.read_byte() as i32));
+                item2.stack.set((reader.read_int16() as i32));
+            }
+            j += 1;
+        }
+    }
+}
+
+/// `GameContent.Tile_Entities.TEHatRack.WriteExtraData` (TEHatRack.cs:56).
+pub fn write_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut writer: Stream, mut network_send: bool) {
+    let mut bits_byte: bits_byte::Struct = bits_byte::op_implicit_u8(g, 0u8);
+    bits_byte::set_item(g, &mut bits_byte, 0i32, !item::get_is_air(g, &unsafe { this.te_hat_rack_items.r() }.at((0i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte, 1i32, !item::get_is_air(g, &unsafe { this.te_hat_rack_items.r() }.at((1i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte, 2i32, !item::get_is_air(g, &unsafe { this.te_hat_rack_dyes.r() }.at((0i32) as usize).get()));
+    bits_byte::set_item(g, &mut bits_byte, 3i32, !item::get_is_air(g, &unsafe { this.te_hat_rack_dyes.r() }.at((1i32) as usize).get()));
+    writer.write_u8(bits_byte::op_implicit_bits_byte(g, bits_byte));
+    {
+        let mut i: i32 = 0i32;
+        while (i < 2i32) {
+            let mut item: Ref<item::Object> = unsafe { this.te_hat_rack_items.r() }.at((i) as usize).get();
+            if !item::get_is_air(g, &item) {
+                writer.write_i16((item.type_.get() as i16));
+                writer.write_u8(item.prefix.get());
+                writer.write_i16((item.stack.get() as i16));
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < 2i32) {
+            let mut item2: Ref<item::Object> = unsafe { this.te_hat_rack_dyes.r() }.at((j) as usize).get();
+            if !item::get_is_air(g, &item2) {
+                writer.write_i16((item2.type_.get() as i16));
+                writer.write_u8(item2.prefix.get());
+                writer.write_i16((item2.stack.get() as i16));
+            }
+            j += 1;
+        }
+    }
 }

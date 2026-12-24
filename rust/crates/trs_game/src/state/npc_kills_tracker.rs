@@ -12,6 +12,21 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Bestiary.NPCKillsTracker.Load` (NPCKillsTracker.cs:73).
+#[inline]
+pub fn load<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            let mut key: Str = reader.read_string();
+            let mut value: i32 = reader.read_int32();
+            this.kill_counts_by_npc_id.get().set(key.clone(), value);
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.Bestiary.NPCKillsTracker..ctor` (NPCKillsTracker.cs:18).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<npc_kills_tracker::Object> {
@@ -21,4 +36,40 @@ pub fn new<'a>(g: &'a Gen) -> Ref<npc_kills_tracker::Object> {
     this.kill_counts_by_npc_id.set(Map::<Str, i32>::new());
 
     this_.clone()
+}
+
+/// `GameContent.Bestiary.NPCKillsTracker.Reset` (NPCKillsTracker.cs:94).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>) {
+    this.kill_counts_by_npc_id.get().clear();
+}
+
+/// `GameContent.Bestiary.NPCKillsTracker.Save` (NPCKillsTracker.cs:60).
+#[inline]
+pub fn save<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut writer: Stream) {
+    {
+        writer.write_i32(unsafe { this.kill_counts_by_npc_id.r() }.count());
+        {
+            let s1_ = this.kill_counts_by_npc_id.get().to_list();
+            for i1_ in 0..s1_.count() {
+                let mut item: KeyValue<Str, i32> = s1_.get(i1_);
+                writer.write_str(item.key.clone());
+                writer.write_i32(item.value.clone());
+            }
+        }
+    }
+}
+
+/// `GameContent.Bestiary.NPCKillsTracker.ValidateWorld` (NPCKillsTracker.cs:84).
+#[inline]
+pub fn validate_world<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
+    let mut num: i32 = reader.read_int32();
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            reader.read_string();
+            reader.read_int32();
+            i += 1;
+        }
+    }
 }

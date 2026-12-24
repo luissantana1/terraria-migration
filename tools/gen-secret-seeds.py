@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate rust/crates/trs_ui/src/secret_seed_tables.rs: the secret seed table, the world seed options and the BCrypt
+"""Generate rust/crates/terraria_rs/src/secret_seed_tables.rs: the secret seed table, the world seed options and the BCrypt
 tables that `Secrets.ToSecret` uses (plan 72, 10a.8 follow-up, decision 2).
 
 Sources (pristine, read as plain text):
@@ -25,7 +25,7 @@ WORLDGEN = os.path.join(ROOT, "pristine", "Terraria", "WorldGen.cs")
 OPTIONS_DIR = os.path.join(ROOT, "pristine", "Terraria", "WorldBuilding")
 GENOPTIONS = os.path.join(OPTIONS_DIR, "WorldGenerationOptions.cs")
 BCRYPT = os.path.join(ROOT, "pristine", "BCrypt", "Net", "BCrypt.cs")
-OUT = os.path.join(ROOT, "rust", "crates", "trs_ui", "src", "secret_seed_tables.rs")
+OUT = os.path.join(ROOT, "rust", "crates", "terraria_rs", "src", "secret_seed_tables.rs")
 
 EXPECTED_SECRET_SEEDS = 37
 EXPECTED_OPTIONS = 10
