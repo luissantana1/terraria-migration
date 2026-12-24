@@ -4,14 +4,32 @@ use super::*;
 /// The static fields of `Terraria.NPC` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
+    pub bought_bunny: Var<bool>,
     pub downed_boss3: Var<bool>,
     pub downed_golem_boss: Var<bool>,
+    pub saved_mech: Var<bool>,
+    pub saved_tax_collector: Var<bool>,
     pub spawn_slot_protected: Var<Arr<i32>>,
+    pub unlocked_demolitionist_spawn: Var<bool>,
+    pub unlocked_merchant_spawn: Var<bool>,
+    pub unlocked_party_girl_spawn: Var<bool>,
+    pub unlocked_princess_spawn: Var<bool>,
+    pub unlocked_slime_purple_spawn: Var<bool>,
+    pub unlocked_slime_rainbow_spawn: Var<bool>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("Terraria.NPC.boughtBunny", &self.bought_bunny);
         f("Terraria.NPC.downedBoss3", &self.downed_boss3);
         f("Terraria.NPC.downedGolemBoss", &self.downed_golem_boss);
+        f("Terraria.NPC.savedMech", &self.saved_mech);
+        f("Terraria.NPC.savedTaxCollector", &self.saved_tax_collector);
         f("Terraria.NPC.spawnSlotProtected", &self.spawn_slot_protected);
+        f("Terraria.NPC.unlockedDemolitionistSpawn", &self.unlocked_demolitionist_spawn);
+        f("Terraria.NPC.unlockedMerchantSpawn", &self.unlocked_merchant_spawn);
+        f("Terraria.NPC.unlockedPartyGirlSpawn", &self.unlocked_party_girl_spawn);
+        f("Terraria.NPC.unlockedPrincessSpawn", &self.unlocked_princess_spawn);
+        f("Terraria.NPC.unlockedSlimePurpleSpawn", &self.unlocked_slime_purple_spawn);
+        f("Terraria.NPC.unlockedSlimeRainbowSpawn", &self.unlocked_slime_rainbow_spawn);
     }
 }

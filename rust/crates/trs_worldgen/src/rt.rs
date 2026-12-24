@@ -364,6 +364,34 @@ impl<T: Clone> List<T> {
     pub fn any_where(&self, f: impl FnMut(T) -> bool) -> bool {
         self.to_vec().into_iter().any(f)
     }
+    pub fn min_i32(&self, f: impl FnMut(T) -> i32) -> i32 {
+        self.to_vec().into_iter().map(f).min().unwrap_or_else(|| throw("InvalidOperationException: no elements"))
+    }
+    pub fn max_i32(&self, f: impl FnMut(T) -> i32) -> i32 {
+        self.to_vec().into_iter().map(f).max().unwrap_or_else(|| throw("InvalidOperationException: no elements"))
+    }
+    /// `Sort(comparison)`. .NET's sort does not keep the order of equal elements: three have a rule of their own, up to 16 are sorted by insertion.
+    /// Longer lists would need its quicksort.
+    pub fn sort(&self, mut f: impl FnMut(T, T) -> i32) {
+        let mut v = self.to_vec();
+        assert!(v.len() <= 16, "not ported: sorting more than 16 elements");
+        if v.len() == 3 {
+            for (a, b) in [(0, 1), (0, 2), (1, 2)] {
+                if f(v[a].clone(), v[b].clone()) > 0 {
+                    v.swap(a, b);
+                }
+            }
+        } else {
+            for i in 1..v.len() {
+                let mut j = i;
+                while j > 0 && f(v[j].clone(), v[j - 1].clone()) < 0 {
+                    v.swap(j, j - 1);
+                    j -= 1;
+                }
+            }
+        }
+        self.with(|w| *w = v);
+    }
     /// Equal keys keep their order; NaN comes first, as `double.CompareTo` has it.
     pub fn order_by_f64(&self, mut f: impl FnMut(T) -> f64) -> Self {
         self.made(|v| {
@@ -770,6 +798,11 @@ impl<T: Clone> Enumerator<T> {
 /// `UnifiedRandom` as an object: the generator's stream (`Main.rand`, `WorldGen.genRand`).
 pub struct Rand(UnsafeCell<terraria_rs::unified_random::UnifiedRandom>);
 
+impl Default for Rand {
+    fn default() -> Self {
+        Rand::new(0)
+    }
+}
 impl Rand {
     pub fn new(seed: i32) -> Self {
         Rand(UnsafeCell::new(terraria_rs::unified_random::UnifiedRandom::new(seed)))
@@ -961,6 +994,22 @@ mod query_tests {
         assert_eq!(List::from_vec(vec![1.0, 4.0]).average_f64(|x| x), 2.5);
         assert_eq!(List::from_vec(vec![f64::NAN, 1.0, 4.0, 2.0]).max_f64(), 4.0);
         assert!(std::panic::catch_unwind(|| List::<f64>::new().max_f64()).is_err());
+    }
+
+    #[test]
+    fn sort_moves_equal_elements_as_dotnet_does() {
+        let sorted = |v: Vec<(i32, char)>| {
+            let l = List::from_vec(v);
+            l.sort(|a, b| a.0.cmp(&b.0) as i32);
+            l.to_vec().into_iter().map(|x| x.1).collect::<String>()
+        };
+        // Three elements: the first and the last change places, the equal ones turn around.
+        assert_eq!(sorted(vec![(2, 'a'), (2, 'b'), (1, 'c')]), "cba");
+        assert_eq!(sorted(vec![(2, 'a'), (2, 'b'), (1, 'c'), (1, 'd')]), "cdab");
+        assert_eq!(sorted(vec![(1, 'a'), (1, 'b')]), "ab");
+        let l = List::from_vec(vec![4, -2, 9]);
+        assert_eq!((l.min_i32(|x| x), l.max_i32(|x| x + 1)), (-2, 10));
+        assert!(std::panic::catch_unwind(|| List::<i32>::new().min_i32(|x| x)).is_err());
     }
 
     #[test]

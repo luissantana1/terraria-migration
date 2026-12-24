@@ -17,6 +17,8 @@ impl crate::check::Fields for Object {
 pub struct Statics {
     pub active_secret_seed_count: Var<i32>,
     pub actually_no_traps: Var<Ref<world_gen_secret_seed::Object>>,
+    pub add_teleporters: Var<Ref<world_gen_secret_seed::Object>>,
+    pub bigger_abandoned_houses: Var<Ref<world_gen_secret_seed::Object>>,
     pub dig_extra_holes: Var<Ref<world_gen_secret_seed::Object>>,
     pub dual_dungeons: Var<Ref<world_gen_secret_seed::Object>>,
     pub endless_christmas: Var<Ref<world_gen_secret_seed::Object>>,
@@ -25,6 +27,7 @@ pub struct Statics {
     pub extra_floating_islands: Var<Ref<world_gen_secret_seed::Object>>,
     pub extra_liquid: Var<Ref<world_gen_secret_seed::Object>>,
     pub extra_living_trees: Var<Ref<world_gen_secret_seed::Object>>,
+    pub graveyard_bloodmoon_start: Var<Ref<world_gen_secret_seed::Object>>,
     pub hallow_on_the_surface: Var<Ref<world_gen_secret_seed::Object>>,
     pub halloween_gen: Var<Ref<world_gen_secret_seed::Object>>,
     pub more_lightning: Var<Ref<world_gen_secret_seed::Object>>,
@@ -48,6 +51,8 @@ impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
         f("Terraria.WorldGen+SecretSeed.activeSecretSeedCount", &self.active_secret_seed_count);
         f("Terraria.WorldGen+SecretSeed.actuallyNoTraps", &self.actually_no_traps);
+        f("Terraria.WorldGen+SecretSeed.addTeleporters", &self.add_teleporters);
+        f("Terraria.WorldGen+SecretSeed.biggerAbandonedHouses", &self.bigger_abandoned_houses);
         f("Terraria.WorldGen+SecretSeed.digExtraHoles", &self.dig_extra_holes);
         f("Terraria.WorldGen+SecretSeed.dualDungeons", &self.dual_dungeons);
         f("Terraria.WorldGen+SecretSeed.endlessChristmas", &self.endless_christmas);
@@ -56,6 +61,7 @@ impl Statics {
         f("Terraria.WorldGen+SecretSeed.extraFloatingIslands", &self.extra_floating_islands);
         f("Terraria.WorldGen+SecretSeed.extraLiquid", &self.extra_liquid);
         f("Terraria.WorldGen+SecretSeed.extraLivingTrees", &self.extra_living_trees);
+        f("Terraria.WorldGen+SecretSeed.graveyardBloodmoonStart", &self.graveyard_bloodmoon_start);
         f("Terraria.WorldGen+SecretSeed.hallowOnTheSurface", &self.hallow_on_the_surface);
         f("Terraria.WorldGen+SecretSeed.halloweenGen", &self.halloween_gen);
         f("Terraria.WorldGen+SecretSeed.moreLightning", &self.more_lightning);
@@ -411,6 +417,199 @@ pub fn do_error_world_shuffle_blocks<'a>(g: &'a Gen) {
     }
 }
 
+/// `WorldGen+SecretSeed.DoExtraLiquidAddBubbleBlocks` (WorldGen.cs:1652).
+pub fn do_extra_liquid_add_bubble_blocks<'a>(g: &'a Gen) {
+    if g.world_gen.skyblock_world_gen.get() {
+        return;
+    }
+    let mut flag: bool = unsafe { g.main.tile_solid.r() }.at((225i32) as usize).get();
+    unsafe { g.main.tile_solid.r() }.at((225i32) as usize).set(true);
+    liquid::quick_water(g, (-2i32), (-1i32), (-1i32));
+    if g.world_gen.remix_world_gen.get() {
+        let mut flag2: bool = true;
+        while flag2 {
+            let mut num: i32 = i32_f64(((g.main.max_tiles_x.get() as f64) * 0.38f64));
+            let mut num2: i32 = i32_f64(((g.main.max_tiles_x.get() as f64) * 0.62f64));
+            let mut num3: i32 = (g.main.max_tiles_y.get() - 135i32);
+            {
+                let mut i: i32 = num;
+                while (i < (num2 + 15i32)) {
+                    {
+                        let mut j: i32 = (g.main.max_tiles_y.get() - 200i32);
+                        while (j < (num3 + 10i32)) {
+                            g.grid.at(i, j).liquid.set(0u8);
+                            j += 1;
+                        }
+                    }
+                    i += 1;
+                }
+            }
+            liquid::quick_water(g, (-2i32), (-1i32), (-1i32));
+            flag2 = false;
+            let mut num4: i32 = (g.main.max_tiles_x.get() / 2i32);
+            let mut num5: i32 = (g.main.max_tiles_y.get() - 10i32);
+            while world_gen::solid_tile_i32_i32_bool(g, num4, num5, false) {
+                num5 -= 1;
+            }
+            let mut num6: i32 = (num5 + 1i32);
+            {
+                let mut k: i32 = (num4 - 40i32);
+                'l5: while (k <= (num4 + 40i32)) {
+                    {
+                        let mut l: i32 = (num6 - 10i32);
+                        'l6: while (l <= (num6 + 10i32)) {
+                            if ((g.grid.at(k, l).liquid.get() as i32) > 0i32) {
+                                flag2 = true;
+                                break 'l6;
+                            }
+                            l += 1;
+                        }
+                    }
+                    if flag2 {
+                        break 'l5;
+                    }
+                    k += 1;
+                }
+            }
+        }
+    }
+    unsafe { g.main.tile_solid.r() }.at((225i32) as usize).set(flag);
+    let mut num7: i32 = (g.main.max_tiles_x.get() * 20i32);
+    let mut num8: i32 = 10i32;
+    let mut num9: i32 = 30i32;
+    let mut min_value: i32 = num8;
+    let mut num10: i32 = num9;
+    let mut num11: i32 = 15i32;
+    if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.team_based_spawns.get()) {
+        min_value = 20i32;
+        num10 = 30i32;
+    }
+    {
+        let mut m: i32 = 0i32;
+        while (m < num7) {
+            'c7: {
+                let mut flag3: bool = false;
+                let mut num12: i32 = g.rand.next_i32_i32(100i32, (g.main.max_tiles_x.get() - 100i32));
+                let mut num13: i32 = g.rand.next_i32_i32(100i32, (g.main.max_tiles_y.get() - 100i32));
+                let mut num14: i32 = 0i32;
+                num14 = (if !world_gen_secret_seed::is_considered_the_spawn_area(g, num12, num13) {
+                    g.rand.next_i32_i32(num8, (num9 + 1i32))
+                } else {
+                    g.rand.next_i32_i32(min_value, (num10 + 1i32))
+                });
+                if ((Vector2D::distance_vector2_d_vector2_d(Vector2D::new_f64_f64((num12 as f64), (num13 as f64)), g.gen_vars.shimmer_position.get())
+                    < 100.0f64)
+                    || world_gen::skip_on_dual_dungeons(g, num12, num13))
+                {
+                    break 'c7;
+                }
+                if (m > (num7 / 2i32)) {
+                    num14 = (num14 / 2i32);
+                }
+                if world_gen::is_tile_nearby(g, num12, num13, 379i32, (num14 + num11)) {
+                    break 'c7;
+                }
+                let mut num15: f32 = 0.0f32;
+                let mut num16: i32 = 0i32;
+                {
+                    let mut n: i32 = (num12 - num14);
+                    'l8: while (n <= (num12 + num14)) {
+                        {
+                            let mut num17: i32 = (num13 - num14);
+                            'l9: while (num17 <= (num13 + num14)) {
+                                if ((((n == (num12 - num14)) || (n == (num12 + num14))) || (num17 == (num13 - num14))) || (num17 == (num13 + num14))) {
+                                    if world_gen::solid_tile_i32_i32_bool(g, n, num17, false) {
+                                        num16 += 1;
+                                    }
+                                    if (tile::active(g, g.grid.at(n, num17))
+                                        && (((((((((!world_gen::solid_tile_i32_i32_bool(g, n, num17, false)
+                                            || ((g.grid.at(n, num17).type_.get() as i32) == 10i32))
+                                            || ((g.grid.at(n, num17).type_.get() as i32) == 192i32))
+                                            || ((g.grid.at(n, num17).type_.get() as i32) == 384i32))
+                                            || ((g.grid.at(n, num17).type_.get() as i32) == 189i32))
+                                            || ((g.grid.at(n, num17).type_.get() as i32) == 196i32))
+                                            || ((g.grid.at(n, num17).type_.get() as i32) == 460i32))
+                                            || ((g.grid.at(n, num17).type_.get() as i32) == 48i32))
+                                            || ((g.grid.at(n, num17).type_.get() as i32) == 232i32))
+                                            || (((g.grid.at(n, num17).type_.get() as i32) >= 0i32)
+                                                && unsafe { g.tile_id_sets.boulders.r() }.at((g.grid.at(n, num17).type_.get() as i32) as usize).get())))
+                                    {
+                                        flag3 = true;
+                                    }
+                                }
+                                if world_gen::solid_tile_i32_i32_bool(g, n, num17, false) {
+                                    num15 = (num15 + 0.334f32);
+                                } else if ((g.grid.at(n, num17).liquid.get() as i32) > 0i32) {
+                                    num15 += 1.0;
+                                }
+                                if (((g.grid.at(n, num17).wall.get() as i32) == 86i32) || ((g.grid.at(n, num17).wall.get() as i32) == 62i32)) {
+                                    flag3 = true;
+                                }
+                                if flag3 {
+                                    break 'l9;
+                                }
+                                num17 += 1;
+                            }
+                        }
+                        if flag3 {
+                            break 'l8;
+                        }
+                        n += 1;
+                    }
+                }
+                if ((flag3 || (num15 < (((((num14 * 2i32) + 1i32) * ((num14 * 2i32) + 1i32)) / 2i32) as f32))) || (num16 < (((num14 * 2i32) + 1i32) / 3i32))) {
+                    break 'c7;
+                }
+                {
+                    let mut num18: i32 = (num12 - num14);
+                    while (num18 <= (num12 + num14)) {
+                        {
+                            let mut num19: i32 = (num13 - num14);
+                            while (num19 <= (num13 + num14)) {
+                                if ((((num18 == (num12 - num14)) || (num18 == (num12 + num14))) || (num19 == (num13 - num14))) || (num19 == (num13 + num14))) {
+                                    if !tile::active(g, g.grid.at(num18, num19)) {
+                                        world_gen::place_tile(g, num18, num19, 379i32, false, false, (-1i32), 0i32);
+                                    }
+                                    tile::slope_u8(g, g.grid.at(num18, num19), 0u8);
+                                    tile::half_brick_bool(g, g.grid.at(num18, num19), false);
+                                }
+                                g.grid.at(num18, num19).liquid.set(0u8);
+                                tile::fullbright_block_bool(g, g.grid.at(num18, num19), true);
+                                num19 += 1;
+                            }
+                        }
+                        num18 += 1;
+                    }
+                }
+                let mut item: landmass_data::Struct = {
+                    let mut o_ = landmass_data::Struct::default();
+                    o_.data_type = 2i32;
+                    o_.position = Vector2::new_f32_f32((num12 as f32), (num13 as f32));
+                    o_.radius_or_half_size = num14;
+                    o_
+                };
+                g.gen_vars.landmass_data.get().add(item);
+            }
+            m += 1;
+        }
+    }
+    {
+        let mut num20: i32 = num11;
+        while (num20 < (g.main.max_tiles_x.get() - num11)) {
+            {
+                let mut num21: i32 = num11;
+                while (num21 < (g.main.max_tiles_y.get() - num11)) {
+                    if world_gen::solid_tile_i32_i32_bool(g, num20, num21, false) {
+                        g.grid.at(num20, num21).liquid.set(0u8);
+                    }
+                    num21 += 1;
+                }
+            }
+            num20 += 1;
+        }
+    }
+}
+
 /// `WorldGen+SecretSeed.DoExtraLiquidAddLiquid` (WorldGen.cs:1604).
 pub fn do_extra_liquid_add_liquid<'a>(g: &'a Gen) {
     if g.world_gen.skyblock_world_gen.get() {
@@ -448,6 +647,33 @@ pub fn do_extra_liquid_add_liquid<'a>(g: &'a Gen) {
                             }
                             g.grid.at(i, j).liquid.set(255u8);
                         }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `WorldGen+SecretSeed.DoNoSpiderCavesILiedMoreSpiderCaves` (WorldGen.cs:2626).
+#[inline]
+pub fn do_no_spider_caves_i_lied_more_spider_caves<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 5i32;
+        while (i < (g.main.max_tiles_y.get() - 5i32)) {
+            {
+                let mut j: i32 = 5i32;
+                while (j < (g.main.max_tiles_x.get() - 5i32)) {
+                    if (((((((((g.grid.at(j, i).wall.get() as i32) == 204i32) || ((g.grid.at(j, i).wall.get() as i32) == 205i32))
+                        || ((g.grid.at(j, i).wall.get() as i32) == 206i32))
+                        || ((g.grid.at(j, i).wall.get() as i32) == 207i32))
+                        || ((g.grid.at(j, i).wall.get() as i32) == 180i32))
+                        || ((g.grid.at(j, i).wall.get() as i32) == 178i32))
+                        || ((g.grid.at(j, i).wall.get() as i32) == 86i32))
+                        || ((g.grid.at(j, i).wall.get() as i32) == 15i32))
+                    {
+                        g.grid.at(j, i).wall.set(62u16);
                     }
                     j += 1;
                 }
@@ -1169,6 +1395,18 @@ pub fn get_enabled2<'a>(g: &'a Gen, this: &Ref<world_gen_secret_seed::Object>) -
     return this.enabled.get();
 }
 
+/// `WorldGen+SecretSeed.get_GenerateBiggerAbandonedHouses` (WorldGen.cs:435).
+#[inline]
+pub fn get_generate_bigger_abandoned_houses<'a>(g: &'a Gen) -> bool {
+    if !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.bigger_abandoned_houses.get()) {
+        if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.error_world.get()) {
+            return (g.rand.next_i32(3i32) == 0i32);
+        }
+        return false;
+    }
+    return true;
+}
+
 /// `WorldGen+SecretSeed.get_GenerateRainbowGlowsticks` (WorldGen.cs:451).
 #[inline]
 pub fn get_generate_rainbow_glowsticks<'a>(g: &'a Gen) -> bool {
@@ -1204,4 +1442,22 @@ pub fn initialize_secret_seeds<'a>(g: &'a Gen) {
     if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_lightning.get()) {
         g.main.no_lightning_seed.set(true);
     }
+}
+
+/// `WorldGen+SecretSeed.IsConsideredTheSpawnArea` (WorldGen.cs:1815).
+#[inline]
+pub fn is_considered_the_spawn_area<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if g.main.remix_world.get() {
+        if (y > g.gen_vars.remix_surface_layer_low.get()) {
+            return (y < g.gen_vars.remix_surface_layer_high.get());
+        }
+        return false;
+    }
+    if (g.gen_vars.world_spawn_has_been_randomized.get() || !main::get_is_there_a_world_surface(g)) {
+        if ((y as f64) > g.main.world_surface.get()) {
+            return (y < main::get_underworld_layer(g));
+        }
+        return false;
+    }
+    return ((y as f64) < g.main.world_surface.get());
 }

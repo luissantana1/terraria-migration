@@ -30,3 +30,14 @@ pub fn new_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> point16::Struct {
 
     this
 }
+
+/// `DataStructures.Point16..ctor` (Point16.cs:15).
+#[inline]
+pub fn new_point<'a>(g: &'a Gen, mut point: Point) -> point16::Struct {
+    let mut this = Struct::default();
+
+    this.x = (point.x as i16);
+    this.y = (point.y as i16);
+
+    this
+}

@@ -3,8 +3,12 @@ use super::*;
 
 /// `Terraria.WorldBuilding.Conditions+BoolCheck`.
 pub const KIND_CONDITIONS_BOOL_CHECK: u16 = 1;
+/// `Terraria.WorldBuilding.Conditions+HasLava`.
+pub const KIND_CONDITIONS_HAS_LAVA: u16 = 2;
 /// `Terraria.WorldBuilding.Conditions+IsSolid`.
-pub const KIND_CONDITIONS_IS_SOLID: u16 = 2;
+pub const KIND_CONDITIONS_IS_SOLID: u16 = 3;
+/// `Terraria.WorldBuilding.Conditions+IsTile`.
+pub const KIND_CONDITIONS_IS_TILE: u16 = 4;
 /// `Terraria.WorldBuilding.GenCondition` and the classes derived from it: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
@@ -12,6 +16,7 @@ pub struct Object {
     pub kind: Var<u16>,
     pub area_type: Var<i32>,
     pub conditions_bool_check_the_bool: Var<bool>,
+    pub conditions_is_tile_types: Var<Arr<u16>>,
     pub height: Var<i32>,
     pub invert_results: Var<bool>,
     pub width: Var<i32>,
@@ -22,6 +27,9 @@ impl crate::check::Fields for Object {
         if matches!(self.kind.get(), KIND_CONDITIONS_BOOL_CHECK) {
             f("_theBool", &self.conditions_bool_check_the_bool);
         }
+        if matches!(self.kind.get(), KIND_CONDITIONS_IS_TILE) {
+            f("_types", &self.conditions_is_tile_types);
+        }
         f("_height", &self.height);
         f("InvertResults", &self.invert_results);
         f("_width", &self.width);
@@ -29,10 +37,30 @@ impl crate::check::Fields for Object {
     fn set_class(&self, name: &str) {
         self.kind.set(match name {
             "Terraria.WorldBuilding.Conditions+BoolCheck" => KIND_CONDITIONS_BOOL_CHECK,
+            "Terraria.WorldBuilding.Conditions+HasLava" => KIND_CONDITIONS_HAS_LAVA,
             "Terraria.WorldBuilding.Conditions+IsSolid" => KIND_CONDITIONS_IS_SOLID,
+            "Terraria.WorldBuilding.Conditions+IsTile" => KIND_CONDITIONS_IS_TILE,
             _ => 0,
         });
     }
+}
+
+/// `WorldBuilding.GenCondition.AreaAnd` (GenCondition.cs:73).
+#[inline]
+pub fn area_and<'a>(g: &'a Gen, this: &Ref<gen_condition::Object>, mut width: i32, mut height: i32) -> Ref<gen_condition::Object> {
+    this.area_type.set(0i32);
+    this.width.set(width);
+    this.height.set(height);
+    return this.clone();
+}
+
+/// `WorldBuilding.GenCondition.AreaOr` (GenCondition.cs:65).
+#[inline]
+pub fn area_or<'a>(g: &'a Gen, this: &Ref<gen_condition::Object>, mut width: i32, mut height: i32) -> Ref<gen_condition::Object> {
+    this.area_type.set(1i32);
+    this.width.set(width);
+    this.height.set(height);
+    return this.clone();
 }
 
 /// `WorldBuilding.GenCondition.IsValid` (GenCondition.cs:20).
@@ -83,10 +111,19 @@ pub fn is_valid<'a>(g: &'a Gen, this: &Ref<gen_condition::Object>, mut x: i32, m
     }
 }
 
+/// `WorldBuilding.GenCondition.Not` (GenCondition.cs:59).
+#[inline]
+pub fn not<'a>(g: &'a Gen, this: &Ref<gen_condition::Object>) -> Ref<gen_condition::Object> {
+    this.invert_results.set(!this.invert_results.get());
+    return this.clone();
+}
+
 /// The virtual `WorldBuilding.GenCondition.CheckValidity`.
 pub fn v_check_validity<'a>(g: &'a Gen, this: &Ref<gen_condition::Object>, x: i32, y: i32) -> bool {
     match this.kind.get() {
         gen_condition::KIND_CONDITIONS_IS_SOLID => conditions_is_solid::check_validity(g, this, x, y),
+        gen_condition::KIND_CONDITIONS_IS_TILE => conditions_is_tile::check_validity(g, this, x, y),
+        gen_condition::KIND_CONDITIONS_HAS_LAVA => conditions_has_lava::check_validity(g, this, x, y),
         gen_condition::KIND_CONDITIONS_BOOL_CHECK => conditions_bool_check::check_validity(g, this, x, y),
         _ => cut("GenCondition.CheckValidity of a class the generator does not make"),
     }

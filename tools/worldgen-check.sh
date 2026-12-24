@@ -6,12 +6,22 @@
 # The start is checked too: from data/base.bin and the player's choices alone, then all passes in a row up to the first that is not native.
 # dual1 and dual2 have the secret seed "dual dungeons" (a pass and a dungeon layout of their own).
 # --make first makes the twelve standard worlds (about 11 minutes, 7.7 GB). Needed again when the method list in passes.txt or the dump program changes.
+# --people only makes people.txt again (who lives in each world; about 2 minutes, the states stay); --make writes it too.
 set -euo pipefail
 M="$(cd "$(dirname "$0")/.." && pwd)"; D="${WORLDGEN_DIR:-$HOME/.cache/trs-worldgen}"
+# Size, name, seed.
+WORLDS=('1 small1 1234567' '1 zenith get fixed boi' '1 worthy for the worthy' '1 remix dont dig up' '1 party celebrationmk10' '1 small2 987654' '1 drunk 05162020' '2 medium1 424242' '1 probe1 1234567' '1 probe2 dont dig up' '1 dual1 1234567' '1 dual2 777')
+if [ "${1:-}" = --people ]; then
+  shift
+  T="$(mktemp -d "$HOME/.cache/worldgen-people.XXXXXX")"; trap 'rm -rf "${T:?}"' EXIT
+  printf '%s\n' "${WORLDS[@]}" | grep -v ' probe' | xargs -P 4 -d '\n' -I{} bash -c '
+    read -r z n s <<<"$1"; [[ "$n" != dual* ]] || export WORLDGEN_SECRET=dualDungeons
+    WORLDGEN_NUMBER="$(cat "$4/$n/seed.txt")" WORLDGEN_PEOPLE=1 WORLDGEN_DIR="$2" "$3/tools/worldgen-dump.sh" "$n" "$s" "$z"
+    cmp "$4/$n/manifest.txt" "$2/$n/manifest.txt" && cp "$2/$n/people.txt" "$4/$n/people.txt"' _ {} "$T" "$M" "$D"
+fi
 if [ "${1:-}" = --make ]; then
   shift
-  # Size, name, seed.
-  printf '%s\n' '1 small1 1234567' '1 zenith get fixed boi' '1 worthy for the worthy' '1 remix dont dig up' '1 party celebrationmk10' '1 small2 987654' '1 drunk 05162020' '2 medium1 424242' '1 probe1 1234567' '1 probe2 dont dig up' '1 dual1 1234567' '1 dual2 777' \
+  printf '%s\n' "${WORLDS[@]}" \
     | xargs -P 3 -d '\n' -I{} bash -c 'read -r z n s <<<"$1"; case "$n" in probe*) export WORLDGEN_CALLS="$2/rust/crates/trs_worldgen/src/generated/calls.txt";; dual*) export WORLDGEN_SECRET=dualDungeons;; esac; "$2/tools/worldgen-dump.sh" "$n" "$s" "$z"' _ {} "$M"
 fi
 "$M/tools/worldgen-translate/run.sh" --check

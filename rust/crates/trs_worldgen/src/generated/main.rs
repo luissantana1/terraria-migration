@@ -79,6 +79,7 @@ pub struct Statics {
     pub tile_obsidian_kill: Var<Arr<bool>>,
     pub tile_rope: Var<Arr<bool>>,
     pub tile_sand: Var<Arr<bool>>,
+    pub tile_sign: Var<Arr<bool>>,
     pub tile_solid: Var<Arr<bool>>,
     pub tile_solid_top: Var<Arr<bool>>,
     pub tile_stone: Var<Arr<bool>>,
@@ -183,6 +184,7 @@ impl Statics {
         f("Terraria.Main.tileObsidianKill", &self.tile_obsidian_kill);
         f("Terraria.Main.tileRope", &self.tile_rope);
         f("Terraria.Main.tileSand", &self.tile_sand);
+        f("Terraria.Main.tileSign", &self.tile_sign);
         f("Terraria.Main.tileSolid", &self.tile_solid);
         f("Terraria.Main.tileSolidTop", &self.tile_solid_top);
         f("Terraria.Main.tileStone", &self.tile_stone);
@@ -315,6 +317,12 @@ pub fn get_is_journey_mode<'a>(g: &'a Gen) -> bool {
 #[inline]
 pub fn get_is_raining_forever<'a>(g: &'a Gen) -> bool {
     return (g.main.rain_time.get() >= 5184000i32);
+}
+
+/// `Main.get_isThereAWorldSurface` (Main.cs:2884).
+#[inline]
+pub fn get_is_there_a_world_surface<'a>(g: &'a Gen) -> bool {
+    return (g.main.world_surface.get() > 50.0f64);
 }
 
 /// `Main.get_onlyShimmerOceanWorlds` (Main.cs:2761).

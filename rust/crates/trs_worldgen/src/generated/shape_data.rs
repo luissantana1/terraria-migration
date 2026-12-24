@@ -51,6 +51,38 @@ pub fn contains<'a>(g: &'a Gen, this: &Ref<shape_data::Object>, mut x: i32, mut 
     return this.points.get().contains(&point16::new_i32_i32(g, x, y));
 }
 
+/// `WorldBuilding.ShapeData.GetBounds` (ShapeData.cs:96).
+#[inline]
+pub fn get_bounds<'a>(g: &'a Gen, mut origin: Point, mut shapes: Arr<Ref<shape_data::Object>>) -> Rectangle {
+    let mut num: i32 = (shapes.at((0i32) as usize).get().points.get().to_list().first().x as i32);
+    let mut num2: i32 = num;
+    let mut num3: i32 = (shapes.at((0i32) as usize).get().points.get().to_list().first().y as i32);
+    let mut num4: i32 = num3;
+    {
+        let mut i: i32 = 0i32;
+        while (i < shapes.len()) {
+            {
+                let s2_ = shapes.at((i) as usize).get().points.get().to_list();
+                for i2_ in 0..s2_.count() {
+                    let mut point: point16::Struct = s2_.get(i2_);
+                    num = math::max_i32(num, (point.x as i32));
+                    num2 = math::min_i32(num2, (point.x as i32));
+                    num3 = math::max_i32(num3, (point.y as i32));
+                    num4 = math::min_i32(num4, (point.y as i32));
+                }
+            }
+            i += 1;
+        }
+    }
+    return Rectangle::new((num2 + origin.x), (num4 + origin.y), (num - num2), (num3 - num4));
+}
+
+/// `WorldBuilding.ShapeData.get_Count` (ShapeData.cs:13).
+#[inline]
+pub fn get_count<'a>(g: &'a Gen, this: &Ref<shape_data::Object>) -> i32 {
+    return unsafe { this.points.r() }.count();
+}
+
 /// `WorldBuilding.ShapeData.GetData` (ShapeData.cs:65).
 #[inline]
 pub fn get_data<'a>(g: &'a Gen, this: &Ref<shape_data::Object>) -> Set<point16::Struct> {
@@ -66,4 +98,36 @@ pub fn new<'a>(g: &'a Gen) -> Ref<shape_data::Object> {
     this.points.set(Set::<point16::Struct>::new());
 
     this_.clone()
+}
+
+/// `WorldBuilding.ShapeData..ctor` (ShapeData.cs:20).
+#[inline]
+pub fn new_shape_data<'a>(g: &'a Gen, mut original: Ref<shape_data::Object>) -> Ref<shape_data::Object> {
+    let this_ = Ref::new(shape_data::Object::default());
+    let this = &this_;
+
+    this.points.set(original.points.get().copy());
+
+    this_.clone()
+}
+
+/// `WorldBuilding.ShapeData.Remove` (ShapeData.cs:45).
+#[inline]
+pub fn remove<'a>(g: &'a Gen, this: &Ref<shape_data::Object>, mut x: i32, mut y: i32) {
+    let mut item: point16::Struct = point16::new_i32_i32(g, x, y);
+    if this.points.get().contains(&item) {
+        this.points.get().remove(&item);
+    }
+}
+
+/// `WorldBuilding.ShapeData.Subtract` (ShapeData.cs:88).
+#[inline]
+pub fn subtract<'a>(g: &'a Gen, this: &Ref<shape_data::Object>, mut shape_data: Ref<shape_data::Object>, mut local_origin: Point, mut remote_origin: Point) {
+    {
+        let s1_ = shape_data::get_data(g, &shape_data).to_list();
+        for i1_ in 0..s1_.count() {
+            let mut datum: point16::Struct = s1_.get(i1_);
+            shape_data::remove(g, this, ((remote_origin.x - local_origin.x) + (datum.x as i32)), ((remote_origin.y - local_origin.y) + (datum.y as i32)));
+        }
+    }
 }

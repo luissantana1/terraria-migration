@@ -49,6 +49,8 @@ pub struct Gen {
     pub gen_search: gen_search::Statics,
     pub gen_vars: gen_vars::Statics,
     pub granite_biome: granite_biome::Statics,
+    pub house_builder: house_builder::Statics,
+    pub house_utils: house_utils::Statics,
     pub item_id_sets: item_id_sets::Statics,
     pub liquid: liquid::Statics,
     pub liquid_buffer: liquid_buffer::Statics,
@@ -56,6 +58,7 @@ pub struct Gen {
     pub minecart: minecart::Statics,
     pub mod_shapes_inner_outline: mod_shapes_inner_outline::Statics,
     pub mod_shapes_outer_outline: mod_shapes_outer_outline::Statics,
+    pub modifiers_is_touching: modifiers_is_touching::Statics,
     pub modifiers_is_touching_air: modifiers_is_touching_air::Statics,
     pub npc: npc::Statics,
     pub point16: point16::Statics,
@@ -111,6 +114,8 @@ impl Gen {
             gen_search: Default::default(),
             gen_vars: Default::default(),
             granite_biome: Default::default(),
+            house_builder: Default::default(),
+            house_utils: Default::default(),
             item_id_sets: Default::default(),
             liquid: Default::default(),
             liquid_buffer: Default::default(),
@@ -118,6 +123,7 @@ impl Gen {
             minecart: Default::default(),
             mod_shapes_inner_outline: Default::default(),
             mod_shapes_outer_outline: Default::default(),
+            modifiers_is_touching: Default::default(),
             modifiers_is_touching_air: Default::default(),
             npc: Default::default(),
             point16: Default::default(),
@@ -274,6 +280,8 @@ impl Gen {
         self.gen_search.visit(f);
         self.gen_vars.visit(f);
         self.granite_biome.visit(f);
+        self.house_builder.visit(f);
+        self.house_utils.visit(f);
         self.item_id_sets.visit(f);
         self.liquid.visit(f);
         self.liquid_buffer.visit(f);
@@ -281,6 +289,7 @@ impl Gen {
         self.minecart.visit(f);
         self.mod_shapes_inner_outline.visit(f);
         self.mod_shapes_outer_outline.visit(f);
+        self.modifiers_is_touching.visit(f);
         self.modifiers_is_touching_air.visit(f);
         self.npc.visit(f);
         self.point16.visit(f);

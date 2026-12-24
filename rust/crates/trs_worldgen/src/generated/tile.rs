@@ -191,6 +191,18 @@ pub fn clear_everything<'a>(g: &'a Gen, this: TileRef<'a>) {
     this.frame_y.set(0i16);
 }
 
+/// `Tile.ClearMetadata` (Tile.cs:263).
+#[inline]
+pub fn clear_metadata<'a>(g: &'a Gen, this: TileRef<'a>) {
+    this.liquid.set(0u8);
+    this.s_tile_header.set(0u16);
+    this.b_tile_header.set(0u8);
+    this.b_tile_header2.set(0u8);
+    this.b_tile_header3.set(0u8);
+    this.frame_x.set(0i16);
+    this.frame_y.set(0i16);
+}
+
 /// `Tile.ClearSlope` (Tile.cs:132).
 #[inline]
 pub fn clear_slope<'a>(g: &'a Gen, this: TileRef<'a>) {
@@ -593,10 +605,22 @@ pub fn wall_frame_number_u8<'a>(g: &'a Gen, this: TileRef<'a>, mut wall_frame_nu
     this.b_tile_header2.set(((((this.b_tile_header2.get() as i32) & 63i32) | ((wall_frame_number as i32) & 3i32).wrapping_shl(6i32 as u32)) as u8));
 }
 
+/// `Tile.wallFrameX` (Tile.cs:456).
+#[inline]
+pub fn wall_frame_x<'a>(g: &'a Gen, this: TileRef<'a>) -> i32 {
+    return (((this.b_tile_header2.get() as i32) & 15i32) * 36i32);
+}
+
 /// `Tile.wallFrameX` (Tile.cs:461).
 #[inline]
 pub fn wall_frame_x_i32<'a>(g: &'a Gen, this: TileRef<'a>, mut wall_frame_x: i32) {
     this.b_tile_header2.set(((((this.b_tile_header2.get() as i32) & 240i32) | ((wall_frame_x / 36i32) & 15i32)) as u8));
+}
+
+/// `Tile.wallFrameY` (Tile.cs:486).
+#[inline]
+pub fn wall_frame_y<'a>(g: &'a Gen, this: TileRef<'a>) -> i32 {
+    return (((this.b_tile_header3.get() as i32) & 7i32) * 36i32);
 }
 
 /// `Tile.wallFrameY` (Tile.cs:491).

@@ -70,6 +70,8 @@ pub struct Statics {
     pub max_ocean_cave_treasure: Var<i32>,
     pub max_ore_patch: Var<i32>,
     pub max_tunnels: Var<i32>,
+    pub moss_tile: Var<u16>,
+    pub moss_wall: Var<u16>,
     pub mud_wall: Var<bool>,
     pub mushroom_biomes_position: Var<Arr<Point>>,
     pub no_traps_and_for_the_worthy_no_celebration: Var<bool>,
@@ -208,6 +210,8 @@ impl Statics {
         f("Terraria.WorldBuilding.GenVars.maxOceanCaveTreasure", &self.max_ocean_cave_treasure);
         f("Terraria.WorldBuilding.GenVars.maxOrePatch", &self.max_ore_patch);
         f("Terraria.WorldBuilding.GenVars.maxTunnels", &self.max_tunnels);
+        f("Terraria.WorldBuilding.GenVars.mossTile", &self.moss_tile);
+        f("Terraria.WorldBuilding.GenVars.mossWall", &self.moss_wall);
         f("Terraria.WorldBuilding.GenVars.mudWall", &self.mud_wall);
         f("Terraria.WorldBuilding.GenVars.mushroomBiomesPosition", &self.mushroom_biomes_position);
         f("Terraria.WorldBuilding.GenVars.noTrapsAndForTheWorthyNoCelebration", &self.no_traps_and_for_the_worthy_no_celebration);

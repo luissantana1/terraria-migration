@@ -4,11 +4,13 @@ use super::*;
 /// `Terraria.Sign`: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
+    pub text: Var<Str>,
     pub x: Var<i32>,
     pub y: Var<i32>,
 }
 impl crate::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("text", &self.text);
         f("x", &self.x);
         f("y", &self.y);
     }
@@ -27,5 +29,64 @@ pub fn kill_sign<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
             }
             i += 1;
         }
+    }
+}
+
+/// `Sign.ReadSign` (Sign.cs:24).
+pub fn read_sign<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut create_if_missing: bool) -> i32 {
+    let mut num: i32 = ((g.grid.at(i, j).frame_x.get() as i32) / 18i32);
+    let mut num2: i32 = ((g.grid.at(i, j).frame_y.get() as i32) / 18i32);
+    num = (num % 2i32);
+    let mut num3: i32 = (i - num);
+    let mut num4: i32 = (j - num2);
+    if !unsafe { g.main.tile_sign.r() }.at((g.grid.at(num3, num4).type_.get() as i32) as usize).get() {
+        sign::kill_sign(g, num3, num4);
+        return (-1i32);
+    }
+    let mut num5: i32 = (-1i32);
+    {
+        let mut k: i32 = 0i32;
+        'l1: while (k < 32000i32) {
+            if ((!unsafe { g.main.sign.r() }.at((k) as usize).get().is_null() && (unsafe { g.main.sign.r() }.at((k) as usize).get().x.get() == num3))
+                && (unsafe { g.main.sign.r() }.at((k) as usize).get().y.get() == num4))
+            {
+                num5 = k;
+                break 'l1;
+            }
+            k += 1;
+        }
+    }
+    if ((num5 < 0i32) & create_if_missing) {
+        {
+            let mut l: i32 = 0i32;
+            'l2: while (l < 32000i32) {
+                if unsafe { g.main.sign.r() }.at((l) as usize).get().is_null() {
+                    num5 = l;
+                    g.main.sign.get().at((l) as usize).set(Ref::new(sign::Object::default()));
+                    unsafe { g.main.sign.r() }.at((l) as usize).get().x.set(num3);
+                    unsafe { g.main.sign.r() }.at((l) as usize).get().y.set(num4);
+                    unsafe { g.main.sign.r() }.at((l) as usize).get().text.set(Str::new(""));
+                    break 'l2;
+                }
+                l += 1;
+            }
+        }
+    }
+    return num5;
+}
+
+/// `Sign.TextSign` (Sign.cs:63).
+#[inline]
+pub fn text_sign<'a>(g: &'a Gen, mut i: i32, mut text: Str) {
+    if ((g.grid.at(unsafe { g.main.sign.r() }.at((i) as usize).get().x.get(), unsafe { g.main.sign.r() }.at((i) as usize).get().y.get()).is_null()
+        || !tile::active(g, g.grid.at(unsafe { g.main.sign.r() }.at((i) as usize).get().x.get(), unsafe { g.main.sign.r() }.at((i) as usize).get().y.get())))
+        || !unsafe { g.main.tile_sign.r() }
+            .at((g.grid.at(unsafe { g.main.sign.r() }.at((i) as usize).get().x.get(), unsafe { g.main.sign.r() }.at((i) as usize).get().y.get()).type_.get()
+                as i32) as usize)
+            .get())
+    {
+        unsafe { g.main.sign.r() }.at((i) as usize).set(Default::default());
+    } else {
+        unsafe { g.main.sign.r() }.at((i) as usize).get().text.set(text.clone());
     }
 }

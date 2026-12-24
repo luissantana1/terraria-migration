@@ -50,3 +50,25 @@ pub fn new_i32_f64<'a>(g: &'a Gen, mut scale: i32, mut chance: f64) -> Ref<gen_a
     init_i32_f64(g, &o_, scale, chance);
     o_
 }
+
+/// `WorldBuilding.Modifiers+Blotches..ctor` (Modifiers.cs:113).
+pub fn init_i32_i32_f64<'a>(g: &'a Gen, this: &Ref<gen_action::Object>, mut x_scale: i32, mut y_scale: i32, mut chance: f64) {
+    this.modifiers_blotches_min_x.set(x_scale);
+    this.modifiers_blotches_max_x.set(x_scale);
+    this.modifiers_blotches_min_y.set(y_scale);
+    this.modifiers_blotches_max_y.set(y_scale);
+    this.modifiers_blotches_chance.set(chance);
+}
+
+/// `WorldBuilding.Modifiers+Blotches..ctor` (Modifiers.cs:113).
+#[inline]
+pub fn new_i32_i32_f64<'a>(g: &'a Gen, mut x_scale: i32, mut y_scale: i32, mut chance: f64) -> Ref<gen_action::Object> {
+    let o_ = {
+        let o_ = Ref::new(gen_action::Object::default());
+        o_.kind.set(gen_action::KIND_MODIFIERS_BLOTCHES);
+        o_.return_false_on_failure.set(true);
+        o_
+    };
+    init_i32_i32_f64(g, &o_, x_scale, y_scale, chance);
+    o_
+}

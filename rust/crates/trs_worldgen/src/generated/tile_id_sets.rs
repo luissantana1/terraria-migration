@@ -13,7 +13,9 @@ pub struct Statics {
     pub can_be_cleared_during_generation: Var<Arr<bool>>,
     pub clouds: Var<Arr<bool>>,
     pub common_sapling: Var<Arr<bool>>,
+    pub corrupt: Var<Arr<bool>>,
     pub cracked_bricks: Var<Arr<bool>>,
+    pub crimson: Var<Arr<bool>>,
     pub falling: Var<Arr<bool>>,
     pub frame_important_echo_culling: Var<Arr<bool>>,
     pub frames_on_kill_wall: Var<Arr<bool>>,
@@ -31,6 +33,7 @@ pub struct Statics {
     pub ore: Var<Arr<bool>>,
     pub paintings: Var<Arr<bool>>,
     pub platforms: Var<Arr<bool>>,
+    pub prevents_slopes_during_generation: Var<Arr<bool>>,
     pub prevents_tile_removal_if_on_top_of_it: Var<Arr<bool>>,
     pub prevents_tile_replace_if_on_top_of_it: Var<Arr<bool>>,
     pub replace_tile_break_down: Var<Arr<bool>>,
@@ -54,7 +57,9 @@ impl Statics {
         f("Terraria.ID.TileID+Sets.CanBeClearedDuringGeneration", &self.can_be_cleared_during_generation);
         f("Terraria.ID.TileID+Sets.Clouds", &self.clouds);
         f("Terraria.ID.TileID+Sets.CommonSapling", &self.common_sapling);
+        f("Terraria.ID.TileID+Sets.Corrupt", &self.corrupt);
         f("Terraria.ID.TileID+Sets.CrackedBricks", &self.cracked_bricks);
+        f("Terraria.ID.TileID+Sets.Crimson", &self.crimson);
         f("Terraria.ID.TileID+Sets.Falling", &self.falling);
         f("Terraria.ID.TileID+Sets.FrameImportantEchoCulling", &self.frame_important_echo_culling);
         f("Terraria.ID.TileID+Sets.FramesOnKillWall", &self.frames_on_kill_wall);
@@ -72,6 +77,7 @@ impl Statics {
         f("Terraria.ID.TileID+Sets.Ore", &self.ore);
         f("Terraria.ID.TileID+Sets.Paintings", &self.paintings);
         f("Terraria.ID.TileID+Sets.Platforms", &self.platforms);
+        f("Terraria.ID.TileID+Sets.PreventsSlopesDuringGeneration", &self.prevents_slopes_during_generation);
         f("Terraria.ID.TileID+Sets.PreventsTileRemovalIfOnTopOfIt", &self.prevents_tile_removal_if_on_top_of_it);
         f("Terraria.ID.TileID+Sets.PreventsTileReplaceIfOnTopOfIt", &self.prevents_tile_replace_if_on_top_of_it);
         f("Terraria.ID.TileID+Sets.ReplaceTileBreakDown", &self.replace_tile_break_down);

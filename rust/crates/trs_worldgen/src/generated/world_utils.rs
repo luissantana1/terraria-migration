@@ -13,6 +13,18 @@ pub fn clear_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut frame_neighbors: b
     }
 }
 
+/// `WorldBuilding.WorldUtils.ClearWall` (WorldUtils.cs:67).
+#[inline]
+pub fn clear_wall<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut frame_neighbors: bool) {
+    g.grid.at(x, y).wall.set(0u16);
+    if frame_neighbors {
+        world_gen::square_wall_frame(g, (x + 1i32), y, true);
+        world_gen::square_wall_frame(g, (x - 1i32), y, true);
+        world_gen::square_wall_frame(g, x, (y + 1i32), true);
+        world_gen::square_wall_frame(g, x, (y - 1i32), true);
+    }
+}
+
 /// `WorldBuilding.WorldUtils.Find` (WorldUtils.cs:45).
 #[inline]
 pub fn find<'a>(g: &'a Gen, mut origin: Point, mut search: Ref<gen_search::Object>, result: &mut Point) -> bool {

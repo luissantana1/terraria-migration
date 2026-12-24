@@ -84,6 +84,12 @@ fn check() -> i32 {
                 println!("{} the native start and {passed} passes in a row, until {name}", if c.differences.is_empty() { "same     " } else { "DIFFERENT" });
                 c.differences.iter().take(12).for_each(|d| println!("    {d}"));
                 *(if c.differences.is_empty() { &mut good } else { &mut bad }) += 1;
+                if list[..i].iter().any(|p| p.2 == "Guide") {
+                    let d = check_people(dir, &g);
+                    println!("{} the {} people of the new world", if d.is_empty() { "same     " } else { "DIFFERENT" }, g.townsfolk.count());
+                    d.iter().for_each(|d| println!("    {d}"));
+                    *(if d.is_empty() { &mut good } else { &mut bad }) += 1;
+                }
             }
         }
         let run = passes::native(name).or_else(|| probe::native(name)).filter(|_| only.is_empty() || only.contains(name));
@@ -234,4 +240,35 @@ fn check_start(dir: &Path, s: &State, seed: i32, spoil: &str) -> Option<(Option<
     }
     let d = k.differences;
     Some((Some(g), d))
+}
+
+/// Vanilla's people.txt against the people of the native world: who they are, their home and name.
+fn check_people(dir: &Path, g: &Gen) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(dir.join("people.txt")) else { return vec!["no people.txt: tools/worldgen-check.sh --people makes it".into()] };
+    let mut d = Vec::new();
+    let mut found = 0;
+    for line in text.lines() {
+        let p: Vec<&str> = line.split('\t').collect();
+        if p[0] == "names" {
+            if given::name_count(p[1]).to_string() != p[2] {
+                d.push(format!("{}: native {} names, vanilla {}", p[1], given::name_count(p[1]), p[2]));
+            }
+            continue;
+        }
+        let slot = found;
+        found += 1;
+        if slot >= g.townsfolk.count() {
+            continue;
+        }
+        let who = given::townsperson(g, slot);
+        let mine = [slot, who.kind.get(), who.town_npc_variation_index.get(), who.homeless.get() as i32, who.home_tile_x.get(), who.home_tile_y.get()].map(|n| n.to_string());
+        let name = who.given_name.get().0.map_or(String::new(), |s| s.to_string());
+        if mine[..] != p[1..7] || !p[7].split('|').any(|n| n == name) {
+            d.push(format!("native {} {name}, vanilla {}", mine.join(" "), p[1..].join(" ")));
+        }
+    }
+    if found != g.townsfolk.count() {
+        d.push(format!("native {} people, vanilla {found}", g.townsfolk.count()));
+    }
+    d
 }

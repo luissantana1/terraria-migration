@@ -73,12 +73,16 @@ namespace Terraria.PortDiag
 					foreach (string n in secret.Split(',')) WorldGen.SecretSeed.Enable((WorldGen.SecretSeed)typeof(WorldGen.SecretSeed).GetField(n).GetValue(null), false);
 					File.WriteAllText(Path.Combine(Dir, "secret.txt"), secret);
 				}
+				// WORLDGEN_NUMBER: the seed as a number. The text of a special seed draws another one each time.
+				string number = Environment.GetEnvironmentVariable("WORLDGEN_NUMBER");
+				if (!string.IsNullOrEmpty(number)) typeof(Terraria.IO.WorldFileData).GetField("_seed", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(Terraria.Main.ActiveWorldFileData, int.Parse(number));
 				var c = new WorldGenerator.Controller();
 				c.OnPassesLoaded = Wrap;
 				WorldGen.GenerateWorld(null, c);
 				var m = WorldGen.Manifest.GenPassResults;
 				File.WriteAllLines(Path.Combine(Dir, "manifest.txt"), m.Skip(_skip).Select((p, i) => (i + 1) + "\t" + p.Name + "\t" + (p.Skipped ? "skipped" : p.RandNext.ToString("X8")))
 					.Concat(new[] { "hash\t" + m.Last().Hash.GetValueOrDefault().ToString("X8") }).ToArray());
+				File.WriteAllLines(Path.Combine(Dir, "people.txt"), People().ToArray());
 				code = 0;
 			}
 			catch (Exception e) { Console.Error.WriteLine("WORLDGEN DUMP FAILED: " + e); }
@@ -320,8 +324,30 @@ namespace Terraria.PortDiag
 			return m.ToArray();
 		}
 
+		// people.txt: who lives in the new world, one line per NPC (slot, kind, variation, homeless, home, name), then the number of names per category.
+		// A name is written as every place of the language files that has this text: `<category>.<key>` and `<category>:<index>`.
+		static IEnumerable<string> People()
+		{
+			var lm = Terraria.Localization.LanguageManager.Instance;
+			var cats = (Dictionary<string, List<string>>)typeof(Terraria.Localization.LanguageManager).GetField("_categoryGroupedKeys", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(lm);
+			var names = cats.Where(c => c.Key.Contains("Names")).OrderBy(c => c.Key, StringComparer.Ordinal).ToList();
+			for (int i = 0; i < Terraria.Main.npc.Length; i++)
+			{
+				NPC n = Terraria.Main.npc[i];
+				if (n == null || !n.active) continue;
+				string name = n.HasGivenName ? n.GivenName : "";
+				var at = names.SelectMany(c => c.Value.Select((k, x) => new { c = c.Key, k, x })).Where(e => lm.GetTextValue(e.c + "." + e.k) == name).SelectMany(e => new[] { e.c + "." + e.k, e.c + ":" + e.x });
+				yield return string.Join("\t", "person", i, n.type, n.townNpcVariationIndex, n.homeless ? 1 : 0, n.homeTileX, n.homeTileY, string.Join("|", new[] { name }.Concat(at)));
+			}
+			foreach (var c in names) yield return "names\t" + c.Key + "\t" + c.Value.Count;
+		}
+
+		static readonly bool _onlyPeople = Environment.GetEnvironmentVariable("WORLDGEN_PEOPLE") != null;
+
 		static void Write(string pass, string file = null)
 		{
+			// WORLDGEN_PEOPLE=1: no states, only people.txt.
+			if (_onlyPeople) return;
 			if (_roots == null) { _roots = Roots(); _roots.Add(typeof(WorldGenDump).GetField("npc", BindingFlags.Static | BindingFlags.NonPublic)); }
 			for (int i = 0; i < npc.Length; i++)
 			{

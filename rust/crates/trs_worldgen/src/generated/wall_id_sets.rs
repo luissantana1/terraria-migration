@@ -6,14 +6,18 @@ use super::*;
 pub struct Statics {
     pub allows_plants_to_grow: Var<Arr<bool>>,
     pub can_be_converted_to_glowing_mushroom: Var<Arr<bool>>,
+    pub cannot_be_replaced_by_wall_spread: Var<Arr<bool>>,
     pub glass: Var<Arr<bool>>,
+    pub wall_spread_stops_at_air: Var<Arr<bool>>,
     pub wall_type_to_terrain_tile_type: Var<Arr<u16>>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
         f("Terraria.ID.WallID+Sets.AllowsPlantsToGrow", &self.allows_plants_to_grow);
         f("Terraria.ID.WallID+Sets.CanBeConvertedToGlowingMushroom", &self.can_be_converted_to_glowing_mushroom);
+        f("Terraria.ID.WallID+Sets.CannotBeReplacedByWallSpread", &self.cannot_be_replaced_by_wall_spread);
         f("Terraria.ID.WallID+Sets.Glass", &self.glass);
+        f("Terraria.ID.WallID+Sets.WallSpreadStopsAtAir", &self.wall_spread_stops_at_air);
         f("Terraria.ID.WallID+Sets.WallTypeToTerrainTileType", &self.wall_type_to_terrain_tile_type);
     }
 }

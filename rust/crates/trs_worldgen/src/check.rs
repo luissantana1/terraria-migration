@@ -408,6 +408,10 @@ impl<T: Val + Copy> Fields for Boxed<T> {
         f("Value", &self.value);
     }
 }
+/// A generator an object of a pass holds is the shared one; no object of the state has one.
+impl Fields for crate::rt::Rand {
+    fn visit(&self, _: &mut dyn FnMut(&str, &dyn Field)) {}
+}
 impl<A: Val + Default + Clone + 'static, B: Val + Default + Clone + 'static> Fields for Pair<A, B> {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn Field)) {
         f("m_Item1", &self.item1);

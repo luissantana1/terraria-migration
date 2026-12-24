@@ -4,11 +4,13 @@ use super::*;
 /// The static fields of `Terraria.GameContent.Events.BirthdayParty` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
+    pub celebrating_np_cs: Var<List<i32>>,
     pub genuine_party: Var<bool>,
     pub party_days_on_cooldown: Var<i32>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("Terraria.GameContent.Events.BirthdayParty.CelebratingNPCs", &self.celebrating_np_cs);
         f("Terraria.GameContent.Events.BirthdayParty.GenuineParty", &self.genuine_party);
         f("Terraria.GameContent.Events.BirthdayParty.PartyDaysOnCooldown", &self.party_days_on_cooldown);
     }

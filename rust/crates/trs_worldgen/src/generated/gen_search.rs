@@ -3,6 +3,14 @@ use super::*;
 
 /// `Terraria.WorldBuilding.Searches+Down`.
 pub const KIND_SEARCHES_DOWN: u16 = 1;
+/// `Terraria.WorldBuilding.Searches+Left`.
+pub const KIND_SEARCHES_LEFT: u16 = 2;
+/// `Terraria.WorldBuilding.Searches+Rectangle`.
+pub const KIND_SEARCHES_RECTANGLE: u16 = 3;
+/// `Terraria.WorldBuilding.Searches+Right`.
+pub const KIND_SEARCHES_RIGHT: u16 = 4;
+/// `Terraria.WorldBuilding.Searches+Up`.
+pub const KIND_SEARCHES_UP: u16 = 5;
 /// `Terraria.WorldBuilding.GenSearch` and the classes derived from it: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
@@ -11,6 +19,11 @@ pub struct Object {
     pub conditions: Var<Arr<Ref<gen_condition::Object>>>,
     pub require_all: Var<bool>,
     pub searches_down_max_distance: Var<i32>,
+    pub searches_left_max_distance: Var<i32>,
+    pub searches_rectangle_height: Var<i32>,
+    pub searches_rectangle_width: Var<i32>,
+    pub searches_right_max_distance: Var<i32>,
+    pub searches_up_max_distance: Var<i32>,
 }
 impl crate::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
@@ -19,10 +32,29 @@ impl crate::check::Fields for Object {
         if matches!(self.kind.get(), KIND_SEARCHES_DOWN) {
             f("_maxDistance", &self.searches_down_max_distance);
         }
+        if matches!(self.kind.get(), KIND_SEARCHES_LEFT) {
+            f("_maxDistance", &self.searches_left_max_distance);
+        }
+        if matches!(self.kind.get(), KIND_SEARCHES_RECTANGLE) {
+            f("_height", &self.searches_rectangle_height);
+        }
+        if matches!(self.kind.get(), KIND_SEARCHES_RECTANGLE) {
+            f("_width", &self.searches_rectangle_width);
+        }
+        if matches!(self.kind.get(), KIND_SEARCHES_RIGHT) {
+            f("_maxDistance", &self.searches_right_max_distance);
+        }
+        if matches!(self.kind.get(), KIND_SEARCHES_UP) {
+            f("_maxDistance", &self.searches_up_max_distance);
+        }
     }
     fn set_class(&self, name: &str) {
         self.kind.set(match name {
             "Terraria.WorldBuilding.Searches+Down" => KIND_SEARCHES_DOWN,
+            "Terraria.WorldBuilding.Searches+Left" => KIND_SEARCHES_LEFT,
+            "Terraria.WorldBuilding.Searches+Rectangle" => KIND_SEARCHES_RECTANGLE,
+            "Terraria.WorldBuilding.Searches+Right" => KIND_SEARCHES_RIGHT,
+            "Terraria.WorldBuilding.Searches+Up" => KIND_SEARCHES_UP,
             _ => 0,
         });
     }
@@ -61,10 +93,21 @@ pub fn conditions<'a>(g: &'a Gen, this: &Ref<gen_search::Object>, mut conditions
     return this.clone();
 }
 
+/// `WorldBuilding.GenSearch.RequireAll` (GenSearch.cs:33).
+#[inline]
+pub fn require_all<'a>(g: &'a Gen, this: &Ref<gen_search::Object>, mut mode: bool) -> Ref<gen_search::Object> {
+    this.require_all.set(mode);
+    return this.clone();
+}
+
 /// The virtual `WorldBuilding.GenSearch.Find`.
 pub fn v_find<'a>(g: &'a Gen, this: &Ref<gen_search::Object>, origin: Point) -> Point {
     match this.kind.get() {
         gen_search::KIND_SEARCHES_DOWN => searches_down::find(g, this, origin),
+        gen_search::KIND_SEARCHES_RECTANGLE => searches_rectangle::find(g, this, origin),
+        gen_search::KIND_SEARCHES_LEFT => searches_left::find(g, this, origin),
+        gen_search::KIND_SEARCHES_RIGHT => searches_right::find(g, this, origin),
+        gen_search::KIND_SEARCHES_UP => searches_up::find(g, this, origin),
         _ => cut("GenSearch.Find of a class the generator does not make"),
     }
 }

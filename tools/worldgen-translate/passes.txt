@@ -3,6 +3,25 @@
 Terrain
 Dungeon
 Dual Dungeons Dither Snake
+Shell Piles
+Smooth World
+Wall Variety
+Buried Chests
+Surface Chests
+Jungle Chests Placement
+Water Chests
+Spider Caves
+Gem Caves
+Moss
+Temple
+Cave Walls
+Floating Island Houses
+Pots
+Spreading Grass
+Place Fallen Log
+Traps
+Grass Wall
+Guide
 Marble
 Granite
 Underworld

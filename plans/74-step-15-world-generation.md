@@ -1,7 +1,7 @@
 # Plan 74: step 15, world generation in Rust
 
 **Decision (user, 2026-12-23): port everything to Rust first, threads after.** Order: 15 (this plan), 13 (netcode), 15b (no C# left), 12 (scheduler and threads), 14 (mod loader).
-Each sub-step waits for the user's go. **15-0 to 15-5 are done (2026-12-24, status at the end); 15-6 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
+Each sub-step waits for the user's go. **15-0 to 15-6 are done (2026-12-24, status at the end); 15-7 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
 
 **Goal** (`PLATFORM_ARCHITECTURE.md` §11): a faithful port. The same seed gives the same world, tile for tile. The pass list stays a list, so a mod can add, remove or move a pass.
 Saving the `.wld` stays in C# until 15b: the native generator fills the native tile grid and the host saves it.
@@ -200,3 +200,20 @@ for two `ref` parameters (`Aliased`: shared cells). Two methods that would get o
 **The check** now loads and compares classes that are lists themselves (`DitherSnake : List<T>`); before, it skipped their contents. `WORLDGEN_TRACE=1` prints where a C# exception came from.
 
 **The 22 passes left:** the list of 15-4 without the Dungeon.
+
+## 15-6 status (2026-12-24): done
+
+**Result:** 19 more passes are native and equal vanilla on all 10 worlds: **103 of the 106 passes.** The chain from the native start now has 97 passes in a row and ends at Micro Biomes (87 with dual dungeons). 1,596 methods, 109,300 lines in
+`generated/`. The passes: Shell Piles, Smooth World, Wall Variety, Buried Chests (with the cave houses), Surface Chests, Jungle Chests Placement, Water Chests, Spider Caves, Gem Caves, Moss, Temple, Cave Walls, Floating Island Houses, Pots,
+Spreading Grass, Place Fallen Log, Traps, Grass Wall, Guide.
+
+**The first people.** `given::new_npc` makes everyone the Guide pass can place. A name is not a text but where the text is: a key of the language files (`GuideNames.Andrew`) or `<category>:<index>` for a drawn one; `generated/names.txt` has the
+number of names per category (from the English files, as in vanilla: other languages make no categories). 15-8 must turn it into the text when the world is written. Kinds that no choice of the menu places here stop as "not ported"
+(critters from tiles that break).
+
+**The check of the people:** the dump writes `people.txt` (kind, variation, homeless, home, every place that has this name, the size of each name category) and the check compares it after the chain. `tools/worldgen-check.sh --people` makes only
+these files again. The text of a special seed ("for the worthy") draws another number each time: `WORLDGEN_NUMBER` fixes it, so a world can be made again exactly.
+
+**.NET's `List.Sort` moves equal elements** (`rt.rs`, `sort`): three elements have a rule of their own, up to 16 are sorted by insertion. More than 16 stop as "not ported"; only the rooms of a cave house are sorted so far.
+
+**The 3 passes left (15-7):** Micro Biomes, Settle Liquids Again, Final Cleanup.

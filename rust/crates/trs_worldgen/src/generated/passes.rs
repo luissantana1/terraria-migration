@@ -231,6 +231,219 @@ pub fn pass_beaches<'a>(g: &'a Gen) {
     return;
 }
 
+/// The pass "Buried Chests" (WorldGen.cs:17093).
+pub fn pass_buried_chests<'a>(g: &'a Gen) {
+    if !world_gen_skyblock::get_deny_some_generation(g) {
+        let mut num: i32 = 10000i32;
+        if g.world_gen.skyblock_world_gen.get() {
+            num = 100i32;
+        }
+        g.progress.text("LegacyWorldGen.30");
+        unsafe { g.main.tile_solid.r() }.at((226i32) as usize).set(true);
+        unsafe { g.main.tile_solid.r() }.at((162i32) as usize).set(true);
+        unsafe { g.main.tile_solid.r() }.at((225i32) as usize).set(true);
+        unsafe { g.main.tile_solid.r() }.at((190i32) as usize).set(true);
+        let mut cave_house_biome: Ref<gen_structure::Object> = {
+            let o_ = {
+                let o_ = Ref::new(gen_structure::Object::default());
+                o_.kind.set(gen_structure::KIND_CAVE_HOUSE_BIOME);
+                o_.cave_house_biome_builder_context.set(Ref::new(house_builder_context::Object::default()));
+                o_
+            };
+            o_.cave_house_biome_ice_chest_chance.set(1.0f64);
+            o_.cave_house_biome_jungle_chest_chance.set(1.0f64);
+            o_.cave_house_biome_gold_chest_chance.set(1.0f64);
+            o_.cave_house_biome_granite_chest_chance.set(1.0f64);
+            o_.cave_house_biome_marble_chest_chance.set(1.0f64);
+            o_.cave_house_biome_mushroom_chest_chance.set(1.0f64);
+            o_.cave_house_biome_desert_chest_chance.set(1.0f64);
+            o_
+        };
+        let mut random: i32 = world_gen_range::get_random(
+            g,
+            &{
+                let o_ = Ref::new(world_gen_range::Object::default());
+                o_.minimum.set(35i32);
+                o_.maximum.set(40i32);
+                o_.scale_with.set(1i32);
+                o_
+            },
+            g.rand.clone(),
+        );
+        let mut random2: i32 = world_gen_range::get_random(
+            g,
+            &{
+                let o_ = Ref::new(world_gen_range::Object::default());
+                o_.minimum.set(10i32);
+                o_.maximum.set(15i32);
+                o_.scale_with.set(2i32);
+                o_
+            },
+            g.rand.clone(),
+        );
+        let mut num2: i32 = world_gen_range::get_random(
+            g,
+            &{
+                let o_ = Ref::new(world_gen_range::Object::default());
+                o_.minimum.set(35i32);
+                o_.maximum.set(40i32);
+                o_.scale_with.set(1i32);
+                o_
+            },
+            g.rand.clone(),
+        );
+        let mut num3: i32 = world_gen_range::get_random(
+            g,
+            &{
+                let o_ = Ref::new(world_gen_range::Object::default());
+                o_.minimum.set(2i32);
+                o_.maximum.set(2i32);
+                o_.scale_with.set(1i32);
+                o_
+            },
+            g.rand.clone(),
+        );
+        if g.world_gen.skyblock_world_gen.get() {
+            num3 = 0i32;
+        }
+        if g.main.star_game.get() {
+            num2 = i32_f64(((num2 as f64) * main::star_game_math(g, 0.2f64)));
+        }
+        let mut num4: i32 = (((random + random2) + num2) + num3);
+        let mut num5: i32 = num;
+        {
+            let mut i: i32 = 0i32;
+            'l1: while (i < num2) {
+                if (num5 <= 0i32) {
+                    break 'l1;
+                }
+                g.progress.set_f64(((i as f64) / (num4 as f64)));
+                let mut num6: i32 = g.rand.next_i32_i32(20i32, (g.main.max_tiles_x.get() - 20i32));
+                let mut num7: i32 = g.rand.next_i32_i32(
+                    i32_f64((((g.gen_vars.world_surface_high.get() + 20.0f64) + g.main.rock_layer.get()) / 2.0f64)),
+                    (g.main.max_tiles_y.get() - 230i32),
+                );
+                if g.world_gen.remix_world_gen.get() {
+                    num7 = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), (g.main.max_tiles_y.get() - 400i32));
+                }
+                let mut wall: u16 = g.grid.at(num6, num7).wall.get();
+                if ((unsafe { g.main.wall_dungeon.r() }.at((wall as i32) as usize).get() || ((wall as i32) == 87i32)) || world_gen::ocean_depths(g, num6, num7))
+                {
+                    num5 -= 1;
+                    i -= 1;
+                } else if (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.dual_dungeons.get())
+                    && dungeon_utils::in_any_potential_dungeon_bounds_i32_i32_i32_bool(g, num6, num7, 0i32, false))
+                {
+                    num5 -= 1;
+                    i -= 1;
+                } else if !world_gen::add_buried_chest_i32_i32_i32_bool_i32_bool_u16(g, num6, num7, 0i32, false, (-1i32), false, 0u16) {
+                    num5 -= 1;
+                    i -= 1;
+                }
+                i += 1;
+            }
+        }
+        num5 = num;
+        {
+            let mut j: i32 = 0i32;
+            'l2: while (j < random2) {
+                if (num5 <= 0i32) {
+                    break 'l2;
+                }
+                g.progress.set_f64((((j + num2) as f64) / (num4 as f64)));
+                let mut num8: i32 = g.rand.next_i32_i32(20i32, (g.main.max_tiles_x.get() - 20i32));
+                let mut num9: i32 = g.rand.next_i32_i32(main::get_underworld_layer(g), (g.main.max_tiles_y.get() - 50i32));
+                if unsafe { g.main.wall_dungeon.r() }.at((g.grid.at(num8, num9).wall.get() as i32) as usize).get() {
+                    num5 -= 1;
+                    j -= 1;
+                } else if (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.dual_dungeons.get())
+                    && dungeon_utils::in_any_potential_dungeon_bounds_i32_i32_i32_bool(g, num8, num9, 0i32, false))
+                {
+                    num5 -= 1;
+                    j -= 1;
+                } else if !world_gen::add_buried_chest_i32_i32_i32_bool_i32_bool_u16(g, num8, num9, 0i32, false, (-1i32), false, 0u16) {
+                    num5 -= 1;
+                    j -= 1;
+                }
+                j += 1;
+            }
+        }
+        num5 = num;
+        {
+            let mut k: i32 = 0i32;
+            'l3: while (k < random) {
+                if (num5 <= 0i32) {
+                    break 'l3;
+                }
+                g.progress.set_f64(((((k + num2) + random2) as f64) / (num4 as f64)));
+                let mut x: i32 = g.rand.next_i32_i32(80i32, (g.main.max_tiles_x.get() - 80i32));
+                let mut num10: i32 = g.rand.next_i32_i32(i32_f64((g.gen_vars.world_surface_high.get() + 20.0f64)), (g.main.max_tiles_y.get() - 230i32));
+                if g.world_gen.remix_world_gen.get() {
+                    num10 = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), (g.main.max_tiles_y.get() - 400i32));
+                }
+                if world_gen_secret_seed::get_generate_bigger_abandoned_houses(g) {
+                    let mut num11: i32 = i32_f64((g.gen_vars.world_surface_high.get() + 20.0f64));
+                    let mut num12: i32 = (g.main.max_tiles_y.get() - 230i32);
+                    if g.world_gen.remix_world_gen.get() {
+                        num11 = i32_f64(g.main.world_surface.get());
+                        num12 = (g.main.max_tiles_y.get() - 400i32);
+                    }
+                    num11 = (num11 + (house_utils::get_max_possible_rooms_in_a_big_abandoned_house(g) * 10i32));
+                    num10 = i32_f64((math_helper::clamp((num10 as f32), (num11 as f32), (num12 as f32)) as f64));
+                }
+                if world_gen::ocean_depths(g, x, num10) {
+                    num5 -= 1;
+                    k -= 1;
+                } else if (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.dual_dungeons.get())
+                    && dungeon_utils::in_any_potential_dungeon_bounds_i32_i32_i32_bool(g, x, num10, 0i32, false))
+                {
+                    num5 -= 1;
+                    k -= 1;
+                } else if !gen_structure::v_place_point_structure_map(g, &cave_house_biome, Point::new(x, num10), g.gen_vars.structures.get()) {
+                    num5 -= 1;
+                    k -= 1;
+                }
+                k += 1;
+            }
+        }
+        if !g.world_gen.skyblock_world_gen.get() {
+            num5 = num;
+            let mut underground_desert_hive_location: Rectangle = g.gen_vars.underground_desert_hive_location.get();
+            if ((underground_desert_hive_location.width > 0i32) && (underground_desert_hive_location.height > 0i32)) {
+                if ((underground_desert_hive_location.y as f64) < (g.main.world_surface.get() + 26.0f64)) {
+                    let mut num13: i32 = ((i32_f64(g.main.world_surface.get()) + 26i32) - underground_desert_hive_location.y);
+                    underground_desert_hive_location.y = (underground_desert_hive_location.y + num13);
+                    underground_desert_hive_location.height = (underground_desert_hive_location.height - num13);
+                }
+                {
+                    let mut l: i32 = 0i32;
+                    'l4: while (l < num3) {
+                        if (num5 <= 0i32) {
+                            break 'l4;
+                        }
+                        g.progress.set_f64((((((l + num2) + random2) + random) as f64) / (num4 as f64)));
+                        if !gen_structure::v_place_point_structure_map(
+                            g,
+                            &cave_house_biome,
+                            world_gen::random_rectangle_point_rectangle(g, underground_desert_hive_location),
+                            g.gen_vars.structures.get(),
+                        ) {
+                            num5 -= 1;
+                            l -= 1;
+                        }
+                        l += 1;
+                    }
+                }
+            }
+        }
+        unsafe { g.main.tile_solid.r() }.at((226i32) as usize).set(false);
+        unsafe { g.main.tile_solid.r() }.at((162i32) as usize).set(false);
+        unsafe { g.main.tile_solid.r() }.at((225i32) as usize).set(false);
+        unsafe { g.main.tile_solid.r() }.at((190i32) as usize).set(false);
+    }
+    return;
+}
+
 /// The pass "Cactus, Palm Trees, & Coral" (WorldGen.cs:21500).
 pub fn pass_cactus_palm_treesand_coral<'a>(g: &'a Gen) {
     if (!world_gen_skyblock::get_deny_all_generation(g) && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_surface.get())) {
@@ -470,6 +683,140 @@ pub fn pass_cactus_palm_treesand_coral<'a>(g: &'a Gen) {
                     }
                 }
                 n += 1;
+            }
+        }
+    }
+    return;
+}
+
+/// The pass "Cave Walls" (WorldGen.cs:17846).
+pub fn pass_cave_walls<'a>(g: &'a Gen) {
+    unsafe { g.main.tile_solid.r() }.at((162i32) as usize).set(false);
+    unsafe { g.main.tile_solid.r() }.at((226i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((232i32) as usize).set(false);
+    if !world_gen_skyblock::get_deny_all_generation(g) {
+        g.progress.text("LegacyWorldGen.63");
+        g.world_gen.max_tile_count.set(1500i32);
+        {
+            let mut i: i32 = 0i32;
+            while (i < i32_f64(((g.main.max_tiles_x.get() as f64) * 0.04f64))) {
+                let mut num: f64 = ((i as f64) / ((g.main.max_tiles_x.get() as f64) * 0.04f64));
+                g.progress.set_f64((num * 0.66f64));
+                let mut num2: i32 = 0i32;
+                let mut x: i32 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                let mut y: i32 =
+                    g.rand.next_i32_i32((i32_f64((g.main.world_surface.get() + g.main.rock_layer.get())) / 2i32), (g.main.max_tiles_y.get() - 220i32));
+                if g.world_gen.remix_world_gen.get() {
+                    y = g.rand.next_i32_i32((i32_f64(g.main.world_surface.get()) + 25i32), i32_f64(g.main.rock_layer.get()));
+                }
+                let mut num3: i32 = world_gen::count_tiles_i32_i32_bool_bool(g, x, y, false, true);
+                while (((num3 >= g.world_gen.max_tile_count.get()) || (num3 < 10i32)) && (num2 < 500i32)) {
+                    num2 += 1;
+                    x = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                    y = g.rand.next_i32_i32((i32_f64((g.main.world_surface.get() + g.main.rock_layer.get())) / 2i32), (g.main.max_tiles_y.get() - 220i32));
+                    if g.world_gen.remix_world_gen.get() {
+                        y = g.rand.next_i32_i32((i32_f64(g.main.world_surface.get()) + 25i32), i32_f64(g.main.rock_layer.get()));
+                    }
+                    num3 = world_gen::count_tiles_i32_i32_bool_bool(g, x, y, false, true);
+                }
+                if (num2 < 500i32) {
+                    let mut num4: i32 = g.rand.next_i32(2i32);
+                    if ((g.world_gen.shroom_count.get() as f64) > ((g.world_gen.rock_count.get() as f64) * 0.75f64)) {
+                        num4 = 80i32;
+                    } else if (g.world_gen.ice_count.get() > 0i32) {
+                        match num4 {
+                            0i32 => {
+                                num4 = 40i32;
+                            }
+                            1i32 => {
+                                num4 = 71i32;
+                            }
+                            _ => {}
+                        }
+                    } else if (g.world_gen.lava_count.get() > 0i32) {
+                        num4 = 79i32;
+                    } else {
+                        num4 = g.rand.next_i32(4i32);
+                        match num4 {
+                            0i32 => {
+                                num4 = 59i32;
+                            }
+                            1i32 => {
+                                num4 = 61i32;
+                            }
+                            2i32 => {
+                                num4 = 170i32;
+                            }
+                            3i32 => {
+                                num4 = 171i32;
+                            }
+                            _ => {}
+                        }
+                    }
+                    world_gen_spread::wall(g, x, y, num4);
+                }
+                i += 1;
+            }
+        }
+        if g.world_gen.remix_world_gen.get() {
+            g.world_gen.max_tile_count.set(1500i32);
+            {
+                let mut j: i32 = 0i32;
+                while (j < i32_f64(((g.main.max_tiles_x.get() as f64) * 0.04f64))) {
+                    let mut num5: f64 = ((j as f64) / ((g.main.max_tiles_x.get() as f64) * 0.04f64));
+                    g.progress.set_f64((num5 * 0.66f64));
+                    let mut num6: i32 = 0i32;
+                    let mut x2: i32 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                    let mut y2: i32 = g.rand.next_i32_i32(i32_f64(g.main.rock_layer.get()), (g.main.max_tiles_y.get() - 350i32));
+                    let mut num7: i32 = world_gen::count_tiles_i32_i32_bool_bool(g, x2, y2, false, true);
+                    while (((num7 >= g.world_gen.max_tile_count.get()) || (num7 < 10i32)) && (num6 < 500i32)) {
+                        num6 += 1;
+                        x2 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                        y2 = g.rand.next_i32_i32(i32_f64(g.main.rock_layer.get()), (g.main.max_tiles_y.get() - 350i32));
+                        num7 = world_gen::count_tiles_i32_i32_bool_bool(g, x2, y2, false, true);
+                    }
+                    if ((((num6 < 500i32) && (g.world_gen.ice_count.get() == 0i32)) && (g.world_gen.lava_count.get() == 0i32))
+                        && (g.world_gen.sand_count.get() == 0i32))
+                    {
+                        let mut wall_type: i32 = (if (g.rand.next_i32(2i32) != 0i32) { 63i32 } else { 2i32 });
+                        world_gen_spread::wall(g, x2, y2, wall_type);
+                    }
+                    j += 1;
+                }
+            }
+        }
+        g.world_gen.max_tile_count.set(1500i32);
+        let mut num8: f64 = ((g.main.max_tiles_x.get() as f64) * 0.02f64);
+        {
+            let mut k: i32 = 0i32;
+            while ((k as f64) < num8) {
+                let mut num9: f64 = ((k as f64) / ((g.main.max_tiles_x.get() as f64) * 0.02f64));
+                g.progress.set_f64(((num9 * 0.33f64) + 0.66f64));
+                let mut num10: i32 = 0i32;
+                let mut num11: i32 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                let mut num12: i32 = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), g.gen_vars.lava_line.get());
+                let mut num13: i32 = 0i32;
+                if ((g.grid.at(num11, num12).wall.get() as i32) == 64i32) {
+                    num13 = world_gen::count_tiles_i32_i32_bool_bool(g, num11, num12, true, false);
+                }
+                while (((num13 >= g.world_gen.max_tile_count.get()) || (num13 < 10i32)) && (num10 < 1000i32)) {
+                    num10 += 1;
+                    num11 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                    num12 = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), g.gen_vars.lava_line.get());
+                    if (!unsafe { g.main.wall_house.r() }.at((g.grid.at(num11, num12).wall.get() as i32) as usize).get()
+                        && ((g.grid.at(num11, num12).wall.get() as i32) != 244i32))
+                    {
+                        num13 = (if ((g.grid.at(num11, num12).wall.get() as i32) == 64i32) {
+                            world_gen::count_tiles_i32_i32_bool_bool(g, num11, num12, true, false)
+                        } else {
+                            0i32
+                        });
+                    }
+                }
+                if (num10 < 1000i32) {
+                    world_gen_spread::wall2(g, num11, num12, 15i32);
+                }
+                k += 1;
             }
         }
     }
@@ -1931,6 +2278,30 @@ pub fn pass_dye_plants<'a>(g: &'a Gen) {
     return;
 }
 
+/// The pass "Floating Island Houses" (WorldGen.cs:17998).
+pub fn pass_floating_island_houses<'a>(g: &'a Gen) {
+    if !world_gen_skyblock::get_deny_floating_islands(g) {
+        g.progress.text("WorldGeneration.FloatingIslandHouses");
+        g.progress.set_f64(0.0f64);
+        {
+            let mut i: i32 = 0i32;
+            while (i < g.gen_vars.num_island_houses.get()) {
+                g.progress.set_f64((((i as f32) / (g.gen_vars.num_island_houses.get() as f32)) as f64));
+                if !unsafe { g.gen_vars.sky_lake.r() }.at((i) as usize).get() {
+                    world_gen::island_house(
+                        g,
+                        unsafe { g.gen_vars.floating_island_house_x.r() }.at((i) as usize).get(),
+                        unsafe { g.gen_vars.floating_island_house_y.r() }.at((i) as usize).get(),
+                        unsafe { g.gen_vars.floating_island_style.r() }.at((i) as usize).get(),
+                    );
+                }
+                i += 1;
+            }
+        }
+    }
+    return;
+}
+
 /// The pass "Floating Islands" (WorldGen.cs:13000).
 pub fn pass_floating_islands<'a>(g: &'a Gen) {
     if (!world_gen_skyblock::get_deny_floating_islands(g) && !world_gen_secret_seed_variations::get_no_surface_no_floating_islands(g)) {
@@ -2375,6 +2746,52 @@ pub fn pass_full_desert<'a>(g: &'a Gen) {
                     }
                     i += 1;
                 }
+            }
+        }
+    }
+    return;
+}
+
+/// The pass "Gem Caves" (WorldGen.cs:17555).
+pub fn pass_gem_caves<'a>(g: &'a Gen) {
+    if (!world_gen_skyblock::get_deny_all_generation(g) && !g.world_gen.not_the_bees.get()) {
+        g.progress.text("LegacyWorldGen.64");
+        g.world_gen.max_tile_count.set(300i32);
+        let mut num: f64 = ((g.main.max_tiles_x.get() as f64) * 0.003f64);
+        if g.world_gen.tenth_anniversary_world_gen.get() {
+            num = (num * 1.5f64);
+        }
+        if g.main.star_game.get() {
+            num = (num * main::star_game_math(g, 0.2f64));
+        }
+        {
+            let mut i: i32 = 0i32;
+            while ((i as f64) < num) {
+                let mut value: f64 = ((i as f64) / num);
+                g.progress.set_f64(value);
+                let mut num2: i32 = 0i32;
+                let mut x: i32 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                let mut y: i32 = g.rand.next_i32_i32((i32_f64(g.main.rock_layer.get()) + 30i32), (g.main.max_tiles_y.get() - 230i32));
+                if g.world_gen.remix_world_gen.get() {
+                    y = g.rand.next_i32_i32((i32_f64(g.main.world_surface.get()) + 30i32), (i32_f64(g.main.rock_layer.get()) - 30i32));
+                }
+                let mut num3: i32 = world_gen::count_tiles_i32_i32_bool_bool(g, x, y, false, false);
+                while ((((((num3 >= 300i32) || (num3 < 50i32)) || (g.world_gen.lava_count.get() > 0i32)) || (g.world_gen.ice_count.get() > 0i32))
+                    || (g.world_gen.rock_count.get() == 0i32))
+                    && (num2 < 1000i32))
+                {
+                    num2 += 1;
+                    x = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                    y = g.rand.next_i32_i32((i32_f64(g.main.rock_layer.get()) + 30i32), (g.main.max_tiles_y.get() - 230i32));
+                    if g.world_gen.remix_world_gen.get() {
+                        y = g.rand.next_i32_i32((i32_f64(g.main.world_surface.get()) + 30i32), (i32_f64(g.main.rock_layer.get()) - 30i32));
+                    }
+                    num3 = world_gen::count_tiles_i32_i32_bool_bool(g, x, y, false, false);
+                }
+                if (num2 < 1000i32) {
+                    world_gen::gem_cave(g, x, y);
+                }
+                i += 1;
             }
         }
     }
@@ -2895,6 +3312,129 @@ pub fn pass_grass<'a>(g: &'a Gen) {
     return;
 }
 
+/// The pass "Grass Wall" (WorldGen.cs:19764).
+pub fn pass_grass_wall<'a>(g: &'a Gen) {
+    if !world_gen_skyblock::get_deny_all_generation(g) {
+        g.world_gen.max_tile_count.set(3500i32);
+        g.progress.set_f64(1.0f64);
+        {
+            let mut i: i32 = 50i32;
+            while (i < (g.main.max_tiles_x.get() - 50i32)) {
+                {
+                    let mut j: i32 = 0i32;
+                    while ((j as f64) < (g.main.world_surface.get() - 10.0f64)) {
+                        if (g.rand.next_i32(4i32) == 0i32) {
+                            let mut flag: bool = false;
+                            let mut num: i32 = (-1i32);
+                            let mut num2: i32 = (-1i32);
+                            if ((tile::active(g, g.grid.at(i, j)) && ((g.grid.at(i, j).type_.get() as i32) == 2i32))
+                                && (((g.grid.at(i, j).wall.get() as i32) == 2i32) || ((g.grid.at(i, j).wall.get() as i32) == 63i32)))
+                            {
+                                {
+                                    let mut k: i32 = (i - 1i32);
+                                    while (k <= (i + 1i32)) {
+                                        {
+                                            let mut l: i32 = (j - 1i32);
+                                            while (l <= (j + 1i32)) {
+                                                if (((g.grid.at(k, l).wall.get() as i32) == 0i32) && !world_gen::solid_tile_i32_i32_bool(g, k, l, false)) {
+                                                    flag = true;
+                                                }
+                                                l += 1;
+                                            }
+                                        }
+                                        k += 1;
+                                    }
+                                }
+                                if flag {
+                                    {
+                                        let mut m: i32 = (i - 1i32);
+                                        while (m <= (i + 1i32)) {
+                                            {
+                                                let mut n: i32 = (j - 1i32);
+                                                while (n <= (j + 1i32)) {
+                                                    if ((((g.grid.at(m, n).wall.get() as i32) == 2i32) || ((g.grid.at(m, n).wall.get() as i32) == 15i32))
+                                                        && !world_gen::solid_tile_i32_i32_bool(g, m, n, false))
+                                                    {
+                                                        num = m;
+                                                        num2 = n;
+                                                    }
+                                                    n += 1;
+                                                }
+                                            }
+                                            m += 1;
+                                        }
+                                    }
+                                }
+                            }
+                            if (((flag && (num > (-1i32))) && (num2 > (-1i32)))
+                                && (world_gen::count_dirt_tiles(g, num, num2) < g.world_gen.max_tile_count.get()))
+                            {
+                                match attempt(|| -> Flow<()> {
+                                    let mut max_value: i32 = 3i32;
+                                    if g.world_gen.get_good_world_gen.get() {
+                                        max_value = 10i32;
+                                    }
+                                    let mut wall_type: u16 = 63u16;
+                                    if ((g.world_gen.dont_starve_world_gen.get() && (g.rand.next_i32(max_value) != 0i32))
+                                        && !world_gen_secret_seed_variations::get_no_spider_caves_actually_no_spider_caves(g))
+                                    {
+                                        wall_type = 62u16;
+                                    }
+                                    world_gen_spread::wall2(g, num, num2, (wall_type as i32));
+                                    Flow::Next
+                                }) {
+                                    Some(_) => {}
+                                    None => {}
+                                }
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+        {
+            let mut num3: i32 = 5i32;
+            while (num3 < (g.main.max_tiles_x.get() - 5i32)) {
+                {
+                    let mut num4: i32 = 10i32;
+                    while ((num4 as f64) < (g.main.world_surface.get() - 1.0f64)) {
+                        if (((g.grid.at(num3, num4).wall.get() as i32) == 63i32) && (g.rand.next_i32(10i32) == 0i32)) {
+                            g.grid.at(num3, num4).wall.set(65u16);
+                        }
+                        if (tile::active(g, g.grid.at(num3, num4)) && ((g.grid.at(num3, num4).type_.get() as i32) == 0i32)) {
+                            let mut flag2: bool = false;
+                            {
+                                let mut num5: i32 = (num3 - 1i32);
+                                while (num5 <= (num3 + 1i32)) {
+                                    {
+                                        let mut num6: i32 = (num4 - 1i32);
+                                        'l11: while (num6 <= (num4 + 1i32)) {
+                                            if (((g.grid.at(num5, num6).wall.get() as i32) == 63i32) || ((g.grid.at(num5, num6).wall.get() as i32) == 65i32)) {
+                                                flag2 = true;
+                                                break 'l11;
+                                            }
+                                            num6 += 1;
+                                        }
+                                    }
+                                    num5 += 1;
+                                }
+                            }
+                            if flag2 {
+                                world_gen::spread_grass(g, num3, num4, 0i32, 2i32, true, Default::default());
+                            }
+                        }
+                        num4 += 1;
+                    }
+                }
+                num3 += 1;
+            }
+        }
+    }
+    return;
+}
+
 /// The pass "Gravitating Sand" (WorldGen.cs:15222).
 pub fn pass_gravitating_sand<'a>(g: &'a Gen) {
     if (!world_gen_skyblock::get_deny_all_generation(g) && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.round_landmasses.get())) {
@@ -2931,6 +3471,165 @@ pub fn pass_gravitating_sand<'a>(g: &'a Gen) {
                 i += 1;
             }
         }
+    }
+    return;
+}
+
+/// The pass "Guide" (WorldGen.cs:19860).
+pub fn pass_guide<'a>(g: &'a Gen) {
+    g.progress.set_f64(1.0f64);
+    if g.main.tenth_anniversary_world.get() {
+        let mut adjusted_floor_position: Point = world_gen::get_adjusted_floor_position(g, g.main.spawn_tile_x.get(), g.main.spawn_tile_y.get());
+        let mut num: i32 = Default::default();
+        if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.world_is_infected.get()) {
+            num = crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 20i32);
+            if g.world_gen.remix_world_gen.get() {
+                g.npc.saved_tax_collector.set(true);
+            }
+        } else if !g.world_gen.remix_world_gen.get() {
+            num = (if !g.world_gen.not_the_bees.get() {
+                crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 22i32)
+            } else {
+                crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 228i32)
+            });
+        } else {
+            num = crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 441i32);
+            g.npc.saved_tax_collector.set(true);
+        }
+        crate::given::townsperson(g, num).home_tile_x.set(g.main.spawn_tile_x.get());
+        crate::given::townsperson(g, num).home_tile_y.set(g.main.spawn_tile_y.get());
+        crate::given::townsperson(g, num).homeless.set(true);
+        if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.world_is_infected.get()) {
+            crate::given::townsperson(g, num).given_name.set(Str::new("Lilith"));
+            crate::given::townsperson(g, num).town_npc_variation_index.set(1i32);
+        } else if (g.world_gen.not_the_bees.get() && !g.world_gen.remix_world_gen.get()) {
+            crate::given::townsperson(g, num).given_name.set(Str::new("SkeletonMerchantNames.Victor"));
+        } else {
+            crate::given::townsperson(g, num).given_name.set(Str::new("GuideNames.Andrew"));
+        }
+        if !g.world_gen.skyblock_world_gen.get() {
+            g.birthday_party.celebrating_np_cs.get().add(num);
+            if (g.world_gen.dont_starve_world_gen.get() && !g.world_gen.remix_world_gen.get()) {
+                adjusted_floor_position = world_gen::get_adjusted_floor_position(g, (g.main.spawn_tile_x.get() + 2i32), g.main.spawn_tile_y.get());
+                num = crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 124i32);
+                crate::given::townsperson(g, num).home_tile_x.set(adjusted_floor_position.x);
+                crate::given::townsperson(g, num).home_tile_y.set(adjusted_floor_position.y);
+                crate::given::townsperson(g, num).homeless.set(true);
+                crate::given::townsperson(g, num).given_name.set(Str::new("MechanicNames.Korrie"));
+                g.birthday_party.celebrating_np_cs.get().add(num);
+            } else {
+                adjusted_floor_position = world_gen::get_adjusted_floor_position(g, (g.main.spawn_tile_x.get() + 2i32), g.main.spawn_tile_y.get());
+                num = crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 178i32);
+                crate::given::townsperson(g, num).home_tile_x.set(adjusted_floor_position.x);
+                crate::given::townsperson(g, num).home_tile_y.set(adjusted_floor_position.y);
+                crate::given::townsperson(g, num).homeless.set(true);
+                crate::given::townsperson(g, num).given_name.set(Str::new("SteampunkerNames.Whitney"));
+                g.birthday_party.celebrating_np_cs.get().add(num);
+            }
+            if (g.world_gen.not_the_bees.get() && !g.world_gen.remix_world_gen.get()) {
+                adjusted_floor_position = world_gen::get_adjusted_floor_position(g, (g.main.spawn_tile_x.get() - 2i32), g.main.spawn_tile_y.get());
+                num = crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 17i32);
+                crate::given::townsperson(g, num).home_tile_x.set(adjusted_floor_position.x);
+                crate::given::townsperson(g, num).home_tile_y.set(adjusted_floor_position.y);
+                crate::given::townsperson(g, num).homeless.set(true);
+                crate::given::townsperson(g, num).given_name.set(Str::new("AnglerNames.Charles"));
+                g.birthday_party.celebrating_np_cs.get().add(num);
+                g.npc.unlocked_merchant_spawn.set(true);
+            } else {
+                adjusted_floor_position = world_gen::get_adjusted_floor_position(g, (g.main.spawn_tile_x.get() - 2i32), g.main.spawn_tile_y.get());
+                num = crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 663i32);
+                crate::given::townsperson(g, num).home_tile_x.set(adjusted_floor_position.x);
+                crate::given::townsperson(g, num).home_tile_y.set(adjusted_floor_position.y);
+                crate::given::townsperson(g, num).homeless.set(true);
+                crate::given::townsperson(g, num).given_name.set(Str::new("PrincessNames.Yorai"));
+                g.birthday_party.celebrating_np_cs.get().add(num);
+                g.npc.unlocked_princess_spawn.set(true);
+            }
+            if g.world_gen.drunk_world_gen.get() {
+                adjusted_floor_position = world_gen::get_adjusted_floor_position(g, (g.main.spawn_tile_x.get() + 4i32), g.main.spawn_tile_y.get());
+                num = crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 227i32);
+                crate::given::townsperson(g, num).home_tile_x.set(adjusted_floor_position.x);
+                crate::given::townsperson(g, num).home_tile_y.set(adjusted_floor_position.y);
+                crate::given::townsperson(g, num).homeless.set(true);
+                crate::given::townsperson(g, num).given_name.set(Str::new("PainterNames.Jim"));
+                g.birthday_party.celebrating_np_cs.get().add(num);
+            } else {
+                adjusted_floor_position = world_gen::get_adjusted_floor_position(g, (g.main.spawn_tile_x.get() + 4i32), g.main.spawn_tile_y.get());
+                num = crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 208i32);
+                crate::given::townsperson(g, num).home_tile_x.set(adjusted_floor_position.x);
+                crate::given::townsperson(g, num).home_tile_y.set(adjusted_floor_position.y);
+                crate::given::townsperson(g, num).homeless.set(true);
+                crate::given::townsperson(g, num).given_name.set(Str::new("PartyGirlNames.Amanda"));
+                g.birthday_party.celebrating_np_cs.get().add(num);
+                g.npc.unlocked_party_girl_spawn.set(true);
+            }
+            adjusted_floor_position = world_gen::get_adjusted_floor_position(g, (g.main.spawn_tile_x.get() - 4i32), g.main.spawn_tile_y.get());
+            if g.main.remix_world.get() {
+                num = crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 681i32);
+                crate::given::townsperson(g, num).given_name.set(Str::new("SlimeNames_Rainbow.Slimestar"));
+                g.npc.unlocked_slime_rainbow_spawn.set(true);
+            } else if g.main.drunk_world.get() {
+                num = crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 680i32);
+                crate::given::townsperson(g, num).given_name.set(Str::new("SlimeNames_Purple.Slimefors"));
+                g.npc.unlocked_slime_purple_spawn.set(true);
+            } else {
+                num = crate::given::new_npc(g, (adjusted_floor_position.x * 16i32), (adjusted_floor_position.y * 16i32), 656i32);
+                g.npc.bought_bunny.set(true);
+                crate::given::townsperson(g, num).town_npc_variation_index.set(1i32);
+            }
+            crate::given::townsperson(g, num).home_tile_x.set(adjusted_floor_position.x);
+            crate::given::townsperson(g, num).home_tile_y.set(adjusted_floor_position.y);
+            crate::given::townsperson(g, num).homeless.set(true);
+        }
+    } else if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.world_is_infected.get()) {
+        let mut num2: i32 = crate::given::new_npc(g, (g.main.spawn_tile_x.get() * 16i32), (g.main.spawn_tile_y.get() * 16i32), 20i32);
+        crate::given::townsperson(g, num2).home_tile_x.set(g.main.spawn_tile_x.get());
+        crate::given::townsperson(g, num2).home_tile_y.set(g.main.spawn_tile_y.get());
+        crate::given::townsperson(g, num2).homeless.set(true);
+        crate::given::townsperson(g, num2).town_npc_variation_index.set(1i32);
+        if g.world_gen.remix_world_gen.get() {
+            g.npc.saved_tax_collector.set(true);
+        }
+    } else if g.main.vampire_seed.get() {
+        let mut num3: i32 = crate::given::new_npc(g, (g.main.spawn_tile_x.get() * 16i32), (g.main.spawn_tile_y.get() * 16i32), 633i32);
+        crate::given::townsperson(g, num3).home_tile_x.set(g.main.spawn_tile_x.get());
+        crate::given::townsperson(g, num3).home_tile_y.set(g.main.spawn_tile_y.get());
+        crate::given::townsperson(g, num3).homeless.set(true);
+    } else if g.world_gen.remix_world_gen.get() {
+        let mut num4: i32 = crate::given::new_npc(g, (g.main.spawn_tile_x.get() * 16i32), (g.main.spawn_tile_y.get() * 16i32), 441i32);
+        crate::given::townsperson(g, num4).home_tile_x.set(g.main.spawn_tile_x.get());
+        crate::given::townsperson(g, num4).home_tile_y.set(g.main.spawn_tile_y.get());
+        crate::given::townsperson(g, num4).homeless.set(true);
+        g.npc.saved_tax_collector.set(true);
+    } else if (g.world_gen.drunk_world_gen.get() && g.world_gen.dont_starve_world_gen.get()) {
+        let mut num5: i32 = crate::given::new_npc(g, (g.main.spawn_tile_x.get() * 16i32), (g.main.spawn_tile_y.get() * 16i32), 124i32);
+        crate::given::townsperson(g, num5).home_tile_x.set(g.main.spawn_tile_x.get());
+        crate::given::townsperson(g, num5).home_tile_y.set(g.main.spawn_tile_y.get());
+        crate::given::townsperson(g, num5).homeless.set(true);
+        g.npc.saved_mech.set(true);
+    } else if (g.world_gen.not_the_bees.get() && !g.world_gen.dont_starve_world_gen.get()) {
+        let mut num6: i32 = crate::given::new_npc(g, (g.main.spawn_tile_x.get() * 16i32), (g.main.spawn_tile_y.get() * 16i32), 17i32);
+        crate::given::townsperson(g, num6).home_tile_x.set(g.main.spawn_tile_x.get());
+        crate::given::townsperson(g, num6).home_tile_y.set(g.main.spawn_tile_y.get());
+        crate::given::townsperson(g, num6).homeless.set(true);
+        g.npc.unlocked_merchant_spawn.set(true);
+    } else if g.world_gen.get_good_world_gen.get() {
+        let mut num7: i32 = crate::given::new_npc(g, (g.main.spawn_tile_x.get() * 16i32), (g.main.spawn_tile_y.get() * 16i32), 38i32);
+        crate::given::townsperson(g, num7).home_tile_x.set(g.main.spawn_tile_x.get());
+        crate::given::townsperson(g, num7).home_tile_y.set(g.main.spawn_tile_y.get());
+        crate::given::townsperson(g, num7).homeless.set(true);
+        g.npc.unlocked_demolitionist_spawn.set(true);
+    } else if g.world_gen.drunk_world_gen.get() {
+        let mut num8: i32 = crate::given::new_npc(g, (g.main.spawn_tile_x.get() * 16i32), (g.main.spawn_tile_y.get() * 16i32), 208i32);
+        crate::given::townsperson(g, num8).home_tile_x.set(g.main.spawn_tile_x.get());
+        crate::given::townsperson(g, num8).home_tile_y.set(g.main.spawn_tile_y.get());
+        crate::given::townsperson(g, num8).homeless.set(true);
+        g.npc.unlocked_party_girl_spawn.set(true);
+    } else {
+        let mut num9: i32 = crate::given::new_npc(g, (g.main.spawn_tile_x.get() * 16i32), (g.main.spawn_tile_y.get() * 16i32), 22i32);
+        crate::given::townsperson(g, num9).home_tile_x.set(g.main.spawn_tile_x.get());
+        crate::given::townsperson(g, num9).home_tile_y.set(g.main.spawn_tile_y.get());
+        crate::given::townsperson(g, num9).homeless.set(true);
     }
     return;
 }
@@ -3288,6 +3987,73 @@ pub fn pass_jungle_chests<'a>(g: &'a Gen) {
             }
         }
         unsafe { g.main.tile_solid.r() }.at((137i32) as usize).set(false);
+    }
+    return;
+}
+
+/// The pass "Jungle Chests Placement" (WorldGen.cs:17335).
+pub fn pass_jungle_chests_placement<'a>(g: &'a Gen) {
+    if !world_gen_skyblock::get_deny_all_generation(g) {
+        g.progress.text("LegacyWorldGen.32");
+        {
+            let mut i: i32 = 0i32;
+            while (i < g.gen_vars.num_j_chests.get()) {
+                let mut value: f64 = ((i as f64) / (g.gen_vars.num_j_chests.get() as f64));
+                g.progress.set_f64(value);
+                let mut next_jungle_chest_item: i32 = world_gen::get_next_jungle_chest_item(g);
+                if !world_gen::add_buried_chest_i32_i32_i32_bool_i32_bool_u16(
+                    g,
+                    (unsafe { g.gen_vars.j_chest_x.r() }.at((i) as usize).get() + g.rand.next_i32(2i32)),
+                    unsafe { g.gen_vars.j_chest_y.r() }.at((i) as usize).get(),
+                    next_jungle_chest_item,
+                    false,
+                    10i32,
+                    false,
+                    0u16,
+                ) {
+                    {
+                        let mut j: i32 = (unsafe { g.gen_vars.j_chest_x.r() }.at((i) as usize).get() - 1i32);
+                        while (j <= (unsafe { g.gen_vars.j_chest_x.r() }.at((i) as usize).get() + 1i32)) {
+                            {
+                                let mut k: i32 = unsafe { g.gen_vars.j_chest_y.r() }.at((i) as usize).get();
+                                while (k <= (unsafe { g.gen_vars.j_chest_y.r() }.at((i) as usize).get() + 2i32)) {
+                                    world_gen::kill_tile(g, j, k, false, false, false);
+                                    k += 1;
+                                }
+                            }
+                            j += 1;
+                        }
+                    }
+                    {
+                        let mut l: i32 = (unsafe { g.gen_vars.j_chest_x.r() }.at((i) as usize).get() - 1i32);
+                        while (l <= (unsafe { g.gen_vars.j_chest_x.r() }.at((i) as usize).get() + 1i32)) {
+                            {
+                                let mut m: i32 = unsafe { g.gen_vars.j_chest_y.r() }.at((i) as usize).get();
+                                while (m <= (unsafe { g.gen_vars.j_chest_y.r() }.at((i) as usize).get() + 3i32)) {
+                                    if (m < g.main.max_tiles_y.get()) {
+                                        tile::slope_u8(g, g.grid.at(l, m), 0u8);
+                                        tile::half_brick_bool(g, g.grid.at(l, m), false);
+                                    }
+                                    m += 1;
+                                }
+                            }
+                            l += 1;
+                        }
+                    }
+                    world_gen::add_buried_chest_i32_i32_i32_bool_i32_bool_u16(
+                        g,
+                        unsafe { g.gen_vars.j_chest_x.r() }.at((i) as usize).get(),
+                        unsafe { g.gen_vars.j_chest_y.r() }.at((i) as usize).get(),
+                        next_jungle_chest_item,
+                        false,
+                        10i32,
+                        false,
+                        0u16,
+                    );
+                }
+                i += 1;
+            }
+        }
     }
     return;
 }
@@ -4157,6 +4923,281 @@ pub fn pass_marble<'a>(g: &'a Gen) {
                 num = num4;
                 num4 += 1;
                 num3 = 0i32;
+            }
+        }
+    }
+    return;
+}
+
+/// The pass "Moss" (WorldGen.cs:17600).
+pub fn pass_moss<'a>(g: &'a Gen) {
+    if ((!world_gen_skyblock::get_deny_all_generation(g) && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.world_is_frozen.get()))
+        && ((!g.world_gen.not_the_bees.get() || g.world_gen.remix_world_gen.get()) || g.world_gen.dont_starve_world_gen.get()))
+    {
+        g.progress.text("LegacyWorldGen.61");
+        world_gen::rand_moss(g, false);
+        let mut num: i32 = (g.main.max_tiles_x.get() / 2100i32);
+        if g.world_gen.remix_world_gen.get() {
+            num = i32_f64(((num as f64) * 1.5f64));
+        } else if g.world_gen.tenth_anniversary_world_gen.get() {
+            num = (num * 2i32);
+        }
+        let mut num2: i32 = 0i32;
+        let mut num3: i32 = 0i32;
+        while (num3 < num) {
+            let mut num4: i32 = g.rand.next_i32_i32(100i32, (g.main.max_tiles_x.get() - 100i32));
+            if g.world_gen.remix_world_gen.get() {
+                num4 = g.rand.next_i32_i32(i32_f64(((g.main.max_tiles_x.get() as f64) * 0.3f64)), i32_f64(((g.main.max_tiles_x.get() as f64) * 0.7f64)));
+            } else if g.world_gen.tenth_anniversary_world_gen.get() {
+                if (g.rand.next_i32(2i32) == 0i32) {
+                    world_gen::rand_moss(g, true);
+                }
+            } else if g.world_gen.get_good_world_gen.get() {
+                while (((num4 as f64) > ((g.main.max_tiles_x.get() as f64) * 0.42f64)) && ((num4 as f64) < ((g.main.max_tiles_x.get() as f64) * 0.48f64))) {
+                    num4 = g.rand.next_i32_i32(100i32, (g.main.max_tiles_x.get() - 100i32));
+                }
+            } else if !g.world_gen.drunk_world_gen.get() {
+                while (((num4 as f64) > ((g.main.max_tiles_x.get() as f64) * 0.38f64)) && ((num4 as f64) < ((g.main.max_tiles_x.get() as f64) * 0.62f64))) {
+                    num4 = g.rand.next_i32_i32(100i32, (g.main.max_tiles_x.get() - 100i32));
+                }
+            }
+            let mut num5: i32 = (if !g.world_gen.remix_world_gen.get() {
+                g.rand.next_i32_i32((i32_f64(g.main.rock_layer.get()) + 40i32), (g.gen_vars.lava_line.get() - 40i32))
+            } else {
+                g.rand.next_i32_i32((i32_f64(g.main.world_surface.get()) + 50i32), (i32_f64(g.main.rock_layer.get()) - 50i32))
+            });
+            let mut flag: bool = false;
+            let mut num6: i32 = 50i32;
+            {
+                let mut i: i32 = (num4 - num6);
+                while (i <= (num4 + num6)) {
+                    {
+                        let mut j: i32 = (num5 - num6);
+                        'l5: while (j <= (num5 + num6)) {
+                            if tile::active(g, g.grid.at(i, j)) {
+                                let mut type_: i32 = (g.grid.at(i, j).type_.get() as i32);
+                                if g.world_gen.remix_world_gen.get() {
+                                    if ((((((type_ == 60i32) || (type_ == 161i32)) || (type_ == 147i32))
+                                        || unsafe { g.main.tile_dungeon.r() }.at((type_) as usize).get())
+                                        || (type_ == 25i32))
+                                        || (type_ == 203i32))
+                                    {
+                                        flag = true;
+                                        i = ((num4 + num6) + 1i32);
+                                        break 'l5;
+                                    }
+                                } else if (g.world_gen.not_the_bees.get() && g.world_gen.dont_starve_world_gen.get()) {
+                                    if ((((((((type_ == 70i32) || (type_ == 367i32)) || (type_ == 368i32)) || (type_ == 161i32)) || (type_ == 147i32))
+                                        || (type_ == 396i32))
+                                        || (type_ == 397i32))
+                                        || unsafe { g.main.tile_dungeon.r() }.at((type_) as usize).get())
+                                    {
+                                        flag = true;
+                                        i = ((num4 + num6) + 1i32);
+                                        break 'l5;
+                                    }
+                                } else if (((((((((type_ == 70i32) || (type_ == 60i32)) || (type_ == 367i32)) || (type_ == 368i32)) || (type_ == 161i32))
+                                    || (type_ == 147i32))
+                                    || (type_ == 396i32))
+                                    || (type_ == 397i32))
+                                    || unsafe { g.main.tile_dungeon.r() }.at((type_) as usize).get())
+                                {
+                                    flag = true;
+                                    i = ((num4 + num6) + 1i32);
+                                    break 'l5;
+                                }
+                            }
+                            j += 1;
+                        }
+                    }
+                    i += 1;
+                }
+            }
+            if flag {
+                num2 += 1;
+                if (num2 > g.main.max_tiles_x.get()) {
+                    num3 += 1;
+                }
+            } else {
+                num2 = 0i32;
+                num3 += 1;
+                let mut max_y: i32 = g.gen_vars.lava_line.get();
+                if g.world_gen.remix_world_gen.get() {
+                    max_y = (i32_f64(g.main.rock_layer.get()) + 50i32);
+                }
+                world_gen::neon_moss_biome(g, num4, num5, max_y);
+            }
+        }
+        g.world_gen.max_tile_count.set(2500i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < i32_f64(((g.main.max_tiles_x.get() as f64) * 0.01f64))) {
+                let mut value: f64 = ((k as f64) / ((g.main.max_tiles_x.get() as f64) * 0.01f64));
+                g.progress.set_f64(value);
+                let mut num7: i32 = 0i32;
+                let mut num8: i32 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                let mut num9: i32 = g.rand.next_i32_i32((i32_f64((g.main.world_surface.get() + g.main.rock_layer.get())) / 2i32), g.gen_vars.water_line.get());
+                if g.world_gen.remix_world_gen.get() {
+                    num9 = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), i32_f64(g.main.rock_layer.get()));
+                }
+                if !(Vector2D::distance_vector2_d_vector2_d(Vector2D::new_f64_f64((num8 as f64), (num9 as f64)), g.gen_vars.shimmer_position.get())
+                    < (g.world_gen.shimmer_safety_distance.get() as f64))
+                {
+                    let mut num10: i32 = world_gen::count_tiles_i32_i32_bool_bool(g, num8, num9, false, false);
+                    while (((((((num10 >= 2500i32) || (num10 < 10i32)) || (g.world_gen.lava_count.get() > 0i32)) || (g.world_gen.ice_count.get() > 0i32))
+                        || (g.world_gen.rock_count.get() == 0i32))
+                        || (g.world_gen.shroom_count.get() > 0i32))
+                        && (num7 < 1000i32))
+                    {
+                        num7 += 1;
+                        num8 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                        num9 = g.rand.next_i32_i32((i32_f64(g.main.rock_layer.get()) + 30i32), (g.main.max_tiles_y.get() - 230i32));
+                        num10 = world_gen::count_tiles_i32_i32_bool_bool(g, num8, num9, false, false);
+                    }
+                    if (num7 < 1000i32) {
+                        world_gen::set_moss(g, num8, num9);
+                        world_gen_spread::moss(g, num8, num9);
+                    }
+                }
+                k += 1;
+            }
+        }
+        {
+            let mut l: i32 = 0i32;
+            while (l < g.main.max_tiles_x.get()) {
+                let mut num11: i32 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32));
+                let mut num12: i32 = (if !g.world_gen.remix_world_gen.get() {
+                    g.rand.next_i32_i32((i32_f64((g.main.world_surface.get() + g.main.rock_layer.get())) / 2i32), g.gen_vars.lava_line.get())
+                } else {
+                    g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), (g.main.max_tiles_y.get() - 300i32))
+                });
+                if ((!(Vector2D::distance_vector2_d_vector2_d(Vector2D::new_f64_f64((num11 as f64), (num12 as f64)), g.gen_vars.shimmer_position.get())
+                    < (g.world_gen.shimmer_safety_distance.get() as f64))
+                    && tile::active(g, g.grid.at(num11, num12)))
+                    && ((g.grid.at(num11, num12).type_.get() as i32) == 1i32))
+                {
+                    world_gen::set_moss(g, num11, num12);
+                    g.grid.at(num11, num12).type_.set(g.gen_vars.moss_tile.get());
+                }
+                l += 1;
+            }
+        }
+        let mut num13: f64 = ((g.main.max_tiles_x.get() as f64) * 0.05f64);
+        while (num13 > 0.0f64) {
+            let mut num14: i32 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32));
+            let mut num15: i32 = (if !g.world_gen.remix_world_gen.get() {
+                g.rand.next_i32_i32((i32_f64((g.main.world_surface.get() + g.main.rock_layer.get())) / 2i32), g.gen_vars.lava_line.get())
+            } else {
+                g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), (g.main.max_tiles_y.get() - 300i32))
+            });
+            if (((!(Vector2D::distance_vector2_d_vector2_d(Vector2D::new_f64_f64((num14 as f64), (num15 as f64)), g.gen_vars.shimmer_position.get())
+                < (g.world_gen.shimmer_safety_distance.get() as f64))
+                && tile::active(g, g.grid.at(num14, num15)))
+                && ((g.grid.at(num14, num15).type_.get() as i32) == 1i32))
+                && (((!tile::active(g, g.grid.at((num14 - 1i32), num15)) || !tile::active(g, g.grid.at((num14 + 1i32), num15)))
+                    || !tile::active(g, g.grid.at(num14, (num15 - 1i32))))
+                    || !tile::active(g, g.grid.at(num14, (num15 + 1i32)))))
+            {
+                world_gen::set_moss(g, num14, num15);
+                g.grid.at(num14, num15).type_.set(g.gen_vars.moss_tile.get());
+                num13 -= 1.0;
+            }
+        }
+        num13 = ((g.main.max_tiles_x.get() as f64) * 0.065f64);
+        if g.world_gen.remix_world_gen.get() {
+            num13 = (num13 * 2.0f64);
+        }
+        while (num13 > 0.0f64) {
+            let mut num16: i32 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32));
+            let mut num17: i32 = (if !g.world_gen.remix_world_gen.get() {
+                g.rand.next_i32_i32(g.gen_vars.water_line.get(), main::get_underworld_layer(g))
+            } else {
+                g.rand.next_i32_i32(g.gen_vars.lava_line.get(), (i32_f64(g.main.rock_layer.get()) + 50i32))
+            });
+            if ((tile::active(g, g.grid.at(num16, num17)) && ((g.grid.at(num16, num17).type_.get() as i32) == 1i32))
+                && (((!tile::active(g, g.grid.at((num16 - 1i32), num17)) || !tile::active(g, g.grid.at((num16 + 1i32), num17)))
+                    || !tile::active(g, g.grid.at(num16, (num17 - 1i32))))
+                    || !tile::active(g, g.grid.at(num16, (num17 + 1i32)))))
+            {
+                let mut num18: i32 = 25i32;
+                let mut num19: i32 = 0i32;
+                {
+                    let mut m: i32 = (num16 - num18);
+                    while (m < (num16 + num18)) {
+                        {
+                            let mut n: i32 = (num17 - num18);
+                            while (n < (num17 + num18)) {
+                                if (((g.grid.at(m, n).liquid.get() as i32) > 0i32) && tile::lava(g, g.grid.at(m, n))) {
+                                    num19 += 1;
+                                }
+                                n += 1;
+                            }
+                        }
+                        m += 1;
+                    }
+                }
+                if (num19 > 20i32) {
+                    g.grid.at(num16, num17).type_.set(381u16);
+                    num13 -= 1.0;
+                } else {
+                    num13 = (num13 - 0.002f64);
+                }
+            }
+            num13 = (num13 - 0.001f64);
+        }
+        {
+            let mut num20: i32 = 0i32;
+            while (num20 < g.main.max_tiles_x.get()) {
+                {
+                    let mut num21: i32 = 0i32;
+                    while (num21 < g.main.max_tiles_y.get()) {
+                        if (tile::active(g, g.grid.at(num20, num21))
+                            && unsafe { g.main.tile_moss.r() }.at((g.grid.at(num20, num21).type_.get() as i32) as usize).get())
+                        {
+                            {
+                                let mut num22: i32 = 0i32;
+                                while (num22 < 4i32) {
+                                    let mut num23: i32 = num20;
+                                    let mut num24: i32 = num21;
+                                    if (num22 == 0i32) {
+                                        num23 -= 1;
+                                    }
+                                    if (num22 == 1i32) {
+                                        num23 += 1;
+                                    }
+                                    if (num22 == 2i32) {
+                                        num24 -= 1;
+                                    }
+                                    if (num22 == 3i32) {
+                                        num24 += 1;
+                                    }
+                                    match attempt(|| -> Flow<()> {
+                                        g.world_gen.grass_spread.set(0i32);
+                                        world_gen::spread_grass(g, num23, num24, 1i32, (g.grid.at(num20, num21).type_.get() as i32), true, Default::default());
+                                        Flow::Next
+                                    }) {
+                                        Some(_) => {}
+                                        None => {
+                                            g.world_gen.grass_spread.set(0i32);
+                                            world_gen::spread_grass(
+                                                g,
+                                                num23,
+                                                num24,
+                                                1i32,
+                                                (g.grid.at(num20, num21).type_.get() as i32),
+                                                false,
+                                                Default::default(),
+                                            );
+                                        }
+                                    }
+                                    num22 += 1;
+                                }
+                            }
+                        }
+                        num21 += 1;
+                    }
+                }
+                num20 += 1;
             }
         }
     }
@@ -5653,6 +6694,170 @@ pub fn pass_piles<'a>(g: &'a Gen) {
     return;
 }
 
+/// The pass "Place Fallen Log" (WorldGen.cs:18655).
+pub fn pass_place_fallen_log<'a>(g: &'a Gen) {
+    if !world_gen_skyblock::get_deny_some_generation(g) {
+        if (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.extra_liquid.get())
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.round_landmasses.get()))
+        {
+            g.progress.text("WorldGeneration.WaterFeatures");
+            world_gen_secret_seed::do_extra_liquid_add_bubble_blocks(g);
+        }
+        if !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_surface.get()) {
+            g.progress.text("LegacyWorldGen.85");
+            let mut num: i32 = (g.main.max_tiles_x.get() / 2100i32);
+            num = (if !g.world_gen.remix_world_gen.get() { (num + g.rand.next_i32_i32((-1i32), 2i32)) } else { (num + g.rand.next_i32_i32(0i32, 2i32)) });
+            {
+                let mut i: i32 = 0i32;
+                while (i < num) {
+                    g.progress.set_f64(((i as f64) / (num as f64)));
+                    let mut num2: i32 = (g.world_gen.beach_distance.get() + 20i32);
+                    let mut num3: i32 = 30000i32;
+                    let mut num4: i32 = 5000i32;
+                    if g.world_gen.skyblock_world_gen.get() {
+                        num3 = (num3 / 10i32);
+                        num4 = (num4 / 10i32);
+                    }
+                    while (num3 > 0i32) {
+                        num3 -= 1;
+                        let mut num5: i32 = g.rand.next_i32_i32(num2, (g.main.max_tiles_x.get() - num2));
+                        let mut j: i32 = g.rand.next_i32_i32(10i32, i32_f64(g.main.world_surface.get()));
+                        if g.world_gen.remix_world_gen.get() {
+                            j = g.rand.next_i32_i32(g.gen_vars.remix_surface_layer_low.get(), g.gen_vars.remix_surface_layer_high.get());
+                        }
+                        let mut flag: bool = false;
+                        if (num3 < num4) {
+                            flag = true;
+                        }
+                        if (num3 > (num4 / 2i32)) {
+                            while (((num5 as f64) > ((g.main.max_tiles_x.get() as f64) * 0.4f64))
+                                && ((num5 as f64) < ((g.main.max_tiles_x.get() as f64) * 0.6f64)))
+                            {
+                                num5 = g.rand.next_i32_i32(num2, (g.main.max_tiles_x.get() - num2));
+                            }
+                        }
+                        if (!tile::active(g, g.grid.at(num5, j)) && ((g.grid.at(num5, j).wall.get() as i32) == 0i32)) {
+                            let mut flag2: bool = true;
+                            if g.world_gen.remix_world_gen.get() {
+                                {
+                                    while ((!tile::active(g, g.grid.at(num5, j)) && ((g.grid.at(num5, j).wall.get() as i32) == 0i32))
+                                        && (j <= g.gen_vars.remix_surface_layer_high.get()))
+                                    {
+                                        j += 1;
+                                    }
+                                }
+                            } else {
+                                {
+                                    while ((!tile::active(g, g.grid.at(num5, j)) && ((g.grid.at(num5, j).wall.get() as i32) == 0i32))
+                                        && ((j as f64) <= g.main.world_surface.get()))
+                                    {
+                                        j += 1;
+                                    }
+                                }
+                            }
+                            if (((j as f64) > (g.main.world_surface.get() - 10.0f64)) && !g.world_gen.remix_world_gen.get()) {
+                                flag2 = false;
+                            } else if !flag {
+                                let mut num6: i32 = 50i32;
+                                {
+                                    let mut k: i32 = (num5 - num6);
+                                    while (k < (num5 + num6)) {
+                                        if ((k > 10i32) && (k < (g.main.max_tiles_x.get() - 10i32))) {
+                                            {
+                                                let mut l: i32 = (j - num6);
+                                                while (l < (j + num6)) {
+                                                    if ((l > 10i32) && (l < (g.main.max_tiles_y.get() - 10i32))) {
+                                                        let mut type_: i32 = (g.grid.at(k, l).type_.get() as i32);
+                                                        match type_ {
+                                                            189i32 => {
+                                                                flag2 = false;
+                                                            }
+                                                            53i32 => {
+                                                                flag2 = false;
+                                                            }
+                                                            _ => {
+                                                                if unsafe { g.main.tile_dungeon.r() }.at((type_) as usize).get() {
+                                                                    flag2 = false;
+                                                                } else if unsafe { g.tile_id_sets.crimson.r() }.at((type_) as usize).get() {
+                                                                    flag2 = false;
+                                                                } else if unsafe { g.tile_id_sets.corrupt.r() }.at((type_) as usize).get() {
+                                                                    flag2 = false;
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    l += 1;
+                                                }
+                                            }
+                                        }
+                                        k += 1;
+                                    }
+                                }
+                                if flag2 {
+                                    let mut num7: i32 = 10i32;
+                                    let mut num8: i32 = 10i32;
+                                    {
+                                        let mut m: i32 = (num5 - num7);
+                                        while (m < (num5 + num7)) {
+                                            {
+                                                let mut n: i32 = (j - num8);
+                                                while (n < (j - 1i32)) {
+                                                    if (tile::active(g, g.grid.at(m, n))
+                                                        && unsafe { g.main.tile_solid.r() }.at((g.grid.at(m, n).type_.get() as i32) as usize).get())
+                                                    {
+                                                        flag2 = false;
+                                                    }
+                                                    if ((g.grid.at(m, n).wall.get() as i32) != 0i32) {
+                                                        flag2 = false;
+                                                    }
+                                                    n += 1;
+                                                }
+                                            }
+                                            m += 1;
+                                        }
+                                    }
+                                }
+                            }
+                            if ((((flag2 && (((g.grid.at(num5, (j - 1i32)).liquid.get() as i32) == 0i32) || (num3 < (num4 / 5i32))))
+                                && (((((g.grid.at(num5, j).type_.get() as i32) == 2i32)
+                                    || (g.world_gen.not_the_bees.get() && ((g.grid.at(num5, j).type_.get() as i32) == 60i32)))
+                                    || (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.world_is_frozen.get())
+                                        && ((g.grid.at(num5, j).type_.get() as i32) == 147i32)))
+                                    || (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.surface_is_desert.get())
+                                        && ((g.grid.at(num5, j).type_.get() as i32) == 53i32))))
+                                && (((((g.grid.at((num5 - 1i32), j).type_.get() as i32) == 2i32)
+                                    || (g.world_gen.not_the_bees.get() && ((g.grid.at((num5 - 1i32), j).type_.get() as i32) == 60i32)))
+                                    || (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.world_is_frozen.get())
+                                        && ((g.grid.at((num5 - 1i32), j).type_.get() as i32) == 147i32)))
+                                    || (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.surface_is_desert.get())
+                                        && ((g.grid.at((num5 - 1i32), j).type_.get() as i32) == 53i32))))
+                                && (((((g.grid.at((num5 + 1i32), j).type_.get() as i32) == 2i32)
+                                    || (g.world_gen.not_the_bees.get() && ((g.grid.at((num5 + 1i32), j).type_.get() as i32) == 60i32)))
+                                    || (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.world_is_frozen.get())
+                                        && ((g.grid.at((num5 + 1i32), j).type_.get() as i32) == 147i32)))
+                                    || (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.surface_is_desert.get())
+                                        && ((g.grid.at((num5 + 1i32), j).type_.get() as i32) == 53i32))))
+                            {
+                                j -= 1;
+                                world_gen::place_tile(g, num5, j, 488i32, false, false, (-1i32), 0i32);
+                                if (tile::active(g, g.grid.at(num5, j)) && ((g.grid.at(num5, j).type_.get() as i32) == 488i32)) {
+                                    if (g.rand.next_i32(2i32) == 0i32) {
+                                        g.gen_vars.log_x.set(num5);
+                                        g.gen_vars.log_y.set(j);
+                                    }
+                                    num3 = (-1i32);
+                                }
+                            }
+                        }
+                    }
+                    i += 1;
+                }
+            }
+        }
+    }
+    return;
+}
+
 /// The pass "Planting Trees" (WorldGen.cs:20115).
 pub fn pass_planting_trees<'a>(g: &'a Gen) {
     if !world_gen_skyblock::get_deny_some_generation(g) {
@@ -5682,6 +6887,220 @@ pub fn pass_planting_trees<'a>(g: &'a Gen) {
             }
         }
         world_gen::add_trees(g, false);
+    }
+    return;
+}
+
+/// The pass "Pots" (WorldGen.cs:18135).
+pub fn pass_pots<'a>(g: &'a Gen) {
+    if !world_gen_skyblock::get_deny_some_generation(g) {
+        g.progress.text("LegacyWorldGen.35");
+        if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.add_teleporters.get()) {
+            let mut num: f32 = ((g.main.max_tiles_x.get() as f32) / 4200.0f32);
+            let mut pairs_to_place: i32 = i32_f64(((10.0f32 * num) as f64));
+            let mut total_attempts: i32 = i32_f64(((40000.0f32 * num) as f64));
+            teleporter_generator::place_teleporters(g, &teleporter_generator::new(g, g.rand.clone(), pairs_to_place, 300i32, total_attempts));
+        }
+        if (((g.world_gen.dont_starve_world_gen.get() && (g.world_gen.drunk_world_gen.get() || g.world_gen.get_good_world_gen.get()))
+            && !g.world_gen.tenth_anniversary_world_gen.get())
+            || world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.graveyard_bloodmoon_start.get()))
+        {
+            world_gen::spawn_graveyard_biomes_everywhere(g);
+        }
+        if ((g.world_gen.no_traps_world_gen.get() || world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.error_world.get()))
+            && !world_gen_secret_seed_variations::get_actually_no_traps_for_real_i_mean_it(g))
+        {
+            world_gen::set_boulder_solidity(g, true);
+            let mut num2: i32 = i32_f64((((g.main.max_tiles_x.get() * g.main.max_tiles_y.get()) as f64) * 0.0004f64));
+            if g.world_gen.remix_world_gen.get() {
+                num2 = (num2 / 2i32);
+            }
+            {
+                let mut i: i32 = 0i32;
+                while (i < num2) {
+                    let mut num3: i32 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32));
+                    let mut j: i32 = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), (g.main.max_tiles_y.get() - 250i32));
+                    if ((g.world_gen.dont_starve_world_gen.get() && !g.world_gen.remix_world_gen.get()) && (i < (num2 / 10i32))) {
+                        j = g.rand.next_i32_i32(100i32, (g.main.max_tiles_y.get() - 250i32));
+                        while (((num3 as f64) > ((g.main.max_tiles_x.get() as f64) * 0.4f64)) && ((num3 as f64) < ((g.main.max_tiles_x.get() as f64) * 0.6f64)))
+                        {
+                            num3 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32));
+                        }
+                    }
+                    {
+                        while (!tile::active(g, g.grid.at(num3, j)) && (j < (g.main.max_tiles_y.get() - 250i32))) {
+                            j += 1;
+                        }
+                    }
+                    j -= 1;
+                    if !tile::any_shimmer(g, g.grid.at(num3, j)) {
+                        let mut num4: i32 = 138i32;
+                        if (g.world_gen.tenth_anniversary_world_gen.get() && (g.rand.next_i32(5i32) == 0i32)) {
+                            num4 = 711i32;
+                        }
+                        if ((world_gen::place_tile(g, num3, j, num4, true, false, (-1i32), 0i32)
+                            && world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.error_world.get()))
+                            && ((g.grid.at(num3, j).type_.get() as i32) == num4))
+                        {
+                            {
+                                let mut k: i32 = (num3 - 1i32);
+                                while (k <= num3) {
+                                    {
+                                        let mut l: i32 = (j - 1i32);
+                                        while (l <= j) {
+                                            tile::invisible_block_bool(g, g.grid.at(k, l), true);
+                                            l += 1;
+                                        }
+                                    }
+                                    k += 1;
+                                }
+                            }
+                        }
+                        if ((world_gen::place_tile(g, (num3 + 2i32), j, num4, true, false, (-1i32), 0i32)
+                            && world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.error_world.get()))
+                            && ((g.grid.at((num3 + 2i32), j).type_.get() as i32) == num4))
+                        {
+                            {
+                                let mut m: i32 = (num3 + 1i32);
+                                while (m <= (num3 + 2i32)) {
+                                    {
+                                        let mut n: i32 = (j - 1i32);
+                                        while (n <= j) {
+                                            tile::invisible_block_bool(g, g.grid.at(m, n), true);
+                                            n += 1;
+                                        }
+                                    }
+                                    m += 1;
+                                }
+                            }
+                        }
+                        if ((world_gen::place_tile(g, (num3 + 1i32), (j - 2i32), num4, true, false, (-1i32), 0i32)
+                            && world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.error_world.get()))
+                            && ((g.grid.at((num3 + 1i32), (j - 2i32)).type_.get() as i32) == num4))
+                        {
+                            {
+                                let mut num5: i32 = num3;
+                                while (num5 <= (num3 + 1i32)) {
+                                    {
+                                        let mut num6: i32 = (j - 3i32);
+                                        while (num6 <= (j - 2i32)) {
+                                            tile::invisible_block_bool(g, g.grid.at(num5, num6), true);
+                                            num6 += 1;
+                                        }
+                                    }
+                                    num5 += 1;
+                                }
+                            }
+                        }
+                    }
+                    i += 1;
+                }
+            }
+            world_gen::set_boulder_solidity(g, false);
+        }
+        let mut num7: f64 = (((g.main.max_tiles_x.get() * g.main.max_tiles_y.get()) as f64) * 0.0008f64);
+        if g.main.star_game.get() {
+            num7 = (num7 * main::star_game_math(g, 0.2f64));
+        }
+        let mut num8: i32 = 10000i32;
+        if g.world_gen.skyblock_world_gen.get() {
+            num8 = 5i32;
+            num7 = (num7 / 5.0f64);
+        }
+        {
+            let mut num9: i32 = 0i32;
+            while ((num9 as f64) < num7) {
+                let mut num10: f64 = ((num9 as f64) / num7);
+                g.progress.set_f64(num10);
+                let mut flag: bool = false;
+                let mut num11: i32 = 0i32;
+                'l11: while !flag {
+                    let mut num12: i32 = g.rand.next_i32_i32(i32_f64(g.gen_vars.world_surface_high.get()), (g.main.max_tiles_y.get() - 10i32));
+                    if (num10 > 0.93f64) {
+                        num12 = (g.main.max_tiles_y.get() - 150i32);
+                    } else if (num10 > 0.75f64) {
+                        num12 = i32_f64(g.gen_vars.world_surface_low.get());
+                    }
+                    let mut num13: i32 = g.rand.next_i32_i32(20i32, (g.main.max_tiles_x.get() - 20i32));
+                    let mut flag2: bool = false;
+                    {
+                        let mut num14: i32 = num12;
+                        'l12: while (num14 < (g.main.max_tiles_y.get() - 20i32)) {
+                            if !flag2 {
+                                if (tile::active(g, g.grid.at(num13, num14))
+                                    && unsafe { g.main.tile_solid.r() }.at((g.grid.at(num13, num14).type_.get() as i32) as usize).get())
+                                {
+                                    if (!tile::any_lava(g, g.grid.at(num13, (num14 - 1i32))) && !tile::any_shimmer(g, g.grid.at(num13, (num14 - 1i32)))) {
+                                        flag2 = true;
+                                    }
+                                } else if (g.world_gen.skyblock_world_gen.get() && ((num14 as f64) > (g.main.world_surface.get() + 50.0f64))) {
+                                    flag2 = true;
+                                }
+                            } else if (!((num14 as f64) < g.main.world_surface.get()) || ((g.grid.at(num13, num14).wall.get() as i32) != 0i32)) {
+                                let mut style: i32 = g.rand.next_i32_i32(0i32, 4i32);
+                                let mut tile: TileRef<'a> = g.grid.at(num13, (num14 + 1i32));
+                                if (((tile::active(g, tile) && !world_gen::ocean_depths(g, num13, num14)) && !tile::any_shimmer(g, g.grid.at(num13, num14)))
+                                    && !tile::any_lava(g, g.grid.at(num13, num14)))
+                                {
+                                    let mut type_: u16 = tile.type_.get();
+                                    if ((type_ as i32) == 19i32) {
+                                        let _ = ((tile.frame_y.get() as i32) % 18i32);
+                                    }
+                                    let mut wall: u16 = g.grid.at(num13, num14).wall.get();
+                                    if ((((type_ as i32) == 147i32) || ((type_ as i32) == 161i32)) || ((type_ as i32) == 162i32)) {
+                                        style = g.rand.next_i32_i32(4i32, 7i32);
+                                    }
+                                    if ((type_ as i32) == 60i32) {
+                                        style = g.rand.next_i32_i32(7i32, 10i32);
+                                    }
+                                    if (((((((unsafe { g.main.wall_dungeon.r() }.at((wall as i32) as usize).get() || ((type_ as i32) == 41i32))
+                                        || ((type_ as i32) == 43i32))
+                                        || ((type_ as i32) == 44i32))
+                                        || ((type_ as i32) == 481i32))
+                                        || ((type_ as i32) == 482i32))
+                                        || ((type_ as i32) == 483i32))
+                                        || world_gen::is_dungeon_platform_or_shelf(g, tile))
+                                    {
+                                        style = g.rand.next_i32_i32(10i32, 13i32);
+                                    }
+                                    if (((((type_ as i32) == 23i32) || ((type_ as i32) == 25i32)) || ((type_ as i32) == 22i32)) || ((type_ as i32) == 163i32)) {
+                                        style = g.rand.next_i32_i32(16i32, 19i32);
+                                    }
+                                    if (((((type_ as i32) == 199i32) || ((type_ as i32) == 203i32)) || ((type_ as i32) == 204i32))
+                                        || ((type_ as i32) == 200i32))
+                                    {
+                                        style = g.rand.next_i32_i32(22i32, 25i32);
+                                    }
+                                    if ((type_ as i32) == 367i32) {
+                                        style = g.rand.next_i32_i32(31i32, 34i32);
+                                    }
+                                    if ((type_ as i32) == 226i32) {
+                                        style = g.rand.next_i32_i32(28i32, 31i32);
+                                    }
+                                    if ((((wall as i32) == 187i32) || ((wall as i32) == 216i32)) || ((wall as i32) == 223i32)) {
+                                        style = g.rand.next_i32_i32(34i32, 37i32);
+                                    }
+                                    if (num14 > main::get_underworld_layer(g)) {
+                                        style = g.rand.next_i32_i32(13i32, 16i32);
+                                    }
+                                    if world_gen::place_pot(g, num13, num14, 28u16, style) {
+                                        flag = true;
+                                        break 'l12;
+                                    }
+                                }
+                            }
+                            num14 += 1;
+                        }
+                    }
+                    num11 += 1;
+                    if (num11 >= num8) {
+                        flag = true;
+                        break 'l11;
+                    }
+                }
+                num9 += 1;
+            }
+        }
     }
     return;
 }
@@ -6332,6 +7751,165 @@ pub fn pass_settle_liquids<'a>(g: &'a Gen) {
         g.liquid.quick_settle.set(false);
         liquid::world_gen_tiles_ignore_water(g, false);
         unsafe { g.main.tile_solid.r() }.at((484i32) as usize).set(false);
+    }
+    return;
+}
+
+/// The pass "Shell Piles" (WorldGen.cs:16377).
+pub fn pass_shell_piles<'a>(g: &'a Gen) {
+    if (!world_gen_skyblock::get_deny_all_generation(g) && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_surface.get())) {
+        g.progress.set_f64(0.0f64);
+        if g.world_gen.dont_starve_world_gen.get() {
+            g.progress.text("WorldGeneration.MarblePiles");
+            g.progress.set_f64(0.0f64);
+            let mut num: i32 = i32_f64((5.0f64 * ((g.main.max_tiles_x.get() as f64) / 4200.0f64)));
+            let mut num2: i32 = 0i32;
+            let mut num3: i32 = 100i32;
+            let mut num4: i32 = (g.main.max_tiles_x.get() / 2i32);
+            let mut num5: i32 = (num4 - num3);
+            let mut num6: i32 = (num4 + num3);
+            {
+                let mut i: i32 = 0i32;
+                'l1: while (i < 80i32) {
+                    'c1: {
+                        let mut num7: i32 = g.rand.next_i32_i32(100i32, (g.main.max_tiles_x.get() - 100i32));
+                        if ((num7 >= num5) && (num7 <= num6)) {
+                            num7 = g.rand.next_i32_i32(100i32, (g.main.max_tiles_x.get() - 100i32));
+                            if ((num7 >= num5) && (num7 <= num6)) {
+                                break 'c1;
+                            }
+                        }
+                        let mut y: i32 = (i32_f64(g.main.world_surface.get()) / 2i32);
+                        if world_gen::marble_pile_with_statues(g, num7, y) {
+                            num2 += 1;
+                            g.progress.set_f64((((num2 as f32) / (num as f32)) as f64));
+                            if (num2 >= num) {
+                                break 'l1;
+                            }
+                        }
+                    }
+                    i += 1;
+                }
+            }
+        }
+        if g.gen_vars.no_traps_and_for_the_worthy_no_celebration.get() {
+            world_gen::add_spike_caves(g);
+        }
+        if !g.world_gen.not_the_bees.get() {
+            g.progress.text("WorldGeneration.ShellPiles");
+            g.progress.set_f64(0.0f64);
+            if (g.rand.next_i32(2i32) == 0i32) {
+                g.progress.set_f64(0.33000001311302185f64);
+                let mut shell_start_x_left: i32 = g.gen_vars.shell_start_x_left.get();
+                let mut shell_start_y_left: i32 = g.gen_vars.shell_start_y_left.get();
+                {
+                    let mut j: i32 = (shell_start_x_left - 20i32);
+                    while (j <= (shell_start_x_left + 20i32)) {
+                        {
+                            let mut k: i32 = (shell_start_y_left - 10i32);
+                            while (k <= (shell_start_y_left + 10i32)) {
+                                if (((((tile::active(g, g.grid.at(j, k)) && ((g.grid.at(j, k).type_.get() as i32) == 53i32))
+                                    && !tile::active(g, g.grid.at(j, (k - 1i32))))
+                                    && ((g.grid.at(j, (k - 1i32)).liquid.get() as i32) == 0i32))
+                                    && !tile::active(g, g.grid.at((j - 1i32), k)))
+                                    && ((g.grid.at((j - 1i32), k).liquid.get() as i32) > 0i32))
+                                {
+                                    g.gen_vars.shell_start_x_left.set(j);
+                                    g.gen_vars.shell_start_y_left.set(k);
+                                }
+                                k += 1;
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                g.gen_vars.shell_start_y_left.set((g.gen_vars.shell_start_y_left.get() - 50i32));
+                g.gen_vars.shell_start_x_left.set((g.gen_vars.shell_start_x_left.get() - g.rand.next_i32(5i32)));
+                if (g.rand.next_i32(2i32) == 0i32) {
+                    g.gen_vars.shell_start_x_left.set((g.gen_vars.shell_start_x_left.get() - g.rand.next_i32(10i32)));
+                }
+                if (g.rand.next_i32(3i32) == 0i32) {
+                    g.gen_vars.shell_start_x_left.set((g.gen_vars.shell_start_x_left.get() - g.rand.next_i32(15i32)));
+                }
+                if (g.rand.next_i32(4i32) != 0i32) {
+                    world_gen::shell_pile(g, g.gen_vars.shell_start_x_left.get(), g.gen_vars.shell_start_y_left.get());
+                }
+                let mut max_value: i32 = g.rand.next_i32_i32(2i32, 4i32);
+                if (g.rand.next_i32(max_value) == 0i32) {
+                    world_gen::shell_pile(g, (g.gen_vars.shell_start_x_left.get() - g.rand.next_i32_i32(10i32, 35i32)), g.gen_vars.shell_start_y_left.get());
+                }
+                if (g.rand.next_i32(max_value) == 0i32) {
+                    world_gen::shell_pile(g, (g.gen_vars.shell_start_x_left.get() - g.rand.next_i32_i32(40i32, 65i32)), g.gen_vars.shell_start_y_left.get());
+                }
+                if (g.rand.next_i32(max_value) == 0i32) {
+                    world_gen::shell_pile(g, (g.gen_vars.shell_start_x_left.get() - g.rand.next_i32_i32(70i32, 95i32)), g.gen_vars.shell_start_y_left.get());
+                }
+                if (g.rand.next_i32(max_value) == 0i32) {
+                    world_gen::shell_pile(g, (g.gen_vars.shell_start_x_left.get() - g.rand.next_i32_i32(100i32, 125i32)), g.gen_vars.shell_start_y_left.get());
+                }
+                if (g.rand.next_i32(max_value) == 0i32) {
+                    world_gen::shell_pile(g, (g.gen_vars.shell_start_x_left.get() + g.rand.next_i32_i32(10i32, 25i32)), g.gen_vars.shell_start_y_left.get());
+                }
+            }
+            if (g.rand.next_i32(2i32) == 0i32) {
+                g.progress.set_f64(0.6600000262260437f64);
+                let mut shell_start_x_right: i32 = g.gen_vars.shell_start_x_right.get();
+                let mut shell_start_y_right: i32 = g.gen_vars.shell_start_y_right.get();
+                {
+                    let mut l: i32 = (shell_start_x_right - 20i32);
+                    while (l <= (shell_start_x_right + 20i32)) {
+                        {
+                            let mut m: i32 = (shell_start_y_right - 10i32);
+                            while (m <= (shell_start_y_right + 10i32)) {
+                                if (((((tile::active(g, g.grid.at(l, m)) && ((g.grid.at(l, m).type_.get() as i32) == 53i32))
+                                    && !tile::active(g, g.grid.at(l, (m - 1i32))))
+                                    && ((g.grid.at(l, (m - 1i32)).liquid.get() as i32) == 0i32))
+                                    && !tile::active(g, g.grid.at((l + 1i32), m)))
+                                    && ((g.grid.at((l + 1i32), m).liquid.get() as i32) > 0i32))
+                                {
+                                    g.gen_vars.shell_start_x_right.set(l);
+                                    g.gen_vars.shell_start_y_right.set(m);
+                                }
+                                m += 1;
+                            }
+                        }
+                        l += 1;
+                    }
+                }
+                g.gen_vars.shell_start_y_right.set((g.gen_vars.shell_start_y_right.get() - 50i32));
+                g.gen_vars.shell_start_x_right.set((g.gen_vars.shell_start_x_right.get() + g.rand.next_i32(5i32)));
+                if (g.rand.next_i32(2i32) == 0i32) {
+                    g.gen_vars.shell_start_x_left.set((g.gen_vars.shell_start_x_left.get() + g.rand.next_i32(10i32)));
+                }
+                if (g.rand.next_i32(3i32) == 0i32) {
+                    g.gen_vars.shell_start_x_left.set((g.gen_vars.shell_start_x_left.get() + g.rand.next_i32(15i32)));
+                }
+                if (g.rand.next_i32(4i32) != 0i32) {
+                    world_gen::shell_pile(g, g.gen_vars.shell_start_x_right.get(), g.gen_vars.shell_start_y_right.get());
+                }
+                let mut max_value2: i32 = g.rand.next_i32_i32(2i32, 4i32);
+                if (g.rand.next_i32(max_value2) == 0i32) {
+                    world_gen::shell_pile(g, (g.gen_vars.shell_start_x_right.get() + g.rand.next_i32_i32(10i32, 35i32)), g.gen_vars.shell_start_y_right.get());
+                }
+                if (g.rand.next_i32(max_value2) == 0i32) {
+                    world_gen::shell_pile(g, (g.gen_vars.shell_start_x_right.get() + g.rand.next_i32_i32(40i32, 65i32)), g.gen_vars.shell_start_y_right.get());
+                }
+                if (g.rand.next_i32(max_value2) == 0i32) {
+                    world_gen::shell_pile(g, (g.gen_vars.shell_start_x_right.get() + g.rand.next_i32_i32(70i32, 95i32)), g.gen_vars.shell_start_y_right.get());
+                }
+                if (g.rand.next_i32(max_value2) == 0i32) {
+                    world_gen::shell_pile(
+                        g,
+                        (g.gen_vars.shell_start_x_right.get() + g.rand.next_i32_i32(100i32, 125i32)),
+                        g.gen_vars.shell_start_y_right.get(),
+                    );
+                }
+                if (g.rand.next_i32(max_value2) == 0i32) {
+                    world_gen::shell_pile(g, (g.gen_vars.shell_start_x_right.get() - g.rand.next_i32_i32(10i32, 25i32)), g.gen_vars.shell_start_y_right.get());
+                }
+            }
+            g.progress.set_f64(1.0f64);
+        }
     }
     return;
 }
@@ -7415,6 +8993,240 @@ pub fn pass_small_holes<'a>(g: &'a Gen) {
     return;
 }
 
+/// The pass "Smooth World" (WorldGen.cs:16531).
+pub fn pass_smooth_world<'a>(g: &'a Gen) {
+    g.progress.text("LegacyWorldGen.60");
+    world_gen::set_cracked_brick_solidity(g, true);
+    {
+        let mut i: i32 = 20i32;
+        while (i < (g.main.max_tiles_x.get() - 20i32)) {
+            g.progress.set_f64_f64_f64(((i as f64) / (g.main.max_tiles_x.get() as f64)), 0.0f64, 0.5f64);
+            {
+                let mut j: i32 = 20i32;
+                while (j < (g.main.max_tiles_y.get() - 20i32)) {
+                    if ((!tile::active(g, g.grid.at(i, j))
+                        || !unsafe { g.tile_id_sets.prevents_slopes_during_generation.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
+                        && (!tile::active(g, g.grid.at(i, (j - 1i32)))
+                            || !unsafe { g.tile_id_sets.prevents_slopes_during_generation.r() }
+                                .at((g.grid.at(i, (j - 1i32)).type_.get() as i32) as usize)
+                                .get()))
+                    {
+                        if ((!tile::active(g, g.grid.at(i, (j - 1i32)))
+                            && (!tile::active(g, g.grid.at((i - 1i32), j)) || ((g.grid.at((i - 1i32), j).type_.get() as i32) != 136i32)))
+                            && (!tile::active(g, g.grid.at((i + 1i32), j)) || ((g.grid.at((i + 1i32), j).type_.get() as i32) != 136i32)))
+                        {
+                            if (world_gen::solid_tile_i32_i32_bool(g, i, j, false)
+                                && unsafe { g.tile_id_sets.can_be_cleared_during_generation.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
+                            {
+                                if ((!tile::active(g, g.grid.at((i - 1i32), j)) || (tile::block_type(g, g.grid.at((i - 1i32), j)) == 0i32))
+                                    && (!tile::active(g, g.grid.at((i + 1i32), j)) || (tile::block_type(g, g.grid.at((i + 1i32), j)) == 0i32)))
+                                {
+                                    if world_gen::solid_tile_i32_i32_bool(g, i, (j + 1i32), false) {
+                                        if ((((!world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), j, false)
+                                            && !tile::half_brick(g, g.grid.at((i - 1i32), (j + 1i32))))
+                                            && world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), (j + 1i32), false))
+                                            && world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), j, false))
+                                            && !tile::active(g, g.grid.at((i + 1i32), (j - 1i32))))
+                                        {
+                                            if (g.rand.next_i32(2i32) == 0i32) {
+                                                world_gen::slope_tile(g, i, j, 2i32, false, true);
+                                            } else {
+                                                world_gen::pound_tile(g, i, j);
+                                            }
+                                        } else if ((((!world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), j, false)
+                                            && !tile::half_brick(g, g.grid.at((i + 1i32), (j + 1i32))))
+                                            && world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), (j + 1i32), false))
+                                            && world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), j, false))
+                                            && !tile::active(g, g.grid.at((i - 1i32), (j - 1i32))))
+                                        {
+                                            if (g.rand.next_i32(2i32) == 0i32) {
+                                                world_gen::slope_tile(g, i, j, 1i32, false, true);
+                                            } else {
+                                                world_gen::pound_tile(g, i, j);
+                                            }
+                                        } else if (((world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), (j + 1i32), false)
+                                            && world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), (j + 1i32), false))
+                                            && !tile::active(g, g.grid.at((i + 1i32), j)))
+                                            && !tile::active(g, g.grid.at((i - 1i32), j)))
+                                        {
+                                            world_gen::pound_tile(g, i, j);
+                                        }
+                                        if world_gen::solid_tile_i32_i32_bool(g, i, j, false) {
+                                            if ((((world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), j, false)
+                                                && world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), (j + 2i32), false))
+                                                && !tile::active(g, g.grid.at((i + 1i32), j)))
+                                                && !tile::active(g, g.grid.at((i + 1i32), (j + 1i32))))
+                                                && !tile::active(g, g.grid.at((i - 1i32), (j - 1i32))))
+                                            {
+                                                world_gen::kill_tile(g, i, j, false, false, false);
+                                            } else if ((((world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), j, false)
+                                                && world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), (j + 2i32), false))
+                                                && !tile::active(g, g.grid.at((i - 1i32), j)))
+                                                && !tile::active(g, g.grid.at((i - 1i32), (j + 1i32))))
+                                                && !tile::active(g, g.grid.at((i + 1i32), (j - 1i32))))
+                                            {
+                                                world_gen::kill_tile(g, i, j, false, false, false);
+                                            } else if (((!tile::active(g, g.grid.at((i - 1i32), (j + 1i32))) && !tile::active(g, g.grid.at((i - 1i32), j)))
+                                                && world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), j, false))
+                                                && world_gen::solid_tile_i32_i32_bool(g, i, (j + 2i32), false))
+                                            {
+                                                if (g.rand.next_i32(5i32) == 0i32) {
+                                                    world_gen::kill_tile(g, i, j, false, false, false);
+                                                } else if (g.rand.next_i32(5i32) == 0i32) {
+                                                    world_gen::pound_tile(g, i, j);
+                                                } else {
+                                                    world_gen::slope_tile(g, i, j, 2i32, false, true);
+                                                }
+                                            } else if (((!tile::active(g, g.grid.at((i + 1i32), (j + 1i32))) && !tile::active(g, g.grid.at((i + 1i32), j)))
+                                                && world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), j, false))
+                                                && world_gen::solid_tile_i32_i32_bool(g, i, (j + 2i32), false))
+                                            {
+                                                if (g.rand.next_i32(5i32) == 0i32) {
+                                                    world_gen::kill_tile(g, i, j, false, false, false);
+                                                } else if (g.rand.next_i32(5i32) == 0i32) {
+                                                    world_gen::pound_tile(g, i, j);
+                                                } else {
+                                                    world_gen::slope_tile(g, i, j, 1i32, false, true);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if ((world_gen::solid_tile_i32_i32_bool(g, i, j, false) && !tile::active(g, g.grid.at((i - 1i32), j)))
+                                        && !tile::active(g, g.grid.at((i + 1i32), j)))
+                                    {
+                                        world_gen::kill_tile(g, i, j, false, false, false);
+                                    }
+                                }
+                            } else if (((!tile::active(g, g.grid.at(i, j)) && world_gen::solid_tile_i32_i32_bool(g, i, (j + 1i32), false))
+                                && ((g.grid.at(i, (j + 1i32)).type_.get() as i32) != 151i32))
+                                && ((g.grid.at(i, (j + 1i32)).type_.get() as i32) != 274i32))
+                            {
+                                if ((((((((g.grid.at((i + 1i32), j).type_.get() as i32) != 190i32)
+                                    && ((g.grid.at((i + 1i32), j).type_.get() as i32) != 48i32))
+                                    && ((g.grid.at((i + 1i32), j).type_.get() as i32) != 232i32))
+                                    && world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), (j + 1i32), false))
+                                    && world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), j, false))
+                                    && !tile::active(g, g.grid.at((i - 1i32), j)))
+                                    && !tile::active(g, g.grid.at((i + 1i32), (j - 1i32))))
+                                {
+                                    if ((g.grid.at((i + 1i32), j).type_.get() as i32) == 495i32) {
+                                        world_gen::place_tile(g, i, j, (g.grid.at((i + 1i32), j).type_.get() as i32), false, false, (-1i32), 0i32);
+                                    } else {
+                                        world_gen::place_tile(g, i, j, (g.grid.at(i, (j + 1i32)).type_.get() as i32), false, false, (-1i32), 0i32);
+                                    }
+                                    if (g.rand.next_i32(2i32) == 0i32) {
+                                        world_gen::slope_tile(g, i, j, 2i32, false, true);
+                                    } else {
+                                        world_gen::pound_tile(g, i, j);
+                                    }
+                                }
+                                if ((((((((g.grid.at((i - 1i32), j).type_.get() as i32) != 190i32)
+                                    && ((g.grid.at((i - 1i32), j).type_.get() as i32) != 48i32))
+                                    && ((g.grid.at((i - 1i32), j).type_.get() as i32) != 232i32))
+                                    && world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), (j + 1i32), false))
+                                    && world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), j, false))
+                                    && !tile::active(g, g.grid.at((i + 1i32), j)))
+                                    && !tile::active(g, g.grid.at((i - 1i32), (j - 1i32))))
+                                {
+                                    if ((g.grid.at((i - 1i32), j).type_.get() as i32) == 495i32) {
+                                        world_gen::place_tile(g, i, j, (g.grid.at((i - 1i32), j).type_.get() as i32), false, false, (-1i32), 0i32);
+                                    } else {
+                                        world_gen::place_tile(g, i, j, (g.grid.at(i, (j + 1i32)).type_.get() as i32), false, false, (-1i32), 0i32);
+                                    }
+                                    if (g.rand.next_i32(2i32) == 0i32) {
+                                        world_gen::slope_tile(g, i, j, 1i32, false, true);
+                                    } else {
+                                        world_gen::pound_tile(g, i, j);
+                                    }
+                                }
+                            }
+                        } else if (((((!tile::active(g, g.grid.at(i, (j + 1i32))) && (g.rand.next_i32(2i32) == 0i32))
+                            && world_gen::solid_tile_i32_i32_bool(g, i, j, false))
+                            && world_gen::solid_tile_i32_i32_bool(g, i, (j - 1i32), false))
+                            && (!tile::active(g, g.grid.at((i + 1i32), j)) || (tile::block_type(g, g.grid.at((i + 1i32), j)) == 0i32)))
+                            && (!tile::active(g, g.grid.at((i - 1i32), j)) || (tile::block_type(g, g.grid.at((i - 1i32), j)) == 0i32)))
+                        {
+                            if ((world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), j, false) && !world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), j, false))
+                                && world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), (j - 1i32), false))
+                            {
+                                world_gen::slope_tile(g, i, j, 3i32, false, true);
+                            } else if ((world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), j, false)
+                                && !world_gen::solid_tile_i32_i32_bool(g, (i - 1i32), j, false))
+                                && world_gen::solid_tile_i32_i32_bool(g, (i + 1i32), (j - 1i32), false))
+                            {
+                                world_gen::slope_tile(g, i, j, 4i32, false, true);
+                            }
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut k: i32 = 20i32;
+        while (k < (g.main.max_tiles_x.get() - 20i32)) {
+            g.progress.set_f64_f64_f64(((k as f64) / (g.main.max_tiles_x.get() as f64)), 0.5f64, 1.0f64);
+            {
+                let mut l: i32 = 20i32;
+                while (l < (g.main.max_tiles_y.get() - 20i32)) {
+                    if (((((((((((((g.rand.next_i32(2i32) == 0i32) && !tile::active(g, g.grid.at(k, (l - 1i32))))
+                        && ((g.grid.at(k, l).type_.get() as i32) != 137i32))
+                        && ((g.grid.at(k, l).type_.get() as i32) != 48i32))
+                        && ((g.grid.at(k, l).type_.get() as i32) != 232i32))
+                        && ((g.grid.at(k, l).type_.get() as i32) != 191i32))
+                        && ((g.grid.at(k, l).type_.get() as i32) != 151i32))
+                        && ((g.grid.at(k, l).type_.get() as i32) != 274i32))
+                        && ((g.grid.at(k, l).type_.get() as i32) != 75i32))
+                        && ((g.grid.at(k, l).type_.get() as i32) != 76i32))
+                        && world_gen::solid_tile_i32_i32_bool(g, k, l, false))
+                        && (!tile::active(g, g.grid.at((k - 1i32), l)) || ((g.grid.at((k - 1i32), l).type_.get() as i32) != 137i32)))
+                        && (tile::active(g, g.grid.at((k + 1i32), l)) || ((g.grid.at((k + 1i32), l).type_.get() as i32) != 137i32)))
+                    {
+                        if ((world_gen::solid_tile_i32_i32_bool(g, k, (l + 1i32), false) && world_gen::solid_tile_i32_i32_bool(g, (k + 1i32), l, false))
+                            && !tile::active(g, g.grid.at((k - 1i32), l)))
+                        {
+                            world_gen::slope_tile(g, k, l, 2i32, false, true);
+                        }
+                        if ((world_gen::solid_tile_i32_i32_bool(g, k, (l + 1i32), false) && world_gen::solid_tile_i32_i32_bool(g, (k - 1i32), l, false))
+                            && !tile::active(g, g.grid.at((k + 1i32), l)))
+                        {
+                            world_gen::slope_tile(g, k, l, 1i32, false, true);
+                        }
+                    }
+                    if (tile::active(g, g.grid.at(k, l))
+                        && unsafe { g.tile_id_sets_conversion.sand.r() }.at((g.grid.at(k, l).type_.get() as i32) as usize).get())
+                    {
+                        tile::smooth_slope(g, k, l, false, false);
+                    }
+                    if (((tile::slope(g, g.grid.at(k, l)) as i32) == 1i32) && !world_gen::solid_tile_i32_i32_bool(g, (k - 1i32), l, false)) {
+                        world_gen::slope_tile(g, k, l, 0i32, false, true);
+                        world_gen::pound_tile(g, k, l);
+                    }
+                    if (((tile::slope(g, g.grid.at(k, l)) as i32) == 2i32) && !world_gen::solid_tile_i32_i32_bool(g, (k + 1i32), l, false)) {
+                        world_gen::slope_tile(g, k, l, 0i32, false, true);
+                        world_gen::pound_tile(g, k, l);
+                    }
+                    l += 1;
+                }
+            }
+            k += 1;
+        }
+    }
+    if (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.add_teleporters.get()) && world_gen_skyblock::get_deny_some_generation(g)) {
+        let mut num: f32 = ((g.main.max_tiles_x.get() as f32) / 4200.0f32);
+        let mut pairs_to_place: i32 = i32_f64(((10.0f32 * num) as f64));
+        let mut total_attempts: i32 = i32_f64(((40000.0f32 * num) as f64));
+        teleporter_generator::place_teleporters(g, &teleporter_generator::new(g, g.rand.clone(), pairs_to_place, 300i32, total_attempts));
+    }
+    unsafe { g.main.tile_solid.r() }.at((137i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((190i32) as usize).set(false);
+    unsafe { g.main.tile_solid.r() }.at((192i32) as usize).set(false);
+    world_gen::set_cracked_brick_solidity(g, false);
+    return;
+}
+
 /// The pass "Spawn Point" (WorldGen.cs:19635).
 pub fn pass_spawn_point<'a>(g: &'a Gen) {
     if g.world_gen.skyblock_world_gen.get() {
@@ -7535,6 +9347,318 @@ pub fn pass_spawn_point<'a>(g: &'a Gen) {
             g.main.spawn_tile_y.set((num14 + 1i32));
         }
         unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(true);
+    }
+    return;
+}
+
+/// The pass "Spider Caves" (WorldGen.cs:17482).
+pub fn pass_spider_caves<'a>(g: &'a Gen) {
+    if (!world_gen_skyblock::get_deny_all_generation(g) && !world_gen_secret_seed_variations::get_no_spider_caves_actually_no_spider_caves(g)) {
+        unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(false);
+        g.progress.text("LegacyWorldGen.64");
+        g.world_gen.max_tile_count.set(3500i32);
+        let mut num: i32 = (g.main.max_tiles_x.get() / 2i32);
+        let mut num2: i32 = i32_f64(((g.main.max_tiles_x.get() as f64) * 0.005f64));
+        let mut num3: i32 = 500i32;
+        let mut num4: i32 = 3500i32;
+        if g.gen_vars.not_the_bees_and_for_the_worthy_no_celebration.get() {
+            num = i32_f64((((num as f32) * 1.25f32) as f64));
+            num3 = 1000i32;
+            num2 = (num2 * 2i32);
+            num4 = 5000i32;
+        } else if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.round_landmasses.get()) {
+            num = (num / 2i32);
+        } else if g.world_gen.get_good_world_gen.get() {
+            num2 = (num2 * 3i32);
+        }
+        if g.world_gen.not_the_bees.get() {
+            unsafe { g.main.tile_solid.r() }.at((225i32) as usize).set(true);
+        }
+        {
+            let mut i: i32 = 0i32;
+            while (i < num2) {
+                let mut value: f64 = ((i as f64) / ((g.main.max_tiles_x.get() as f64) * 0.005f64));
+                g.progress.set_f64(value);
+                let mut num5: i32 = 0i32;
+                let mut x: i32 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                let mut y: i32 =
+                    g.rand.next_i32_i32((i32_f64((g.main.world_surface.get() + g.main.rock_layer.get())) / 2i32), (g.main.max_tiles_y.get() - 230i32));
+                if g.world_gen.remix_world_gen.get() {
+                    y = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), i32_f64(g.main.rock_layer.get()));
+                }
+                let mut num6: i32 = world_gen::count_tiles_i32_i32_bool_bool(g, x, y, false, true);
+                while (((num6 >= num4) || (num6 < num3)) && (num5 < num)) {
+                    num5 += 1;
+                    x = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                    y = g.rand.next_i32_i32((i32_f64(g.main.rock_layer.get()) + 30i32), (g.main.max_tiles_y.get() - 230i32));
+                    if g.world_gen.remix_world_gen.get() {
+                        y = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), i32_f64(g.main.rock_layer.get()));
+                    }
+                    num6 = world_gen::count_tiles_i32_i32_bool_bool(g, x, y, false, true);
+                    if (g.world_gen.shroom_count.get() > 1i32) {
+                        num6 = 0i32;
+                    }
+                }
+                if (num5 < num) {
+                    world_gen_spread::spider(g, x, y);
+                }
+                i += 1;
+            }
+        }
+        if g.world_gen.not_the_bees.get() {
+            unsafe { g.main.tile_solid.r() }.at((225i32) as usize).set(false);
+        }
+        unsafe { g.main.tile_solid.r() }.at((162i32) as usize).set(true);
+        if world_gen_secret_seed_variations::get_no_spider_caves_i_lied_more_spider_caves(g) {
+            world_gen_secret_seed::do_no_spider_caves_i_lied_more_spider_caves(g);
+        }
+    }
+    return;
+}
+
+/// The pass "Spreading Grass" (WorldGen.cs:18379).
+pub fn pass_spreading_grass<'a>(g: &'a Gen) {
+    if (!world_gen_skyblock::get_deny_all_generation(g)
+        && ((!g.world_gen.not_the_bees.get() || g.world_gen.remix_world_gen.get()) || g.world_gen.tenth_anniversary_world_gen.get()))
+    {
+        g.progress.text("LegacyWorldGen.37");
+        {
+            let mut i: i32 = 50i32;
+            while (i < (g.main.max_tiles_x.get() - 50i32)) {
+                g.progress.set_f64_f64_f64(((((i - 50i32) as f32) / ((g.main.max_tiles_x.get() - 100i32) as f32)) as f64), 0.0f64, 0.30000001192092896f64);
+                {
+                    let mut j: i32 = 50i32;
+                    while ((j as f64) <= g.main.world_surface.get()) {
+                        if tile::active(g, g.grid.at(i, j)) {
+                            let mut type_: i32 = (g.grid.at(i, j).type_.get() as i32);
+                            if (tile::active(g, g.grid.at(i, j)) && (type_ == 60i32)) {
+                                {
+                                    let mut k: i32 = (i - 1i32);
+                                    while (k <= (i + 1i32)) {
+                                        {
+                                            let mut l: i32 = (j - 1i32);
+                                            while (l <= (j + 1i32)) {
+                                                if (tile::active(g, g.grid.at(k, l)) && ((g.grid.at(k, l).type_.get() as i32) == 0i32)) {
+                                                    if !tile::active(g, g.grid.at(k, (l - 1i32))) {
+                                                        g.grid.at(k, l).type_.set(60u16);
+                                                    } else {
+                                                        g.grid.at(k, l).type_.set(59u16);
+                                                    }
+                                                }
+                                                l += 1;
+                                            }
+                                        }
+                                        k += 1;
+                                    }
+                                }
+                            } else if (((type_ == 1i32) || (type_ == 40i32)) || unsafe { g.tile_id_sets.ore.r() }.at((type_) as usize).get()) {
+                                let mut num: i32 = 3i32;
+                                let mut flag: bool = false;
+                                let mut num2: u16 = 0u16;
+                                {
+                                    let mut m: i32 = (i - num);
+                                    while (m <= (i + num)) {
+                                        {
+                                            let mut n: i32 = (j - num);
+                                            while (n <= (j + num)) {
+                                                if tile::active(g, g.grid.at(m, n)) {
+                                                    if (((g.grid.at(m, n).type_.get() as i32) == 53i32) || ((num2 as i32) == 53i32)) {
+                                                        num2 = 53u16;
+                                                    } else if (((((((g.grid.at(m, n).type_.get() as i32) == 59i32)
+                                                        || ((g.grid.at(m, n).type_.get() as i32) == 60i32))
+                                                        || ((g.grid.at(m, n).type_.get() as i32) == 147i32))
+                                                        || ((g.grid.at(m, n).type_.get() as i32) == 161i32))
+                                                        || ((g.grid.at(m, n).type_.get() as i32) == 199i32))
+                                                        || ((g.grid.at(m, n).type_.get() as i32) == 23i32))
+                                                    {
+                                                        num2 = g.grid.at(m, n).type_.get();
+                                                    }
+                                                } else if ((n < j) && ((g.grid.at(m, n).wall.get() as i32) == 0i32)) {
+                                                    flag = true;
+                                                }
+                                                n += 1;
+                                            }
+                                        }
+                                        m += 1;
+                                    }
+                                }
+                                if flag {
+                                    match num2 {
+                                        23u16 | 199u16 => {
+                                            if tile::active(g, g.grid.at(i, (j - 1i32))) {
+                                                num2 = 0u16;
+                                            }
+                                        }
+                                        59u16 | 60u16 => {
+                                            if ((i >= g.gen_vars.jungle_min_x.get()) && (i <= g.gen_vars.jungle_max_x.get())) {
+                                                num2 = ((if tile::active(g, g.grid.at(i, (j - 1i32))) { 59i32 } else { 60i32 }) as u16);
+                                            }
+                                        }
+                                        _ => {}
+                                    }
+                                    g.grid.at(i, j).type_.set(num2);
+                                }
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+        {
+            let mut num3: i32 = 10i32;
+            while (num3 < (g.main.max_tiles_x.get() - 10i32)) {
+                g.progress.set_f64_f64_f64(
+                    ((((num3 - 10i32) as f32) / ((g.main.max_tiles_x.get() - 20i32) as f32)) as f64),
+                    0.30000001192092896f64,
+                    0.550000011920929f64,
+                );
+                let mut flag2: bool = true;
+                {
+                    let mut num4: i32 = 0i32;
+                    'l10: while ((num4 as f64) < (g.main.world_surface.get() - 1.0f64)) {
+                        if tile::active(g, g.grid.at(num3, num4)) {
+                            if (flag2 && ((g.grid.at(num3, num4).type_.get() as i32) == 0i32)) {
+                                match attempt(|| -> Flow<()> {
+                                    g.world_gen.grass_spread.set(0i32);
+                                    world_gen::spread_grass(g, num3, num4, 0i32, 2i32, true, Default::default());
+                                    Flow::Next
+                                }) {
+                                    Some(_) => {}
+                                    None => {
+                                        g.world_gen.grass_spread.set(0i32);
+                                        world_gen::spread_grass(g, num3, num4, 0i32, 2i32, false, Default::default());
+                                    }
+                                }
+                            }
+                            if ((num4 as f64) > g.gen_vars.world_surface_high.get()) {
+                                break 'l10;
+                            }
+                            flag2 = false;
+                        } else if ((g.grid.at(num3, num4).wall.get() as i32) == 0i32) {
+                            flag2 = true;
+                        }
+                        num4 += 1;
+                    }
+                }
+                num3 += 1;
+            }
+        }
+        if g.world_gen.remix_world_gen.get() {
+            g.progress.set_f64(0.550000011920929f64);
+            {
+                let mut num5: i32 = 5i32;
+                while (num5 < (g.main.max_tiles_x.get() - 5i32)) {
+                    {
+                        let mut num6: i32 = (g.gen_vars.remix_surface_layer_low.get() + g.rand.next_i32_i32((-1i32), 2i32));
+                        while (num6 < g.gen_vars.remix_surface_layer_high.get()) {
+                            if ((((g.grid.at(num5, num6).type_.get() as i32) == 0i32) && tile::active(g, g.grid.at(num5, num6)))
+                                && (((((((!tile::active(g, g.grid.at((num5 - 1i32), (num6 - 1i32))) || !tile::active(g, g.grid.at(num5, (num6 - 1i32))))
+                                    || !tile::active(g, g.grid.at((num5 + 1i32), (num6 - 1i32))))
+                                    || !tile::active(g, g.grid.at((num5 - 1i32), num6)))
+                                    || !tile::active(g, g.grid.at((num5 + 1i32), num6)))
+                                    || !tile::active(g, g.grid.at((num5 - 1i32), (num6 + 1i32))))
+                                    || !tile::active(g, g.grid.at(num5, (num6 + 1i32))))
+                                    || !tile::active(g, g.grid.at((num5 + 1i32), (num6 + 1i32)))))
+                            {
+                                g.grid.at(num5, num6).type_.set(2u16);
+                            }
+                            num6 += 1;
+                        }
+                    }
+                    num5 += 1;
+                }
+            }
+            g.progress.set_f64(0.6499999761581421f64);
+            {
+                let mut num7: i32 = 5i32;
+                while (num7 < (g.main.max_tiles_x.get() - 5i32)) {
+                    {
+                        let mut num8: i32 = (g.gen_vars.remix_surface_layer_low.get() + g.rand.next_i32_i32((-1i32), 2i32));
+                        while (num8 < g.gen_vars.remix_surface_layer_high.get()) {
+                            if ((((g.grid.at(num7, num8).type_.get() as i32) == 2i32) && !tile::active(g, g.grid.at(num7, (num8 - 1i32))))
+                                && (g.rand.next_i32(20i32) == 0i32))
+                            {
+                                world_gen::place_tile(g, num7, (num8 - 1i32), 27i32, true, false, (-1i32), 0i32);
+                            }
+                            num8 += 1;
+                        }
+                    }
+                    num7 += 1;
+                }
+            }
+            g.progress.set_f64(0.75f64);
+            let mut conversion_type: i32 = 1i32;
+            if g.world_gen.crimson.get() {
+                conversion_type = 4i32;
+            }
+            let mut num9: i32 = (g.main.max_tiles_x.get() / 7i32);
+            {
+                let mut num10: i32 = 10i32;
+                while (num10 < (g.main.max_tiles_x.get() - 10i32)) {
+                    g.progress.set_f64_f64_f64(
+                        ((((num10 - 10i32) as f32) / ((g.main.max_tiles_x.get() - 20i32) as f32)) as f64),
+                        0.75f64,
+                        0.8999999761581421f64,
+                    );
+                    {
+                        let mut num11: i32 = 10i32;
+                        while (num11 < (g.main.max_tiles_y.get() - 10i32)) {
+                            if ((((num11 as f64) < (g.main.world_surface.get() + (g.rand.next_i32(3i32) as f64))) || (num10 < (num9 + g.rand.next_i32(3i32))))
+                                || (num10 >= ((g.main.max_tiles_x.get() - num9) - g.rand.next_i32(3i32))))
+                            {
+                                if g.world_gen.drunk_world_gen.get() {
+                                    if g.gen_vars.crimson_left.get() {
+                                        if (num10 < ((g.main.max_tiles_x.get() / 2i32) + g.rand.next_i32_i32((-2i32), 3i32))) {
+                                            world_gen::convert_i32_i32_i32_bool_bool(g, num10, num11, 4i32, true, true);
+                                        } else {
+                                            world_gen::convert_i32_i32_i32_bool_bool(g, num10, num11, 1i32, true, true);
+                                        }
+                                    } else if (num10 < ((g.main.max_tiles_x.get() / 2i32) + g.rand.next_i32_i32((-2i32), 3i32))) {
+                                        world_gen::convert_i32_i32_i32_bool_bool(g, num10, num11, 1i32, true, true);
+                                    } else {
+                                        world_gen::convert_i32_i32_i32_bool_bool(g, num10, num11, 4i32, true, true);
+                                    }
+                                } else {
+                                    world_gen::convert_i32_i32_i32_bool_bool(g, num10, num11, conversion_type, true, true);
+                                }
+                                tile::color_u8(g, g.grid.at(num10, num11), 0u8);
+                                tile::wall_color_u8(g, g.grid.at(num10, num11), 0u8);
+                            }
+                            num11 += 1;
+                        }
+                    }
+                    num10 += 1;
+                }
+            }
+            g.progress.set_f64(0.8999999761581421f64);
+            if g.world_gen.remix_world_gen.get() {
+                unsafe { g.main.tile_solid.r() }.at((225i32) as usize).set(true);
+                let mut num12: i32 = i32_f64(((g.main.max_tiles_x.get() as f64) * 0.31f64));
+                let mut num13: i32 = i32_f64(((g.main.max_tiles_x.get() as f64) * 0.69f64));
+                let _ = g.main.max_tiles_y.get();
+                let mut num14: i32 = (g.main.max_tiles_y.get() - 135i32);
+                let _ = g.main.max_tiles_y.get();
+                liquid::quick_water(g, (-2i32), (-1i32), (-1i32));
+                {
+                    let mut num15: i32 = num12;
+                    while (num15 < (num13 + 15i32)) {
+                        {
+                            let mut num16: i32 = (g.main.max_tiles_y.get() - 200i32);
+                            while (num16 < num14) {
+                                g.grid.at(num15, num16).liquid.set(0u8);
+                                num16 += 1;
+                            }
+                        }
+                        num15 += 1;
+                    }
+                }
+                unsafe { g.main.tile_solid.r() }.at((225i32) as usize).set(false);
+                unsafe { g.main.tile_solid.r() }.at((484i32) as usize).set(false);
+            }
+        }
+        g.progress.set_f64(1.0f64);
     }
     return;
 }
@@ -8036,6 +10160,99 @@ pub fn pass_surface_caves<'a>(g: &'a Gen) {
     return;
 }
 
+/// The pass "Surface Chests" (WorldGen.cs:17253).
+pub fn pass_surface_chests<'a>(g: &'a Gen) {
+    if (!world_gen_skyblock::get_deny_some_generation(g) && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_surface.get())) {
+        g.progress.text("LegacyWorldGen.31");
+        let mut num: i32 = 2000i32;
+        if g.world_gen.skyblock_world_gen.get() {
+            num = 100i32;
+        }
+        {
+            let mut i: i32 = 0i32;
+            while (i < i32_f64(((g.main.max_tiles_x.get() as f64) * 0.005f64))) {
+                let mut value: f64 = ((i as f64) / ((g.main.max_tiles_x.get() as f64) * 0.005f64));
+                g.progress.set_f64(value);
+                let mut flag: bool = false;
+                let mut num2: i32 = 0i32;
+                while !flag {
+                    let mut num3: i32 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                    let mut num4: i32 = g.rand.next_i32_i32(i32_f64(g.gen_vars.world_surface_low.get()), i32_f64(g.main.world_surface.get()));
+                    if g.world_gen.remix_world_gen.get() {
+                        num4 = g.rand.next_i32_i32((g.main.max_tiles_y.get() - 400i32), (g.main.max_tiles_y.get() - 150i32));
+                    } else {
+                        while world_gen::ocean_depths(g, num3, num4) {
+                            num3 = g.rand.next_i32_i32(300i32, (g.main.max_tiles_x.get() - 300i32));
+                            num4 = g.rand.next_i32_i32(i32_f64(g.gen_vars.world_surface_low.get()), i32_f64(g.main.world_surface.get()));
+                        }
+                    }
+                    let mut flag2: bool = false;
+                    let mut flag3: bool = false;
+                    if !tile::active(g, g.grid.at(num3, num4)) {
+                        if (((((g.grid.at(num3, num4).wall.get() as i32) == 2i32) || ((g.grid.at(num3, num4).wall.get() as i32) == 59i32))
+                            || ((g.grid.at(num3, num4).wall.get() as i32) == 244i32))
+                            || g.world_gen.remix_world_gen.get())
+                        {
+                            if ((g.grid.at(num3, num4).wall.get() as i32) == 244i32) {
+                                flag2 = true;
+                            }
+                            flag3 = true;
+                        }
+                    } else {
+                        let mut num5: i32 = 50i32;
+                        let mut num6: i32 = num3;
+                        let mut num7: i32 = num4;
+                        let mut num8: i32 = 1i32;
+                        {
+                            let mut j: i32 = (num6 - num5);
+                            while (j <= (num6 + num5)) {
+                                {
+                                    let mut k: i32 = (num7 - num5);
+                                    while (k <= (num7 + num5)) {
+                                        if (((((k as f64) < g.main.world_surface.get()) && !tile::active(g, g.grid.at(j, k)))
+                                            && ((g.grid.at(j, k).wall.get() as i32) == 244i32))
+                                            && (g.rand.next_i32(num8) == 0i32))
+                                        {
+                                            flag2 = true;
+                                            num8 += 1;
+                                            flag3 = true;
+                                            num3 = j;
+                                            num4 = k;
+                                        }
+                                        k = (k + 2i32);
+                                    }
+                                }
+                                j = (j + 2i32);
+                            }
+                        }
+                    }
+                    if (flag3
+                        && world_gen::add_buried_chest_i32_i32_i32_bool_i32_bool_u16(
+                            g,
+                            num3,
+                            num4,
+                            0i32,
+                            true,
+                            (if flag2 { 12i32 } else { (-1i32) }),
+                            false,
+                            0u16,
+                        ))
+                    {
+                        flag = true;
+                    } else {
+                        num2 += 1;
+                        if (num2 >= num) {
+                            flag = true;
+                        }
+                    }
+                }
+                i += 1;
+            }
+        }
+    }
+    return;
+}
+
 /// The pass "Surface Ore and Stone" (WorldGen.cs:18589).
 pub fn pass_surface_oreand_stone<'a>(g: &'a Gen) {
     if !world_gen_skyblock::get_deny_all_generation(g) {
@@ -8104,6 +10321,17 @@ pub fn pass_surface_oreand_stone<'a>(g: &'a Gen) {
                 k += 1;
             }
         }
+    }
+    return;
+}
+
+/// The pass "Temple" (WorldGen.cs:17836).
+pub fn pass_temple<'a>(g: &'a Gen) {
+    if !world_gen_skyblock::get_deny_all_generation(g) {
+        unsafe { g.main.tile_solid.r() }.at((162i32) as usize).set(false);
+        unsafe { g.main.tile_solid.r() }.at((226i32) as usize).set(true);
+        world_gen::temple_part2(g);
+        unsafe { g.main.tile_solid.r() }.at((232i32) as usize).set(false);
     }
     return;
 }
@@ -8609,6 +10837,156 @@ pub fn pass_tile_cleanup<'a>(g: &'a Gen) {
                 k += 1;
             }
         }
+        unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(true);
+    }
+    return;
+}
+
+/// The pass "Traps" (WorldGen.cs:18799).
+pub fn pass_traps<'a>(g: &'a Gen) {
+    if ((!world_gen_skyblock::get_deny_some_generation(g) && !world_gen_secret_seed_variations::get_actually_no_traps_for_real_i_mean_it(g))
+        && ((!g.world_gen.not_the_bees.get() || g.world_gen.no_traps_world_gen.get()) || g.world_gen.remix_world_gen.get()))
+    {
+        unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(false);
+        g.world_gen.placing_traps.set(true);
+        g.progress.text("LegacyWorldGen.34");
+        if g.world_gen.no_traps_world_gen.get() {
+            g.progress.text("LegacyWorldGen.91");
+        }
+        let mut num: f64 = ((g.main.max_tiles_x.get() as f64) * 0.05f64);
+        if g.world_gen.no_traps_world_gen.get() {
+            num = (if ((g.world_gen.tenth_anniversary_world_gen.get() || g.world_gen.not_the_bees.get()) && g.world_gen.remix_world_gen.get()) {
+                (num * 5.0f64)
+            } else {
+                (if (!g.world_gen.tenth_anniversary_world_gen.get() && !g.world_gen.not_the_bees.get()) { (num * 100.0f64) } else { (num * 2.0f64) })
+            });
+        } else if g.world_gen.get_good_world_gen.get() {
+            num = (num * 1.5f64);
+        }
+        if g.main.star_game.get() {
+            num = (num * main::star_game_math(g, 0.2f64));
+        }
+        let mut num2: i32 = 1150i32;
+        if g.world_gen.skyblock_world_gen.get() {
+            num = (num / 5.0f64);
+            num2 = 100i32;
+        }
+        let mut type_: i32 = (-1i32);
+        {
+            let mut i: i32 = 0i32;
+            while ((i as f64) < num) {
+                g.progress.set_f64((((i as f64) / num) / 2.0f64));
+                {
+                    let mut j: i32 = 0i32;
+                    'l2: while (j < num2) {
+                        if g.world_gen.no_traps_world_gen.get() {
+                            let mut num3: i32 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32));
+                            let mut num4: i32 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_y.get() - 50i32));
+                            if g.world_gen.remix_world_gen.get() {
+                                num4 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_y.get() - 210i32));
+                            }
+                            if ((((num4 as f64) > g.main.world_surface.get()) || ((g.grid.at(num3, num4).wall.get() as i32) > 0i32))
+                                && world_gen::place_trap(g, num3, num4, type_))
+                            {
+                                break 'l2;
+                            }
+                        } else {
+                            let mut num5: i32 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                            let mut num6: i32 = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), (g.main.max_tiles_y.get() - 210i32));
+                            while world_gen::ocean_depths(g, num5, num6) {
+                                num5 = g.rand.next_i32_i32(200i32, (g.main.max_tiles_x.get() - 200i32));
+                                num6 = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), (g.main.max_tiles_y.get() - 210i32));
+                            }
+                            if (((g.grid.at(num5, num6).wall.get() as i32) == 0i32) && world_gen::place_trap(g, num5, num6, type_)) {
+                                break 'l2;
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+        if g.world_gen.no_traps_world_gen.get() {
+            num = ((g.main.max_tiles_x.get() * 3i32) as f64);
+            if g.world_gen.tenth_anniversary_world_gen.get() {
+                num = ((g.main.max_tiles_x.get() / 3i32) as f64);
+            }
+            if g.main.star_game.get() {
+                num = (num * main::star_game_math(g, 0.2f64));
+            }
+            {
+                let mut k: i32 = 0i32;
+                while ((k as f64) < num) {
+                    if g.main.remix_world.get() {
+                        world_gen::place_tnt_barrel(
+                            g,
+                            g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32)),
+                            g.rand.next_i32_i32(
+                                i32_f64(g.main.world_surface.get()),
+                                (i32_f64((((g.main.max_tiles_y.get() - 350i32) as f64) + g.main.rock_layer.get())) / 2i32),
+                            ),
+                        );
+                    } else {
+                        world_gen::place_tnt_barrel(
+                            g,
+                            g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32)),
+                            g.rand.next_i32_i32(i32_f64(g.main.rock_layer.get()), (g.main.max_tiles_y.get() - 200i32)),
+                        );
+                    }
+                    k += 1;
+                }
+            }
+        }
+        num = ((g.main.max_tiles_x.get() as f64) * 0.003f64);
+        if g.world_gen.no_traps_world_gen.get() {
+            num = (num * 5.0f64);
+        } else if g.world_gen.get_good_world_gen.get() {
+            num = (num * 1.5f64);
+        }
+        {
+            let mut l: i32 = 0i32;
+            while ((l as f64) < num) {
+                g.progress.set_f64(((((l as f64) / num) / 2.0f64) + 0.5f64));
+                {
+                    let mut m: i32 = 0i32;
+                    'l6: while (m < 20000i32) {
+                        let mut num7: i32 =
+                            g.rand.next_i32_i32(i32_f64(((g.main.max_tiles_x.get() as f64) * 0.15f64)), i32_f64(((g.main.max_tiles_x.get() as f64) * 0.85f64)));
+                        let mut num8: i32 = g.rand.next_i32_i32((i32_f64(g.main.world_surface.get()) + 20i32), (g.main.max_tiles_y.get() - 210i32));
+                        if (((g.grid.at(num7, num8).wall.get() as i32) == 187i32) && world_gen::place_sand_trap(g, num7, num8)) {
+                            break 'l6;
+                        }
+                        m += 1;
+                    }
+                }
+                l += 1;
+            }
+        }
+        if (((g.world_gen.drunk_world_gen.get() && !g.world_gen.no_traps_world_gen.get()) && !g.world_gen.not_the_bees.get())
+            && !g.world_gen.get_good_world_gen.get())
+        {
+            {
+                let mut n: i32 = 0i32;
+                while (n < 8i32) {
+                    g.progress.text("LegacyWorldGen.34");
+                    num = 100.0f64;
+                    {
+                        let mut num9: i32 = 0i32;
+                        while ((num9 as f64) < num) {
+                            g.progress.set_f64(((num9 as f64) / num));
+                            ();
+                            num9 += 1;
+                        }
+                    }
+                    n += 1;
+                }
+            }
+        }
+        if g.world_gen.no_traps_world_gen.get() {
+            world_gen::set_boulder_solidity(g, true);
+        }
+        g.world_gen.placing_traps.set(false);
         unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(true);
     }
     return;
@@ -9459,6 +11837,309 @@ pub fn pass_vines<'a>(g: &'a Gen) {
     return;
 }
 
+/// The pass "Wall Variety" (WorldGen.cs:16813).
+pub fn pass_wall_variety<'a>(g: &'a Gen) {
+    if !world_gen_skyblock::get_deny_all_generation(g) {
+        g.progress.text("LegacyWorldGen.79");
+        let mut num: f64 = (((g.main.max_tiles_x.get() * g.main.max_tiles_y.get()) as f64) / 5040000.0f64);
+        let mut num2: i32 = i32_f64((300.0f64 * num));
+        let mut num3: i32 = num2;
+        let mut shape_data: Ref<shape_data::Object> = shape_data::new(g);
+        let mut num4: i32 = 100000i32;
+        while ((num2 > 0i32) && (num4 > 0i32)) {
+            g.progress.set_f64((1.0f64 - ((num2 as f64) / (num3 as f64))));
+            let mut point: Point = world_gen::random_world_point_i32_i32_i32_i32(g, i32_f64(g.gen_vars.world_surface.get()), 2i32, 190i32, 2i32);
+            while (Vector2D::distance_vector2_d_vector2_d(Vector2D::new_f64_f64((point.x as f64), (point.y as f64)), g.gen_vars.shimmer_position.get())
+                < (g.world_gen.shimmer_safety_distance.get() as f64))
+            {
+                point = world_gen::random_world_point_i32_i32_i32_i32(g, i32_f64(g.gen_vars.world_surface.get()), 2i32, 190i32, 2i32);
+            }
+            let mut tile: TileRef<'a> = g.grid.at(point.x, point.y);
+            let mut tile2: TileRef<'a> = g.grid.at(point.x, (point.y - 1i32));
+            if tile::active(g, tile) {
+                let mut flag: bool = ((tile.type_.get() as i32) == 60i32);
+                let mut num5: u16 = 0u16;
+                if flag {
+                    num5 = ((204i32 + g.rand.next_i32(4i32)) as u16);
+                } else if (((tile.type_.get() as i32) == 1i32) && ((tile2.wall.get() as i32) == 0i32)) {
+                    num5 = (if g.world_gen.remix_world_gen.get() {
+                        (if ((point.y as f64) > g.gen_vars.rock_layer.get()) {
+                            ((196i32 + g.rand.next_i32(4i32)) as u16)
+                        } else {
+                            (if ((point.y <= g.gen_vars.lava_line.get()) || (g.rand.next_i32(2i32) != 0i32)) {
+                                ((212i32 + g.rand.next_i32(4i32)) as u16)
+                            } else {
+                                ((208i32 + g.rand.next_i32(4i32)) as u16)
+                            })
+                        })
+                    } else {
+                        (if ((point.y as f64) < g.gen_vars.rock_layer.get()) {
+                            ((196i32 + g.rand.next_i32(4i32)) as u16)
+                        } else {
+                            (if (point.y >= g.gen_vars.lava_line.get()) {
+                                ((208i32 + g.rand.next_i32(4i32)) as u16)
+                            } else {
+                                ((212i32 + g.rand.next_i32(4i32)) as u16)
+                            })
+                        })
+                    });
+                }
+                if (((num5 as i32) != 0i32) && !tile::active(g, tile2)) {
+                    let found_invalid_tile: Rc<Var<bool>> = Rc::new(Var::new(false));
+                    let mut flag2: bool = (if !flag {
+                        world_utils::gen_point_gen_shape_gen_action(
+                            g,
+                            Point::new(point.x, (point.y - 1i32)),
+                            shape_flood_fill::new(g, 1000i32),
+                            actions::chain(
+                                g,
+                                Arr::<Ref<gen_action::Object>>::from_vec(vec![
+                                    {
+                                        let o_ = Ref::new(gen_action::Object::default());
+                                        o_.kind.set(gen_action::KIND_MODIFIERS_IS_NOT_SOLID);
+                                        o_.return_false_on_failure.set(true);
+                                        o_
+                                    },
+                                    gen_action::output(
+                                        g,
+                                        &{
+                                            let o_ = Ref::new(gen_action::Object::default());
+                                            o_.kind.set(gen_action::KIND_ACTIONS_BLANK);
+                                            o_.return_false_on_failure.set(true);
+                                            o_
+                                        },
+                                        shape_data.clone(),
+                                    ),
+                                    actions_continue_wrapper::new(
+                                        g,
+                                        actions::chain(
+                                            g,
+                                            Arr::<Ref<gen_action::Object>>::from_vec(vec![
+                                                modifiers_is_touching::new(
+                                                    g,
+                                                    true,
+                                                    Arr::<u16>::from_vec(vec![60u16, 147u16, 161u16, 396u16, 397u16, 70u16, 191u16]),
+                                                ),
+                                                modifiers_is_touching::new(g, true, Arr::<u16>::from_vec(vec![147u16, 161u16, 396u16, 397u16, 70u16, 191u16])),
+                                                actions_custom::new(g, {
+                                                    let found_invalid_tile = found_invalid_tile.clone();
+                                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> bool {
+                                                        found_invalid_tile.set(true);
+                                                        return true;
+                                                    }))
+                                                }),
+                                            ]),
+                                        ),
+                                    ),
+                                ]),
+                            ),
+                        )
+                    } else {
+                        world_utils::gen_point_gen_shape_gen_action(
+                            g,
+                            Point::new(point.x, (point.y - 1i32)),
+                            shape_flood_fill::new(g, 1000i32),
+                            actions::chain(
+                                g,
+                                Arr::<Ref<gen_action::Object>>::from_vec(vec![
+                                    {
+                                        let o_ = Ref::new(gen_action::Object::default());
+                                        o_.kind.set(gen_action::KIND_MODIFIERS_IS_NOT_SOLID);
+                                        o_.return_false_on_failure.set(true);
+                                        o_
+                                    },
+                                    gen_action::output(
+                                        g,
+                                        &{
+                                            let o_ = Ref::new(gen_action::Object::default());
+                                            o_.kind.set(gen_action::KIND_ACTIONS_BLANK);
+                                            o_.return_false_on_failure.set(true);
+                                            o_
+                                        },
+                                        shape_data.clone(),
+                                    ),
+                                    actions_continue_wrapper::new(
+                                        g,
+                                        actions::chain(
+                                            g,
+                                            Arr::<Ref<gen_action::Object>>::from_vec(vec![
+                                                modifiers_is_touching::new(g, true, Arr::<u16>::from_vec(vec![147u16, 161u16, 396u16, 397u16, 70u16, 191u16])),
+                                                actions_custom::new(g, {
+                                                    let found_invalid_tile = found_invalid_tile.clone();
+                                                    Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> bool {
+                                                        found_invalid_tile.set(true);
+                                                        return true;
+                                                    }))
+                                                }),
+                                            ]),
+                                        ),
+                                    ),
+                                ]),
+                            ),
+                        )
+                    });
+                    if (((shape_data::get_count(g, &shape_data) > 50i32) & flag2) && !found_invalid_tile.get()) {
+                        world_utils::gen_point_gen_shape_gen_action(
+                            g,
+                            Point::new(point.x, point.y),
+                            mod_shapes_outer_outline::new(g, shape_data.clone(), true, true),
+                            actions::chain(
+                                g,
+                                Arr::<Ref<gen_action::Object>>::from_vec(vec![
+                                    modifiers_skip_walls::new(g, Arr::<u16>::from_vec(vec![87u16, 86u16, 244u16])),
+                                    actions_place_wall::new(g, num5, true),
+                                ]),
+                            ),
+                        );
+                        num2 -= 1;
+                    } else {
+                        num4 -= 1;
+                    }
+                    shape_data::clear(g, &shape_data);
+                }
+            }
+        }
+    }
+    return;
+}
+
+/// The pass "Water Chests" (WorldGen.cs:17370).
+pub fn pass_water_chests<'a>(g: &'a Gen) {
+    if !world_gen_skyblock::get_deny_all_generation(g) {
+        g.progress.text("LegacyWorldGen.33");
+        {
+            let mut i: i32 = 0i32;
+            while (i < g.gen_vars.num_ocean_cave_treasure.get()) {
+                let mut main_item_in_chest: i32 = (g.rand.next_from_list(&Arr::<i16>::from_vec(vec![863i16, 186i16, 277i16, 187i16, 4404i16])) as i32);
+                if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.extra_liquid.get()) {
+                    main_item_in_chest = (g.rand.next_from_list(&Arr::<i16>::from_vec(vec![863i16, 186i16, 277i16, 187i16, 4404i16, 268i16])) as i32);
+                }
+                let mut flag: bool = false;
+                let mut num: f64 = 2.0f64;
+                while (!flag && (num < 50.0f64)) {
+                    num = (num + 0.1f64);
+                    let mut num2: i32 = g.rand.next_i32_i32(
+                        (unsafe { g.gen_vars.ocean_cave_treasure.r() }.at((i) as usize).get().x - i32_f64(num)),
+                        ((unsafe { g.gen_vars.ocean_cave_treasure.r() }.at((i) as usize).get().x + i32_f64(num)) + 1i32),
+                    );
+                    let mut num3: i32 = g.rand.next_i32_i32(
+                        (unsafe { g.gen_vars.ocean_cave_treasure.r() }.at((i) as usize).get().y - (i32_f64(num) / 2i32)),
+                        ((unsafe { g.gen_vars.ocean_cave_treasure.r() }.at((i) as usize).get().y + (i32_f64(num) / 2i32)) + 1i32),
+                    );
+                    num2 = (if (num2 >= g.main.max_tiles_x.get()) {
+                        i32_f64(((num2 as f64) + (num / 2.0f64)))
+                    } else {
+                        i32_f64(((num2 as f64) - (num / 2.0f64)))
+                    });
+                    if ((world_gen::in_world_i32_i32_i32(g, num2, num3, 0i32) && ((g.grid.at(num2, num3).liquid.get() as i32) > 250i32))
+                        && ((((tile::liquid_type(g, g.grid.at(num2, num3)) as i32) == 0i32) || g.world_gen.not_the_bees.get())
+                            || g.world_gen.remix_world_gen.get()))
+                    {
+                        flag = world_gen::add_buried_chest_i32_i32_i32_bool_i32_bool_u16(g, num2, num3, main_item_in_chest, false, 17i32, true, 0u16);
+                    }
+                }
+                i += 1;
+            }
+        }
+        let mut num4: i32 = 0i32;
+        let mut num5: f64 = ((g.main.max_tiles_x.get() as f64) / 4200.0f64);
+        if world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.extra_liquid.get()) {
+            num5 = (num5 * 3.0f64);
+        }
+        {
+            let mut j: i32 = 0i32;
+            while ((j as f64) < (9.0f64 * num5)) {
+                let mut value: f64 = ((j as f64) / (9.0f64 * num5));
+                g.progress.set_f64(value);
+                let mut num6: i32 = 0i32;
+                num4 += 1;
+                let mut max_value: i32 = 10i32;
+                if g.world_gen.tenth_anniversary_world_gen.get() {
+                    max_value = 7i32;
+                }
+                if (g.rand.next_i32(max_value) == 0i32) {
+                    num6 = 863i32;
+                } else {
+                    match num4 {
+                        1i32 => {
+                            num6 = 186i32;
+                        }
+                        2i32 => {
+                            num6 = 4404i32;
+                        }
+                        3i32 => {
+                            num6 = 277i32;
+                        }
+                        _ => {
+                            if (world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.extra_liquid.get()) && (num4 == 4i32)) {
+                                num6 = 268i32;
+                            } else {
+                                num6 = 187i32;
+                                num4 = 0i32;
+                            }
+                        }
+                    }
+                }
+                let mut flag2: bool = false;
+                let mut num7: i32 = 0i32;
+                'l6: while !flag2 {
+                    let mut num8: i32 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32));
+                    let mut num9: i32 = g.rand.next_i32_i32(1i32, main::get_underworld_layer(g));
+                    while (((g.grid.at(num8, num9).liquid.get() as i32) < 250i32)
+                        || ((((tile::liquid_type(g, g.grid.at(num8, num9)) as i32) != 0i32) && !g.world_gen.not_the_bees.get())
+                            && !g.world_gen.remix_world_gen.get()))
+                    {
+                        num8 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32));
+                        num9 = g.rand.next_i32_i32(50i32, main::get_underworld_layer(g));
+                    }
+                    flag2 = world_gen::add_buried_chest_i32_i32_i32_bool_i32_bool_u16(
+                        g,
+                        num8,
+                        num9,
+                        num6,
+                        false,
+                        17i32,
+                        ((num8 < g.world_gen.beach_distance.get()) || (num8 > (g.main.max_tiles_x.get() - g.world_gen.beach_distance.get()))),
+                        0u16,
+                    );
+                    num7 += 1;
+                    if (num7 > 10000i32) {
+                        break 'l6;
+                    }
+                }
+                flag2 = false;
+                num7 = 0i32;
+                'l8: while !flag2 {
+                    let mut num10: i32 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32));
+                    let mut num11: i32 = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), main::get_underworld_layer(g));
+                    while (((g.grid.at(num10, num11).liquid.get() as i32) < 250i32)
+                        || (((tile::liquid_type(g, g.grid.at(num10, num11)) as i32) != 0i32) && !g.world_gen.not_the_bees.get()))
+                    {
+                        num10 = g.rand.next_i32_i32(50i32, (g.main.max_tiles_x.get() - 50i32));
+                        num11 = g.rand.next_i32_i32(i32_f64(g.main.world_surface.get()), main::get_underworld_layer(g));
+                    }
+                    flag2 = world_gen::add_buried_chest_i32_i32_i32_bool_i32_bool_u16(
+                        g,
+                        num10,
+                        num11,
+                        num6,
+                        false,
+                        17i32,
+                        ((num10 < g.world_gen.beach_distance.get()) || (num10 > (g.main.max_tiles_x.get() - g.world_gen.beach_distance.get()))),
+                        0u16,
+                    );
+                    num7 += 1;
+                    if (num7 > 10000i32) {
+                        break 'l8;
+                    }
+                }
+                j += 1;
+            }
+        }
+    }
+    return;
+}
+
 /// The pass "Water Plants" (WorldGen.cs:22175).
 pub fn pass_water_plants<'a>(g: &'a Gen) {
     if !world_gen_skyblock::get_deny_all_generation(g) {
@@ -9984,16 +12665,35 @@ pub fn native(name: &str) -> Option<crate::run::PassFn> {
         "Settle Liquids" => pass_settle_liquids,
         "Remove Water From Sand" => pass_remove_water_from_sand,
         "Oasis" => pass_oasis,
+        "Shell Piles" => pass_shell_piles,
+        "Smooth World" => pass_smooth_world,
         "Waterfalls" => pass_waterfalls,
         "Ice" => pass_ice,
+        "Wall Variety" => pass_wall_variety,
         "Life Crystals" => pass_life_crystals,
         "Statues" => pass_statues,
+        "Buried Chests" => pass_buried_chests,
+        "Surface Chests" => pass_surface_chests,
+        "Jungle Chests Placement" => pass_jungle_chests_placement,
+        "Water Chests" => pass_water_chests,
+        "Spider Caves" => pass_spider_caves,
+        "Gem Caves" => pass_gem_caves,
+        "Moss" => pass_moss,
+        "Temple" => pass_temple,
+        "Cave Walls" => pass_cave_walls,
         "Jungle Trees" => pass_jungle_trees,
+        "Floating Island Houses" => pass_floating_island_houses,
         "Quick Cleanup" => pass_quick_cleanup,
+        "Pots" => pass_pots,
         "Hellforge" => pass_hellforge,
+        "Spreading Grass" => pass_spreading_grass,
         "Surface Ore and Stone" => pass_surface_oreand_stone,
+        "Place Fallen Log" => pass_place_fallen_log,
+        "Traps" => pass_traps,
         "Piles" => pass_piles,
         "Spawn Point" => pass_spawn_point,
+        "Grass Wall" => pass_grass_wall,
+        "Guide" => pass_guide,
         "Sunflowers" => pass_sunflowers,
         "Planting Trees" => pass_planting_trees,
         "Herbs" => pass_herbs,
