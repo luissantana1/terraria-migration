@@ -2,8 +2,8 @@
 use super::*;
 
 /// `Terraria.WorldGen+CheckTreeSettings`.
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
+#[derive(Clone, Default, Debug, PartialEq)]
 pub struct Struct {
-    pub is_ground_valid: Fun<for<'x> fn(&'x Gen, i32) -> bool>,
+    pub is_ground_valid: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool>,
 }
 crate::struct_val!(Struct { is_ground_valid = "IsGroundValid" });

@@ -33,6 +33,38 @@ impl Vector2D {
     pub fn op_addition(a: Self, b: Self) -> Self {
         Vector2D { x: a.x + b.x, y: a.y + b.y }
     }
+    pub fn zero() -> Self {
+        Vector2D { x: 0.0, y: 0.0 }
+    }
+    pub fn one() -> Self {
+        Vector2D { x: 1.0, y: 1.0 }
+    }
+    #[inline(always)]
+    pub fn op_multiply_vector2_d_f64(a: Self, k: f64) -> Self {
+        Vector2D { x: a.x * k, y: a.y * k }
+    }
+    #[inline(always)]
+    pub fn op_multiply_vector2_d_vector2_d(a: Self, b: Self) -> Self {
+        Vector2D { x: a.x * b.x, y: a.y * b.y }
+    }
+    /// The library multiplies by the reciprocal, which can differ in the last bit.
+    #[inline(always)]
+    pub fn op_division_vector2_d_f64(a: Self, k: f64) -> Self {
+        Self::op_multiply_vector2_d_f64(a, 1.0 / k)
+    }
+    #[inline(always)]
+    pub fn op_division_vector2_d_vector2_d(a: Self, b: Self) -> Self {
+        Vector2D { x: a.x / b.x, y: a.y / b.y }
+    }
+    #[inline(always)]
+    pub fn distance_squared_vector2_d_vector2_d(a: Self, b: Self) -> f64 {
+        let (x, y) = (a.x - b.x, a.y - b.y);
+        x * x + y * y
+    }
+    #[inline(always)]
+    pub fn lerp_vector2_d_vector2_d_f64(a: Self, b: Self, k: f64) -> Self {
+        Vector2D { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }
+    }
 }
 
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
@@ -85,6 +117,13 @@ impl Point {
     pub fn new(x: i32, y: i32) -> Self {
         Point { x, y }
     }
+    pub fn zero() -> Self {
+        Point { x: 0, y: 0 }
+    }
+    #[inline(always)]
+    pub fn op_equality(a: Self, b: Self) -> bool {
+        a == b
+    }
 }
 
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
@@ -97,9 +136,15 @@ pub struct Rectangle {
 struct_val!(Rectangle { x = "X", y = "Y", width = "Width", height = "Height" });
 
 impl Rectangle {
+    pub fn empty() -> Self {
+        Rectangle::default()
+    }
     #[inline(always)]
     pub fn new(x: i32, y: i32, width: i32, height: i32) -> Self {
         Rectangle { x, y, width, height }
+    }
+    pub fn center(self) -> Point {
+        Point { x: self.x + self.width / 2, y: self.y + self.height / 2 }
     }
     pub fn contains_point(self, p: Point) -> bool {
         self.contains_i32_i32(p.x, p.y)
@@ -148,6 +193,10 @@ pub mod math {
     /// `Math.Max` and `Math.Min` for doubles: NaN wins.
     #[inline(always)]
     pub fn max_f64(a: f64, b: f64) -> f64 {
+        if a > b || a.is_nan() { a } else { b }
+    }
+    #[inline(always)]
+    pub fn max_f32(a: f32, b: f32) -> f32 {
         if a > b || a.is_nan() { a } else { b }
     }
     #[inline(always)]
@@ -201,6 +250,10 @@ pub mod math {
 
 /// XNA's `MathHelper`.
 pub mod math_helper {
+    #[inline(always)]
+    pub fn max(a: f32, b: f32) -> f32 {
+        if a > b { a } else { b }
+    }
     #[inline(always)]
     pub fn clamp(v: f32, min: f32, max: f32) -> f32 {
         let v = if v > max { max } else { v };

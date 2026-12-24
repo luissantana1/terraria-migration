@@ -135,7 +135,7 @@ pub fn request_new_item<'a>(
     mut prefix: i32,
     mut ownership: i32,
     mut velocity: Option<Vector2>,
-    mut modifier: Fun<for<'x> fn(&'x Gen, Cut)>,
+    mut modifier: Fun<dyn for<'x> Fn(&'x Gen, Cut)>,
 ) {
     let mut number: i32 = crate::given::NO_ITEM;
 }

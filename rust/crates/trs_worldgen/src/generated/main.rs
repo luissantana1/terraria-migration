@@ -4,25 +4,63 @@ use super::*;
 /// The static fields of `Terraria.Main` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
+    pub after_party_of_doom: Var<bool>,
     pub blood_moon: Var<bool>,
+    pub cave_back_style: Var<Arr<i32>>,
+    pub cave_back_x: Var<Arr<i32>>,
     pub chest: Var<Arr<Ref<chest::Object>>>,
     pub cloud_alpha: Var<f32>,
+    pub cloud_bg_active: Var<f32>,
+    pub corrupt_bg: Var<Arr<i32>>,
+    pub crimson_bg: Var<Arr<i32>>,
     pub day_time: Var<bool>,
+    pub desert_background_set: Var<Ref<background_variant_set::Object>>,
     pub dont_starve_world: Var<bool>,
     pub drunk_world: Var<bool>,
+    pub dual_dungeons_seed: Var<bool>,
+    pub force_halloween_for_today: Var<bool>,
+    pub force_halloween_forever: Var<bool>,
+    pub force_x_mas_for_today: Var<bool>,
+    pub force_x_mas_forever: Var<bool>,
     pub game_mode_difficulty_override: Var<Option<f32>>,
     pub get_good_world: Var<bool>,
+    pub hallow_bg: Var<Arr<i32>>,
     pub halloween: Var<bool>,
     pub hard_mode: Var<bool>,
+    pub hell_back_style: Var<i32>,
+    pub ice_back_style: Var<i32>,
     pub infected_seed: Var<bool>,
+    pub jungle_back_style: Var<i32>,
+    pub jungle_bg: Var<Arr<i32>>,
+    pub lock_menu_bg_change: Var<bool>,
+    pub max_raining: Var<f32>,
     pub max_tiles_x: Var<i32>,
     pub max_tiles_y: Var<i32>,
     pub moon_phase: Var<i32>,
+    pub moon_type: Var<i32>,
+    pub more_lightning_seed: Var<bool>,
+    pub mushroom_bg: Var<Arr<i32>>,
+    pub no_lightning_seed: Var<bool>,
+    pub no_traps_world: Var<bool>,
     pub not_the_bees_world: Var<bool>,
+    pub num_clouds: Var<i32>,
+    pub ocean_bg: Var<i32>,
+    pub off_limit_border_tiles: Var<i32>,
+    pub rain_time: Var<i32>,
     pub raining: Var<bool>,
     pub remix_world: Var<bool>,
     pub rock_layer: Var<f64>,
+    pub setting_use_reduced_max_liquids: Var<bool>,
     pub sign: Var<Arr<Ref<sign::Object>>>,
+    pub skyblock_world: Var<bool>,
+    pub slime_rain_time: Var<f64>,
+    pub snow_bg: Var<Arr<i32>>,
+    pub snow_mnt_bg: Var<Arr<i32>>,
+    pub spawn_tile_x: Var<i32>,
+    pub spawn_tile_y: Var<i32>,
+    pub star_game: Var<bool>,
+    pub stars_hit: Var<i32>,
+    pub team_based_spawns_seed: Var<bool>,
     pub tenth_anniversary_world: Var<bool>,
     pub tile_alch: Var<Arr<bool>>,
     pub tile_cut: Var<Arr<bool>>,
@@ -31,37 +69,92 @@ pub struct Statics {
     pub tile_moss: Var<Arr<bool>>,
     pub tile_no_attach: Var<Arr<bool>>,
     pub tile_rope: Var<Arr<bool>>,
+    pub tile_sand: Var<Arr<bool>>,
     pub tile_solid: Var<Arr<bool>>,
     pub tile_solid_top: Var<Arr<bool>>,
     pub tile_stone: Var<Arr<bool>>,
     pub tile_table: Var<Arr<bool>>,
     pub time: Var<f64>,
+    pub tree_bg_set1: Var<Arr<i32>>,
+    pub tree_bg_set2: Var<Arr<i32>>,
+    pub tree_bg_set3: Var<Arr<i32>>,
+    pub tree_bg_set4: Var<Arr<i32>>,
+    pub tree_mnt_bg_set1: Var<Arr<i32>>,
+    pub tree_mnt_bg_set2: Var<Arr<i32>>,
+    pub tree_mnt_bg_set3: Var<Arr<i32>>,
+    pub tree_mnt_bg_set4: Var<Arr<i32>>,
+    pub tree_style: Var<Arr<i32>>,
+    pub tree_x: Var<Arr<i32>>,
+    pub underworld_bg: Var<Arr<i32>>,
+    pub vampire_seed: Var<bool>,
     pub wall_dungeon: Var<Arr<bool>>,
+    pub wall_house: Var<Arr<bool>>,
     pub wall_large_frames: Var<Arr<u8>>,
+    pub wind_speed_current: Var<f32>,
+    pub wind_speed_target: Var<f32>,
     pub world_surface: Var<f64>,
+    pub x_mas: Var<bool>,
     pub zenith_world: Var<bool>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("Terraria.Main.afterPartyOfDoom", &self.after_party_of_doom);
         f("Terraria.Main.bloodMoon", &self.blood_moon);
+        f("Terraria.Main.caveBackStyle", &self.cave_back_style);
+        f("Terraria.Main.caveBackX", &self.cave_back_x);
         f("Terraria.Main.chest", &self.chest);
         f("Terraria.Main.cloudAlpha", &self.cloud_alpha);
+        f("Terraria.Main.cloudBGActive", &self.cloud_bg_active);
+        f("Terraria.Main.corruptBG", &self.corrupt_bg);
+        f("Terraria.Main.crimsonBG", &self.crimson_bg);
         f("Terraria.Main.dayTime", &self.day_time);
+        f("Terraria.Main.desertBackgroundSet", &self.desert_background_set);
         f("Terraria.Main.dontStarveWorld", &self.dont_starve_world);
         f("Terraria.Main.drunkWorld", &self.drunk_world);
+        f("Terraria.Main.dualDungeonsSeed", &self.dual_dungeons_seed);
+        f("Terraria.Main.forceHalloweenForToday", &self.force_halloween_for_today);
+        f("Terraria.Main.forceHalloweenForever", &self.force_halloween_forever);
+        f("Terraria.Main.forceXMasForToday", &self.force_x_mas_for_today);
+        f("Terraria.Main.forceXMasForever", &self.force_x_mas_forever);
         f("Terraria.Main._gameModeDifficultyOverride", &self.game_mode_difficulty_override);
         f("Terraria.Main.getGoodWorld", &self.get_good_world);
+        f("Terraria.Main.hallowBG", &self.hallow_bg);
         f("Terraria.Main.halloween", &self.halloween);
         f("Terraria.Main.hardMode", &self.hard_mode);
+        f("Terraria.Main.hellBackStyle", &self.hell_back_style);
+        f("Terraria.Main.iceBackStyle", &self.ice_back_style);
         f("Terraria.Main.infectedSeed", &self.infected_seed);
+        f("Terraria.Main.jungleBackStyle", &self.jungle_back_style);
+        f("Terraria.Main.jungleBG", &self.jungle_bg);
+        f("Terraria.Main.lockMenuBGChange", &self.lock_menu_bg_change);
+        f("Terraria.Main.maxRaining", &self.max_raining);
         f("Terraria.Main.maxTilesX", &self.max_tiles_x);
         f("Terraria.Main.maxTilesY", &self.max_tiles_y);
         f("Terraria.Main.moonPhase", &self.moon_phase);
+        f("Terraria.Main.moonType", &self.moon_type);
+        f("Terraria.Main.moreLightningSeed", &self.more_lightning_seed);
+        f("Terraria.Main.mushroomBG", &self.mushroom_bg);
+        f("Terraria.Main.noLightningSeed", &self.no_lightning_seed);
+        f("Terraria.Main.noTrapsWorld", &self.no_traps_world);
         f("Terraria.Main.notTheBeesWorld", &self.not_the_bees_world);
+        f("Terraria.Main.numClouds", &self.num_clouds);
+        f("Terraria.Main.oceanBG", &self.ocean_bg);
+        f("Terraria.Main.offLimitBorderTiles", &self.off_limit_border_tiles);
+        f("Terraria.Main.rainTime", &self.rain_time);
         f("Terraria.Main.raining", &self.raining);
         f("Terraria.Main.remixWorld", &self.remix_world);
         f("Terraria.Main.rockLayer", &self.rock_layer);
+        f("Terraria.Main.Setting_UseReducedMaxLiquids", &self.setting_use_reduced_max_liquids);
         f("Terraria.Main.sign", &self.sign);
+        f("Terraria.Main.skyblockWorld", &self.skyblock_world);
+        f("Terraria.Main.slimeRainTime", &self.slime_rain_time);
+        f("Terraria.Main.snowBG", &self.snow_bg);
+        f("Terraria.Main.snowMntBG", &self.snow_mnt_bg);
+        f("Terraria.Main.spawnTileX", &self.spawn_tile_x);
+        f("Terraria.Main.spawnTileY", &self.spawn_tile_y);
+        f("Terraria.Main.starGame", &self.star_game);
+        f("Terraria.Main.starsHit", &self.stars_hit);
+        f("Terraria.Main.teamBasedSpawnsSeed", &self.team_based_spawns_seed);
         f("Terraria.Main.tenthAnniversaryWorld", &self.tenth_anniversary_world);
         f("Terraria.Main.tileAlch", &self.tile_alch);
         f("Terraria.Main.tileCut", &self.tile_cut);
@@ -70,15 +163,100 @@ impl Statics {
         f("Terraria.Main.tileMoss", &self.tile_moss);
         f("Terraria.Main.tileNoAttach", &self.tile_no_attach);
         f("Terraria.Main.tileRope", &self.tile_rope);
+        f("Terraria.Main.tileSand", &self.tile_sand);
         f("Terraria.Main.tileSolid", &self.tile_solid);
         f("Terraria.Main.tileSolidTop", &self.tile_solid_top);
         f("Terraria.Main.tileStone", &self.tile_stone);
         f("Terraria.Main.tileTable", &self.tile_table);
         f("Terraria.Main.time", &self.time);
+        f("Terraria.Main.treeBGSet1", &self.tree_bg_set1);
+        f("Terraria.Main.treeBGSet2", &self.tree_bg_set2);
+        f("Terraria.Main.treeBGSet3", &self.tree_bg_set3);
+        f("Terraria.Main.treeBGSet4", &self.tree_bg_set4);
+        f("Terraria.Main.treeMntBGSet1", &self.tree_mnt_bg_set1);
+        f("Terraria.Main.treeMntBGSet2", &self.tree_mnt_bg_set2);
+        f("Terraria.Main.treeMntBGSet3", &self.tree_mnt_bg_set3);
+        f("Terraria.Main.treeMntBGSet4", &self.tree_mnt_bg_set4);
+        f("Terraria.Main.treeStyle", &self.tree_style);
+        f("Terraria.Main.treeX", &self.tree_x);
+        f("Terraria.Main.underworldBG", &self.underworld_bg);
+        f("Terraria.Main.vampireSeed", &self.vampire_seed);
         f("Terraria.Main.wallDungeon", &self.wall_dungeon);
+        f("Terraria.Main.wallHouse", &self.wall_house);
         f("Terraria.Main.wallLargeFrames", &self.wall_large_frames);
+        f("Terraria.Main.windSpeedCurrent", &self.wind_speed_current);
+        f("Terraria.Main.windSpeedTarget", &self.wind_speed_target);
         f("Terraria.Main.worldSurface", &self.world_surface);
+        f("Terraria.Main.xMas", &self.x_mas);
         f("Terraria.Main.zenithWorld", &self.zenith_world);
+    }
+}
+
+/// `Main.ChangeRain` (Main.cs:66211).
+#[inline]
+pub fn change_rain<'a>(g: &'a Gen, mut instant: bool, mut strength_override: Option<f32>) {
+    let mut val: f32 = Default::default();
+    if strength_override.is_some() {
+        val = strength_override.expect("InvalidOperationException");
+    } else if ((g.main.cloud_bg_active.get() >= 1.0f32) || ((g.main.num_clouds.get() as f64) > 150.0f64)) {
+        val = (if (g.rand.next_i32(3i32) != 0i32) {
+            ((g.rand.next_i32_i32(40i32, 91i32) as f32) * 0.01f32)
+        } else {
+            ((g.rand.next_i32_i32(20i32, 91i32) as f32) * 0.01f32)
+        });
+    } else if ((g.main.num_clouds.get() as f64) > 100.0f64) {
+        val = (if (g.rand.next_i32(3i32) != 0i32) {
+            ((g.rand.next_i32_i32(20i32, 61i32) as f32) * 0.01f32)
+        } else {
+            ((g.rand.next_i32_i32(10i32, 71i32) as f32) * 0.01f32)
+        });
+    } else {
+        val = (if (g.rand.next_i32(3i32) != 0i32) {
+            ((g.rand.next_i32_i32(5i32, 31i32) as f32) * 0.01f32)
+        } else {
+            ((g.rand.next_i32_i32(5i32, 41i32) as f32) * 0.01f32)
+        });
+    }
+    if main::get_is_raining_forever(g) {
+        val = math::max_f32(val, 0.1f32);
+    }
+    g.main.max_raining.set(val);
+    if instant {
+        g.main.cloud_alpha.set(g.main.max_raining.get());
+    }
+}
+
+/// `Main.checkHalloween` (Main.cs:13336).
+#[inline]
+pub fn check_halloween<'a>(g: &'a Gen) {
+    g.main.halloween.set(false);
+    if main::is_halloween_date_now(g) {
+        g.main.halloween.set(true);
+    }
+    if g.main.force_halloween_for_today.get() {
+        g.main.halloween.set(true);
+    }
+    if g.main.force_halloween_forever.get() {
+        g.main.halloween.set(true);
+    }
+}
+
+/// `Main.checkXMas` (Main.cs:13297).
+#[inline]
+pub fn check_x_mas<'a>(g: &'a Gen) {
+    let mut now: () = ();
+    let mut day: i32 = g.today.get().1;
+    let mut month: i32 = g.today.get().0;
+    if ((day >= 15i32) && (month == 12i32)) {
+        g.main.x_mas.set(true);
+    } else {
+        g.main.x_mas.set(false);
+    }
+    if g.main.force_x_mas_for_today.get() {
+        g.main.x_mas.set(true);
+    }
+    if g.main.force_x_mas_forever.get() {
+        g.main.x_mas.set(true);
     }
 }
 
@@ -113,6 +291,12 @@ pub fn get_is_journey_mode<'a>(g: &'a Gen) -> bool {
     return (main::get_game_mode(g) == 3i32);
 }
 
+/// `Main.get_IsRainingForever` (Main.cs:3140).
+#[inline]
+pub fn get_is_raining_forever<'a>(g: &'a Gen) -> bool {
+    return (g.main.rain_time.get() >= 5184000i32);
+}
+
 /// `Main.get_onlyShimmerOceanWorlds` (Main.cs:2761).
 #[inline]
 pub fn get_only_shimmer_ocean_worlds<'a>(g: &'a Gen) -> bool {
@@ -126,4 +310,32 @@ pub fn get_only_shimmer_ocean_worlds<'a>(g: &'a Gen) -> bool {
 #[inline]
 pub fn get_underworld_layer<'a>(g: &'a Gen) -> i32 {
     return (g.main.max_tiles_y.get() - 200i32);
+}
+
+/// `Main.isHalloweenDateNow` (Main.cs:13320).
+#[inline]
+pub fn is_halloween_date_now<'a>(g: &'a Gen) -> bool {
+    let mut now: () = ();
+    let mut day: i32 = g.today.get().1;
+    let mut month: i32 = g.today.get().0;
+    if ((day < 10i32) || (month != 10i32)) {
+        if (day <= 1i32) {
+            return (month == 11i32);
+        }
+        return false;
+    }
+    return true;
+}
+
+/// `Main.starGameMath` (Main.cs:64211).
+#[inline]
+pub fn star_game_math<'a>(g: &'a Gen, mut value: f64) -> f64 {
+    if !g.main.star_game.get() {
+        return 1.0f64;
+    }
+    let mut num: f64 = ((g.main.stars_hit.get() as f64) / 200.0f64);
+    if (num > 1.0f64) {
+        num = 1.0f64;
+    }
+    return (1.0f64 + (num * value));
 }

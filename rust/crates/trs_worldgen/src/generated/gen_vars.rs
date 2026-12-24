@@ -4,52 +4,264 @@ use super::*;
 /// The static fields of `Terraria.WorldBuilding.GenVars` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
+    pub beach_borders_width: Var<i32>,
+    pub beach_sand_dungeon_extra_width: Var<i32>,
+    pub beach_sand_jungle_extra_width: Var<i32>,
+    pub beach_sand_random_center: Var<i32>,
+    pub beach_sand_random_width_range: Var<i32>,
+    pub boulder_pets_placed: Var<i32>,
+    pub copper: Var<i32>,
+    pub copper_bar: Var<i32>,
+    pub crim_stone: Var<u16>,
+    pub crim_stone_wall: Var<u16>,
+    pub crimson_left: Var<bool>,
     pub current_dungeon: Var<i32>,
+    pub desert_hive_high: Var<i32>,
+    pub desert_hive_left: Var<i32>,
+    pub desert_hive_low: Var<i32>,
+    pub desert_hive_right: Var<i32>,
+    pub dungeon_beach_padding: Var<i32>,
     pub dungeon_gen_vars: Var<List<Ref<dungeon_gen_vars::Object>>>,
+    pub ebon_stone: Var<u16>,
+    pub ebon_stone_wall: Var<u16>,
+    pub evil_biome_avoidance_mid_fixer: Var<i32>,
+    pub evil_biome_beach_avoidance: Var<i32>,
+    pub extra_bast_statue_count: Var<i32>,
+    pub extra_bast_statue_count_max: Var<i32>,
+    pub flip_infections: Var<bool>,
+    pub floating_island_house_x: Var<Arr<i32>>,
+    pub floating_island_house_y: Var<Arr<i32>>,
+    pub floating_island_style: Var<Arr<i32>>,
+    pub generated_ram_rune: Var<bool>,
+    pub generated_shadow_key: Var<bool>,
+    pub genned_living_mahogany_wands: Var<bool>,
+    pub gold: Var<i32>,
+    pub gold_bar: Var<i32>,
+    pub hell_chest: Var<i32>,
+    pub hell_chest_item: Var<Arr<i32>>,
+    pub iron: Var<i32>,
+    pub iron_bar: Var<i32>,
+    pub j_chest_x: Var<Arr<i32>>,
+    pub j_chest_y: Var<Arr<i32>>,
+    pub jungle_hut: Var<u16>,
+    pub jungle_item_count: Var<i32>,
+    pub jungle_max_x: Var<i32>,
+    pub jungle_min_x: Var<i32>,
+    pub jungle_origin_x: Var<i32>,
+    pub jungle_x: Var<i32>,
+    pub l_altar_x: Var<i32>,
+    pub l_altar_y: Var<i32>,
+    pub lake_x: Var<Arr<i32>>,
+    pub lakes_beach_avoidance: Var<i32>,
+    pub landmass_data: Var<List<landmass_data::Struct>>,
+    pub larva_x: Var<Arr<i32>>,
+    pub larva_y: Var<Arr<i32>>,
     pub lava_line: Var<i32>,
+    pub left_beach_end: Var<i32>,
+    pub log_x: Var<i32>,
+    pub log_y: Var<i32>,
+    pub lowest_cloud: Var<i32>,
     pub m_cave_x: Var<Arr<i32>>,
     pub m_cave_y: Var<Arr<i32>>,
+    pub max_lakes: Var<i32>,
+    pub max_mushroom_biomes: Var<i32>,
     pub max_oasis: Var<i32>,
+    pub max_ocean_cave_treasure: Var<i32>,
+    pub max_ore_patch: Var<i32>,
     pub max_tunnels: Var<i32>,
     pub mud_wall: Var<bool>,
+    pub mushroom_biomes_position: Var<Arr<Point>>,
+    pub no_traps_and_for_the_worthy_no_celebration: Var<bool>,
+    pub not_the_bees_and_for_the_worthy_no_celebration: Var<bool>,
+    pub num_island_houses: Var<i32>,
+    pub num_j_chests: Var<i32>,
+    pub num_lakes: Var<i32>,
+    pub num_larva: Var<i32>,
     pub num_m_caves: Var<i32>,
+    pub num_mushroom_biomes: Var<i32>,
     pub num_oasis: Var<i32>,
+    pub num_ocean_cave_treasure: Var<i32>,
+    pub num_ore_patch: Var<i32>,
+    pub num_pyr: Var<i32>,
     pub num_tunnels: Var<i32>,
     pub oasis_height: Var<i32>,
     pub oasis_position: Var<Arr<Point>>,
     pub oasis_width: Var<Arr<i32>>,
+    pub ocean_cave_treasure: Var<Arr<Point>>,
+    pub ocean_water_forced_jungle_length: Var<i32>,
+    pub ocean_water_start_random_max: Var<i32>,
+    pub ocean_water_start_random_min: Var<i32>,
+    pub ore_patch_x: Var<Arr<i32>>,
+    pub pyr_x: Var<Arr<i32>>,
+    pub pyr_y: Var<Arr<i32>>,
+    pub remix_mushroom_layer_high: Var<i32>,
+    pub remix_mushroom_layer_low: Var<i32>,
+    pub remix_surface_layer_high: Var<i32>,
+    pub remix_surface_layer_low: Var<i32>,
+    pub right_beach_start: Var<i32>,
     pub rock_layer: Var<f64>,
     pub rock_layer_high: Var<f64>,
+    pub rock_layer_low: Var<f64>,
+    pub shell_start_x_left: Var<i32>,
+    pub shell_start_x_right: Var<i32>,
+    pub shell_start_y_left: Var<i32>,
+    pub shell_start_y_right: Var<i32>,
+    pub shimmer_position: Var<Vector2D>,
+    pub silver: Var<i32>,
+    pub silver_bar: Var<i32>,
+    pub skip_desert_tile_check: Var<bool>,
+    pub sky_island_house_count: Var<i32>,
+    pub sky_lake: Var<Arr<bool>>,
+    pub sky_lakes: Var<i32>,
     pub small_holes_beach_avoidance: Var<i32>,
+    pub snow_bottom: Var<i32>,
+    pub snow_max_x: Var<Arr<i32>>,
+    pub snow_min_x: Var<Arr<i32>>,
+    pub snow_origin_left: Var<i32>,
+    pub snow_origin_right: Var<i32>,
+    pub snow_top: Var<i32>,
+    pub statue_list: Var<Arr<point16::Struct>>,
+    pub statues_with_traps: Var<List<i32>>,
+    pub structures: Var<Ref<structure_map::Object>>,
+    pub surface_caves_beach_avoidance: Var<i32>,
+    pub surface_caves_beach_avoidance2: Var<i32>,
     pub tunnel_x: Var<Arr<i32>>,
+    pub underground_desert_hive_location: Var<Rectangle>,
     pub underground_desert_location: Var<Rectangle>,
     pub water_line: Var<i32>,
+    pub world_spawn_has_been_randomized: Var<bool>,
     pub world_surface: Var<f64>,
     pub world_surface_high: Var<f64>,
     pub world_surface_low: Var<f64>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("Terraria.WorldBuilding.GenVars.beachBordersWidth", &self.beach_borders_width);
+        f("Terraria.WorldBuilding.GenVars.beachSandDungeonExtraWidth", &self.beach_sand_dungeon_extra_width);
+        f("Terraria.WorldBuilding.GenVars.beachSandJungleExtraWidth", &self.beach_sand_jungle_extra_width);
+        f("Terraria.WorldBuilding.GenVars.beachSandRandomCenter", &self.beach_sand_random_center);
+        f("Terraria.WorldBuilding.GenVars.beachSandRandomWidthRange", &self.beach_sand_random_width_range);
+        f("Terraria.WorldBuilding.GenVars.boulderPetsPlaced", &self.boulder_pets_placed);
+        f("Terraria.WorldBuilding.GenVars.copper", &self.copper);
+        f("Terraria.WorldBuilding.GenVars.copperBar", &self.copper_bar);
+        f("Terraria.WorldBuilding.GenVars.crimStone", &self.crim_stone);
+        f("Terraria.WorldBuilding.GenVars.crimStoneWall", &self.crim_stone_wall);
+        f("Terraria.WorldBuilding.GenVars.crimsonLeft", &self.crimson_left);
         f("Terraria.WorldBuilding.GenVars._currentDungeon", &self.current_dungeon);
+        f("Terraria.WorldBuilding.GenVars.desertHiveHigh", &self.desert_hive_high);
+        f("Terraria.WorldBuilding.GenVars.desertHiveLeft", &self.desert_hive_left);
+        f("Terraria.WorldBuilding.GenVars.desertHiveLow", &self.desert_hive_low);
+        f("Terraria.WorldBuilding.GenVars.desertHiveRight", &self.desert_hive_right);
+        f("Terraria.WorldBuilding.GenVars.dungeonBeachPadding", &self.dungeon_beach_padding);
         f("Terraria.WorldBuilding.GenVars.dungeonGenVars", &self.dungeon_gen_vars);
+        f("Terraria.WorldBuilding.GenVars.ebonStone", &self.ebon_stone);
+        f("Terraria.WorldBuilding.GenVars.ebonStoneWall", &self.ebon_stone_wall);
+        f("Terraria.WorldBuilding.GenVars.evilBiomeAvoidanceMidFixer", &self.evil_biome_avoidance_mid_fixer);
+        f("Terraria.WorldBuilding.GenVars.evilBiomeBeachAvoidance", &self.evil_biome_beach_avoidance);
+        f("Terraria.WorldBuilding.GenVars.extraBastStatueCount", &self.extra_bast_statue_count);
+        f("Terraria.WorldBuilding.GenVars.extraBastStatueCountMax", &self.extra_bast_statue_count_max);
+        f("Terraria.WorldBuilding.GenVars.flipInfections", &self.flip_infections);
+        f("Terraria.WorldBuilding.GenVars.floatingIslandHouseX", &self.floating_island_house_x);
+        f("Terraria.WorldBuilding.GenVars.floatingIslandHouseY", &self.floating_island_house_y);
+        f("Terraria.WorldBuilding.GenVars.floatingIslandStyle", &self.floating_island_style);
+        f("Terraria.WorldBuilding.GenVars.generatedRamRune", &self.generated_ram_rune);
+        f("Terraria.WorldBuilding.GenVars.generatedShadowKey", &self.generated_shadow_key);
+        f("Terraria.WorldBuilding.GenVars.gennedLivingMahoganyWands", &self.genned_living_mahogany_wands);
+        f("Terraria.WorldBuilding.GenVars.gold", &self.gold);
+        f("Terraria.WorldBuilding.GenVars.goldBar", &self.gold_bar);
+        f("Terraria.WorldBuilding.GenVars.hellChest", &self.hell_chest);
+        f("Terraria.WorldBuilding.GenVars.hellChestItem", &self.hell_chest_item);
+        f("Terraria.WorldBuilding.GenVars.iron", &self.iron);
+        f("Terraria.WorldBuilding.GenVars.ironBar", &self.iron_bar);
+        f("Terraria.WorldBuilding.GenVars.JChestX", &self.j_chest_x);
+        f("Terraria.WorldBuilding.GenVars.JChestY", &self.j_chest_y);
+        f("Terraria.WorldBuilding.GenVars.jungleHut", &self.jungle_hut);
+        f("Terraria.WorldBuilding.GenVars.JungleItemCount", &self.jungle_item_count);
+        f("Terraria.WorldBuilding.GenVars.jungleMaxX", &self.jungle_max_x);
+        f("Terraria.WorldBuilding.GenVars.jungleMinX", &self.jungle_min_x);
+        f("Terraria.WorldBuilding.GenVars.jungleOriginX", &self.jungle_origin_x);
+        f("Terraria.WorldBuilding.GenVars.JungleX", &self.jungle_x);
+        f("Terraria.WorldBuilding.GenVars.lAltarX", &self.l_altar_x);
+        f("Terraria.WorldBuilding.GenVars.lAltarY", &self.l_altar_y);
+        f("Terraria.WorldBuilding.GenVars.LakeX", &self.lake_x);
+        f("Terraria.WorldBuilding.GenVars.lakesBeachAvoidance", &self.lakes_beach_avoidance);
+        f("Terraria.WorldBuilding.GenVars.landmassData", &self.landmass_data);
+        f("Terraria.WorldBuilding.GenVars.larvaX", &self.larva_x);
+        f("Terraria.WorldBuilding.GenVars.larvaY", &self.larva_y);
         f("Terraria.WorldBuilding.GenVars.lavaLine", &self.lava_line);
+        f("Terraria.WorldBuilding.GenVars.leftBeachEnd", &self.left_beach_end);
+        f("Terraria.WorldBuilding.GenVars.logX", &self.log_x);
+        f("Terraria.WorldBuilding.GenVars.logY", &self.log_y);
+        f("Terraria.WorldBuilding.GenVars.lowestCloud", &self.lowest_cloud);
         f("Terraria.WorldBuilding.GenVars.mCaveX", &self.m_cave_x);
         f("Terraria.WorldBuilding.GenVars.mCaveY", &self.m_cave_y);
+        f("Terraria.WorldBuilding.GenVars.maxLakes", &self.max_lakes);
+        f("Terraria.WorldBuilding.GenVars.maxMushroomBiomes", &self.max_mushroom_biomes);
         f("Terraria.WorldBuilding.GenVars.maxOasis", &self.max_oasis);
+        f("Terraria.WorldBuilding.GenVars.maxOceanCaveTreasure", &self.max_ocean_cave_treasure);
+        f("Terraria.WorldBuilding.GenVars.maxOrePatch", &self.max_ore_patch);
         f("Terraria.WorldBuilding.GenVars.maxTunnels", &self.max_tunnels);
         f("Terraria.WorldBuilding.GenVars.mudWall", &self.mud_wall);
+        f("Terraria.WorldBuilding.GenVars.mushroomBiomesPosition", &self.mushroom_biomes_position);
+        f("Terraria.WorldBuilding.GenVars.noTrapsAndForTheWorthyNoCelebration", &self.no_traps_and_for_the_worthy_no_celebration);
+        f("Terraria.WorldBuilding.GenVars.notTheBeesAndForTheWorthyNoCelebration", &self.not_the_bees_and_for_the_worthy_no_celebration);
+        f("Terraria.WorldBuilding.GenVars.numIslandHouses", &self.num_island_houses);
+        f("Terraria.WorldBuilding.GenVars.numJChests", &self.num_j_chests);
+        f("Terraria.WorldBuilding.GenVars.numLakes", &self.num_lakes);
+        f("Terraria.WorldBuilding.GenVars.numLarva", &self.num_larva);
         f("Terraria.WorldBuilding.GenVars.numMCaves", &self.num_m_caves);
+        f("Terraria.WorldBuilding.GenVars.numMushroomBiomes", &self.num_mushroom_biomes);
         f("Terraria.WorldBuilding.GenVars.numOasis", &self.num_oasis);
+        f("Terraria.WorldBuilding.GenVars.numOceanCaveTreasure", &self.num_ocean_cave_treasure);
+        f("Terraria.WorldBuilding.GenVars.numOrePatch", &self.num_ore_patch);
+        f("Terraria.WorldBuilding.GenVars.numPyr", &self.num_pyr);
         f("Terraria.WorldBuilding.GenVars.numTunnels", &self.num_tunnels);
         f("Terraria.WorldBuilding.GenVars.oasisHeight", &self.oasis_height);
         f("Terraria.WorldBuilding.GenVars.oasisPosition", &self.oasis_position);
         f("Terraria.WorldBuilding.GenVars.oasisWidth", &self.oasis_width);
+        f("Terraria.WorldBuilding.GenVars.oceanCaveTreasure", &self.ocean_cave_treasure);
+        f("Terraria.WorldBuilding.GenVars.oceanWaterForcedJungleLength", &self.ocean_water_forced_jungle_length);
+        f("Terraria.WorldBuilding.GenVars.oceanWaterStartRandomMax", &self.ocean_water_start_random_max);
+        f("Terraria.WorldBuilding.GenVars.oceanWaterStartRandomMin", &self.ocean_water_start_random_min);
+        f("Terraria.WorldBuilding.GenVars.orePatchX", &self.ore_patch_x);
+        f("Terraria.WorldBuilding.GenVars.PyrX", &self.pyr_x);
+        f("Terraria.WorldBuilding.GenVars.PyrY", &self.pyr_y);
+        f("Terraria.WorldBuilding.GenVars.remixMushroomLayerHigh", &self.remix_mushroom_layer_high);
+        f("Terraria.WorldBuilding.GenVars.remixMushroomLayerLow", &self.remix_mushroom_layer_low);
+        f("Terraria.WorldBuilding.GenVars.remixSurfaceLayerHigh", &self.remix_surface_layer_high);
+        f("Terraria.WorldBuilding.GenVars.remixSurfaceLayerLow", &self.remix_surface_layer_low);
+        f("Terraria.WorldBuilding.GenVars.rightBeachStart", &self.right_beach_start);
         f("Terraria.WorldBuilding.GenVars.rockLayer", &self.rock_layer);
         f("Terraria.WorldBuilding.GenVars.rockLayerHigh", &self.rock_layer_high);
+        f("Terraria.WorldBuilding.GenVars.rockLayerLow", &self.rock_layer_low);
+        f("Terraria.WorldBuilding.GenVars.shellStartXLeft", &self.shell_start_x_left);
+        f("Terraria.WorldBuilding.GenVars.shellStartXRight", &self.shell_start_x_right);
+        f("Terraria.WorldBuilding.GenVars.shellStartYLeft", &self.shell_start_y_left);
+        f("Terraria.WorldBuilding.GenVars.shellStartYRight", &self.shell_start_y_right);
+        f("Terraria.WorldBuilding.GenVars.shimmerPosition", &self.shimmer_position);
+        f("Terraria.WorldBuilding.GenVars.silver", &self.silver);
+        f("Terraria.WorldBuilding.GenVars.silverBar", &self.silver_bar);
+        f("Terraria.WorldBuilding.GenVars.skipDesertTileCheck", &self.skip_desert_tile_check);
+        f("Terraria.WorldBuilding.GenVars.skyIslandHouseCount", &self.sky_island_house_count);
+        f("Terraria.WorldBuilding.GenVars.skyLake", &self.sky_lake);
+        f("Terraria.WorldBuilding.GenVars.skyLakes", &self.sky_lakes);
         f("Terraria.WorldBuilding.GenVars.smallHolesBeachAvoidance", &self.small_holes_beach_avoidance);
+        f("Terraria.WorldBuilding.GenVars.snowBottom", &self.snow_bottom);
+        f("Terraria.WorldBuilding.GenVars.snowMaxX", &self.snow_max_x);
+        f("Terraria.WorldBuilding.GenVars.snowMinX", &self.snow_min_x);
+        f("Terraria.WorldBuilding.GenVars.snowOriginLeft", &self.snow_origin_left);
+        f("Terraria.WorldBuilding.GenVars.snowOriginRight", &self.snow_origin_right);
+        f("Terraria.WorldBuilding.GenVars.snowTop", &self.snow_top);
+        f("Terraria.WorldBuilding.GenVars.statueList", &self.statue_list);
+        f("Terraria.WorldBuilding.GenVars.StatuesWithTraps", &self.statues_with_traps);
+        f("Terraria.WorldBuilding.GenVars.structures", &self.structures);
+        f("Terraria.WorldBuilding.GenVars.surfaceCavesBeachAvoidance", &self.surface_caves_beach_avoidance);
+        f("Terraria.WorldBuilding.GenVars.surfaceCavesBeachAvoidance2", &self.surface_caves_beach_avoidance2);
         f("Terraria.WorldBuilding.GenVars.tunnelX", &self.tunnel_x);
+        f("Terraria.WorldBuilding.GenVars.UndergroundDesertHiveLocation", &self.underground_desert_hive_location);
         f("Terraria.WorldBuilding.GenVars.UndergroundDesertLocation", &self.underground_desert_location);
         f("Terraria.WorldBuilding.GenVars.waterLine", &self.water_line);
+        f("Terraria.WorldBuilding.GenVars.worldSpawnHasBeenRandomized", &self.world_spawn_has_been_randomized);
         f("Terraria.WorldBuilding.GenVars.worldSurface", &self.world_surface);
         f("Terraria.WorldBuilding.GenVars.worldSurfaceHigh", &self.world_surface_high);
         f("Terraria.WorldBuilding.GenVars.worldSurfaceLow", &self.world_surface_low);
@@ -66,4 +278,16 @@ pub fn get_current_dungeon2<'a>(g: &'a Gen) -> i32 {
 #[inline]
 pub fn get_current_dungeon_gen_vars<'a>(g: &'a Gen) -> Ref<dungeon_gen_vars::Object> {
     return g.gen_vars.dungeon_gen_vars.get().get(gen_vars::get_current_dungeon2(g));
+}
+
+/// `WorldBuilding.GenVars.set_CurrentDungeon` (GenVars.cs:296).
+#[inline]
+pub fn set_current_dungeon2<'a>(g: &'a Gen, mut value: i32) {
+    g.gen_vars.current_dungeon.set(i32_f64((math_helper::max(0.0f32, (value as f32)) as f64)));
+}
+
+/// `WorldBuilding.GenVars.set_DualDungeon_NormalizedDistanceSafeFromDither` (GenVars.cs:310).
+#[inline]
+pub fn set_dual_dungeon_normalized_distance_safe_from_dither<'a>(g: &'a Gen, mut value: f64) {
+    g.dungeon_control_line.normalized_distance_safe_from_dither.set(value);
 }

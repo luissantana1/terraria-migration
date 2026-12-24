@@ -2,16 +2,20 @@
 use super::*;
 
 /// The method of that C# name, if it has that type. For delegates in vanilla's data tables.
-pub fn find<T: Copy + 'static>(name: &str) -> Option<T> {
+pub fn find<T: ?Sized + 'static>(name: &str) -> Option<Rc<T>> {
     let f: Box<dyn std::any::Any> = match name {
-        "Chest.FindEmptyChest" => Box::new(chest::find_empty_chest as for<'x> fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32),
-        "Chest.AfterPlacement_Hook" => Box::new(chest::after_placement_hook as for<'x> fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32),
+        "Chest.FindEmptyChest" => Box::new(Rc::new(chest::find_empty_chest) as Rc<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>),
+        "Chest.AfterPlacement_Hook" => Box::new(Rc::new(chest::after_placement_hook) as Rc<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>),
         "WorldGen.CanPlaceProjectilePressurePad" => {
-            Box::new(world_gen::can_place_projectile_pressure_pad as for<'x> fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32)
+            Box::new(Rc::new(world_gen::can_place_projectile_pressure_pad) as Rc<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>)
         }
-        "WorldGen.PlaceXmasTree_Direct" => Box::new(world_gen::place_xmas_tree_direct as for<'x> fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32),
-        "WorldGen.PlantCheck_CanPlaceHook" => Box::new(world_gen::plant_check_can_place_hook as for<'x> fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32),
+        "WorldGen.PlaceXmasTree_Direct" => {
+            Box::new(Rc::new(world_gen::place_xmas_tree_direct) as Rc<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>)
+        }
+        "WorldGen.PlantCheck_CanPlaceHook" => {
+            Box::new(Rc::new(world_gen::plant_check_can_place_hook) as Rc<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>)
+        }
         _ => return None,
     };
-    f.downcast_ref().copied()
+    f.downcast_ref().cloned()
 }

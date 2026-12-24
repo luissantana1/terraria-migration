@@ -64,6 +64,8 @@ namespace Terraria.PortDiag
 			try
 			{
 				Directory.CreateDirectory(Dir);
+				Cleared();
+				if (Environment.GetEnvironmentVariable("WORLDGEN_CLEARED") != null) Environment.Exit(0);
 				var c = new WorldGenerator.Controller();
 				c.OnPassesLoaded = Wrap;
 				WorldGen.GenerateWorld(null, c);
@@ -75,6 +77,14 @@ namespace Terraria.PortDiag
 			catch (Exception e) { Console.Error.WriteLine("WORLDGEN DUMP FAILED: " + e); }
 			Console.Out.Flush();
 			Environment.Exit(code);
+		}
+
+		// cleared.bin: the state after `clearWorld`, before `Reset`; a whole state file of its own. The run clears the world again afterwards.
+		static void Cleared()
+		{
+			WorldGen.clearWorld();
+			Write("cleared", "cleared.bin");
+			_statics.Clear(); _objects.Clear(); _ids.Clear(); _columns = null; _state = 0;
 		}
 
 		sealed class Wrapped : GenPass
@@ -120,7 +130,7 @@ namespace Terraria.PortDiag
 			if (ns.StartsWith("Terraria.WorldBuilding") || ns.StartsWith("Terraria.GameContent.Generation") || ns.StartsWith("Terraria.GameContent.Biomes") || ns == "Terraria.ID" || ns == "Terraria.ObjectData")
 				return n != "Terraria.WorldBuilding.WorldGenerator" && !n.StartsWith("Terraria.WorldBuilding.WorldGenerator+");
 			foreach (string s in new[] { "Terraria.WorldGen", "Terraria.Main", "Terraria.Liquid", "Terraria.LiquidBuffer", "Terraria.Framing", "Terraria.Minecart", "Terraria.Chest", "Terraria.Sign", "Terraria.Wiring", "Terraria.Tile", "Terraria.DataStructures.TileEntity",
-				"Terraria.TileObject", "Terraria.DataStructures.TileObjectPreviewData", "Terraria.DataStructures.GameDifficultyLevel", "Terraria.DataStructures.Point16", "Terraria.GameContent.PressurePlateHelper", "Terraria.NPC" })
+				"Terraria.TileObject", "Terraria.DataStructures.TileObjectPreviewData", "Terraria.DataStructures.GameDifficultyLevel", "Terraria.DataStructures.Point16", "Terraria.GameContent.PressurePlateHelper", "Terraria.GameContent.ExtraSpawnPointManager", "Terraria.GameContent.Events.BirthdayParty", "Terraria.NPC" })
 				if (n == s || (n.StartsWith(s + "+") && s != "Terraria.Main" && s != "Terraria.NPC")) return true;
 			return false;
 		}
@@ -130,7 +140,7 @@ namespace Terraria.PortDiag
 			string ns = t.Namespace ?? "", n = t.FullName ?? "";
 			if (typeof(Delegate).IsAssignableFrom(t) || n.StartsWith("Terraria.WorldBuilding.WorldGenerator") || n.Contains("GenerationProgress")) return false;
 			return ns.StartsWith("Terraria.WorldBuilding") || ns.StartsWith("Terraria.GameContent.Generation") || ns.StartsWith("Terraria.GameContent.Biomes") || ns == "Terraria.ObjectData" || ns == "Terraria.Modules"
-				|| ns == "Terraria.DataStructures" || n == "Terraria.GameContent.TreeTopsInfo" || n.StartsWith("Terraria.GameContent.TreeTopsInfo+") || ns == "Terraria.GameContent.Tile_Entities" || ns == "Terraria.Enums" || n.StartsWith("Terraria.WorldGen+") || n == "Terraria.Chest" || n == "Terraria.Sign" || n == "Terraria.Item" || n == "Terraria.Utilities.UnifiedRandom";
+				|| ns == "Terraria.DataStructures" || n == "Terraria.GameContent.TreeTopsInfo" || n.StartsWith("Terraria.GameContent.TreeTopsInfo+") || ns == "Terraria.GameContent.Tile_Entities" || ns == "Terraria.Enums" || n.StartsWith("Terraria.WorldGen+") || t.Name.StartsWith("BackgroundVariant") || n == "Terraria.Chest" || n == "Terraria.Sign" || n == "Terraria.Item" || n == "Terraria.Utilities.UnifiedRandom";
 		}
 
 		// Main holds the whole engine: only plain values, arrays of plain values, chests and signs.
@@ -140,7 +150,7 @@ namespace Terraria.PortDiag
 			if (f.Name == "tile") return false;
 			if (f.Name == "rand") return true;
 			while (t.IsArray) t = t.GetElementType();
-			return Plain(t) || (t.IsValueType && !t.IsGenericType) || Nullable.GetUnderlyingType(t) != null || t == typeof(Chest) || t == typeof(Sign);
+			return Plain(t) || (t.IsValueType && !t.IsGenericType) || Nullable.GetUnderlyingType(t) != null || t == typeof(Chest) || t == typeof(Sign) || t.Name == "BackgroundVariantSet";
 		}
 
 		static bool Plain(Type t) { return t.IsPrimitive || t.IsEnum || t == typeof(string); }
@@ -303,7 +313,7 @@ namespace Terraria.PortDiag
 			return m.ToArray();
 		}
 
-		static void Write(string pass)
+		static void Write(string pass, string file = null)
 		{
 			if (_roots == null) { _roots = Roots(); _roots.Add(typeof(WorldGenDump).GetField("npc", BindingFlags.Static | BindingFlags.NonPublic)); }
 			for (int i = 0; i < npc.Length; i++)
@@ -334,7 +344,7 @@ namespace Terraria.PortDiag
 				_objects.TryGetValue(id, out old);
 				if (Changed(b, old)) { _objects[id] = b; objects.Add(new KeyValuePair<int, byte[]>(id, b)); }
 			}
-			string path = Path.Combine(Dir, "state_" + _state.ToString("000") + ".bin");
+			string path = Path.Combine(Dir, file ?? "state_" + _state.ToString("000") + ".bin");
 			using (var w = new BinaryWriter(new BufferedStream(File.Create(path + ".tmp"), 1 << 20)))
 			{
 				w.Write(Encoding.ASCII.GetBytes("TRSWGEN1"));
@@ -345,6 +355,7 @@ namespace Terraria.PortDiag
 				foreach (var o in objects) { w.Write(o.Key); w.Write(o.Value.Length); w.Write(o.Value); }
 				Tiles(w);
 			}
+			File.Delete(path);
 			File.Move(path + ".tmp", path);
 			_state++;
 		}

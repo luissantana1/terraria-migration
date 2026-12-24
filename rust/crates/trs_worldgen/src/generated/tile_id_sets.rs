@@ -11,8 +11,13 @@ pub struct Statics {
     pub breakable_when_placing: Var<Arr<bool>>,
     pub campfires: Var<Arr<bool>>,
     pub can_be_cleared_during_generation: Var<Arr<bool>>,
+    pub clouds: Var<Arr<bool>>,
+    pub common_sapling: Var<Arr<bool>>,
+    pub cracked_bricks: Var<Arr<bool>>,
+    pub falling: Var<Arr<bool>>,
     pub frame_important_echo_culling: Var<Arr<bool>>,
     pub frames_on_kill_wall: Var<Arr<bool>>,
+    pub general_placement_tiles: Var<Arr<bool>>,
     pub gets_checked_for_leaves: Var<Arr<bool>>,
     pub ices: Var<Arr<bool>>,
     pub is_a_drip_tile: Var<Arr<bool>>,
@@ -31,6 +36,7 @@ pub struct Statics {
     pub replace_tile_break_up: Var<Arr<bool>>,
     pub resets_half_brick_placement_attempt: Var<Arr<bool>>,
     pub save_slopes: Var<Arr<bool>>,
+    pub slowly_dies_in_water: Var<Arr<bool>>,
     pub snow: Var<Arr<bool>>,
     pub tile_moss_brick: Var<Arr<bool>>,
     pub torches: Var<Arr<bool>>,
@@ -45,8 +51,13 @@ impl Statics {
         f("Terraria.ID.TileID+Sets.BreakableWhenPlacing", &self.breakable_when_placing);
         f("Terraria.ID.TileID+Sets.Campfires", &self.campfires);
         f("Terraria.ID.TileID+Sets.CanBeClearedDuringGeneration", &self.can_be_cleared_during_generation);
+        f("Terraria.ID.TileID+Sets.Clouds", &self.clouds);
+        f("Terraria.ID.TileID+Sets.CommonSapling", &self.common_sapling);
+        f("Terraria.ID.TileID+Sets.CrackedBricks", &self.cracked_bricks);
+        f("Terraria.ID.TileID+Sets.Falling", &self.falling);
         f("Terraria.ID.TileID+Sets.FrameImportantEchoCulling", &self.frame_important_echo_culling);
         f("Terraria.ID.TileID+Sets.FramesOnKillWall", &self.frames_on_kill_wall);
+        f("Terraria.ID.TileID+Sets.GeneralPlacementTiles", &self.general_placement_tiles);
         f("Terraria.ID.TileID+Sets.GetsCheckedForLeaves", &self.gets_checked_for_leaves);
         f("Terraria.ID.TileID+Sets.Ices", &self.ices);
         f("Terraria.ID.TileID+Sets.IsADripTile", &self.is_a_drip_tile);
@@ -65,6 +76,7 @@ impl Statics {
         f("Terraria.ID.TileID+Sets.ReplaceTileBreakUp", &self.replace_tile_break_up);
         f("Terraria.ID.TileID+Sets.ResetsHalfBrickPlacementAttempt", &self.resets_half_brick_placement_attempt);
         f("Terraria.ID.TileID+Sets.SaveSlopes", &self.save_slopes);
+        f("Terraria.ID.TileID+Sets.SlowlyDiesInWater", &self.slowly_dies_in_water);
         f("Terraria.ID.TileID+Sets.Snow", &self.snow);
         f("Terraria.ID.TileID+Sets.tileMossBrick", &self.tile_moss_brick);
         f("Terraria.ID.TileID+Sets.Torches", &self.torches);

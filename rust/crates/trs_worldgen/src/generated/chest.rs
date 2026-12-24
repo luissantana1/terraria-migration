@@ -142,6 +142,16 @@ pub fn fill_with_empty_instances<'a>(g: &'a Gen, this: &Ref<chest::Object>) {
     this.items_got_set.set(true);
 }
 
+/// `Chest.FindChest` (Chest.cs:507).
+#[inline]
+pub fn find_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> i32 {
+    let mut value: Ref<chest::Object> = Default::default();
+    if g.chest.chests_by_coords.get().try_get_value(&Point::new(x, y), &mut value) {
+        return value.index.get();
+    }
+    return (-1i32);
+}
+
 /// `Chest.FindEmptyChest` (Chest.cs:516).
 #[inline]
 pub fn find_empty_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {

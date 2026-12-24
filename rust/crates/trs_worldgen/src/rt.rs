@@ -161,6 +161,15 @@ impl<T: Clone> Arr<T> {
         self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
     }
 }
+impl<T: Clone> Arr<T> {
+    pub fn to_list(&self) -> List<T> {
+        List::from_vec((0..self.len() as usize).map(|i| self.at(i).get()).collect())
+    }
+    /// `Clone()`.
+    pub fn copy(&self) -> Self {
+        Arr::from_vec((0..self.len() as usize).map(|i| self.at(i).get()).collect())
+    }
+}
 impl<T: Clone + Default> Arr<T> {
     pub fn new(n: i32) -> Self {
         if n < 0 {
@@ -199,6 +208,16 @@ impl<T> Ref<T> {
     }
     pub(crate) fn address(&self) -> usize {
         self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
+    }
+}
+impl<T> PartialEq for Ref<T> {
+    fn eq(&self, o: &Self) -> bool {
+        self.same(o)
+    }
+}
+impl<T> std::fmt::Debug for Ref<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(if self.is_null() { "null" } else { "an object" })
     }
 }
 impl<T> Deref for Ref<T> {
@@ -265,6 +284,10 @@ impl<T: Clone> List<T> {
     }
     pub fn to_vec(&self) -> Vec<T> {
         self.with(|v| v.clone())
+    }
+    /// `new List<T>(list)`.
+    pub fn copy(&self) -> Self {
+        Self::from_vec(self.to_vec())
     }
     pub fn to_array(&self) -> Arr<T> {
         Arr::from_vec(self.to_vec())
@@ -336,6 +359,12 @@ impl<T: Clone> Arr2<T> {
     }
     pub fn len(&self) -> i32 {
         self.0.len()
+    }
+    pub fn get_length(&self, dimension: i32) -> i32 {
+        if self.is_null() {
+            null()
+        }
+        [self.1, self.2].get(dimension as usize).copied().unwrap_or_else(|| throw("IndexOutOfRangeException: GetLength"))
     }
     pub fn size(&self) -> (i32, i32) {
         (self.1, self.2)
@@ -507,21 +536,106 @@ impl<K: Clone + Eq + std::hash::Hash, V: Clone + Default> Map<K, V> {
     }
 }
 
-/// A delegate made from a static method: a function pointer, null by default.
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
-pub enum Fun<T> {
-    #[default]
+/// `HashSet<T>`. Like a dictionary without values: a walk goes through the slots, and a new element takes the slot freed last.
+pub struct Set<T>(Map<T, ()>);
+
+impl<T> Clone for Set<T> {
+    fn clone(&self) -> Self {
+        Set(self.0.clone())
+    }
+}
+impl<T> Default for Set<T> {
+    fn default() -> Self {
+        Set(Map(None))
+    }
+}
+impl<T: Clone + Eq + std::hash::Hash> Set<T> {
+    pub fn new() -> Self {
+        Set(Map::new())
+    }
+    pub fn add(&self, x: T) -> bool {
+        let new = !self.0.contains_key(&x);
+        if new {
+            self.0.set(x, ());
+        }
+        new
+    }
+    pub fn remove(&self, x: &T) -> bool {
+        self.0.remove(x)
+    }
+    pub fn contains(&self, x: &T) -> bool {
+        self.0.contains_key(x)
+    }
+    pub fn count(&self) -> i32 {
+        self.0.count()
+    }
+    pub fn clear(&self) {
+        self.0.clear()
+    }
+    pub fn to_vec(&self) -> Vec<T> {
+        self.0.to_vec().into_iter().map(|e| e.0).collect()
+    }
+    /// The elements in the order of a walk.
+    pub fn to_list(&self) -> List<T> {
+        List::from_vec(self.to_vec())
+    }
+    /// `new HashSet<T>(set)`.
+    pub fn copy(&self) -> Self {
+        let s = Set::new();
+        self.to_vec().into_iter().for_each(|x| drop(s.add(x)));
+        s
+    }
+    pub fn is_null(&self) -> bool {
+        self.0.is_null()
+    }
+    pub(crate) fn address(&self) -> usize {
+        self.0.address()
+    }
+}
+
+/// A delegate: a method or a closure, null by default. `T` is its type, `dyn Fn(&Gen, ...)`.
+pub enum Fun<T: ?Sized> {
     Null,
-    Known(T),
+    Known(Rc<T>),
     /// A method of the running game the generator does not have.
     Cut(&'static str),
 }
-impl<T: Copy> Fun<T> {
-    pub fn new(f: T) -> Self {
-        Fun::Known(f)
+impl<T: ?Sized> Clone for Fun<T> {
+    fn clone(&self) -> Self {
+        match self {
+            Fun::Null => Fun::Null,
+            Fun::Known(f) => Fun::Known(f.clone()),
+            Fun::Cut(n) => Fun::Cut(n),
+        }
     }
-    pub fn f(&self) -> T {
-        match *self {
+}
+impl<T: ?Sized> Default for Fun<T> {
+    fn default() -> Self {
+        Fun::Null
+    }
+}
+impl<T: ?Sized> std::fmt::Debug for Fun<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(match self {
+            Fun::Null => "null",
+            Fun::Known(_) => "a delegate",
+            Fun::Cut(n) => n,
+        })
+    }
+}
+impl<T: ?Sized> PartialEq for Fun<T> {
+    fn eq(&self, o: &Self) -> bool {
+        match (self, o) {
+            (Fun::Null, Fun::Null) => true,
+            (Fun::Known(a), Fun::Known(b)) => Rc::ptr_eq(a, b),
+            (Fun::Cut(a), Fun::Cut(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+impl<T: ?Sized> Fun<T> {
+    pub fn f(&self) -> &T {
+        match self {
             Fun::Known(f) => f,
             Fun::Cut(name) => cut(name),
             Fun::Null => null(),
@@ -645,6 +759,36 @@ mod tests {
         let mut v = 5;
         assert!(!m.try_get_value(&1, &mut v) && v == 0);
         assert_eq!((m.count(), m.get(&7)), (3, 70));
+    }
+
+    #[test]
+    fn copies_are_apart_and_sets_keep_their_order() {
+        let a: Arr<i32> = Arr::new(2);
+        let l: List<i32> = List::new();
+        l.add(1);
+        let (b, m) = (a.copy(), l.copy());
+        b.at(0).set(5);
+        m.add(2);
+        assert_eq!((a.at(0).get(), l.count(), m.count()), (0, 1, 2));
+        let s: Set<i32> = Set::new();
+        assert!(s.add(4) && s.add(2) && !s.add(4));
+        let t = s.copy();
+        assert!(s.remove(&4) && !s.contains(&4) && t.contains(&4));
+        s.add(9);
+        assert_eq!((s.to_vec(), t.to_vec()), (vec![9, 2], vec![4, 2]), "the freed place is used again, as in .NET");
+        assert_eq!(t.to_list().count(), 2);
+    }
+
+    #[test]
+    fn a_function_can_hold_what_it_captured() {
+        let n = std::rc::Rc::new(Var::new(1));
+        let m = n.clone();
+        let f: Fun<dyn Fn(i32) -> i32> = Fun::Known(std::rc::Rc::new(move |x| {
+            m.set(m.get() + x);
+            m.get()
+        }));
+        assert_eq!((f.f()(2), f.clone().f()(3), n.get()), (3, 6, 6));
+        assert!(!f.is_null() && Fun::<dyn Fn()>::default().is_null());
     }
 
     #[test]

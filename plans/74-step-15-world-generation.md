@@ -1,7 +1,7 @@
 # Plan 74: step 15, world generation in Rust
 
 **Decision (user, 2026-12-23): port everything to Rust first, threads after.** Order: 15 (this plan), 13 (netcode), 15b (no C# left), 12 (scheduler and threads), 14 (mod loader).
-Each sub-step waits for the user's go. **15-0, 15-1 and 15-2 are done (2026-12-23, status at the end); 15-3 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
+Each sub-step waits for the user's go. **15-0 to 15-3 are done (2026-12-23, status at the end); 15-4 is next.** The sub-steps are numbered 15-0 to 15-9; "15b" stays the name of the last C# step.
 
 **Goal** (`PLATFORM_ARCHITECTURE.md` §11): a faithful port. The same seed gives the same world, tile for tile. The pass list stays a list, so a mod can add, remove or move a pass.
 Saving the `.wld` stays in C# until 15b: the native generator fills the native tile grid and the host saves it.
@@ -91,7 +91,7 @@ about 50 minutes, 2026-12-23), and the translator's cost is the least certain.
 - The whole state is `&Gen`, never `&mut`: every C# variable that is not a local is a `Var` (rt.rs), so reads and writes happen where the C# text has them. Tiles are 14 bytes in one flat grid.
 - `given.rs` answers questions to the running game (one so far: echo-coated blocks are not visible, nobody is in the world).
 - Progress texts are kept as localisation keys. `passes::ORDER` lists all of `AddPasses` with weights and conditions.
-- Static fields get their starting values from vanilla's state. A run without a dump needs `Reset`, `clearWorld` and the content tables: part of 15-2/15-3.
+- Static fields get their starting values from vanilla's state. A run without a dump starts from `data/base.bin` and the translated `Reset` (15-3).
 
 **Trial on the other passes (not kept):** 22 more passes already translate as they are. With them in the list all 27 were the same on all 8 worlds: Ocean Sand, Sand Patches, Mount Caves, Dirt Wall Backgrounds, Rocks In
 Dirt, Dirt In Rocks, Rock Layer Caves, Generate Ice Biome, Dirt To Mud, Silt, Shinies, Slush, Mountain Caves, Gems, Clean Up Dirt, Dirt Rock Wall Runner, Wood Tree Walls, Wet Jungle, Remove Water From Sand, Oasis (no tile changed in
@@ -138,3 +138,28 @@ reason. **So 15-3, 15-4, 15-6 and 15-7 are mostly these 35 passes now**; the lin
 
 **Still open for later steps:** what an item is (15-6: `Item.SetDefaults`, prefixes), NPCs that stand in the world (15-6), starting values without a dump (`Reset`, `clearWorld`, content tables; 15-3), a client's `netMode` 0 (15-9: whole worlds
 made by the client must equal the server's).
+
+## 15-3 status (2026-12-23): done
+
+**Result:** 75 of the 106 passes are native and equal to vanilla on all 8 worlds: the 71 of the 15-2 trial are turned on, and Terrain, Dunes, Jungle and Full Desert are new. A world now starts without a dump. 787 methods; `generated/` has
+61,800 lines. Of the range "passes 1-23" only 22 Marble and 23 Granite are open; they belong to 15-4 by the table.
+
+**Starting a world without vanilla** (`trs_worldgen/src/start.rs`)
+- `data/base.bin` (45 KB, deflated) holds the static fields the generator uses, content tables included, as they are after vanilla's `clearWorld`. One file serves every seed, size and special seed. It is written from a dump
+  (`worldgen_check --write-base ~/.cache/trs-worldgen/small1/cleared.bin rust/crates/trs_worldgen/data/base.bin`) and must be written again when a newly translated pass reads a static field that is not in it (the start then says which).
+- `start(base, choices, secret)` sets size, seed, evil, game mode, special seeds and the day (Christmas, Halloween), then runs the translated `WorldGen.Reset`. `secret` is the place to switch secret seeds on.
+- **Checked:** all 8 worlds start from small1's base file with their own choices and equal vanilla's state before the first pass. Fields that vanilla's `Reset` changes and the native side does not have are reported; none are left. (`numStars`
+  and the two wind counters are set by `clearWorld` from the clock and are left out.)
+- **The chain:** from that start the 21 passes up to Marble run in a row, without vanilla's state in between, and end in vanilla's state on all 8 worlds.
+- Not covered: the reference worlds are all classic mode, random evil, without secret seeds. The text of a seed to its number and special seeds (`GetOptionFromSeedText`), and the list of passes with weights and those a special seed switches off
+  (`AddPasses`, `DisablePassesForSpecialSeeds`) still come from the caller or the dump: 15-7.
+
+**New in the translator:** class families (one object for a base class and all that derive from it, virtual calls, checked casts), lambdas with captured variables, `HashSet`, `IEnumerable` as a list, pass classes, biomes and settings from
+`Configuration.json` (read while translating), primary constructors, `DateTime.Now` as the day given to `start`. `passes.txt` also takes `function CLASS.NAME`.
+
+**Found on the way:** the JSON library fills an object that a setting already holds, so reading the dunes' settings overwrites the shared `WorldGenRange.Empty` with 150-250. The native side does the same.
+
+**The gate** `tools/worldgen-check.sh` also checks the start and the chain. The dump program learned `cleared.bin`, the extra spawn points, the desert background and the party; worlds made before 15-3 must be made again (`--make`, done here).
+
+**The 31 passes left:** Marble, Granite, Underworld, Pyramids, Living Trees, Jungle Temple, Hives, Settle Liquids (15-4); Dungeon (15-5); Shell Piles, Smooth World, Wall Variety, Buried Chests, Surface Chests, Jungle Chests Placement, Water
+Chests, Spider Caves, Gem Caves, Moss, Temple, Cave Walls, Floating Island Houses, Pots, Spreading Grass, Place Fallen Log, Traps, Grass Wall, Guide, Micro Biomes, Settle Liquids Again, Final Cleanup (15-6, 15-7).

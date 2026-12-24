@@ -4,12 +4,38 @@ use super::*;
 /// `Terraria.GameContent.Generation.Dungeon.DungeonBounds`: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
+    pub bounds_bottom: Var<i32>,
+    pub bounds_left: Var<i32>,
+    pub bounds_right: Var<i32>,
+    pub bounds_top: Var<i32>,
     pub hitbox: Var<Option<Rectangle>>,
 }
 impl crate::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("_boundsBottom", &self.bounds_bottom);
+        f("_boundsLeft", &self.bounds_left);
+        f("_boundsRight", &self.bounds_right);
+        f("_boundsTop", &self.bounds_top);
         f("_hitbox", &self.hitbox);
     }
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.CalculateHitbox` (DungeonBounds.cs:326).
+#[inline]
+pub fn calculate_hitbox<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> Rectangle {
+    if (dungeon_bounds::get_right(g, this) <= dungeon_bounds::get_left(g, this)) {
+        dungeon_bounds::set_right(g, this, (dungeon_bounds::get_left(g, this) + 1i32));
+    }
+    if (dungeon_bounds::get_bottom(g, this) <= dungeon_bounds::get_top(g, this)) {
+        dungeon_bounds::set_bottom(g, this, (dungeon_bounds::get_top(g, this) + 1i32));
+    }
+    this.hitbox.set(Some(Rectangle::new(
+        dungeon_bounds::get_x(g, this),
+        dungeon_bounds::get_y(g, this),
+        dungeon_bounds::get_width(g, this),
+        dungeon_bounds::get_height(g, this),
+    )));
+    return this.hitbox.get().expect("InvalidOperationException");
 }
 
 /// `GameContent.Generation.Dungeon.DungeonBounds.Contains` (DungeonBounds.cs:175).
@@ -37,4 +63,105 @@ pub fn contains_with_fluff_i32_i32_i32<'a>(g: &'a Gen, this: &Ref<dungeon_bounds
         (this.hitbox.get().expect("InvalidOperationException").height + (fluff * 2i32)),
     );
     return rectangle.contains_i32_i32(x, y);
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.get_Bottom` (DungeonBounds.cs:91).
+#[inline]
+pub fn get_bottom<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
+    return this.bounds_bottom.get();
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.get_Height` (DungeonBounds.cs:39).
+#[inline]
+pub fn get_height<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
+    return (this.bounds_bottom.get() - this.bounds_top.get());
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.get_Left` (DungeonBounds.cs:55).
+#[inline]
+pub fn get_left<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
+    return this.bounds_left.get();
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.get_Right` (DungeonBounds.cs:67).
+#[inline]
+pub fn get_right<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
+    return this.bounds_right.get();
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.get_Top` (DungeonBounds.cs:79).
+#[inline]
+pub fn get_top<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
+    return this.bounds_top.get();
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.get_Width` (DungeonBounds.cs:37).
+#[inline]
+pub fn get_width<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
+    return (this.bounds_right.get() - this.bounds_left.get());
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.get_X` (DungeonBounds.cs:33).
+#[inline]
+pub fn get_x<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
+    return this.bounds_left.get();
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.get_Y` (DungeonBounds.cs:35).
+#[inline]
+pub fn get_y<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) -> i32 {
+    return this.bounds_top.get();
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.Intersects` (DungeonBounds.cs:193).
+#[inline]
+pub fn intersects_rectangle<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut hitbox: Rectangle) -> bool {
+    if !this.hitbox.get().is_some() {
+        return false;
+    }
+    return this.hitbox.get().expect("InvalidOperationException").intersects_rectangle(hitbox);
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.Reset` (DungeonBounds.cs:340).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>) {
+    this.hitbox.set(Default::default());
+    dungeon_bounds::set_left(g, this, 0i32);
+    dungeon_bounds::set_right(g, this, 0i32);
+    dungeon_bounds::set_top(g, this, 0i32);
+    dungeon_bounds::set_bottom(g, this, 0i32);
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.set_Bottom` (DungeonBounds.cs:95).
+#[inline]
+pub fn set_bottom<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut value: i32) {
+    this.bounds_bottom.set(i32_f64((math_helper::clamp((value as f32), 10.0f32, ((g.main.max_tiles_y.get() - 10i32) as f32)) as f64)));
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.SetBounds` (DungeonBounds.cs:265).
+#[inline]
+pub fn set_bounds_i32_i32_i32_i32<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut min_x: i32, mut min_y: i32, mut max_x: i32, mut max_y: i32) {
+    dungeon_bounds::set_left(g, this, min_x);
+    dungeon_bounds::set_right(g, this, max_x);
+    dungeon_bounds::set_top(g, this, min_y);
+    dungeon_bounds::set_bottom(g, this, max_y);
+    dungeon_bounds::calculate_hitbox(g, this);
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.set_Left` (DungeonBounds.cs:59).
+#[inline]
+pub fn set_left<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut value: i32) {
+    this.bounds_left.set(i32_f64((math_helper::clamp((value as f32), 10.0f32, ((g.main.max_tiles_x.get() - 10i32) as f32)) as f64)));
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.set_Right` (DungeonBounds.cs:71).
+#[inline]
+pub fn set_right<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut value: i32) {
+    this.bounds_right.set(i32_f64((math_helper::clamp((value as f32), 10.0f32, ((g.main.max_tiles_x.get() - 10i32) as f32)) as f64)));
+}
+
+/// `GameContent.Generation.Dungeon.DungeonBounds.set_Top` (DungeonBounds.cs:83).
+#[inline]
+pub fn set_top<'a>(g: &'a Gen, this: &Ref<dungeon_bounds::Object>, mut value: i32) {
+    this.bounds_top.set(i32_f64((math_helper::clamp((value as f32), 10.0f32, ((g.main.max_tiles_y.get() - 10i32) as f32)) as f64)));
 }

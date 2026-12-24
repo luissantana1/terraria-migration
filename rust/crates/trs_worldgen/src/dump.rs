@@ -2,7 +2,7 @@
 //! what changed since the pass before.
 
 use crate::tile::TileData;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -97,6 +97,13 @@ impl<'a> Cur<'a> {
     }
 }
 
+fn values(f: &[(String, Value)]) -> Vec<Value> {
+    f.iter().map(|f| f.1.clone()).collect()
+}
+fn pairs(f: &[(Value, Value)]) -> Vec<Value> {
+    f.iter().flat_map(|f| [f.0.clone(), f.1.clone()]).collect()
+}
+
 /// What one pass changed outside the tiles.
 #[derive(Default)]
 pub struct Changes {
@@ -122,9 +129,20 @@ pub struct State {
 impl State {
     /// The state before the first pass.
     pub fn open(dir: &Path) -> std::io::Result<State> {
-        let mut s = State { dir: dir.into(), index: 0, pass: String::new(), statics: HashMap::new(), objects: HashMap::new(), width: 0, height: 0, tiles: Vec::new() };
+        let mut s = State::empty(dir);
         s.read(0)?;
         Ok(s)
+    }
+
+    fn empty(dir: &Path) -> State {
+        State { dir: dir.into(), index: 0, pass: String::new(), statics: HashMap::new(), objects: HashMap::new(), width: 0, height: 0, tiles: Vec::new() }
+    }
+
+    /// A whole state from one file's contents.
+    pub fn from_bytes(data: &[u8]) -> State {
+        let mut s = State::empty(Path::new(""));
+        s.parse(data, 0);
+        s
     }
 
     /// Goes on to the state after the next pass.
@@ -134,7 +152,11 @@ impl State {
 
     fn read(&mut self, index: usize) -> std::io::Result<Changes> {
         let data = std::fs::read(self.dir.join(format!("state_{index:03}.bin")))?;
-        let mut c = Cur(&data);
+        Ok(self.parse(&data, index))
+    }
+
+    fn parse(&mut self, data: &[u8], index: usize) -> Changes {
+        let mut c = Cur(data);
         assert_eq!(c.take(8), b"TRSWGEN1", "not a world generation state file");
         self.index = index;
         self.pass = c.str();
@@ -170,7 +192,38 @@ impl State {
             assert_eq!(p, (x + 1) * self.height as usize, "column {x} is not whole");
         }
         assert!(c.0.is_empty(), "bytes left over in state {index}");
-        Ok(out)
+        out
+    }
+
+    pub fn static_names(&self) -> impl Iterator<Item = &String> {
+        self.statics.keys()
+    }
+    pub fn static_bytes(&self, name: &str) -> &[u8] {
+        &self.statics[name]
+    }
+    pub fn object_bytes(&self, id: i32) -> &[u8] {
+        &self.objects[&id]
+    }
+    /// Whether two values of two states are the same all the way down.
+    pub fn same(&self, a: &Value, other: &State, b: &Value, seen: &mut HashSet<(i32, i32)>) -> bool {
+        match (a, b) {
+            (Value::Struct(a), Value::Struct(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| self.same(&a.1, other, &b.1, seen)),
+            (Value::Object(a), Value::Object(b)) => {
+                let (oa, ob) = (self.object(*a), other.object(*b));
+                if !seen.insert((*a, *b)) {
+                    return true;
+                }
+                let mut all = |a: &[Value], b: &[Value]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| self.same(a, other, b, seen));
+                match (&oa, &ob) {
+                    (Object::Class(n, a), Object::Class(m, b)) => n == m && all(&values(a), &values(b)),
+                    (Object::Array(d, a), Object::Array(e, b)) => d == e && all(a, b),
+                    (Object::List(a), Object::List(b)) | (Object::Set(a), Object::Set(b)) | (Object::Queue(a), Object::Queue(b)) => all(a, b),
+                    (Object::Map(a), Object::Map(b)) => all(&pairs(a), &pairs(b)),
+                    _ => false,
+                }
+            }
+            _ => a == b,
+        }
     }
 
     pub fn static_field(&self, name: &str) -> Option<Value> {

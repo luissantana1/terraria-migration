@@ -9,3 +9,5 @@ publish.workspace = true
 [dependencies]
 # Vanilla's `UnifiedRandom` only.
 terraria_rs = { path = "../terraria_rs" }
+# data/base.bin is deflated.
+flate2 = "1.1.10"

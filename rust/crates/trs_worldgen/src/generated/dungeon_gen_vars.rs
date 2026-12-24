@@ -4,18 +4,52 @@ use super::*;
 /// `Terraria.GameContent.Generation.Dungeon.DungeonGenVars`: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
+    pub brick_cracked_tile_type: Var<u16>,
     pub brick_tile_type: Var<u16>,
     pub brick_wall_type: Var<u16>,
+    pub dungeon_color: Var<i32>,
+    pub dungeon_dither_snake: Var<Ref<dither_snake::Object>>,
+    pub dungeon_generation_styles: Var<List<Ref<dungeon_generation_style_data::Object>>>,
+    pub dungeon_location: Var<i32>,
+    pub dungeon_side: Var<i32>,
+    pub dungeon_style: Var<Ref<dungeon_generation_style_data::Object>>,
     pub inner_potential_dungeon_bounds: Var<Ref<dungeon_bounds::Object>>,
+    pub is_cracked_brick: Var<Arr<bool>>,
     pub is_dungeon_tile: Var<Arr<bool>>,
+    pub is_dungeon_wall: Var<Arr<bool>>,
+    pub is_dungeon_wall_edge: Var<Arr<bool>>,
+    pub is_dungeon_wall_glass: Var<Arr<bool>>,
+    pub is_pit_trap_tile: Var<Arr<bool>>,
     pub outer_potential_dungeon_bounds: Var<Ref<dungeon_bounds::Object>>,
+    pub pre_gen_dungeon_entrance_settings: Var<Ref<dungeon_entrance_settings::Object>>,
+    pub window_closed_glass_wall_type: Var<u16>,
+    pub window_edge_wall_type: Var<u16>,
+    pub window_glass_wall_type: Var<u16>,
+    pub window_platform_item_types: Var<Arr<i32>>,
 }
 impl crate::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("brickCrackedTileType", &self.brick_cracked_tile_type);
         f("brickTileType", &self.brick_tile_type);
         f("brickWallType", &self.brick_wall_type);
+        f("dungeonColor", &self.dungeon_color);
+        f("dungeonDitherSnake", &self.dungeon_dither_snake);
+        f("dungeonGenerationStyles", &self.dungeon_generation_styles);
+        f("dungeonLocation", &self.dungeon_location);
+        f("dungeonSide", &self.dungeon_side);
+        f("dungeonStyle", &self.dungeon_style);
         f("innerPotentialDungeonBounds", &self.inner_potential_dungeon_bounds);
+        f("isCrackedBrick", &self.is_cracked_brick);
         f("isDungeonTile", &self.is_dungeon_tile);
+        f("isDungeonWall", &self.is_dungeon_wall);
+        f("isDungeonWallEdge", &self.is_dungeon_wall_edge);
+        f("isDungeonWallGlass", &self.is_dungeon_wall_glass);
+        f("isPitTrapTile", &self.is_pit_trap_tile);
         f("outerPotentialDungeonBounds", &self.outer_potential_dungeon_bounds);
+        f("preGenDungeonEntranceSettings", &self.pre_gen_dungeon_entrance_settings);
+        f("windowClosedGlassWallType", &self.window_closed_glass_wall_type);
+        f("windowEdgeWallType", &self.window_edge_wall_type);
+        f("windowGlassWallType", &self.window_glass_wall_type);
+        f("windowPlatformItemTypes", &self.window_platform_item_types);
     }
 }

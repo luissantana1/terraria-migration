@@ -6,3 +6,32 @@ use super::*;
 pub fn get_deny_all_generation<'a>(g: &'a Gen) -> bool {
     return g.world_gen.skyblock_world_gen.get();
 }
+
+/// `WorldGen+Skyblock.get_denyFloatingIslands` (WorldGen.cs:3055).
+#[inline]
+pub fn get_deny_floating_islands<'a>(g: &'a Gen) -> bool {
+    if g.world_gen.skyblock_world_gen.get() {
+        return !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.extra_floating_islands.get());
+    }
+    return false;
+}
+
+/// `WorldGen+Skyblock.get_denySomeGeneration` (WorldGen.cs:3101).
+#[inline]
+pub fn get_deny_some_generation<'a>(g: &'a Gen) -> bool {
+    if g.world_gen.skyblock_world_gen.get() {
+        if (((((((!world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.world_is_frozen.get())
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.surface_is_desert.get()))
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.surface_is_mushrooms.get()))
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.world_is_infected.get()))
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.hallow_on_the_surface.get()))
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.no_infection.get()))
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.extra_floating_islands.get()))
+            && !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.extra_liquid.get()))
+        {
+            return !world_gen_secret_seed::get_enabled2(g, &g.world_gen_secret_seed.extra_living_trees.get());
+        }
+        return false;
+    }
+    return false;
+}

@@ -12,6 +12,30 @@ impl crate::check::Fields for Object {
     }
 }
 
+/// `GameContent.TreeTopsInfo.CopyExistingWorldInfo` (TreeTopsInfo.cs:217).
+#[inline]
+pub fn copy_existing_world_info<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>) {
+    unsafe { this.variations.r() }.at((0i32) as usize).set(unsafe { g.main.tree_style.r() }.at((0i32) as usize).get());
+    unsafe { this.variations.r() }.at((1i32) as usize).set(unsafe { g.main.tree_style.r() }.at((1i32) as usize).get());
+    unsafe { this.variations.r() }.at((2i32) as usize).set(unsafe { g.main.tree_style.r() }.at((2i32) as usize).get());
+    unsafe { this.variations.r() }.at((3i32) as usize).set(unsafe { g.main.tree_style.r() }.at((3i32) as usize).get());
+    unsafe { this.variations.r() }.at((4i32) as usize).set(g.world_gen.corrupt_bg.get());
+    unsafe { this.variations.r() }.at((5i32) as usize).set(g.world_gen.jungle_bg.get());
+    unsafe { this.variations.r() }.at((6i32) as usize).set(g.world_gen.snow_bg.get());
+    unsafe { this.variations.r() }.at((7i32) as usize).set(g.world_gen.hallow_bg.get());
+    unsafe { this.variations.r() }.at((8i32) as usize).set(g.world_gen.crimson_bg.get());
+    unsafe { this.variations.r() }.at((9i32) as usize).set(g.world_gen.desert_bg.get());
+    unsafe { this.variations.r() }.at((10i32) as usize).set(g.world_gen.ocean_bg.get());
+    unsafe { this.variations.r() }.at((11i32) as usize).set(g.world_gen.mushroom_bg.get());
+    unsafe { this.variations.r() }.at((12i32) as usize).set(g.world_gen.underworld_bg.get());
+}
+
+/// `GameContent.TreeTopsInfo.CopyExistingWorldInfoForWorldGeneration` (TreeTopsInfo.cs:212).
+#[inline]
+pub fn copy_existing_world_info_for_world_generation<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>) {
+    tree_tops_info::copy_existing_world_info(g, this);
+}
+
 /// `GameContent.TreeTopsInfo.GetTreeStyle` (TreeTopsInfo.cs:86).
 #[inline]
 pub fn get_tree_style<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut area_id: i32) -> i32 {

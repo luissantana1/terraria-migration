@@ -301,6 +301,19 @@ pub fn get_track_item<'a>(g: &'a Gen, mut track_cache: TileRef<'a>) -> i32 {
     });
 }
 
+/// `Minecart.IsPressurePlate` (Minecart.cs:549).
+#[inline]
+pub fn is_pressure_plate<'a>(g: &'a Gen, mut tile: TileRef<'a>) -> bool {
+    if tile.is_null() {
+        return false;
+    }
+    if ((tile::active(g, tile) && ((tile.type_.get() as i32) == 314i32)) && (((tile.frame_x.get() as i32) == 20i32) || ((tile.frame_x.get() as i32) == 21i32)))
+    {
+        return true;
+    }
+    return false;
+}
+
 /// `Minecart.PlaceTrack` (Minecart.cs:1503).
 #[inline]
 pub fn place_track<'a>(g: &'a Gen, mut track_cache: TileRef<'a>, mut style: i32) {

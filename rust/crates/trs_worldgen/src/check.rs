@@ -4,7 +4,7 @@
 //! changed in vanilla either: such a change is reported too, so a forgotten side effect cannot hide.
 
 use crate::dump::{Changes, Object, State, Value};
-use crate::rt::{Arr, Arr2, Cut, Fun, List, Map, Queue, Ref, Str, Var};
+use crate::rt::{Arr, Arr2, Cut, Fun, List, Map, Queue, Ref, Set, Str, Var};
 use crate::tile::{TileData, TileRef};
 use std::any::Any;
 use std::collections::{HashMap, HashSet};
@@ -18,6 +18,8 @@ pub trait Val: Clone + Default + 'static {
 /// A C# class with its fields.
 pub trait Fields: Default + 'static {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn Field));
+    /// Tells an object that stands for a family of classes which of them it is, by the C# name.
+    fn set_class(&self, _name: &str) {}
 }
 
 /// A variable, whatever its type.
@@ -328,8 +330,28 @@ impl<K: Val + Eq + std::hash::Hash + std::fmt::Debug, V: Val> Val for Map<K, V> 
     }
 }
 
+impl<T: Val + Eq + std::hash::Hash> Val for Set<T> {
+    fn load(v: &Value, l: &mut Loader) -> Self {
+        let Value::Object(id) = v else { return Set::default() };
+        if let Some(a) = l.known(*id) {
+            return a;
+        }
+        let Object::Set(items) = l.state.object(*id) else { panic!("object {id} is not a set") };
+        let a = Set::new();
+        l.made.insert(*id, Box::new(a.clone()));
+        items.iter().for_each(|v| drop(a.add(T::load(v, l))));
+        a
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let Some((id, o)) = c.enter(v, self.address(), path) else { return };
+        c.whole.insert(id);
+        let Object::Set(items) = o else { return c.differ(path, "a set", format!("{o:?}")) };
+        check_items(&self.to_vec(), &items, c, path);
+    }
+}
+
 /// The dump holds a delegate as the name of its method. No pass changes one, so they are not compared.
-impl<T: Copy + 'static> Val for Fun<T> {
+impl<T: ?Sized + 'static> Val for Fun<T> {
     fn load(v: &Value, _: &mut Loader) -> Self {
         match v {
             Value::Null => Fun::Null,
@@ -364,6 +386,7 @@ impl<T: Fields> Val for Ref<T> {
         let Object::Class(name, fields) = l.state.object(id) else { panic!("object {id} is not a class object") };
         let a = Ref::new(T::default());
         l.made.insert(id, Box::new(a.clone()));
+        a.set_class(&name);
         a.visit(&mut |f, var| var.load(field(&fields, f, &name), l));
         a
     }

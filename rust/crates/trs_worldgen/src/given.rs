@@ -1,6 +1,7 @@
 //! Questions the generator's code asks the running game, answered for a world that is being made. The translator's table `Given` names them.
 
 use crate::generated::statics::Gen;
+use crate::rt::Var;
 use crate::vals::Rectangle;
 
 /// `Main.ShouldShowInvisibleBlocksAndWalls`: whether the player at the screen sees echo-coated blocks (an accessory or the Echo Monolith). It
@@ -39,4 +40,36 @@ pub fn empty_tile(g: &Gen, i: i32, j: i32, ignore_tiles: bool) -> bool {
 #[inline(always)]
 pub fn tile_entity_at(_x: i32, _y: i32) -> bool {
     false
+}
+
+/// The special seeds of `WorldGenerationOptions`, chosen in the menu or by the seed's text.
+#[derive(Default)]
+pub struct SpecialSeeds {
+    pub drunk: Var<bool>,
+    pub not_the_bees: Var<bool>,
+    pub no_traps: Var<bool>,
+    pub for_the_worthy: Var<bool>,
+    pub anniversary: Var<bool>,
+    pub dont_starve: Var<bool>,
+    pub remix: Var<bool>,
+    pub everything: Var<bool>,
+    pub skyblock: Var<bool>,
+}
+
+impl SpecialSeeds {
+    /// By the name of vanilla's class, `WorldSeedOption_<name>`. None: `Normal` or no such option.
+    pub fn named(&self, name: &str) -> Option<&Var<bool>> {
+        Some(match name {
+            "Drunk" => &self.drunk,
+            "NotTheBees" => &self.not_the_bees,
+            "NoTraps" => &self.no_traps,
+            "ForTheWorthy" => &self.for_the_worthy,
+            "Anniversary" => &self.anniversary,
+            "DontStarve" => &self.dont_starve,
+            "Remix" => &self.remix,
+            "Everything" => &self.everything,
+            "Skyblock" => &self.skyblock,
+            _ => return None,
+        })
+    }
 }

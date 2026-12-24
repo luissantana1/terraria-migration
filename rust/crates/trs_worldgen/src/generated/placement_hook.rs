@@ -2,9 +2,9 @@
 use super::*;
 
 /// `Terraria.DataStructures.PlacementHook`.
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
+#[derive(Clone, Default, Debug, PartialEq)]
 pub struct Struct {
-    pub hook: Fun<for<'x> fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>,
+    pub hook: Fun<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>,
     pub bad_return: i32,
     pub bad_response: i32,
     pub processed_coordinates: bool,

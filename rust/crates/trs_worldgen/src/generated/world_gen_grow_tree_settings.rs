@@ -2,14 +2,14 @@
 use super::*;
 
 /// `Terraria.WorldGen+GrowTreeSettings`.
-#[derive(Clone, Copy, Default, Debug, PartialEq)]
+#[derive(Clone, Default, Debug, PartialEq)]
 pub struct Struct {
     pub tree_tile_type: u16,
     pub tree_height_min: i32,
     pub tree_height_max: i32,
     pub tree_top_padding_needed: i32,
-    pub ground_test: Fun<for<'x> fn(&'x Gen, i32) -> bool>,
-    pub wall_test: Fun<for<'x> fn(&'x Gen, i32) -> bool>,
+    pub ground_test: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool>,
+    pub wall_test: Fun<dyn for<'x> Fn(&'x Gen, i32) -> bool>,
     pub sapling_tile_type: u16,
 }
 crate::struct_val!(Struct { tree_tile_type = "TreeTileType", tree_height_min = "TreeHeightMin", tree_height_max = "TreeHeightMax", tree_top_padding_needed = "TreeTopPaddingNeeded", ground_test = "GroundTest", wall_test = "WallTest", sapling_tile_type = "SaplingTileType" });

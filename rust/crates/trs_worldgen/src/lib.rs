@@ -9,5 +9,6 @@ pub mod probe;
 pub mod progress;
 pub mod rt;
 pub mod run;
+pub mod start;
 pub mod tile;
 pub mod vals;

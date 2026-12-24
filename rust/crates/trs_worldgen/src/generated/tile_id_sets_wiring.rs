@@ -4,10 +4,14 @@ use super::*;
 /// The static fields of `Terraria.ID.TileID+Sets+Wiring` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
+    pub ignore_when_validating_traps: Var<Arr<bool>>,
     pub is_a_mechanism: Var<Arr<bool>>,
+    pub is_a_trigger: Var<Arr<bool>>,
 }
 impl Statics {
     pub fn visit(&self, f: &mut dyn FnMut(&str, &dyn crate::check::Field)) {
+        f("Terraria.ID.TileID+Sets+Wiring.IgnoreWhenValidatingTraps", &self.ignore_when_validating_traps);
         f("Terraria.ID.TileID+Sets+Wiring.IsAMechanism", &self.is_a_mechanism);
+        f("Terraria.ID.TileID+Sets+Wiring.IsATrigger", &self.is_a_trigger);
     }
 }

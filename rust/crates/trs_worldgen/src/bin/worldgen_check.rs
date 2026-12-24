@@ -1,4 +1,6 @@
 //! Checks the native world generation against vanilla's states (tools/worldgen-dump.sh).
+//! First it starts the same world from data/base.bin (start.rs; `--pass start` alone) and runs all passes up to the first that is not native in a row.
+//! `--write-base CLEARED.BIN OUT` makes that file: needed when the generator reads a new static field.
 //! A probe world (WORLDGEN_CALLS) has one pass per shared method instead: see probe.rs.
 //!   worldgen_check DIR [--pass NAME]... [--changes] [--break tile|rand|field]
 //! Runs every native pass from vanilla's state before it and compares the whole state after it. Also checks the state files themselves: the last
@@ -7,10 +9,11 @@
 use std::collections::HashSet;
 use std::path::Path;
 use trs_worldgen::check::{check_tiles, Checker, Loader};
-use trs_worldgen::dump::{State, Value};
+use trs_worldgen::dump::{Object, State, Value};
 use trs_worldgen::generated::{passes, statics::{Gen, FACTS}};
 use trs_worldgen::probe;
-use trs_worldgen::run::{run_pass, Pass};
+use trs_worldgen::run::{message, run_pass, Pass};
+use trs_worldgen::start::{self, Choices};
 
 fn main() {
     // Frames of tiles call each other, one tile at a time; vanilla's thread has room for that, Rust's default has not.
@@ -25,6 +28,12 @@ fn check() -> i32 {
         match a.as_str() {
             "--pass" => drop(only.insert(args.next().expect("--pass NAME"))),
             "--changes" => changes = true,
+            "--write-base" => {
+                let from = args.next().expect("--write-base CLEARED.BIN OUT");
+                let data = start::write_base(&State::from_bytes(&std::fs::read(&from).unwrap()));
+                std::fs::write(args.next().expect("--write-base CLEARED.BIN OUT"), data).unwrap();
+                return 0;
+            }
             "--break" => spoil = args.next().expect("--break KIND"),
             _ => dir = Some(a),
         }
@@ -44,9 +53,37 @@ fn check() -> i32 {
         return 2;
     }
     let (mut good, mut part, mut bad, mut missing) = (0, 0, 0, 0);
+    // The world that starts natively and goes on through all passes up to the first that is not native, without vanilla's state in between.
+    let mut chain = None;
+    // A probe world's first state is a finished world.
+    let probes = list.first().is_some_and(|p| p.2.starts_with("probe "));
+    if !probes && (only.is_empty() || only.contains("start")) {
+        match check_start(dir, &s, seed, &spoil) {
+            None => println!("no cleared.bin: the start of this world is not checked"),
+            Some((g, d)) => {
+                chain = g.filter(|_| only.is_empty()).map(|g| (g, 0));
+                println!("{} the start of the world", if d.is_empty() { "same     " } else { "DIFFERENT" });
+                d.iter().take(40).for_each(|d| println!("    {d}"));
+                *(if d.is_empty() { &mut good } else { &mut bad }) += 1;
+            }
+        }
+    }
     for (i, (enabled, weight, name)) in list.iter().enumerate() {
         if !enabled {
             continue;
+        }
+        if let Some((g, passed)) = chain.take() {
+            if let Some(run) = passes::native(name) {
+                run_pass(&g, &Pass { name: name.clone(), weight: *weight, enabled: true, run }, seed);
+                chain = Some((g, passed + 1));
+            } else if passed > 0 {
+                let mut c = Checker::new(&s);
+                check_tiles(&g.grid, &s, &mut c.differences);
+                g.visit(&mut |n, var| var.check(&s.static_field(n).unwrap(), &mut c, n));
+                println!("{} the native start and {passed} passes in a row, until {name}", if c.differences.is_empty() { "same     " } else { "DIFFERENT" });
+                c.differences.iter().take(12).for_each(|d| println!("    {d}"));
+                *(if c.differences.is_empty() { &mut good } else { &mut bad }) += 1;
+            }
         }
         let run = passes::native(name).or_else(|| probe::native(name)).filter(|_| only.is_empty() || only.contains(name));
         missing += run.is_none() as usize;
@@ -56,6 +93,7 @@ fn check() -> i32 {
         }
         let done = run.map(|run| {
             let g = Gen::new(s.width, s.height);
+            g.seed.set(seed);
             for x in 0..s.width {
                 for (t, d) in g.grid.column(x).iter().zip(&s.tiles[(x * s.height) as usize..]) {
                     t.set_data(*d);
@@ -123,6 +161,68 @@ fn check() -> i32 {
     let (mine, vanilla) = (format!("{:08X}", s.hash()), &manifest.last().unwrap()[1]);
     println!("world hash of the last state: {mine}, vanilla {vanilla}");
     let until = if part > 0 { format!("{part} same until a call the generator has no part for, ") } else { String::new() };
-    println!("{good} passes same, {until}{bad} different, {missing} not native");
+    println!("{good} same, {until}{bad} different, {missing} not native");
     (bad > 0 || &mine != vanilla) as i32
+}
+
+/// Starts the same world from the base state and compares it with vanilla's state before the first pass.
+fn check_start(dir: &Path, s: &State, seed: i32, spoil: &str) -> Option<(Option<Gen>, Vec<String>)> {
+    let cleared = State::from_bytes(&std::fs::read(dir.join("cleared.bin")).ok()?);
+    let plain = |s: &State, n: &str| match s.static_field(n) {
+        Some(Value::Plain(_, b)) => b as i32,
+        v => panic!("{n}: {v:?}"),
+    };
+    let flag = |f: &[(String, Value)], n: &str| f.iter().any(|(k, v)| k == n && *v == Value::Plain(1, 1));
+    let Some(Value::Object(id)) = cleared.static_field("Terraria.WorldBuilding.WorldGenerationOptions._options") else { panic!("no special seeds in cleared.bin") };
+    let Object::List(options) = cleared.object(id) else { panic!("no special seeds in cleared.bin") };
+    let special = options.iter().filter_map(|o| match o {
+        Value::Object(id) => match cleared.object(*id) {
+            Object::Class(n, f) if flag(&f, "_enabled") => n.split('_').nth(1).filter(|n| *n != "Normal").map(String::from),
+            _ => None,
+        },
+        _ => None,
+    });
+    // The day the world was made on is not written down; what it decided is.
+    let today = if plain(s, "Terraria.Main.xMas") != 0 { (12, 25) } else if plain(s, "Terraria.Main.halloween") != 0 { (10, 31) } else { (1, 1) };
+    let c = Choices { width: s.width, height: s.height, seed, evil: plain(s, "Terraria.WorldGen.WorldGenParam_Evil"), game_mode: 0, special: special.collect(), today };
+    println!("    {c:?}");
+    let g = match std::panic::catch_unwind(|| start::start(&start::base(), &c, |_| ())) {
+        Ok(g) => g,
+        Err(e) => return Some((None, vec![format!("Reset ended early: {}", message(&*e))])),
+    };
+    match spoil {
+        "tile" => g.grid.at(s.width / 2, s.height / 2).wall.set(999),
+        "rand" => drop(g.rand.next()),
+        "field" => g.gen_vars.sky_lakes.set(9),
+        _ => (),
+    }
+    let mut k = Checker::new(s);
+    check_tiles(&g.grid, s, &mut k.differences);
+    let mut known = HashSet::from(["Terraria.Main.rand".to_string(), "Terraria.WorldGen.Manifest".into(), "Terraria.WorldGen._generator".into()]);
+    // Set by `clearWorld` from the clock: different in every run of vanilla too.
+    known.extend(["windCounter", "extremeWindCounter", "numStars"].map(|n| format!("Terraria.Main.{n}")));
+    g.visit(&mut |n, var| {
+        known.insert(n.to_string());
+        var.check(&s.static_field(n).unwrap(), &mut k, n)
+    });
+    // Every draw of `Reset`: the stream stands where vanilla's stands.
+    let Some(Value::Object(id)) = s.static_field("Terraria.Main.rand") else { panic!("no random stream in the state") };
+    let Object::Class(_, f) = s.object(id) else { panic!("no random stream in the state") };
+    let part = |n: &str| f.iter().find(|f| f.0 == n).map(|f| f.1.clone()).unwrap_or_else(|| panic!("no {n} in the random stream"));
+    let Value::Object(table) = part("SeedArray") else { panic!("no table in the random stream") };
+    let (next, mine) = g.rand.state();
+    let mine = Object::Array(vec![56], mine.iter().map(|&x| Value::Plain(6, x as i64 as u64)).collect());
+    if part("inext") != Value::Plain(7, next as u64) || s.object(table) != mine {
+        k.differ("random stream", next, format!("{:?}, or another table", part("inext")));
+    }
+    let mut names: Vec<_> = s.static_names().filter(|n| !known.contains(*n)).collect();
+    names.sort();
+    for n in names {
+        let (Some(a), Some(b)) = (cleared.static_field(n), s.static_field(n)) else { continue };
+        if !cleared.same(&a, s, &b, &mut HashSet::new()) {
+            k.differ(n, "does not have it", format!("changed it in Reset, {:.80}", format!("{b:?}")));
+        }
+    }
+    let d = k.differences;
+    Some((Some(g), d))
 }

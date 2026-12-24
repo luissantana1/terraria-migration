@@ -1,9 +1,80 @@
 # The passes to translate, by name (WorldGen.AddPasses). One a line.
+# Also "method CLASS.NAME" (translated and probed), "delegate CLASS.NAME" (a method the content tables point to), "function CLASS.NAME" (translated only).
+Terrain
+Dunes
+Jungle
+Full Desert
+Ocean Sand
+Sand Patches
 Tunnels
+Mount Caves
+Dirt Wall Backgrounds
+Rocks In Dirt
+Dirt In Rocks
 Clay
 Small Holes
 Dirt Layer Caves
+Rock Layer Caves
+Surface Caves
+Wavy Caves
+Generate Ice Biome
+Grass
+Mud Caves To Grass
+Mushroom Patches
+Floating Islands
+Dirt To Mud
+Silt
+Shinies
 Webs
+Corruption
+Lakes
+Slush
+Mountain Caves
+Beaches
+Gems
+Gravitating Sand
+Create Ocean Caves
+Shimmer
+Clean Up Dirt
+Dirt Rock Wall Runner
+Wood Tree Walls
+Altars
+Wet Jungle
+Jungle Chests
+Remove Water From Sand
+Oasis
+Waterfalls
+Ice
+Life Crystals
+Statues
+Jungle Trees
+Quick Cleanup
+Hellforge
+Surface Ore and Stone
+Piles
+Spawn Point
+Sunflowers
+Planting Trees
+Herbs
+Dye Plants
+Webs And Honey
+Weeds
+Glowing Mushrooms and Jungle Plants
+Jungle Plants
+Vines
+Flowers
+Mushrooms
+Gems In Ice Biome
+Random Gems
+Moss Grass
+Muds Walls In Jungle
+Larva
+Cactus, Palm Trees, & Coral
+Tile Cleanup
+Lihzahrd Altars
+Water Plants
+Stalac
+Remove Broken Traps
 # The shared tile layer (15-2): the methods below the passes that place, check and remove tiles.
 method Terraria.WorldGen.CanKillTile
 method Terraria.WorldGen.Check1x1
@@ -133,3 +204,4 @@ delegate Terraria.Chest.AfterPlacement_Hook
 delegate Terraria.WorldGen.CanPlaceProjectilePressurePad
 delegate Terraria.WorldGen.PlaceXmasTree_Direct
 delegate Terraria.WorldGen.PlantCheck_CanPlaceHook
+function Terraria.WorldGen.Reset
