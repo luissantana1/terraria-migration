@@ -30,6 +30,10 @@ pub fn copy_existing_world_info<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Objec
     unsafe { this.variations.r() }.at((12i32) as usize).set(g.world_gen.underworld_bg.get());
 }
 
+/// `GameContent.TreeTopsInfo.DoTreeFX` (TreeTopsInfo.cs:208).
+#[inline]
+pub fn do_tree_fx<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut area_id: i32) {}
+
 /// `GameContent.TreeTopsInfo.GetTreeStyle` (TreeTopsInfo.cs:86).
 #[inline]
 pub fn get_tree_style<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut area_id: i32) -> i32 {
@@ -49,6 +53,102 @@ pub fn load<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut reader: Stre
         while ((i < num) && (i < unsafe { this.variations.r() }.len())) {
             this.variations.get().at((i) as usize).set(reader.read_int32());
             i += 1;
+        }
+    }
+}
+
+/// `GameContent.TreeTopsInfo.RandomizeTreeStyle` (TreeTopsInfo.cs:145).
+pub fn randomize_tree_style<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut rand: Ref<Rand>, mut area_id: i32) {
+    let mut num: i32 = unsafe { this.variations.r() }.at((area_id) as usize).get();
+    let mut flag: bool = false;
+    'l1: while (unsafe { this.variations.r() }.at((area_id) as usize).get() == num) {
+        match area_id {
+            0i32 | 1i32 | 2i32 | 3i32 => {
+                this.variations.get().at((area_id) as usize).set(rand.next_i32(6i32));
+            }
+            4i32 => {
+                this.variations.get().at((area_id) as usize).set(rand.next_i32(5i32));
+            }
+            5i32 => {
+                this.variations.get().at((area_id) as usize).set(rand.next_i32(6i32));
+            }
+            6i32 => {
+                this.variations.get().at((area_id) as usize).set(
+                    rand.next_from_list(&Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 21i32, 22i32, 3i32, 31i32, 32i32, 4i32, 41i32, 42i32, 5i32, 6i32, 7i32])),
+                );
+            }
+            7i32 => {
+                this.variations.get().at((area_id) as usize).set(rand.next_i32(5i32));
+            }
+            8i32 => {
+                this.variations.get().at((area_id) as usize).set(rand.next_i32(6i32));
+            }
+            9i32 => {
+                this.variations.get().at((area_id) as usize).set(rand.next_i32(5i32));
+            }
+            10i32 => {
+                this.variations.get().at((area_id) as usize).set(rand.next_i32(6i32));
+            }
+            11i32 => {
+                this.variations.get().at((area_id) as usize).set(rand.next_i32(4i32));
+            }
+            12i32 => {
+                this.variations.get().at((area_id) as usize).set(rand.next_i32(6i32));
+            }
+            _ => {
+                flag = true;
+            }
+        }
+        if flag {
+            break 'l1;
+        }
+    }
+    if (num != unsafe { this.variations.r() }.at((area_id) as usize).get()) {
+        if (g.main.net_mode.get() == 2i32) {
+            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        } else {
+            tree_tops_info::do_tree_fx(g, this, area_id);
+        }
+    }
+}
+
+/// `GameContent.TreeTopsInfo.RandomizeTreeStyleBasedOnWorldPosition` (TreeTopsInfo.cs:91).
+pub fn randomize_tree_style_based_on_world_position<'a>(g: &'a Gen, this: &Ref<tree_tops_info::Object>, mut rand: Ref<Rand>, mut world_position: Vector2) {
+    let mut pt: Point = Point::new(i32_f64(((world_position.x / 16.0f32) as f64)), (i32_f64(((world_position.y / 16.0f32) as f64)) + 1i32));
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_point(g, pt);
+    if tile::active(g, tile_safely) {
+        let mut num: i32 = (-1i32);
+        if ((tile_safely.type_.get() as i32) == 70i32) {
+            num = 11i32;
+        } else if (((tile_safely.type_.get() as i32) == 53i32) && world_gen::ocean_depths(g, pt.x, pt.y)) {
+            num = 10i32;
+        } else if ((tile_safely.type_.get() as i32) == 23i32) {
+            num = 4i32;
+        } else if ((tile_safely.type_.get() as i32) == 199i32) {
+            num = 8i32;
+        } else if (((tile_safely.type_.get() as i32) == 109i32) || ((tile_safely.type_.get() as i32) == 492i32)) {
+            num = 7i32;
+        } else if ((tile_safely.type_.get() as i32) == 53i32) {
+            num = 9i32;
+        } else if ((tile_safely.type_.get() as i32) == 147i32) {
+            num = 6i32;
+        } else if ((tile_safely.type_.get() as i32) == 60i32) {
+            num = 5i32;
+        } else if ((tile_safely.type_.get() as i32) == 633i32) {
+            num = 12i32;
+        } else if (((tile_safely.type_.get() as i32) == 2i32) || ((tile_safely.type_.get() as i32) == 477i32)) {
+            num = (if (pt.x >= unsafe { g.main.tree_x.r() }.at((0i32) as usize).get()) {
+                (if (pt.x < unsafe { g.main.tree_x.r() }.at((1i32) as usize).get()) {
+                    1i32
+                } else {
+                    (if (pt.x >= unsafe { g.main.tree_x.r() }.at((2i32) as usize).get()) { 3i32 } else { 2i32 })
+                })
+            } else {
+                0i32
+            });
+        }
+        if (num > (-1i32)) {
+            tree_tops_info::randomize_tree_style(g, this, rand.clone(), num);
         }
     }
 }

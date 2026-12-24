@@ -14,9 +14,571 @@ impl Statics {
     }
 }
 
+/// `DelegateMethods+Minecart.BumperSound` (DelegateMethods.cs:254).
+#[inline]
+pub fn bumper_sound<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut position: Vector2, mut width: i32, mut height: i32) {
+    crate::effects::sound_near(
+        g,
+        &g.sound_id.item56.get(),
+        (i32_f64((position.x as f64)) + (width / 2i32)),
+        (i32_f64((position.y as f64)) + (height / 2i32)),
+        0.0f32,
+        1.0f32,
+    );
+}
+
+/// `DelegateMethods+Minecart.BumperSoundFart` (DelegateMethods.cs:322).
+#[inline]
+pub fn bumper_sound_fart<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut position: Vector2, mut width: i32, mut height: i32) {
+    crate::effects::sound_near(
+        g,
+        &g.sound_id.item16.get(),
+        (i32_f64((position.x as f64)) + (width / 2i32)),
+        (i32_f64((position.y as f64)) + (height / 2i32)),
+        0.0f32,
+        1.0f32,
+    );
+    crate::effects::sound_near(
+        g,
+        &g.sound_id.item56.get(),
+        (i32_f64((position.x as f64)) + (width / 2i32)),
+        (i32_f64((position.y as f64)) + (height / 2i32)),
+        0.0f32,
+        1.0f32,
+    );
+    delegate_methods_minecart::spawn_fart_cloud(g, player.clone(), position, width, height, true);
+}
+
 /// What `Terraria.DelegateMethods+Minecart` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.DelegateMethods+Minecart") {
         return;
+    }
+}
+
+/// `DelegateMethods+Minecart.JumpingSound` (DelegateMethods.cs:245).
+#[inline]
+pub fn jumping_sound<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut position: Vector2, mut width: i32, mut height: i32) {}
+
+/// `DelegateMethods+Minecart.JumpingSoundFart` (DelegateMethods.cs:309).
+#[inline]
+pub fn jumping_sound_fart<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut position: Vector2, mut width: i32, mut height: i32) {
+    crate::effects::sound_near(
+        g,
+        &g.sound_id.item16.get(),
+        (i32_f64((position.x as f64)) + (width / 2i32)),
+        (i32_f64((position.y as f64)) + (height / 2i32)),
+        0.0f32,
+        1.0f32,
+    );
+    delegate_methods_minecart::spawn_fart_cloud(g, player.clone(), position, width, height, false);
+}
+
+/// `DelegateMethods+Minecart.LandingSound` (DelegateMethods.cs:249).
+#[inline]
+pub fn landing_sound<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut position: Vector2, mut width: i32, mut height: i32) {
+    crate::effects::sound_near(
+        g,
+        &g.sound_id.item53.get(),
+        (i32_f64((position.x as f64)) + (width / 2i32)),
+        (i32_f64((position.y as f64)) + (height / 2i32)),
+        0.0f32,
+        1.0f32,
+    );
+}
+
+/// `DelegateMethods+Minecart.LandingSoundFart` (DelegateMethods.cs:315).
+#[inline]
+pub fn landing_sound_fart<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut position: Vector2, mut width: i32, mut height: i32) {
+    crate::effects::sound_near(
+        g,
+        &g.sound_id.item16.get(),
+        (i32_f64((position.x as f64)) + (width / 2i32)),
+        (i32_f64((position.y as f64)) + (height / 2i32)),
+        0.0f32,
+        1.0f32,
+    );
+    crate::effects::sound_near(
+        g,
+        &g.sound_id.item53.get(),
+        (i32_f64((position.x as f64)) + (width / 2i32)),
+        (i32_f64((position.y as f64)) + (height / 2i32)),
+        0.0f32,
+        1.0f32,
+    );
+    delegate_methods_minecart::spawn_fart_cloud(g, player.clone(), position, width, height, false);
+}
+
+/// `DelegateMethods+Minecart.Sparks` (DelegateMethods.cs:224).
+pub fn sparks<'a>(g: &'a Gen, mut dust_position: Vector2) {
+    dust_position = Vector2::op_addition(
+        dust_position,
+        utils::rotated_by_vector2_f64_vector2(
+            g,
+            Vector2::new_f32_f32(((if (g.rand().next_i32(2i32) == 0i32) { 13i32 } else { (-13i32) }) as f32), 0.0f32),
+            (g.delegate_methods_minecart.rotation.get() as f64),
+            Default::default(),
+        ),
+    );
+    let mut num: i32 = crate::effects::new_dust(
+        g,
+        dust::new_dust,
+        dust_position,
+        1i32,
+        1i32,
+        213i32,
+        (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+        (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+        0i32,
+        Default::default(),
+        1.0f32,
+    );
+    unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(true);
+    unsafe { g.main.dust.r() }
+        .at((num) as usize)
+        .get()
+        .fade_in
+        .set(((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() + 1.0f32) + (0.01f32 * (g.rand().next_i32_i32(0i32, 51i32) as f32))));
+    unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(true);
+    unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.set(Vector2::op_multiply_vector2_f32(
+        unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.get(),
+        ((g.rand().next_i32_i32(15i32, 51i32) as f32) * 0.01f32),
+    ));
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().x * ((g.rand().next_i32_i32(25i32, 101i32) as f32) * 0.01f32));
+        let mut t_ = v_.get();
+        t_.x = n_;
+        v_.set(t_);
+    }
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().y - ((g.rand().next_i32_i32(15i32, 31i32) as f32) * 0.1f32));
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.position;
+        let n_ = (v_.get().y - 4.0f32);
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    if (g.rand().next_i32(3i32) != 0i32) {
+        unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(false);
+    } else {
+        unsafe { g.main.dust.r() }.at((num) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() * 0.6f32));
+    }
+}
+
+/// `DelegateMethods+Minecart.SparksFart` (DelegateMethods.cs:329).
+pub fn sparks_fart<'a>(g: &'a Gen, mut dust_position: Vector2) {
+    dust_position = Vector2::op_addition(
+        dust_position,
+        utils::rotated_by_vector2_f64_vector2(
+            g,
+            Vector2::new_f32_f32(((if (g.rand().next_i32(2i32) == 0i32) { 13i32 } else { (-13i32) }) as f32), 0.0f32),
+            (g.delegate_methods_minecart.rotation.get() as f64),
+            Default::default(),
+        ),
+    );
+    let mut num: i32 = crate::effects::new_dust(
+        g,
+        dust::new_dust,
+        dust_position,
+        1i32,
+        1i32,
+        211i32,
+        (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+        (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+        50i32,
+        Default::default(),
+        0.8f32,
+    );
+    if (g.rand().next_i32(2i32) == 0i32) {
+        unsafe { g.main.dust.r() }.at((num) as usize).get().alpha.set((unsafe { g.main.dust.r() }.at((num) as usize).get().alpha.get() + 25i32));
+    }
+    if (g.rand().next_i32(2i32) == 0i32) {
+        unsafe { g.main.dust.r() }.at((num) as usize).get().alpha.set((unsafe { g.main.dust.r() }.at((num) as usize).get().alpha.get() + 25i32));
+    }
+    unsafe { g.main.dust.r() }.at((num) as usize).get().no_light.set(true);
+    unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set((g.rand().next_i32(3i32) == 0i32));
+    unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.set(Vector2::op_multiply_vector2_f32(
+        unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.get(),
+        ((g.rand().next_i32_i32(15i32, 51i32) as f32) * 0.01f32),
+    ));
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().x * ((g.rand().next_i32_i32(25i32, 101i32) as f32) * 0.01f32));
+        let mut t_ = v_.get();
+        t_.x = n_;
+        v_.set(t_);
+    }
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().y - ((g.rand().next_i32_i32(15i32, 31i32) as f32) * 0.1f32));
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.position;
+        let n_ = (v_.get().y - 4.0f32);
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+}
+
+/// `DelegateMethods+Minecart.SparksMech` (DelegateMethods.cs:374).
+pub fn sparks_mech<'a>(g: &'a Gen, mut dust_position: Vector2) {
+    dust_position = Vector2::op_addition(
+        dust_position,
+        utils::rotated_by_vector2_f64_vector2(
+            g,
+            Vector2::new_f32_f32(((if (g.rand().next_i32(2i32) == 0i32) { 13i32 } else { (-13i32) }) as f32), 0.0f32),
+            (g.delegate_methods_minecart.rotation.get() as f64),
+            Default::default(),
+        ),
+    );
+    let mut num: i32 = crate::effects::new_dust(
+        g,
+        dust::new_dust,
+        dust_position,
+        1i32,
+        1i32,
+        260i32,
+        (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+        (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+        0i32,
+        Default::default(),
+        1.0f32,
+    );
+    unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(true);
+    unsafe { g.main.dust.r() }
+        .at((num) as usize)
+        .get()
+        .fade_in
+        .set(((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() + 0.5f32) + (0.01f32 * (g.rand().next_i32_i32(0i32, 51i32) as f32))));
+    unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(true);
+    unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.set(Vector2::op_multiply_vector2_f32(
+        unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.get(),
+        ((g.rand().next_i32_i32(15i32, 51i32) as f32) * 0.01f32),
+    ));
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().x * ((g.rand().next_i32_i32(25i32, 101i32) as f32) * 0.01f32));
+        let mut t_ = v_.get();
+        t_.x = n_;
+        v_.set(t_);
+    }
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().y - ((g.rand().next_i32_i32(15i32, 31i32) as f32) * 0.1f32));
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.position;
+        let n_ = (v_.get().y - 4.0f32);
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    if (g.rand().next_i32(3i32) != 0i32) {
+        unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(false);
+    } else {
+        unsafe { g.main.dust.r() }.at((num) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() * 0.6f32));
+    }
+}
+
+/// `DelegateMethods+Minecart.SparksMeow` (DelegateMethods.cs:395).
+pub fn sparks_meow<'a>(g: &'a Gen, mut dust_position: Vector2) {
+    dust_position = Vector2::op_addition(
+        dust_position,
+        utils::rotated_by_vector2_f64_vector2(
+            g,
+            Vector2::new_f32_f32(((if (g.rand().next_i32(2i32) == 0i32) { 13i32 } else { (-13i32) }) as f32), 0.0f32),
+            (g.delegate_methods_minecart.rotation.get() as f64),
+            Default::default(),
+        ),
+    );
+    let mut num: i32 = crate::effects::new_dust(
+        g,
+        dust::new_dust,
+        dust_position,
+        1i32,
+        1i32,
+        213i32,
+        (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+        (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+        0i32,
+        Default::default(),
+        1.0f32,
+    );
+    let _ = Cut;
+    unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(true);
+    unsafe { g.main.dust.r() }
+        .at((num) as usize)
+        .get()
+        .fade_in
+        .set(((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() + 1.0f32) + (0.01f32 * (g.rand().next_i32_i32(0i32, 51i32) as f32))));
+    unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(true);
+    unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.set(Vector2::op_multiply_vector2_f32(
+        unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.get(),
+        ((g.rand().next_i32_i32(15i32, 51i32) as f32) * 0.01f32),
+    ));
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().x * ((g.rand().next_i32_i32(25i32, 101i32) as f32) * 0.01f32));
+        let mut t_ = v_.get();
+        t_.x = n_;
+        v_.set(t_);
+    }
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().y - ((g.rand().next_i32_i32(15i32, 31i32) as f32) * 0.1f32));
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.position;
+        let n_ = (v_.get().y - 4.0f32);
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    if (g.rand().next_i32(3i32) != 0i32) {
+        unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(false);
+    } else {
+        unsafe { g.main.dust.r() }.at((num) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() * 0.6f32));
+    }
+}
+
+/// `DelegateMethods+Minecart.SparksTerraFart` (DelegateMethods.cs:349).
+pub fn sparks_terra_fart<'a>(g: &'a Gen, mut dust_position: Vector2) {
+    if (g.rand().next_i32(2i32) == 0i32) {
+        delegate_methods_minecart::sparks_fart(g, dust_position);
+        return;
+    }
+    dust_position = Vector2::op_addition(
+        dust_position,
+        utils::rotated_by_vector2_f64_vector2(
+            g,
+            Vector2::new_f32_f32(((if (g.rand().next_i32(2i32) == 0i32) { 13i32 } else { (-13i32) }) as f32), 0.0f32),
+            (g.delegate_methods_minecart.rotation.get() as f64),
+            Default::default(),
+        ),
+    );
+    let mut num: i32 = crate::effects::new_dust(
+        g,
+        dust::new_dust,
+        dust_position,
+        1i32,
+        1i32,
+        107i32,
+        (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+        (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+        100i32,
+        Color::lerp(Color::new_i32_i32_i32(64i32, 220i32, 96i32), Color::white(), (utils::next_float_unified_random(g, g.rand().clone()) * 0.3f32)),
+        0.8f32,
+    );
+    if (g.rand().next_i32(2i32) == 0i32) {
+        unsafe { g.main.dust.r() }.at((num) as usize).get().alpha.set((unsafe { g.main.dust.r() }.at((num) as usize).get().alpha.get() + 25i32));
+    }
+    if (g.rand().next_i32(2i32) == 0i32) {
+        unsafe { g.main.dust.r() }.at((num) as usize).get().alpha.set((unsafe { g.main.dust.r() }.at((num) as usize).get().alpha.get() + 25i32));
+    }
+    unsafe { g.main.dust.r() }.at((num) as usize).get().no_light_emittance.set(true);
+    unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set((g.rand().next_i32(3i32) == 0i32));
+    unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.set(Vector2::op_multiply_vector2_f32(
+        unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.get(),
+        ((g.rand().next_i32_i32(15i32, 51i32) as f32) * 0.01f32),
+    ));
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().x * ((g.rand().next_i32_i32(25i32, 101i32) as f32) * 0.01f32));
+        let mut t_ = v_.get();
+        t_.x = n_;
+        v_.set(t_);
+    }
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().y - ((g.rand().next_i32_i32(15i32, 31i32) as f32) * 0.1f32));
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.position;
+        let n_ = (v_.get().y - 4.0f32);
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+}
+
+/// `DelegateMethods+Minecart.SpawnFartCloud` (DelegateMethods.cs:259).
+pub fn spawn_fart_cloud<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut position: Vector2, mut width: i32, mut height: i32, mut use_delay: bool) {
+    if use_delay {
+        if (player.fart_kart_cloud_delay.get() > 0i32) {
+            return;
+        }
+        player.fart_kart_cloud_delay.set(20i32);
+    }
+    let mut num: f32 = 10.0f32;
+    let mut y: f32 = (-4.0f32);
+    let mut vector: Vector2 = Vector2::op_addition(position, Vector2::new_f32_f32((((width / 2i32) - 18i32) as f32), ((height - 16i32) as f32)));
+    let mut vector2: Vector2 = Vector2::op_multiply_vector2_f32(player.velocity.get(), 0.1f32);
+    if (vector2.length() > 2.0f32) {
+        vector2 = Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, vector2, Vector2::zero()), 2.0f32);
+    }
+    let mut num2: i32 = crate::effects::new_gore(
+        g,
+        gore::new_gore,
+        Vector2::op_addition(vector, Vector2::new_f32_f32(0.0f32, y)),
+        Vector2::zero(),
+        g.rand().next_i32_i32(435i32, 438i32),
+        1.0f32,
+    );
+    unsafe { g.main.gore.r() }
+        .at((num2) as usize)
+        .get()
+        .velocity
+        .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.gore.r() }.at((num2) as usize).get().velocity.get(), 0.2f32));
+    unsafe { g.main.gore.r() }
+        .at((num2) as usize)
+        .get()
+        .velocity
+        .set(Vector2::op_addition(unsafe { g.main.gore.r() }.at((num2) as usize).get().velocity.get(), vector2));
+    {
+        let hv_ = unsafe { g.main.gore.r() }.at((num2) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().y * 0.75f32);
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    num2 = crate::effects::new_gore(
+        g,
+        gore::new_gore,
+        Vector2::op_addition(vector, Vector2::new_f32_f32((-num), y)),
+        Vector2::zero(),
+        g.rand().next_i32_i32(435i32, 438i32),
+        1.0f32,
+    );
+    unsafe { g.main.gore.r() }
+        .at((num2) as usize)
+        .get()
+        .velocity
+        .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.gore.r() }.at((num2) as usize).get().velocity.get(), 0.2f32));
+    unsafe { g.main.gore.r() }
+        .at((num2) as usize)
+        .get()
+        .velocity
+        .set(Vector2::op_addition(unsafe { g.main.gore.r() }.at((num2) as usize).get().velocity.get(), vector2));
+    {
+        let hv_ = unsafe { g.main.gore.r() }.at((num2) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().y * 0.75f32);
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    num2 = crate::effects::new_gore(
+        g,
+        gore::new_gore,
+        Vector2::op_addition(vector, Vector2::new_f32_f32(num, y)),
+        Vector2::zero(),
+        g.rand().next_i32_i32(435i32, 438i32),
+        1.0f32,
+    );
+    unsafe { g.main.gore.r() }
+        .at((num2) as usize)
+        .get()
+        .velocity
+        .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.gore.r() }.at((num2) as usize).get().velocity.get(), 0.2f32));
+    unsafe { g.main.gore.r() }
+        .at((num2) as usize)
+        .get()
+        .velocity
+        .set(Vector2::op_addition(unsafe { g.main.gore.r() }.at((num2) as usize).get().velocity.get(), vector2));
+    {
+        let hv_ = unsafe { g.main.gore.r() }.at((num2) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().y * 0.75f32);
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    if (mount::get_active2(g, &player.mount.get()) && (mount::get_type_2(g, &player.mount.get()) == 53i32)) {
+        let mut vector3: Vector2 = Vector2::op_addition(position, Vector2::new_f32_f32(((width / 2i32) as f32), ((height + 10i32) as f32)));
+        let mut num3: f32 = 30.0f32;
+        let mut num4: f32 = (-16.0f32);
+        {
+            let mut i: i32 = 0i32;
+            while (i < 15i32) {
+                let mut dust: Ref<dust::Object> = dust::new_dust_perfect(
+                    g,
+                    Vector2::op_addition(
+                        vector3,
+                        Vector2::new_f32_f32(
+                            ((-num3) + ((num3 * 2.0f32) * utils::next_float_unified_random(g, g.rand().clone()))),
+                            (num4 * utils::next_float_unified_random(g, g.rand().clone())),
+                        ),
+                    ),
+                    107i32,
+                    Some(Vector2::zero()),
+                    100i32,
+                    Color::lerp(Color::new_i32_i32_i32(64i32, 220i32, 96i32), Color::white(), (utils::next_float_unified_random(g, g.rand().clone()) * 0.3f32)),
+                    0.6f32,
+                );
+                dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), ((g.rand().next_i32_i32(15i32, 51i32) as f32) * 0.01f32)));
+                {
+                    let v_ = &dust.velocity;
+                    let n_ = (v_.get().x * ((g.rand().next_i32_i32(25i32, 101i32) as f32) * 0.01f32));
+                    let mut t_ = v_.get();
+                    t_.x = n_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &dust.velocity;
+                    let n_ = (v_.get().y - ((g.rand().next_i32_i32(15i32, 31i32) as f32) * 0.1f32));
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                dust.velocity.set(Vector2::op_addition(dust.velocity.get(), vector2));
+                {
+                    let v_ = &dust.velocity;
+                    let n_ = (v_.get().y * 0.75f32);
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                dust.fade_in.set((0.2f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.1f32)));
+                dust.no_gravity.set((g.rand().next_i32(3i32) == 0i32));
+                dust.no_light_emittance.set(true);
+                i += 1;
+            }
+        }
     }
 }

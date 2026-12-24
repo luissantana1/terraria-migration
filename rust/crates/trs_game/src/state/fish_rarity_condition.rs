@@ -29,3 +29,13 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// The virtual `GameContent.FishDropRules.FishRarityCondition.Matches`.
+pub fn v_matches<'a>(g: &'a Gen, this: &Ref<fish_rarity_condition::Object>, context: Ref<fishing_context::Object>) -> bool {
+    match this.kind.get() {
+        fish_rarity_condition::KIND_A_FISH_DROP_RULE_POPULATOR_DELEGATE_FISHING_RARITY_CONDITION => {
+            a_fish_drop_rule_populator_delegate_fishing_rarity_condition::matches(g, this, context)
+        }
+        _ => cut("FishRarityCondition.Matches of a class the generator does not make"),
+    }
+}

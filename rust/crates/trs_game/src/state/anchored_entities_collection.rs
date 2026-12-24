@@ -14,6 +14,78 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `DataStructures.AnchoredEntitiesCollection.AddNPC` (AnchoredEntitiesCollection.cs:37).
+#[inline]
+pub fn add_npc<'a>(g: &'a Gen, this: &Ref<anchored_entities_collection::Object>, mut npc_index: i32, mut coords: Point) {
+    this.anchored_np_cs.get().add({
+        let mut o_ = anchored_entities_collection_index_point_pair::Struct::default();
+        o_.index = npc_index;
+        o_.coords = coords;
+        o_
+    });
+}
+
+/// `DataStructures.AnchoredEntitiesCollection.AddPlayerAndGetItsStackedIndexInCoords` (AnchoredEntitiesCollection.cs:51).
+#[inline]
+pub fn add_player_and_get_its_stacked_index_in_coords<'a>(
+    g: &'a Gen,
+    this: &Ref<anchored_entities_collection::Object>,
+    mut player_index: i32,
+    mut coords: Point,
+    stacked_index_in_coords: &mut i32,
+) {
+    (*stacked_index_in_coords) = anchored_entities_collection::get_entities_in_coords(g, this, coords);
+    this.anchored_players.get().add({
+        let mut o_ = anchored_entities_collection_index_point_pair::Struct::default();
+        o_.index = player_index;
+        o_.coords = coords;
+        o_
+    });
+}
+
+/// `DataStructures.AnchoredEntitiesCollection.ClearNPCAnchors` (AnchoredEntitiesCollection.cs:27).
+#[inline]
+pub fn clear_npc_anchors<'a>(g: &'a Gen, this: &Ref<anchored_entities_collection::Object>) {
+    this.anchored_np_cs.get().clear();
+}
+
+/// `DataStructures.AnchoredEntitiesCollection.ClearPlayerAnchors` (AnchoredEntitiesCollection.cs:32).
+#[inline]
+pub fn clear_player_anchors<'a>(g: &'a Gen, this: &Ref<anchored_entities_collection::Object>) {
+    this.anchored_players.get().clear();
+}
+
+/// `DataStructures.AnchoredEntitiesCollection.GetEntitiesInCoords` (AnchoredEntitiesCollection.cs:61).
+#[inline]
+pub fn get_entities_in_coords<'a>(g: &'a Gen, this: &Ref<anchored_entities_collection::Object>, mut coords: Point) -> i32 {
+    let mut num: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.anchored_np_cs.r() }.count()) {
+            if Point::op_equality(unsafe { this.anchored_np_cs.r() }.get(i).coords, coords) {
+                num += 1;
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { this.anchored_players.r() }.count()) {
+            if Point::op_equality(unsafe { this.anchored_players.r() }.get(j).coords, coords) {
+                num += 1;
+            }
+            j += 1;
+        }
+    }
+    return num;
+}
+
+/// `DataStructures.AnchoredEntitiesCollection.GetNextPlayerStackIndexInCoords` (AnchoredEntitiesCollection.cs:46).
+#[inline]
+pub fn get_next_player_stack_index_in_coords<'a>(g: &'a Gen, this: &Ref<anchored_entities_collection::Object>, mut coords: Point) -> i32 {
+    return anchored_entities_collection::get_entities_in_coords(g, this, coords);
+}
+
 /// `DataStructures.AnchoredEntitiesCollection..ctor` (AnchoredEntitiesCollection.cs:21).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<anchored_entities_collection::Object> {

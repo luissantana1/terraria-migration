@@ -73,6 +73,21 @@ pub fn assign<'a>(g: &'a Gen, mut chest: Ref<chest::Object>) {
     g.chest.chests_by_coords.get().set(Point::new(chest.x.get(), chest.y.get()), chest.clone());
 }
 
+/// `Chest.BestiaryGirl_IsFairyTorchAvailable` (Chest.cs:3547).
+#[inline]
+pub fn bestiary_girl_is_fairy_torch_available<'a>(g: &'a Gen) -> bool {
+    if !chest::did_discover_bestiary_entry(g, 585i32) {
+        return false;
+    }
+    if !chest::did_discover_bestiary_entry(g, 584i32) {
+        return false;
+    }
+    if !chest::did_discover_bestiary_entry(g, 583i32) {
+        return false;
+    }
+    return true;
+}
+
 /// `Chest.CanDestroyChest` (Chest.cs:603).
 #[inline]
 pub fn can_destroy_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
@@ -174,6 +189,17 @@ pub fn destroy_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     return true;
 }
 
+/// `Chest.DidDiscoverBestiaryEntry` (Chest.cs:3564).
+#[inline]
+pub fn did_discover_bestiary_entry<'a>(g: &'a Gen, mut npc_id: i32) -> bool {
+    return (i_bestiary_ui_collection_info_provider::v_get_entry_ui_collection_info(
+        g,
+        &bestiary_database::find_entry_by_npcid(g, &g.main.bestiary_db.get(), npc_id).ui_info_provider.get(),
+    )
+    .unlock_state
+        > 0i32);
+}
+
 /// `Chest.FillWithEmptyInstances` (Chest.cs:151).
 #[inline]
 pub fn fill_with_empty_instances<'a>(g: &'a Gen, this: &Ref<chest::Object>) {
@@ -229,6 +255,22 @@ pub fn fix_loaded_data<'a>(g: &'a Gen, this: &Ref<chest::Object>) {
             i += 1;
         }
     }
+}
+
+/// `Chest.GetCurrentlyOpenChests` (Chest.cs:277).
+#[inline]
+pub fn get_currently_open_chests<'a>(g: &'a Gen) -> List<i32> {
+    let mut list: List<i32> = List::<i32>::new();
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            if (unsafe { g.main.player.r() }.at((i) as usize).get().chest.get() > (-1i32)) {
+                list.add(unsafe { g.main.player.r() }.at((i) as usize).get().chest.get());
+            }
+            i += 1;
+        }
+    }
+    return list.clone();
 }
 
 /// `Chest.Initialize` (Chest.cs:223).
@@ -296,6 +338,74 @@ pub fn is_locked_tile<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
         return (((t.frame_x.get() as i32) / 36i32) == 13i32);
     }
     return false;
+}
+
+/// `Chest.Lock` (Chest.cs:422).
+pub fn lock<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (((g.grid.at(x, y).is_null() || g.grid.at((x + 1i32), y).is_null()) || g.grid.at(x, (y + 1i32)).is_null())
+        || g.grid.at((x + 1i32), (y + 1i32)).is_null())
+    {
+        return false;
+    }
+    let mut num: i16 = 0i16;
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, x, y);
+    let mut type_: i32 = (tile_safely.type_.get() as i32);
+    let mut num2: i32 = ((tile_safely.frame_x.get() as i32) / 36i32);
+    's1: {
+        match type_ {
+            21i32 => match num2 {
+                1i32 => {
+                    num = 36i16;
+                }
+                3i32 => {
+                    num = 36i16;
+                }
+                18i32 | 19i32 | 20i32 | 21i32 | 22i32 => {
+                    if !g.npc.downed_plant_boss.get() {
+                        return false;
+                    }
+                    num = 180i16;
+                }
+                35i32 | 37i32 | 39i32 => {
+                    num = 36i16;
+                }
+                _ => {
+                    return false;
+                }
+            },
+            467i32 => {
+                if (num2 == 12i32) {
+                    if !g.npc.downed_plant_boss.get() {
+                        return false;
+                    }
+                    num = 36i16;
+                    achievements_helper::notify_progression_event(g, 20i32);
+                    break 's1;
+                }
+                return false;
+            }
+            _ => {}
+        }
+    }
+    crate::effects::sound_of_near(g, 22i32, (x * 16i32), (y * 16i32), 1i32, 1.0f32, 0.0f32);
+    {
+        let mut i: i32 = x;
+        while (i <= (x + 1i32)) {
+            {
+                let mut j: i32 = y;
+                while (j <= (y + 1i32)) {
+                    let mut tile_safely2: TileRef<'a> = framing::get_tile_safely_i32_i32(g, i, j);
+                    if ((tile_safely2.type_.get() as i32) == type_) {
+                        tile_safely2.frame_x.set((((tile_safely2.frame_x.get() as i32) + (num as i32)) as i16));
+                        g.grid.at(i, j).set_data(tile_safely2.data());
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return true;
 }
 
 /// `Chest.NearOtherChests` (Chest.cs:537).
@@ -367,9 +477,6247 @@ pub fn resize<'a>(g: &'a Gen, this: &Ref<chest::Object>, mut new_size: i32) {
     }
 }
 
-/// Not translated yet: `Terraria.Chest.SetupTravelShop`.
+/// `Chest.SetupShop` (Chest.cs:1354).
+pub fn setup_shop<'a>(g: &'a Gen, this: &Ref<chest::Object>, mut type_: i32) {
+    let _ = main::get_local_player(g).current_shopping_settings.get();
+    let mut array: Arr<Ref<item::Object>> = this.item.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.max_items.get()) {
+            array.at((i) as usize).set(item::new(g));
+            i += 1;
+        }
+    }
+    let mut num: i32 = 0i32;
+    match type_ {
+        1i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 88i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 87i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 35i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1991i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3509i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3506i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 8i32, Default::default());
+            num += 1;
+            if (g.main.not_the_bees_world.get() && !g.main.remix_world.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4388i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 28i32, Default::default());
+            num += 1;
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 188i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 110i32, Default::default());
+            num += 1;
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 189i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 40i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 42i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 965i32, Default::default());
+            num += 1;
+            if player::get_zone_snow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 967i32, Default::default());
+                num += 1;
+            }
+            if (player::get_zone_jungle(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get())
+                || ((g.main.tenth_anniversary_world.get() && g.main.not_the_bees_world.get()) && !g.main.remix_world.get()))
+            {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 33i32, Default::default());
+                num += 1;
+            }
+            if (g.main.day_time.get() && main::get_is_it_a_happy_windy_day(g)) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4074i32,
+                    Default::default(),
+                );
+            }
+            if g.main.blood_moon.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 279i32, Default::default());
+                num += 1;
+            }
+            if !g.main.day_time.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    282i32,
+                    Default::default(),
+                );
+            }
+            if birthday_party::get_party_is_up(g) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5643i32,
+                    Default::default(),
+                );
+            }
+            if g.npc.downed_boss3.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 346i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 488i32, Default::default());
+                num += 1;
+            }
+            {
+                let mut l: i32 = 0i32;
+                'l4: while (l < 58i32) {
+                    if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((l) as usize).get().type_.get()
+                        == 930i32)
+                    {
+                        crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 931i32, Default::default());
+                        num += 1;
+                        crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1614i32, Default::default());
+                        num += 1;
+                        break 'l4;
+                    }
+                    l += 1;
+                }
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1786i32, Default::default());
+            num += 1;
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1348i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3198i32, Default::default());
+                num += 1;
+            }
+            if ((g.npc.downed_boss2.get() || g.npc.downed_boss3.get()) || g.main.hard_mode.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4063i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4673i32,
+                    Default::default(),
+                );
+            }
+            if player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 3107i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3108i32, Default::default());
+                num += 1;
+            }
+        }
+        2i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 97i32, Default::default());
+            num += 1;
+            if (g.main.blood_moon.get() || g.main.hard_mode.get()) {
+                if (g.world_gen_saved_ore_tiers.silver.get() == 168i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4915i32, Default::default());
+                    num += 1;
+                } else {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 278i32, Default::default());
+                    num += 1;
+                }
+            }
+            if ((g.npc.downed_boss2.get() && !g.main.day_time.get()) || g.main.hard_mode.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 47i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 95i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 98i32, Default::default());
+            num += 1;
+            if (player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) && g.npc.downed_boss3.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4703i32,
+                    Default::default(),
+                );
+            }
+            if !g.main.day_time.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 324i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 534i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1432i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 2177i32, Default::default());
+                num += 1;
+            }
+            if player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 1258i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1261i32, Default::default());
+                num += 1;
+            }
+            if player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 1835i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1836i32, Default::default());
+                num += 1;
+            }
+            if player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 3107i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3108i32, Default::default());
+                num += 1;
+            }
+            if player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 1782i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1783i32, Default::default());
+                num += 1;
+            }
+            if player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 1784i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1785i32, Default::default());
+                num += 1;
+            }
+            if g.main.halloween.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1736i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1737i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1738i32, Default::default());
+                num += 1;
+            }
+        }
+        3i32 => {
+            if g.main.blood_moon.get() {
+                if g.world_gen.crimson.get() {
+                    if (!g.main.remix_world.get() || (g.main.tenth_anniversary_world.get() && !g.main.get_good_world.get())) {
+                        crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 2886i32, Default::default());
+                        num += 1;
+                    }
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 2171i32, Default::default());
+                    num += 1;
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4508i32, Default::default());
+                    num += 1;
+                } else {
+                    if (!g.main.remix_world.get() || (g.main.tenth_anniversary_world.get() && !g.main.get_good_world.get())) {
+                        crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 67i32, Default::default());
+                        num += 1;
+                    }
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 59i32, Default::default());
+                    num += 1;
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4504i32, Default::default());
+                    num += 1;
+                }
+            } else {
+                if ((!g.main.remix_world.get() || g.main.infected_seed.get()) || (g.main.tenth_anniversary_world.get() && !g.main.get_good_world.get())) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 66i32, Default::default());
+                    num += 1;
+                }
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 62i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 63i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 745i32, Default::default());
+                num += 1;
+            }
+            if (g.main.hard_mode.get() && player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get())) {
+                if g.world_gen.crimson.get() {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 59i32, Default::default());
+                } else {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 2171i32, Default::default());
+                }
+                num += 1;
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 27i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5309i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 114i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1828i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 747i32, Default::default());
+            num += 1;
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 746i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 369i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4505i32, Default::default());
+                num += 1;
+            }
+            if player::get_zone_underworld_height(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5214i32,
+                    Default::default(),
+                );
+            } else if player::get_zone_glowshroom(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    194i32,
+                    Default::default(),
+                );
+            }
+            if g.main.halloween.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1853i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1854i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3215i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3216i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3219i32,
+                Default::default(),
+            );
+            if g.world_gen.crimson.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3218i32,
+                    Default::default(),
+                );
+            } else {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3217i32,
+                    Default::default(),
+                );
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3220i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3221i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3222i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4047i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4045i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4044i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4043i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4042i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4046i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4041i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4241i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4048i32,
+                Default::default(),
+            );
+            if g.main.hard_mode.get() {
+                match (g.main.moon_phase.get() / 2i32) {
+                    0i32 => {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4430i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4431i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4432i32,
+                            Default::default(),
+                        );
+                    }
+                    1i32 => {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4433i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4434i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4435i32,
+                            Default::default(),
+                        );
+                    }
+                    2i32 => {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4436i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4437i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4438i32,
+                            Default::default(),
+                        );
+                    }
+                    _ => {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4439i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4440i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4441i32,
+                            Default::default(),
+                        );
+                    }
+                }
+            } else {
+                match (g.main.moon_phase.get() / 2i32) {
+                    0i32 => {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4430i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4431i32,
+                            Default::default(),
+                        );
+                    }
+                    1i32 => {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4433i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4434i32,
+                            Default::default(),
+                        );
+                    }
+                    2i32 => {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4436i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4437i32,
+                            Default::default(),
+                        );
+                    }
+                    _ => {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4439i32,
+                            Default::default(),
+                        );
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            4440i32,
+                            Default::default(),
+                        );
+                    }
+                }
+            }
+            if ((!g.main.hard_mode.get() && g.main.vampire_seed.get()) && g.main.infected_seed.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    8i32,
+                    Default::default(),
+                );
+                if g.world_gen.crimson.get() {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4386i32,
+                        Default::default(),
+                    );
+                } else {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4385i32,
+                        Default::default(),
+                    );
+                }
+            }
+        }
+        4i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 168i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 166i32, Default::default());
+            num += 1;
+            if ((g.npc.downed_boss1.get() || g.npc.downed_slime_king.get()) && !g.main.day_time.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5542i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 167i32, Default::default());
+            num += 1;
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 265i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5481i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5464i32,
+                Default::default(),
+            );
+            if ((g.main.hard_mode.get() && g.npc.downed_plant_boss.get()) && g.npc.downed_pirates.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 937i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1347i32, Default::default());
+                num += 1;
+            }
+            {
+                let mut n: i32 = 0i32;
+                'l9: while (n < 58i32) {
+                    if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((n) as usize).get().type_.get()
+                        == 4827i32)
+                    {
+                        crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4827i32, Default::default());
+                        num += 1;
+                        break 'l9;
+                    }
+                    n += 1;
+                }
+            }
+            {
+                let mut num3: i32 = 0i32;
+                'l10: while (num3 < 58i32) {
+                    if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((num3) as usize).get().type_.get()
+                        == 4824i32)
+                    {
+                        crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4824i32, Default::default());
+                        num += 1;
+                        break 'l10;
+                    }
+                    num3 += 1;
+                }
+            }
+            {
+                let mut num4: i32 = 0i32;
+                'l11: while (num4 < 58i32) {
+                    if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((num4) as usize).get().type_.get()
+                        == 4825i32)
+                    {
+                        crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4825i32, Default::default());
+                        num += 1;
+                        break 'l11;
+                    }
+                    num4 += 1;
+                }
+            }
+            {
+                let mut num5: i32 = 0i32;
+                'l12: while (num5 < 58i32) {
+                    if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((num5) as usize).get().type_.get()
+                        == 4826i32)
+                    {
+                        crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4826i32, Default::default());
+                        num += 1;
+                        break 'l12;
+                    }
+                    num5 += 1;
+                }
+            }
+        }
+        5i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 254i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 981i32, Default::default());
+            num += 1;
+            if g.main.day_time.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 242i32, Default::default());
+                num += 1;
+            }
+            if (g.main.moon_phase.get() == 0i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 245i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 246i32, Default::default());
+                num += 1;
+                if !g.main.day_time.get() {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        1288i32,
+                        Default::default(),
+                    );
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        1289i32,
+                        Default::default(),
+                    );
+                }
+            } else if (g.main.moon_phase.get() == 1i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 325i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 326i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 269i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 270i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 271i32, Default::default());
+            num += 1;
+            if g.npc.downed_clown.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 503i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 504i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 505i32, Default::default());
+                num += 1;
+            }
+            if g.main.blood_moon.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 322i32, Default::default());
+                num += 1;
+                if !g.main.day_time.get() {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        3362i32,
+                        Default::default(),
+                    );
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        3363i32,
+                        Default::default(),
+                    );
+                }
+            }
+            if g.npc.downed_ancient_cultist.get() {
+                if g.main.day_time.get() {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        2856i32,
+                        Default::default(),
+                    );
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        2858i32,
+                        Default::default(),
+                    );
+                } else {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        2857i32,
+                        Default::default(),
+                    );
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        2859i32,
+                        Default::default(),
+                    );
+                }
+            }
+            if npc::any_np_cs(g, 441i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3242i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3243i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3244i32,
+                    Default::default(),
+                );
+            }
+            if player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4685i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4686i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4704i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4705i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4706i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4707i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4708i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4709i32,
+                    Default::default(),
+                );
+            }
+            if player::get_zone_snow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1429i32, Default::default());
+                num += 1;
+            }
+            if g.main.halloween.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1740i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                if (g.main.moon_phase.get() == 2i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 869i32, Default::default());
+                    num += 1;
+                }
+                if (g.main.moon_phase.get() == 3i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4994i32, Default::default());
+                    num += 1;
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4997i32, Default::default());
+                    num += 1;
+                }
+                if (g.main.moon_phase.get() == 4i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 864i32, Default::default());
+                    num += 1;
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 865i32, Default::default());
+                    num += 1;
+                }
+                if (g.main.moon_phase.get() == 5i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4995i32, Default::default());
+                    num += 1;
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4998i32, Default::default());
+                    num += 1;
+                }
+                if (g.main.moon_phase.get() == 6i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 873i32, Default::default());
+                    num += 1;
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 874i32, Default::default());
+                    num += 1;
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 875i32, Default::default());
+                    num += 1;
+                }
+                if (g.main.moon_phase.get() == 7i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4996i32, Default::default());
+                    num += 1;
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4999i32, Default::default());
+                    num += 1;
+                }
+            }
+            if g.npc.downed_frost.get() {
+                if g.main.day_time.get() {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1275i32, Default::default());
+                    num += 1;
+                } else {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1276i32, Default::default());
+                    num += 1;
+                }
+            }
+            if g.main.halloween.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3246i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3247i32,
+                    Default::default(),
+                );
+            }
+            if birthday_party::get_party_is_up(g) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3730i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3731i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3733i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3734i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3735i32,
+                    Default::default(),
+                );
+            }
+            if ((num < 38i32) && (main::get_local_player(g).golfer_score_accumulated.get() >= 2000i32)) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4744i32,
+                    Default::default(),
+                );
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5308i32,
+                Default::default(),
+            );
+            if (num < 38i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5630i32,
+                    Default::default(),
+                );
+            }
+        }
+        6i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 128i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 486i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 398i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 84i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 407i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 161i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5324i32,
+                Default::default(),
+            );
+        }
+        7i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 487i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 496i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 500i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 507i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 508i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 531i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 149i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 576i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3186i32, Default::default());
+            num += 1;
+            if (g.main.hard_mode.get() && g.main.blood_moon.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5461i32,
+                    Default::default(),
+                );
+            }
+            if g.main.halloween.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1739i32, Default::default());
+                num += 1;
+            }
+        }
+        8i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 509i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 850i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 851i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3612i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 510i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 530i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 513i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 538i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 529i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 541i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 542i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 543i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 852i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 853i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4261i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3707i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 2739i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 849i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                1263i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3616i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3725i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                2799i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3619i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3627i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3629i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                585i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                584i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                583i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4484i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4485i32,
+                Default::default(),
+            );
+            if player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4409i32, Default::default());
+                num += 1;
+            }
+            if (npc::any_np_cs(g, 369i32)
+                && ((((g.main.moon_phase.get() == 1i32) || (g.main.moon_phase.get() == 3i32)) || (g.main.moon_phase.get() == 5i32))
+                    || (g.main.moon_phase.get() == 7i32)))
+            {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 2295i32, Default::default());
+                num += 1;
+            }
+        }
+        9i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 588i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 589i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 590i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 597i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 598i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 596i32, Default::default());
+            num += 1;
+            {
+                let mut m: i32 = 1873i32;
+                while (m < 1906i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), m, Default::default());
+                    num += 1;
+                    m += 1;
+                }
+            }
+        }
+        10i32 => {
+            if g.npc.downed_mech_boss_any.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 756i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 787i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 868i32, Default::default());
+            num += 1;
+            if g.npc.downed_plant_boss.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1551i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1181i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5231i32,
+                Default::default(),
+            );
+            if (!g.main.remix_world.get() || (g.main.tenth_anniversary_world.get() && !g.main.get_good_world.get())) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    783i32,
+                    Default::default(),
+                );
+            }
+        }
+        11i32 => {
+            if (!g.main.remix_world.get() || (g.main.tenth_anniversary_world.get() && !g.main.get_good_world.get())) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    779i32,
+                    Default::default(),
+                );
+            }
+            if ((g.main.moon_phase.get() >= 4i32) && g.main.hard_mode.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    748i32,
+                    Default::default(),
+                );
+            } else {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    839i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    840i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    841i32,
+                    Default::default(),
+                );
+            }
+            if g.npc.downed_golem_boss.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    948i32,
+                    Default::default(),
+                );
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3623i32,
+                    Default::default(),
+                );
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3603i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3604i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3607i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3605i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3606i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3608i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3618i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3602i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3663i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3609i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3610i32,
+                Default::default(),
+            );
+            if (g.main.hard_mode.get() || !g.main.get_good_world.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    995i32,
+                    Default::default(),
+                );
+            }
+            if ((g.npc.downed_boss1.get() && g.npc.downed_boss2.get()) && g.npc.downed_boss3.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    2203i32,
+                    Default::default(),
+                );
+            }
+            if g.world_gen.crimson.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    2193i32,
+                    Default::default(),
+                );
+            } else {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4142i32,
+                    Default::default(),
+                );
+            }
+            if player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    2192i32,
+                    Default::default(),
+                );
+            }
+            let mut zone_jungle: bool = player::get_zone_jungle(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get());
+            if zone_jungle {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    2204i32,
+                    Default::default(),
+                );
+            }
+            if (zone_jungle && g.npc.downed_golem_boss.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    2195i32,
+                    Default::default(),
+                );
+            }
+            if player::get_zone_snow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    2198i32,
+                    Default::default(),
+                );
+            }
+            if player::get_zone_sky_height(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    2197i32,
+                    Default::default(),
+                );
+            }
+            if (!g.main.remix_world.get() || (g.main.tenth_anniversary_world.get() && !g.main.get_good_world.get())) {
+                if (g.main.eclipse.get() || g.main.blood_moon.get()) {
+                    if g.world_gen.crimson.get() {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            784i32,
+                            Default::default(),
+                        );
+                    } else {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            782i32,
+                            Default::default(),
+                        );
+                    }
+                } else if player::get_zone_hallow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        781i32,
+                        Default::default(),
+                    );
+                } else {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        780i32,
+                        Default::default(),
+                    );
+                }
+                if g.npc.downed_moonlord.get() {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        5392i32,
+                        Default::default(),
+                    );
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        5393i32,
+                        Default::default(),
+                    );
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        5394i32,
+                        Default::default(),
+                    );
+                }
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1344i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4472i32,
+                    Default::default(),
+                );
+            }
+            if g.main.halloween.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1742i32,
+                    Default::default(),
+                );
+            }
+        }
+        12i32 => {
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                1120i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5920i32,
+                Default::default(),
+            );
+            if g.main.halloween.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3248i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1741i32,
+                    Default::default(),
+                );
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                1037i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                2874i32,
+                Default::default(),
+            );
+            if (g.main.moon_phase.get() == 0i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    2871i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    2872i32,
+                    Default::default(),
+                );
+            }
+            if (!g.main.day_time.get() && g.main.blood_moon.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4663i32,
+                    Default::default(),
+                );
+            }
+            if player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4662i32,
+                    Default::default(),
+                );
+            }
+        }
+        13i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 859i32, Default::default());
+            num += 1;
+            if (main::get_local_player(g).golfer_score_accumulated.get() >= 500i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4743i32,
+                    Default::default(),
+                );
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1000i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1168i32, Default::default());
+            num += 1;
+            if g.main.day_time.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1449i32, Default::default());
+                num += 1;
+            } else {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4552i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1345i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1450i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3253i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4553i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                2700i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                2738i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4470i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4681i32,
+                Default::default(),
+            );
+            if player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4682i32,
+                    Default::default(),
+                );
+            }
+            if lantern_night::get_lanterns_up(g) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4702i32,
+                    Default::default(),
+                );
+            }
+            if player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 3548i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3548i32, Default::default());
+                num += 1;
+            }
+            if npc::any_np_cs(g, 229i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3369i32,
+                    Default::default(),
+                );
+            }
+            if g.npc.downed_golem_boss.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3546i32,
+                    Default::default(),
+                );
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3214i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 2868i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 970i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 971i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 972i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 973i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4791i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3747i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3732i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3742i32,
+                Default::default(),
+            );
+            if birthday_party::get_party_is_up(g) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3749i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3746i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3739i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3740i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3741i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3737i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3738i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3736i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3745i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3744i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3743i32,
+                    Default::default(),
+                );
+            }
+        }
+        14i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 771i32, Default::default());
+            num += 1;
+            if g.main.blood_moon.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 772i32, Default::default());
+                num += 1;
+            }
+            if (!g.main.day_time.get() || g.main.eclipse.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 773i32, Default::default());
+                num += 1;
+            }
+            if g.main.eclipse.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 774i32, Default::default());
+                num += 1;
+            }
+            if g.npc.downed_martians.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4445i32,
+                    Default::default(),
+                );
+                if (g.main.blood_moon.get() || g.main.eclipse.get()) {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4446i32,
+                        Default::default(),
+                    );
+                }
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4459i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 760i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1346i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5452i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5451i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5738i32,
+                    Default::default(),
+                );
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5598i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5599i32, Default::default());
+            num += 1;
+            if player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4409i32, Default::default());
+                num += 1;
+            }
+            if player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4392i32, Default::default());
+                num += 1;
+            }
+            if g.main.halloween.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1743i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1744i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1745i32, Default::default());
+                num += 1;
+            }
+            if g.npc.downed_martians.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    2862i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3109i32,
+                    Default::default(),
+                );
+            }
+            if (player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 3384i32)
+                || player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 3664i32))
+            {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3664i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5928i32, Default::default());
+            num += 1;
+        }
+        15i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1071i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1072i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1100i32, Default::default());
+            num += 1;
+            {
+                let mut num6: i32 = 1073i32;
+                while (num6 <= 1084i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), num6, Default::default());
+                    num += 1;
+                    num6 += 1;
+                }
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1097i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1099i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1098i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1966i32, Default::default());
+            num += 1;
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1967i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1968i32, Default::default());
+                num += 1;
+            }
+            if player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4668i32, Default::default());
+                num += 1;
+                if (g.npc.downed_plant_boss.get() || npc::any_np_cs(g, 124i32)) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5344i32, Default::default());
+                    num += 1;
+                }
+            }
+        }
+        25i32 => {
+            if g.main.x_mas.get() {
+                let mut num8: i32 = 1948i32;
+                while ((num8 <= 1957i32) && (num < 39i32)) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), num8, Default::default());
+                    num8 += 1;
+                    num += 1;
+                }
+            }
+            let mut num9: i32 = 2158i32;
+            while ((num9 <= 2160i32) && (num < 39i32)) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), num9, Default::default());
+                num9 += 1;
+                num += 1;
+            }
+            let mut num10: i32 = 2008i32;
+            while ((num10 <= 2014i32) && (num < 39i32)) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), num10, Default::default());
+                num10 += 1;
+                num += 1;
+            }
+            if !player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1490i32, Default::default());
+                num += 1;
+                if (g.main.moon_phase.get() <= 1i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1481i32, Default::default());
+                    num += 1;
+                } else if (g.main.moon_phase.get() <= 3i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1482i32, Default::default());
+                    num += 1;
+                } else if (g.main.moon_phase.get() <= 5i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1483i32, Default::default());
+                    num += 1;
+                } else {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1484i32, Default::default());
+                    num += 1;
+                }
+            }
+            if player::get_shopping_zone_forest(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5245i32, Default::default());
+                num += 1;
+            }
+            if player::get_zone_crimson(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1492i32, Default::default());
+                num += 1;
+            }
+            if player::get_zone_corrupt(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1488i32, Default::default());
+                num += 1;
+            }
+            if player::get_zone_hallow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1489i32, Default::default());
+                num += 1;
+            }
+            if player::get_zone_jungle(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1486i32, Default::default());
+                num += 1;
+            }
+            if player::get_zone_snow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5491i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1487i32, Default::default());
+                num += 1;
+            }
+            if player::get_zone_desert(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1491i32, Default::default());
+                num += 1;
+            }
+            if g.main.blood_moon.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1493i32, Default::default());
+                num += 1;
+            }
+            if !player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                if player::get_zone_sky_height(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1485i32, Default::default());
+                    num += 1;
+                }
+                if (player::get_zone_sky_height(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) && g.main.hard_mode.get()) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1494i32, Default::default());
+                    num += 1;
+                }
+            }
+            if main::get_is_it_storming(g) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5251i32, Default::default());
+                num += 1;
+            }
+            if player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4723i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4724i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4725i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4726i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4727i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5257i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4728i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4729i32, Default::default());
+                num += 1;
+            }
+        }
+        16i32 => {
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                1430i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                986i32,
+                Default::default(),
+            );
+            if npc::any_np_cs(g, 108i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    2999i32,
+                    Default::default(),
+                );
+            }
+            if player::get_zone_jungle(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    6147i32,
+                    Default::default(),
+                );
+            }
+            if !g.main.day_time.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1158i32,
+                    Default::default(),
+                );
+            }
+            if (g.main.hard_mode.get() && g.npc.downed_plant_boss.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1159i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1160i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1161i32,
+                    Default::default(),
+                );
+                if player::get_zone_jungle(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        1167i32,
+                        Default::default(),
+                    );
+                }
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1339i32,
+                    Default::default(),
+                );
+            }
+            if (g.main.hard_mode.get() && player::get_zone_jungle(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get())) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1171i32,
+                    Default::default(),
+                );
+                if (!g.main.day_time.get() && g.npc.downed_plant_boss.get()) {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        1162i32,
+                        Default::default(),
+                    );
+                }
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                909i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                910i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                940i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                941i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                942i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                943i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                944i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                945i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4922i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4417i32,
+                Default::default(),
+            );
+            if player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 1835i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1836i32,
+                    Default::default(),
+                );
+            }
+            if player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 1258i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1261i32,
+                    Default::default(),
+                );
+            }
+            if g.main.halloween.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1791i32,
+                    Default::default(),
+                );
+            }
+        }
+        17i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 928i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 929i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 876i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 877i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 878i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                2434i32,
+                Default::default(),
+            );
+            if player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5926i32,
+                    Default::default(),
+                );
+            }
+            if player::get_zone_beach(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1180i32,
+                    Default::default(),
+                );
+            }
+            if ((g.main.hard_mode.get() && g.npc.downed_mech_boss_any.get()) && npc::any_np_cs(g, 208i32)) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1337i32, Default::default());
+                num += 1;
+            }
+        }
+        18i32 => {
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1990i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1979i32, Default::default());
+            num += 1;
+            if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_life_max.get() >= 400i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1977i32, Default::default());
+                num += 1;
+            }
+            if (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().stat_mana_max.get() >= 200i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1978i32, Default::default());
+                num += 1;
+            }
+            let mut num2: i64 = 0i64;
+            {
+                let mut k: i32 = 0i32;
+                'l18: while (k < 54i32) {
+                    if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((k) as usize).get().type_.get()
+                        == 71i32)
+                    {
+                        num2 = (num2
+                            + (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }
+                                .at((k) as usize)
+                                .get()
+                                .stack
+                                .get() as i64));
+                    }
+                    if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((k) as usize).get().type_.get()
+                        == 72i32)
+                    {
+                        num2 = (num2
+                            + ((unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }
+                                .at((k) as usize)
+                                .get()
+                                .stack
+                                .get() as i64)
+                                * 100i64));
+                    }
+                    if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((k) as usize).get().type_.get()
+                        == 73i32)
+                    {
+                        num2 = (num2
+                            + ((unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }
+                                .at((k) as usize)
+                                .get()
+                                .stack
+                                .get() as i64)
+                                * 10000i64));
+                    }
+                    if (unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }.at((k) as usize).get().type_.get()
+                        == 74i32)
+                    {
+                        num2 = (num2
+                            + ((unsafe { unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().inventory.r() }
+                                .at((k) as usize)
+                                .get()
+                                .stack
+                                .get() as i64)
+                                * 1000000i64));
+                    }
+                    if ((num2 < 0i64) || (num2 > 9999999999i64)) {
+                        num2 = 9999999999i64;
+                        break 'l18;
+                    }
+                    k += 1;
+                }
+            }
+            if ((num2 < 0i64) || (num2 > 9999999999i64)) {
+                num2 = 9999999999i64;
+            }
+            if (num2 >= 1000000i64) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1980i32,
+                    Default::default(),
+                );
+            }
+            if ((((g.main.moon_phase.get() % 2i32) == 0i32) && g.main.day_time.get()) || (((g.main.moon_phase.get() % 2i32) == 1i32) && !g.main.day_time.get()))
+            {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1981i32, Default::default());
+                num += 1;
+            }
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1983i32, Default::default());
+                num += 1;
+            }
+            if npc::any_np_cs(g, 208i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1984i32, Default::default());
+                num += 1;
+            }
+            if (((g.main.hard_mode.get() && g.npc.downed_mech_boss1.get()) && g.npc.downed_mech_boss2.get()) && g.npc.downed_mech_boss3.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1985i32, Default::default());
+                num += 1;
+            }
+            if (g.main.hard_mode.get() && g.npc.downed_mech_boss_any.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 1986i32, Default::default());
+                num += 1;
+            }
+            if (g.main.hard_mode.get() && g.npc.downed_martians.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 2863i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3259i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5104i32,
+                Default::default(),
+            );
+            if player::get_zone_graveyard(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5577i32,
+                    Default::default(),
+                );
+            }
+        }
+        19i32 => {
+            let mut local_player: Ref<player::Object> = main::get_local_player(g);
+            if (((((((((player::has_item_in_any_inventory(g, &local_player, 5667i32) || player::has_item_in_any_inventory(g, &local_player, 5663i32))
+                || player::has_item_in_any_inventory(g, &local_player, 5664i32))
+                || player::has_item_in_any_inventory(g, &local_player, 5665i32))
+                || player::has_item_in_any_inventory(g, &local_player, 5666i32))
+                || player::has_item_in_any_inventory(g, &local_player, 6174i32))
+                || player::has_item_in_any_inventory(g, &local_player, 6148i32))
+                || player::has_item_in_any_inventory(g, &local_player, 6149i32))
+                || player::has_item_in_any_inventory(g, &local_player, 6150i32))
+                || player::has_item_in_any_inventory(g, &local_player, 6151i32))
+            {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5735i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5736i32, Default::default());
+                num += 1;
+            }
+            {
+                let mut j: i32 = 0i32;
+                while (j < this.max_items.get()) {
+                    if (unsafe { g.main.travel_shop.r() }.at((j) as usize).get() != 0i32) {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array.at((num) as usize).get(),
+                            unsafe { g.main.travel_shop.r() }.at((j) as usize).get(),
+                            Default::default(),
+                        );
+                        num += 1;
+                    }
+                    j += 1;
+                }
+            }
+        }
+        20i32 => {
+            if (g.main.moon_phase.get() == 0i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 284i32, Default::default());
+                num += 1;
+            }
+            if (g.main.moon_phase.get() == 1i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 946i32, Default::default());
+                num += 1;
+            }
+            if ((g.main.moon_phase.get() == 2i32) && !g.main.remix_world.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3069i32, Default::default());
+                num += 1;
+            }
+            if ((g.main.moon_phase.get() == 2i32) && g.main.remix_world.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 517i32, Default::default());
+                num += 1;
+            }
+            if (g.main.moon_phase.get() == 3i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4341i32, Default::default());
+                num += 1;
+            }
+            if (g.main.moon_phase.get() == 4i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 285i32, Default::default());
+                num += 1;
+            }
+            if (g.main.moon_phase.get() == 5i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 953i32, Default::default());
+                num += 1;
+            }
+            if (g.main.moon_phase.get() == 6i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3068i32, Default::default());
+                num += 1;
+            }
+            if (g.main.moon_phase.get() == 7i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3084i32, Default::default());
+                num += 1;
+            }
+            if ((g.main.moon_phase.get() % 2i32) == 0i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3001i32, Default::default());
+                num += 1;
+            }
+            if ((g.main.moon_phase.get() % 2i32) != 0i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 28i32, Default::default());
+                num += 1;
+            }
+            if (((g.main.moon_phase.get() % 2i32) != 0i32) && g.main.hard_mode.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 188i32, Default::default());
+                num += 1;
+            }
+            if (!g.main.day_time.get() || (g.main.moon_phase.get() == 0i32)) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3002i32, Default::default());
+                num += 1;
+                if player::has_item_i32(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), 930i32) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5377i32, Default::default());
+                    num += 1;
+                }
+            } else if (g.main.day_time.get() && (g.main.moon_phase.get() != 0i32)) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 282i32, Default::default());
+                num += 1;
+            }
+            if ((((g.main.time.get() % 60.0f64) * 60.0f64) * 6.0f64) <= 10800.0f64) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3004i32, Default::default());
+            } else {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 8i32, Default::default());
+            }
+            num += 1;
+            if ((((g.main.moon_phase.get() == 0i32) || (g.main.moon_phase.get() == 1i32)) || (g.main.moon_phase.get() == 4i32))
+                || (g.main.moon_phase.get() == 5i32))
+            {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3003i32, Default::default());
+            } else {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 40i32, Default::default());
+            }
+            num += 1;
+            if ((g.main.moon_phase.get() % 4i32) == 0i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3310i32,
+                    Default::default(),
+                );
+            } else if ((g.main.moon_phase.get() % 4i32) == 1i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3313i32,
+                    Default::default(),
+                );
+            } else if ((g.main.moon_phase.get() % 4i32) == 2i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3312i32,
+                    Default::default(),
+                );
+            } else {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3311i32,
+                    Default::default(),
+                );
+            }
+            if ((g.main.moon_phase.get() == 1i32) || (g.main.moon_phase.get() == 2i32)) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5640i32,
+                    Default::default(),
+                );
+            } else if ((g.main.moon_phase.get() == 3i32) || (g.main.moon_phase.get() == 5i32)) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5641i32,
+                    Default::default(),
+                );
+            } else if ((g.main.moon_phase.get() == 6i32) || (g.main.moon_phase.get() == 7i32)) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5642i32,
+                    Default::default(),
+                );
+            }
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 166i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 965i32, Default::default());
+            num += 1;
+            if g.main.hard_mode.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    3316i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3334i32, Default::default());
+                num += 1;
+                if g.npc.downed_mech_boss_any.get() {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 5540i32, Default::default());
+                    num += 1;
+                }
+                if g.main.blood_moon.get() {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3258i32, Default::default());
+                    num += 1;
+                }
+            }
+            if ((g.main.moon_phase.get() == 0i32) && !g.main.day_time.get()) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3043i32, Default::default());
+                num += 1;
+            }
+            if ((!unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().ate_artisan_bread.get() && (g.main.moon_phase.get() >= 3i32))
+                && (g.main.moon_phase.get() <= 5i32))
+            {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5326i32,
+                    Default::default(),
+                );
+            }
+        }
+        21i32 => {
+            let mut flag: bool = (g.main.hard_mode.get() && g.npc.downed_mech_boss_any.get());
+            let mut num7: bool = (g.main.hard_mode.get() && g.npc.downed_golem_boss.get());
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 353i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3828i32, Default::default());
+            if num7 {
+                array.at((num) as usize).get().shop_custom_price.set(Some(item::buy_price(g, 0i32, 4i32, 0i32, 0i32)));
+            } else if flag {
+                array.at((num) as usize).get().shop_custom_price.set(Some(item::buy_price(g, 0i32, 1i32, 0i32, 0i32)));
+            } else {
+                array.at((num) as usize).get().shop_custom_price.set(Some(item::buy_price(g, 0i32, 0i32, 25i32, 0i32)));
+            }
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3816i32, Default::default());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3813i32, Default::default());
+            array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+            array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+            num += 1;
+            num = 10i32;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3818i32, Default::default());
+            array.at((num) as usize).get().shop_custom_price.set(Some(5i32));
+            array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3824i32, Default::default());
+            array.at((num) as usize).get().shop_custom_price.set(Some(5i32));
+            array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3832i32, Default::default());
+            array.at((num) as usize).get().shop_custom_price.set(Some(5i32));
+            array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+            num += 1;
+            crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3829i32, Default::default());
+            array.at((num) as usize).get().shop_custom_price.set(Some(5i32));
+            array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+            if flag {
+                num = 20i32;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3819i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3825i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3833i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3830i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+            }
+            if num7 {
+                num = 30i32;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3820i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(60i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3826i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(60i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3834i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(60i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3831i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(60i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+            }
+            if flag {
+                num = 4i32;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3800i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3801i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3802i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                num = 14i32;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3797i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3798i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3799i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                num = 24i32;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3803i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3804i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3805i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                num = 34i32;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3806i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3807i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3808i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(15i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+            }
+            if num7 {
+                num = 7i32;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3871i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3872i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3873i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                num = 17i32;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3874i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3875i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3876i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                num = 27i32;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3877i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3878i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3879i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                num = 37i32;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3880i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3881i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 3882i32, Default::default());
+                array.at((num) as usize).get().shop_custom_price.set(Some(50i32));
+                array.at((num) as usize).get().shop_special_currency.set(g.custom_currency_id.defender_medals.get());
+                num += 1;
+            }
+            if num7 {
+                num = 40i32;
+            } else {
+                num = (if !flag { 4i32 } else { 30i32 });
+            }
+        }
+        22i32 => {
+            let mut golfer_score_accumulated: i32 = main::get_local_player(g).golfer_score_accumulated.get();
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4587i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4590i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4589i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4588i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4083i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4084i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4085i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4086i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4087i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4088i32,
+                Default::default(),
+            );
+            if (golfer_score_accumulated >= 500i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4039i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4094i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4093i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4092i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4089i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                3989i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4095i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4040i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4319i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4320i32,
+                Default::default(),
+            );
+            if (golfer_score_accumulated > 1000i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4591i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4594i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4593i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4592i32, Default::default());
+                num += 1;
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4135i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4138i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4136i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4137i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4049i32,
+                Default::default(),
+            );
+            if (golfer_score_accumulated > 500i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4265i32, Default::default());
+                num += 1;
+            }
+            if (golfer_score_accumulated > 2000i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4595i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4598i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4597i32, Default::default());
+                num += 1;
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4596i32, Default::default());
+                num += 1;
+                if g.npc.downed_boss3.get() {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4264i32, Default::default());
+                    num += 1;
+                }
+            }
+            if (golfer_score_accumulated > 500i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4599i32, Default::default());
+                num += 1;
+            }
+            if (golfer_score_accumulated >= 1000i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4600i32, Default::default());
+                num += 1;
+            }
+            if (golfer_score_accumulated >= 2000i32) {
+                crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4601i32, Default::default());
+                num += 1;
+            }
+            if (golfer_score_accumulated >= 2000i32) {
+                if ((g.main.moon_phase.get() == 0i32) || (g.main.moon_phase.get() == 1i32)) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4658i32, Default::default());
+                    num += 1;
+                } else if ((g.main.moon_phase.get() == 2i32) || (g.main.moon_phase.get() == 3i32)) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4659i32, Default::default());
+                    num += 1;
+                } else if ((g.main.moon_phase.get() == 4i32) || (g.main.moon_phase.get() == 5i32)) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4660i32, Default::default());
+                    num += 1;
+                } else if ((g.main.moon_phase.get() == 6i32) || (g.main.moon_phase.get() == 7i32)) {
+                    crate::given::item_set_defaults(g, &array.at((num) as usize).get(), 4661i32, Default::default());
+                    num += 1;
+                }
+            }
+        }
+        23i32 => {
+            let mut bestiary_progress_report: bestiary_unlock_progress_report::Struct = main::get_bestiary_progress_report(g);
+            if chest::bestiary_girl_is_fairy_torch_available(g) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4776i32,
+                    Default::default(),
+                );
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4767i32,
+                Default::default(),
+            );
+            if ((g.main.moon_phase.get() == 0i32) && !g.main.day_time.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5253i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.45f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5635i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.1f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4759i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.03f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4672i32,
+                    Default::default(),
+                );
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4829i32,
+                Default::default(),
+            );
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.25f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4830i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.45f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4910i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.3f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4871i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.3f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4907i32,
+                    Default::default(),
+                );
+            }
+            if g.npc.downed_tower_solar.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4677i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.1f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4676i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.3f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4762i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.25f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4716i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.3f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4785i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.3f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4786i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.3f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4787i32,
+                    Default::default(),
+                );
+            }
+            if ((bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.3f32) && g.main.hard_mode.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4788i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.25f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4763i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.4f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4955i32,
+                    Default::default(),
+                );
+            }
+            if (g.main.hard_mode.get() && g.main.blood_moon.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4736i32,
+                    Default::default(),
+                );
+            }
+            if g.npc.downed_plant_boss.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4701i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.5f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4765i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.5f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4766i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.5f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5285i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.5f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4777i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 0.7f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4735i32,
+                    Default::default(),
+                );
+            }
+            if (bestiary_unlock_progress_report::get_completion_percent(g, &mut bestiary_progress_report) >= 1.0f32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4951i32,
+                    Default::default(),
+                );
+            }
+            if birthday_party::get_party_is_up(g) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5466i32,
+                    Default::default(),
+                );
+            }
+            match g.main.moon_phase.get() {
+                0i32 | 1i32 => {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4768i32,
+                        Default::default(),
+                    );
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4769i32,
+                        Default::default(),
+                    );
+                }
+                2i32 | 3i32 => {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4770i32,
+                        Default::default(),
+                    );
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4771i32,
+                        Default::default(),
+                    );
+                }
+                4i32 | 5i32 => {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4772i32,
+                        Default::default(),
+                    );
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4773i32,
+                        Default::default(),
+                    );
+                }
+                6i32 | 7i32 => {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4560i32,
+                        Default::default(),
+                    );
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4775i32,
+                        Default::default(),
+                    );
+                }
+                _ => {}
+            }
+            if (g.main.vampire_seed.get() && !g.main.infected_seed.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    8i32,
+                    Default::default(),
+                );
+            }
+        }
+        24i32 => {
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5071i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5072i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5073i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5076i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5077i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5078i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5079i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5080i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5081i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5082i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5083i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5084i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5085i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5086i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5087i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5310i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5222i32,
+                Default::default(),
+            );
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5228i32,
+                Default::default(),
+            );
+            if (g.npc.downed_slime_king.get() && g.npc.downed_queen_slime.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5266i32,
+                    Default::default(),
+                );
+            }
+            if (g.main.hard_mode.get() && g.npc.downed_moonlord.get()) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5044i32,
+                    Default::default(),
+                );
+            }
+            if g.main.tenth_anniversary_world.get() {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1309i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1859i32,
+                    Default::default(),
+                );
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    1358i32,
+                    Default::default(),
+                );
+                if player::get_zone_desert(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        857i32,
+                        Default::default(),
+                    );
+                }
+                if g.main.blood_moon.get() {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4144i32,
+                        Default::default(),
+                    );
+                }
+                if (g.main.hard_mode.get() && g.npc.downed_pirates.get()) {
+                    if ((g.main.moon_phase.get() == 0i32) || (g.main.moon_phase.get() == 1i32)) {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            2584i32,
+                            Default::default(),
+                        );
+                    }
+                    if ((g.main.moon_phase.get() == 2i32) || (g.main.moon_phase.get() == 3i32)) {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            854i32,
+                            Default::default(),
+                        );
+                    }
+                    if ((g.main.moon_phase.get() == 4i32) || (g.main.moon_phase.get() == 5i32)) {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            855i32,
+                            Default::default(),
+                        );
+                    }
+                    if ((g.main.moon_phase.get() == 6i32) || (g.main.moon_phase.get() == 7i32)) {
+                        crate::given::item_set_defaults(
+                            g,
+                            &array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .get(),
+                            905i32,
+                            Default::default(),
+                        );
+                    }
+                }
+            }
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                5088i32,
+                Default::default(),
+            );
+        }
+        _ => {}
+    }
+    let mut num11: bool = (((type_ != 19i32) && (type_ != 20i32)) && (type_ != 21i32));
+    let mut flag2: bool = teleport_pylons_system::does_position_have_enough_np_cs(
+        g,
+        2i32,
+        utils::to_tile_coordinates16_vector2(g, player::entity_get_center(g, &main::get_local_player(g))),
+    );
+    if (((num11 & flag2) && !player::get_zone_corrupt(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+        && !player::get_zone_crimson(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+    {
+        if (((((!player::get_zone_snow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get())
+            && !player::get_zone_desert(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+            && !player::get_zone_beach(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+            && !player::get_zone_jungle(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+            && !player::get_zone_hallow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+            && !player::get_zone_glowshroom(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+        {
+            if g.main.remix_world.get() {
+                if (((((player::entity_get_center(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()).y / 16.0f32) as f64)
+                    > g.main.rock_layer.get())
+                    && ((player::entity_get_center(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()).y / 16.0f32)
+                        < ((g.main.max_tiles_y.get() - 350i32) as f32)))
+                    && (num < 39i32))
+                {
+                    crate::given::item_set_defaults(
+                        g,
+                        &array
+                            .at(({
+                                let o_ = num;
+                                num = o_ + 1;
+                                o_
+                            }) as usize)
+                            .get(),
+                        4876i32,
+                        Default::default(),
+                    );
+                }
+            } else if (!player::get_shopping_zone_below_surface(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) && (num < 39i32))
+            {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4876i32,
+                    Default::default(),
+                );
+            }
+        }
+        if (player::get_zone_snow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) && (num < 39i32)) {
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4920i32,
+                Default::default(),
+            );
+        }
+        if (player::get_zone_desert(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) && (num < 39i32)) {
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4919i32,
+                Default::default(),
+            );
+        }
+        if player::get_zone_underworld_height(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) {
+            if (num < 39i32) {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    5652i32,
+                    Default::default(),
+                );
+            }
+        } else if g.main.remix_world.get() {
+            if ((((((!player::get_zone_snow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get())
+                && !player::get_zone_desert(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+                && !player::get_zone_beach(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+                && !player::get_zone_jungle(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+                && !player::get_zone_hallow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+                && player::get_shopping_zone_below_surface(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+                && (num < 39i32))
+            {
+                crate::given::item_set_defaults(
+                    g,
+                    &array
+                        .at(({
+                            let o_ = num;
+                            num = o_ + 1;
+                            o_
+                        }) as usize)
+                        .get(),
+                    4917i32,
+                    Default::default(),
+                );
+            }
+        } else if (((((((!player::get_zone_snow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get())
+            && !player::get_zone_desert(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+            && !player::get_zone_beach(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+            && !player::get_zone_jungle(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+            && !player::get_zone_hallow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+            && !player::get_zone_glowshroom(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+            && player::get_shopping_zone_below_surface(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()))
+            && (num < 39i32))
+        {
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4917i32,
+                Default::default(),
+            );
+        }
+        let mut flag3: bool = (player::get_zone_beach(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get())
+            && ((unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().position.get().y as f64) < (g.main.world_surface.get() * 16.0f64)));
+        if g.main.remix_world.get() {
+            let mut num12: f32 = (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().position.get().x / 16.0f32);
+            let mut num13: f32 = (unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().position.get().y / 16.0f32);
+            flag3 = (flag3
+                | (((((num12 as f64) < ((g.main.max_tiles_x.get() as f64) * 0.43f64)) || ((num12 as f64) > ((g.main.max_tiles_x.get() as f64) * 0.57f64)))
+                    && ((num13 as f64) > g.main.rock_layer.get()))
+                    && (num13 < ((g.main.max_tiles_y.get() - 350i32) as f32))));
+        }
+        if (flag3 && (num < 39i32)) {
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4918i32,
+                Default::default(),
+            );
+        }
+        if (player::get_zone_jungle(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) && (num < 39i32)) {
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4875i32,
+                Default::default(),
+            );
+        }
+        if (player::get_zone_hallow(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get()) && (num < 39i32)) {
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4916i32,
+                Default::default(),
+            );
+        }
+        if ((player::get_zone_glowshroom(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get())
+            && (!g.main.remix_world.get()
+                || !player::get_zone_underworld_height(g, &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get())))
+            && (num < 39i32))
+        {
+            crate::given::item_set_defaults(
+                g,
+                &array
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .get(),
+                4921i32,
+                Default::default(),
+            );
+        }
+    }
+    {
+        let mut num14: i32 = 0i32;
+        while (num14 < num) {
+            array.at((num14) as usize).get().is_a_shop_item.set(true);
+            num14 += 1;
+        }
+    }
+}
+
+/// `Chest.SetupTravelShop` (Chest.cs:1269).
 pub fn setup_travel_shop<'a>(g: &'a Gen) {
-    cut("later: Terraria.Chest.SetupTravelShop")
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.main.travel_shop.r() }.len()) {
+            unsafe { g.main.travel_shop.r() }.at((i) as usize).set(0i32);
+            i += 1;
+        }
+    }
+    let mut player_with_highest_luck: Ref<player::Object> = player::get_player_with_highest_luck(g);
+    let mut num: i32 = g.rand().next_i32_i32(4i32, 7i32);
+    if (player::roll_luck(g, &player_with_highest_luck, 4i32) == 0i32) {
+        num += 1;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, 8i32) == 0i32) {
+        num += 1;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, 16i32) == 0i32) {
+        num += 1;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, 32i32) == 0i32) {
+        num += 1;
+    }
+    if (main::get_expert_mode(g) && (player::roll_luck(g, &player_with_highest_luck, 2i32) == 0i32)) {
+        num += 1;
+    }
+    if g.npc.peddlers_satchel_was_used.get() {
+        num += 1;
+    }
+    if g.main.tenth_anniversary_world.get() {
+        if !g.main.get_good_world.get() {
+            num += 1;
+        }
+        num += 1;
+    }
+    let mut count: i32 = 0i32;
+    let mut added: i32 = 0i32;
+    let mut array: Arr<i32> = Arr::<i32>::from_vec(vec![100i32, 200i32, 300i32, 400i32, 500i32, 600i32]);
+    let mut rarity: Arr<i32> = array.clone();
+    let mut num2: i32 = 0i32;
+    if g.main.hard_mode.get() {
+        let mut it: i32 = 0i32;
+        'l2: while (num2 < 5000i32) {
+            num2 += 1;
+            chest::setup_travel_shop_adjust_slot_rarities(g, num2, &mut rarity);
+            chest::setup_travel_shop_get_item(g, player_with_highest_luck.clone(), rarity.clone(), &mut it, 2i32);
+            if chest::setup_travel_shop_can_add_item_to_shop(g, it) {
+                chest::setup_travel_shop_add_to_shop(g, it, &mut added, &mut count);
+                break 'l2;
+            }
+        }
+    }
+    while (added < num) {
+        let mut it2: i32 = 0i32;
+        chest::setup_travel_shop_get_item(g, player_with_highest_luck.clone(), array.clone(), &mut it2, 0i32);
+        if chest::setup_travel_shop_can_add_item_to_shop(g, it2) {
+            chest::setup_travel_shop_add_to_shop(g, it2, &mut added, &mut count);
+        }
+    }
+    rarity = array.clone();
+    num2 = 0i32;
+    let mut it3: i32 = 0i32;
+    'l4: while (num2 < 5000i32) {
+        num2 += 1;
+        chest::setup_travel_shop_adjust_slot_rarities(g, num2, &mut rarity);
+        chest::setup_travel_shop_get_painting(g, player_with_highest_luck.clone(), rarity.clone(), &mut it3, 0i32);
+        if chest::setup_travel_shop_can_add_item_to_shop(g, it3) {
+            chest::setup_travel_shop_add_to_shop(g, it3, &mut added, &mut count);
+            break 'l4;
+        }
+    }
+}
+
+/// `Chest.SetupTravelShop_AddToShop` (Chest.cs:702).
+pub fn setup_travel_shop_add_to_shop<'a>(g: &'a Gen, mut item_id: i32, added: &mut i32, count: &mut i32) {
+    if (item_id == 0i32) {
+        return;
+    }
+    (*added) += 1;
+    unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(item_id);
+    (*count) += 1;
+    if (item_id == 2260i32) {
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(2261i32);
+        (*count) += 1;
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(2262i32);
+        (*count) += 1;
+    }
+    if (item_id == 5680i32) {
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(5681i32);
+        (*count) += 1;
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(5682i32);
+        (*count) += 1;
+    }
+    if (item_id == 4555i32) {
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(4556i32);
+        (*count) += 1;
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(4557i32);
+        (*count) += 1;
+    }
+    if (item_id == 4321i32) {
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(4322i32);
+        (*count) += 1;
+    }
+    if (item_id == 4323i32) {
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(4324i32);
+        (*count) += 1;
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(4365i32);
+        (*count) += 1;
+    }
+    if (item_id == 5390i32) {
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(5386i32);
+        (*count) += 1;
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(5387i32);
+        (*count) += 1;
+    }
+    if (item_id == 4666i32) {
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(4664i32);
+        (*count) += 1;
+        unsafe { g.main.travel_shop.r() }.at((*count) as usize).set(4665i32);
+        (*count) += 1;
+    }
+    if (item_id == 3637i32) {
+        (*count) -= 1;
+        match g.rand().next_i32(6i32) {
+            0i32 => {
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3637i32);
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3642i32);
+            }
+            1i32 => {
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3621i32);
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3622i32);
+            }
+            2i32 => {
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3634i32);
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3639i32);
+            }
+            3i32 => {
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3633i32);
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3638i32);
+            }
+            4i32 => {
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3635i32);
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3640i32);
+            }
+            5i32 => {
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3636i32);
+                g.main
+                    .travel_shop
+                    .get()
+                    .at(({
+                        let o_ = (*count);
+                        (*count) = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(3641i32);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `Chest.SetupTravelShop_AdjustSlotRarities` (Chest.cs:950).
+#[inline]
+pub fn setup_travel_shop_adjust_slot_rarities<'a>(g: &'a Gen, mut slot_item_attempts: i32, rarity: &mut Arr<i32>) {
+    if (((*rarity).at((5i32) as usize).get() > 1i32) && (slot_item_attempts > 4700i32)) {
+        (*rarity).at((5i32) as usize).set(1i32);
+    }
+    if (((*rarity).at((4i32) as usize).get() > 1i32) && (slot_item_attempts > 4600i32)) {
+        (*rarity).at((4i32) as usize).set(1i32);
+    }
+    if (((*rarity).at((3i32) as usize).get() > 1i32) && (slot_item_attempts > 4500i32)) {
+        (*rarity).at((3i32) as usize).set(1i32);
+    }
+    if (((*rarity).at((2i32) as usize).get() > 1i32) && (slot_item_attempts > 4400i32)) {
+        (*rarity).at((2i32) as usize).set(1i32);
+    }
+    if (((*rarity).at((1i32) as usize).get() > 1i32) && (slot_item_attempts > 4300i32)) {
+        (*rarity).at((1i32) as usize).set(1i32);
+    }
+    if (((*rarity).at((0i32) as usize).get() > 1i32) && (slot_item_attempts > 4200i32)) {
+        (*rarity).at((0i32) as usize).set(1i32);
+    }
+}
+
+/// `Chest.SetupTravelShop_CanAddItemToShop` (Chest.cs:791).
+#[inline]
+pub fn setup_travel_shop_can_add_item_to_shop<'a>(g: &'a Gen, mut it: i32) -> bool {
+    if (it == 0i32) {
+        return false;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.main.travel_shop.r() }.len()) {
+            if (unsafe { g.main.travel_shop.r() }.at((i) as usize).get() == it) {
+                return false;
+            }
+            if (it == 3637i32) {
+                let mut num: i32 = unsafe { g.main.travel_shop.r() }.at((i) as usize).get();
+                if ((((num - 3621i32) as u32) <= 1u32) || (((num - 3633i32) as u32) <= 9u32)) {
+                    return false;
+                }
+            }
+            i += 1;
+        }
+    }
+    return true;
+}
+
+/// `Chest.SetupTravelShop_GetItem` (Chest.cs:978).
+pub fn setup_travel_shop_get_item<'a>(
+    g: &'a Gen,
+    mut player_with_highest_luck: Ref<player::Object>,
+    mut rarity: Arr<i32>,
+    it: &mut i32,
+    mut minimum_rarity: i32,
+) {
+    if ((minimum_rarity <= 4i32) && (player::roll_luck(g, &player_with_highest_luck, rarity.at((4i32) as usize).get()) == 0i32)) {
+        (*it) = 3309i32;
+    }
+    if ((minimum_rarity <= 3i32) && (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32)) {
+        (*it) = 3314i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((5i32) as usize).get()) == 0i32) {
+        (*it) = 1987i32;
+    }
+    if (minimum_rarity > 4i32) {
+        return;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((4i32) as usize).get()) == 0i32) && g.main.hard_mode.get()) {
+        (*it) = 2270i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((4i32) as usize).get()) == 0i32) && g.main.hard_mode.get()) {
+        (*it) = 4760i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((4i32) as usize).get()) == 0i32) {
+        (*it) = 2278i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((4i32) as usize).get()) == 0i32) {
+        (*it) = 2271i32;
+    }
+    if (minimum_rarity > 3i32) {
+        return;
+    }
+    if (((((player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) && g.main.hard_mode.get())
+        && g.npc.downed_mech_boss1.get())
+        && g.npc.downed_mech_boss2.get())
+        && g.npc.downed_mech_boss3.get())
+    {
+        (*it) = 2223i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 2272i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 2276i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 2284i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 2285i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 2286i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 2287i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 4744i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) && g.npc.downed_boss3.get()) {
+        (*it) = 2296i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 3628i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) && g.main.hard_mode.get()) {
+        (*it) = 4091i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 4603i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 4604i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 5297i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 4605i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) {
+        (*it) = 4550i32;
+    }
+    if (minimum_rarity > 2i32) {
+        return;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 5680i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 2268i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.world_gen.shadow_orb_smashed.get()) {
+        (*it) = 2269i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 1988i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 2275i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 2279i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 2277i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 4555i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 4321i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 4323i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 5390i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 4549i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 4561i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 4774i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 5136i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 5305i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 4562i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 4558i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 4559i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 4563i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 4666i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32)
+        && ((((((g.npc.downed_deerclops.get() || g.npc.downed_slime_king.get()) || g.npc.downed_boss1.get()) || g.npc.downed_boss2.get())
+            || g.npc.downed_boss3.get())
+            || g.npc.downed_queen_bee.get())
+            || g.main.hard_mode.get()))
+    {
+        (*it) = 4347i32;
+        if g.main.hard_mode.get() {
+            (*it) = 4348i32;
+        }
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.npc.downed_boss1.get()) {
+        (*it) = 3262i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.npc.downed_mech_boss_any.get()) {
+        (*it) = 3284i32;
+    }
+    if (minimum_rarity > 1i32) {
+        return;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+        (*it) = 5600i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+        (*it) = 2267i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+        (*it) = 2214i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+        (*it) = 2215i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+        (*it) = 2216i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+        (*it) = 2217i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+        (*it) = 3624i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+        (*it) = 2273i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+        (*it) = 2274i32;
+    }
+    if (minimum_rarity <= 0i32) {
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((0i32) as usize).get()) == 0i32) {
+            (*it) = 2266i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((0i32) as usize).get()) == 0i32) {
+            (*it) = (2281i32 + g.rand().next_i32(3i32));
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((0i32) as usize).get()) == 0i32) {
+            (*it) = 2258i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((0i32) as usize).get()) == 0i32) {
+            (*it) = 2242i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((0i32) as usize).get()) == 0i32) {
+            (*it) = 2260i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((0i32) as usize).get()) == 0i32) {
+            (*it) = 3637i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((0i32) as usize).get()) == 0i32) {
+            (*it) = 4420i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((0i32) as usize).get()) == 0i32) {
+            (*it) = 3119i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((0i32) as usize).get()) == 0i32) {
+            (*it) = 3118i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((0i32) as usize).get()) == 0i32) {
+            (*it) = 3099i32;
+        }
+    }
+}
+
+/// `Chest.SetupTravelShop_GetPainting` (Chest.cs:815).
+pub fn setup_travel_shop_get_painting<'a>(
+    g: &'a Gen,
+    mut player_with_highest_luck: Ref<player::Object>,
+    mut rarity: Arr<i32>,
+    it: &mut i32,
+    mut minimum_rarity: i32,
+) {
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) && !g.main.dont_starve_world.get()) {
+        (*it) = 5121i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) && !g.main.dont_starve_world.get()) {
+        (*it) = 5122i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) && !g.main.dont_starve_world.get()) {
+        (*it) = 5124i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((3i32) as usize).get()) == 0i32) && !g.main.dont_starve_world.get()) {
+        (*it) = 5123i32;
+    }
+    if (minimum_rarity > 2i32) {
+        return;
+    }
+    if (((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.main.hard_mode.get()) && g.npc.downed_moonlord.get())
+    {
+        (*it) = 3596i32;
+    }
+    if (((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.main.hard_mode.get()) && g.npc.downed_martians.get())
+    {
+        (*it) = 2865i32;
+    }
+    if (((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.main.hard_mode.get()) && g.npc.downed_martians.get())
+    {
+        (*it) = 2866i32;
+    }
+    if (((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.main.hard_mode.get()) && g.npc.downed_martians.get())
+    {
+        (*it) = 2867i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.npc.downed_frost.get()) {
+        (*it) = 3055i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.npc.downed_frost.get()) {
+        (*it) = 3056i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.npc.downed_frost.get()) {
+        (*it) = 3057i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.npc.downed_frost.get()) {
+        (*it) = 3058i32;
+    }
+    if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.npc.downed_frost.get()) {
+        (*it) = 3059i32;
+    }
+    if (((player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) && g.main.hard_mode.get()) && g.npc.downed_moonlord.get())
+    {
+        (*it) = 5243i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 5530i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 5633i32;
+    }
+    if (player::roll_luck(g, &player_with_highest_luck, rarity.at((2i32) as usize).get()) == 0i32) {
+        (*it) = 5636i32;
+    }
+    if (minimum_rarity <= 1i32) {
+        if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) && g.main.dont_starve_world.get()) {
+            (*it) = 5121i32;
+        }
+        if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) && g.main.dont_starve_world.get()) {
+            (*it) = 5122i32;
+        }
+        if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) && g.main.dont_starve_world.get()) {
+            (*it) = 5124i32;
+        }
+        if ((player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) && g.main.dont_starve_world.get()) {
+            (*it) = 5123i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+            (*it) = 5225i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+            (*it) = 5229i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+            (*it) = 5232i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+            (*it) = 5389i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+            (*it) = 5233i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+            (*it) = 5241i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+            (*it) = 5244i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+            (*it) = 5487i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+            (*it) = 5242i32;
+        }
+        if (player::roll_luck(g, &player_with_highest_luck, rarity.at((1i32) as usize).get()) == 0i32) {
+            (*it) = 5531i32;
+        }
+    }
+}
+
+/// `Chest.Unlock` (Chest.cs:340).
+pub fn unlock<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (((g.grid.at(x, y).is_null() || g.grid.at((x + 1i32), y).is_null()) || g.grid.at(x, (y + 1i32)).is_null())
+        || g.grid.at((x + 1i32), (y + 1i32)).is_null())
+    {
+        return false;
+    }
+    let mut num: i16 = 0i16;
+    let mut type_: i32 = 0i32;
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, x, y);
+    let mut type2: i32 = (tile_safely.type_.get() as i32);
+    let mut num2: i32 = ((tile_safely.frame_x.get() as i32) / 36i32);
+    's1: {
+        match type2 {
+            21i32 => match num2 {
+                2i32 => {
+                    num = 36i16;
+                    type_ = 11i32;
+                    achievements_helper::notify_progression_event(g, 19i32);
+                }
+                4i32 => {
+                    num = 36i16;
+                    type_ = 11i32;
+                }
+                23i32 | 24i32 | 25i32 | 26i32 | 27i32 => {
+                    if !g.npc.downed_plant_boss.get() {
+                        return false;
+                    }
+                    num = 180i16;
+                    type_ = 11i32;
+                    achievements_helper::notify_progression_event(g, 20i32);
+                }
+                36i32 | 38i32 | 40i32 => {
+                    num = 36i16;
+                    type_ = 11i32;
+                }
+                _ => {
+                    return false;
+                }
+            },
+            467i32 => {
+                if (num2 == 13i32) {
+                    if !g.npc.downed_plant_boss.get() {
+                        return false;
+                    }
+                    num = 36i16;
+                    type_ = 11i32;
+                    achievements_helper::notify_progression_event(g, 20i32);
+                    break 's1;
+                }
+                return false;
+            }
+            _ => {}
+        }
+    }
+    crate::effects::sound_of_near(g, 22i32, (x * 16i32), (y * 16i32), 1i32, 1.0f32, 0.0f32);
+    {
+        let mut i: i32 = x;
+        while (i <= (x + 1i32)) {
+            {
+                let mut j: i32 = y;
+                while (j <= (y + 1i32)) {
+                    let mut tile_safely2: TileRef<'a> = framing::get_tile_safely_i32_i32(g, i, j);
+                    if ((tile_safely2.type_.get() as i32) == type2) {
+                        tile_safely2.frame_x.set((((tile_safely2.frame_x.get() as i32) - (num as i32)) as i16));
+                        g.grid.at(i, j).set_data(tile_safely2.data());
+                        {
+                            let mut k: i32 = 0i32;
+                            while (k < 4i32) {
+                                crate::effects::new_dust(
+                                    g,
+                                    dust::new_dust,
+                                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                                    16i32,
+                                    16i32,
+                                    type_,
+                                    0.0f32,
+                                    0.0f32,
+                                    0i32,
+                                    Default::default(),
+                                    1.0f32,
+                                );
+                                k += 1;
+                            }
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return true;
+}
+
+/// `Chest.UpdateChestFrames` (Chest.cs:3606).
+pub fn update_chest_frames<'a>(g: &'a Gen) {
+    let mut num: i32 = 8000i32;
+    g.chest.chest_in_use.get().clear();
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            if ((unsafe { g.main.player.r() }.at((i) as usize).get().active.get() && (unsafe { g.main.player.r() }.at((i) as usize).get().chest.get() >= 0i32))
+                && (unsafe { g.main.player.r() }.at((i) as usize).get().chest.get() < num))
+            {
+                g.chest.chest_in_use.get().add(unsafe { g.main.player.r() }.at((i) as usize).get().chest.get());
+            }
+            i += 1;
+        }
+    }
+    let mut chest: Ref<chest::Object> = Default::default();
+    {
+        let mut j: i32 = 0i32;
+        while (j < num) {
+            chest = unsafe { g.main.chest.r() }.at((j) as usize).get();
+            if !chest.is_null() {
+                if g.chest.chest_in_use.get().contains(&j) {
+                    chest.frame_counter.set(chest.frame_counter.get() + 1);
+                } else {
+                    chest.frame_counter.set(chest.frame_counter.get() - 1);
+                }
+                if ((chest.eating_animation_time.get() == 9i32) && (chest.frame.get() == 1i32)) {
+                    crate::effects::sound_of_at(
+                        g,
+                        7i32,
+                        Vector2::new_f32_f32((((chest.x.get() * 16i32) + 16i32) as f32), (((chest.y.get() * 16i32) + 16i32) as f32)),
+                        1i32,
+                        0.0f32,
+                    );
+                }
+                if (chest.eating_animation_time.get() > 0i32) {
+                    chest.eating_animation_time.set(chest.eating_animation_time.get() - 1);
+                }
+                if (chest.frame_counter.get() < chest.eating_animation_time.get()) {
+                    chest.frame_counter.set(chest.eating_animation_time.get());
+                }
+                if (chest.frame_counter.get() < 0i32) {
+                    chest.frame_counter.set(0i32);
+                }
+                if (chest.frame_counter.get() > 10i32) {
+                    chest.frame_counter.set(10i32);
+                }
+                if (chest.frame_counter.get() == 0i32) {
+                    chest.frame.set(0i32);
+                } else if (chest.frame_counter.get() == 10i32) {
+                    chest.frame.set(2i32);
+                } else {
+                    chest.frame.set(1i32);
+                }
+            }
+            j += 1;
+        }
+    }
 }
 
 /// `Chest.UsingChest` (Chest.cs:492).
@@ -410,8 +6758,17 @@ pub fn visualize_chest_transfer<'a>(
         false,
         false,
     );
-    {
-        let n1_: u8 = 24u8;
-        crate::given::note(g, "GameContent.Drawing.ParticleOrchestrator.BroadcastOrRequestParticleSpawn", &[n1_ as f64]);
-    };
+    crate::effects::particles(
+        g,
+        false,
+        24u8,
+        {
+            let mut o_ = particle_orchestra_settings::Struct::default();
+            o_.position_in_world = position;
+            o_.movement_vector = Vector2::op_subtraction(chest_position, position);
+            o_.unique_info_piece = (item_type | (bits_byte::op_implicit_bits_byte(g, bits_byte) as i32).wrapping_shl(24i32 as u32));
+            o_
+        },
+        None,
+    );
 }

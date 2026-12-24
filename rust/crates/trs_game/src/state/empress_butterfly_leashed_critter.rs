@@ -31,3 +31,91 @@ pub fn class_start<'a>(g: &'a Gen) {
         })
     });
 }
+
+/// `GameContent.LeashedEntities.EmpressButterflyLeashedCritter.CopyToDummy` (EmpressButterflyLeashedCritter.cs:15).
+#[inline]
+pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    flyer_leashed_critter::copy_to_dummy(g, this);
+    unsafe { g.leashed_critter.dummy.get().ai.r() }.at((2i32) as usize).set(this.empress_butterfly_leashed_critter_fade_amount.get());
+    npc::set_opacity(g, &g.leashed_critter.dummy.get(), empress_butterfly_leashed_critter::get_opacity(g, this));
+}
+
+/// `GameContent.LeashedEntities.EmpressButterflyLeashedCritter.get_Opacity` (EmpressButterflyLeashedCritter.cs:13).
+#[inline]
+pub fn get_opacity<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> f32 {
+    return utils::get_lerp_value_f32_f32_f32_bool(g, 60.0f32, 25.0f32, this.empress_butterfly_leashed_critter_fade_amount.get(), true);
+}
+
+/// `GameContent.LeashedEntities.EmpressButterflyLeashedCritter.VisualEffects` (EmpressButterflyLeashedCritter.cs:22).
+pub fn visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::visual_effects(g, this);
+    let mut rgb: Vector3 = Vector3::op_multiply_vector3_f32(
+        (main::hsl_to_rgb_f32_f32_f32_u8(g, ((g.main.global_time_wrapped_hourly.get() * 0.33f32) % 1.0f32), 1.0f32, 0.5f32, 255u8)).to_vector3(),
+        0.3f32,
+    );
+    rgb = Vector3::op_addition(rgb, Vector3::op_multiply_vector3_f32(Vector3::one(), 0.1f32));
+    ();
+    let mut value: bool =
+        (utils::distance_vector2_vector2(g, player::entity_get_center(g, &main::get_local_player(g)), leashed_entity::get_center(g, this)) > 300.0f32);
+    this.empress_butterfly_leashed_critter_fade_amount.set(math_helper::clamp(
+        (this.empress_butterfly_leashed_critter_fade_amount.get() + (utils::to_direction_int(g, value) as f32)),
+        0.0f32,
+        50.0f32,
+    ));
+    if !(this.empress_butterfly_leashed_critter_fade_amount.get() > 0.0f32) {
+        return;
+    }
+    let mut opacity: f32 = empress_butterfly_leashed_critter::get_opacity(g, this);
+    let mut num: i32 = 1i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < num) {
+            if (g.rand().next_i32(5i32) == 0i32) {
+                let mut num2: f32 = math_helper::lerp(0.9f32, 0.6f32, opacity);
+                let mut new_color: Color = Color::op_multiply(
+                    main::hsl_to_rgb_f32_f32_f32_u8(g, ((g.main.global_time_wrapped_hourly.get() * 0.3f32) % 1.0f32), 1.0f32, 0.5f32, 255u8),
+                    0.5f32,
+                );
+                let mut num3: i32 = crate::effects::new_dust(
+                    g,
+                    dust::new_dust,
+                    this.position.get(),
+                    this.width.get(),
+                    this.height.get(),
+                    267i32,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    new_color,
+                    1.0f32,
+                );
+                unsafe { g.main.dust.r() }.at((num3) as usize).get().position.set(Vector2::op_addition(
+                    leashed_entity::get_center(g, this),
+                    utils::next_vector2_circular(g, g.rand().clone(), (this.width.get() as f32), (this.height.get() as f32)),
+                ));
+                unsafe { g.main.dust.r() }.at((num3) as usize).get().velocity.set(Vector2::op_multiply_vector2_f32(
+                    unsafe { g.main.dust.r() }.at((num3) as usize).get().velocity.get(),
+                    (utils::next_float_unified_random(g, g.rand().clone()) * 0.8f32),
+                ));
+                unsafe { g.main.dust.r() }.at((num3) as usize).get().velocity.set(Vector2::op_addition(
+                    unsafe { g.main.dust.r() }.at((num3) as usize).get().velocity.get(),
+                    Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.6f32),
+                ));
+                unsafe { g.main.dust.r() }.at((num3) as usize).get().no_gravity.set(true);
+                unsafe { g.main.dust.r() }
+                    .at((num3) as usize)
+                    .get()
+                    .fade_in
+                    .set((0.6f32 + ((utils::next_float_unified_random(g, g.rand().clone()) * 0.7f32) * num2)));
+                unsafe { g.main.dust.r() }.at((num3) as usize).get().scale.set(0.35f32);
+                if (num3 != 6000i32) {
+                    let mut dust: Ref<dust::Object> = dust::clone_dust_i32(g, num3);
+                    dust.scale.set((dust.scale.get() / 2.0f32));
+                    dust.fade_in.set((dust.fade_in.get() * 0.85f32));
+                    dust.color.set(Color::op_multiply(Color::new_i32_i32_i32_i32(255i32, 255i32, 255i32, 255i32), 0.5f32));
+                }
+            }
+            i += 1;
+        }
+    }
+}

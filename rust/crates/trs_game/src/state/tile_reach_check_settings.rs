@@ -46,3 +46,99 @@ pub fn class_start<'a>(g: &'a Gen) {
         })
     });
 }
+
+/// `DataStructures.TileReachCheckSettings.GetRanges` (TileReachCheckSettings.cs:28).
+#[inline]
+pub fn get_ranges<'a>(g: &'a Gen, this: &mut tile_reach_check_settings::Struct, x: &mut i32, y: &mut i32) {
+    (*x) = (g.player.tile_range_x.get() * this.tile_range_multiplier);
+    (*y) = (g.player.tile_range_y.get() * this.tile_range_multiplier);
+    if this.tile_reach_limit.is_some() {
+        if ((*x) > this.tile_reach_limit.expect("InvalidOperationException")) {
+            (*x) = this.tile_reach_limit.expect("InvalidOperationException");
+        }
+        if ((*y) > this.tile_reach_limit.expect("InvalidOperationException")) {
+            (*y) = this.tile_reach_limit.expect("InvalidOperationException");
+        }
+    }
+    if this.override_x_reach.is_some() {
+        (*x) = this.override_x_reach.expect("InvalidOperationException");
+    }
+    if this.override_y_reach.is_some() {
+        (*y) = this.override_y_reach.expect("InvalidOperationException");
+    }
+}
+
+/// `DataStructures.TileReachCheckSettings.GetTileRegion` (TileReachCheckSettings.cs:64).
+#[inline]
+pub fn get_tile_region_player_i32<'a>(g: &'a Gen, this: &mut tile_reach_check_settings::Struct, mut player: Ref<player::Object>, mut tb: i32) -> Rectangle {
+    let mut lx: i32 = Default::default();
+    let mut ly: i32 = Default::default();
+    let mut hx: i32 = Default::default();
+    let mut hy: i32 = Default::default();
+    tile_reach_check_settings::get_tile_region_player_ref_i32_ref_i32_ref_i32_ref_i32_i32(g, this, player.clone(), &mut lx, &mut ly, &mut hx, &mut hy, tb);
+    return Rectangle::new(lx, ly, (hx - lx), (hy - ly));
+}
+
+/// `DataStructures.TileReachCheckSettings.GetTileRegion` (TileReachCheckSettings.cs:53).
+#[inline]
+pub fn get_tile_region_player_ref_i32_ref_i32_ref_i32_ref_i32_i32<'a>(
+    g: &'a Gen,
+    this: &mut tile_reach_check_settings::Struct,
+    mut player: Ref<player::Object>,
+    lx: &mut i32,
+    ly: &mut i32,
+    hx: &mut i32,
+    hy: &mut i32,
+    mut tb: i32,
+) {
+    let mut x: i32 = Default::default();
+    let mut y: i32 = Default::default();
+    tile_reach_check_settings::get_ranges(g, this, &mut x, &mut y);
+    x = (x + tb);
+    y = (y + tb);
+    (*lx) = (i32_f64(((player.position.get().x / 16.0f32) as f64)) - x);
+    (*hx) = ((i32_f64(math::ceiling((((player.position.get().x + (player.width.get() as f32)) / 16.0f32) as f64))) - 1i32) + x);
+    (*ly) = (i32_f64(((player.position.get().y / 16.0f32) as f64)) - y);
+    (*hy) = ((i32_f64(math::ceiling((((player.position.get().y + (player.height.get() as f32)) / 16.0f32) as f64))) - 1i32) + y);
+}
+
+/// `DataStructures.TileReachCheckSettings.GetWorldRegion` (TileReachCheckSettings.cs:81).
+#[inline]
+pub fn get_world_region_player_i32<'a>(g: &'a Gen, this: &mut tile_reach_check_settings::Struct, mut player: Ref<player::Object>, mut tb: i32) -> Rectangle {
+    let mut lx: i32 = Default::default();
+    let mut ly: i32 = Default::default();
+    let mut hx: i32 = Default::default();
+    let mut hy: i32 = Default::default();
+    tile_reach_check_settings::get_world_region_player_ref_i32_ref_i32_ref_i32_ref_i32_i32(g, this, player.clone(), &mut lx, &mut ly, &mut hx, &mut hy, tb);
+    return Rectangle::new(lx, ly, (hx - lx), (hy - ly));
+}
+
+/// `DataStructures.TileReachCheckSettings.GetWorldRegion` (TileReachCheckSettings.cs:70).
+#[inline]
+pub fn get_world_region_player_ref_i32_ref_i32_ref_i32_ref_i32_i32<'a>(
+    g: &'a Gen,
+    this: &mut tile_reach_check_settings::Struct,
+    mut player: Ref<player::Object>,
+    lx: &mut i32,
+    ly: &mut i32,
+    hx: &mut i32,
+    hy: &mut i32,
+    mut tb: i32,
+) {
+    tile_reach_check_settings::get_tile_region_player_ref_i32_ref_i32_ref_i32_ref_i32_i32(
+        g,
+        this,
+        player.clone(),
+        &mut (*lx),
+        &mut (*ly),
+        &mut (*hx),
+        &mut (*hy),
+        tb,
+    );
+    (*lx) = ((*lx) * 16i32);
+    (*ly) = ((*ly) * 16i32);
+    (*hx) = ((*hx) * 16i32);
+    (*hy) = ((*hy) * 16i32);
+    (*hx) = ((*hx) + 15i32);
+    (*hy) = ((*hy) + 15i32);
+}

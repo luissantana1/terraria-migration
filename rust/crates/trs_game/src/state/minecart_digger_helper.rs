@@ -19,6 +19,66 @@ impl Statics {
     }
 }
 
+/// `GameContent.MinecartDiggerHelper.AlreadyLeadsIntoWantedTrack` (MinecartDiggerHelper.cs:99).
+#[inline]
+pub fn already_leads_into_wanted_track<'a>(
+    g: &'a Gen,
+    this: &Ref<minecart_digger_helper::Object>,
+    mut tile_coords_of_front_wheel: Point,
+    mut tile_coords_we_want_to_reach: Point,
+) -> bool {
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_point(g, tile_coords_of_front_wheel);
+    let mut tile_safely2: TileRef<'a> = framing::get_tile_safely_point(g, tile_coords_we_want_to_reach);
+    if (!tile::active(g, tile_safely) || ((tile_safely.type_.get() as i32) != 314i32)) {
+        return false;
+    }
+    if (!tile::active(g, tile_safely2) || ((tile_safely2.type_.get() as i32) != 314i32)) {
+        return false;
+    }
+    let mut expected_start_left: Option<i32> = Default::default();
+    let mut expected_start_right: Option<i32> = Default::default();
+    let mut expected_end_left: Option<i32> = Default::default();
+    let mut expected_end_right: Option<i32> = Default::default();
+    minecart_digger_helper::get_expected_directions(
+        g,
+        tile_coords_of_front_wheel,
+        tile_coords_we_want_to_reach,
+        &mut expected_start_left,
+        &mut expected_start_right,
+        &mut expected_end_left,
+        &mut expected_end_right,
+    );
+    if !minecart::get_are_expectations_for_sides_met(g, tile_coords_of_front_wheel, expected_start_left, expected_start_right) {
+        return false;
+    }
+    if !minecart::get_are_expectations_for_sides_met(g, tile_coords_we_want_to_reach, expected_end_left, expected_end_right) {
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.MinecartDiggerHelper.CanConsumeATrackItem` (MinecartDiggerHelper.cs:58).
+#[inline]
+pub fn can_consume_a_track_item<'a>(g: &'a Gen, this: &Ref<minecart_digger_helper::Object>, mut player: Ref<player::Object>) -> bool {
+    return !minecart_digger_helper::find_minecart_track_item(g, this, player.clone()).is_null();
+}
+
+/// `GameContent.MinecartDiggerHelper.CanGetPastTile` (MinecartDiggerHelper.cs:172).
+#[inline]
+pub fn can_get_past_tile<'a>(g: &'a Gen, this: &Ref<minecart_digger_helper::Object>, mut x: i32, mut y: i32) -> bool {
+    if (world_gen::check_tile_breakability(g, x, y) != 0i32) {
+        return false;
+    }
+    if world_gen::check_tile_breakability2_should_tile_survive(g, x, y) {
+        return false;
+    }
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if (tile::active(g, tile) && ((((tile.type_.get() as i32) == 26i32) && !g.main.hard_mode.get()) || !world_gen::can_kill_tile_i32_i32(g, x, y))) {
+        return false;
+    }
+    return true;
+}
+
 /// What `Terraria.GameContent.MinecartDiggerHelper` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.MinecartDiggerHelper") {
@@ -27,4 +87,195 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.MinecartDiggerHelper.Instance", || {
         g.minecart_digger_helper.instance.set(Ref::new(minecart_digger_helper::Object::default()))
     });
+}
+
+/// `GameContent.MinecartDiggerHelper.ConsumeATrackItem` (MinecartDiggerHelper.cs:63).
+#[inline]
+pub fn consume_a_track_item<'a>(g: &'a Gen, this: &Ref<minecart_digger_helper::Object>, mut player: Ref<player::Object>) {
+    let mut item: Ref<item::Object> = minecart_digger_helper::find_minecart_track_item(g, this, player.clone());
+    item.stack.set(item.stack.get() - 1);
+    if (item.stack.get() == 0i32) {
+        item::turn_to_air(g, &item);
+    }
+}
+
+/// `GameContent.MinecartDiggerHelper.CorrectTrackConnections` (MinecartDiggerHelper.cs:148).
+#[inline]
+pub fn correct_track_connections<'a>(g: &'a Gen, this: &Ref<minecart_digger_helper::Object>, mut start_coords: Point, mut end_coords: Point) {
+    let mut expected_start_left: Option<i32> = Default::default();
+    let mut expected_start_right: Option<i32> = Default::default();
+    let mut expected_end_left: Option<i32> = Default::default();
+    let mut expected_end_right: Option<i32> = Default::default();
+    minecart_digger_helper::get_expected_directions(
+        g,
+        start_coords,
+        end_coords,
+        &mut expected_start_left,
+        &mut expected_start_right,
+        &mut expected_end_left,
+        &mut expected_end_right,
+    );
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_point(g, start_coords);
+    let mut tile_safely2: TileRef<'a> = framing::get_tile_safely_point(g, end_coords);
+    if (tile::active(g, tile_safely) && ((tile_safely.type_.get() as i32) == 314i32)) {
+        minecart::try_fitting_tile_orientation(g, start_coords, expected_start_left, expected_start_right);
+    }
+    if (tile::active(g, tile_safely2) && ((tile_safely2.type_.get() as i32) == 314i32)) {
+        minecart::try_fitting_tile_orientation(g, end_coords, expected_end_left, expected_end_right);
+    }
+}
+
+/// `GameContent.MinecartDiggerHelper.DoTheTracksConnectProperly` (MinecartDiggerHelper.cs:143).
+#[inline]
+pub fn do_the_tracks_connect_properly<'a>(
+    g: &'a Gen,
+    this: &Ref<minecart_digger_helper::Object>,
+    mut tile_coords_of_front_wheel: Point,
+    mut tile_coords_we_want_to_reach: Point,
+) -> bool {
+    return minecart_digger_helper::already_leads_into_wanted_track(g, this, tile_coords_of_front_wheel, tile_coords_we_want_to_reach);
+}
+
+/// `GameContent.MinecartDiggerHelper.FindMinecartTrackItem` (MinecartDiggerHelper.cs:73).
+#[inline]
+pub fn find_minecart_track_item<'a>(g: &'a Gen, this: &Ref<minecart_digger_helper::Object>, mut player: Ref<player::Object>) -> Ref<item::Object> {
+    let mut result: Ref<item::Object> = Default::default();
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < 58i32) {
+            if ((player::get_selected_item(g, &player) != i)
+                || (((player.item_animation.get() <= 0i32) && (player.reuse_delay.get() <= 0i32)) && (player.item_time.get() <= 0i32)))
+            {
+                let mut item: Ref<item::Object> = unsafe { player.inventory.r() }.at((i) as usize).get();
+                if ((item.type_.get() == 2340i32) && (item.stack.get() > 0i32)) {
+                    result = item.clone();
+                    break 'l1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return result.clone();
+}
+
+/// `GameContent.MinecartDiggerHelper.GetExpectedDirections` (MinecartDiggerHelper.cs:123).
+#[inline]
+pub fn get_expected_directions<'a>(
+    g: &'a Gen,
+    mut start_coords: Point,
+    mut end_coords: Point,
+    expected_start_left: &mut Option<i32>,
+    expected_start_right: &mut Option<i32>,
+    expected_end_left: &mut Option<i32>,
+    expected_end_right: &mut Option<i32>,
+) {
+    let mut num: i32 = (end_coords.y - start_coords.y);
+    let mut num2: i32 = (end_coords.x - start_coords.x);
+    (*expected_start_left) = Default::default();
+    (*expected_start_right) = Default::default();
+    (*expected_end_left) = Default::default();
+    (*expected_end_right) = Default::default();
+    if (num2 == (-1i32)) {
+        (*expected_start_left) = Some(num);
+        (*expected_end_right) = Some((-num));
+    }
+    if (num2 == 1i32) {
+        (*expected_start_right) = Some(num);
+        (*expected_end_left) = Some((-num));
+    }
+}
+
+/// `GameContent.MinecartDiggerHelper.HasPickPower` (MinecartDiggerHelper.cs:163).
+#[inline]
+pub fn has_pick_power<'a>(g: &'a Gen, this: &Ref<minecart_digger_helper::Object>, mut player: Ref<player::Object>, mut x: i32, mut y: i32) -> bool {
+    if player::has_enough_pick_power_to_hurt_tile(g, &player, x, y) {
+        return true;
+    }
+    return false;
+}
+
+/// `GameContent.MinecartDiggerHelper.MineTheTileIfNecessary` (MinecartDiggerHelper.cs:200).
+#[inline]
+pub fn mine_the_tile_if_necessary<'a>(g: &'a Gen, this: &Ref<minecart_digger_helper::Object>, mut x: i32, mut y: i32) {
+    achievements_helper::set_currently_mining(g, true);
+    if tile::active(g, g.grid.at(x, y)) {
+        world_gen::kill_tile(g, x, y, false, false, false);
+        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+    }
+    achievements_helper::set_currently_mining(g, false);
+}
+
+/// `GameContent.MinecartDiggerHelper.PlaceATrack` (MinecartDiggerHelper.cs:190).
+#[inline]
+pub fn place_a_track<'a>(g: &'a Gen, this: &Ref<minecart_digger_helper::Object>, mut x: i32, mut y: i32) {
+    let mut num: i32 = 314i32;
+    let mut num2: i32 = 0i32;
+    if world_gen::place_tile(g, x, y, num, false, false, g.main.my_player.get(), num2) {
+        crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 1i32, (x as f32), (y as f32), (num as f32), num2, 0i32, 0i32);
+    }
+}
+
+/// `GameContent.MinecartDiggerHelper.TryDigging` (MinecartDiggerHelper.cs:10).
+pub fn try_digging<'a>(
+    g: &'a Gen,
+    this: &Ref<minecart_digger_helper::Object>,
+    mut player: Ref<player::Object>,
+    mut track_world_position: Vector2,
+    mut dig_direction_x: i32,
+    mut dig_direction_y: i32,
+) {
+    dig_direction_y = 0i32;
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, track_world_position);
+    if (((framing::get_tile_safely_point(g, point).type_.get() as i32) != 314i32) || ((point.y as f64) < g.main.world_surface.get())) {
+        return;
+    }
+    let mut point2: Point = point;
+    point2.x = (point2.x + dig_direction_x);
+    point2.y = (point2.y + dig_direction_y);
+    if (minecart_digger_helper::already_leads_into_wanted_track(g, this, point, point2)
+        || ((dig_direction_y == 0i32)
+            && (minecart_digger_helper::already_leads_into_wanted_track(g, this, point, Point::new(point2.x, (point2.y - 1i32)))
+                || minecart_digger_helper::already_leads_into_wanted_track(g, this, point, Point::new(point2.x, (point2.y + 1i32))))))
+    {
+        return;
+    }
+    let mut num: i32 = 5i32;
+    if (dig_direction_y != 0i32) {
+        num = 5i32;
+    }
+    let mut point3: Point = point2;
+    let mut point4: Point = point3;
+    point4.y = (point4.y - (num - 1i32));
+    let mut x: i32 = point4.x;
+    {
+        let mut i: i32 = point4.y;
+        while (i <= point3.y) {
+            if (!minecart_digger_helper::can_get_past_tile(g, this, x, i) || !minecart_digger_helper::has_pick_power(g, this, player.clone(), x, i)) {
+                return;
+            }
+            i += 1;
+        }
+    }
+    if minecart_digger_helper::can_consume_a_track_item(g, this, player.clone()) {
+        let mut x2: i32 = point4.x;
+        {
+            let mut j: i32 = point4.y;
+            while (j <= point3.y) {
+                minecart_digger_helper::mine_the_tile_if_necessary(g, this, x2, j);
+                j += 1;
+            }
+        }
+        minecart_digger_helper::consume_a_track_item(g, this, player.clone());
+        minecart_digger_helper::place_a_track(g, this, point2.x, point2.y);
+        {
+            let v_ = &player.velocity;
+            let w_ = math_helper::clamp(player.velocity.get().x, (-1.0f32), 1.0f32);
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        if !minecart_digger_helper::do_the_tracks_connect_properly(g, this, point, point2) {
+            minecart_digger_helper::correct_track_connections(g, this, point, point2);
+        }
+    }
 }

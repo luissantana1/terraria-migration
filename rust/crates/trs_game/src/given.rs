@@ -17,20 +17,31 @@ use trs_worldgen::vals::Color;
 pub struct Effect {
     pub what: &'static str,
     pub numbers: Vec<f64>,
+    pub text: Option<Str>,
 }
 
 #[derive(Default)]
-pub struct Effects(RefCell<Vec<Effect>>);
+pub struct Effects(RefCell<Vec<Effect>>, RefCell<Ref<trs_worldgen::rt::Rand>>);
 
 impl Effects {
     /// The effects since the last call, in their order.
     pub fn take(&self) -> Vec<Effect> {
         self.0.take()
     }
+    /// Dust and gore are made from now on, from this stream.
+    pub fn want(&self, stream: trs_worldgen::rt::Rand) {
+        *self.1.borrow_mut() = Ref::new(stream);
+    }
+    pub fn stream(&self) -> Option<Ref<trs_worldgen::rt::Rand>> {
+        Some(self.1.borrow().clone()).filter(|s| !s.is_null())
+    }
 }
 
 pub fn note(g: &Game, what: &'static str, numbers: &[f64]) {
-    g.effects.0.borrow_mut().push(Effect { what, numbers: numbers.to_vec() });
+    g.effects.0.borrow_mut().push(Effect { what, numbers: numbers.to_vec(), text: None });
+}
+pub fn note_text(g: &Game, what: &'static str, numbers: &[f64], text: Str) {
+    g.effects.0.borrow_mut().push(Effect { what, numbers: numbers.to_vec(), text: Some(text) });
 }
 
 /// `TileEntityType<T>.EntityTypeID`: the order of `TileEntitiesManager.RegisterAll`.
@@ -110,6 +121,11 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
     let done = result.unwrap_or_else(|| throw("Item.SetDefaults: a third dye"));
     item.set_record(&r);
     item.variant.set(if done.variant == 0 { Ref::default() } else { known[done.variant as usize - 1].get() });
+    item.use_sound.set(if done.sound_name.is_empty() { Ref::default() } else { sound_named(g, done.sound_name) });
+    // The fields outside the record that `ResetStats` clears.
+    item.bestiary_notes.set(Str::default());
+    item.shop_custom_price.set(None);
+    item.name_override.set(Str::default());
     let me = || g.main.player.get().at(g.main.my_player.get() as usize).get();
     item.color.set(match done.color {
         ColorValue::Default => Color::default(),
@@ -119,6 +135,27 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
         ColorValue::Player(ColorSource::Shirt) => me().shirt_color.get(),
         ColorValue::Player(ColorSource::Skin) => me().skin_color.get(),
     });
+}
+
+/// The sound `SoundID.NAME`.
+fn sound_named(g: &Game, name: &str) -> Ref<crate::state::sound_style::Object> {
+    thread_local!(static PLACES: RefCell<std::collections::HashMap<String, usize>> = RefCell::default());
+    type Sound = trs_worldgen::rt::Var<Ref<crate::state::sound_style::Object>>;
+    let short = name.strip_prefix("SoundID.").unwrap_or(name);
+    let base = &g.sound_id as *const _ as usize;
+    // Where each sound is in the group: the same in every game.
+    PLACES.with_borrow_mut(|places| {
+        if places.is_empty() {
+            g.sound_id.visit(&mut |n, f| {
+                if let Some(v) = f.any().and_then(|v| v.downcast_ref::<Sound>()) {
+                    places.insert(n.trim_start_matches("Terraria.ID.SoundID.").to_string(), v as *const Sound as usize - base);
+                }
+            });
+        }
+        let at = *places.get(short).unwrap_or_else(|| panic!("no sound {name}"));
+        // SAFETY: the offset of a `Sound` in this very struct type, found above.
+        unsafe { &*((base + at) as *const Sound) }.get()
+    })
 }
 
 /// `Item.Prefix(want, out top)`: the native version.
@@ -145,10 +182,9 @@ pub fn clock_random() -> trs_worldgen::rt::Rand {
     trs_worldgen::rt::Rand::new((clock_ticks() / 10000) as i32 & i32::MAX)
 }
 
-/// `Language.RandomFromCategory(category, Main.rand).Value`: the text's category and number (`GuideNames:3`). The words come with the texts (15b-7).
+/// `Language.RandomFromCategory(category, Main.rand).Value`. Without the game's texts: the text's category and number (`GuideNames:3`).
 pub fn random_text(g: &Game, category: &Str) -> Str {
-    let category = category.0.as_deref().unwrap_or("");
-    Str::new(&format!("{category}:{}", g.rand().next_i32(trs_worldgen::given::name_count(category))))
+    random_from(g, category.clone(), &[])
 }
 
 /// `NPC.GiveTownUniqueDataToNPCsThatNeedIt` (NPC.cs:81826) with the profiles of `TownNPCProfiles`: a pet draws its looks and a name that goes with
@@ -487,7 +523,318 @@ pub fn stack_group_has(
     }
 }
 
-/// `Lang.GetNPCNameValue`: which name it is; whoever shows it looks the text up.
-pub fn npc_name(id: i32) -> Str {
-    Str::new(&format!("NPCName:{id}"))
+// ---- Texts. A text is what is read, in the game's language (`Game::language`, trs_lang). Without a language it is its key with its words behind it,
+// so that checks can compare two games; the host gives the language (15b-9).
+
+type Words<'a> = &'a [(&'a str, Str)];
+
+fn shown(s: &Str) -> &str {
+    s.0.as_deref().unwrap_or("")
+}
+
+/// The text of a key, with the words put in: by their names, or by their numbers if they have none.
+pub fn text(g: &Game, key: &Str, words: Words) -> Str {
+    use trs_lang::format::Arg;
+    let mut language = g.language.borrow_mut();
+    let Some(l) = language.as_mut() else { return keyed(shown(key), words) };
+    let key = shown(key);
+    let named = words.iter().any(|w| !w.0.is_empty());
+    let r = if words.is_empty() {
+        l.manager.get_text_value(key)
+    } else if named {
+        l.manager.get_text_value_with(key, &|n| words.iter().find(|w| w.0 == n).map(|w| Arg::Str(shown(&w.1).to_string())))
+    } else {
+        l.manager.get_text_value_args(key, &words.iter().map(|w| Arg::Str(shown(&w.1).to_string())).collect::<Vec<_>>())
+    };
+    Str::new(&r.unwrap_or_else(|_| key.to_string()))
+}
+
+fn keyed(key: &str, words: Words) -> Str {
+    let mut s = key.to_string();
+    for (n, w) in words {
+        s += &format!("|{}{}{}", n, if n.is_empty() { "" } else { "=" }, shown(w));
+    }
+    Str::new(&s)
+}
+
+pub fn text_of(g: &Game, key: &Str, words: Arr<Str>) -> Str {
+    let w: Vec<(&str, Str)> = if words.is_null() { vec![] } else { (0..words.len() as usize).map(|i| ("", words.at(i).get())).collect() };
+    text(g, key, &w)
+}
+
+pub fn text_with(g: &Game, key: &Str, words: crate::entity::Any) -> Str {
+    match words {
+        crate::entity::Any::Words(w) => text(g, key, &w),
+        _ => text(g, key, &[]),
+    }
+}
+
+/// `string.Format`.
+pub fn format(_: &Game, pattern: &Str, words: Words) -> Str {
+    use trs_lang::format::{string_format, Arg};
+    let args: Vec<Arg> = words.iter().map(|w| Arg::Str(shown(&w.1).to_string())).collect();
+    Str::new(&string_format(shown(pattern), &args).unwrap_or_else(|_| shown(&keyed(shown(pattern), words)).to_string()))
+}
+
+/// The key of an entry of `Lang.misc`, `Lang.gen` and the other numbered tables.
+pub fn lang_key(table: &str, n: i32) -> Str {
+    let name = match table {
+        "misc" => "Misc",
+        "gen" => "WorldGen",
+        "inter" => "Interface",
+        "menu" => "Menu",
+        "mp" => "Multiplayer",
+        "tip" => "Tooltip",
+        "chestType" => "ChestType",
+        "chestType2" => "ChestType2",
+        "dresserType" => "DresserType",
+        _ => throw(&format!("no table of texts {table}")),
+    };
+    Str::new(&format!("Legacy{name}.{n}"))
+}
+pub fn lang(g: &Game, table: &str, n: i32) -> Str {
+    text(g, &lang_key(table, n), &[])
+}
+
+/// `Lang.GetItemName`.
+pub fn item_name(g: &Game, id: i32) -> Str {
+    let language = g.language.borrow();
+    let Some(l) = language.as_ref() else {
+        return if id > 0 && id < VANILLA_ITEM_COUNT { join(&[&Str::new("ItemName."), &crate::state::item_id::search_name(id)]) } else { Str::new("") };
+    };
+    let t = l.lang.item_name(&l.manager, id);
+    Str::new(&l.manager.get_text_value(t.key()).unwrap_or_default())
+}
+/// `Lang.GetNPCName`.
+pub fn npc_name(g: &Game, id: i32) -> Str {
+    text(g, &npc_name_key(g, id, crate::state::npcid::search_name, crate::state::npcid::from_net_id), &[])
+}
+/// `Lang.GetProjectileName`.
+pub fn projectile_name(g: &Game, id: i32) -> Str {
+    let language = g.language.borrow();
+    let Some(l) = language.as_ref() else { return Str::new(&format!("ProjectileName:{id}")) };
+    let t = l.lang.projectile_name(&l.manager, id);
+    Str::new(&l.manager.get_text_value(t.key()).unwrap_or_default())
+}
+
+/// `NetworkText.FromKey(Language.RandomFromCategory(category).Key, words)`.
+pub fn random_from(g: &Game, category: Str, words: Words) -> Str {
+    let mut language = g.language.borrow_mut();
+    let Some(l) = language.as_mut() else {
+        drop(language);
+        let n = if shown(&category) == "DeathTextGeneric" { DEATH_TEXTS } else { trs_worldgen::given::name_count(shown(&category)) };
+        return keyed(&format!("{}:{}", shown(&category), g.rand().next_i32(n)), words);
+    };
+    let key = Str::new(l.manager.random_from_category(shown(&category), &mut |n| g.rand().next_i32(n)).key());
+    drop(language);
+    text(g, &key, words)
+}
+
+/// UTF-16 units, as C# counts.
+pub fn length(s: &Str) -> i32 {
+    s.0.as_ref().unwrap_or_else(|| throw("NullReferenceException")).encode_utf16().count() as i32
+}
+pub fn part(s: &Str, from: i32, n: i32) -> Str {
+    let all: Vec<u16> = shown(s).encode_utf16().collect();
+    if from < 0 || n < 0 || (from + n) as usize > all.len() {
+        throw("ArgumentOutOfRangeException: Substring");
+    }
+    Str::new(&String::from_utf16_lossy(&all[from as usize..(from + n) as usize]))
+}
+pub fn char_at(s: &Str, i: i32) -> u16 {
+    shown(s).encode_utf16().nth(i as usize).unwrap_or_else(|| throw("IndexOutOfRangeException: a text"))
+}
+pub fn to_lower(s: &Str) -> Str {
+    Str::new(&shown(s).to_lowercase())
+}
+pub fn to_upper(s: &Str) -> Str {
+    Str::new(&shown(s).to_uppercase())
+}
+/// `float.ToString()` and `double.ToString()`: 7 and 15 digits.
+pub fn number_f32(v: f32) -> Str {
+    number(v as f64, 7)
+}
+pub fn number_f64(v: f64) -> Str {
+    number(v, 15)
+}
+fn number(v: f64, digits: usize) -> Str {
+    let rounded: f64 = format!("{:.*e}", digits - 1, v).parse().unwrap();
+    Str::new(&if rounded == 0.0 { "0".to_string() } else { format!("{rounded}") })
+}
+
+/// `DateTime.ToString("D")` and `("MMMM d, yyy")` in English, in UTC.
+pub fn date(t: &trs_worldgen::vals::DateTime, how: Str) -> Str {
+    let days = (t.data & 0x3FFF_FFFF_FFFF_FFFF) as i64 / 864_000_000_000;
+    // From 0001-01-01, a Monday (Howard Hinnant's civil_from_days).
+    let z = days + 306;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (day, month) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    let year = yoe + era * 400 + (month <= 2) as i64;
+    let name = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month as usize - 1];
+    let weekday = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][(days % 7) as usize];
+    Str::new(&if shown(&how) == "D" { format!("{weekday}, {name} {day}, {year}") } else { format!("{name} {day}, {year}") })
+}
+
+pub fn compare_f32(a: f32, b: f32) -> i32 {
+    // `float.CompareTo`: NaN is the smallest.
+    a.partial_cmp(&b).map_or_else(|| b.is_nan() as i32 - a.is_nan() as i32, |o| o as i32)
+}
+
+// ---- The view of the player who sits at this computer. The host writes `Main.screenWidth`, `screenHeight` and `screenPosition` with the input; the zoom
+// is the client's (its view arrives as the client sees the world).
+
+pub fn screen_size(g: &Game) -> trs_worldgen::vals::Vector2 {
+    trs_worldgen::vals::Vector2 { x: g.main.screen_width.get() as f32, y: g.main.screen_height.get() as f32 }
+}
+pub fn smaller_axis(g: &Game) -> f32 {
+    let s = screen_size(g);
+    if s.x < s.y { s.x } else { s.y }
+}
+/// `Main.BlackFadeDist`.
+pub fn black_fade(g: &Game) -> f32 {
+    screen_size(g).length() / 2.0 + 100.0
+}
+/// How bright a tile is, for a few choices of what to show: the game has no lighting of its own (the client draws it).
+pub fn light(_: &Game, _: i32, _: i32) -> trs_worldgen::vals::Vector3 {
+    trs_worldgen::vals::Vector3 { x: 1.0, y: 1.0, z: 1.0 }
+}
+/// `Main.gameTimeCache.TotalGameTime.TotalSeconds`.
+pub fn game_seconds(g: &Game) -> f64 {
+    g.main.game_update_count.get() as f64 / 60.0
+}
+/// A server's credits run as long as they may (`CreditsRollEvent.MAX_TIME_FOR_CREDITS_ROLL_IN_FRAMES`).
+pub const CREDITS_TIME: i32 = 28800;
+const DEATH_TEXTS: i32 = 77;
+
+/// `TorchID.TorchColor`.
+pub fn torch_color(g: &Game, id: i32, r: &mut f32, green: &mut f32, b: &mut f32) {
+    let m = &g.main;
+    let c = match id {
+        0 => (1.0, 0.95, 0.8),
+        1 => (0.0, 0.1, 1.3),
+        2 => (1.0, 0.1, 0.1),
+        3 => (0.0, 1.0, 0.1),
+        4 => (0.9, 0.0, 0.9),
+        5 => (1.4, 1.4, 1.4),
+        6 => (0.9, 0.9, 0.0),
+        7 => {
+            let d = m.demon_torch.get();
+            (0.5 * d + (1.0 - d), 0.3, d + 0.5 * (1.0 - d))
+        }
+        8 => (1.0, 1.6, 0.5),
+        9 => (0.75, 0.85, 1.4),
+        10 => (1.0, 0.5, 0.0),
+        11 => (1.4, 1.4, 0.7),
+        12 => (0.75, 1.349_999_9, 1.5),
+        13 => (0.95, 0.75, 1.3),
+        14 => (m.disco_r.get() as f32 / 255.0, m.disco_g.get() as f32 / 255.0, m.disco_b.get() as f32 / 255.0),
+        15 => (1.0, 0.0, 1.0),
+        16 => (1.4, 0.85, 0.55),
+        17 => (0.25, 1.3, 0.8),
+        18 => (0.95, 0.4, 1.4),
+        19 => (1.4, 0.7, 0.5),
+        20 => (1.25, 0.6, 1.2),
+        21 => (0.75, 1.45, 0.9),
+        22 => (0.3, 0.78, 1.2),
+        23 => {
+            let dark = (270 - m.mouse_text_color.get() as i32) as f32;
+            let (a, c) = ((0.9 + dark / 900.0).clamp(0.0, 1.0), (0.9 + dark / 125.0).clamp(0.0, 1.0));
+            (a * 0.9, c * 0.55, a * 1.2)
+        }
+        _ => (0.0, 0.0, 0.0),
+    };
+    (*r, *green, *b) = c;
+}
+
+/// `DungeonUtils.IsConsideredDungeonWall`: no dungeon of this run is known.
+pub fn is_dungeon_wall(g: &Game, wall: i32, _all: bool) -> bool {
+    wall > 0 && g.main.wall_dungeon.get().at(wall as usize).get()
+}
+
+/// `using (Item.DefaultAssignNewItemsToPlayer(plr))`.
+pub fn assign_new_items(g: &Game, player: i32) -> impl Drop + '_ {
+    let before = g.item.default_assign_items_to_new_player.get();
+    g.item.default_assign_items_to_new_player.set(Some(player));
+    finally(move || g.item.default_assign_items_to_new_player.set(before))
+}
+
+/// What a `finally` block does, whichever way the scope ends.
+pub fn finally<F: FnMut()>(then: F) -> Finally<F> {
+    Finally(then)
+}
+pub struct Finally<F: FnMut()>(F);
+impl<F: FnMut()> Drop for Finally<F> {
+    fn drop(&mut self) {
+        (self.0)()
+    }
+}
+
+/// `Utils.Shift`: every entry moves on, the first ones stay as they are.
+pub fn shift<T: Clone>(a: &Arr<T>, by: i32) {
+    if by <= 0 {
+        throw("only shifts to the right are used");
+    }
+    for i in (by..a.len()).rev() {
+        a.at(i as usize).set(a.at((i - by) as usize).get());
+    }
+}
+
+/// `FinalFractalHelper.GetRandomProfileIndex`.
+pub fn fractal_sword(g: &Game) -> i32 {
+    let mut all: Vec<i32> = crate::effects::FRACTALS.iter().map(|f| f.0).collect();
+    let mut i = g.rand().next_i32(all.len() as i32) as usize;
+    if all[i] == 4956 {
+        all.remove(i);
+        i = g.rand().next_i32(all.len() as i32) as usize;
+    }
+    all[i]
+}
+
+/// `Player.GetCraftingFilterForTile`: a tile that opens the crafting window with its recipes. The client makes the filter from the place.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct Station(Option<(i32, i32)>);
+impl Station {
+    pub fn is_null(&self) -> bool {
+        self.0.is_none()
+    }
+}
+pub fn crafting_station(g: &Game, x: i32, y: i32) -> Station {
+    let kind = g.grid.at(x, y).type_.get() as usize;
+    let sets = &g.tile_id_sets;
+    let opens = !sets.does_not_open_crafting_menu_on_interact.get().at(kind).get() && (g.recipe.tile_used_in_recipes.get().at(kind).get() || sets.counts_as_water_for_crafting.get().at(kind).get());
+    Station(opens.then_some((x, y)))
+}
+/// `Player.InteractWithCraftingStation`.
+pub fn open_crafting(g: &Game, at: Station) {
+    let (x, y) = at.0.expect("a station");
+    note(g, "crafting window", &[x as f64, y as f64]);
+}
+
+/// `TeleportPylonsMapLayer.IsRevealed` asks the player's map, which the client has: it narrows the view itself.
+pub fn pylon_revealed<T>(_: &Game, _: T) -> bool {
+    true
+}
+
+/// `LanguageManager.IndexedFromCategory(category, n)`: the n-th text of a category, starting again after the last.
+pub fn indexed_from(g: &Game, category: Str, n: i32) -> Str {
+    let known = g.language.borrow_mut().as_mut().map(|l| Str::new(l.manager.indexed_from_category(shown(&category), n).key()));
+    if let Some(key) = known {
+        return text(g, &key, &[]);
+    }
+    let count = if trs_worldgen::given::is_category(shown(&category)) { trs_worldgen::given::name_count(shown(&category)) } else { 1 };
+    text(g, &join(&[&category, &Str::new(&format!(".{}", n % count + 1))]), &[])
+}
+
+/// `Lang.chestType`, `chestType2`, `dresserType`: the texts of a whole table.
+pub fn lang_table(g: &Game, table: &str) -> Arr<Str> {
+    let n = match table {
+        "chestType" => 54,
+        "chestType2" => 38,
+        _ => 65,
+    };
+    Arr::from_vec((0..n).map(|k| lang(g, table, k)).collect())
 }

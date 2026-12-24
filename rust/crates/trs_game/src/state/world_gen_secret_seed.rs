@@ -8,6 +8,7 @@ pub struct Object {
     pub enabled: Var<bool>,
     pub localization: Var<Str>,
     pub plaintext: Var<Str>,
+    pub sound: Var<Ref<sound_style::Object>>,
     pub text_that_was_used_to_unlock: Var<Str>,
 }
 impl trs_worldgen::check::Fields for Object {
@@ -16,6 +17,7 @@ impl trs_worldgen::check::Fields for Object {
         f("_enabled", &self.enabled);
         f("Localization", &self.localization);
         f("_plaintext", &self.plaintext);
+        f("_sound", &self.sound);
         f("TextThatWasUsedToUnlock", &self.text_that_was_used_to_unlock);
     }
 }
@@ -115,303 +117,346 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.WorldGen+SecretSeed.AllSecretSeeds", || {
         g.world_gen_secret_seed.all_secret_seeds.set(List::<Ref<world_gen_secret_seed::Object>>::new())
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.paintEverythingGray", || {
         g.world_gen_secret_seed.paint_everything_gray.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.paintEverythingGray"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("2htOIVagY/7JFx7acMpyUR6D3qJDr/u+"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.paintEverythingNegative", || {
         g.world_gen_secret_seed.paint_everything_negative.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.paintEverythingNegative"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("YJayFFSdWEl66+rlFoWJRNvBHJi8gHnx"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.coatEverythingEcho", || {
         g.world_gen_secret_seed.coat_everything_echo.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.coatEverythingEcho"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("5Czr2vSNyB9hJd1yob+TYo0qqH/5U2P9"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.coatEverythingIlluminant", || {
         g.world_gen_secret_seed.coat_everything_illuminant.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.coatEverythingIlluminant"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("5YXhKErRZovhjJkrP9fptrVHbNc1oSSn"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.noSurface", || {
         g.world_gen_secret_seed.no_surface.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.noSurface"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("cptECrPRxYeNTULJULs4gVoKdRsf3c3n"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.extraLivingTrees", || {
         g.world_gen_secret_seed.extra_living_trees.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.extraLivingTrees"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("QQN1FbxlHeUCXPZc51GYvn8G5GXOJcny"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.extraFloatingIslands", || {
         g.world_gen_secret_seed.extra_floating_islands.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.extraFloatingIslands"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("0ebq4RCzI3PVaUPOT0f6/+vkXEaoLz2U"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.errorWorld", || {
         g.world_gen_secret_seed.error_world.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.errorWorld"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("GkviuS3QN0pyESRJdjIs6oC8s8hOhUXw"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.graveyardBloodmoonStart", || {
         g.world_gen_secret_seed.graveyard_bloodmoon_start.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.graveyardBloodmoonStart"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("N8G20sWOkIa7ZP0rS/jopLpe9180N6Tx"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.surfaceIsInSpace", || {
         g.world_gen_secret_seed.surface_is_in_space.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.surfaceIsInSpace"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("io2s6kMi4L7ZCDYZGP1Hc8nEWuYW4gp5"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.rainsForAYear", || {
         g.world_gen_secret_seed.rains_for_a_year.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.rainsForAYear"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("xYBNU5Soje9VhQHNQXETDKbwlc+7XZau"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.biggerAbandonedHouses", || {
         g.world_gen_secret_seed.bigger_abandoned_houses.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.biggerAbandonedHouses"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("vWb/t7nNF+tnjgr5VgY2hi0HcT1j3kvC"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.randomSpawn", || {
         g.world_gen_secret_seed.random_spawn.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.randomSpawn"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("zSwnCH9E121+S6VQdB0k20E7IPdtobls"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.addTeleporters", || {
         g.world_gen_secret_seed.add_teleporters.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.addTeleporters"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("+URq9gxzcyHxAXVqdwl1fz8wgPYYu0Wx"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.startInHardmode", || {
         g.world_gen_secret_seed.start_in_hardmode.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.startInHardmode"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("6kX2PJe0FWt3i0fp0tVBh5jt84ozLXBo"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.noInfection", || {
         g.world_gen_secret_seed.no_infection.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.noInfection"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("m1gQVuUnIRW083pnfFdnN3DPsg1qFYHZ"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.hallowOnTheSurface", || {
         g.world_gen_secret_seed.hallow_on_the_surface.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.hallowOnTheSurface"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("KYvKIk2LK0oyNY86m+uPhKQ7QbzFmDsR"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.worldIsInfected", || {
         g.world_gen_secret_seed.world_is_infected.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.worldIsInfected"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("kbxnychxHNDcoyFHhxM9OJHRxis6mFF/"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.surfaceIsMushrooms", || {
         g.world_gen_secret_seed.surface_is_mushrooms.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.surfaceIsMushrooms"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("e48+tRi5DqzRkBPk3yq9udBG/kaYOQaB"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.surfaceIsDesert", || {
         g.world_gen_secret_seed.surface_is_desert.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.surfaceIsDesert"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("eyGmBQhQ9QnE7UsIib1QmnNRVBNmQtMi"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.pooEverywhere", || {
         g.world_gen_secret_seed.poo_everywhere.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.pooEverywhere"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("Iubz1XcBvsfPjSZucIJ3hCDFFEpjG57w"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.noSpiderCaves", || {
         g.world_gen_secret_seed.no_spider_caves.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.noSpiderCaves"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("SPlOdka0fv8wUovao6u3VB7ZS+IbcPDu"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.actuallyNoTraps", || {
         g.world_gen_secret_seed.actually_no_traps.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.actuallyNoTraps"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("AoEz0g1XX0V/nJwcaN2RWwUf/6ghr9pT"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.rainbowStuff", || {
         g.world_gen_secret_seed.rainbow_stuff.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.rainbowStuff"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("6lK0Tn4t2UlklesGiJ94617yKvk01ICB"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.digExtraHoles", || {
         g.world_gen_secret_seed.dig_extra_holes.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.digExtraHoles"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("MucLvCERZix3rfcwUH68HDtuFYukiTv9"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.roundLandmasses", || {
         g.world_gen_secret_seed.round_landmasses.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.roundLandmasses"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("VSN8nV180t6PgabWDl4Uf55I1vu97JRD"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.extraLiquid", || {
         g.world_gen_secret_seed.extra_liquid.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.extraLiquid"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("ZYO3rUjSeCaaBrCE8Bv0FBtkjigLMz90"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.portalGunInChests", || {
         g.world_gen_secret_seed.portal_gun_in_chests.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.portalGunInChests"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("ALdQZ+bxQA4VdfjVfdhO/sm9q3sZD9dJ"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.worldIsFrozen", || {
         g.world_gen_secret_seed.world_is_frozen.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.worldIsFrozen"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("eH2IYQwQyOud0hyoTPaeVsqYlAP7MvbS"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.halloweenGen", || {
         g.world_gen_secret_seed.halloween_gen.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.halloweenGen"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("Z4Odmvd5lScy/KGXHUO2nvqA9l3KRvm8"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.endlessHalloween", || {
         g.world_gen_secret_seed.endless_halloween.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.endlessHalloween"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("KNSxbK83ZXH41aUhWLti9OFMxoMrCV1s"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.endlessChristmas", || {
         g.world_gen_secret_seed.endless_christmas.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.endlessChristmas"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("gkN386qfe3u1qqQDpGsUu3DsRkEBpD1R"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.vampirism", || {
         g.world_gen_secret_seed.vampirism.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.vampirism"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("4eijvDtfcSl66CDifYSVP3WBZm9OLBoW"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.teamBasedSpawns", || {
         g.world_gen_secret_seed.team_based_spawns.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.teamBasedSpawns"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("HnTdmrZ5OT1ldA3r0w3dCgrdLnJBtBSD"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.dualDungeons", || {
         g.world_gen_secret_seed.dual_dungeons.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.dualDungeons"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("ypBuvKpqKay//OvhG2COriSpGT7f4YY3"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.moreLightning", || {
         g.world_gen_secret_seed.more_lightning.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.moreLightning"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("QvWX07AQaEJGhn5VUcbw4QQa0grflInc"),
         ))
     });
+    sound_id::class_start(g);
     g.starting("Terraria.WorldGen+SecretSeed.noLightning", || {
         g.world_gen_secret_seed.no_lightning.set(world_gen_secret_seed::register(
             g,
             Str::new("SecretSeedDescription.noLightning"),
-            Cut,
+            g.sound_id.menu_accept.get(),
             Str::new("Kun6qdhFp8ia236+svHD27t2t3OMJ+0B"),
         ))
     });
     g.starting("Terraria.WorldGen+SecretSeed.activeSecretSeedCount", || g.world_gen_secret_seed.active_secret_seed_count.set(0i32));
+}
+
+/// `WorldGen+SecretSeed.get_anySecretSeedIsActive` (WorldGen.cs:429).
+#[inline]
+pub fn get_any_secret_seed_is_active<'a>(g: &'a Gen) -> bool {
+    return (g.world_gen_secret_seed.active_secret_seed_count.get() > 0i32);
 }
 
 /// `WorldGen+SecretSeed.get_Enabled` (WorldGen.cs:431).
@@ -422,11 +467,12 @@ pub fn get_enabled2<'a>(g: &'a Gen, this: &Ref<world_gen_secret_seed::Object>) -
 
 /// `WorldGen+SecretSeed..ctor` (WorldGen.cs:461).
 #[inline]
-pub fn new<'a>(g: &'a Gen, mut localization: Str, mut sound: Cut, mut code: Str) -> Ref<world_gen_secret_seed::Object> {
+pub fn new<'a>(g: &'a Gen, mut localization: Str, mut sound: Ref<sound_style::Object>, mut code: Str) -> Ref<world_gen_secret_seed::Object> {
     let this_ = Ref::new(world_gen_secret_seed::Object::default());
     let this = &this_;
 
     this.localization.set(localization.clone());
+    this.sound.set(sound.clone());
     this.code.set(code.clone());
 
     this_.clone()
@@ -434,8 +480,8 @@ pub fn new<'a>(g: &'a Gen, mut localization: Str, mut sound: Cut, mut code: Str)
 
 /// `WorldGen+SecretSeed.Register` (WorldGen.cs:483).
 #[inline]
-pub fn register<'a>(g: &'a Gen, mut localization: Str, mut sound: Cut, mut code: Str) -> Ref<world_gen_secret_seed::Object> {
-    let mut secret_seed: Ref<world_gen_secret_seed::Object> = world_gen_secret_seed::new(g, localization.clone(), sound, code.clone());
+pub fn register<'a>(g: &'a Gen, mut localization: Str, mut sound: Ref<sound_style::Object>, mut code: Str) -> Ref<world_gen_secret_seed::Object> {
+    let mut secret_seed: Ref<world_gen_secret_seed::Object> = world_gen_secret_seed::new(g, localization.clone(), sound.clone(), code.clone());
     g.world_gen_secret_seed.all_secret_seeds.get().add(secret_seed.clone());
     return secret_seed.clone();
 }

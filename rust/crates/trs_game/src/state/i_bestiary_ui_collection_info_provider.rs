@@ -78,3 +78,28 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// The virtual `GameContent.Bestiary.IBestiaryUICollectionInfoProvider.GetEntryUICollectionInfo`.
+pub fn v_get_entry_ui_collection_info<'a>(g: &'a Gen, this: &Ref<i_bestiary_ui_collection_info_provider::Object>) -> bestiary_ui_collection_info::Struct {
+    match this.kind.get() {
+        i_bestiary_ui_collection_info_provider::KIND_CRITTER_UI_COLLECTION_INFO_PROVIDER => {
+            critter_ui_collection_info_provider::get_entry_ui_collection_info(g, this)
+        }
+        i_bestiary_ui_collection_info_provider::KIND_TOWN_NPCUI_COLLECTION_INFO_PROVIDER => {
+            town_npcui_collection_info_provider::get_entry_ui_collection_info(g, this)
+        }
+        i_bestiary_ui_collection_info_provider::KIND_COMMON_ENEMY_UI_COLLECTION_INFO_PROVIDER => {
+            common_enemy_ui_collection_info_provider::get_entry_ui_collection_info(g, this)
+        }
+        i_bestiary_ui_collection_info_provider::KIND_HIGHEST_OF_MULTIPLE_UI_COLLECTION_INFO_PROVIDER => {
+            highest_of_multiple_ui_collection_info_provider::get_entry_ui_collection_info(g, this)
+        }
+        i_bestiary_ui_collection_info_provider::KIND_GOLD_CRITTER_UI_COLLECTION_INFO_PROVIDER => {
+            gold_critter_ui_collection_info_provider::get_entry_ui_collection_info(g, this)
+        }
+        i_bestiary_ui_collection_info_provider::KIND_SALAMANDER_SHELLY_DAD_UI_COLLECTION_INFO_PROVIDER => {
+            salamander_shelly_dad_ui_collection_info_provider::get_entry_ui_collection_info(g, this)
+        }
+        _ => cut("IBestiaryUICollectionInfoProvider.GetEntryUICollectionInfo of a class the generator does not make"),
+    }
+}

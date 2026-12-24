@@ -20,6 +20,12 @@ pub fn get_all_gems2<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::S
     return float_int_union::get_item(g, &mut this.bits, 9i32);
 }
 
+/// `Projectile+GemStaffFeatures.get_AoeExplosion` (Projectile.cs:79).
+#[inline]
+pub fn get_aoe_explosion<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct) -> bool {
+    return float_int_union::get_item(g, &mut this.bits, 3i32);
+}
+
 /// `Projectile+GemStaffFeatures.get_ArPenSpread` (Projectile.cs:103).
 #[inline]
 pub fn get_ar_pen_spread<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct) -> bool {
@@ -38,6 +44,28 @@ pub fn get_can_bounce<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::
     return float_int_union::get_item(g, &mut this.bits, 2i32);
 }
 
+/// `Projectile+GemStaffFeatures.GetDamageMultiplier` (Projectile.cs:166).
+#[inline]
+pub fn get_damage_multiplier<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct) -> f32 {
+    if (projectile_gem_staff_features::get_all_gems(g, this) || projectile_gem_staff_features::get_all_gems2(g, this)) {
+        return 1.0f32;
+    }
+    let mut num: f32 = 1.0f32;
+    if projectile_gem_staff_features::get_swirl_twins(g, this) {
+        let mut val: f32 = 0.6f32;
+        num = math::min_f32(num, val);
+    }
+    if projectile_gem_staff_features::get_can_bounce(g, this) {
+        let mut val2: f32 = 0.8f32;
+        num = math::min_f32(num, val2);
+    }
+    if projectile_gem_staff_features::get_ar_pen_spread(g, this) {
+        let mut val3: f32 = 0.5f32;
+        num = math::min_f32(num, val3);
+    }
+    return num;
+}
+
 /// `Projectile+GemStaffFeatures.get_FastThenSlow` (Projectile.cs:55).
 #[inline]
 pub fn get_fast_then_slow<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct) -> bool {
@@ -50,6 +78,18 @@ pub fn get_homing<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Stru
     return float_int_union::get_item(g, &mut this.bits, 0i32);
 }
 
+/// `Projectile+GemStaffFeatures.get_RepeatsGem` (Projectile.cs:139).
+#[inline]
+pub fn get_repeats_gem<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct) -> bool {
+    return float_int_union::get_item(g, &mut this.bits, 8i32);
+}
+
+/// `Projectile+GemStaffFeatures.get_SwirlTwins` (Projectile.cs:91).
+#[inline]
+pub fn get_swirl_twins<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct) -> bool {
+    return float_int_union::get_item(g, &mut this.bits, 4i32);
+}
+
 /// `Projectile+GemStaffFeatures..ctor` (Projectile.cs:161).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut ai_state: f32) -> projectile_gem_staff_features::Struct {
@@ -58,4 +98,58 @@ pub fn new<'a>(g: &'a Gen, mut ai_state: f32) -> projectile_gem_staff_features::
     this.bits = float_int_union::op_implicit_f32(g, ai_state);
 
     this
+}
+
+/// `Projectile+GemStaffFeatures.set_AllGems` (Projectile.cs:131).
+#[inline]
+pub fn set_all_gems<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct, mut value: bool) {
+    float_int_union::set_item(g, &mut this.bits, 7i32, value);
+}
+
+/// `Projectile+GemStaffFeatures.set_AoeExplosion` (Projectile.cs:83).
+#[inline]
+pub fn set_aoe_explosion<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct, mut value: bool) {
+    float_int_union::set_item(g, &mut this.bits, 3i32, value);
+}
+
+/// `Projectile+GemStaffFeatures.set_ArPenSpread` (Projectile.cs:107).
+#[inline]
+pub fn set_ar_pen_spread<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct, mut value: bool) {
+    float_int_union::set_item(g, &mut this.bits, 5i32, value);
+}
+
+/// `Projectile+GemStaffFeatures.set_BiggerHitbox` (Projectile.cs:119).
+#[inline]
+pub fn set_bigger_hitbox<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct, mut value: bool) {
+    float_int_union::set_item(g, &mut this.bits, 6i32, value);
+}
+
+/// `Projectile+GemStaffFeatures.set_CanBounce` (Projectile.cs:71).
+#[inline]
+pub fn set_can_bounce<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct, mut value: bool) {
+    float_int_union::set_item(g, &mut this.bits, 2i32, value);
+}
+
+/// `Projectile+GemStaffFeatures.set_FastThenSlow` (Projectile.cs:59).
+#[inline]
+pub fn set_fast_then_slow<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct, mut value: bool) {
+    float_int_union::set_item(g, &mut this.bits, 1i32, value);
+}
+
+/// `Projectile+GemStaffFeatures.set_Homing` (Projectile.cs:47).
+#[inline]
+pub fn set_homing<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct, mut value: bool) {
+    float_int_union::set_item(g, &mut this.bits, 0i32, value);
+}
+
+/// `Projectile+GemStaffFeatures.set_RepeatsGem` (Projectile.cs:143).
+#[inline]
+pub fn set_repeats_gem<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct, mut value: bool) {
+    float_int_union::set_item(g, &mut this.bits, 8i32, value);
+}
+
+/// `Projectile+GemStaffFeatures.set_SwirlTwins` (Projectile.cs:95).
+#[inline]
+pub fn set_swirl_twins<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct, mut value: bool) {
+    float_int_union::set_item(g, &mut this.bits, 4i32, value);
 }

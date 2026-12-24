@@ -9,3 +9,15 @@ pub struct Struct {
     pub magnet_offset: Vector2,
 }
 trs_worldgen::struct_val!(Struct { minecart_texture_width = "MinecartTextureWidth", wheel_offset = "WheelOffset", magnet_offset = "MagnetOffset" });
+
+/// `Minecart+Customization.get_Default` (Minecart.cs:29).
+#[inline]
+pub fn get_default<'a>(g: &'a Gen) -> minecart_customization::Struct {
+    return {
+        let mut o_ = minecart_customization::Struct::default();
+        o_.minecart_texture_width = 50.0f32;
+        o_.magnet_offset = Vector2::new_f32_f32(25.0f32, 26.0f32);
+        o_.wheel_offset = Vector2::new_f32_f32(12.0f32, 0.0f32);
+        o_
+    };
+}

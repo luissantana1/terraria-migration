@@ -61,6 +61,47 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Star.starFallCount", || g.star.star_fall_count.set(0i32));
 }
 
+/// `Star.Fall` (Star.cs:160).
+#[inline]
+pub fn fall<'a>(g: &'a Gen, this: &Ref<star::Object>) {
+    if (!world_gen_secret_seed::get_any_secret_seed_is_active(g) || g.main.star_game.get()) {
+        this.fall_time.set(0i32);
+        this.falling.set(true);
+        {
+            let v_ = &this.fall_speed;
+            let w_ = ((g.rand().next_i32_i32(700i32, 1001i32) as f32) * 0.01f32);
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &this.fall_speed;
+            let w_ = ((g.rand().next_i32_i32((-400i32), 401i32) as f32) * 0.01f32);
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+    }
+}
+
+/// `Star.NightSetup` (Star.cs:41).
+#[inline]
+pub fn night_setup<'a>(g: &'a Gen) {
+    g.star.starfall_boost.set(1.0f32);
+    let mut max_value: i32 = 10i32;
+    let mut max_value2: i32 = 3i32;
+    if g.main.tenth_anniversary_world.get() {
+        max_value = 5i32;
+        max_value2 = 2i32;
+    }
+    if (g.rand().next_i32(max_value) == 0i32) {
+        g.star.starfall_boost.set(((g.rand().next_i32_i32(300i32, 501i32) as f32) * 0.01f32));
+    } else if (g.rand().next_i32(max_value2) == 0i32) {
+        g.star.starfall_boost.set(((g.rand().next_i32_i32(100i32, 151i32) as f32) * 0.01f32));
+    }
+    g.star.star_fall_count.set(0i32);
+}
+
 /// `Star.SpawnStars` (Star.cs:86).
 pub fn spawn_stars<'a>(g: &'a Gen, mut s: i32) {
     let mut fast_random: fast_random::Struct = fast_random::create_with_random_seed(g);
@@ -102,7 +143,8 @@ pub fn spawn_stars<'a>(g: &'a Gen, mut s: i32) {
                         if ((s == 0i32) || (num7 > num5)) {
                             num5 = num7;
                             {
-                                let v_ = &unsafe { g.main.star.r() }.at((i) as usize).get().position;
+                                let hv_ = unsafe { g.main.star.r() }.at((i) as usize).get();
+                                let v_ = &hv_.position;
                                 let w_ = num6;
                                 let mut t_ = v_.get();
                                 t_.x = w_;
@@ -114,7 +156,8 @@ pub fn spawn_stars<'a>(g: &'a Gen, mut s: i32) {
                 }
             } else {
                 {
-                    let v_ = &unsafe { g.main.star.r() }.at((i) as usize).get().position;
+                    let hv_ = unsafe { g.main.star.r() }.at((i) as usize).get();
+                    let v_ = &hv_.position;
                     let w_ = (fast_random::next_i32(g, &mut fast_random, 1921i32) as f32);
                     let mut t_ = v_.get();
                     t_.x = w_;
@@ -122,7 +165,8 @@ pub fn spawn_stars<'a>(g: &'a Gen, mut s: i32) {
                 }
             }
             {
-                let v_ = &unsafe { g.main.star.r() }.at((i) as usize).get().position;
+                let hv_ = unsafe { g.main.star.r() }.at((i) as usize).get();
+                let v_ = &hv_.position;
                 let w_ = (fast_random::next_i32(g, &mut fast_random, 1201i32) as f32);
                 let mut t_ = v_.get();
                 t_.y = w_;
@@ -179,5 +223,30 @@ pub fn spawn_stars<'a>(g: &'a Gen, mut s: i32) {
     }
     if (s == (-1i32)) {
         g.main.num_stars.set(num);
+    }
+}
+
+/// `Star.StarFall` (Star.cs:62).
+#[inline]
+pub fn star_fall<'a>(g: &'a Gen, mut position_x: f32) {
+    g.star.star_fall_count.set(g.star.star_fall_count.get() + 1);
+    let mut num: i32 = (-1i32);
+    let mut num2: f32 = (-1.0f32);
+    let mut num3: f32 = ((position_x / g.main.right_world.get()) * (g.main.max_world_view_size.get().x as f32));
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.num_stars.get()) {
+            if (!unsafe { g.main.star.r() }.at((i) as usize).get().hidden.get() && !unsafe { g.main.star.r() }.at((i) as usize).get().falling.get()) {
+                let mut num4: f32 = math::abs_f32((unsafe { g.main.star.r() }.at((i) as usize).get().position.get().x - num3));
+                if ((num2 == (-1.0f32)) || (num4 < num2)) {
+                    num = i;
+                    num2 = num4;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (num >= 0i32) {
+        star::fall(g, &unsafe { g.main.star.r() }.at((num) as usize).get());
     }
 }

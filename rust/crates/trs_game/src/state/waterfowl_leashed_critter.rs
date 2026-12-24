@@ -22,6 +22,15 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `GameContent.LeashedEntities.WaterfowlLeashedCritter.CopyToDummy` (WaterfowlLeashedCritter.cs:12).
+#[inline]
+pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    flyer_leashed_critter::copy_to_dummy(g, this);
+    if (this.velocity.get().y != 0.0f32) {
+        g.leashed_critter.dummy.get().type_.set(g.leashed_critter.dummy.get().type_.get() + 1);
+    }
+}
+
 /// `GameContent.LeashedEntities.WaterfowlLeashedCritter..ctor` (WaterfowlLeashedCritter.cs:7).
 pub fn init<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     bird_leashed_critter::init(g, this);

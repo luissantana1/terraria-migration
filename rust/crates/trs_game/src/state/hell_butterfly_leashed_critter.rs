@@ -31,3 +31,32 @@ pub fn class_start<'a>(g: &'a Gen) {
         })
     });
 }
+
+/// `GameContent.LeashedEntities.HellButterflyLeashedCritter.VisualEffects` (HellButterflyLeashedCritter.cs:7).
+#[inline]
+pub fn visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::visual_effects(g, this);
+    this.position.set(Vector2::op_addition(this.position.get(), this.leashed_critter_net_offset.get()));
+    ();
+    if (g.rand().next_i32(60i32) == 0i32) {
+        let mut num: i32 = crate::effects::new_dust(
+            g,
+            dust::new_dust,
+            this.position.get(),
+            this.width.get(),
+            this.height.get(),
+            6i32,
+            0.0f32,
+            0.0f32,
+            254i32,
+            Default::default(),
+            1.0f32,
+        );
+        unsafe { g.main.dust.r() }
+            .at((num) as usize)
+            .get()
+            .velocity
+            .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.get(), 0.0f32));
+    }
+    this.position.set(Vector2::op_subtraction(this.position.get(), this.leashed_critter_net_offset.get()));
+}

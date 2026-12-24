@@ -17,3 +17,12 @@ impl trs_worldgen::check::Fields for Object {
         f("TakingItemType", &self.taking_item_type);
     }
 }
+
+/// `GameContent.ItemTrader+TradeOption.WillTradeFor` (ItemTrader.cs:17).
+#[inline]
+pub fn will_trade_for<'a>(g: &'a Gen, this: &Ref<item_trader_trade_option::Object>, mut offered_item_type: i32, mut offered_item_stack: i32) -> bool {
+    if ((offered_item_type != this.taking_item_type.get()) || (offered_item_stack < this.taking_item_stack.get())) {
+        return false;
+    }
+    return true;
+}

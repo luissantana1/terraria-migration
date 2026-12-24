@@ -13,3 +13,39 @@ impl trs_worldgen::check::Fields for Object {
         f("_variations", &self.variations);
     }
 }
+
+/// `GameContent.BackgroundChangeFlashInfo.UpdateCache` (BackgroundChangeFlashInfo.cs:11).
+#[inline]
+pub fn update_cache<'a>(g: &'a Gen, this: &Ref<background_change_flash_info::Object>) {
+    background_change_flash_info::update_variation(g, this, 0i32, g.world_gen.tree_bg1.get());
+    background_change_flash_info::update_variation(g, this, 1i32, g.world_gen.tree_bg2.get());
+    background_change_flash_info::update_variation(g, this, 2i32, g.world_gen.tree_bg3.get());
+    background_change_flash_info::update_variation(g, this, 3i32, g.world_gen.tree_bg4.get());
+    background_change_flash_info::update_variation(g, this, 4i32, g.world_gen.corrupt_bg.get());
+    background_change_flash_info::update_variation(g, this, 5i32, g.world_gen.jungle_bg.get());
+    background_change_flash_info::update_variation(g, this, 6i32, g.world_gen.snow_bg.get());
+    background_change_flash_info::update_variation(g, this, 7i32, g.world_gen.hallow_bg.get());
+    background_change_flash_info::update_variation(g, this, 8i32, g.world_gen.crimson_bg.get());
+    background_change_flash_info::update_variation(g, this, 9i32, g.world_gen.desert_bg.get());
+    background_change_flash_info::update_variation(g, this, 10i32, g.world_gen.ocean_bg.get());
+    background_change_flash_info::update_variation(g, this, 11i32, g.world_gen.mushroom_bg.get());
+    background_change_flash_info::update_variation(g, this, 12i32, g.world_gen.underworld_bg.get());
+}
+
+/// `GameContent.BackgroundChangeFlashInfo.UpdateVariation` (BackgroundChangeFlashInfo.cs:28).
+#[inline]
+pub fn update_variation<'a>(g: &'a Gen, this: &Ref<background_change_flash_info::Object>, mut area_id: i32, mut new_variation_value: i32) {
+    let mut num: i32 = unsafe { this.variations.r() }.at((area_id) as usize).get();
+    unsafe { this.variations.r() }.at((area_id) as usize).set(new_variation_value);
+    if (num != new_variation_value) {
+        background_change_flash_info::value_changed(g, this, area_id);
+    }
+}
+
+/// `GameContent.BackgroundChangeFlashInfo.ValueChanged` (BackgroundChangeFlashInfo.cs:38).
+#[inline]
+pub fn value_changed<'a>(g: &'a Gen, this: &Ref<background_change_flash_info::Object>, mut area_id: i32) {
+    {
+        unsafe { this.flash_power.r() }.at((area_id) as usize).set(1.0f32);
+    }
+}

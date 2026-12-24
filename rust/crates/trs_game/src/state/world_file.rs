@@ -2199,14 +2199,16 @@ pub fn load_world_version1_old_before_release88<'a>(g: &'a Gen, mut file_io: Str
             npc::set_given_name2(g, &unsafe { g.main.npc.r() }.at((num11) as usize).get(), file_io.read_string());
         }
         {
-            let v_ = &unsafe { g.main.npc.r() }.at((num11) as usize).get().position;
+            let hv_ = unsafe { g.main.npc.r() }.at((num11) as usize).get();
+            let v_ = &hv_.position;
             let w_ = file_io.read_single();
             let mut t_ = v_.get();
             t_.x = w_;
             v_.set(t_);
         }
         {
-            let v_ = &unsafe { g.main.npc.r() }.at((num11) as usize).get().position;
+            let hv_ = unsafe { g.main.npc.r() }.at((num11) as usize).get();
+            let v_ = &hv_.position;
             let w_ = file_io.read_single();
             let mut t_ = v_.get();
             t_.y = w_;

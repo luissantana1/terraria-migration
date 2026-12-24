@@ -11,8 +11,6 @@ Terraria.Main.AutogenProgress	done: trs_worldgen
 
 # Never needed
 Terraria.Main.CurrentInputTextTakerOverride	client
-Terraria.Mount._mountSpecificData	15b-5
-Terraria.Projectile.customHitbox	15b-6
 =outside: object	never: a lock between threads
 =the class Terraria.Main has the base class	never: the window's base class
 Terraria.Server.Game.*	never: the window's events
@@ -24,28 +22,19 @@ Terraria.IO.*	done: files.rs (settings: trs_client config_file.rs)
 Terraria.WorldGen+Hooks.OnWorldLoad	15b-7
 
 # The world
-Terraria.WorldGen+SecretSeed._sound	client
 Terraria.WorldBuilding.*	never: hard mode does not use these shapes
 Terraria.WorldGen*	client: scratch memory for drawing the walls and tiles again (RefreshStrip)
 
 # Players and items
-Terraria.GetItemSettings.*	15b-5
 Terraria.GameContent.EmergencyStacking*	done: given.rs, stack_group_has
-Terraria.GameContent.DoorOpeningHelper*	15b-5
-Terraria.GameContent.ObjectInteractions.*	15b-5
 Terraria.Player+Hooks.OnEnterWorld	15b-5
 
 # NPCs and projectiles
-Terraria.NPC.MoonLordAttacksArray	15b-6
-Terraria.ID.ProjectileID+Sets.ExtendedCanHitCheckSearch	15b-6
-Terraria.Projectile._cachedConditions*	15b-6
 Terraria.GameContent.InvasionDamageTracker.*	15b-6
 Terraria.GameContent.NPCDamageTracker*	15b-6
 Terraria.GameContent.OneTimeDialogue.*	15b-6
 
 # Events and small systems
-Terraria.Achievements.Achievement.Description	client
-Terraria.Achievements.Achievement.FriendlyName	client
 Terraria.Achievements.*	15b-7
 Terraria.GameContent.Achievements.*	15b-7
 Terraria.GameContent.Ambience.AmbienceServer.*	15b-7
@@ -80,8 +69,6 @@ Terraria.Main.tServer	13
 =outside: Terraria.Audio.	client
 =outside: Terraria.Localization.	client
 =outside: Terraria.CombatText[]	client
-=outside: Terraria.Dust[]	client
-=outside: Terraria.Gore[]	client
 =outside: Terraria.Rain[]	client
 =the type Terraria.DataStructures.IBuffTextHandler	client
 =the type Terraria.ID.TorchID.ITorchLightProvider	client
@@ -90,7 +77,6 @@ Terraria.Main.tServer	13
 Terraria.GameContent.Bestiary.BestiaryDatabase.*	client
 Terraria.GameContent.AssetSourceController.*	client
 Terraria.GameContent.Liquid.LiquidRenderer.*	client
-Terraria.GameContent.Golf.FancyGolfPredictionLine.*	client
 Terraria.DataStructures.SettingsForCharacterPreview.*	client
 Terraria.RecipeGroup.GetText	client
 Terraria.Player._visualClone*	client
@@ -99,10 +85,11 @@ Terraria.GameContent.Profiles+VariantNPCProfile._variantTextures	client
 Terraria.Utils.charLengths	client
 Terraria.Main.fpsTimer	client
 Terraria.Main.splashTimer	client
-Terraria.Main.CurrentDrawnEntity	client
 Terraria.Main._pendingCharacterSelect	client
 Terraria.Main.OnPostDraw	client
 Terraria.Main.OnPostFullscreenMapDraw	client
 Terraria.Main.OnPreDraw	client
 Terraria.Main.OnRenderTargets*	client
 Terraria.Main.OnResolutionChanged	client
+Terraria.GameInput.PlayerInput.On*	client
+Terraria.GameInput.PlayerInputProfile.InputModes	client

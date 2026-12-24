@@ -17223,6 +17223,27 @@ pub fn update_inherited_tiles_used_in_recipes<'a>(g: &'a Gen) {
     }
 }
 
+/// `Recipe.UpdateItemVariants` (Recipe.cs:535).
+#[inline]
+pub fn update_item_variants<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.recipe.max_recipes.get()) {
+            let mut obj: Ref<recipe::Object> = unsafe { g.main.recipe.r() }.at((i) as usize).get();
+            item::refresh(g, &obj.create_item.get(), true);
+            let mut array: Arr<Ref<item::Object>> = obj.required_item.get();
+            {
+                let mut j: i32 = 0i32;
+                while (j < array.len()) {
+                    item::refresh(g, &array.at((j) as usize).get(), true);
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `Recipe.UpdateMaterialFieldForAllRecipes` (Recipe.cs:15193).
 #[inline]
 pub fn update_material_field_for_all_recipes<'a>(g: &'a Gen) {

@@ -14,9 +14,184 @@ impl Statics {
     }
 }
 
+/// `GameContent.Events.CultistRitual.CheckFloor` (CultistRitual.cs:102).
+pub fn check_floor<'a>(g: &'a Gen, mut center: Vector2, spawn_points: &mut Arr<Point>) -> bool {
+    let mut array: Arr<Point> = Arr::<Point>::new(4i32);
+    let mut num: i32 = 0i32;
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, center);
+    {
+        let mut i: i32 = (-5i32);
+        while (i <= 5i32) {
+            'c1: {
+                if ((i == (-1i32)) || (i == 1i32)) {
+                    break 'c1;
+                }
+                {
+                    let mut j: i32 = (-5i32);
+                    'l2: while (j < 12i32) {
+                        let mut num2: i32 = (point.x + (i * 2i32));
+                        let mut num3: i32 = (point.y + j);
+                        if ((world_gen::solid_tile_i32_i32_bool(g, num2, num3, false)
+                            || g.tile_id_sets.platforms.get().at((framing::get_tile_safely_i32_i32(g, num2, num3).type_.get() as i32) as usize).get())
+                            && (!collision::solid_tiles_i32_i32_i32_i32(g, (num2 - 1i32), (num2 + 1i32), (num3 - 3i32), (num3 - 1i32))
+                                || ((!collision::solid_tiles_i32_i32_i32_i32(g, num2, num2, (num3 - 3i32), (num3 - 1i32))
+                                    && !collision::solid_tiles_i32_i32_i32_i32(g, (num2 + 1i32), (num2 + 1i32), (num3 - 3i32), (num3 - 2i32)))
+                                    && !collision::solid_tiles_i32_i32_i32_i32(g, (num2 - 1i32), (num2 - 1i32), (num3 - 3i32), (num3 - 2i32)))))
+                        {
+                            array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .set(Point::new(num2, num3));
+                            break 'l2;
+                        }
+                        j += 1;
+                    }
+                }
+            }
+            i = (i + 2i32);
+        }
+    }
+    if (num != 4i32) {
+        (*spawn_points) = Default::default();
+        return false;
+    }
+    (*spawn_points) = array.clone();
+    return true;
+}
+
+/// `GameContent.Events.CultistRitual.CheckFloor2` (CultistRitual.cs:133).
+pub fn check_floor2<'a>(g: &'a Gen, mut center: Vector2, spawn_points: &mut Arr<Point>) -> bool {
+    let mut array: Arr<Point> = Arr::<Point>::new(2i32);
+    let mut num: i32 = 0i32;
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, center);
+    {
+        let mut i: i32 = (-3i32);
+        while (i <= 3i32) {
+            'c1: {
+                if ((i == (-1i32)) || (i == 1i32)) {
+                    break 'c1;
+                }
+                {
+                    let mut j: i32 = (-5i32);
+                    'l2: while (j < 12i32) {
+                        let mut num2: i32 = (point.x + (i * 2i32));
+                        let mut num3: i32 = (point.y + j);
+                        if ((world_gen::solid_tile_i32_i32_bool(g, num2, num3, false)
+                            || g.tile_id_sets.platforms.get().at((framing::get_tile_safely_i32_i32(g, num2, num3).type_.get() as i32) as usize).get())
+                            && (!collision::solid_tiles_i32_i32_i32_i32(g, (num2 - 1i32), (num2 + 1i32), (num3 - 3i32), (num3 - 1i32))
+                                || ((!collision::solid_tiles_i32_i32_i32_i32(g, num2, num2, (num3 - 3i32), (num3 - 1i32))
+                                    && !collision::solid_tiles_i32_i32_i32_i32(g, (num2 + 1i32), (num2 + 1i32), (num3 - 3i32), (num3 - 2i32)))
+                                    && !collision::solid_tiles_i32_i32_i32_i32(g, (num2 - 1i32), (num2 - 1i32), (num3 - 3i32), (num3 - 2i32)))))
+                        {
+                            array
+                                .at(({
+                                    let o_ = num;
+                                    num = o_ + 1;
+                                    o_
+                                }) as usize)
+                                .set(Point::new(num2, num3));
+                            break 'l2;
+                        }
+                        j += 1;
+                    }
+                }
+            }
+            i = (i + 2i32);
+        }
+    }
+    if (num != 2i32) {
+        (*spawn_points) = Default::default();
+        return false;
+    }
+    (*spawn_points) = array.clone();
+    return true;
+}
+
+/// `GameContent.Events.CultistRitual.CheckRitual` (CultistRitual.cs:79).
+#[inline]
+pub fn check_ritual<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut force: bool) -> bool {
+    if (!force && ((((g.cultist_ritual.delay.get() != 0i32) || !g.main.hard_mode.get()) || !g.npc.downed_golem_boss.get()) || !g.npc.downed_boss3.get())) {
+        return false;
+    }
+    if ((y < 7i32) || world_gen::solid_tile_tile(g, g.grid.at(x, (y - 7i32)))) {
+        return false;
+    }
+    if (!force && npc::any_np_cs(g, 437i32)) {
+        return false;
+    }
+    let mut center: Vector2 = Vector2::new_f32_f32((((x * 16i32) + 8i32) as f32), (((((y * 16i32) - 64i32) - 8i32) - 27i32) as f32));
+    let mut spawn_points: Arr<Point> = Default::default();
+    if !cultist_ritual::check_floor(g, center, &mut spawn_points) {
+        return false;
+    }
+    return true;
+}
+
 /// What `Terraria.GameContent.Events.CultistRitual` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.Events.CultistRitual") {
         return;
+    }
+}
+
+/// `GameContent.Events.CultistRitual.TabletDestroyed` (CultistRitual.cs:56).
+#[inline]
+pub fn tablet_destroyed<'a>(g: &'a Gen) {
+    g.cultist_ritual.delay.set(43200i32);
+}
+
+/// `GameContent.Events.CultistRitual.TrySpawning` (CultistRitual.cs:61).
+#[inline]
+pub fn try_spawning<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut force: bool) -> bool {
+    if ((((x < 0i32) || (y < 0i32)) || (x >= g.main.max_tiles_x.get())) || (y >= g.main.max_tiles_y.get())) {
+        return false;
+    }
+    if (!force && (world_gen::player_los(g, (x - 6i32), y) || world_gen::player_los(g, (x + 6i32), y))) {
+        return false;
+    }
+    if !cultist_ritual::check_ritual(g, x, y, force) {
+        return false;
+    }
+    npc::new_npc(
+        g,
+        {
+            let o_ = Ref::new(i_entity_source::Object::default());
+            o_.kind.set(i_entity_source::KIND_ENTITY_SOURCE_WORLD_EVENT);
+            o_
+        },
+        ((x * 16i32) + 8i32),
+        (((y - 4i32) * 16i32) - 8i32),
+        437i32,
+        0i32,
+        0.0f32,
+        0.0f32,
+        0.0f32,
+        0.0f32,
+        255i32,
+    );
+    return true;
+}
+
+/// `GameContent.Events.CultistRitual.UpdateTime` (CultistRitual.cs:21).
+#[inline]
+pub fn update_time<'a>(g: &'a Gen) {
+    g.cultist_ritual.delay.set((g.cultist_ritual.delay.get() - g.main.day_rate.get()));
+    if (g.cultist_ritual.delay.get() < 0i32) {
+        g.cultist_ritual.delay.set(0i32);
+    }
+    g.cultist_ritual.recheck.set((g.cultist_ritual.recheck.get() - g.main.day_rate.get()));
+    if (g.cultist_ritual.recheck.get() < 0i32) {
+        g.cultist_ritual.recheck.set(0i32);
+    }
+    if ((g.cultist_ritual.delay.get() == 0i32) && (g.cultist_ritual.recheck.get() == 0i32)) {
+        g.cultist_ritual.recheck.set(600i32);
+        if npc::any_danger(g, false, false, false) {
+            g.cultist_ritual.recheck.set((g.cultist_ritual.recheck.get() * 6i32));
+        } else {
+            cultist_ritual::try_spawning(g, g.main.dungeon_x.get(), g.main.dungeon_y.get(), false);
+        }
     }
 }

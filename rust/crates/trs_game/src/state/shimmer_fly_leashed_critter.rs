@@ -32,18 +32,32 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
-/// `GameContent.LeashedEntities.ShimmerFlyLeashedCritter.NetSend` (ShimmerFlyLeashedCritter.cs:24).
-#[inline]
-pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {
-    leashed_critter::net_send(g, this, writer.clone(), full);
-    if full {
-        writer.write_u8(this.shimmer_fly_leashed_critter_old_positions_length.get());
-    }
-}
-
 /// `GameContent.LeashedEntities.ShimmerFlyLeashedCritter.SetDefaults` (ShimmerFlyLeashedCritter.cs:14).
 #[inline]
 pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut sample: Ref<item::Object>) {
     fly_leashed_critter::set_defaults(g, this, sample.clone());
+    if (g.main.net_mode.get() == 0i32) {
+        this.shimmer_fly_leashed_critter_old_positions.set(g.leashed_critter.dummy.get().old_pos.get());
+    }
     this.shimmer_fly_leashed_critter_old_positions_length.set((unsafe { g.leashed_critter.dummy.get().old_pos.r() }.len() as u8));
+}
+
+/// `GameContent.LeashedEntities.ShimmerFlyLeashedCritter.VisualEffects` (ShimmerFlyLeashedCritter.cs:43).
+#[inline]
+pub fn visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::visual_effects(g, this);
+    if !this.shimmer_fly_leashed_critter_old_positions.get().is_null() {
+        {
+            let mut num: i32 = (unsafe { this.shimmer_fly_leashed_critter_old_positions.r() }.len() - 1i32);
+            while (num > 0i32) {
+                unsafe { this.shimmer_fly_leashed_critter_old_positions.r() }
+                    .at((num) as usize)
+                    .set(unsafe { this.shimmer_fly_leashed_critter_old_positions.r() }.at((num - 1i32) as usize).get());
+                num -= 1;
+            }
+        }
+        unsafe { this.shimmer_fly_leashed_critter_old_positions.r() }
+            .at((0i32) as usize)
+            .set(Vector2::op_addition(this.position.get(), this.leashed_critter_net_offset.get()));
+    }
 }

@@ -11,3 +11,13 @@ impl trs_worldgen::check::Fields for Object {
         f("_list", &self.list);
     }
 }
+
+/// `GameContent.PlayerDamageTracker.AddDamage` (PlayerDamageTracker.cs:48).
+#[inline]
+pub fn add_damage<'a>(g: &'a Gen, this: &Ref<player_damage_tracker::Object>, mut damage_source: Ref<player_death_reason::Object>, mut damage: i32) {}
+
+/// `GameContent.PlayerDamageTracker.Reset` (PlayerDamageTracker.cs:43).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &Ref<player_damage_tracker::Object>) {
+    this.list.get().clear();
+}

@@ -9,11 +9,13 @@ pub struct Object {
     pub deerclops_blizzard_smoothed_effect: Var<f32>,
     pub disabled_blizzard_graphic: Var<bool>,
     pub disabled_blizzard_sound: Var<bool>,
+    pub inside_blizzard_sound: Var<SlotId>,
     pub outside_weather_effect_intensity: Var<f32>,
     pub outside_weather_effect_intensity_backing_value: Var<f32>,
     pub shimmer_brighten_delay: Var<f32>,
     pub skip_transitions: Var<bool>,
     pub solid_light_decay: Var<f32>,
+    pub strong_blizzard_sound: Var<SlotId>,
 }
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
@@ -22,18 +24,33 @@ impl trs_worldgen::check::Fields for Object {
         f("_deerclopsBlizzardSmoothedEffect", &self.deerclops_blizzard_smoothed_effect);
         f("_disabledBlizzardGraphic", &self.disabled_blizzard_graphic);
         f("_disabledBlizzardSound", &self.disabled_blizzard_sound);
+        f("_insideBlizzardSound", &self.inside_blizzard_sound);
         f("outsideWeatherEffectIntensity", &self.outside_weather_effect_intensity);
         f("_outsideWeatherEffectIntensityBackingValue", &self.outside_weather_effect_intensity_backing_value);
         f("_shimmerBrightenDelay", &self.shimmer_brighten_delay);
         f("skipTransitions", &self.skip_transitions);
         f("solidLightDecay", &self.solid_light_decay);
+        f("_strongBlizzardSound", &self.strong_blizzard_sound);
+    }
+}
+
+/// `SceneState.ApplyVisuals` (SceneState.cs:68).
+#[inline]
+pub fn apply_visuals<'a>(g: &'a Gen, this: &Ref<scene_state::Object>, mut metrics: Ref<scene_metrics::Object>) {
+    {
+        return;
     }
 }
 
 /// `SceneState..ctor` (SceneState.cs:40).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<scene_state::Object> {
-    let this_ = Ref::new(scene_state::Object::default());
+    let this_ = {
+        let o_ = Ref::new(scene_state::Object::default());
+        o_.strong_blizzard_sound.set(SlotId::INVALID);
+        o_.inside_blizzard_sound.set(SlotId::INVALID);
+        o_
+    };
     let this = &this_;
 
     scene_state::reset(g, this);
@@ -52,4 +69,14 @@ pub fn reset<'a>(g: &'a Gen, this: &Ref<scene_state::Object>) {
     this.blizzard_sound_volume.set(0.0f32);
     this.shimmer_brighten_delay.set(0.0f32);
     this.skip_transitions.set(true);
+}
+
+/// `SceneState.Update` (SceneState.cs:61).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &Ref<scene_state::Object>, mut metrics: Ref<scene_metrics::Object>) {
+    scene_state::apply_visuals(g, this, metrics.clone());
+    {
+        crate::given::note(g, "Map.MapHelper.CaptureSceneState", &[]);
+    };
+    this.skip_transitions.set(false);
 }

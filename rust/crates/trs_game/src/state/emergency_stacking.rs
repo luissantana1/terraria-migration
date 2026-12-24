@@ -138,7 +138,7 @@ pub fn do_transfer<'a>(g: &'a Gen, mut t: emergency_stacking_transfer::Struct) {
         if (world_item::get_stack(g, &dst) == world_item::get_max_stack(g, &dst)) {
             emergency_stacking::on_reaching_max_stack(g, dst.clone());
         }
-        {
+        if (g.main.net_mode.get() != 0i32) {
             world_item::sync_item(g, &dst);
             world_item::sync_item(g, &src);
         }
@@ -355,8 +355,15 @@ pub fn on_reaching_max_stack<'a>(g: &'a Gen, mut item: Ref<world_item::Object>) 
     }
 }
 
-/// `GameContent.EmergencyStacking.ProcessPendingTransfers` (EmergencyStacking.cs:238).
+/// `GameContent.EmergencyStacking.ProcessPendingTransfers` (EmergencyStacking.cs:230).
 #[inline]
+pub fn process_pending_transfers<'a>(g: &'a Gen) {
+    if (unsafe { g.emergency_stacking.pending_transfers.r() }.count() != 0i32) {
+        emergency_stacking::process_pending_transfers_ref_i32(g, &mut Default::default());
+    }
+}
+
+/// `GameContent.EmergencyStacking.ProcessPendingTransfers` (EmergencyStacking.cs:238).
 pub fn process_pending_transfers_ref_i32<'a>(g: &'a Gen, free_slot: &mut i32) {
     (*free_slot) = 400i32;
     {
@@ -370,6 +377,10 @@ pub fn process_pending_transfers_ref_i32<'a>(g: &'a Gen, free_slot: &mut i32) {
             }
             i += 1;
         }
+    }
+    if (g.main.net_mode.get() != 2i32) {
+        g.emergency_stacking.pending_transfers.get().clear();
+        return;
     }
     {
         let q2_ = g.emergency_stacking.pending_transfers.get();

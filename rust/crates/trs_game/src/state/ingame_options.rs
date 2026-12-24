@@ -76,3 +76,56 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.IngameOptions.rightLock", || g.ingame_options.right_lock.set((-1i32)));
     g.starting("Terraria.IngameOptions.valuePosition", || g.ingame_options.value_position.set(Vector2::zero()));
 }
+
+/// `IngameOptions.Close` (IngameOptions.cs:94).
+#[inline]
+pub fn close<'a>(g: &'a Gen) {
+    ingame_options::close_bool(g, false);
+}
+
+/// `IngameOptions.Close` (IngameOptions.cs:99).
+#[inline]
+pub fn close_bool<'a>(g: &'a Gen, mut quiet: bool) {
+    if (g.main.set_key.get() == (-1i32)) {
+        g.main.ingame_options_window.set(false);
+        if !quiet {
+            crate::effects::sound_of_near(g, 11i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+        }
+        g.main.player_inventory.set(true);
+        ();
+    }
+}
+
+/// `IngameOptions.Open` (IngameOptions.cs:66).
+pub fn open<'a>(g: &'a Gen) {
+    main::close_player_chat(g);
+    g.main.chat_text.set(Str::new(""));
+    g.main.player_inventory.set(false);
+    g.main.edit_chest.set(false);
+    g.main.npc_chat_text.set(Str::new(""));
+    crate::effects::sound_of_near(g, 10i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    g.main.ingame_options_window.set(true);
+    g.ingame_options.category.set(0i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.ingame_options.left_scale.r() }.len()) {
+            unsafe { g.ingame_options.left_scale.r() }.at((i) as usize).set(0.0f32);
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { g.ingame_options.right_scale.r() }.len()) {
+            unsafe { g.ingame_options.right_scale.r() }.at((j) as usize).set(0.0f32);
+            j += 1;
+        }
+    }
+    g.ingame_options.left_hover.set((-1i32));
+    g.ingame_options.right_hover.set((-1i32));
+    g.ingame_options.old_left_hover.set((-1i32));
+    g.ingame_options.old_right_hover.set((-1i32));
+    g.ingame_options.right_lock.set((-1i32));
+    g.ingame_options.in_bar.set(false);
+    g.ingame_options.not_bar.set(false);
+    g.ingame_options.no_sound.set(false);
+}

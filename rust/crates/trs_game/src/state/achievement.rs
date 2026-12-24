@@ -7,6 +7,8 @@ pub struct Object {
     pub category: Var<i32>,
     pub completed_count: Var<i32>,
     pub conditions: Var<Map<Str, Ref<achievement_condition::Object>>>,
+    pub description: Var<Str>,
+    pub friendly_name: Var<Str>,
     pub id: Var<i32>,
     pub name: Var<Str>,
 }
@@ -15,6 +17,8 @@ impl trs_worldgen::check::Fields for Object {
         f("_category", &self.category);
         f("_completedCount", &self.completed_count);
         f("_conditions", &self.conditions);
+        f("Description", &self.description);
+        f("FriendlyName", &self.friendly_name);
         f("Id", &self.id);
         f("Name", &self.name);
     }
@@ -31,10 +35,45 @@ impl Statics {
     }
 }
 
+/// `Achievements.Achievement.AddCondition` (Achievement.cs:86).
+#[inline]
+pub fn add_condition<'a>(g: &'a Gen, this: &Ref<achievement::Object>, mut condition: Ref<achievement_condition::Object>) {
+    {
+        let n1_: bool = !this.conditions.get().contains_key(&condition.name.get());
+        crate::given::note(g, "Testing.Invariant.Assert", &[n1_ as u8 as f64]);
+    };
+    this.conditions.get().set(condition.name.get(), condition.clone());
+}
+
+/// `Achievements.Achievement.AddConditions` (Achievement.cs:155).
+#[inline]
+pub fn add_conditions<'a>(g: &'a Gen, this: &Ref<achievement::Object>, mut conditions: Arr<Ref<achievement_condition::Object>>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < conditions.len()) {
+            achievement::add_condition(g, this, conditions.at((i) as usize).get());
+            i += 1;
+        }
+    }
+}
+
 /// What `Terraria.Achievements.Achievement` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.Achievements.Achievement") {
         return;
+    }
+}
+
+/// `Achievements.Achievement.ClearProgress` (Achievement.cs:54).
+#[inline]
+pub fn clear_progress<'a>(g: &'a Gen, this: &Ref<achievement::Object>) {
+    this.completed_count.set(0i32);
+    {
+        let s1_ = this.conditions.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut condition: KeyValue<Str, Ref<achievement_condition::Object>> = s1_.get(i1_);
+            achievement_condition::v_clear(g, &condition.value.clone());
+        }
     }
 }
 
@@ -46,4 +85,53 @@ pub fn get_condition<'a>(g: &'a Gen, this: &Ref<achievement::Object>, mut condit
         return value.clone();
     }
     return Default::default();
+}
+
+/// `Achievements.Achievement..ctor` (Achievement.cs:47).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut name: Str) -> Ref<achievement::Object> {
+    let this_ = {
+        let o_ = Ref::new(achievement::Object::default());
+        o_.id.set({
+            let v_ = &g.achievement.total_achievements;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_
+        });
+        o_.conditions.set(Map::<Str, Ref<achievement_condition::Object>>::new());
+        o_
+    };
+    let this = &this_;
+
+    this.name.set(name.clone());
+    this.friendly_name.set(crate::given::text(
+        g,
+        &crate::given::join(&[&crate::given::join(&[&Str::new("Achievements."), &name.clone()]), &Str::new("_Name")]),
+        &[],
+    ));
+    this.description.set(crate::given::text(
+        g,
+        &crate::given::join(&[&crate::given::join(&[&Str::new("Achievements."), &name.clone()]), &Str::new("_Description")]),
+        &[],
+    ));
+
+    this_.clone()
+}
+
+/// `Achievements.Achievement.OnConditionComplete` (Achievement.cs:93).
+#[inline]
+pub fn on_condition_complete<'a>(g: &'a Gen, this: &Ref<achievement::Object>, mut condition: Ref<achievement_condition::Object>) {
+    this.completed_count.set(this.completed_count.get() + 1);
+    ();
+    if (this.completed_count.get() == unsafe { this.conditions.r() }.count()) {
+        crate::achievements::on_completed(g, this);
+    }
+}
+
+/// `Achievements.Achievement.SetCategory` (Achievement.cs:172).
+#[inline]
+pub fn set_category<'a>(g: &'a Gen, this: &Ref<achievement::Object>, mut category: i32) {
+    this.category.set(category);
 }

@@ -23,3 +23,68 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.tile_destroyed_condition.listeners.set(Map::<u16, List<Ref<achievement_condition::Object>>>::new())
     });
 }
+
+/// `GameContent.Achievements.TileDestroyedCondition.Create` (TileDestroyedCondition.cs:52).
+#[inline]
+pub fn create<'a>(g: &'a Gen, mut tile_ids: Arr<u16>) -> Ref<achievement_condition::Object> {
+    return tile_destroyed_condition::new(g, tile_ids.clone());
+}
+
+/// `GameContent.Achievements.TileDestroyedCondition.ListenForDestruction` (TileDestroyedCondition.cs:23).
+#[inline]
+pub fn listen_for_destruction<'a>(g: &'a Gen, mut condition: Ref<achievement_condition::Object>) {
+    if !g.tile_destroyed_condition.is_listener_hooked.get() {
+        g.tile_destroyed_condition.is_listener_hooked.set(true);
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { condition.tile_destroyed_condition_tile_ids.r() }.len()) {
+            if !g.tile_destroyed_condition.listeners.get().contains_key(&unsafe { condition.tile_destroyed_condition_tile_ids.r() }.at((i) as usize).get()) {
+                g.tile_destroyed_condition
+                    .listeners
+                    .get()
+                    .set(unsafe { condition.tile_destroyed_condition_tile_ids.r() }.at((i) as usize).get(), List::<Ref<achievement_condition::Object>>::new());
+            }
+            g.tile_destroyed_condition
+                .listeners
+                .get()
+                .get(&unsafe { condition.tile_destroyed_condition_tile_ids.r() }.at((i) as usize).get())
+                .add(condition.clone());
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Achievements.TileDestroyedCondition..ctor` (TileDestroyedCondition.cs:16).
+pub fn init<'a>(g: &'a Gen, this: &Ref<achievement_condition::Object>, mut tile_ids: Arr<u16>) {
+    achievement_condition::init(g, this, crate::given::join(&[&Str::new("TILE_DESTROYED_"), &Str::new(&(tile_ids.at((0i32) as usize).get()).to_string())]));
+    this.tile_destroyed_condition_tile_ids.set(tile_ids.clone());
+    tile_destroyed_condition::listen_for_destruction(g, this.clone());
+}
+
+/// `GameContent.Achievements.TileDestroyedCondition..ctor` (TileDestroyedCondition.cs:16).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut tile_ids: Arr<u16>) -> Ref<achievement_condition::Object> {
+    let o_ = {
+        let o_ = Ref::new(achievement_condition::Object::default());
+        o_.kind.set(achievement_condition::KIND_TILE_DESTROYED_CONDITION);
+        o_
+    };
+    init(g, &o_, tile_ids);
+    o_
+}
+
+/// `GameContent.Achievements.TileDestroyedCondition.TileDestroyedListener` (TileDestroyedCondition.cs:40).
+#[inline]
+pub fn tile_destroyed_listener<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut tile_id: u16) {
+    if ((player.who_am_i.get() != g.main.my_player.get()) || !g.tile_destroyed_condition.listeners.get().contains_key(&tile_id)) {
+        return;
+    }
+    {
+        let s1_ = g.tile_destroyed_condition.listeners.get().get(&tile_id);
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<achievement_condition::Object> = s1_.get(i1_);
+            achievement_condition::v_complete(g, &item);
+        }
+    }
+}

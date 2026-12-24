@@ -13,3 +13,9 @@ impl trs_worldgen::check::Fields for Object {
         f("_updatesUntilNextAttempt", &self.updates_until_next_attempt);
     }
 }
+
+/// `GameContent.Ambience.AmbienceServer.ForceEntitySpawn` (AmbienceServer.cs:140).
+#[inline]
+pub fn force_entity_spawn<'a>(g: &'a Gen, this: &Ref<ambience_server::Object>, mut info: ambience_server_ambience_spawn_info::Struct) {
+    this.forced_spawns.get().add(info);
+}

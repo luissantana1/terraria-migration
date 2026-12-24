@@ -44,7 +44,7 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     let mut pylon_item_type_from_tile_style: i32 = te_teleportation_pylon::get_pylon_item_type_from_tile_style(g, pylon_style_from_tile);
     item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
         g,
-        Source("EntitySource_TileBreak"),
+        entity_source_tile_break::new(g, num, num2),
         (num * 16i32),
         (num2 * 16i32),
         48i32,

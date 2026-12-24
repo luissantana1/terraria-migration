@@ -20,6 +20,73 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.LeashedEntities.FlyerLeashedCritter.Prototype", || g.flyer_leashed_critter.prototype.set(flyer_leashed_critter::new(g)));
 }
 
+/// `GameContent.LeashedEntities.FlyerLeashedCritter.CopyToDummy` (FlyerLeashedCritter.cs:62).
+#[inline]
+pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::copy_to_dummy(g, this);
+    if (this.velocity.get().y != 0.0f32) {
+        g.leashed_critter.dummy.get().rotation.set((this.velocity.get().x * this.flyer_leashed_critter_rotation_scalar.get()));
+    }
+}
+
+/// `GameContent.LeashedEntities.FlyerLeashedCritter.IsBlockedByMedium` (FlyerLeashedCritter.cs:139).
+#[inline]
+pub fn is_blocked_by_medium<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut origin: Point, mut destination: Point) -> bool {
+    if Point::op_equality(origin, destination) {
+        return false;
+    }
+    let mut num: i32 = (if this.leashed_critter_is_aquatic.get() { 255i32 } else { 0i32 });
+    let mut liquid_amount: i32 = Default::default();
+    let mut liquid_type: i32 = Default::default();
+    let mut flag: bool = flyer_leashed_critter::is_liquid_boundary(g, this, origin, &mut liquid_amount, &mut liquid_type);
+    let mut flag2: bool = (liquid_type > 0i32);
+    let mut flag3: bool = (liquid_amount == num);
+    if !((!flag && !flag2) & flag3) {
+        return false;
+    }
+    let mut liquid_amount2: i32 = Default::default();
+    let mut liquid_type2: i32 = Default::default();
+    let mut flag4: bool = flyer_leashed_critter::is_liquid_boundary(g, this, destination, &mut liquid_amount2, &mut liquid_type2);
+    let mut flag5: bool = (liquid_type2 > 0i32);
+    let mut flag6: bool = (liquid_amount2 == num);
+    return !((!flag4 && !flag5) & flag6);
+}
+
+/// `GameContent.LeashedEntities.FlyerLeashedCritter.IsLiquidBoundary` (FlyerLeashedCritter.cs:159).
+pub fn is_liquid_boundary<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut coordinates: Point, liquid_amount: &mut i32, liquid_type: &mut i32) -> bool {
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_point(g, coordinates);
+    (*liquid_amount) = (tile_safely.liquid.get() as i32);
+    (*liquid_type) = (if ((tile_safely.liquid.get() as i32) > 0i32) { (tile::liquid_type(g, tile_safely) as i32) } else { (-1i32) });
+    if ((tile::nactive(g, tile_safely) && unsafe { g.main.tile_solid.r() }.at((tile_safely.type_.get() as i32) as usize).get())
+        && !unsafe { g.main.tile_solid_top.r() }.at((tile_safely.type_.get() as i32) as usize).get())
+    {
+        return false;
+    }
+    if (((*liquid_amount) > 0i32) && ((*liquid_amount) < 255i32)) {
+        return true;
+    }
+    if ((*liquid_amount) == 0i32) {
+        coordinates.y += 1;
+        let mut tile_safely2: TileRef<'a> = framing::get_tile_safely_point(g, coordinates);
+        if ((tile_safely2.liquid.get() as i32) == 255i32) {
+            if (tile::nactive(g, tile_safely2) && unsafe { g.main.tile_solid.r() }.at((tile_safely2.type_.get() as i32) as usize).get()) {
+                return unsafe { g.main.tile_solid_top.r() }.at((tile_safely2.type_.get() as i32) as usize).get();
+            }
+            return true;
+        }
+        return false;
+    }
+    coordinates.y -= 1;
+    let mut tile_safely3: TileRef<'a> = framing::get_tile_safely_point(g, coordinates);
+    if ((tile_safely3.liquid.get() as i32) == 0i32) {
+        if (tile::nactive(g, tile_safely3) && unsafe { g.main.tile_solid.r() }.at((tile_safely3.type_.get() as i32) as usize).get()) {
+            return unsafe { g.main.tile_solid_top.r() }.at((tile_safely3.type_.get() as i32) as usize).get();
+        }
+        return true;
+    }
+    return false;
+}
+
 /// `GameContent.LeashedEntities.FlyerLeashedCritter..ctor` (FlyerLeashedCritter.cs:31).
 pub fn init<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     this.leashed_critter_anchor_style.set(4i32);
@@ -107,4 +174,103 @@ pub fn spawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut newly_added
         }
     }
     flyer_leashed_critter::pick_new_target(g, this);
+}
+
+/// `GameContent.LeashedEntities.FlyerLeashedCritter.Update` (FlyerLeashedCritter.cs:71).
+pub fn update<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::update(g, this);
+    this.leashed_critter_wait_time.set(this.leashed_critter_wait_time.get() - 1);
+    if ((this.leashed_critter_wait_time.get() as i32) <= 0i32) {
+        this.leashed_critter_wait_time.set(
+            ({
+                let v_ = &this.leashed_critter_rand;
+                let mut t_ = v_.get();
+                let r_ = lcg32_random::next_i32_i32(
+                    g,
+                    &mut t_,
+                    this.flyer_leashed_critter_min_wait_time.get(),
+                    (this.flyer_leashed_critter_max_wait_time.get() + 1i32),
+                );
+                v_.set(t_);
+                r_
+            } as i16),
+        );
+        flyer_leashed_critter::pick_new_target(g, this);
+    }
+    let mut origin: Point = utils::to_tile_coordinates_vector2(g, leashed_entity::get_center(g, this));
+    let mut vector: Vector2 = utils::to_world_coordinates_point16_f32_f32(g, this.leashed_critter_target_position.get(), 8.0f32, 8.0f32);
+    let mut vector2: Vector2 = Vector2::op_subtraction(vector, leashed_entity::get_center(g, this));
+    let mut num: f32 = vector2.length();
+    let mut vector3: Vector2 = Vector2::op_division_vector2_f32(vector2, num);
+    if utils::has_na_ns(g, vector3) {
+        vector3 = Vector2::zero();
+    }
+    this.velocity.set(Vector2::op_addition(this.velocity.get(), Vector2::op_multiply_vector2_f32(vector3, this.flyer_leashed_critter_acceleration.get())));
+    let mut num2: f32 = this.velocity.get().length();
+    let mut val: f32 =
+        math::min_f32(1.0f32, (num / ((this.flyer_leashed_critter_brake_duration.get() as f32) * this.flyer_leashed_critter_max_fly_speed.get())));
+    let mut num3: f32 = (this.flyer_leashed_critter_max_fly_speed.get() * math::max_f32(val, 0.25f32));
+    if (num2 > num3) {
+        this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), (num3 / num2)));
+        num2 = num3;
+    }
+    let mut flag: bool = (num < this.flyer_leashed_critter_max_fly_speed.get());
+    let mut flag2: bool = flag;
+    if !flag2 {
+        let mut destination: Point = utils::to_tile_coordinates_vector2(
+            g,
+            Vector2::op_addition(
+                Vector2::op_addition(
+                    leashed_entity::get_center(g, this),
+                    Vector2::op_multiply_vector2_vector2(Vector2::op_multiply_vector2_f32(leashed_entity::get_size(g, this), 0.5f32), vector3),
+                ),
+                this.velocity.get(),
+            ),
+        );
+        flag2 = (world_gen::solid_tile_allow_platform_top_frame(g, destination.x, destination.y)
+            || flyer_leashed_critter::is_blocked_by_medium(g, this, origin, destination));
+    }
+    if flag2 {
+        let mut flag3: bool = false;
+        if flag {
+            leashed_entity::set_center(g, this, vector);
+            flag3 = true;
+        }
+        {
+            let v_ = &this.velocity;
+            let w_ = 0.0f32;
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &this.velocity;
+            let w_ = (if (flag3 && world_gen::solid_tile_allow_platform_top_frame(g, origin.x, (origin.y + 1i32))) { 0.0f32 } else { 0.0001f32 });
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+    } else {
+        leashed_entity::set_center(g, this, Vector2::op_addition(leashed_entity::get_center(g, this), this.velocity.get()));
+        if ((this.velocity.get().y == 0.0f32) && !world_gen::solid_tile_allow_platform_top_frame(g, origin.x, (origin.y + 1i32))) {
+            {
+                let v_ = &this.velocity;
+                let w_ = 0.0001f32;
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    }
+    let mut num4: i32 = math::sign_f32(this.velocity.get().x);
+    if ((num4 != 0i32) && (num4 != this.direction.get())) {
+        this.direction.set(num4);
+        this.leashed_critter_sprite_direction.set((-this.direction.get()));
+    }
+    if (g.main.net_mode.get() != 2i32) {
+        leashed_critter::v_visual_effects(g, this);
+    }
+    leashed_critter::v_copy_to_dummy(g, this);
+    npc::find_frame(g, &g.leashed_critter.dummy.get());
+    leashed_critter::copy_from_dummy(g, this);
 }

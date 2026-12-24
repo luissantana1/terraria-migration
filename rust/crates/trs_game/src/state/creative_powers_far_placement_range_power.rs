@@ -11,6 +11,12 @@ pub fn apply_loaded_data_to_out_of_player_fields<'a>(g: &'a Gen, this: &Ref<i_cr
     }
 }
 
+/// `GameContent.Creative.CreativePowers+FarPlacementRangePower.GetIsUnlocked` (CreativePowers.cs:743).
+#[inline]
+pub fn get_is_unlocked<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) -> bool {
+    return true;
+}
+
 /// Whether the object is a `GameContent.Creative.CreativePowers+FarPlacementRangePower`.
 pub fn is(o: &Ref<i_creative_power::Object>) -> bool {
     !o.is_null() && matches!(o.kind.get(), i_creative_power::KIND_CREATIVE_POWERS_FAR_PLACEMENT_RANGE_POWER)

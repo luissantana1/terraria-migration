@@ -1,0 +1,200 @@
+//! What only a client shows: dust, gore, sounds. The game's code makes dust and gore as vanilla's does and goes on changing them, so they are objects of
+//! the state (`Main.dust`, `Main.gore`). A server makes none: `NewDust` gives the spare one, 6000. With `Effects::wanted` they are made after all, from
+//! a random stream of their own. Single player makes them from the game's stream, as vanilla does. They are handed over as they are at the end of the
+//! tick, and `sweep` takes them away: the client moves them on.
+
+use crate::game::Game;
+use crate::given::{note, note_text};
+use crate::state::{item, particle_orchestra_settings, sound_style};
+use trs_worldgen::rt::{Ref, Str};
+use trs_worldgen::vals::{Color, Rectangle, Vector2};
+
+/// `ReLogic.Utilities.SlotId`: which playing sound. No sound plays here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SlotId(pub u32);
+
+impl SlotId {
+    pub const INVALID: SlotId = SlotId(65535);
+    pub fn is_valid(self) -> bool {
+        self.0 & 0xFFFF != 65535
+    }
+    pub fn to_float(self) -> f32 {
+        f32::from_bits(self.0)
+    }
+    pub fn from_float(v: f32) -> SlotId {
+        SlotId(v.to_bits())
+    }
+}
+impl Default for SlotId {
+    fn default() -> Self {
+        SlotId(0)
+    }
+}
+
+/// The end of a tick: the dust and gore made in it are the client's from here.
+pub fn sweep(g: &Game) {
+    let (dust, gore) = (g.main.dust.get(), g.main.gore.get());
+    (0..dust.len() as usize).for_each(|i| dust.at(i).get().active.set(false));
+    (0..gore.len() as usize).for_each(|i| gore.at(i).get().active.set(false));
+}
+
+/// Runs vanilla's `NewDust` or `NewGore` as a client would, or gives the spare one.
+fn made(g: &Game, spare: i32, make: impl FnOnce() -> i32) -> i32 {
+    if g.main.net_mode.get() != 2 {
+        return make();
+    }
+    let Some(stream) = g.effects.stream() else { return spare };
+    let (rand, mode) = (g.main.rand.get(), g.main.net_mode.get());
+    g.main.rand.set(stream);
+    g.main.net_mode.set(0);
+    let made = make();
+    g.main.net_mode.set(mode);
+    g.main.rand.set(rand);
+    made
+}
+
+pub type NewDust = for<'a> fn(&'a Game, Vector2, i32, i32, i32, f32, f32, i32, Color, f32) -> i32;
+
+#[allow(clippy::too_many_arguments)]
+pub fn new_dust(g: &Game, make: NewDust, at: Vector2, width: i32, height: i32, kind: i32, x: f32, y: f32, alpha: i32, color: Color, scale: f32) -> i32 {
+    made(g, 6000, || make(g, at, width, height, kind, x, y, alpha, color, scale))
+}
+
+pub fn new_gore(g: &Game, make: for<'a> fn(&'a Game, Vector2, Vector2, i32, f32) -> i32, at: Vector2, velocity: Vector2, kind: i32, scale: f32) -> i32 {
+    made(g, 600, || make(g, at, velocity, kind, scale))
+}
+
+// ---- Sounds: which one, where, how loud and how high. The client plays them; which of several recordings it is, is drawn there.
+
+type Style = Ref<sound_style::Object>;
+
+fn sound(g: &Game, s: &Style, tracked: bool, x: i32, y: i32, pitch: f32, volume: f32) {
+    if s.is_null() {
+        return;
+    }
+    let (id, style, of) = (s.legacy_sound_style_sound_id.get(), s.legacy_sound_style_style.get(), s.legacy_sound_style_variations.get());
+    let numbers = [id as f64, style as f64, of as f64, x as f64, y as f64, (s.volume.get() * volume) as f64, pitch as f64, s.pitch_variance.get() as f64];
+    note(g, if tracked { "tracked sound" } else { "sound" }, &numbers);
+}
+pub fn sound_at(g: &Game, s: &Style, at: Vector2, pitch: f32, volume: f32) {
+    sound(g, s, false, at.x as i32, at.y as i32, pitch, volume);
+}
+pub fn sound_near(g: &Game, s: &Style, x: i32, y: i32, pitch: f32, volume: f32) {
+    sound(g, s, false, x, y, pitch, volume);
+}
+pub fn sound_of_near(g: &Game, id: i32, x: i32, y: i32, style: i32, volume: f32, pitch: f32) {
+    note(g, "sound", &[id as f64, style as f64, 1.0, x as f64, y as f64, volume as f64, pitch as f64, 0.0]);
+}
+pub fn sound_of_at(g: &Game, id: i32, at: Vector2, style: i32, pitch: f32) {
+    sound_of_near(g, id, at.x as i32, at.y as i32, style, 1.0, pitch);
+}
+pub fn tracked_sound_at(g: &Game, s: &Style, at: Vector2) -> SlotId {
+    sound(g, s, true, at.x as i32, at.y as i32, 0.0, 1.0);
+    SlotId::INVALID
+}
+pub fn tracked_sound_everywhere(g: &Game, s: &Style) -> SlotId {
+    sound(g, s, true, -1, -1, 0.0, 1.0);
+    SlotId::INVALID
+}
+
+// ---- Texts that float up, and particles.
+
+/// `CombatText.NewText`: a server gives 100.
+pub fn combat_text(g: &Game, place: Rectangle, color: Color, text: Str, dramatic: bool, dot: bool) -> i32 {
+    let numbers = [place.x as f64, place.y as f64, place.width as f64, place.height as f64, color.packed() as f64, dramatic as i32 as f64, dot as i32 as f64];
+    note_text(g, "combat text", &numbers, text);
+    100
+}
+/// The colours of `CombatText`.
+pub fn color(name: &str) -> Color {
+    let (r, g, b) = match name {
+        "DamagedFriendly" => (255, 80, 90),
+        "DamagedFriendlyCrit" | "DamagedHostileCrit" => (255, 100, 30),
+        "DamagedHostile" => (255, 160, 80),
+        "OthersDamagedHostile" => return Color::op_multiply(color("DamagedHostile"), 0.4),
+        "OthersDamagedHostileCrit" => return Color::op_multiply(color("DamagedHostileCrit"), 0.4),
+        "HealLife" => (100, 255, 100),
+        "HealMana" => (100, 100, 255),
+        "LifeRegen" => (255, 60, 70),
+        "LifeRegenNegative" => (255, 140, 40),
+        _ => trs_worldgen::rt::throw(&format!("no colour of CombatText {name}")),
+    };
+    Color::new_i32_i32_i32(r, g, b)
+}
+/// `PopupText.NewText`: a server makes none.
+pub fn popup_item(g: &Game, why: i32, item: &Ref<item::Object>, at: Vector2, stack: i32, no_stack: bool, long: bool) -> i32 {
+    note(g, "popup of an item", &[why as f64, item.type_.get() as f64, item.prefix.get() as f64, at.x as f64, at.y as f64, stack as f64, no_stack as i32 as f64, long as i32 as f64]);
+    -1
+}
+pub fn popup_npc(g: &Game, why: i32, npc: i32, at: Vector2, long: bool) -> i32 {
+    note(g, "popup of an npc", &[why as f64, npc as f64, at.x as f64, at.y as f64, long as i32 as f64]);
+    -1
+}
+/// A popup with words of its own (Lucy the Axe).
+pub fn popup_text(g: &Game, what: crate::state::advanced_popup_request::Struct, at: Vector2) -> i32 {
+    let numbers = [at.x as f64, at.y as f64, what.velocity.x as f64, what.velocity.y as f64, what.duration_in_frames as f64, what.color.packed as f64];
+    crate::given::note_text(g, "popup text", &numbers, what.text);
+    -1
+}
+/// `PopupText.AssignAsSonarText`: the popup just made is the sonar's.
+pub fn sonar_text(g: &Game, _: i32) {
+    note(g, "the last popup is the sonar's", &[]);
+}
+/// `ParticleOrchestrator`: `own` ones only the player at this computer sees.
+pub fn particles(g: &Game, own: bool, kind: u8, s: particle_orchestra_settings::Struct, who: Option<i32>) {
+    let who = who.unwrap_or(g.main.my_player.get());
+    note(g, "particles", &[own as i32 as f64, kind as f64, s.position_in_world.x as f64, s.position_in_world.y as f64, s.movement_vector.x as f64, s.movement_vector.y as f64, s.unique_info_piece as f64, who as f64]);
+}
+
+/// `FinalFractalHelper._fractalProfiles`: the sword, the length of its blade, its colour.
+pub const FRACTALS: [(i32, f32, u8, u8, u8); 21] = [
+    (65, 60.0, 236, 62, 192),
+    (1123, 75.0, 255, 231, 69),
+    (46, 65.0, 122, 66, 191),
+    (121, 110.0, 254, 158, 35),
+    (190, 105.0, 107, 203, 0),
+    (368, 75.0, 236, 200, 19),
+    (674, 75.0, 236, 200, 19),
+    (273, 70.0, 179, 54, 201),
+    (675, 70.0, 179, 54, 201),
+    (2880, 70.0, 84, 234, 245),
+    (989, 48.0, 91, 158, 232),
+    (1826, 76.0, 252, 95, 4),
+    (3063, 76.0, 254, 194, 250),
+    (3065, 70.0, 237, 63, 133),
+    (757, 70.0, 80, 222, 122),
+    (155, 70.0, 56, 78, 210),
+    (795, 72.0, 237, 28, 36),
+    (3018, 75.0, 143, 215, 29),
+    (4144, 45.0, 178, 255, 180),
+    (3507, 45.0, 235, 166, 135),
+    (4956, 86.0, 178, 255, 180),
+];
+pub struct Fractal {
+    pub width: f32,
+    pub color: Color,
+}
+pub fn fractal(sword: i32) -> Fractal {
+    let f = FRACTALS.iter().find(|f| f.0 == sword).copied().unwrap_or((0, 50.0, 255, 255, 255));
+    Fractal { width: f.1 / 2.0, color: Color::new_i32_i32_i32(f.2 as i32, f.3 as i32, f.4 as i32) }
+}
+impl Fractal {
+    /// `StripDust`.
+    pub fn dust(&self, g: &Game, at: Vector2, rotation: f32, _: Vector2) {
+        let r = g.rand();
+        if r.next_i32(9) != 0 {
+            return;
+        }
+        for _ in 0..r.next_i32_i32(1, 4) {
+            let white = (r.next_double() as f32) * 0.3;
+            let d = crate::state::dust::new_dust_perfect(g, at, 278, None, 100, Color::lerp(self.color, Color::white(), white), 1.0);
+            d.scale.set(0.4);
+            d.fade_in.set(0.4 + (r.next_double() as f32) * 0.3);
+            d.no_gravity.set(true);
+            let push = 3.0 + (r.next_double() as f32) * 4.0;
+            let (sin, cos) = (rotation as f64).sin_cos();
+            let v = d.velocity.get();
+            d.velocity.set(Vector2 { x: v.x + cos as f32 * push, y: v.y + sin as f32 * push });
+        }
+    }
+}

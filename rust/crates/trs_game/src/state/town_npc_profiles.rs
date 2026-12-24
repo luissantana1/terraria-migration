@@ -149,6 +149,12 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `GameContent.TownNPCProfiles.GetProfile` (TownNPCProfiles.cs:185).
+#[inline]
+pub fn get_profile<'a>(g: &'a Gen, this: &Ref<town_npc_profiles::Object>, mut npc_id: i32, profile: &mut Ref<i_town_npc_profile::Object>) -> bool {
+    return this.town_npc_profiles.get().try_get_value(&npc_id, &mut (*profile));
+}
+
 /// `GameContent.TownNPCProfiles.LegacyWithSimpleShimmer` (TownNPCProfiles.cs:190).
 #[inline]
 pub fn legacy_with_simple_shimmer<'a>(

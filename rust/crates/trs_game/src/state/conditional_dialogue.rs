@@ -95,3 +95,24 @@ pub fn register_i32_conditional_dialogue<'a>(g: &'a Gen, mut npc_type: i32, mut 
     }
     list.add(dialogue.clone());
 }
+
+/// `GameContent.ConditionalDialogue.TryGetPendingDialogue` (ConditionalDialogue.cs:76).
+#[inline]
+pub fn try_get_pending_dialogue<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, dialogue: &mut Ref<conditional_dialogue::Object>) -> bool {
+    (*dialogue) = Default::default();
+    let mut list: List<Ref<conditional_dialogue::Object>> = unsafe { g.conditional_dialogue.registry.r() }.at((npc.type_.get()) as usize).get();
+    if list.is_null() {
+        return false;
+    }
+    {
+        let s1_ = list.clone();
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<conditional_dialogue::Object> = s1_.get(i1_);
+            if item.conditions_met.get().f()(g, npc.clone()) {
+                (*dialogue) = item.clone();
+                return true;
+            }
+        }
+    }
+    return false;
+}

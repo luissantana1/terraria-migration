@@ -11,6 +11,17 @@ pub fn apply_loaded_data_to_out_of_player_fields<'a>(g: &'a Gen, this: &Ref<i_cr
     }
 }
 
+/// `GameContent.Creative.CreativePowers+GodmodePower.GetIsUnlocked` (CreativePowers.cs:703).
+#[inline]
+pub fn get_is_unlocked<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) -> bool {
+    return true;
+}
+
+/// Whether the object is a `GameContent.Creative.CreativePowers+GodmodePower`.
+pub fn is(o: &Ref<i_creative_power::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), i_creative_power::KIND_CREATIVE_POWERS_GODMODE_POWER)
+}
+
 /// `GameContent.Creative.CreativePowers+GodmodePower.Load` (CreativePowers.cs:719).
 #[inline]
 pub fn load<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, mut player: Ref<player::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {

@@ -28,6 +28,36 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.LeashedEntities.LeashedCritter.maxFallSpeed", || g.leashed_critter.max_fall_speed.set(10.0f32));
 }
 
+/// `GameContent.LeashedEntities.LeashedCritter.CopyFromDummy` (LeashedCritter.cs:190).
+#[inline]
+pub fn copy_from_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    this.leashed_critter_frame.set(g.leashed_critter.dummy.get().frame.get());
+    this.leashed_critter_frame_counter.set(g.leashed_critter.dummy.get().frame_counter.get());
+    this.leashed_critter_sprite_direction.set(g.leashed_critter.dummy.get().sprite_direction.get());
+}
+
+/// `GameContent.LeashedEntities.LeashedCritter.CopyToDummy` (LeashedCritter.cs:172).
+#[inline]
+pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    g.leashed_critter.dummy.get().type_.set(this.leashed_critter_npc_type.get());
+    npc::entity_set_size(g, &g.leashed_critter.dummy.get(), leashed_entity::get_size(g, this));
+    g.leashed_critter.dummy.get().frame.set(this.leashed_critter_frame.get());
+    g.leashed_critter.dummy.get().frame_counter.set(this.leashed_critter_frame_counter.get());
+    g.leashed_critter.dummy.get().position.set(Vector2::op_subtraction(
+        Vector2::op_addition(leashed_entity::get_center(g, this), Vector2::new_f32_f32(0.0f32, 8.0f32)),
+        Vector2::new_f32_f32((leashed_entity::get_size(g, this).x / 2.0f32), leashed_entity::get_size(g, this).y),
+    ));
+    g.leashed_critter.dummy.get().velocity.set(this.velocity.get());
+    g.leashed_critter.dummy.get().direction.set(this.direction.get());
+    g.leashed_critter.dummy.get().sprite_direction.set(this.leashed_critter_sprite_direction.get());
+    g.leashed_critter.dummy.get().scale.set(this.leashed_critter_scale.get());
+    g.leashed_critter.dummy.get().rotation.set(0.0f32);
+    g.leashed_critter.dummy.get().alpha.set(0i32);
+    g.leashed_critter.dummy.get().wet.set(false);
+    g.leashed_critter.dummy.get().ai.get().clear_range(0i32, unsafe { g.leashed_critter.dummy.get().ai.r() }.len());
+    g.leashed_critter.dummy.get().local_ai.get().clear_range(0i32, unsafe { g.leashed_critter.dummy.get().local_ai.r() }.len());
+}
+
 /// Whether the object is a `GameContent.LeashedEntities.LeashedCritter`.
 pub fn is(o: &Ref<leashed_entity::Object>) -> bool {
     !o.is_null()
@@ -56,24 +86,43 @@ pub fn is(o: &Ref<leashed_entity::Object>) -> bool {
         )
 }
 
-/// `GameContent.LeashedEntities.LeashedCritter.NetSend` (LeashedCritter.cs:63).
+/// `GameContent.LeashedEntities.LeashedCritter.Recall` (LeashedCritter.cs:119).
 #[inline]
-pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {
-    if full {
-        utils::write7_bit_encoded_int(g, writer.clone(), this.leashed_critter_npc_type.get());
-        utils::write_vector2(g, writer.clone(), leashed_entity::get_size(g, this));
+pub fn recall<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    let mut flag: bool = (g.main.net_mode.get() != 2i32);
+    if flag {
+        leashed_critter::recall_create_dust_at_location(g, this);
     }
-    utils::write_packed_vector2(
+    leashed_entity::set_center(
         g,
-        writer.clone(),
-        Vector2::op_subtraction(this.position.get(), utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32)),
+        this,
+        Vector2::op_subtraction(
+            utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32),
+            Vector2::new_f32_f32(0.0f32, 16.0f32),
+        ),
     );
-    writer.write_bool((this.direction.get() > 0i32));
-    writer.write_u32(this.leashed_critter_rand.get().state);
-    writer.write_i16(this.leashed_critter_wait_time.get());
-    writer.write_u8(this.leashed_critter_state.get());
-    writer.write_i8((((this.leashed_critter_target_position.get().x as i32) - (this.anchor_position.get().x as i32)) as i8));
-    writer.write_i8((((this.leashed_critter_target_position.get().y as i32) - (this.anchor_position.get().y as i32)) as i8));
+    this.velocity.set(Vector2::zero());
+    if flag {
+        leashed_critter::recall_create_dust_at_location(g, this);
+    }
+}
+
+/// `GameContent.LeashedEntities.LeashedCritter.Recall_CreateDustAtLocation` (LeashedCritter.cs:134).
+#[inline]
+pub fn recall_create_dust_at_location<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 10i32) {
+            let mut dust: Ref<dust::Object> =
+                dust::new_dust_direct(g, this.position.get(), this.width.get(), this.height.get(), 15i32, 0.0f32, 0.0f32, 150i32, Default::default(), 1.1f32);
+            dust.no_light.set({
+                let x_ = true;
+                dust.no_light_emittance.set(x_);
+                x_
+            });
+            i += 1;
+        }
+    }
 }
 
 /// `GameContent.LeashedEntities.LeashedCritter.SetDefaults` (LeashedCritter.cs:51).
@@ -96,6 +145,39 @@ pub fn spawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut newly_added
     leashed_entity::set_center(g, this, utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32));
     this.leashed_critter_target_position.set(this.anchor_position.get());
     this.leashed_critter_rand.set(lcg32_random::new(g, (g.rand().next() as u32)));
+}
+
+/// `GameContent.LeashedEntities.LeashedCritter.Update` (LeashedCritter.cs:114).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    this.leashed_critter_net_offset.set(utils::move_towards_vector2_vector2_f32(g, this.leashed_critter_net_offset.get(), Vector2::zero(), 2.0f32));
+}
+
+/// The virtual `GameContent.LeashedEntities.LeashedCritter.CopyToDummy`.
+pub fn v_copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    match this.kind.get() {
+        leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => flyer_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => firefly_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER => flyer_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => flyer_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => flyer_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_BIRD_LEASHED_CRITTER => flyer_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => waterfowl_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_FISH_LEASHED_CRITTER => fish_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => flyer_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => jumper_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => jumper_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_WALKER_LEASHED_CRITTER => walker_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => walker_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => walker_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_SNAIL_LEASHED_CRITTER => walker_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => walker_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => walker_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_FLYER_LEASHED_CRITTER => flyer_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => normal_butterfly_leashed_critter::copy_to_dummy(g, this),
+        leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => empress_butterfly_leashed_critter::copy_to_dummy(g, this),
+        _ => cut("LeashedCritter.CopyToDummy of a class the generator does not make"),
+    }
 }
 
 /// The virtual `GameContent.LeashedEntities.LeashedCritter.SetDefaults`.
@@ -123,4 +205,76 @@ pub fn v_set_defaults_item<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, s
         leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => fly_leashed_critter::set_defaults(g, this, sample),
         _ => cut("LeashedCritter.SetDefaults of a class the generator does not make"),
     }
+}
+
+/// The virtual `GameContent.LeashedEntities.LeashedCritter.VisualEffects`.
+pub fn v_visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    match this.kind.get() {
+        leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => hell_butterfly_leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => firefly_leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER => shimmer_fly_leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_BIRD_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_FISH_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => fairy_leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_WALKER_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_SNAIL_LEASHED_CRITTER => snail_leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_FLYER_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => leashed_critter::visual_effects(g, this),
+        leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => empress_butterfly_leashed_critter::visual_effects(g, this),
+        _ => cut("LeashedCritter.VisualEffects of a class the generator does not make"),
+    }
+}
+
+/// `GameContent.LeashedEntities.LeashedCritter.VisualEffects` (LeashedCritter.cs:143).
+#[inline]
+pub fn visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    if ((this.leashed_critter_npc_type.get() < 0i32) || !unsafe { g.npcid_sets.is_gold_critter.r() }.at((this.leashed_critter_npc_type.get()) as usize).get()) {
+        return;
+    }
+    this.position.set(Vector2::op_addition(this.position.get(), this.leashed_critter_net_offset.get()));
+    let mut color: Color = lighting::get_color_i32_i32(
+        g,
+        (i32_f64((leashed_entity::get_center(g, this).x as f64)) / 16i32),
+        (i32_f64((leashed_entity::get_center(g, this).y as f64)) / 16i32),
+    );
+    if ((((color.r() as i32) > 20i32) || ((color.b() as i32) > 20i32)) || ((color.g_() as i32) > 20i32)) {
+        let mut num: i32 = (color.r() as i32);
+        if ((color.g_() as i32) > num) {
+            num = (color.g_() as i32);
+        }
+        if ((color.b() as i32) > num) {
+            num = (color.b() as i32);
+        }
+        num = (num / 30i32);
+        if (g.rand().next_i32(300i32) < num) {
+            let mut num2: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                this.position.get(),
+                this.width.get(),
+                this.height.get(),
+                43i32,
+                0.0f32,
+                0.0f32,
+                254i32,
+                Color::new_i32_i32_i32(255i32, 255i32, 0i32),
+                0.5f32,
+            );
+            unsafe { g.main.dust.r() }
+                .at((num2) as usize)
+                .get()
+                .velocity
+                .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num2) as usize).get().velocity.get(), 0.0f32));
+        }
+    }
+    this.position.set(Vector2::op_subtraction(this.position.get(), this.leashed_critter_net_offset.get()));
 }

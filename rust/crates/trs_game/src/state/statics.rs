@@ -94,9 +94,12 @@ pub struct Statics {
     pub draw_data: draw_data::Statics,
     pub dual_dungeon_unbreakable_wall_tiers: dual_dungeon_unbreakable_wall_tiers::Statics,
     pub dungeon_generation_styles: dungeon_generation_styles::Statics,
+    pub dust: dust::Statics,
     pub dust_id: dust_id::Statics,
     pub emergency_stacking: emergency_stacking::Statics,
     pub emergency_stacking_group: emergency_stacking_group::Statics,
+    pub emote_bubble: emote_bubble::Statics,
+    pub emote_id: emote_id::Statics,
     pub empress_butterfly_leashed_critter: empress_butterfly_leashed_critter::Statics,
     pub extra_spawn_point_manager: extra_spawn_point_manager::Statics,
     pub extras_id: extras_id::Statics,
@@ -112,8 +115,11 @@ pub struct Statics {
     pub game_difficulty_data: game_difficulty_data::Statics,
     pub game_difficulty_level: game_difficulty_level::Statics,
     pub gen_pass_name_id: gen_pass_name_id::Statics,
+    pub gen_search: gen_search::Statics,
+    pub get_item_settings: get_item_settings::Statics,
     pub glow_mask_id: glow_mask_id::Statics,
     pub golf_helper: golf_helper::Statics,
+    pub gore: gore::Statics,
     pub gore_id: gore_id::Statics,
     pub gore_id_sets: gore_id_sets::Statics,
     pub hell_butterfly_leashed_critter: hell_butterfly_leashed_critter::Statics,
@@ -130,6 +136,7 @@ pub struct Statics {
     pub item_id_banner_effect: item_id_banner_effect::Statics,
     pub item_id_sets: item_id_sets::Statics,
     pub item_pickup_condition: item_pickup_condition::Statics,
+    pub item_slot_options: item_slot_options::Statics,
     pub item_source_id: item_source_id::Statics,
     pub item_trader: item_trader::Statics,
     pub item_variants: item_variants::Statics,
@@ -139,6 +146,7 @@ pub struct Statics {
     pub leashed_entity: leashed_entity::Statics,
     pub leashed_entity_registry: leashed_entity_registry::Statics,
     pub leashed_kite: leashed_kite::Statics,
+    pub legacy_sound_style: legacy_sound_style::Statics,
     pub lighting: lighting::Statics,
     pub lightning_generator: lightning_generator::Statics,
     pub liquid: liquid::Statics,
@@ -148,6 +156,7 @@ pub struct Statics {
     pub lucy_axe_message: lucy_axe_message::Statics,
     pub main: main::Statics,
     pub main_current_frame_flags: main_current_frame_flags::Statics,
+    pub main_current_frame_flags_hacks: main_current_frame_flags_hacks::Statics,
     pub map_renderer: map_renderer::Statics,
     pub message_id: message_id::Statics,
     pub minecart: minecart::Statics,
@@ -179,6 +188,9 @@ pub struct Statics {
     pub player: player::Statics,
     pub player_builder_acc_toggle_i_ds: player_builder_acc_toggle_i_ds::Statics,
     pub player_draw_helper: player_draw_helper::Statics,
+    pub player_input: player_input::Statics,
+    pub player_input_misc_settings_temp: player_input_misc_settings_temp::Statics,
+    pub player_input_settings_for_ui: player_input_settings_for_ui::Statics,
     pub player_item_slot_id: player_item_slot_id::Statics,
     pub player_npc_hit_sources: player_npc_hit_sources::Statics,
     pub player_settings: player_settings::Statics,
@@ -217,6 +229,8 @@ pub struct Statics {
     pub skyblock_island_id: skyblock_island_id::Statics,
     pub smart_cursor_helper: smart_cursor_helper::Statics,
     pub snail_leashed_critter: snail_leashed_critter::Statics,
+    pub sound_id: sound_id::Statics,
+    pub sound_style: sound_style::Statics,
     pub star: star::Statics,
     pub status_id: status_id::Statics,
     pub surface_background_id_sets: surface_background_id_sets::Statics,
@@ -368,9 +382,12 @@ impl Statics {
         self.draw_data.visit(f);
         self.dual_dungeon_unbreakable_wall_tiers.visit(f);
         self.dungeon_generation_styles.visit(f);
+        self.dust.visit(f);
         self.dust_id.visit(f);
         self.emergency_stacking.visit(f);
         self.emergency_stacking_group.visit(f);
+        self.emote_bubble.visit(f);
+        self.emote_id.visit(f);
         self.empress_butterfly_leashed_critter.visit(f);
         self.extra_spawn_point_manager.visit(f);
         self.extras_id.visit(f);
@@ -386,8 +403,11 @@ impl Statics {
         self.game_difficulty_data.visit(f);
         self.game_difficulty_level.visit(f);
         self.gen_pass_name_id.visit(f);
+        self.gen_search.visit(f);
+        self.get_item_settings.visit(f);
         self.glow_mask_id.visit(f);
         self.golf_helper.visit(f);
+        self.gore.visit(f);
         self.gore_id.visit(f);
         self.gore_id_sets.visit(f);
         self.hell_butterfly_leashed_critter.visit(f);
@@ -404,6 +424,7 @@ impl Statics {
         self.item_id_banner_effect.visit(f);
         self.item_id_sets.visit(f);
         self.item_pickup_condition.visit(f);
+        self.item_slot_options.visit(f);
         self.item_source_id.visit(f);
         self.item_trader.visit(f);
         self.item_variants.visit(f);
@@ -413,6 +434,7 @@ impl Statics {
         self.leashed_entity.visit(f);
         self.leashed_entity_registry.visit(f);
         self.leashed_kite.visit(f);
+        self.legacy_sound_style.visit(f);
         self.lighting.visit(f);
         self.lightning_generator.visit(f);
         self.liquid.visit(f);
@@ -422,6 +444,7 @@ impl Statics {
         self.lucy_axe_message.visit(f);
         self.main.visit(f);
         self.main_current_frame_flags.visit(f);
+        self.main_current_frame_flags_hacks.visit(f);
         self.map_renderer.visit(f);
         self.message_id.visit(f);
         self.minecart.visit(f);
@@ -453,6 +476,9 @@ impl Statics {
         self.player.visit(f);
         self.player_builder_acc_toggle_i_ds.visit(f);
         self.player_draw_helper.visit(f);
+        self.player_input.visit(f);
+        self.player_input_misc_settings_temp.visit(f);
+        self.player_input_settings_for_ui.visit(f);
         self.player_item_slot_id.visit(f);
         self.player_npc_hit_sources.visit(f);
         self.player_settings.visit(f);
@@ -491,6 +517,8 @@ impl Statics {
         self.skyblock_island_id.visit(f);
         self.smart_cursor_helper.visit(f);
         self.snail_leashed_critter.visit(f);
+        self.sound_id.visit(f);
+        self.sound_style.visit(f);
         self.star.visit(f);
         self.status_id.visit(f);
         self.surface_background_id_sets.visit(f);

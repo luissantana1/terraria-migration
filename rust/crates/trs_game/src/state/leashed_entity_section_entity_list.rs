@@ -65,6 +65,52 @@ pub fn add<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Object
         .set(e.clone());
 }
 
+/// `GameContent.LeashedEntity+SectionEntityList.CompactIfNecesary` (LeashedEntity.cs:200).
+#[inline]
+pub fn compact_if_necesary<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Object>) {
+    if (this.empty_slots.get() < (this.count.get() / 2i32)) {
+        return;
+    }
+    let mut num: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.count.get()) {
+            let mut leashed_entity: Ref<leashed_entity::Object> = unsafe { this.list.r() }.at((i) as usize).get();
+            if !leashed_entity.is_null() {
+                leashed_entity.section_slot.set(num);
+                this.list
+                    .get()
+                    .at(({
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    }) as usize)
+                    .set(leashed_entity.clone());
+            }
+            i += 1;
+        }
+    }
+    this.list.get().clear_range(num, (this.count.get() - num));
+    this.count.set(num);
+    this.empty_slots.set(0i32);
+}
+
+/// `GameContent.LeashedEntity+SectionEntityList.Deactivate` (LeashedEntity.cs:242).
+#[inline]
+pub fn deactivate<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Object>) {
+    this.active.set(false);
+    let mut array: Arr<Ref<leashed_entity::Object>> = this.list.get();
+    {
+        let s1_ = array.clone();
+        for i1_ in 0..s1_.len() {
+            let mut leashed_entity: Ref<leashed_entity::Object> = s1_.at(i1_ as usize).get();
+            if (!leashed_entity.is_null() && leashed_entity.active.get()) {
+                leashed_entity::v_despawn(g, &leashed_entity);
+            }
+        }
+    }
+}
+
 /// `GameContent.LeashedEntity+SectionEntityList..ctor` (LeashedEntity.cs:178).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut coordinates: Point) -> Ref<leashed_entity_section_entity_list::Object> {
@@ -78,4 +124,12 @@ pub fn new<'a>(g: &'a Gen, mut coordinates: Point) -> Ref<leashed_entity_section
     this.coordinates.set(coordinates);
 
     this_.clone()
+}
+
+/// `GameContent.LeashedEntity+SectionEntityList.Remove` (LeashedEntity.cs:193).
+#[inline]
+pub fn remove<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Object>, mut e: Ref<leashed_entity::Object>) {
+    ();
+    unsafe { this.list.r() }.at((e.section_slot.get()) as usize).set(Default::default());
+    this.empty_slots.set(this.empty_slots.get() + 1);
 }

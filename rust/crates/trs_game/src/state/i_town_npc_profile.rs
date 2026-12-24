@@ -64,3 +64,25 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// The virtual `GameContent.ITownNPCProfile.GetNameForVariant`.
+pub fn v_get_name_for_variant<'a>(g: &'a Gen, this: &Ref<i_town_npc_profile::Object>, npc: Ref<npc::Object>) -> Str {
+    match this.kind.get() {
+        i_town_npc_profile::KIND_PROFILES_STACKED_NPC_PROFILE => profiles_stacked_npc_profile::get_name_for_variant(g, this, npc),
+        i_town_npc_profile::KIND_PROFILES_LEGACY_NPC_PROFILE => profiles_legacy_npc_profile::get_name_for_variant(g, this, npc),
+        i_town_npc_profile::KIND_PROFILES_TRANSFORMABLE_NPC_PROFILE => profiles_transformable_npc_profile::get_name_for_variant(g, this, npc),
+        i_town_npc_profile::KIND_PROFILES_VARIANT_NPC_PROFILE => profiles_variant_npc_profile::get_name_for_variant(g, this, npc),
+        _ => cut("ITownNPCProfile.GetNameForVariant of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.ITownNPCProfile.RollVariation`.
+pub fn v_roll_variation<'a>(g: &'a Gen, this: &Ref<i_town_npc_profile::Object>) -> i32 {
+    match this.kind.get() {
+        i_town_npc_profile::KIND_PROFILES_STACKED_NPC_PROFILE => profiles_stacked_npc_profile::roll_variation(g, this),
+        i_town_npc_profile::KIND_PROFILES_LEGACY_NPC_PROFILE => profiles_legacy_npc_profile::roll_variation(g, this),
+        i_town_npc_profile::KIND_PROFILES_TRANSFORMABLE_NPC_PROFILE => profiles_transformable_npc_profile::roll_variation(g, this),
+        i_town_npc_profile::KIND_PROFILES_VARIANT_NPC_PROFILE => profiles_variant_npc_profile::roll_variation(g, this),
+        _ => cut("ITownNPCProfile.RollVariation of a class the generator does not make"),
+    }
+}

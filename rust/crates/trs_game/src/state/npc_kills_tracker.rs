@@ -12,6 +12,14 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Bestiary.NPCKillsTracker.GetKillCount` (NPCKillsTracker.cs:54).
+#[inline]
+pub fn get_kill_count_string<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut persistent_id: Str) -> i32 {
+    let mut value: i32 = Default::default();
+    this.kill_counts_by_npc_id.get().try_get_value(&persistent_id.clone(), &mut value);
+    return value;
+}
+
 /// `GameContent.Bestiary.NPCKillsTracker.Load` (NPCKillsTracker.cs:73).
 #[inline]
 pub fn load<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
@@ -38,6 +46,19 @@ pub fn new<'a>(g: &'a Gen) -> Ref<npc_kills_tracker::Object> {
     this_.clone()
 }
 
+/// `GameContent.Bestiary.NPCKillsTracker.RegisterKill` (NPCKillsTracker.cs:23).
+#[inline]
+pub fn register_kill<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut npc: Ref<npc::Object>) {
+    let mut bestiary_credit_id: Str = npc::get_bestiary_credit_id(g, &npc);
+    let mut value: i32 = Default::default();
+    this.kill_counts_by_npc_id.get().try_get_value(&bestiary_credit_id.clone(), &mut value);
+    value += 1;
+    npc_kills_tracker::set_kill_count_directly(g, this, bestiary_credit_id.clone(), value);
+    if (g.main.net_mode.get() == 2i32) {
+        ();
+    }
+}
+
 /// `GameContent.Bestiary.NPCKillsTracker.Reset` (NPCKillsTracker.cs:94).
 #[inline]
 pub fn reset<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>) {
@@ -56,6 +77,18 @@ pub fn save<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut writer: S
                 writer.write_str(item.key.clone());
                 writer.write_i32(item.value.clone());
             }
+        }
+    }
+}
+
+/// `GameContent.Bestiary.NPCKillsTracker.SetKillCountDirectly` (NPCKillsTracker.cs:41).
+#[inline]
+pub fn set_kill_count_directly<'a>(g: &'a Gen, this: &Ref<npc_kills_tracker::Object>, mut persistent_id: Str, mut kill_count: i32) {
+    {
+        let mut flag: bool = this.kill_counts_by_npc_id.get().contains_key(&persistent_id.clone());
+        this.kill_counts_by_npc_id.get().set(persistent_id.clone(), math::clamp(kill_count, 0i32, 999999999i32));
+        if !flag {
+            achievements_helper::try_granting_bestiary100_percent_achievement(g);
         }
     }
 }

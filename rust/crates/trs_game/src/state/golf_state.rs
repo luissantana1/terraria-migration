@@ -30,6 +30,23 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Golf.GolfState.GetGolfBallId` (GolfState.cs:97).
+#[inline]
+pub fn get_golf_ball_id<'a>(g: &'a Gen, this: &Ref<golf_state::Object>, mut golf_ball: Ref<projectile::Object>) -> i32 {
+    return golf_ball.who_am_i.get();
+}
+
+/// `GameContent.Golf.GolfState.GetGolfBallScore` (GolfState.cs:151).
+#[inline]
+pub fn get_golf_ball_score<'a>(g: &'a Gen, this: &Ref<golf_state::Object>, mut golf_ball: Ref<projectile::Object>) -> i32 {
+    let mut golf_ball_id: i32 = golf_state::get_golf_ball_id(g, this, golf_ball.clone());
+    let mut golf_ball_track_record: Ref<golf_ball_track_record::Object> = unsafe { this.hit_records.r() }.at((golf_ball_id) as usize).get();
+    if golf_ball_track_record.is_null() {
+        return 0i32;
+    }
+    return i32_f64((((golf_ball_track_record::get_accumulated_score(g, &golf_ball_track_record) as f32) * golf_state::get_score_adjustment(g, this)) as f64));
+}
+
 /// `GameContent.Golf.GolfState.GetLastHitBall` (GolfState.cs:102).
 #[inline]
 pub fn get_last_hit_ball<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) -> Ref<projectile::Object> {
@@ -43,6 +60,87 @@ pub fn get_last_hit_ball<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) -> Ref<
     return this.last_hit_golf_ball.get();
 }
 
+/// `GameContent.Golf.GolfState.get_ScoreAdjustment` (GolfState.cs:30).
+#[inline]
+pub fn get_score_adjustment<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) -> f32 {
+    return ((this.golf_score_time.get() as f32) / (this.golf_score_time_max.get() as f32));
+}
+
+/// `GameContent.Golf.GolfState.get_ShouldScoreHole` (GolfState.cs:32).
+#[inline]
+pub fn get_should_score_hole<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) -> bool {
+    return (this.golf_score_time.get() >= this.golf_score_delay.get());
+}
+
+/// `GameContent.Golf.GolfState.LandBall` (GolfState.cs:145).
+#[inline]
+pub fn land_ball<'a>(g: &'a Gen, this: &Ref<golf_state::Object>, mut golf_ball: Ref<projectile::Object>) {
+    let mut golf_ball_id: i32 = golf_state::get_golf_ball_id(g, this, golf_ball.clone());
+    {
+        let a1_ = unsafe { this.hit_records.r() }.at((golf_ball_id) as usize).get();
+        if !a1_.is_null() {
+            golf_ball_track_record::record_hit(g, &a1_, golf_ball.position.get());
+        }
+    };
+}
+
+/// `GameContent.Golf.GolfState.RecordBallInfo` (GolfState.cs:136).
+#[inline]
+pub fn record_ball_info<'a>(g: &'a Gen, this: &Ref<golf_state::Object>, mut golf_ball: Ref<projectile::Object>) {
+    if (golf_state::get_last_hit_ball(g, this).same(&golf_ball.clone()) && this.waiting_for_ball_to_settle.get()) {
+        this.last_recorded_ball_location.set(Some(projectile::entity_get_center(g, &golf_ball)));
+        this.last_recorded_ball_time.set(crate::given::game_seconds(g));
+    }
+}
+
+/// `GameContent.Golf.GolfState.RecordSwing` (GolfState.cs:83).
+#[inline]
+pub fn record_swing<'a>(g: &'a Gen, this: &Ref<golf_state::Object>, mut golf_ball: Ref<projectile::Object>) {
+    this.last_swing_position.set(golf_ball.position.get());
+    this.last_hit_golf_ball.set(golf_ball.clone());
+    this.last_recorded_swing_count.set(i32_f64((unsafe { golf_ball.ai.r() }.at((1i32) as usize).get() as f64)));
+    this.waiting_for_ball_to_settle.set(true);
+    let mut golf_ball_id: i32 = golf_state::get_golf_ball_id(g, this, golf_ball.clone());
+    if (unsafe { this.hit_records.r() }.at((golf_ball_id) as usize).get().is_null() || (this.last_recorded_swing_count.get() == 1i32)) {
+        this.hit_records.get().at((golf_ball_id) as usize).set({
+            let o_ = Ref::new(golf_ball_track_record::Object::default());
+            o_.hit_locations.set(List::<Vector2>::new());
+            o_
+        });
+    }
+    golf_ball_track_record::record_hit(g, &unsafe { this.hit_records.r() }.at((golf_ball_id) as usize).get(), golf_ball.position.get());
+}
+
+/// `GameContent.Golf.GolfState.ResetGolfBall` (GolfState.cs:162).
+#[inline]
+pub fn reset_golf_ball<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) {
+    let mut last_hit_ball: Ref<projectile::Object> = golf_state::get_last_hit_ball(g, this);
+    if (!last_hit_ball.is_null() && !(Vector2::distance_vector2_vector2(last_hit_ball.position.get(), this.last_swing_position.get()) < 1.0f32)) {
+        last_hit_ball.position.set(this.last_swing_position.get());
+        last_hit_ball.velocity.set(Vector2::zero());
+        {
+            let v_ = &unsafe { last_hit_ball.ai.r() }.at((1i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1.0;
+            v_.set(t_);
+        }
+        last_hit_ball.net_update2.set(true);
+        this.last_recorded_swing_count.set(i32_f64((unsafe { last_hit_ball.ai.r() }.at((1i32) as usize).get() as f64)));
+    }
+}
+
+/// `GameContent.Golf.GolfState.ResetScoreTime` (GolfState.cs:42).
+#[inline]
+pub fn reset_score_time<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) {
+    this.golf_score_time.set(0i32);
+}
+
+/// `GameContent.Golf.GolfState.SetScoreTime` (GolfState.cs:47).
+#[inline]
+pub fn set_score_time<'a>(g: &'a Gen, this: &Ref<golf_state::Object>) {
+    this.golf_score_time.set(this.golf_score_time_max.get());
+}
+
 /// `GameContent.Golf.GolfState.TryGetCameraTrackingPosition` (GolfState.cs:52).
 #[inline]
 pub fn try_get_camera_tracking_position<'a>(g: &'a Gen, this: &Ref<golf_state::Object>, camera_position: &mut Vector2) -> bool {
@@ -51,7 +149,12 @@ pub fn try_get_camera_tracking_position<'a>(g: &'a Gen, this: &Ref<golf_state::O
         (*camera_position) = projectile::entity_get_center(g, &last_hit_ball);
         return true;
     }
-    cut::<()>("not translated: GolfState.cs:60 `Main.gameTimeCache.TotalGameTime.TotalSeconds`: the property System.TimeSpan.TotalSeconds (PropertyReference)");
+    if ((((this.last_recorded_ball_time.get() + 2.0f64) >= crate::given::game_seconds(g)) && last_hit_ball.is_null())
+        && this.last_recorded_ball_location.get().is_some())
+    {
+        (*camera_position) = this.last_recorded_ball_location.get().expect("InvalidOperationException");
+        return true;
+    }
     (*camera_position) = Default::default();
     return false;
 }

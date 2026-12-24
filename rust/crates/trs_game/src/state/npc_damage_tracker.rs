@@ -81,6 +81,62 @@ impl Statics {
     }
 }
 
+/// `GameContent.NPCDamageTracker.AddDamage` (NPCDamageTracker.cs:319).
+#[inline]
+pub fn add_damage_i32_i32<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>, mut owner: i32, mut damage: i32) {
+    this.last_hit_time.set(this.ticks.get());
+    let mut or_add_entry: Ref<npc_damage_tracker_credit_entry::Object> = npc_damage_tracker::v_get_or_add_entry(g, this, owner);
+    or_add_entry.damage.set((or_add_entry.damage.get() + damage));
+    or_add_entry.hit_count.set(or_add_entry.hit_count.get() + 1);
+    this.last_attacker.set(or_add_entry.clone());
+}
+
+/// `GameContent.NPCDamageTracker.AddDamage` (NPCDamageTracker.cs:213).
+#[inline]
+pub fn add_damage_npc_i32_i32<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, mut owner: i32, mut damage: i32) {
+    if (!npc_damage_tracker::get_real_active_npc(g, &mut npc) || (npc.life.get() <= 0i32)) {
+        return;
+    }
+    let mut tracker: Ref<npc_damage_tracker::Object> = Default::default();
+    if !npc_damage_tracker::try_get_tracker_for(g, npc.clone(), &mut tracker) {
+        if !npc_damage_tracker::create_tracker_for(g, npc.clone(), &mut tracker) {
+            return;
+        }
+        npc_damage_tracker::start(g, tracker.clone());
+    }
+    npc_damage_tracker::add_damage_i32_i32(g, &tracker, owner, math::min_i32(damage, npc.life.get()));
+}
+
+/// `GameContent.NPCDamageTracker.AddDamageToLastAttack` (NPCDamageTracker.cs:328).
+#[inline]
+pub fn add_damage_to_last_attack_i32<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>, mut damage: i32) {
+    this.last_attacker.get().damage.set((this.last_attacker.get().damage.get() + damage));
+}
+
+/// `GameContent.NPCDamageTracker.AddDamageToLastAttack` (NPCDamageTracker.cs:230).
+#[inline]
+pub fn add_damage_to_last_attack_npc_i32<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, mut damage: i32) {
+    let mut tracker: Ref<npc_damage_tracker::Object> = Default::default();
+    if ((npc_damage_tracker::get_real_active_npc(g, &mut npc) && (npc.life.get() > 0i32))
+        && npc_damage_tracker::try_get_tracker_for(g, npc.clone(), &mut tracker))
+    {
+        npc_damage_tracker::add_damage_to_last_attack_i32(g, &tracker, math::min_i32(damage, npc.life.get()));
+    }
+}
+
+/// `GameContent.NPCDamageTracker.BossKilled` (NPCDamageTracker.cs:243).
+#[inline]
+pub fn boss_killed<'a>(g: &'a Gen, mut npc: Ref<npc::Object>) {
+    let mut tracker: Ref<npc_damage_tracker::Object> = Default::default();
+    if npc_damage_tracker::try_get_tracker_for(g, npc.clone(), &mut tracker) {
+        npc_damage_tracker::v_on_boss_killed(g, &tracker, npc.clone());
+    }
+}
+
+/// `GameContent.NPCDamageTracker.CheckActive` (NPCDamageTracker.cs:301).
+#[inline]
+pub fn check_active<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>) {}
+
 /// What `Terraria.GameContent.NPCDamageTracker` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.NPCDamageTracker") {
@@ -89,6 +145,94 @@ pub fn class_start<'a>(g: &'a Gen) {
     npcid_sets::class_start(g);
     g.starting("Terraria.GameContent.NPCDamageTracker", || static_new(g));
 }
+
+/// `GameContent.NPCDamageTracker.CreateTrackerFor` (NPCDamageTracker.cs:201).
+#[inline]
+pub fn create_tracker_for<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, tracker: &mut Ref<npc_damage_tracker::Object>) -> bool {
+    (*tracker) = Default::default();
+    let mut custom_definition: Ref<npc_damage_tracker_custom_definition::Object> =
+        unsafe { g.npc_damage_tracker.custom_boss_definitions.r() }.at((npc.type_.get()) as usize).get();
+    if (custom_definition.is_null() && !npc.boss.get()) {
+        return false;
+    }
+    (*tracker) = boss_damage_tracker::new(g, npc.type_.get(), custom_definition.clone());
+    return true;
+}
+
+/// `GameContent.NPCDamageTracker.get_IsEmpty` (NPCDamageTracker.cs:100).
+#[inline]
+pub fn get_is_empty<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>) -> bool {
+    return (unsafe { this.list.r() }.count() == 0i32);
+}
+
+/// `GameContent.NPCDamageTracker.GetOrAddEntry` (NPCDamageTracker.cs:333).
+pub fn get_or_add_entry<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>, mut owner: i32) -> Ref<npc_damage_tracker_credit_entry::Object> {
+    let mut player_npc_hit_source: player_npc_hit_source::Struct = g.npc_damage_tracker.next_hit_source.get();
+    g.npc_damage_tracker.next_hit_source.set(Default::default());
+    if !g.npc_damage_tracker.use_expanded_sources.get() {
+        player_npc_hit_source = Default::default();
+    }
+    if ((owner < 0i32) || (owner >= 255i32)) {
+        if this.world_credit.get().is_null() {
+            this.world_credit.set({
+                let o_ = Ref::new(npc_damage_tracker_credit_entry::Object::default());
+                o_.kind.set(npc_damage_tracker_credit_entry::KIND_NPC_DAMAGE_TRACKER_WORLD_CREDIT_ENTRY);
+                o_
+            });
+            this.list.get().add(this.world_credit.get());
+        }
+        return this.world_credit.get();
+    }
+    let mut name: Str = unsafe { g.main.player.r() }.at((owner) as usize).get().name.get();
+    {
+        let s1_ = this.list.get();
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<npc_damage_tracker_credit_entry::Object> = s1_.get(i1_);
+            let mut player_credit_entry: Ref<npc_damage_tracker_credit_entry::Object> = Default::default();
+            if (({
+                let p2_ = item.clone();
+                npc_damage_tracker_player_credit_entry::is(&p2_) && {
+                    player_credit_entry = p2_.clone();
+                    true
+                }
+            } && (player_credit_entry.npc_damage_tracker_player_credit_entry_player_name.get() == name.clone()))
+                && player_npc_hit_source::op_equality(
+                    g,
+                    player_credit_entry.npc_damage_tracker_player_credit_entry_source.get(),
+                    player_npc_hit_source.clone(),
+                ))
+            {
+                return player_credit_entry.clone();
+            }
+        }
+    }
+    let mut player_credit_entry2: Ref<npc_damage_tracker_credit_entry::Object> =
+        npc_damage_tracker_player_credit_entry::new(g, name.clone(), player_npc_hit_source.clone());
+    this.list.get().add(player_credit_entry2.clone());
+    return player_credit_entry2.clone();
+}
+
+/// `GameContent.NPCDamageTracker.GetRealActiveNPC` (NPCDamageTracker.cs:170).
+#[inline]
+pub fn get_real_active_npc<'a>(g: &'a Gen, npc: &mut Ref<npc::Object>) -> bool {
+    if ((*npc).real_life.get() >= 0i32) {
+        (*npc) = unsafe { g.main.npc.r() }.at(((*npc).real_life.get()) as usize).get();
+    }
+    if !(*npc).active.get() {
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.NPCDamageTracker.get_TimeSinceLastHit` (NPCDamageTracker.cs:104).
+#[inline]
+pub fn get_time_since_last_hit<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>) -> i32 {
+    return (this.ticks.get() - this.last_hit_time.get());
+}
+
+/// `GameContent.NPCDamageTracker.OnBossKilled` (NPCDamageTracker.cs:305).
+#[inline]
+pub fn on_boss_killed<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>, mut npc: Ref<npc::Object>) {}
 
 /// `GameContent.NPCDamageTracker.RegisterCompositeTypeBoss` (NPCDamageTracker.cs:110).
 #[inline]
@@ -127,7 +271,20 @@ pub fn reset<'a>(g: &'a Gen) {
     g.npc_damage_tracker.recent_finished_trackers.get().clear();
 }
 
+/// `GameContent.NPCDamageTracker.SetSourceForNextHit` (NPCDamageTracker.cs:238).
+#[inline]
+pub fn set_source_for_next_hit<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, mut source: player_npc_hit_source::Struct) {
+    g.npc_damage_tracker.next_hit_source.set(source.clone());
+}
+
+/// `GameContent.NPCDamageTracker.Start` (NPCDamageTracker.cs:251).
+#[inline]
+pub fn start<'a>(g: &'a Gen, mut tracker: Ref<npc_damage_tracker::Object>) {
+    g.npc_damage_tracker.active_trackers.get().add(tracker.clone());
+}
+
 /// `GameContent.NPCDamageTracker..cctor` (NPCDamageTracker.cs:131).
+#[inline]
 pub fn static_new<'a>(g: &'a Gen) {
     g.npc_damage_tracker.custom_boss_definitions.set(crate::given::custom_set(&g.npcid_sets.factory.get(), Default::default(), vec![]));
     g.npc_damage_tracker.boss_type_for_mob.set(set_factory::create_int_set_i32s(g, &g.npcid_sets.factory.get(), Arr::<i32>::from_vec(vec![])));
@@ -144,20 +301,126 @@ pub fn static_new<'a>(g: &'a Gen) {
     npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![35i32, 36i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 113i32, Arr::<i32>::from_vec(vec![115i32, 116i32, 117i32, 118i32, 119i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 657i32, Arr::<i32>::from_vec(vec![658i32, 659i32, 660i32]));
-    let _ = npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![126i32, 125i32]));
-    let _ = {
-        crate::given::note(g, "Localization.Language.GetText", &[]);
-        Cut
-    };
+    let _ = crate::given::text(g, &Str::new("Enemies.TheTwins"), &[]);
     npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![127i32, 128i32, 129i32, 130i32, 131i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 134i32, Arr::<i32>::from_vec(vec![139i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 262i32, Arr::<i32>::from_vec(vec![264i32]));
     npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![245i32, 246i32, 247i32, 248i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 370i32, Arr::<i32>::from_vec(vec![372i32, 373i32]));
     npc_damage_tracker::register_mobs_for_boss(g, 439i32, Arr::<i32>::from_vec(vec![454i32, 455i32, 456i32, 457i32, 458i32, 459i32]));
-    let _ = npc_damage_tracker::register_composite_type_boss(g, Arr::<i32>::from_vec(vec![398i32, 396i32, 397i32]));
-    let _ = {
-        crate::given::note(g, "Localization.Language.GetText", &[]);
-        Cut
-    };
+    let _ = crate::given::text(g, &Str::new("Enemies.MoonLord"), &[]);
+}
+
+/// `GameContent.NPCDamageTracker.Stop` (NPCDamageTracker.cs:314).
+#[inline]
+pub fn stop<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>) {
+    npc_damage_tracker::stop_tracking(g, this.clone());
+}
+
+/// `GameContent.NPCDamageTracker.StopTracking` (NPCDamageTracker.cs:287).
+#[inline]
+pub fn stop_tracking<'a>(g: &'a Gen, mut tracker: Ref<npc_damage_tracker::Object>) {
+    if (g.npc_damage_tracker.active_trackers.get().remove(&tracker.clone()) && !npc_damage_tracker::get_is_empty(g, &tracker)) {
+        g.npc_damage_tracker.recent_finished_trackers.get().add(tracker.clone());
+        if (unsafe { g.npc_damage_tracker.recent_finished_trackers.r() }.count() > g.npc_damage_tracker.max_recent_trackers.get()) {
+            g.npc_damage_tracker.recent_finished_trackers.get().remove_at(0i32);
+        }
+    }
+}
+
+/// `GameContent.NPCDamageTracker.Tick` (NPCDamageTracker.cs:309).
+#[inline]
+pub fn tick<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>) {
+    this.ticks.set(this.ticks.get() + 1);
+}
+
+/// `GameContent.NPCDamageTracker.TryGetTrackerFor` (NPCDamageTracker.cs:183).
+#[inline]
+pub fn try_get_tracker_for<'a>(g: &'a Gen, mut npc: Ref<npc::Object>, tracker: &mut Ref<npc_damage_tracker::Object>) -> bool {
+    (*tracker) = Default::default();
+    if !npc_damage_tracker::get_real_active_npc(g, &mut npc) {
+        return false;
+    }
+    {
+        let s1_ = g.npc_damage_tracker.active_trackers.get();
+        for i1_ in 0..s1_.count() {
+            let mut active_tracker: Ref<npc_damage_tracker::Object> = s1_.get(i1_);
+            if npc_damage_tracker::v_include_damage_for(g, &active_tracker, npc.clone()) {
+                (*tracker) = active_tracker.clone();
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/// `GameContent.NPCDamageTracker.Update` (NPCDamageTracker.cs:267).
+pub fn update<'a>(g: &'a Gen) {
+    {
+        let s1_ = g.npc_damage_tracker.active_trackers.get();
+        for i1_ in 0..s1_.count() {
+            let mut active_tracker: Ref<npc_damage_tracker::Object> = s1_.get(i1_);
+            npc_damage_tracker::tick(g, &active_tracker);
+        }
+    }
+    {
+        let s2_ = g.npc_damage_tracker.recent_finished_trackers.get();
+        for i2_ in 0..s2_.count() {
+            let mut recent_finished_tracker: Ref<npc_damage_tracker::Object> = s2_.get(i2_);
+            npc_damage_tracker::tick(g, &recent_finished_tracker);
+        }
+    }
+    {
+        let mut num: i32 = (unsafe { g.npc_damage_tracker.active_trackers.r() }.count() - 1i32);
+        while (num >= 0i32) {
+            npc_damage_tracker::v_check_active(g, &unsafe { g.npc_damage_tracker.active_trackers.r() }.get(num));
+            num -= 1;
+        }
+    }
+    while ((unsafe { g.npc_damage_tracker.recent_finished_trackers.r() }.count() > 1i32)
+        && (npc_damage_tracker::get_time_since_last_hit(g, &unsafe { g.npc_damage_tracker.recent_finished_trackers.r() }.get(0i32))
+            > g.npc_damage_tracker.extra_recent_tracker_expiry_time.get()))
+    {
+        g.npc_damage_tracker.recent_finished_trackers.get().remove_at(0i32);
+    }
+}
+
+/// The virtual `GameContent.NPCDamageTracker.CheckActive`.
+pub fn v_check_active<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>) {
+    match this.kind.get() {
+        npc_damage_tracker::KIND_DD2_EVENT_DAMAGE_TRACKER => npc_damage_tracker::check_active(g, this),
+        npc_damage_tracker::KIND_BOSS_DAMAGE_TRACKER => boss_damage_tracker::check_active(g, this),
+        npc_damage_tracker::KIND_INVASION_DAMAGE_TRACKER => invasion_damage_tracker::check_active(g, this),
+        _ => cut("NPCDamageTracker.CheckActive of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.NPCDamageTracker.GetOrAddEntry`.
+pub fn v_get_or_add_entry<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>, owner: i32) -> Ref<npc_damage_tracker_credit_entry::Object> {
+    match this.kind.get() {
+        npc_damage_tracker::KIND_DD2_EVENT_DAMAGE_TRACKER => npc_damage_tracker::get_or_add_entry(g, this, owner),
+        npc_damage_tracker::KIND_BOSS_DAMAGE_TRACKER => npc_damage_tracker::get_or_add_entry(g, this, owner),
+        npc_damage_tracker::KIND_INVASION_DAMAGE_TRACKER => npc_damage_tracker::get_or_add_entry(g, this, owner),
+        _ => cut("NPCDamageTracker.GetOrAddEntry of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.NPCDamageTracker.IncludeDamageFor`.
+pub fn v_include_damage_for<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>, npc: Ref<npc::Object>) -> bool {
+    match this.kind.get() {
+        npc_damage_tracker::KIND_DD2_EVENT_DAMAGE_TRACKER => dd2_event_damage_tracker::include_damage_for(g, this, npc),
+        npc_damage_tracker::KIND_BOSS_DAMAGE_TRACKER => boss_damage_tracker::include_damage_for(g, this, npc),
+        npc_damage_tracker::KIND_INVASION_DAMAGE_TRACKER => invasion_damage_tracker::include_damage_for(g, this, npc),
+        _ => cut("NPCDamageTracker.IncludeDamageFor of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.NPCDamageTracker.OnBossKilled`.
+pub fn v_on_boss_killed<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>, npc: Ref<npc::Object>) {
+    match this.kind.get() {
+        npc_damage_tracker::KIND_DD2_EVENT_DAMAGE_TRACKER => npc_damage_tracker::on_boss_killed(g, this, npc),
+        npc_damage_tracker::KIND_BOSS_DAMAGE_TRACKER => boss_damage_tracker::on_boss_killed(g, this, npc),
+        npc_damage_tracker::KIND_INVASION_DAMAGE_TRACKER => npc_damage_tracker::on_boss_killed(g, this, npc),
+        _ => cut("NPCDamageTracker.OnBossKilled of a class the generator does not make"),
+    }
 }

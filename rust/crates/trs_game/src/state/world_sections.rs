@@ -25,3 +25,29 @@ impl trs_worldgen::check::Fields for Object {
         f("width", &self.width);
     }
 }
+
+/// `WorldSections..ctor` (WorldSections.cs:61).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut num_sections_x: i32, mut num_sections_y: i32) -> Ref<world_sections::Object> {
+    let this_ = Ref::new(world_sections::Object::default());
+    let this = &this_;
+
+    this.width.set(num_sections_x);
+    this.height.set(num_sections_y);
+    this.data.set(Arr::<bits_byte::Struct>::new((this.width.get() * this.height.get())));
+    this.map_sections_left.set((this.width.get() * this.height.get()));
+    {
+        let v_ = &this.prev_frame;
+        let mut t_ = v_.get();
+        world_sections_iteration_state::reset(g, &mut t_);
+        v_.set(t_);
+    };
+    {
+        let v_ = &this.prev_map;
+        let mut t_ = v_.get();
+        world_sections_iteration_state::reset(g, &mut t_);
+        v_.set(t_);
+    };
+
+    this_.clone()
+}

@@ -281,6 +281,19 @@ pub fn fix_items_after_recipes_are_added<'a>(g: &'a Gen) {
     }
 }
 
+/// `ID.ContentSamples.FixItemsUsingPlayerColours` (ContentSamples.cs:925).
+#[inline]
+pub fn fix_items_using_player_colours<'a>(g: &'a Gen) {
+    g.content_samples.items_by_type.get().get(&269i32).color.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().shirt_color.get());
+    g.content_samples.items_by_type.get().get(&270i32).color.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().pants_color.get());
+    g.content_samples.items_by_type.get().get(&271i32).color.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().hair_color.get());
+    g.content_samples.items_by_type.get().get(&5104i32).color.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().hair_color.get());
+    g.content_samples.items_by_type.get().get(&5105i32).color.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().hair_color.get());
+    g.content_samples.items_by_type.get().get(&5106i32).color.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().hair_color.get());
+    g.content_samples.items_by_type.get().get(&5136i32).color.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().skin_color.get());
+    g.content_samples.items_by_type.get().get(&5305i32).color.set(unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().skin_color.get());
+}
+
 /// `ID.ContentSamples.GetNPCBestiaryRarityStarsCount` (ContentSamples.cs:1231).
 pub fn get_npc_bestiary_rarity_stars_count<'a>(g: &'a Gen, mut npc: Ref<npc::Object>) -> i32 {
     let mut num: f32 = 1.0f32;

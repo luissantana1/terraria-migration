@@ -22,6 +22,226 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.ShopHelper.AddHappinessReportText` (ShopHelper.cs:192).
+#[inline]
+pub fn add_happiness_report_text<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut text_key_in_category: Str, mut substitutes: Any) {
+    let mut text: Str = crate::given::join(&[&Str::new("TownNPCMood_"), &npcid::search_name(this.current_npc_being_talked_to.get().net_id.get())]);
+    if ((this.current_npc_being_talked_to.get().type_.get() == 633i32) && (this.current_npc_being_talked_to.get().alt_texture.get() == 2i32)) {
+        text = crate::given::join(&[&text.clone(), &Str::new("Transformed")]);
+    }
+    let mut text_value_with: Str = crate::given::text_with(
+        g,
+        &crate::given::join(&[&crate::given::join(&[&text.clone(), &Str::new(".")]), &text_key_in_category.clone()]),
+        substitutes.clone(),
+    );
+    this.current_happiness.set(crate::given::join(&[&crate::given::join(&[&this.current_happiness.get(), &text_value_with.clone()]), &Str::new(" ")]));
+}
+
+/// `GameContent.ShopHelper.BiomeNameByKey` (ShopHelper.cs:187).
+#[inline]
+pub fn biome_name_by_key<'a>(g: &'a Gen, mut biome_name_key: Str) -> Str {
+    return crate::given::text(g, &crate::given::join(&[&Str::new("TownNPCMoodBiomes."), &biome_name_key.clone()]), &[]);
+}
+
+/// `GameContent.ShopHelper.DislikeBiome` (ShopHelper.cs:221).
+#[inline]
+pub fn dislike_biome<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut name_key: Str) {
+    shop_helper::add_happiness_report_text(
+        g,
+        this,
+        Str::new("DislikeBiome"),
+        Any::words(&[("BiomeName", shop_helper::biome_name_by_key(g, name_key.clone()))]),
+    );
+    this.current_price_adjustment.set((this.current_price_adjustment.get() * 1.06f32));
+}
+
+/// `GameContent.ShopHelper.DislikeNPC` (ShopHelper.cs:275).
+#[inline]
+pub fn dislike_npc<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut npc_type: i32) {
+    shop_helper::add_happiness_report_text(g, this, Str::new("DislikeNPC"), Any::words(&[("NPCName", npc::get_fullname_by_id(g, npc_type))]));
+    this.current_price_adjustment.set((this.current_price_adjustment.get() * 1.06f32));
+}
+
+/// `GameContent.ShopHelper.GetNearbyResidentNPCs` (ShopHelper.cs:293).
+pub fn get_nearby_resident_np_cs<'a>(
+    g: &'a Gen,
+    this: &Ref<shop_helper::Object>,
+    mut npc: Ref<npc::Object>,
+    npcs_within_house: &mut i32,
+    npcs_within_village: &mut i32,
+) -> List<Ref<npc::Object>> {
+    let mut list: List<Ref<npc::Object>> = List::<Ref<npc::Object>>::new();
+    (*npcs_within_house) = 0i32;
+    (*npcs_within_village) = 0i32;
+    let mut value: Vector2 = Vector2::new_f32_f32((npc.home_tile_x.get() as f32), (npc.home_tile_y.get() as f32));
+    if npc.homeless.get() {
+        value = Vector2::new_f32_f32((npc::entity_get_center(g, &npc).x / 16.0f32), (npc::entity_get_center(g, &npc).y / 16.0f32));
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            'c1: {
+                if (i == npc.who_am_i.get()) {
+                    break 'c1;
+                }
+                let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+                if (((n_pc.active.get() && n_pc.town_npc.get()) && !shop_helper::is_not_really_town_npc(g, this, n_pc.clone()))
+                    && !town_room_manager::can_np_cs_live_with_each_other_shop_helper(g, &g.world_gen.town_manager.get(), npc.clone(), n_pc.clone()))
+                {
+                    let mut value2: Vector2 = Vector2::new_f32_f32((n_pc.home_tile_x.get() as f32), (n_pc.home_tile_y.get() as f32));
+                    if n_pc.homeless.get() {
+                        value2 = Vector2::op_division_vector2_f32(npc::entity_get_center(g, &n_pc), 16.0f32);
+                    }
+                    let mut num: f32 = Vector2::distance_vector2_vector2(value, value2);
+                    if (num < 25.0f32) {
+                        list.add(n_pc.clone());
+                        (*npcs_within_house) += 1;
+                    } else if (num < 120.0f32) {
+                        (*npcs_within_village) += 1;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+    return list.clone();
+}
+
+/// `GameContent.ShopHelper.GetShoppingSettings` (ShopHelper.cs:49).
+#[inline]
+pub fn get_shopping_settings<'a>(
+    g: &'a Gen,
+    this: &Ref<shop_helper::Object>,
+    mut player: Ref<player::Object>,
+    mut npc: Ref<npc::Object>,
+) -> shopping_settings::Struct {
+    let mut result: shopping_settings::Struct = {
+        let mut o_ = shopping_settings::Struct::default();
+        o_.price_adjustment = 1.0f32;
+        o_.happiness_report = Str::new("");
+        o_
+    };
+    this.current_npc_being_talked_to.set(npc.clone());
+    this.current_player_talking.set(player.clone());
+    shop_helper::process_mood(g, this, player.clone(), npc.clone());
+    result.price_adjustment = this.current_price_adjustment.get();
+    result.happiness_report = this.current_happiness.get();
+    return result.clone();
+}
+
+/// `GameContent.ShopHelper.HateBiome` (ShopHelper.cs:230).
+#[inline]
+pub fn hate_biome<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut name_key: Str) {
+    shop_helper::add_happiness_report_text(g, this, Str::new("HateBiome"), Any::words(&[("BiomeName", shop_helper::biome_name_by_key(g, name_key.clone()))]));
+    this.current_price_adjustment.set((this.current_price_adjustment.get() * 1.12f32));
+}
+
+/// `GameContent.ShopHelper.HateNPC` (ShopHelper.cs:284).
+#[inline]
+pub fn hate_npc<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut npc_type: i32) {
+    shop_helper::add_happiness_report_text(g, this, Str::new("HateNPC"), Any::words(&[("NPCName", npc::get_fullname_by_id(g, npc_type))]));
+    this.current_price_adjustment.set((this.current_price_adjustment.get() * 1.12f32));
+}
+
+/// `GameContent.ShopHelper.IsFarFromHome` (ShopHelper.cs:341).
+#[inline]
+pub fn is_far_from_home<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut npc: Ref<npc::Object>) -> bool {
+    let mut value: Vector2 = Vector2::new_f32_f32((npc.home_tile_x.get() as f32), (npc.home_tile_y.get() as f32));
+    let mut value2: Vector2 = Vector2::new_f32_f32((npc::entity_get_center(g, &npc).x / 16.0f32), (npc::entity_get_center(g, &npc).y / 16.0f32));
+    if (Vector2::distance_vector2_vector2(value, value2) > 120.0f32) {
+        shop_helper::add_happiness_report_text(g, this, Str::new("FarFromHome"), Default::default());
+        return true;
+    }
+    return false;
+}
+
+/// `GameContent.ShopHelper.IsNotReallyTownNPC` (ShopHelper.cs:370).
+#[inline]
+pub fn is_not_really_town_npc<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut npc: Ref<npc::Object>) -> bool {
+    let mut type_: i32 = npc.type_.get();
+    if (((type_ == 37i32) || (type_ == 368i32)) || (type_ == 453i32)) {
+        return true;
+    }
+    return false;
+}
+
+/// `GameContent.ShopHelper.IsPlayerInEvilBiomes` (ShopHelper.cs:353).
+#[inline]
+pub fn is_player_in_evil_biomes<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut player: Ref<player::Object>) -> bool {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.dangerous_biomes.r() }.len()) {
+            let mut a_shopping_biome: Ref<a_shopping_biome::Object> = unsafe { this.dangerous_biomes.r() }.at((i) as usize).get();
+            if a_shopping_biome::v_is_in_biome(g, &a_shopping_biome, player.clone()) {
+                shop_helper::add_happiness_report_text(
+                    g,
+                    this,
+                    Str::new("HateBiome"),
+                    Any::words(&[("BiomeName", shop_helper::biome_name_by_key(g, a_shopping_biome.name_key.get()))]),
+                );
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `GameContent.ShopHelper.LikeBiome` (ShopHelper.cs:203).
+#[inline]
+pub fn like_biome<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut name_key: Str) {
+    shop_helper::add_happiness_report_text(g, this, Str::new("LikeBiome"), Any::words(&[("BiomeName", shop_helper::biome_name_by_key(g, name_key.clone()))]));
+    this.current_price_adjustment.set((this.current_price_adjustment.get() * 0.94f32));
+}
+
+/// `GameContent.ShopHelper.LikeNPC` (ShopHelper.cs:239).
+#[inline]
+pub fn like_npc<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut npc_type: i32) {
+    shop_helper::add_happiness_report_text(g, this, Str::new("LikeNPC"), Any::words(&[("NPCName", npc::get_fullname_by_id(g, npc_type))]));
+    this.current_price_adjustment.set((this.current_price_adjustment.get() * 0.94f32));
+}
+
+/// `GameContent.ShopHelper.LikePrincess` (ShopHelper.cs:257).
+#[inline]
+pub fn like_princess<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>) {
+    shop_helper::add_happiness_report_text(g, this, Str::new("LikeNPC_Princess"), Any::words(&[("NPCName", npc::get_fullname_by_id(g, 663i32))]));
+    this.current_price_adjustment.set((this.current_price_adjustment.get() * 0.94f32));
+}
+
+/// `GameContent.ShopHelper.LimitAndRoundMultiplier` (ShopHelper.cs:180).
+#[inline]
+pub fn limit_and_round_multiplier<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut price_adjustment: f32) -> f32 {
+    price_adjustment = math_helper::clamp(price_adjustment, 0.75f32, 1.5f32);
+    price_adjustment = ((math::round(((price_adjustment * 100.0f32) as f64)) as f32) / 100.0f32);
+    return price_adjustment;
+}
+
+/// `GameContent.ShopHelper.LoveBiome` (ShopHelper.cs:212).
+#[inline]
+pub fn love_biome<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut name_key: Str) {
+    shop_helper::add_happiness_report_text(g, this, Str::new("LoveBiome"), Any::words(&[("BiomeName", shop_helper::biome_name_by_key(g, name_key.clone()))]));
+    this.current_price_adjustment.set((this.current_price_adjustment.get() * 0.88f32));
+}
+
+/// `GameContent.ShopHelper.LoveNPC` (ShopHelper.cs:266).
+#[inline]
+pub fn love_npc<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut npc_type: i32) {
+    shop_helper::add_happiness_report_text(g, this, Str::new("LoveNPC"), Any::words(&[("NPCName", npc::get_fullname_by_id(g, npc_type))]));
+    this.current_price_adjustment.set((this.current_price_adjustment.get() * 0.88f32));
+}
+
+/// `GameContent.ShopHelper.LoveNPCByTypeName` (ShopHelper.cs:248).
+#[inline]
+pub fn love_npc_by_type_name<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut npc_type: i32) {
+    shop_helper::add_happiness_report_text(
+        g,
+        this,
+        crate::given::join(&[&Str::new("LoveNPC_"), &npcid::search_name(npc_type)]),
+        Any::words(&[("NPCName", npc::get_fullname_by_id(g, npc_type))]),
+    );
+    this.current_price_adjustment.set((this.current_price_adjustment.get() * 0.88f32));
+}
+
 /// `GameContent.ShopHelper..ctor` (ShopHelper.cs:43).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<shop_helper::Object> {
@@ -36,4 +256,105 @@ pub fn new<'a>(g: &'a Gen) -> Ref<shop_helper::Object> {
     personality_database_populator::populate(g, &Ref::new(personality_database_populator::Object::default()), this.database.get());
 
     this_.clone()
+}
+
+/// `GameContent.ShopHelper.ProcessMood` (ShopHelper.cs:99).
+pub fn process_mood<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut player: Ref<player::Object>, mut npc: Ref<npc::Object>) {
+    this.current_happiness.set(Str::new(""));
+    this.current_price_adjustment.set(1.0f32);
+    if npc.love_struck.get() {
+        this.current_price_adjustment.set((this.current_price_adjustment.get() * 0.9f32));
+    }
+    if ((((g.main.remix_world.get() || (npc.type_.get() == 368i32)) || (npc.type_.get() == 453i32))
+        || unsafe { g.npcid_sets.is_town_pet.r() }.at((npc.type_.get()) as usize).get())
+        || shop_helper::is_not_really_town_npc(g, this, npc.clone()))
+    {
+        return;
+    }
+    if shop_helper::ruin_mood_if_homeless(g, this, npc.clone()) {
+        this.current_price_adjustment.set(1000.0f32);
+    } else if shop_helper::is_far_from_home(g, this, npc.clone()) {
+        this.current_price_adjustment.set(1000.0f32);
+    }
+    if ((this.current_price_adjustment.get() < 1000.0f32) && shop_helper::is_player_in_evil_biomes(g, this, player.clone())) {
+        this.current_price_adjustment.set(1000.0f32);
+    }
+    let mut npcs_within_house: i32 = Default::default();
+    let mut npcs_within_village: i32 = Default::default();
+    let mut nearby_resident_np_cs: List<Ref<npc::Object>> =
+        shop_helper::get_nearby_resident_np_cs(g, this, npc.clone(), &mut npcs_within_house, &mut npcs_within_village);
+    let mut flag: bool = true;
+    let mut num: f32 = 1.05f32;
+    if (npc.type_.get() == 663i32) {
+        flag = false;
+        num = 1.0f32;
+        if ((npcs_within_house < 2i32) && (npcs_within_village < 2i32)) {
+            shop_helper::add_happiness_report_text(g, this, Str::new("HateLonely"), Default::default());
+            this.current_price_adjustment.set(1000.0f32);
+        }
+    }
+    if (npcs_within_house > 3i32) {
+        {
+            let mut i: i32 = 3i32;
+            while (i < npcs_within_house) {
+                this.current_price_adjustment.set((this.current_price_adjustment.get() * num));
+                i += 1;
+            }
+        }
+        if (npcs_within_house > 6i32) {
+            shop_helper::add_happiness_report_text(g, this, Str::new("HateCrowded"), Default::default());
+        } else {
+            shop_helper::add_happiness_report_text(g, this, Str::new("DislikeCrowded"), Default::default());
+        }
+    }
+    if ((flag && (npcs_within_house <= 2i32)) && (npcs_within_village < 4i32)) {
+        shop_helper::add_happiness_report_text(g, this, Str::new("LoveSpace"), Default::default());
+        this.current_price_adjustment.set((this.current_price_adjustment.get() * 0.95f32));
+    }
+    let mut array: Arr<bool> = Arr::<bool>::new((g.npcid.count.get() as i32));
+    {
+        let s2_ = nearby_resident_np_cs.clone();
+        for i2_ in 0..s2_.count() {
+            let mut item: Ref<npc::Object> = s2_.get(i2_);
+            array.at((item.type_.get()) as usize).set(true);
+        }
+    }
+    let mut info: helper_info::Struct = {
+        let mut o_ = helper_info::Struct::default();
+        o_.player = player.clone();
+        o_.npc = npc.clone();
+        o_.nearby_np_cs = nearby_resident_np_cs.clone();
+        o_.nearby_np_cs_by_type = array.clone();
+        o_
+    };
+    {
+        let s3_ = personality_database::get_by_npcid(g, &this.database.get(), npc.type_.get()).shop_modifiers.get();
+        for i3_ in 0..s3_.count() {
+            let mut shop_modifier: Ref<i_shop_personality_trait::Object> = s3_.get(i3_);
+            i_shop_personality_trait::v_modify_shop_price(g, &shop_modifier, info.clone(), this.clone());
+        }
+    }
+    all_personalities_modifier::modify_shop_price(
+        g,
+        &{
+            let o_ = Ref::new(i_shop_personality_trait::Object::default());
+            o_.kind.set(i_shop_personality_trait::KIND_ALL_PERSONALITIES_MODIFIER);
+            o_
+        },
+        info.clone(),
+        this.clone(),
+    );
+    if (this.current_happiness.get() == Str::new("")) {
+        shop_helper::add_happiness_report_text(g, this, Str::new("Content"), Default::default());
+    }
+    this.current_price_adjustment.set(shop_helper::limit_and_round_multiplier(g, this, this.current_price_adjustment.get()));
+}
+
+/// `GameContent.ShopHelper.RuinMoodIfHomeless` (ShopHelper.cs:332).
+#[inline]
+pub fn ruin_mood_if_homeless<'a>(g: &'a Gen, this: &Ref<shop_helper::Object>, mut npc: Ref<npc::Object>) -> bool {
+    if npc.homeless.get() {
+        shop_helper::add_happiness_report_text(g, this, Str::new("NoHome"), Default::default());
+    }
+    return npc.homeless.get();
 }

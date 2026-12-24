@@ -124,3 +124,28 @@ pub fn create_chlorophyte_extractinator<'a>(g: &'a Gen) -> Ref<item_trader::Obje
     item_trader::add_option_from_any(g, &item_trader, 3272i32, Arr::<i32>::from_vec(vec![3274i32, 3275i32, 3338i32]));
     return item_trader.clone();
 }
+
+/// `GameContent.ItemTrader.TryGetTradeOption` (ItemTrader.cs:65).
+#[inline]
+pub fn try_get_trade_option<'a>(
+    g: &'a Gen,
+    this: &Ref<item_trader::Object>,
+    mut item: Ref<item::Object>,
+    option: &mut Ref<item_trader_trade_option::Object>,
+) -> bool {
+    (*option) = Default::default();
+    let mut type_: i32 = item.type_.get();
+    let mut stack: i32 = item.stack.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.options.r() }.count()) {
+            let mut trade_option: Ref<item_trader_trade_option::Object> = unsafe { this.options.r() }.get(i);
+            if item_trader_trade_option::will_trade_for(g, &trade_option, type_, stack) {
+                (*option) = trade_option.clone();
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}

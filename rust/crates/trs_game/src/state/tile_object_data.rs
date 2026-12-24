@@ -296,6 +296,30 @@ pub fn calculate_placement_style<'a>(g: &'a Gen, this: &Ref<tile_object_data::Ob
     return num;
 }
 
+/// `ObjectData.TileObjectData.CallPostPlacementPlayerHook` (TileObjectData.cs:5270).
+#[inline]
+pub fn call_post_placement_player_hook<'a>(
+    g: &'a Gen,
+    mut tile_x: i32,
+    mut tile_y: i32,
+    mut type_: i32,
+    mut style: i32,
+    mut dir: i32,
+    mut alternate: i32,
+    mut data: tile_object::Struct,
+) -> bool {
+    let mut tile_data: Ref<tile_object_data::Object> = tile_object_data::get_tile_data_i32_i32_i32(g, type_, style, data.alternate);
+    if ((tile_data.is_null() || tile_data.placement_hooks.get().is_null()) || tile_data.placement_hooks.get().post_place_my_player.get().hook.is_null()) {
+        return false;
+    }
+    let mut post_place_my_player: placement_hook::Struct = tile_data.placement_hooks.get().post_place_my_player.get();
+    if post_place_my_player.processed_coordinates {
+        tile_x = (tile_x - (tile_object_data::get_origin(g, &tile_data).x as i32));
+        tile_y = (tile_y - (tile_object_data::get_origin(g, &tile_data).y as i32));
+    }
+    return (post_place_my_player.hook.f()(g, tile_x, tile_y, type_, style, dir, data.alternate) == post_place_my_player.bad_return);
+}
+
 /// `ObjectData.TileObjectData.CheckLavaDeath` (TileObjectData.cs:5108).
 #[inline]
 pub fn check_lava_death_tile<'a>(g: &'a Gen, mut check_tile: TileRef<'a>) -> bool {
@@ -307,6 +331,22 @@ pub fn check_lava_death_tile<'a>(g: &'a Gen, mut check_tile: TileRef<'a>) -> boo
         return unsafe { g.main.tile_lava_death.r() }.at((check_tile.type_.get() as i32) as usize).get();
     }
     return tile_object_data::get_lava_death(g, &tile_data);
+}
+
+/// `ObjectData.TileObjectData.CheckLiquidPlacement` (TileObjectData.cs:5040).
+#[inline]
+pub fn check_liquid_placement<'a>(g: &'a Gen, mut type_: i32, mut style: i32, mut check_tile: TileRef<'a>) -> bool {
+    return (match {
+        let a1_ = tile_object_data::get_tile_data_i32_i32_i32(g, type_, style, 0i32);
+        if a1_.is_null() {
+            Default::default()
+        } else {
+            Some(tile_object_data::liquid_place_tile(g, &a1_, check_tile))
+        }
+    } {
+        Some(c_) => c_,
+        None => tile_object_data::liquid_place_i32_tile(g, type_, check_tile),
+    });
 }
 
 /// `ObjectData.TileObjectData.CheckWaterDeath` (TileObjectData.cs:5084).
@@ -346,6 +386,26 @@ pub fn copy_from<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut copy:
         this.tile_object_style.set(copy.tile_object_style.get());
         this.tile_object_coords.set(copy.tile_object_coords.get());
     }
+}
+
+/// `ObjectData.TileObjectData.CustomPlace` (TileObjectData.cs:5017).
+#[inline]
+pub fn custom_place<'a>(g: &'a Gen, mut type_: i32, mut style: i32) -> bool {
+    if (((type_ < 0i32) || (type_ >= unsafe { g.tile_object_data.data.r() }.count())) || (style < 0i32)) {
+        return false;
+    }
+    let mut tile_object_data: Ref<tile_object_data::Object> = unsafe { g.tile_object_data.data.r() }.get(type_);
+    if tile_object_data.is_null() {
+        return false;
+    }
+    let mut sub_tiles: List<Ref<tile_object_data::Object>> = tile_object_data::get_sub_tiles2(g, &tile_object_data);
+    if (!sub_tiles.is_null() && (style < sub_tiles.count())) {
+        let mut tile_object_data2: Ref<tile_object_data::Object> = sub_tiles.get(style);
+        if !tile_object_data2.is_null() {
+            return tile_object_data2.uses_custom_can_place.get();
+        }
+    }
+    return tile_object_data.uses_custom_can_place.get();
 }
 
 /// `ObjectData.TileObjectData.FullCopyFrom` (TileObjectData.cs:1722).
@@ -4750,6 +4810,30 @@ pub fn is_valid_wall_anchor<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>
         }
     }
     return false;
+}
+
+/// `ObjectData.TileObjectData.LiquidPlace` (TileObjectData.cs:5045).
+#[inline]
+pub fn liquid_place_i32_tile<'a>(g: &'a Gen, mut type_: i32, mut check_tile: TileRef<'a>) -> bool {
+    if check_tile.is_null() {
+        return false;
+    }
+    if ((check_tile.liquid.get() as i32) > 0i32) {
+        match tile::liquid_type(g, check_tile) {
+            1u8 => {
+                if unsafe { g.main.tile_lava_death.r() }.at((type_) as usize).get() {
+                    return false;
+                }
+            }
+            0u8 | 2u8 | 3u8 => {
+                if unsafe { g.main.tile_water_death.r() }.at((type_) as usize).get() {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    return true;
 }
 
 /// `ObjectData.TileObjectData.LiquidPlace` (TileObjectData.cs:1853).

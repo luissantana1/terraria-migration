@@ -564,9 +564,12 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.SceneMetrics.GraveyardTileMin", || g.scene_metrics.graveyard_tile_min.set(16i32));
     g.starting("Terraria.SceneMetrics.GraveyardTileThreshold", || g.scene_metrics.graveyard_tile_threshold.set(28i32));
     g.starting("Terraria.SceneMetrics.NPCEventZoneRadius", || g.scene_metrics.npc_event_zone_radius.set(4000i32));
+    legacy_sound_style::class_start(g);
+    sound_style::class_start(g);
     chest::class_start(g);
     collision::class_start(g);
     delegate_methods_minecart::class_start(g);
+    dust::class_start(g);
     focus_helper::class_start(g);
     child_safety::class_start(g);
     tag_effect_stack::class_start(g);
@@ -576,6 +579,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     immunity_cooldown_id::class_start(g);
     npcid::class_start(g);
     projectile_id::class_start(g);
+    sound_id::class_start(g);
     tile_id::class_start(g);
     torch_id::class_start(g);
     item::class_start(g);
@@ -626,6 +630,16 @@ pub fn get_desert_tile_threshold<'a>(g: &'a Gen) -> i32 {
         return g.scene_metrics.desert_tile_skyblock_threshold.get();
     }
     return g.scene_metrics.desert_tile_normal_threshold.get();
+}
+
+/// `SceneMetrics.get_DistanceToMoonLord` (SceneMetrics.cs:293).
+#[inline]
+pub fn get_distance_to_moon_lord<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> Option<f32> {
+    let mut vector: Vector2 = unsafe { this.closest_npc_position.r() }.at((398i32) as usize).get();
+    if Vector2::op_equality(vector, Vector2::zero()) {
+        return Default::default();
+    }
+    return Some(Vector2::distance_vector2_vector2(this.center.get(), vector));
 }
 
 /// `SceneMetrics.get_EnoughTilesForCorruption` (SceneMetrics.cs:269).
@@ -692,6 +706,17 @@ pub fn get_enough_tiles_for_shimmer<'a>(g: &'a Gen, this: &Ref<scene_metrics::Ob
 #[inline]
 pub fn get_enough_tiles_for_snow<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> bool {
     return (this.snow_tile_count.get() >= scene_metrics::get_snow_tile_threshold(g));
+}
+
+/// `SceneMetrics.get_MoonLordSkyIntensity` (SceneMetrics.cs:306).
+#[inline]
+pub fn get_moon_lord_sky_intensity<'a>(g: &'a Gen, this: &Ref<scene_metrics::Object>) -> Option<f32> {
+    let mut distance_to_moon_lord: Option<f32> = scene_metrics::get_distance_to_moon_lord(g, &main::get_scene_metrics(g));
+    if distance_to_moon_lord.is_some() {
+        let mut value: f32 = distance_to_moon_lord.expect("InvalidOperationException");
+        return Some((1.0f32 - utils::smooth_step_f32_f32_f32(g, 3000.0f32, 6000.0f32, value)));
+    }
+    return Default::default();
 }
 
 /// `SceneMetrics.get_SnowTileThreshold` (SceneMetrics.cs:161).

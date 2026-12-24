@@ -22,6 +22,18 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `GameContent.CraftingRequests.get_HasPendingRequests` (CraftingRequests.cs:90).
+#[inline]
+pub fn get_has_pending_requests<'a>(g: &'a Gen) -> bool {
+    return (unsafe { g.crafting_requests.pending_crafts.r() }.count() > 0i32);
+}
+
+/// `GameContent.CraftingRequests.Refund` (CraftingRequests.cs:338).
+#[inline]
+pub fn refund<'a>(g: &'a Gen, mut item: Ref<item::Object>) {
+    player::get_or_drop_item(g, &main::get_local_player(g), item.clone(), g.get_item_settings.refund_consumed_item.get());
+}
+
 /// `GameContent.CraftingRequests.SavePossibleRefunds` (CraftingRequests.cs:354).
 #[inline]
 pub fn save_possible_refunds<'a>(g: &'a Gen, mut writer: Stream) {

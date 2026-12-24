@@ -375,7 +375,7 @@ pub fn extractinator<'a>(g: &'a Gen, mut source_x: i32, mut source_y: i32) {
                     }
                     item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
                         g,
-                        Source("EntitySource_Wiring"),
+                        entity_source_wiring::new(g, num, num2),
                         (num * 16i32),
                         (num2 * 16i32),
                         32i32,
@@ -398,20 +398,20 @@ pub fn extractinator<'a>(g: &'a Gen, mut source_x: i32, mut source_y: i32) {
 
 /// `Wiring.GetItemSource` (Wiring.cs:991).
 #[inline]
-pub fn get_item_source<'a>(g: &'a Gen, mut source_tile_x: i32, mut source_tile_y: i32) -> Source {
-    return Source("EntitySource_Wiring");
+pub fn get_item_source<'a>(g: &'a Gen, mut source_tile_x: i32, mut source_tile_y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_wiring::new(g, source_tile_x, source_tile_y);
 }
 
 /// `Wiring.GetNPCSource` (Wiring.cs:986).
 #[inline]
-pub fn get_npc_source<'a>(g: &'a Gen, mut source_tile_x: i32, mut source_tile_y: i32) -> Source {
-    return Source("EntitySource_Wiring");
+pub fn get_npc_source<'a>(g: &'a Gen, mut source_tile_x: i32, mut source_tile_y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_wiring::new(g, source_tile_x, source_tile_y);
 }
 
 /// `Wiring.GetProjectileSource` (Wiring.cs:981).
 #[inline]
-pub fn get_projectile_source<'a>(g: &'a Gen, mut source_tile_x: i32, mut source_tile_y: i32) -> Source {
-    return Source("EntitySource_Wiring");
+pub fn get_projectile_source<'a>(g: &'a Gen, mut source_tile_x: i32, mut source_tile_y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_wiring::new(g, source_tile_x, source_tile_y);
 }
 
 /// `Wiring.GeyserTrap` (Wiring.cs:3167).
@@ -467,28 +467,10 @@ pub fn hit_switch<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
         || ((g.grid.at(i, j).type_.get() as i32) == 442i32))
         || ((g.grid.at(i, j).type_.get() as i32) == 476i32))
     {
-        {
-            let n1_: i32 = 28i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 0i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 28i32, (i * 16i32), (j * 16i32), 0i32, 1.0f32, 0.0f32);
         wiring::trip_wire(g, i, j, 1i32, 1i32);
     } else if ((g.grid.at(i, j).type_.get() as i32) == 440i32) {
-        {
-            let n7_: i32 = 28i32;
-            let n8_: i32 = ((i * 16i32) + 16i32);
-            let n9_: i32 = ((j * 16i32) + 16i32);
-            let n10_: i32 = 0i32;
-            let n11_: f32 = 1.0f32;
-            let n12_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n7_ as f64, n8_ as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 28i32, ((i * 16i32) + 16i32), ((j * 16i32) + 16i32), 0i32, 1.0f32, 0.0f32);
         wiring::trip_wire(g, i, j, 3i32, 3i32);
     } else if ((g.grid.at(i, j).type_.get() as i32) == 136i32) {
         if ((g.grid.at(i, j).frame_y.get() as i32) == 0i32) {
@@ -496,16 +478,7 @@ pub fn hit_switch<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
         } else {
             g.grid.at(i, j).frame_y.set(0i16);
         }
-        {
-            let n13_: i32 = 28i32;
-            let n14_: i32 = (i * 16i32);
-            let n15_: i32 = (j * 16i32);
-            let n16_: i32 = 0i32;
-            let n17_: f32 = 1.0f32;
-            let n18_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n13_ as f64, n14_ as f64, n15_ as f64, n16_ as f64, n17_ as f64, n18_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 28i32, (i * 16i32), (j * 16i32), 0i32, 1.0f32, 0.0f32);
         wiring::trip_wire(g, i, j, 1i32, 1i32);
     } else if ((g.grid.at(i, j).type_.get() as i32) == 210i32) {
         wiring::explode_mine(g, i, j);
@@ -520,16 +493,7 @@ pub fn hit_switch<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
         } else {
             g.grid.at(i, j).frame_y.set(0i16);
         }
-        {
-            let n19_: i32 = 28i32;
-            let n20_: i32 = (i * 16i32);
-            let n21_: i32 = (j * 16i32);
-            let n22_: i32 = 0i32;
-            let n23_: f32 = 1.0f32;
-            let n24_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n19_ as f64, n20_ as f64, n21_ as f64, n22_ as f64, n23_ as f64, n24_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 28i32, (i * 16i32), (j * 16i32), 0i32, 1.0f32, 0.0f32);
     } else if (((g.grid.at(i, j).type_.get() as i32) == 441i32) || ((g.grid.at(i, j).type_.get() as i32) == 468i32)) {
         let mut num: i32 = (((g.grid.at(i, j).frame_x.get() as i32) / 18i32) * (-1i32));
         let mut num2: i32 = (((g.grid.at(i, j).frame_y.get() as i32) / 18i32) * (-1i32));
@@ -539,16 +503,7 @@ pub fn hit_switch<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
         }
         num = (num + i);
         num2 = (num2 + j);
-        {
-            let n25_: i32 = 28i32;
-            let n26_: i32 = (i * 16i32);
-            let n27_: i32 = (j * 16i32);
-            let n28_: i32 = 0i32;
-            let n29_: f32 = 1.0f32;
-            let n30_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n25_ as f64, n26_ as f64, n27_ as f64, n28_ as f64, n29_ as f64, n30_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 28i32, (i * 16i32), (j * 16i32), 0i32, 1.0f32, 0.0f32);
         wiring::trip_wire(g, num, num2, 2i32, 2i32);
     } else if ((g.grid.at(i, j).type_.get() as i32) == 467i32) {
         if (((g.grid.at(i, j).frame_x.get() as i32) / 36i32) == 4i32) {
@@ -560,16 +515,7 @@ pub fn hit_switch<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             }
             num3 = (num3 + i);
             num4 = (num4 + j);
-            {
-                let n31_: i32 = 28i32;
-                let n32_: i32 = (i * 16i32);
-                let n33_: i32 = (j * 16i32);
-                let n34_: i32 = 0i32;
-                let n35_: f32 = 1.0f32;
-                let n36_: f32 = 0.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n31_ as f64, n32_ as f64, n33_ as f64, n34_ as f64, n35_ as f64, n36_ as f64]);
-                Cut
-            };
+            crate::effects::sound_of_near(g, 28i32, (i * 16i32), (j * 16i32), 0i32, 1.0f32, 0.0f32);
             wiring::trip_wire(g, num3, num4, 2i32, 2i32);
         }
     } else {
@@ -605,16 +551,7 @@ pub fn hit_switch<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             }
         }
         world_gen::tile_frame(g, num6, num7, false, false);
-        {
-            let n39_: i32 = 28i32;
-            let n40_: i32 = (i * 16i32);
-            let n41_: i32 = (j * 16i32);
-            let n42_: i32 = 0i32;
-            let n43_: f32 = 1.0f32;
-            let n44_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n39_ as f64, n40_ as f64, n41_ as f64, n42_ as f64, n43_ as f64, n44_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 28i32, (i * 16i32), (j * 16i32), 0i32, 1.0f32, 0.0f32);
         wiring::trip_wire(g, num6, num7, 2i32, 2i32);
     }
 }
@@ -974,16 +911,15 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                 return;
             }
             if (g.main.announcement_box_range.get() == (-1i32)) {
-                {
+                if (g.main.net_mode.get() == 0i32) {
+                    crate::sync::new_text_in(g, unsafe { g.main.sign.r() }.at((num9) as usize).get().text.get(), pink);
+                } else if (g.main.net_mode.get() == 2i32) {
                     crate::sync::send_data(
                         g,
                         107i32,
                         (-1i32),
                         (-1i32),
-                        {
-                            crate::given::note(g, "Localization.NetworkText.FromLiteral", &[]);
-                            Cut
-                        },
+                        unsafe { g.main.sign.r() }.at((num9) as usize).get().text.get(),
                         255i32,
                         ((pink.r() as i32) as f32),
                         ((pink.g_() as i32) as f32),
@@ -993,38 +929,45 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                         0i32,
                     );
                 }
-            } else {
+            } else if (g.main.net_mode.get() == 0i32) {
+                if (player::entity_distance(
+                    g,
+                    &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(),
+                    Vector2::new_f32_f32((((num7 * 16i32) + 16i32) as f32), (((num8 * 16i32) + 16i32) as f32)),
+                ) <= (g.main.announcement_box_range.get() as f32))
                 {
-                    {
-                        let mut num10: i32 = 0i32;
-                        while (num10 < 255i32) {
-                            if (unsafe { g.main.player.r() }.at((num10) as usize).get().active.get()
-                                && (player::entity_distance(
-                                    g,
-                                    &unsafe { g.main.player.r() }.at((num10) as usize).get(),
-                                    Vector2::new_f32_f32((((num7 * 16i32) + 16i32) as f32), (((num8 * 16i32) + 16i32) as f32)),
-                                ) <= (g.main.announcement_box_range.get() as f32)))
-                            {
-                                crate::sync::send_data(
-                                    g,
-                                    107i32,
-                                    num10,
-                                    (-1i32),
-                                    {
-                                        crate::given::note(g, "Localization.NetworkText.FromLiteral", &[]);
-                                        Cut
-                                    },
-                                    255i32,
-                                    ((pink.r() as i32) as f32),
-                                    ((pink.g_() as i32) as f32),
-                                    ((pink.b() as i32) as f32),
-                                    460i32,
-                                    0i32,
-                                    0i32,
-                                );
-                            }
-                            num10 += 1;
+                    crate::sync::new_text_in(g, unsafe { g.main.sign.r() }.at((num9) as usize).get().text.get(), pink);
+                }
+            } else {
+                if (g.main.net_mode.get() != 2i32) {
+                    return;
+                }
+                {
+                    let mut num10: i32 = 0i32;
+                    while (num10 < 255i32) {
+                        if (unsafe { g.main.player.r() }.at((num10) as usize).get().active.get()
+                            && (player::entity_distance(
+                                g,
+                                &unsafe { g.main.player.r() }.at((num10) as usize).get(),
+                                Vector2::new_f32_f32((((num7 * 16i32) + 16i32) as f32), (((num8 * 16i32) + 16i32) as f32)),
+                            ) <= (g.main.announcement_box_range.get() as f32)))
+                        {
+                            crate::sync::send_data(
+                                g,
+                                107i32,
+                                num10,
+                                (-1i32),
+                                unsafe { g.main.sign.r() }.at((num9) as usize).get().text.get(),
+                                255i32,
+                                ((pink.r() as i32) as f32),
+                                ((pink.g_() as i32) as f32),
+                                ((pink.b() as i32) as f32),
+                                460i32,
+                                0i32,
+                                0i32,
+                            );
                         }
+                        num10 += 1;
                     }
                 }
             }
@@ -1589,7 +1532,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                 wiring::skip_wire_i32_i32(g, i, j);
                 let mut num93: i16 = ((if ((g.grid.at(i, j).frame_x.get() as i32) != 0i32) { (-18i32) } else { 18i32 }) as i16);
                 g.grid.at(i, j).frame_x.set((((g.grid.at(i, j).frame_x.get() as i32) + (num93 as i32)) as i16));
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 1i32, 1i32, 0u8);
                 }
                 let mut num94: i32 = (if ((num93 as i32) > 0i32) { 4i32 } else { 3i32 });
@@ -1631,7 +1574,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                         num135 += 1;
                     }
                 }
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num133, num132, 2i32, 2i32, 0u8);
                 }
                 let mut num137: i32 = (if ((num134 as i32) > 0i32) { 4i32 } else { 3i32 });
@@ -2494,7 +2437,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                                     }
                                 }
                                 animation::new_temporary_animation(g, 0i32, 349u16, num139, num138);
-                                {
+                                if (g.main.net_mode.get() == 2i32) {
                                     net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num139, num138, 2i32, 3i32, 0u8);
                                 }
                             }
@@ -2760,7 +2703,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                         num117 += 1;
                     }
                 }
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num115, num114, 2i32, 3i32, 0u8);
                 }
                 animation::new_temporary_animation(g, (if ((num116 as i32) <= 0i32) { 1i32 } else { 0i32 }), 349u16, num115, num114);
@@ -2803,7 +2746,7 @@ pub fn hit_wire_single<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                         num79 += 1;
                     }
                 }
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num77, num76, 2i32, 3i32, 0u8);
                 }
             }
@@ -3004,7 +2947,7 @@ pub fn mass_wire_operation<'a>(g: &'a Gen, mut ps: Point, mut pe: Point, mut mas
     );
     let mut num3: i32 = (num - wire_count);
     let mut num4: i32 = (num2 - actuator_count);
-    {
+    if (g.main.net_mode.get() == 2i32) {
         crate::sync::send_data(
             g,
             110i32,
@@ -3034,6 +2977,20 @@ pub fn mass_wire_operation<'a>(g: &'a Gen, mut ps: Point, mut pe: Point, mut mas
             0i32,
         );
         return;
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < num3) {
+            player::consume_item(g, &master, 530i32, false, false);
+            j += 1;
+        }
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < num4) {
+            player::consume_item(g, &master, 849i32, false, false);
+            k += 1;
+        }
     }
 }
 
@@ -3124,7 +3081,8 @@ pub fn mass_wire_operation_inner<'a>(
     if !flag {
         wiring::mass_wire_operation_step(g, user.clone(), pe, tool_mode, &mut (*wire_count), &mut (*actuator_count));
     }
-    let mut reason: Source = Source("EntitySource_ByItemSourceId");
+    let mut reason: Ref<i_entity_source::Object> =
+        entity_source_by_item_source_id::new(g, Entity::from(user.clone()), g.item_source_id.grand_design_or_multi_color_wrench.get());
     item::drop_cache(g, reason.clone(), drop_point, Vector2::zero(), 530i32, true);
     item::drop_cache(g, reason.clone(), drop_point, Vector2::zero(), 849i32, true);
 }
@@ -3258,6 +3216,9 @@ pub fn set_current_user<'a>(g: &'a Gen, mut plr: i32) {
     if ((plr < 0i32) || (plr > 255i32)) {
         plr = 255i32;
     }
+    if (g.main.net_mode.get() == 0i32) {
+        plr = g.main.my_player.get();
+    }
     g.wiring.current_user.set(plr);
 }
 
@@ -3367,16 +3328,11 @@ pub fn teleport<'a>(g: &'a Gen) {
                         {
                             let mut vector2: Vector2 = Vector2::op_addition(unsafe { g.main.player.r() }.at((j) as usize).get().position.get(), vector);
                             unsafe { g.main.player.r() }.at((j) as usize).get().teleporting.set(true);
-                            {
-                                {
-                                    let n3_: i32 = j;
-                                    let n4_: Vector2 = vector2;
-                                    let n5_: i32 = 1i32;
-                                    crate::given::note(g, "RemoteClient.CheckSection", &[n3_ as f64, n4_.x as f64, n4_.y as f64, n5_ as f64]);
-                                };
+                            if (g.main.net_mode.get() == 2i32) {
+                                crate::sync::check_section(g, j, vector2, 1i32);
                             }
                             player::teleport(g, &unsafe { g.main.player.r() }.at((j) as usize).get(), vector2, 0i32, 0i32);
-                            {
+                            if (g.main.net_mode.get() == 2i32) {
                                 crate::sync::send_data(
                                     g,
                                     65i32,
@@ -4084,16 +4040,7 @@ pub fn try_adding_to_empty_slot<'a>(g: &'a Gen, mut world_item: Ref<world_item::
     if ((*chest_item).stack.get() != 0i32) {
         return false;
     }
-    {
-        let n1_: i32 = 7i32;
-        let n2_: i32 = (-1i32);
-        let n3_: i32 = (-1i32);
-        let n4_: i32 = 1i32;
-        let n5_: f32 = 1.0f32;
-        let n6_: f32 = 0.0f32;
-        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-        Cut
-    };
+    crate::effects::sound_of_near(g, 7i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
     (*chest_item) = world_item.inner.get().copy();
     (*chest_item).new_and_shiny.set(false);
     world_item::turn_to_air(g, &world_item);

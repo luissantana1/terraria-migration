@@ -191,9 +191,9 @@ pub fn move_kite<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut fast_fo
             }
         }
     } else {
-        cut::<()>("not translated: LeashedKite.cs:230 `Utils.Shift(oldPos, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)");
-        cut::<()>("not translated: LeashedKite.cs:231 `Utils.Shift(oldRot, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)");
-        cut::<()>("not translated: LeashedKite.cs:232 `Utils.Shift(oldSpriteDirection, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)");
+        crate::given::shift(&this.leashed_kite_old_pos.get(), 1i32);
+        crate::given::shift(&this.leashed_kite_old_rot.get(), 1i32);
+        crate::given::shift(&this.leashed_kite_old_sprite_direction.get(), 1i32);
         unsafe { this.leashed_kite_old_pos.r() }.at((0i32) as usize).set(this.position.get());
         unsafe { this.leashed_kite_old_rot.r() }.at((0i32) as usize).set(this.leashed_kite_rotation.get());
         unsafe { this.leashed_kite_old_sprite_direction.r() }.at((0i32) as usize).set(this.leashed_kite_sprite_direction.get());
@@ -219,20 +219,6 @@ pub fn move_kite<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut fast_fo
         }
     }
     leashed_kite::copy_from_dummy(g, this);
-}
-
-/// `GameContent.LeashedEntities.LeashedKite.NetSend` (LeashedKite.cs:58).
-#[inline]
-pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {
-    if full {
-        utils::write7_bit_encoded_int(g, writer.clone(), this.leashed_kite_proj_type.get());
-    }
-    utils::write_vector2(g, writer.clone(), this.position.get());
-    utils::write_packed_vector2(g, writer.clone(), this.velocity.get());
-    writer.write_u8((i32_f64((((this.leashed_kite_rotation.get() * 256.0f32) as f64) / 6.283185307179586f64)) as u8));
-    writer.write_f32(this.leashed_kite_wind_target.get());
-    writer.write_f32(this.leashed_kite_cloud_alpha.get());
-    writer.write_f32(this.leashed_kite_time_counter.get());
 }
 
 /// `GameContent.LeashedEntities.LeashedKite.SetDefaults` (LeashedKite.cs:51).
@@ -275,6 +261,12 @@ pub fn spawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut newly_added
     });
     this.leashed_kite_cloud_alpha.set(g.main.cloud_alpha.get());
     leashed_kite::update_bool(g, this, !newly_added);
+}
+
+/// `GameContent.LeashedEntities.LeashedKite.Update` (LeashedKite.cs:117).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_kite::update_bool(g, this, false);
 }
 
 /// `GameContent.LeashedEntities.LeashedKite.Update` (LeashedKite.cs:122).

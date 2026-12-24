@@ -11,6 +11,257 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { is_sitting = "isSitting", details = "details", offset_for_seat = "offsetForSeat", sitting_index = "sittingIndex" });
 
+/// `GameContent.PlayerSittingHelper.GetSittingOffsetInfo` (PlayerSittingHelper.cs:18).
+#[inline]
+pub fn get_sitting_offset_info<'a>(
+    g: &'a Gen,
+    this: &mut player_sitting_helper::Struct,
+    mut player: Ref<player::Object>,
+    pos_offset: &mut Vector2,
+    seat_adjustment: &mut f32,
+) {
+    if this.is_sitting {
+        (*pos_offset) = Vector2::new_f32_f32(
+            (((this.sitting_index * player.direction.get()) * 8i32) as f32),
+            (((this.sitting_index as f32) * player.grav_dir.get()) * (-4.0f32)),
+        );
+        (*seat_adjustment) = (-4.0f32);
+        (*seat_adjustment) = ((*seat_adjustment) + (i32_f64((this.offset_for_seat.y as f64)) as f32));
+        (*pos_offset) = Vector2::op_addition((*pos_offset), Vector2::op_multiply_vector2_vector2(this.offset_for_seat, player::get_directions(g, &player)));
+    } else {
+        (*pos_offset) = Vector2::zero();
+        (*seat_adjustment) = 0.0f32;
+    }
+}
+
+/// `GameContent.PlayerSittingHelper.GetSittingTargetInfo` (PlayerSittingHelper.cs:145).
+pub fn get_sitting_target_info<'a>(
+    g: &'a Gen,
+    mut player: Ref<player::Object>,
+    mut x: i32,
+    mut y: i32,
+    target_direction: &mut i32,
+    player_sitting_position: &mut Vector2,
+    seat_down_offset: &mut Vector2,
+    extra_info: &mut extra_seat_info::Struct,
+) -> bool {
+    (*extra_info) = Default::default();
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, x, y);
+    if (!unsafe { g.tile_id_sets.can_be_sat_on_for_players.r() }.at((tile_safely.type_.get() as i32) as usize).get() || !tile::active(g, tile_safely)) {
+        (*target_direction) = 1i32;
+        (*seat_down_offset) = Vector2::zero();
+        (*player_sitting_position) = Default::default();
+        return false;
+    }
+    let mut num: i32 = x;
+    let mut num2: i32 = y;
+    (*target_direction) = 1i32;
+    (*seat_down_offset) = Vector2::zero();
+    let mut num3: i32 = 6i32;
+    let mut zero: Vector2 = Vector2::zero();
+    match tile_safely.type_.get() {
+        15u16 | 497u16 => {
+            let mut num6: bool = (((tile_safely.type_.get() as i32) == 15i32)
+                && ((((tile_safely.frame_y.get() as i32) / 40i32) == 1i32) || (((tile_safely.frame_y.get() as i32) / 40i32) == 20i32)));
+            let mut value: bool = (((tile_safely.type_.get() as i32) == 15i32) && (((tile_safely.frame_y.get() as i32) / 40i32) == 27i32));
+            (*seat_down_offset).y = ((utils::to_int(g, value) * 4i32) as f32);
+            if (((tile_safely.frame_y.get() as i32) % 40i32) != 0i32) {
+                num2 -= 1;
+            }
+            (*target_direction) = (-1i32);
+            if ((tile_safely.frame_x.get() as i32) != 0i32) {
+                (*target_direction) = 1i32;
+            }
+            if (num6 || ((tile_safely.type_.get() as i32) == 497i32)) {
+                (*extra_info).is_a_toilet = true;
+            }
+        }
+        102u16 => {
+            let mut num4: i32 = ((tile_safely.frame_x.get() as i32) / 18i32);
+            if (num4 == 0i32) {
+                num += 1;
+            }
+            if (num4 == 2i32) {
+                num -= 1;
+            }
+            let mut num5: i32 = ((tile_safely.frame_y.get() as i32) / 18i32);
+            if (num5 == 0i32) {
+                num2 = (num2 + 2i32);
+            }
+            if (num5 == 1i32) {
+                num2 += 1;
+            }
+            if (num5 == 3i32) {
+                num2 -= 1;
+            }
+            (*target_direction) = player.direction.get();
+            num3 = 0i32;
+        }
+        487u16 => {
+            let mut num7: i32 = (((tile_safely.frame_x.get() as i32) % 72i32) / 18i32);
+            if (num7 == 1i32) {
+                num -= 1;
+            }
+            if (num7 == 2i32) {
+                num += 1;
+            }
+            if (((tile_safely.frame_y.get() as i32) / 18i32) != 0i32) {
+                num2 -= 1;
+            }
+            (*target_direction) = utils::to_direction_int(g, (num7 <= 1i32));
+            num3 = 0i32;
+            (*seat_down_offset).y -= 1.0;
+        }
+        89u16 => {
+            (*target_direction) = player.direction.get();
+            num3 = 0i32;
+            let mut vector: Vector2 = Vector2::new_f32_f32((-4.0f32), 2.0f32);
+            let mut vector2: Vector2 = Vector2::new_f32_f32(4.0f32, 2.0f32);
+            let mut vector3: Vector2 = Vector2::new_f32_f32(0.0f32, 2.0f32);
+            let mut zero2: Vector2 = Vector2::zero();
+            zero2.x = 1.0f32;
+            zero.x = (-1.0f32);
+            match ((tile_safely.frame_x.get() as i32) / 54i32) {
+                0i32 => {
+                    vector3.y = {
+                        let x_ = {
+                            let x_ = 1.0f32;
+                            vector2.y = x_;
+                            x_
+                        };
+                        vector.y = x_;
+                        x_
+                    };
+                }
+                1i32 => {
+                    vector3.y = 1.0f32;
+                }
+                2i32 | 14i32 | 15i32 | 17i32 | 20i32 | 21i32 | 22i32 | 23i32 | 25i32 | 26i32 | 27i32 | 28i32 | 35i32 | 37i32 | 38i32 | 39i32 | 40i32
+                | 41i32 | 42i32 => {
+                    vector3.y = {
+                        let x_ = {
+                            let x_ = 1.0f32;
+                            vector2.y = x_;
+                            x_
+                        };
+                        vector.y = x_;
+                        x_
+                    };
+                }
+                3i32 | 4i32 | 5i32 | 7i32 | 8i32 | 9i32 | 10i32 | 11i32 | 12i32 | 13i32 | 16i32 | 18i32 | 19i32 | 36i32 => {
+                    vector3.y = {
+                        let x_ = {
+                            let x_ = 0.0f32;
+                            vector2.y = x_;
+                            x_
+                        };
+                        vector.y = x_;
+                        x_
+                    };
+                }
+                6i32 => {
+                    vector3.y = {
+                        let x_ = {
+                            let x_ = (-1.0f32);
+                            vector2.y = x_;
+                            x_
+                        };
+                        vector.y = x_;
+                        x_
+                    };
+                }
+                24i32 => {
+                    vector3.y = 0.0f32;
+                    vector.y = (-4.0f32);
+                    vector.x = 0.0f32;
+                    vector2.x = 0.0f32;
+                    vector2.y = (-4.0f32);
+                }
+                _ => {}
+            }
+            if (((tile_safely.frame_y.get() as i32) % 40i32) != 0i32) {
+                num2 -= 1;
+            }
+            if (((((tile_safely.frame_x.get() as i32) % 54i32) == 0i32) && ((*target_direction) == (-1i32)))
+                || ((((tile_safely.frame_x.get() as i32) % 54i32) == 36i32) && ((*target_direction) == 1i32)))
+            {
+                (*seat_down_offset) = vector;
+            } else if (((((tile_safely.frame_x.get() as i32) % 54i32) == 0i32) && ((*target_direction) == 1i32))
+                || ((((tile_safely.frame_x.get() as i32) % 54i32) == 36i32) && ((*target_direction) == (-1i32))))
+            {
+                (*seat_down_offset) = vector2;
+            } else {
+                (*seat_down_offset) = vector3;
+            }
+            (*seat_down_offset) = Vector2::op_addition((*seat_down_offset), zero2);
+        }
+        _ => {}
+    }
+    (*player_sitting_position) = utils::to_world_coordinates_point_f32_f32(g, Point::new(num, (num2 + 1i32)), 8.0f32, 16.0f32);
+    (*player_sitting_position).x = ((*player_sitting_position).x + (((*target_direction) * num3) as f32));
+    (*player_sitting_position) = Vector2::op_addition((*player_sitting_position), zero);
+    return true;
+}
+
+/// `GameContent.PlayerSittingHelper.SitDown` (PlayerSittingHelper.cs:104).
+pub fn sit_down<'a>(g: &'a Gen, this: &mut player_sitting_helper::Struct, mut player: Ref<player::Object>, mut x: i32, mut y: i32) {
+    let mut target_direction: i32 = Default::default();
+    let mut player_sitting_position: Vector2 = Default::default();
+    let mut seat_down_offset: Vector2 = Default::default();
+    let mut extra_info: extra_seat_info::Struct = Default::default();
+    if !player_sitting_helper::get_sitting_target_info(
+        g,
+        player.clone(),
+        x,
+        y,
+        &mut target_direction,
+        &mut player_sitting_position,
+        &mut seat_down_offset,
+        &mut extra_info,
+    ) {
+        return;
+    }
+    let mut offset: Vector2 = Vector2::op_subtraction(player_sitting_position, player::entity_get_bottom(g, &player));
+    let mut flag: bool = player::can_snap_to_position(g, &player, offset);
+    if flag {
+        flag = (flag
+            & (anchored_entities_collection::get_next_player_stack_index_in_coords(
+                g,
+                &g.main.sitting_manager.get(),
+                utils::to_tile_coordinates_vector2(g, Vector2::op_addition(player_sitting_position, Vector2::new_f32_f32(0.0f32, (-2.0f32)))),
+            ) < 2i32));
+    }
+    if !flag {
+        return;
+    }
+    if (this.is_sitting && Vector2::op_equality(player::entity_get_bottom(g, &player), player_sitting_position)) {
+        player_sitting_helper::sit_up(g, this, player.clone(), true);
+        return;
+    }
+    player::stop_vanity_actions(g, &player, true);
+    player::remove_all_grappling_hooks(g, &player);
+    if mount::get_active2(g, &player.mount.get()) {
+        mount::try_dismount(g, &player.mount.get(), player.clone());
+    }
+    player::entity_set_bottom(g, &player, player_sitting_position);
+    player::change_dir(g, &player, target_direction);
+    this.is_sitting = true;
+    this.details = extra_info;
+    this.offset_for_seat = seat_down_offset;
+    anchored_entities_collection::add_player_and_get_its_stacked_index_in_coords(
+        g,
+        &g.main.sitting_manager.get(),
+        player.who_am_i.get(),
+        Point::new(x, y),
+        &mut this.sitting_index,
+    );
+    player.velocity.set(Vector2::zero());
+    player.grav_dir.set(1.0f32);
+    if (g.main.my_player.get() == player.who_am_i.get()) {
+        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
 /// `GameContent.PlayerSittingHelper.SitUp` (PlayerSittingHelper.cs:89).
 #[inline]
 pub fn sit_up<'a>(g: &'a Gen, this: &mut player_sitting_helper::Struct, mut player: Ref<player::Object>, mut multiplayer_broadcast: bool) {
@@ -23,4 +274,85 @@ pub fn sit_up<'a>(g: &'a Gen, this: &mut player_sitting_helper::Struct, mut play
             crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
     }
+}
+
+/// `GameContent.PlayerSittingHelper.TryGetSittingBlock` (PlayerSittingHelper.cs:34).
+#[inline]
+pub fn try_get_sitting_block<'a>(g: &'a Gen, this: &mut player_sitting_helper::Struct, mut player: Ref<player::Object>, tile: &mut TileRef<'a>) -> bool {
+    (*tile) = Default::default();
+    if !this.is_sitting {
+        return false;
+    }
+    let mut pt: Point =
+        utils::to_tile_coordinates_vector2(g, Vector2::op_addition(player::entity_get_bottom(g, &player), Vector2::new_f32_f32(0.0f32, (-2.0f32))));
+    if !player_sitting_helper::get_sitting_target_info(
+        g,
+        player.clone(),
+        pt.x,
+        pt.y,
+        &mut Default::default(),
+        &mut Default::default(),
+        &mut Default::default(),
+        &mut Default::default(),
+    ) {
+        return false;
+    }
+    (*tile) = framing::get_tile_safely_point(g, pt);
+    return true;
+}
+
+/// `GameContent.PlayerSittingHelper.UpdateSitting` (PlayerSittingHelper.cs:50).
+pub fn update_sitting<'a>(g: &'a Gen, this: &mut player_sitting_helper::Struct, mut player: Ref<player::Object>) {
+    if !this.is_sitting {
+        return;
+    }
+    let mut coords: Point =
+        utils::to_tile_coordinates_vector2(g, Vector2::op_addition(player::entity_get_bottom(g, &player), Vector2::new_f32_f32(0.0f32, (-2.0f32))));
+    let mut target_direction: i32 = Default::default();
+    let mut seat_down_offset: Vector2 = Default::default();
+    let mut extra_info: extra_seat_info::Struct = Default::default();
+    if !player_sitting_helper::get_sitting_target_info(
+        g,
+        player.clone(),
+        coords.x,
+        coords.y,
+        &mut target_direction,
+        &mut Default::default(),
+        &mut seat_down_offset,
+        &mut extra_info,
+    ) {
+        player_sitting_helper::sit_up(g, this, player.clone(), true);
+        return;
+    }
+    if (((((((player.control_left.get() || player.control_right.get()) || player.control_up.get()) || player.control_down.get())
+        || player.control_jump.get())
+        || player.pulley.get())
+        || mount::get_active2(g, &player.mount.get()))
+        || (target_direction != player.direction.get()))
+    {
+        player_sitting_helper::sit_up(g, this, player.clone(), true);
+    }
+    if (anchored_entities_collection::get_next_player_stack_index_in_coords(g, &g.main.sitting_manager.get(), coords) >= 2i32) {
+        player_sitting_helper::sit_up(g, this, player.clone(), true);
+    }
+    if !this.is_sitting {
+        return;
+    }
+    if !main::is_it_day(g) {
+        let mut num: i32 = 2322i32;
+        let mut num2: i32 = 2358i32;
+        let mut tile: TileRef<'a> = g.grid.at(coords.x, coords.y);
+        if ((((tile.type_.get() as i32) == 89i32) && ((tile.frame_x.get() as i32) >= num)) && ((tile.frame_x.get() as i32) <= num2)) {
+            npc::red_hat_skeletron(g, player.who_am_i.get());
+        }
+    }
+    this.offset_for_seat = seat_down_offset;
+    this.details = extra_info;
+    anchored_entities_collection::add_player_and_get_its_stacked_index_in_coords(
+        g,
+        &g.main.sitting_manager.get(),
+        player.who_am_i.get(),
+        coords,
+        &mut this.sitting_index,
+    );
 }

@@ -24,6 +24,15 @@ pub fn fallen_log_destroyed<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event:
     }
 }
 
+/// `GameContent.Events.MysticLogFairiesEvent.GetOneOverSpawnChance` (MysticLogFairiesEvent.cs:177).
+#[inline]
+pub fn get_one_over_spawn_chance<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) -> i32 {
+    let mut num: i32 = 1i32;
+    let mut moon_phase: i32 = main::get_moon_phase(g);
+    num = (if ((moon_phase != 0i32) && (moon_phase != 4i32)) { 10800i32 } else { 3600i32 });
+    return (num / 60i32);
+}
+
 /// `GameContent.Events.MysticLogFairiesEvent.GetStumpTopLeft` (MysticLogFairiesEvent.cs:168).
 #[inline]
 pub fn get_stump_top_left<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>, mut stump_random_point: Point) -> Point {
@@ -32,6 +41,23 @@ pub fn get_stump_top_left<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::O
     result.x = (result.x - ((tile.frame_x.get() as i32) / 18i32));
     result.y = (result.y - ((tile.frame_y.get() as i32) / 18i32));
     return result;
+}
+
+/// `GameContent.Events.MysticLogFairiesEvent.IsAGoodTime` (MysticLogFairiesEvent.cs:57).
+#[inline]
+pub fn is_a_good_time<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) -> bool {
+    if g.main.day_time.get() {
+        return false;
+    }
+    if !g.main.remix_world.get() {
+        if (g.main.time.get() < 6480.0000965595245f64) {
+            return false;
+        }
+        if (g.main.time.get() > 25920.000386238098f64) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /// `GameContent.Events.MysticLogFairiesEvent.ScanWholeOverworldForLogs` (MysticLogFairiesEvent.cs:135).
@@ -70,6 +96,97 @@ pub fn scan_whole_overworld_for_logs<'a>(g: &'a Gen, this: &Ref<mystic_log_fairi
         for i3_ in 0..s3_.count() {
             let mut item: Point = s3_.get(i3_);
             this.stump_coords.get().add(mystic_log_fairies_event::get_stump_top_left(g, this, item));
+        }
+    }
+}
+
+/// `GameContent.Events.MysticLogFairiesEvent.StartNight` (MysticLogFairiesEvent.cs:34).
+#[inline]
+pub fn start_night<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
+    {
+        this.can_spawn_fairies.set(true);
+        this.delay_until_next_attempt.set(0i32);
+        mystic_log_fairies_event::scan_whole_overworld_for_logs(g, this);
+    }
+}
+
+/// `GameContent.Events.MysticLogFairiesEvent.TrySpawningFairies` (MysticLogFairiesEvent.cs:77).
+pub fn try_spawning_fairies<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
+    if (((((((g.main.max_raining.get() > 0.0f32) || g.main.blood_moon.get()) || (g.npc.moon_lord_countdown.get() > 0i32)) || g.main.snow_moon.get())
+        || g.main.pumpkin_moon.get())
+        || (g.main.invasion_type.get() > 0i32))
+        || (unsafe { this.stump_coords.r() }.count() == 0i32))
+    {
+        return;
+    }
+    let mut one_over_spawn_chance: i32 = mystic_log_fairies_event::get_one_over_spawn_chance(g, this);
+    let mut flag: bool = false;
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < g.main.day_rate.get()) {
+            if (g.rand().next_i32(one_over_spawn_chance) == 0i32) {
+                flag = true;
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    if !flag {
+        return;
+    }
+    let mut index: i32 = g.rand().next_i32(unsafe { this.stump_coords.r() }.count());
+    let mut p: Point = unsafe { this.stump_coords.r() }.get(index);
+    let mut vector: Vector2 = utils::to_world_coordinates_point_f32_f32(g, p, 24.0f32, 8.0f32);
+    vector.y = (vector.y - 50.0f32);
+    if world_gen::player_los(g, p.x, p.y) {
+        return;
+    }
+    let mut num: i32 = g.rand().next_i32_i32(1i32, 4i32);
+    if (g.rand().next_i32(7i32) == 0i32) {
+        num += 1;
+    }
+    let mut num2: i32 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![585i16, 584i16, 583i16])) as i32);
+    {
+        let mut j: i32 = 0i32;
+        while (j < num) {
+            num2 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![585i16, 584i16, 583i16])) as i32);
+            if (g.main.tenth_anniversary_world.get() && (g.rand().next_i32(4i32) != 0i32)) {
+                num2 = 583i32;
+            }
+            let mut num3: i32 = npc::new_npc(
+                g,
+                {
+                    let o_ = Ref::new(i_entity_source::Object::default());
+                    o_.kind.set(i_entity_source::KIND_ENTITY_SOURCE_WORLD_EVENT);
+                    o_
+                },
+                i32_f64((vector.x as f64)),
+                i32_f64((vector.y as f64)),
+                num2,
+                0i32,
+                0.0f32,
+                0.0f32,
+                0.0f32,
+                0.0f32,
+                255i32,
+            );
+            if ((g.main.net_mode.get() == 2i32) && (num3 < g.main.max_np_cs.get())) {
+                crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num3, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            }
+            j += 1;
+        }
+    }
+    this.can_spawn_fairies.set(false);
+}
+
+/// `GameContent.Events.MysticLogFairiesEvent.UpdateTime` (MysticLogFairiesEvent.cs:44).
+#[inline]
+pub fn update_time<'a>(g: &'a Gen, this: &Ref<mystic_log_fairies_event::Object>) {
+    if (this.can_spawn_fairies.get() && mystic_log_fairies_event::is_a_good_time(g, this)) {
+        this.delay_until_next_attempt.set(math::max_i32(0i32, (this.delay_until_next_attempt.get() - g.main.day_rate.get())));
+        if (this.delay_until_next_attempt.get() == 0i32) {
+            this.delay_until_next_attempt.set(60i32);
+            mystic_log_fairies_event::try_spawning_fairies(g, this);
         }
     }
 }

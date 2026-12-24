@@ -14,3 +14,28 @@ trs_worldgen::struct_val!(Struct { key = "Key", projectile_type = "ProjectileTyp
 pub fn clear<'a>(g: &'a Gen, this: &mut tracked_projectile_reference::Struct) {
     *this = Default::default();
 }
+
+/// `DataStructures.TrackedProjectileReference.Equals` (TrackedProjectileReference.cs:48).
+#[inline]
+pub fn equals_tracked_projectile_reference<'a>(
+    g: &'a Gen,
+    this: &mut tracked_projectile_reference::Struct,
+    mut other: tracked_projectile_reference::Struct,
+) -> bool {
+    if (projectile_key::op_implicit_to_i32_projectile_key(g, this.key) == projectile_key::op_implicit_to_i32_projectile_key(g, other.key)) {
+        return (this.projectile_type == other.projectile_type);
+    }
+    return false;
+}
+
+/// `DataStructures.TrackedProjectileReference.IsTracking` (TrackedProjectileReference.cs:28).
+#[inline]
+pub fn is_tracking<'a>(g: &'a Gen, this: &mut tracked_projectile_reference::Struct, mut proj: Ref<projectile::Object>) -> bool {
+    return (projectile_key::op_implicit_to_i32_projectile_key(g, proj.key.get()) == projectile_key::op_implicit_to_i32_projectile_key(g, this.key));
+}
+
+/// `DataStructures.TrackedProjectileReference.op_Inequality` (TrackedProjectileReference.cs:67).
+#[inline]
+pub fn op_inequality<'a>(g: &'a Gen, mut c1: tracked_projectile_reference::Struct, mut c2: tracked_projectile_reference::Struct) -> bool {
+    return !tracked_projectile_reference::equals_tracked_projectile_reference(g, &mut c1, c2);
+}

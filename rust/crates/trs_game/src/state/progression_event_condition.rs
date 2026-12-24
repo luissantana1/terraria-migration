@@ -23,3 +23,73 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.progression_event_condition.listeners.set(Map::<i32, List<Ref<achievement_condition::Object>>>::new())
     });
 }
+
+/// `GameContent.Achievements.ProgressionEventCondition.Create` (ProgressionEventCondition.cs:64).
+#[inline]
+pub fn create_i32<'a>(g: &'a Gen, mut event_id: i32) -> Ref<achievement_condition::Object> {
+    return progression_event_condition::new_i32(g, event_id);
+}
+
+/// `GameContent.Achievements.ProgressionEventCondition.ListenForPickup` (ProgressionEventCondition.cs:30).
+#[inline]
+pub fn listen_for_pickup<'a>(g: &'a Gen, mut condition: Ref<achievement_condition::Object>) {
+    if !g.progression_event_condition.is_listener_hooked.get() {
+        g.progression_event_condition.is_listener_hooked.set(true);
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { condition.progression_event_condition_event_i_ds.r() }.len()) {
+            if !g
+                .progression_event_condition
+                .listeners
+                .get()
+                .contains_key(&unsafe { condition.progression_event_condition_event_i_ds.r() }.at((i) as usize).get())
+            {
+                g.progression_event_condition.listeners.get().set(
+                    unsafe { condition.progression_event_condition_event_i_ds.r() }.at((i) as usize).get(),
+                    List::<Ref<achievement_condition::Object>>::new(),
+                );
+            }
+            g.progression_event_condition
+                .listeners
+                .get()
+                .get(&unsafe { condition.progression_event_condition_event_i_ds.r() }.at((i) as usize).get())
+                .add(condition.clone());
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Achievements.ProgressionEventCondition..ctor` (ProgressionEventCondition.cs:16).
+pub fn init_i32<'a>(g: &'a Gen, this: &Ref<achievement_condition::Object>, mut event_id: i32) {
+    achievement_condition::init(g, this, crate::given::join(&[&Str::new("PROGRESSION_EVENT_"), &Str::new(&(event_id).to_string())]));
+    this.progression_event_condition_event_i_ds.set(Arr::<i32>::from_vec(vec![event_id]));
+    progression_event_condition::listen_for_pickup(g, this.clone());
+}
+
+/// `GameContent.Achievements.ProgressionEventCondition..ctor` (ProgressionEventCondition.cs:16).
+#[inline]
+pub fn new_i32<'a>(g: &'a Gen, mut event_id: i32) -> Ref<achievement_condition::Object> {
+    let o_ = {
+        let o_ = Ref::new(achievement_condition::Object::default());
+        o_.kind.set(achievement_condition::KIND_PROGRESSION_EVENT_CONDITION);
+        o_
+    };
+    init_i32(g, &o_, event_id);
+    o_
+}
+
+/// `GameContent.Achievements.ProgressionEventCondition.ProgressionEventListener` (ProgressionEventCondition.cs:47).
+#[inline]
+pub fn progression_event_listener<'a>(g: &'a Gen, mut event_id: i32) {
+    if !g.progression_event_condition.listeners.get().contains_key(&event_id) {
+        return;
+    }
+    {
+        let s1_ = g.progression_event_condition.listeners.get().get(&event_id);
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<achievement_condition::Object> = s1_.get(i1_);
+            achievement_condition::v_complete(g, &item);
+        }
+    }
+}

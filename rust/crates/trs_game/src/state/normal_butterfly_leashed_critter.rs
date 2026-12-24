@@ -32,13 +32,11 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
-/// `GameContent.LeashedEntities.NormalButterflyLeashedCritter.NetSend` (NormalButterflyLeashedCritter.cs:23).
+/// `GameContent.LeashedEntities.NormalButterflyLeashedCritter.CopyToDummy` (NormalButterflyLeashedCritter.cs:17).
 #[inline]
-pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {
-    leashed_critter::net_send(g, this, writer.clone(), full);
-    if full {
-        writer.write_u8(this.normal_butterfly_leashed_critter_variant.get());
-    }
+pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    flyer_leashed_critter::copy_to_dummy(g, this);
+    unsafe { g.leashed_critter.dummy.get().ai.r() }.at((2i32) as usize).set(((this.normal_butterfly_leashed_critter_variant.get() as i32) as f32));
 }
 
 /// `GameContent.LeashedEntities.NormalButterflyLeashedCritter.SetDefaults` (NormalButterflyLeashedCritter.cs:11).

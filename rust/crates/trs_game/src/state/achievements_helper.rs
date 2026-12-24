@@ -22,10 +22,62 @@ impl Statics {
     }
 }
 
+/// `GameContent.Achievements.AchievementsHelper.CheckResearchAchievement` (AchievementsHelper.cs:387).
+#[inline]
+pub fn check_research_achievement<'a>(g: &'a Gen, mut forced: bool) {
+    let mut last_edit_id: i32 = main::get_local_player_creative_tracker(g).item_sacrifices.get().last_edit_id.get();
+    if (forced || (g.achievements_helper.last_research_version.get() != last_edit_id)) {
+        g.achievements_helper.last_research_version.set(last_edit_id);
+        let mut fully_researched_items: i32 = Default::default();
+        let mut all_items: i32 = Default::default();
+        items_sacrificed_unlocks_tracker::count_fully_researched_items(
+            g,
+            &main::get_local_player_creative_tracker(g).item_sacrifices.get(),
+            &mut fully_researched_items,
+            &mut all_items,
+        );
+        if (fully_researched_items >= (all_items / 2i32)) {
+            achievements_helper::notify_progression_event(g, 45i32);
+        }
+    }
+}
+
 /// What `Terraria.GameContent.Achievements.AchievementsHelper` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.Achievements.AchievementsHelper") {
         return;
+    }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.HandleMining` (AchievementsHelper.cs:425).
+#[inline]
+pub fn handle_mining<'a>(g: &'a Gen) {
+    {
+        let i1_ = {
+            let c_ = achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("BULLDOZER"), Str::new("Pick"));
+            if c_.is_null() || custom_int_condition::is(&c_) {
+                c_
+            } else {
+                throw("InvalidCastException")
+            }
+        };
+        custom_int_condition::set_value2(g, &i1_.clone(), (custom_int_condition::get_value2(g, &i1_.clone()) + 1));
+    }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.HandleRunning` (AchievementsHelper.cs:420).
+#[inline]
+pub fn handle_running<'a>(g: &'a Gen, mut pixels_moved: f32) {
+    {
+        let i1_ = {
+            let c_ = achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("MARATHON_MEDALIST"), Str::new("Move"));
+            if c_.is_null() || custom_float_condition::is(&c_) {
+                c_
+            } else {
+                throw("InvalidCastException")
+            }
+        };
+        custom_float_condition::set_value2(g, &i1_.clone(), (custom_float_condition::get_value2(g, &i1_.clone()) + pixels_moved));
     }
 }
 
@@ -218,6 +270,10 @@ pub fn handle_special_event<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut
     }
 }
 
+/// `GameContent.Achievements.AchievementsHelper.Initialize` (AchievementsHelper.cs:89).
+#[inline]
+pub fn initialize<'a>(g: &'a Gen) {}
+
 /// `GameContent.Achievements.AchievementsHelper.MechaMayhem_Clear` (AchievementsHelper.cs:430).
 #[inline]
 pub fn mecha_mayhem_clear<'a>(g: &'a Gen) {
@@ -232,6 +288,34 @@ pub fn mecha_mayhem_clear<'a>(g: &'a Gen) {
     }
 }
 
+/// `GameContent.Achievements.AchievementsHelper.MechaMayhem_Kill` (AchievementsHelper.cs:447).
+#[inline]
+pub fn mecha_mayhem_kill<'a>(g: &'a Gen, mut just_killed: i32) {
+    if g.achievements_helper.mayhem_ok.get() {
+        if ((just_killed == 125i32) || (just_killed == 126i32)) {
+            g.achievements_helper.mayhem1down.set(true);
+        } else if ((!npc::any_np_cs(g, 125i32) && !npc::any_np_cs(g, 126i32)) && !g.achievements_helper.mayhem1down.get()) {
+            g.achievements_helper.mayhem_ok.set(false);
+            return;
+        }
+        if (just_killed == 134i32) {
+            g.achievements_helper.mayhem2down.set(true);
+        } else if (!npc::any_np_cs(g, 134i32) && !g.achievements_helper.mayhem2down.get()) {
+            g.achievements_helper.mayhem_ok.set(false);
+            return;
+        }
+        if (just_killed == 127i32) {
+            g.achievements_helper.mayhem3down.set(true);
+        } else if (!npc::any_np_cs(g, 127i32) && !g.achievements_helper.mayhem3down.get()) {
+            g.achievements_helper.mayhem_ok.set(false);
+            return;
+        }
+        if ((g.achievements_helper.mayhem1down.get() && g.achievements_helper.mayhem2down.get()) && g.achievements_helper.mayhem3down.get()) {
+            achievements_helper::notify_progression_event(g, 21i32);
+        }
+    }
+}
+
 /// `GameContent.Achievements.AchievementsHelper.MechaMayhem_Start` (AchievementsHelper.cs:441).
 #[inline]
 pub fn mecha_mayhem_start<'a>(g: &'a Gen) {
@@ -242,11 +326,330 @@ pub fn mecha_mayhem_start<'a>(g: &'a Gen) {
     g.achievements_helper.mayhem_ok.set(((found_skeletron_prime & found_destroyer) & found_twins));
 }
 
+/// `GameContent.Achievements.AchievementsHelper.NotifyItemPickup` (AchievementsHelper.cs:57).
+#[inline]
+pub fn notify_item_pickup_player_item<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut item: Ref<item::Object>) {
+    {
+        {
+            let e0_ = player.clone();
+            let e1_ = (item.type_.get() as i16);
+            let e2_ = item.stack.get();
+            item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+        };
+    }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.NotifyItemPickup` (AchievementsHelper.cs:65).
+#[inline]
+pub fn notify_item_pickup_player_item_i32<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut item: Ref<item::Object>, mut custom_stack: i32) {
+    {
+        {
+            let e0_ = player.clone();
+            let e1_ = (item.type_.get() as i16);
+            let e2_ = custom_stack;
+            item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+        };
+    }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.NotifyNPCKilled` (AchievementsHelper.cs:200).
+#[inline]
+pub fn notify_npc_killed<'a>(g: &'a Gen, mut npc: Ref<npc::Object>) {
+    if (g.main.net_mode.get() == 0i32) {
+        if unsafe { npc.player_interaction.r() }.at((g.main.my_player.get()) as usize).get() {
+            achievements_helper::notify_npc_killed_direct(g, unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), npc.net_id.get());
+        }
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            if unsafe { npc.player_interaction.r() }.at((i) as usize).get() {
+                crate::sync::send_data(g, 97i32, i, (-1i32), Default::default(), npc.net_id.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.NotifyNPCKilledDirect` (AchievementsHelper.cs:219).
+#[inline]
+pub fn notify_npc_killed_direct<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut npc_net_id: i32) {
+    {
+        {
+            let e0_ = player.clone();
+            let e1_ = (npc_net_id as i16);
+            npc_killed_condition::npc_killed_listener(g, e0_.clone(), e1_);
+        };
+    }
+}
+
 /// `GameContent.Achievements.AchievementsHelper.NotifyProgressionEvent` (AchievementsHelper.cs:227).
 #[inline]
 pub fn notify_progression_event<'a>(g: &'a Gen, mut event_id: i32) {
-    {
+    if (g.main.net_mode.get() == 2i32) {
         crate::sync::send_data(g, 98i32, (-1i32), (-1i32), Default::default(), event_id, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    } else {
+        {
+            let e0_ = event_id;
+            progression_event_condition::progression_event_listener(g, e0_);
+        };
+    }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.NotifyTileDestroyed` (AchievementsHelper.cs:49).
+#[inline]
+pub fn notify_tile_destroyed<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut tile: u16) {
+    if (g.achievements_helper.is_mining.get() && true) {
+        {
+            let e0_ = player.clone();
+            let e1_ = tile;
+            tile_destroyed_condition::tile_destroyed_listener(g, e0_.clone(), e1_);
+        };
+    }
+}
+
+/// `GameContent.Achievements.AchievementsHelper.OnPlayerEnteredWorld` (AchievementsHelper.cs:94).
+pub fn on_player_entered_world<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
+    {
+        {
+            let mut i: i32 = 0i32;
+            while (i < 58i32) {
+                {
+                    let e0_ = player.clone();
+                    let e1_ = (unsafe { player.inventory.r() }.at((i) as usize).get().type_.get() as i16);
+                    let e2_ = unsafe { player.inventory.r() }.at((i) as usize).get().stack.get();
+                    item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+                };
+                i += 1;
+            }
+        }
+        {
+            let mut j: i32 = 0i32;
+            while (j < unsafe { player.armor.r() }.len()) {
+                {
+                    let e0_ = player.clone();
+                    let e1_ = (unsafe { player.armor.r() }.at((j) as usize).get().type_.get() as i16);
+                    let e2_ = unsafe { player.armor.r() }.at((j) as usize).get().stack.get();
+                    item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+                };
+                j += 1;
+            }
+        }
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { player.dye.r() }.len()) {
+                {
+                    let e0_ = player.clone();
+                    let e1_ = (unsafe { player.dye.r() }.at((k) as usize).get().type_.get() as i16);
+                    let e2_ = unsafe { player.dye.r() }.at((k) as usize).get().stack.get();
+                    item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+                };
+                k += 1;
+            }
+        }
+        {
+            let mut l: i32 = 0i32;
+            while (l < unsafe { player.misc_equips.r() }.len()) {
+                {
+                    let e0_ = player.clone();
+                    let e1_ = (unsafe { player.misc_equips.r() }.at((l) as usize).get().type_.get() as i16);
+                    let e2_ = unsafe { player.misc_equips.r() }.at((l) as usize).get().stack.get();
+                    item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+                };
+                l += 1;
+            }
+        }
+        {
+            let mut m: i32 = 0i32;
+            while (m < unsafe { player.misc_dyes.r() }.len()) {
+                {
+                    let e0_ = player.clone();
+                    let e1_ = (unsafe { player.misc_dyes.r() }.at((m) as usize).get().type_.get() as i16);
+                    let e2_ = unsafe { player.misc_dyes.r() }.at((m) as usize).get().stack.get();
+                    item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+                };
+                m += 1;
+            }
+        }
+        {
+            let mut n: i32 = 0i32;
+            while (n < unsafe { player.bank.get().item.r() }.len()) {
+                {
+                    let e0_ = player.clone();
+                    let e1_ = (unsafe { player.bank.get().item.r() }.at((n) as usize).get().type_.get() as i16);
+                    let e2_ = unsafe { player.bank.get().item.r() }.at((n) as usize).get().stack.get();
+                    item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+                };
+                n += 1;
+            }
+        }
+        {
+            let mut num: i32 = 0i32;
+            while (num < unsafe { player.bank2.get().item.r() }.len()) {
+                {
+                    let e0_ = player.clone();
+                    let e1_ = (unsafe { player.bank2.get().item.r() }.at((num) as usize).get().type_.get() as i16);
+                    let e2_ = unsafe { player.bank2.get().item.r() }.at((num) as usize).get().stack.get();
+                    item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+                };
+                num += 1;
+            }
+        }
+        {
+            let mut num2: i32 = 0i32;
+            while (num2 < unsafe { player.bank3.get().item.r() }.len()) {
+                {
+                    let e0_ = player.clone();
+                    let e1_ = (unsafe { player.bank3.get().item.r() }.at((num2) as usize).get().type_.get() as i16);
+                    let e2_ = unsafe { player.bank3.get().item.r() }.at((num2) as usize).get().stack.get();
+                    item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+                };
+                num2 += 1;
+            }
+        }
+        {
+            let mut num3: i32 = 0i32;
+            while (num3 < unsafe { player.bank4.get().item.r() }.len()) {
+                {
+                    let e0_ = player.clone();
+                    let e1_ = (unsafe { player.bank4.get().item.r() }.at((num3) as usize).get().type_.get() as i16);
+                    let e2_ = unsafe { player.bank4.get().item.r() }.at((num3) as usize).get().stack.get();
+                    item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+                };
+                num3 += 1;
+            }
+        }
+        {
+            let mut num4: i32 = 0i32;
+            while (num4 < unsafe { player.loadouts.r() }.len()) {
+                let mut armor: Arr<Ref<item::Object>> = unsafe { player.loadouts.r() }.at((num4) as usize).get().armor.get();
+                {
+                    let mut num5: i32 = 0i32;
+                    while (num5 < armor.len()) {
+                        {
+                            let e0_ = player.clone();
+                            let e1_ = (armor.at((num5) as usize).get().type_.get() as i16);
+                            let e2_ = armor.at((num5) as usize).get().stack.get();
+                            item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+                        };
+                        num5 += 1;
+                    }
+                }
+                armor = unsafe { player.loadouts.r() }.at((num4) as usize).get().dye.get();
+                {
+                    let mut num6: i32 = 0i32;
+                    while (num6 < armor.len()) {
+                        {
+                            let e0_ = player.clone();
+                            let e1_ = (armor.at((num6) as usize).get().type_.get() as i16);
+                            let e2_ = armor.at((num6) as usize).get().stack.get();
+                            item_pickup_condition::item_pickup_listener(g, e0_.clone(), e1_, e2_);
+                        };
+                        num6 += 1;
+                    }
+                }
+                num4 += 1;
+            }
+        }
+    }
+    if (player.stat_mana_max.get() > 20i32) {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("STAR_POWER"), Str::new("Use")),
+        );
+    }
+    if ((player.stat_life_max.get() == 500i32) && (player.stat_mana_max.get() == 200i32)) {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("TOPPED_OFF"), Str::new("Use")),
+        );
+    }
+    if (unsafe { player.misc_equips.r() }.at((4i32) as usize).get().type_.get() > 0i32) {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("HOLD_ON_TIGHT"), Str::new("Equip")),
+        );
+    }
+    if (unsafe { player.misc_equips.r() }.at((3i32) as usize).get().type_.get() > 0i32) {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("THE_CAVALRY"), Str::new("Equip")),
+        );
+    }
+    {
+        let mut num7: i32 = 0i32;
+        'l13: while (num7 < unsafe { player.armor.r() }.len()) {
+            if ((unsafe { player.armor.r() }.at((num7) as usize).get().wing_slot.get() as i32) > 0i32) {
+                achievement_condition::v_complete(
+                    g,
+                    &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("HEAD_IN_THE_CLOUDS"), Str::new("Equip")),
+                );
+                break 'l13;
+            }
+            num7 += 1;
+        }
+    }
+    if (((unsafe { player.armor.r() }.at((0i32) as usize).get().stack.get() > 0i32)
+        && (unsafe { player.armor.r() }.at((1i32) as usize).get().stack.get() > 0i32))
+        && (unsafe { player.armor.r() }.at((2i32) as usize).get().stack.get() > 0i32))
+    {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("MATCHING_ATTIRE"), Str::new("Equip")),
+        );
+    }
+    if (((unsafe { player.armor.r() }.at((10i32) as usize).get().stack.get() > 0i32)
+        && (unsafe { player.armor.r() }.at((11i32) as usize).get().stack.get() > 0i32))
+        && (unsafe { player.armor.r() }.at((12i32) as usize).get().stack.get() > 0i32))
+    {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("FASHION_STATEMENT"), Str::new("Equip")),
+        );
+    }
+    let mut flag: bool = true;
+    {
+        let mut num8: i32 = 0i32;
+        while (num8 < 10i32) {
+            if (player::is_item_slot_unlocked_and_usable(g, &player, num8)
+                && ((unsafe { player.dye.r() }.at((num8) as usize).get().type_.get() < 1i32)
+                    || (unsafe { player.dye.r() }.at((num8) as usize).get().stack.get() < 1i32)))
+            {
+                flag = false;
+            }
+            num8 += 1;
+        }
+    }
+    if flag {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("DYE_HARD"), Str::new("Equip")),
+        );
+    }
+    if player.unlocked_biome_torches.get() {
+        achievement_condition::v_complete(
+            g,
+            &achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("GAIN_TORCH_GODS_FAVOR"), Str::new("Use")),
+        );
+    }
+    world_gen::check_achievement_real_estate_and_town_slimes(g);
+    achievements_helper::try_granting_bestiary100_percent_achievement(g);
+}
+
+/// `GameContent.Achievements.AchievementsHelper.PlantedAcorn` (AchievementsHelper.cs:401).
+#[inline]
+pub fn planted_acorn<'a>(g: &'a Gen) {
+    {
+        let i1_ = {
+            let c_ = achievement_manager::get_condition_string_string(g, &main::get_achievements2(g), Str::new("CONSERVATIONIST"), Str::new("Do"));
+            if c_.is_null() || custom_int_condition::is(&c_) {
+                c_
+            } else {
+                throw("InvalidCastException")
+            }
+        };
+        custom_int_condition::set_value2(g, &i1_.clone(), (custom_int_condition::get_value2(g, &i1_.clone()) + 1));
     }
 }
 
@@ -272,4 +675,18 @@ pub fn scan_for_mechs<'a>(g: &'a Gen, found_skeletron_prime: &mut bool, found_de
         }
     }
     (*found_twins) = (flag & flag2);
+}
+
+/// `GameContent.Achievements.AchievementsHelper.set_CurrentlyMining` (AchievementsHelper.cs:33).
+#[inline]
+pub fn set_currently_mining<'a>(g: &'a Gen, mut value: bool) {
+    g.achievements_helper.is_mining.set(value);
+}
+
+/// `GameContent.Achievements.AchievementsHelper.TryGrantingBestiary100PercentAchievement` (AchievementsHelper.cs:81).
+#[inline]
+pub fn try_granting_bestiary100_percent_achievement<'a>(g: &'a Gen) {
+    if (bestiary_unlock_progress_report::get_completion_percent(g, &mut { main::get_bestiary_progress_report(g) }) >= 1.0f32) {
+        achievements_helper::notify_progression_event(g, 29i32);
+    }
 }

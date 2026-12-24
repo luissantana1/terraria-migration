@@ -30,3 +30,27 @@ pub fn new<'a>(
     init(g, &o_, item_id, chance_denominator, amount_dropped_minimum, amount_dropped_maximum);
     o_
 }
+
+/// `GameContent.ItemDropRules.CommonDropNotScalingWithLuck.TryDroppingItem` (CommonDropNotScalingWithLuck.cs:10).
+#[inline]
+pub fn try_dropping_item<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule::Object>, mut info: drop_attempt_info::Struct) -> item_drop_attempt_result::Struct {
+    if (info.rng.next_i32(this.common_drop_chance_denominator.get()) < this.common_drop_chance_numerator.get()) {
+        common_code::drop_item_from_npc(
+            g,
+            info.npc.clone(),
+            this.common_drop_item_id.get(),
+            info.rng.next_i32_i32(this.common_drop_amount_dropped_minimum.get(), (this.common_drop_amount_dropped_maximum.get() + 1i32)),
+            false,
+        );
+        return {
+            let mut o_ = item_drop_attempt_result::Struct::default();
+            o_.state = 2i32;
+            o_
+        };
+    }
+    return {
+        let mut o_ = item_drop_attempt_result::Struct::default();
+        o_.state = 1i32;
+        o_
+    };
+}

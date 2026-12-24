@@ -14,6 +14,18 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.FlexibleTileWand+OptionBucket.GetOptionWithCycling` (FlexibleTileWand.cs:25).
+#[inline]
+pub fn get_option_with_cycling<'a>(
+    g: &'a Gen,
+    this: &Ref<flexible_tile_wand_option_bucket::Object>,
+    mut cycle_offset: i32,
+) -> Ref<flexible_tile_wand_placement_option::Object> {
+    let mut count: i32 = unsafe { this.options.r() }.count();
+    let mut index: i32 = (((cycle_offset % count) + count) % count);
+    return unsafe { this.options.r() }.get(index);
+}
+
 /// `GameContent.FlexibleTileWand+OptionBucket..ctor` (FlexibleTileWand.cs:14).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut item_type_to_consume: i32) -> Ref<flexible_tile_wand_option_bucket::Object> {

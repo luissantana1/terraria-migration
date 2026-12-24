@@ -18,11 +18,115 @@ impl Statics {
     }
 }
 
+/// `GameContent.Events.Sandstorm.ChangeSeverityIntentions` (Sandstorm.cs:79).
+#[inline]
+pub fn change_severity_intentions<'a>(g: &'a Gen) {
+    if g.sandstorm.happening.get() {
+        g.sandstorm.intended_severity.set((0.4f32 + utils::next_float_unified_random(g, g.rand().clone())));
+    } else if (g.rand().next_i32(3i32) == 0i32) {
+        g.sandstorm.intended_severity.set(0.0f32);
+    } else {
+        g.sandstorm.intended_severity.set((utils::next_float_unified_random(g, g.rand().clone()) * 0.3f32));
+    }
+    {
+        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
 /// What `Terraria.GameContent.Events.Sandstorm` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.Events.Sandstorm") {
         return;
     }
+}
+
+/// `GameContent.Events.Sandstorm.HasSufficientWind` (Sandstorm.cs:22).
+#[inline]
+pub fn has_sufficient_wind<'a>(g: &'a Gen) -> bool {
+    return (math::abs_f32(g.main.wind_speed_current.get()) >= 0.6f32);
+}
+
+/// `GameContent.Events.Sandstorm.ShowSandstormVisuals` (Sandstorm.cs:132).
+#[inline]
+pub fn show_sandstorm_visuals<'a>(g: &'a Gen) -> bool {
+    if ((g.sandstorm.happening.get() && main::get_scene_metrics(g).zone_sandstorm.get())
+        && unsafe { g.surface_background_id_sets.is_desert_variant.r() }.at((g.main.bg_style.get()) as usize).get())
+    {
+        return (g.main.bg_delay.get() < 50i32);
+    }
+    return false;
+}
+
+/// `GameContent.Events.Sandstorm.StartSandstorm` (Sandstorm.cs:118).
+#[inline]
+pub fn start_sandstorm<'a>(g: &'a Gen) {
+    g.sandstorm.happening.set(true);
+    g.sandstorm.time_left.set(g.rand().next_i32_i32(28800i32, 86401i32));
+    sandstorm::change_severity_intentions(g);
+}
+
+/// `GameContent.Events.Sandstorm.StopSandstorm` (Sandstorm.cs:125).
+#[inline]
+pub fn stop_sandstorm<'a>(g: &'a Gen) {
+    g.sandstorm.happening.set(false);
+    g.sandstorm.time_left.set(0i32);
+    sandstorm::change_severity_intentions(g);
+}
+
+/// `GameContent.Events.Sandstorm.UpdateSeverity` (Sandstorm.cs:99).
+#[inline]
+pub fn update_severity<'a>(g: &'a Gen) {
+    if (g.sandstorm.severity.get()).is_nan() {
+        g.sandstorm.severity.set(0.0f32);
+    }
+    if (g.sandstorm.intended_severity.get()).is_nan() {
+        g.sandstorm.intended_severity.set(0.0f32);
+    }
+    let mut num: i32 = math::sign_f32((g.sandstorm.intended_severity.get() - g.sandstorm.severity.get()));
+    g.sandstorm.severity.set(math_helper::clamp((g.sandstorm.severity.get() + (0.003f32 * (num as f32))), 0.0f32, 1.0f32));
+    let mut num2: i32 = math::sign_f32((g.sandstorm.intended_severity.get() - g.sandstorm.severity.get()));
+    if (num != num2) {
+        g.sandstorm.severity.set(g.sandstorm.intended_severity.get());
+    }
+}
+
+/// `GameContent.Events.Sandstorm.UpdateTime` (Sandstorm.cs:32).
+pub fn update_time<'a>(g: &'a Gen) {
+    {
+        if g.sandstorm.happening.get() {
+            if (g.sandstorm.time_left.get() > 86400i32) {
+                g.sandstorm.time_left.set(0i32);
+            }
+            g.sandstorm.time_left.set((g.sandstorm.time_left.get() - g.main.day_rate.get()));
+            if !sandstorm::has_sufficient_wind(g) {
+                g.sandstorm.time_left.set((g.sandstorm.time_left.get() - (15i32 * g.main.day_rate.get())));
+            }
+            if (g.main.wind_speed_current.get() == 0.0f32) {
+                g.sandstorm.time_left.set(0i32);
+            }
+            if (g.sandstorm.time_left.get() <= 0i32) {
+                sandstorm::stop_sandstorm(g);
+            }
+        } else {
+            let mut num: i32 = 21600i32;
+            num = (if !g.main.hard_mode.get() { (num * 3i32) } else { (num * 2i32) });
+            if sandstorm::has_sufficient_wind(g) {
+                {
+                    let mut i: i32 = 0i32;
+                    while (i < g.main.day_rate.get()) {
+                        if (g.rand().next_i32(num) == 0i32) {
+                            sandstorm::start_sandstorm(g);
+                        }
+                        i += 1;
+                    }
+                }
+            }
+        }
+        if (g.rand().next_i32(18000i32) == 0i32) {
+            sandstorm::change_severity_intentions(g);
+        }
+    }
+    sandstorm::update_severity(g);
 }
 
 /// `GameContent.Events.Sandstorm.WorldClear` (Sandstorm.cs:27).

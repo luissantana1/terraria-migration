@@ -24,3 +24,41 @@ pub fn class_start<'a>(g: &'a Gen) {
 pub fn reset<'a>(g: &'a Gen) {
     g.credits_roll_event.credits_roll_remaining_time.set(0i32);
 }
+
+/// `GameContent.Events.CreditsRollEvent.TryStartingCreditsRoll` (CreditsRollEvent.cs:14).
+#[inline]
+pub fn try_starting_credits_roll<'a>(g: &'a Gen) {
+    g.credits_roll_event.credits_roll_remaining_time.set(28800i32);
+    let mut credits_roll_sky: Cut = Default::default();
+    if {
+        let p1_ = Cut;
+        credits_roll_sky::is(&p1_) && {
+            credits_roll_sky = p1_.clone();
+            true
+        }
+    } {
+        g.credits_roll_event.credits_roll_remaining_time.set(crate::given::CREDITS_TIME);
+    }
+    if (g.main.net_mode.get() == 2i32) {
+        crate::sync::send_data(
+            g,
+            140i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            0i32,
+            (g.credits_roll_event.credits_roll_remaining_time.get() as f32),
+            0.0f32,
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+}
+
+/// `GameContent.Events.CreditsRollEvent.UpdateTime` (CreditsRollEvent.cs:35).
+#[inline]
+pub fn update_time<'a>(g: &'a Gen) {
+    g.credits_roll_event.credits_roll_remaining_time.set(math::clamp((g.credits_roll_event.credits_roll_remaining_time.get() - 1i32), 0i32, 28800i32));
+}

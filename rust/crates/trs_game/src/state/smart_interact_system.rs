@@ -3,16 +3,135 @@ use super::*;
 
 /// `Terraria.GameContent.ObjectInteractions.SmartInteractSystem`: the fields the translated code uses.
 #[derive(Default)]
-pub struct Object {}
+pub struct Object {
+    pub block_providers: Var<List<Ref<i_smart_interact_block_reason_provider::Object>>>,
+    pub candidate_providers_by_order_of_priority: Var<List<Ref<i_smart_interact_candidate_provider::Object>>>,
+    pub candidates: Var<List<Ref<i_smart_interact_candidate::Object>>>,
+}
 impl trs_worldgen::check::Fields for Object {
-    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {}
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        f("_blockProviders", &self.block_providers);
+        f("_candidateProvidersByOrderOfPriority", &self.candidate_providers_by_order_of_priority);
+        f("_candidates", &self.candidates);
+    }
+}
+
+/// `GameContent.ObjectInteractions.SmartInteractSystem.Clear` (SmartInteractSystem.cs:22).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &Ref<smart_interact_system::Object>) {
+    this.candidates.get().clear();
+    {
+        let s1_ = this.candidate_providers_by_order_of_priority.get();
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<i_smart_interact_candidate_provider::Object> = s1_.get(i1_);
+            i_smart_interact_candidate_provider::v_clear_self_and_prepare_for_check(g, &item);
+        }
+    }
 }
 
 /// `GameContent.ObjectInteractions.SmartInteractSystem..ctor` (SmartInteractSystem.cs:13).
-#[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<smart_interact_system::Object> {
-    let this_ = Ref::new(smart_interact_system::Object::default());
+    let this_ = {
+        let o_ = Ref::new(smart_interact_system::Object::default());
+        o_.candidate_providers_by_order_of_priority.set(List::<Ref<i_smart_interact_candidate_provider::Object>>::new());
+        o_.block_providers.set(List::<Ref<i_smart_interact_block_reason_provider::Object>>::new());
+        o_.candidates.set(List::<Ref<i_smart_interact_candidate::Object>>::new());
+        o_
+    };
     let this = &this_;
 
+    this.candidate_providers_by_order_of_priority.get().add({
+        let o_ = Ref::new(i_smart_interact_candidate_provider::Object::default());
+        o_.kind.set(i_smart_interact_candidate_provider::KIND_POTION_OF_RETURN_SMART_INTERACT_CANDIDATE_PROVIDER);
+        o_.potion_of_return_smart_interact_candidate_provider_candidate.set({
+            let o_ = Ref::new(i_smart_interact_candidate::Object::default());
+            o_.kind.set(i_smart_interact_candidate::KIND_POTION_OF_RETURN_SMART_INTERACT_CANDIDATE_PROVIDER_REUSABLE_CANDIDATE);
+            o_
+        });
+        o_
+    });
+    this.candidate_providers_by_order_of_priority.get().add({
+        let o_ = Ref::new(i_smart_interact_candidate_provider::Object::default());
+        o_.kind.set(i_smart_interact_candidate_provider::KIND_PROJECTILE_SMART_INTERACT_CANDIDATE_PROVIDER);
+        o_.projectile_smart_interact_candidate_provider_candidate.set({
+            let o_ = Ref::new(i_smart_interact_candidate::Object::default());
+            o_.kind.set(i_smart_interact_candidate::KIND_PROJECTILE_SMART_INTERACT_CANDIDATE_PROVIDER_REUSABLE_CANDIDATE);
+            o_
+        });
+        o_
+    });
+    this.candidate_providers_by_order_of_priority.get().add({
+        let o_ = Ref::new(i_smart_interact_candidate_provider::Object::default());
+        o_.kind.set(i_smart_interact_candidate_provider::KIND_NPC_SMART_INTERACT_CANDIDATE_PROVIDER);
+        o_.npc_smart_interact_candidate_provider_candidate.set({
+            let o_ = Ref::new(i_smart_interact_candidate::Object::default());
+            o_.kind.set(i_smart_interact_candidate::KIND_NPC_SMART_INTERACT_CANDIDATE_PROVIDER_REUSABLE_CANDIDATE);
+            o_
+        });
+        o_
+    });
+    this.candidate_providers_by_order_of_priority.get().add({
+        let o_ = Ref::new(i_smart_interact_candidate_provider::Object::default());
+        o_.kind.set(i_smart_interact_candidate_provider::KIND_TILE_SMART_INTERACT_CANDIDATE_PROVIDER);
+        o_.tile_smart_interact_candidate_provider_targets.set(List::<Ref<Pair<i32, i32>>>::new());
+        o_.tile_smart_interact_candidate_provider_candidate.set({
+            let o_ = Ref::new(i_smart_interact_candidate::Object::default());
+            o_.kind.set(i_smart_interact_candidate::KIND_TILE_SMART_INTERACT_CANDIDATE_PROVIDER_REUSABLE_CANDIDATE);
+            o_
+        });
+        o_
+    });
+    this.block_providers.get().add({
+        let o_ = Ref::new(i_smart_interact_block_reason_provider::Object::default());
+        o_.kind.set(i_smart_interact_block_reason_provider::KIND_BLOCK_BECAUSE_YOU_ARE_OVER_AN_IMPORTANT_TILE);
+        o_
+    });
+
     this_.clone()
+}
+
+/// `GameContent.ObjectInteractions.SmartInteractSystem.RunQuery` (SmartInteractSystem.cs:31).
+pub fn run_query<'a>(g: &'a Gen, this: &Ref<smart_interact_system::Object>, mut settings: smart_interact_scan_settings::Struct) {
+    smart_interact_system::clear(g, this);
+    {
+        let s1_ = this.block_providers.get();
+        for i1_ in 0..s1_.count() {
+            let mut block_provider: Ref<i_smart_interact_block_reason_provider::Object> = s1_.get(i1_);
+            if i_smart_interact_block_reason_provider::v_should_block_smart_interact(g, &block_provider, settings.clone()) {
+                return;
+            }
+        }
+    }
+    {
+        let s2_ = this.candidate_providers_by_order_of_priority.get();
+        'l2: for i2_ in 0..s2_.count() {
+            let mut item: Ref<i_smart_interact_candidate_provider::Object> = s2_.get(i2_);
+            let mut candidate: Ref<i_smart_interact_candidate::Object> = Default::default();
+            if i_smart_interact_candidate_provider::v_provide_candidate(g, &item, settings.clone(), &mut candidate) {
+                this.candidates.get().add(candidate.clone());
+                if (i_smart_interact_candidate::v_get_distance_from_cursor(g, &candidate) == 0.0f32) {
+                    break 'l2;
+                }
+            }
+        }
+    }
+    let mut smart_interact_candidate: Ref<i_smart_interact_candidate::Object> = Default::default();
+    {
+        let s3_ = this.candidates.get();
+        for i3_ in 0..s3_.count() {
+            let mut candidate2: Ref<i_smart_interact_candidate::Object> = s3_.get(i3_);
+            if (smart_interact_candidate.is_null()
+                || (i_smart_interact_candidate::v_get_distance_from_cursor(g, &smart_interact_candidate)
+                    > i_smart_interact_candidate::v_get_distance_from_cursor(g, &candidate2)))
+            {
+                smart_interact_candidate = candidate2.clone();
+            }
+        }
+    }
+    {
+        let a4_ = smart_interact_candidate.clone();
+        if !a4_.is_null() {
+            i_smart_interact_candidate::v_win_candidacy(g, &a4_);
+        }
+    };
 }

@@ -22,3 +22,114 @@ pub fn new<'a>(g: &'a Gen, mut database: Ref<item_drop_database::Object>) -> Ref
 
     this_.clone()
 }
+
+/// `GameContent.ItemDropRules.ItemDropResolver.ResolveRule` (ItemDropResolver.cs:23).
+#[inline]
+pub fn resolve_rule<'a>(
+    g: &'a Gen,
+    this: &Ref<item_drop_resolver::Object>,
+    mut rule: Ref<i_item_drop_rule::Object>,
+    mut info: drop_attempt_info::Struct,
+) -> item_drop_attempt_result::Struct {
+    if !i_item_drop_rule::v_can_drop(g, &rule, info.clone()) {
+        let mut item_drop_attempt_result: item_drop_attempt_result::Struct = {
+            let mut o_ = item_drop_attempt_result::Struct::default();
+            o_.state = 0i32;
+            o_
+        };
+        item_drop_resolver::resolve_rule_chains_i_item_drop_rule_drop_attempt_info_item_drop_attempt_result(
+            g,
+            this,
+            rule.clone(),
+            info.clone(),
+            item_drop_attempt_result,
+        );
+        return item_drop_attempt_result;
+    }
+    let mut nested_item_drop_rule: Ref<i_item_drop_rule::Object> = Default::default();
+    let mut item_drop_attempt_result2: item_drop_attempt_result::Struct = (if !{
+        let p1_ = rule.clone();
+        i_nested_item_drop_rule::is(&p1_) && {
+            nested_item_drop_rule = p1_.clone();
+            true
+        }
+    } {
+        i_item_drop_rule::v_try_dropping_item(g, &rule, info.clone())
+    } else {
+        i_nested_item_drop_rule::v_try_dropping_item(g, &nested_item_drop_rule, info.clone(), {
+            let self_ = this.clone();
+            Fun::Known(Rc::new(move |g: &Gen, p0_: Ref<i_item_drop_rule::Object>, p1_: drop_attempt_info::Struct| {
+                item_drop_resolver::resolve_rule(g, &self_, p0_, p1_)
+            }))
+        })
+    });
+    item_drop_resolver::resolve_rule_chains_i_item_drop_rule_drop_attempt_info_item_drop_attempt_result(
+        g,
+        this,
+        rule.clone(),
+        info.clone(),
+        item_drop_attempt_result2,
+    );
+    return item_drop_attempt_result2;
+}
+
+/// `GameContent.ItemDropRules.ItemDropResolver.ResolveRuleChains` (ItemDropResolver.cs:39).
+#[inline]
+pub fn resolve_rule_chains_i_item_drop_rule_drop_attempt_info_item_drop_attempt_result<'a>(
+    g: &'a Gen,
+    this: &Ref<item_drop_resolver::Object>,
+    mut rule: Ref<i_item_drop_rule::Object>,
+    mut info: drop_attempt_info::Struct,
+    mut parent_result: item_drop_attempt_result::Struct,
+) {
+    item_drop_resolver::resolve_rule_chains_ref_drop_attempt_info_ref_item_drop_attempt_result_list_i_item_drop_rule_chain_attempt(
+        g,
+        this,
+        &mut info,
+        &mut parent_result,
+        i_item_drop_rule::v_get_chained_rules(g, &rule),
+    );
+}
+
+/// `GameContent.ItemDropRules.ItemDropResolver.ResolveRuleChains` (ItemDropResolver.cs:44).
+#[inline]
+pub fn resolve_rule_chains_ref_drop_attempt_info_ref_item_drop_attempt_result_list_i_item_drop_rule_chain_attempt<'a>(
+    g: &'a Gen,
+    this: &Ref<item_drop_resolver::Object>,
+    info: &mut drop_attempt_info::Struct,
+    parent_result: &mut item_drop_attempt_result::Struct,
+    mut rule_chains: List<Ref<i_item_drop_rule_chain_attempt::Object>>,
+) {
+    if rule_chains.is_null() {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < rule_chains.count()) {
+            let mut item_drop_rule_chain_attempt: Ref<i_item_drop_rule_chain_attempt::Object> = rule_chains.get(i);
+            if i_item_drop_rule_chain_attempt::v_can_chain_into_rule(g, &item_drop_rule_chain_attempt, (*parent_result)) {
+                item_drop_resolver::resolve_rule(
+                    g,
+                    this,
+                    i_item_drop_rule_chain_attempt::v_get_rule_to_chain(g, &item_drop_rule_chain_attempt),
+                    (*info).clone(),
+                );
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.ItemDropRules.ItemDropResolver.TryDropping` (ItemDropResolver.cs:14).
+#[inline]
+pub fn try_dropping<'a>(g: &'a Gen, this: &Ref<item_drop_resolver::Object>, mut info: drop_attempt_info::Struct) {
+    let mut rules_for_npcid: List<Ref<i_item_drop_rule::Object>> =
+        item_drop_database::get_rules_for_npcid(g, &this.database.get(), info.npc.net_id.get(), true);
+    {
+        let mut i: i32 = 0i32;
+        while (i < rules_for_npcid.count()) {
+            item_drop_resolver::resolve_rule(g, this, rules_for_npcid.get(i), info.clone());
+            i += 1;
+        }
+    }
+}

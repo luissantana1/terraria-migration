@@ -8,3 +8,54 @@ pub struct Struct {
     pub indefinite_protection_active: bool,
 }
 trs_worldgen::struct_val!(Struct { time_left_unstuck = "TimeLeftUnstuck", indefinite_protection_active = "IndefiniteProtectionActive" });
+
+/// `GameContent.ShimmerUnstuckHelper.Clear` (ShimmerUnstuckHelper.cs:53).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &mut shimmer_unstuck_helper::Struct) {
+    this.indefinite_protection_active = false;
+    this.time_left_unstuck = 0i32;
+}
+
+/// `GameContent.ShimmerUnstuckHelper.get_ShouldUnstuck` (ShimmerUnstuckHelper.cs:13).
+#[inline]
+pub fn get_should_unstuck<'a>(g: &'a Gen, this: &mut shimmer_unstuck_helper::Struct) -> bool {
+    if !this.indefinite_protection_active {
+        return (this.time_left_unstuck > 0i32);
+    }
+    return true;
+}
+
+/// `GameContent.ShimmerUnstuckHelper.StartUnstuck` (ShimmerUnstuckHelper.cs:47).
+#[inline]
+pub fn start_unstuck<'a>(g: &'a Gen, this: &mut shimmer_unstuck_helper::Struct) {
+    this.indefinite_protection_active = true;
+    this.time_left_unstuck = 120i32;
+}
+
+/// `GameContent.ShimmerUnstuckHelper.Update` (ShimmerUnstuckHelper.cs:23).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &mut shimmer_unstuck_helper::Struct, mut player: Ref<player::Object>) {
+    let mut flag: bool = (!player.shimmering.get() && !player.shimmer_wet.get());
+    if flag {
+        this.indefinite_protection_active = false;
+    }
+    if ((this.time_left_unstuck > 0i32) && !flag) {
+        shimmer_unstuck_helper::start_unstuck(g, this);
+    }
+    if (!this.indefinite_protection_active && (this.time_left_unstuck > 0i32)) {
+        this.time_left_unstuck -= 1;
+        if (this.time_left_unstuck == 0i32) {
+            crate::effects::particles(
+                g,
+                false,
+                32u8,
+                {
+                    let mut o_ = particle_orchestra_settings::Struct::default();
+                    o_.position_in_world = player::entity_get_bottom(g, &player);
+                    o_
+                },
+                None,
+            );
+        }
+    }
+}

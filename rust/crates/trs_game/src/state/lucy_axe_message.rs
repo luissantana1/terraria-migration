@@ -22,6 +22,122 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.LucyAxeMessage._messageCooldownsByType", || g.lucy_axe_message.message_cooldowns_by_type.set(Arr::<i32>::new(7i32)));
 }
 
+/// `GameContent.LucyAxeMessage.Create` (LucyAxeMessage.cs:125).
+#[inline]
+pub fn create<'a>(g: &'a Gen, mut source: i32, mut position: Vector2, mut velocity: Vector2) {
+    if (g.main.net_mode.get() != 2i32) {
+        lucy_axe_message::give_idle_message_cooldown(g);
+        lucy_axe_message::spawn_popup_text(g, source, (g.lucy_axe_message.variation.get() as i32), position, velocity);
+        lucy_axe_message::play_sound(g, source, position);
+        lucy_axe_message::spawn_emote_bubble(g);
+        g.lucy_axe_message.variation.set(g.lucy_axe_message.variation.get() + 1);
+    }
+}
+
+/// `GameContent.LucyAxeMessage.GetCategoryName` (LucyAxeMessage.cs:28).
+#[inline]
+pub fn get_category_name<'a>(g: &'a Gen, mut source: i32) -> Str {
+    return (match source {
+        1i32 => Str::new("LucyTheAxe_Storage"),
+        2i32 => Str::new("LucyTheAxe_ThrownAway"),
+        3i32 => Str::new("LucyTheAxe_PickedUp"),
+        4i32 => Str::new("LucyTheAxe_ChoppedTree"),
+        5i32 => Str::new("LucyTheAxe_GemTree"),
+        6i32 => Str::new("LucyTheAxe_ChoppedCactus"),
+        _ => Str::new("LucyTheAxe_Idle"),
+    });
+}
+
+/// `GameContent.LucyAxeMessage.GetTextForVariation` (LucyAxeMessage.cs:169).
+#[inline]
+pub fn get_text_for_variation<'a>(g: &'a Gen, mut source: i32, mut variation_unwrapped: i32) -> Str {
+    let mut category_name: Str = lucy_axe_message::get_category_name(g, source);
+    return crate::given::indexed_from(g, category_name.clone(), variation_unwrapped);
+}
+
+/// `GameContent.LucyAxeMessage.GiveIdleMessageCooldown` (LucyAxeMessage.cs:97).
+#[inline]
+pub fn give_idle_message_cooldown<'a>(g: &'a Gen) {
+    lucy_axe_message::put_message_type_on_cooldown(g, 0i32, g.rand().next_i32_i32(7200i32, 14400i32));
+}
+
+/// `GameContent.LucyAxeMessage.Hooks_OnEnterWorld` (LucyAxeMessage.cs:48).
+#[inline]
+pub fn hooks_on_enter_world<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
+    if player.same(&main::get_local_player(g)) {
+        lucy_axe_message::give_idle_message_cooldown(g);
+    }
+}
+
 /// `GameContent.LucyAxeMessage.Initialize` (LucyAxeMessage.cs:42).
 #[inline]
 pub fn initialize<'a>(g: &'a Gen) {}
+
+/// `GameContent.LucyAxeMessage.PlaySound` (LucyAxeMessage.cs:152).
+#[inline]
+pub fn play_sound<'a>(g: &'a Gen, mut source: i32, mut position: Vector2) {
+    crate::effects::sound_at(g, &g.sound_id.lucy_the_axe_talk.get(), position, 0.0f32, 1.0f32);
+}
+
+/// `GameContent.LucyAxeMessage.PutMessageTypeOnCooldown` (LucyAxeMessage.cs:102).
+#[inline]
+pub fn put_message_type_on_cooldown<'a>(g: &'a Gen, mut source: i32, mut time_in_frames: i32) {
+    unsafe { g.lucy_axe_message.message_cooldowns_by_type.r() }.at((source) as usize).set(time_in_frames);
+}
+
+/// `GameContent.LucyAxeMessage.SpawnEmoteBubble` (LucyAxeMessage.cs:141).
+#[inline]
+pub fn spawn_emote_bubble<'a>(g: &'a Gen) {
+    emote_bubble::make_local_player_emote(g, 149i32);
+}
+
+/// `GameContent.LucyAxeMessage.SpawnPopupText` (LucyAxeMessage.cs:157).
+#[inline]
+pub fn spawn_popup_text<'a>(g: &'a Gen, mut source: i32, mut variation_unwrapped: i32, mut position: Vector2, mut velocity: Vector2) {
+    let mut text_for_variation: Str = lucy_axe_message::get_text_for_variation(g, source, variation_unwrapped);
+    crate::effects::popup_text(
+        g,
+        {
+            let mut o_ = advanced_popup_request::Struct::default();
+            o_.text = text_for_variation.clone();
+            o_.duration_in_frames = 420i32;
+            o_.velocity = velocity;
+            o_.color = Color::op_multiply(Color::new_i32_i32_i32(184i32, 96i32, 98i32), 1.15f32);
+            o_
+        },
+        position,
+    );
+}
+
+/// `GameContent.LucyAxeMessage.TryCreatingMessageWithCooldown` (LucyAxeMessage.cs:116).
+#[inline]
+pub fn try_creating_message_with_cooldown<'a>(
+    g: &'a Gen,
+    mut message_source: i32,
+    mut position: Vector2,
+    mut velocity: Vector2,
+    mut cooldown_time_in_ticks: i32,
+) {
+    if ((g.main.net_mode.get() != 2i32) && (unsafe { g.lucy_axe_message.message_cooldowns_by_type.r() }.at((message_source) as usize).get() <= 0i32)) {
+        lucy_axe_message::put_message_type_on_cooldown(g, message_source, cooldown_time_in_ticks);
+        lucy_axe_message::create(g, message_source, position, velocity);
+    }
+}
+
+/// `GameContent.LucyAxeMessage.TryPlayingIdleMessage` (LucyAxeMessage.cs:67).
+#[inline]
+pub fn try_playing_idle_message<'a>(g: &'a Gen) {
+    let mut message_source: i32 = 0i32;
+    if (unsafe { g.lucy_axe_message.message_cooldowns_by_type.r() }.at((message_source) as usize).get() <= 0i32) {
+        let mut local_player: Ref<player::Object> = main::get_local_player(g);
+        lucy_axe_message::create(
+            g,
+            message_source,
+            player::entity_get_top(g, &local_player),
+            Vector2::new_f32_f32(
+                (utils::next_float_direction(g, g.rand().clone()) * 7.0f32),
+                ((-2.0f32) + (utils::next_float_unified_random(g, g.rand().clone()) * (-2.0f32))),
+            ),
+        );
+    }
+}

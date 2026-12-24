@@ -39,3 +39,15 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// The virtual `GameContent.FishDropRules.AFishingCondition.Matches`.
+pub fn v_matches<'a>(g: &'a Gen, this: &Ref<a_fishing_condition::Object>, context: Ref<fishing_context::Object>) -> bool {
+    match this.kind.get() {
+        a_fishing_condition::KIND_A_FISH_DROP_RULE_POPULATOR_DELEGATE_FISHING_CONDITION => {
+            a_fish_drop_rule_populator_delegate_fishing_condition::matches(g, this, context)
+        }
+        a_fishing_condition::KIND_FISHING_CONDITIONS_QUEST_FISH_CONDITION => fishing_conditions_quest_fish_condition::matches(g, this, context),
+        a_fishing_condition::KIND_FISHING_CONDITIONS_QUEST_FISH_CONDITION_REMIX => fishing_conditions_quest_fish_condition_remix::matches(g, this, context),
+        _ => cut("AFishingCondition.Matches of a class the generator does not make"),
+    }
+}

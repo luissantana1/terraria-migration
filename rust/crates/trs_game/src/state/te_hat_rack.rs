@@ -95,7 +95,7 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     tile_entity::kill(g, num, num2, crate::given::entity_id::TE_HAT_RACK);
     item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
         g,
-        Source("EntitySource_TileBreak"),
+        entity_source_tile_break::new(g, num, num2),
         (num * 16i32),
         (num2 * 16i32),
         48i32,
@@ -197,6 +197,48 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     };
     init(g, &o_);
     o_
+}
+
+/// `GameContent.Tile_Entities.TEHatRack.OnPlayerInteraction` (TEHatRack.cs:231).
+#[inline]
+pub fn on_player_interaction<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut click_x: i32, mut click_y: i32) {
+    let mut num: i32 = click_x;
+    let mut num2: i32 = click_y;
+    num = (num - (((g.grid.at(num, num2).frame_x.get() as i32) % 54i32) / 18i32));
+    num2 = (num2 - ((g.grid.at(num, num2).frame_y.get() as i32) / 18i32));
+    let mut num3: i32 = crate::given::find_tile_entity(g, num, num2, te_hat_rack::is);
+    if (num3 != (-1i32)) {
+        num2 += 1;
+        num += 1;
+        g.te_hat_rack.hat_target_slot.set(0i32);
+        tile_entity::basic_open_close_interaction(g, player.clone(), num, num2, num3);
+    }
+}
+
+/// `GameContent.Tile_Entities.TEHatRack.OnPlayerUpdate` (TEHatRack.cs:219).
+#[inline]
+pub fn on_player_update<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut player: Ref<player::Object>) {
+    if ((!player::in_tile_entity_interaction_range(
+        g,
+        &player,
+        player.tile_entity_anchor.get().x,
+        player.tile_entity_anchor.get().y,
+        3i32,
+        4i32,
+        g.tile_reach_check_settings.simple.get(),
+    ) || (player.chest.get() != (-1i32)))
+        || (player.talk_npc.get() != (-1i32)))
+    {
+        if ((player.chest.get() == (-1i32)) && (player.talk_npc.get() == (-1i32))) {
+            crate::effects::sound_of_near(g, 11i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+        }
+        {
+            let v_ = &player.tile_entity_anchor;
+            let mut t_ = v_.get();
+            player_interaction_anchor::clear(g, &mut t_);
+            v_.set(t_);
+        };
+    }
 }
 
 /// `GameContent.Tile_Entities.TEHatRack.ReadExtraData` (TEHatRack.cs:86).

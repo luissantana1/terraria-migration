@@ -9,3 +9,103 @@ pub struct Struct {
     pub eye_frame_to_show: i32,
 }
 trs_worldgen::struct_val!(Struct { state = "_state", time_in_state = "_timeInState", eye_frame_to_show = "EyeFrameToShow" });
+
+/// `GameContent.PlayerEyeHelper.BlinkBecausePlayerGotHurt` (PlayerEyeHelper.cs:145).
+#[inline]
+pub fn blink_because_player_got_hurt<'a>(g: &'a Gen, this: &mut player_eye_helper::Struct) {
+    player_eye_helper::switch_to_state(g, this, 3i32, true);
+}
+
+/// `GameContent.PlayerEyeHelper.DoesPlayerCountAsModeratelyDamaged` (PlayerEyeHelper.cs:140).
+#[inline]
+pub fn does_player_count_as_moderately_damaged<'a>(g: &'a Gen, this: &mut player_eye_helper::Struct, mut player: Ref<player::Object>) -> bool {
+    return ((player.stat_life.get() as f32) <= ((player.stat_life_max2.get() as f32) * 0.25f32));
+}
+
+/// `GameContent.PlayerEyeHelper.SetStateByPlayerInfo` (PlayerEyeHelper.cs:77).
+pub fn set_state_by_player_info<'a>(g: &'a Gen, this: &mut player_eye_helper::Struct, mut player: Ref<player::Object>) {
+    if (player.blackout.get() || player.blind.get()) {
+        player_eye_helper::switch_to_state(g, this, 5i32, false);
+    } else {
+        if ((this.state == 3i32) && (this.time_in_state < 20i32)) {
+            return;
+        }
+        if player.sleeping.get().is_sleeping {
+            let mut reset_state_timer_even_if_already_in_state: bool = (player.item_animation.get() > 0i32);
+            player_eye_helper::switch_to_state(g, this, 2i32, reset_state_timer_even_if_already_in_state);
+            return;
+        }
+        if player_eye_helper::does_player_count_as_moderately_damaged(g, this, player.clone()) {
+            player_eye_helper::switch_to_state(g, this, 4i32, false);
+            return;
+        }
+        if player.tipsy.get() {
+            player_eye_helper::switch_to_state(g, this, 6i32, false);
+            return;
+        }
+        if (((player.poisoned.get() || player.venom.get()) || player.starving.get()) || player.chlorophyte_spore.get()) {
+            player_eye_helper::switch_to_state(g, this, 7i32, false);
+            return;
+        }
+        if (player.stat_mana.get() == 0i32) {
+            player_eye_helper::switch_to_state(g, this, 8i32, false);
+            return;
+        }
+        let mut flag: bool = (player::get_zone_sandstorm(g, &player) || (player::get_zone_snow(g, &player) && main::get_is_it_raining(g)));
+        if player.behind_back_wall.get() {
+            flag = false;
+        }
+        if flag {
+            player_eye_helper::switch_to_state(g, this, 1i32, false);
+        } else {
+            player_eye_helper::switch_to_state(g, this, 0i32, false);
+        }
+    }
+}
+
+/// `GameContent.PlayerEyeHelper.SwitchToState` (PlayerEyeHelper.cs:131).
+#[inline]
+pub fn switch_to_state<'a>(g: &'a Gen, this: &mut player_eye_helper::Struct, mut new_state: i32, mut reset_state_timer_even_if_already_in_state: bool) {
+    if ((this.state != new_state) || reset_state_timer_even_if_already_in_state) {
+        this.state = new_state;
+        this.time_in_state = 0i32;
+    }
+}
+
+/// `GameContent.PlayerEyeHelper.Update` (PlayerEyeHelper.cs:33).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &mut player_eye_helper::Struct, mut player: Ref<player::Object>) {
+    player_eye_helper::set_state_by_player_info(g, this, player.clone());
+    player_eye_helper::update_eye_frame_to_show(g, this, player.clone());
+    this.time_in_state += 1;
+}
+
+/// `GameContent.PlayerEyeHelper.UpdateEyeFrameToShow` (PlayerEyeHelper.cs:40).
+pub fn update_eye_frame_to_show<'a>(g: &'a Gen, this: &mut player_eye_helper::Struct, mut player: Ref<player::Object>) {
+    let mut eye_frame_to_show: i32 = 0i32;
+    match this.state {
+        0i32 => {
+            let mut num: i32 = ((this.time_in_state % 240i32) - 234i32);
+            eye_frame_to_show = (if (num >= 4i32) { 1i32 } else { (if (num < 2i32) { (if (num >= 0i32) { 1i32 } else { 0i32 }) } else { 2i32 }) });
+        }
+        1i32 | 8i32 => {
+            eye_frame_to_show = (if (((this.time_in_state % 120i32) - 114i32) < 0i32) { 1i32 } else { 2i32 });
+        }
+        4i32 | 6i32 | 7i32 => {
+            eye_frame_to_show = (if (((this.time_in_state % 120i32) - 100i32) < 0i32) { 1i32 } else { 2i32 });
+        }
+        2i32 => {
+            let mut eye_frame: i32 = (if player_eye_helper::does_player_count_as_moderately_damaged(g, this, player.clone()) { 1i32 } else { 0i32 });
+            this.time_in_state = player.sleeping.get().time_sleeping;
+            eye_frame_to_show = (if (this.time_in_state >= 60i32) { (if (this.time_in_state < 120i32) { 1i32 } else { 2i32 }) } else { eye_frame });
+        }
+        5i32 => {
+            eye_frame_to_show = 2i32;
+        }
+        3i32 => {
+            eye_frame_to_show = 2i32;
+        }
+        _ => {}
+    }
+    this.eye_frame_to_show = eye_frame_to_show;
+}

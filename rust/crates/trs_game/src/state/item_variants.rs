@@ -126,74 +126,31 @@ pub fn select_variant<'a>(g: &'a Gen, mut item_id: i32) -> Ref<item_variant::Obj
 /// `GameContent.Items.ItemVariants..cctor` (ItemVariants.cs:110).
 pub fn static_new<'a>(g: &'a Gen) {
     g.item_variants.variants.set(Arr::<List<Ref<item_variants_variant_entry::Object>>>::new((g.item_id.count.get() as i32)));
-    g.item_variants.stronger_variant.set(item_variant::new(g, {
-        crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
-        Cut
+    g.item_variants.stronger_variant.set(item_variant::new(g, crate::given::text(g, &Str::new("ItemVariant.Stronger"), &[])));
+    g.item_variants.weaker_variant.set(item_variant::new(g, crate::given::text(g, &Str::new("ItemVariant.Weaker"), &[])));
+    g.item_variants.rebalanced_variant.set(item_variant::new(g, crate::given::text(g, &Str::new("ItemVariant.Rebalanced"), &[])));
+    g.item_variants.enabled_variant.set(item_variant::new(g, crate::given::text(g, &Str::new("ItemVariant.Enabled"), &[])));
+    g.item_variants.disabled_boss_summon_variant.set(item_variant::new(g, crate::given::text(g, &Str::new("ItemVariant.DisabledBossSummon"), &[])));
+    g.item_variants.remix_world.set(item_variant_condition::new(g, crate::given::text(g, &Str::new("ItemVariantCondition.RemixWorld"), &[]), {
+        Fun::Known(Rc::new(move |g: &Gen| -> bool {
+            return g.main.remix_world.get();
+        }))
     }));
-    g.item_variants.weaker_variant.set(item_variant::new(g, {
-        crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
-        Cut
+    g.item_variants.get_good_world.set(item_variant_condition::new(g, crate::given::text(g, &Str::new("ItemVariantCondition.GetGoodWorld"), &[]), {
+        Fun::Known(Rc::new(move |g: &Gen| -> bool {
+            return g.main.get_good_world.get();
+        }))
     }));
-    g.item_variants.rebalanced_variant.set(item_variant::new(g, {
-        crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
-        Cut
+    g.item_variants.mechdusa_world.set(item_variant_condition::new(g, crate::given::text(g, &Str::new("ItemVariantCondition.MechdusaWorld"), &[]), {
+        Fun::Known(Rc::new(move |g: &Gen| -> bool {
+            return special_seed_features::get_mechdusa(g);
+        }))
     }));
-    g.item_variants.enabled_variant.set(item_variant::new(g, {
-        crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
-        Cut
+    g.item_variants.skyblock_world.set(item_variant_condition::new(g, crate::given::text(g, &Str::new("ItemVariantCondition.SkyblockWorld"), &[]), {
+        Fun::Known(Rc::new(move |g: &Gen| -> bool {
+            return g.main.skyblock_world.get();
+        }))
     }));
-    g.item_variants.disabled_boss_summon_variant.set(item_variant::new(g, {
-        crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
-        Cut
-    }));
-    g.item_variants.remix_world.set(item_variant_condition::new(
-        g,
-        {
-            crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
-            Cut
-        },
-        {
-            Fun::Known(Rc::new(move |g: &Gen| -> bool {
-                return g.main.remix_world.get();
-            }))
-        },
-    ));
-    g.item_variants.get_good_world.set(item_variant_condition::new(
-        g,
-        {
-            crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
-            Cut
-        },
-        {
-            Fun::Known(Rc::new(move |g: &Gen| -> bool {
-                return g.main.get_good_world.get();
-            }))
-        },
-    ));
-    g.item_variants.mechdusa_world.set(item_variant_condition::new(
-        g,
-        {
-            crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
-            Cut
-        },
-        {
-            Fun::Known(Rc::new(move |g: &Gen| -> bool {
-                return special_seed_features::get_mechdusa(g);
-            }))
-        },
-    ));
-    g.item_variants.skyblock_world.set(item_variant_condition::new(
-        g,
-        {
-            crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
-            Cut
-        },
-        {
-            Fun::Known(Rc::new(move |g: &Gen| -> bool {
-                return g.main.skyblock_world.get();
-            }))
-        },
-    ));
     item_variants::add_variant(
         g,
         112i32,

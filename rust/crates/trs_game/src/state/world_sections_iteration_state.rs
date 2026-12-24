@@ -12,3 +12,14 @@ pub struct Struct {
     pub y_dir: i32,
 }
 trs_worldgen::struct_val!(Struct { center_pos = "centerPos", x = "X", y = "Y", leg = "leg", x_dir = "xDir", y_dir = "yDir" });
+
+/// `WorldSections+IterationState.Reset` (WorldSections.cs:22).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &mut world_sections_iteration_state::Struct) {
+    this.center_pos = Vector2::new_f32_f32((-3200.0f32), (-2400.0f32));
+    this.x = 0i32;
+    this.y = 0i32;
+    this.leg = 0i32;
+    this.x_dir = 0i32;
+    this.y_dir = 0i32;
+}

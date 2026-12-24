@@ -8,10 +8,10 @@ use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use trs_game::game::Game;
-use trs_game::state::{npc, te_logic_sensor, tile_entity, wiring};
+use trs_game::state::{entity_source_wiring, npc, te_logic_sensor, tile_entity, wiring};
 use trs_worldgen::dump::State;
 use trs_worldgen::vals::Point;
-use trs_worldgen::rt::{Exception, NotPorted, Source};
+use trs_worldgen::rt::{Exception, NotPorted};
 
 const PRIME: u64 = 1099511628211;
 
@@ -46,7 +46,7 @@ fn call(g: &Game, kind: &str, a: [i32; 4]) {
         "T" => wiring::trip_wire(g, a[0], a[1], a[2], a[3]),
         "S" => wiring::hit_switch(g, a[0], a[1]),
         "M" => (0..a[0]).for_each(|_| wiring::update_mech(g)),
-        "N" => drop(npc::new_npc(g, Source("EntitySource_Wiring"), a[1], a[2], a[0], 0, 0.0, 0.0, 0.0, 0.0, 255)),
+        "N" => drop(npc::new_npc(g, entity_source_wiring::new(g, a[1] / 16, a[2] / 16), a[1], a[2], a[0], 0, 0.0, 0.0, 0.0, 0.0, 255)),
         "O" => g.wires_ui_settings.tool_mode.set(a[0]),
         "G" => {
             let players = g.main.player.get();

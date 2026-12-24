@@ -37,3 +37,18 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// The virtual `GameContent.Personalities.IShopPersonalityTrait.ModifyShopPrice`.
+pub fn v_modify_shop_price<'a>(
+    g: &'a Gen,
+    this: &Ref<i_shop_personality_trait::Object>,
+    info: helper_info::Struct,
+    shop_helper_instance: Ref<shop_helper::Object>,
+) {
+    match this.kind.get() {
+        i_shop_personality_trait::KIND_BIOME_PREFERENCE_LIST_TRAIT => biome_preference_list_trait::modify_shop_price(g, this, info, shop_helper_instance),
+        i_shop_personality_trait::KIND_NPC_PREFERENCE_TRAIT => npc_preference_trait::modify_shop_price(g, this, info, shop_helper_instance),
+        i_shop_personality_trait::KIND_ALL_PERSONALITIES_MODIFIER => all_personalities_modifier::modify_shop_price(g, this, info, shop_helper_instance),
+        _ => cut("IShopPersonalityTrait.ModifyShopPrice of a class the generator does not make"),
+    }
+}

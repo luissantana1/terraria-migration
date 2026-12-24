@@ -11,6 +11,90 @@ pub fn find(name: &str) -> Option<Box<dyn std::any::Any>> {
         "Chest.FindEmptyChest" => {
             Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>::Method("chest::find_empty_chest", Rc::new(chest::find_empty_chest)))
         }
+        "GetItemSettings.MakeNewAndShiny" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<item::Object>)>::Method(
+            "get_item_settings::make_new_and_shiny",
+            Rc::new(get_item_settings::make_new_and_shiny),
+        )),
+        "Minecart.BumperSound" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>::Method(
+            "delegate_methods_minecart::bumper_sound",
+            Rc::new(delegate_methods_minecart::bumper_sound),
+        )),
+        "Minecart.BumperSoundFart" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>::Method(
+            "delegate_methods_minecart::bumper_sound_fart",
+            Rc::new(delegate_methods_minecart::bumper_sound_fart),
+        )),
+        "Minecart.JumpingSound" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>::Method(
+            "delegate_methods_minecart::jumping_sound",
+            Rc::new(delegate_methods_minecart::jumping_sound),
+        )),
+        "Minecart.JumpingSoundFart" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>::Method(
+            "delegate_methods_minecart::jumping_sound_fart",
+            Rc::new(delegate_methods_minecart::jumping_sound_fart),
+        )),
+        "Minecart.LandingSound" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>::Method(
+            "delegate_methods_minecart::landing_sound",
+            Rc::new(delegate_methods_minecart::landing_sound),
+        )),
+        "Minecart.LandingSoundFart" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>::Method(
+            "delegate_methods_minecart::landing_sound_fart",
+            Rc::new(delegate_methods_minecart::landing_sound_fart),
+        )),
+        "Minecart.Sparks" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Vector2)>::Method("delegate_methods_minecart::sparks", Rc::new(delegate_methods_minecart::sparks)))
+        }
+        "Minecart.SparksFart" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Vector2)>::Method("delegate_methods_minecart::sparks_fart", Rc::new(delegate_methods_minecart::sparks_fart)))
+        }
+        "Minecart.SparksMech" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Vector2)>::Method("delegate_methods_minecart::sparks_mech", Rc::new(delegate_methods_minecart::sparks_mech)))
+        }
+        "Minecart.SparksMeow" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Vector2)>::Method("delegate_methods_minecart::sparks_meow", Rc::new(delegate_methods_minecart::sparks_meow)))
+        }
+        "Minecart.SparksTerraFart" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Vector2)>::Method(
+            "delegate_methods_minecart::sparks_terra_fart",
+            Rc::new(delegate_methods_minecart::sparks_terra_fart),
+        )),
+        "Mount.BatDashDust" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, i32, Ref<dust::Object>) -> Ref<dust::Object>>::Method(
+            "delegate_methods_mount::bat_dash_dust",
+            Rc::new(delegate_methods_mount::bat_dash_dust),
+        )),
+        "Mount.BatPlayerSize" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool>::Method(
+            "delegate_methods_mount::bat_player_size",
+            Rc::new(delegate_methods_mount::bat_player_size),
+        )),
+        "Mount.MeowcartBumperSound" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>::Method(
+            "mount::meowcart_bumper_sound",
+            Rc::new(mount::meowcart_bumper_sound),
+        )),
+        "Mount.MeowcartLandingSound" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>::Method(
+            "mount::meowcart_landing_sound",
+            Rc::new(mount::meowcart_landing_sound),
+        )),
+        "Mount.NoPosition" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool>::Method(
+            "delegate_methods_mount::no_position",
+            Rc::new(delegate_methods_mount::no_position),
+        )),
+        "Mount.PixieDashDust" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, i32, Ref<dust::Object>) -> Ref<dust::Object>>::Method(
+            "delegate_methods_mount::pixie_dash_dust",
+            Rc::new(delegate_methods_mount::pixie_dash_dust),
+        )),
+        "Mount.PixiePlayerSize" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool>::Method(
+            "delegate_methods_mount::pixie_player_size",
+            Rc::new(delegate_methods_mount::pixie_player_size),
+        )),
+        "Mount.RatPlayerSize" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool>::Method(
+            "delegate_methods_mount::rat_player_size",
+            Rc::new(delegate_methods_mount::rat_player_size),
+        )),
+        "Mount.VelociraptorMouthPosition" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool>::Method(
+            "delegate_methods_mount::velociraptor_mouth_position",
+            Rc::new(delegate_methods_mount::velociraptor_mouth_position),
+        )),
+        "Mount.WolfMouthPosition" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool>::Method(
+            "delegate_methods_mount::wolf_mouth_position",
+            Rc::new(delegate_methods_mount::wolf_mouth_position),
+        )),
         "TECritterAnchor.Hook_AfterPlacement" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>::Method(
             "te_critter_anchor::hook_after_placement",
             Rc::new(te_critter_anchor::hook_after_placement),

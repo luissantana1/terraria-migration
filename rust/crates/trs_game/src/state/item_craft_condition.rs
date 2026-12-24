@@ -23,3 +23,74 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.item_craft_condition.listeners.set(Map::<i16, List<Ref<achievement_condition::Object>>>::new())
     });
 }
+
+/// `GameContent.Achievements.ItemCraftCondition.Create` (ItemCraftCondition.cs:64).
+#[inline]
+pub fn create_i16<'a>(g: &'a Gen, mut item: i16) -> Ref<achievement_condition::Object> {
+    return item_craft_condition::new_i16(g, item);
+}
+
+/// `GameContent.Achievements.ItemCraftCondition.Create` (ItemCraftCondition.cs:59).
+#[inline]
+pub fn create_i16s<'a>(g: &'a Gen, mut items: Arr<i16>) -> Ref<achievement_condition::Object> {
+    return item_craft_condition::new_i16s(g, items.clone());
+}
+
+/// `GameContent.Achievements.ItemCraftCondition.ListenForCraft` (ItemCraftCondition.cs:30).
+#[inline]
+pub fn listen_for_craft<'a>(g: &'a Gen, mut condition: Ref<achievement_condition::Object>) {
+    if !g.item_craft_condition.is_listener_hooked.get() {
+        g.item_craft_condition.is_listener_hooked.set(true);
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { condition.item_craft_condition_item_ids.r() }.len()) {
+            if !g.item_craft_condition.listeners.get().contains_key(&unsafe { condition.item_craft_condition_item_ids.r() }.at((i) as usize).get()) {
+                g.item_craft_condition
+                    .listeners
+                    .get()
+                    .set(unsafe { condition.item_craft_condition_item_ids.r() }.at((i) as usize).get(), List::<Ref<achievement_condition::Object>>::new());
+            }
+            g.item_craft_condition.listeners.get().get(&unsafe { condition.item_craft_condition_item_ids.r() }.at((i) as usize).get()).add(condition.clone());
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Achievements.ItemCraftCondition..ctor` (ItemCraftCondition.cs:16).
+pub fn init_i16<'a>(g: &'a Gen, this: &Ref<achievement_condition::Object>, mut item_id: i16) {
+    achievement_condition::init(g, this, crate::given::join(&[&Str::new("ITEM_PICKUP_"), &Str::new(&(item_id).to_string())]));
+    this.item_craft_condition_item_ids.set(Arr::<i16>::from_vec(vec![item_id]));
+    item_craft_condition::listen_for_craft(g, this.clone());
+}
+
+/// `GameContent.Achievements.ItemCraftCondition..ctor` (ItemCraftCondition.cs:16).
+#[inline]
+pub fn new_i16<'a>(g: &'a Gen, mut item_id: i16) -> Ref<achievement_condition::Object> {
+    let o_ = {
+        let o_ = Ref::new(achievement_condition::Object::default());
+        o_.kind.set(achievement_condition::KIND_ITEM_CRAFT_CONDITION);
+        o_
+    };
+    init_i16(g, &o_, item_id);
+    o_
+}
+
+/// `GameContent.Achievements.ItemCraftCondition..ctor` (ItemCraftCondition.cs:23).
+pub fn init_i16s<'a>(g: &'a Gen, this: &Ref<achievement_condition::Object>, mut item_ids: Arr<i16>) {
+    achievement_condition::init(g, this, crate::given::join(&[&Str::new("ITEM_PICKUP_"), &Str::new(&(item_ids.at((0i32) as usize).get()).to_string())]));
+    this.item_craft_condition_item_ids.set(item_ids.clone());
+    item_craft_condition::listen_for_craft(g, this.clone());
+}
+
+/// `GameContent.Achievements.ItemCraftCondition..ctor` (ItemCraftCondition.cs:23).
+#[inline]
+pub fn new_i16s<'a>(g: &'a Gen, mut item_ids: Arr<i16>) -> Ref<achievement_condition::Object> {
+    let o_ = {
+        let o_ = Ref::new(achievement_condition::Object::default());
+        o_.kind.set(achievement_condition::KIND_ITEM_CRAFT_CONDITION);
+        o_
+    };
+    init_i16s(g, &o_, item_ids);
+    o_
+}

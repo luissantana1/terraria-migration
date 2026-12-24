@@ -11,3 +11,45 @@ impl trs_worldgen::check::Fields for Object {
         f("_minions", &self.minions);
     }
 }
+
+/// `DataStructures.MinionRespawner.Clear` (MinionRespawner.cs:9).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &Ref<minion_respawner::Object>) {
+    this.minions.get().clear();
+}
+
+/// `DataStructures.MinionRespawner.CollectMinionsFor` (MinionRespawner.cs:14).
+#[inline]
+pub fn collect_minions_for<'a>(g: &'a Gen, this: &Ref<minion_respawner::Object>, mut player: Ref<player::Object>) {
+    let mut who_am_i: i32 = player.who_am_i.get();
+    minion_respawner::clear(g, this);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 1000i32) {
+            let mut projectile: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((i) as usize).get();
+            if ((projectile.active.get() && (projectile.owner.get() == who_am_i)) && !projectile.minion_spawn_info.get().is_null()) {
+                this.minions.get().add(projectile.minion_spawn_info.get());
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `DataStructures.MinionRespawner.RestoreMinionsFor` (MinionRespawner.cs:34).
+#[inline]
+pub fn restore_minions_for<'a>(g: &'a Gen, this: &Ref<minion_respawner::Object>, mut player: Ref<player::Object>) {
+    let mut mouse_x: i32 = g.main.mouse_x.get();
+    let mut mouse_y: i32 = g.main.mouse_y.get();
+    g.main.mouse_x.set((g.main.screen_width.get() / 2i32));
+    g.main.mouse_y.set((g.main.screen_height.get() / 2i32));
+    {
+        let s1_ = this.minions.get();
+        for i1_ in 0..s1_.count() {
+            let mut minion: Ref<minion_spawn_info::Object> = s1_.get(i1_);
+            minion_spawn_info::v_try_respawn(g, &minion, player.clone());
+        }
+    }
+    g.main.mouse_x.set(mouse_x);
+    g.main.mouse_y.set(mouse_y);
+    minion_respawner::clear(g, this);
+}

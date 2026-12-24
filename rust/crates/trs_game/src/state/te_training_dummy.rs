@@ -21,7 +21,7 @@ impl Statics {
 pub fn activate<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     let mut num: i32 = npc::new_npc(
         g,
-        Source("EntitySource_TileEntity"),
+        entity_source_tile_entity::new(g, this.clone()),
         (((this.position.get().x as i32) * 16i32) + 16i32),
         (((this.position.get().y as i32) * 16i32) + 48i32),
         488i32,
@@ -121,6 +121,11 @@ pub fn fill_player_hitboxes<'a>(g: &'a Gen) {
 #[inline]
 pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
     return tile_entity::place(g, (x - 1i32), (y - 2i32), crate::given::entity_id::TE_TRAINING_DUMMY);
+}
+
+/// Whether the object is a `GameContent.Tile_Entities.TETrainingDummy`.
+pub fn is(o: &Ref<tile_entity::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_TRAINING_DUMMY)
 }
 
 /// `GameContent.Tile_Entities.TETrainingDummy.IsTileValidForEntity` (TETrainingDummy.cs:31).

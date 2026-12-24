@@ -29,12 +29,88 @@ impl Statics {
     }
 }
 
+/// `HitTile.AddDamage` (HitTile.cs:187).
+#[inline]
+pub fn add_damage<'a>(g: &'a Gen, this: &Ref<hit_tile::Object>, mut tile_id: i32, mut damage_amount: i32, mut update_amount: bool) -> i32 {
+    if ((tile_id < 0i32) || (tile_id > 500i32)) {
+        return 0i32;
+    }
+    if ((tile_id == this.buffer_location.get()) && (damage_amount == 0i32)) {
+        return 0i32;
+    }
+    if !update_amount {
+        return (unsafe { this.data.r() }.at((tile_id) as usize).get().damage + damage_amount);
+    }
+    {
+        let v_ = &unsafe { this.data.r() }.at((tile_id) as usize);
+        let mut t_ = v_.get();
+        hit_tile_hit_tile_object::add_damage(g, &mut t_, damage_amount);
+        v_.set(t_);
+    };
+    hit_tile::sort_slots(g, this, tile_id);
+    return unsafe { this.data.r() }.at((tile_id) as usize).get().damage;
+}
+
 /// What `Terraria.HitTile` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.HitTile") {
         return;
     }
     g.starting("Terraria.HitTile.lastCrack", || g.hit_tile.last_crack.set((-1i32)));
+}
+
+/// `HitTile.Clear` (HitTile.cs:238).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &Ref<hit_tile::Object>, mut tile_id: i32) {
+    if ((tile_id >= 0i32) && (tile_id <= 500i32)) {
+        {
+            let v_ = &unsafe { this.data.r() }.at((tile_id) as usize);
+            let mut t_ = v_.get();
+            hit_tile_hit_tile_object::clear(g, &mut t_);
+            v_.set(t_);
+        };
+        let mut i: i32 = Default::default();
+        {
+            i = 0i32;
+            while ((i < 500i32) && (unsafe { this.order.r() }.at((i) as usize).get() != tile_id)) {
+                i += 1;
+            }
+        }
+        {
+            while (i < 500i32) {
+                unsafe { this.order.r() }.at((i) as usize).set(unsafe { this.order.r() }.at((i + 1i32) as usize).get());
+                i += 1;
+            }
+        }
+        unsafe { this.order.r() }.at((500i32) as usize).set(tile_id);
+    }
+}
+
+/// `HitTile.HitObject` (HitTile.cs:157).
+#[inline]
+pub fn hit_object<'a>(g: &'a Gen, this: &Ref<hit_tile::Object>, mut x: i32, mut y: i32, mut hit_type: i32) -> i32 {
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i <= 500i32) {
+            let mut num: i32 = unsafe { this.order.r() }.at((i) as usize).get();
+            let mut hit_tile_object: hit_tile_hit_tile_object::Struct = unsafe { this.data.r() }.at((num) as usize).get();
+            if (hit_tile_object.type_ == hit_type) {
+                if ((hit_tile_object.x == x) && (hit_tile_object.y == y)) {
+                    return num;
+                }
+            } else if ((i != 0i32) && (hit_tile_object.type_ == 0i32)) {
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    {
+        let v_ = &unsafe { this.data.r() }.at((this.buffer_location.get()) as usize);
+        let mut t_ = v_.get();
+        hit_tile_hit_tile_object::prepare(g, &mut t_, x, y, hit_type);
+        v_.set(t_);
+    };
+    return this.buffer_location.get();
 }
 
 /// `HitTile..ctor` (HitTile.cs:113).
@@ -62,4 +138,161 @@ pub fn new<'a>(g: &'a Gen) -> Ref<hit_tile::Object> {
     this.buffer_location.set(0i32);
 
     this_.clone()
+}
+
+/// `HitTile.Prune` (HitTile.cs:255).
+pub fn prune<'a>(g: &'a Gen, this: &Ref<hit_tile::Object>) {
+    let mut flag: bool = false;
+    {
+        let mut i: i32 = 0i32;
+        while (i <= 500i32) {
+            flag = (flag | {
+                let f2_ = &unsafe { this.data.r() }.at((i) as usize);
+                let mut m2_ = f2_.get();
+                let r_ = hit_tile::prune_ref_hit_tile_object(g, &mut m2_);
+                f2_.set(m2_);
+                r_
+            });
+            i += 1;
+        }
+    }
+    if !flag {
+        return;
+    }
+    let mut num: i32 = 1i32;
+    while flag {
+        flag = false;
+        {
+            let mut j: i32 = num;
+            while (j < 500i32) {
+                if ((unsafe { this.data.r() }.at((unsafe { this.order.r() }.at((j) as usize).get()) as usize).get().type_ == 0i32)
+                    && (unsafe { this.data.r() }.at((unsafe { this.order.r() }.at((j + 1i32) as usize).get()) as usize).get().type_ != 0i32))
+                {
+                    let mut num2: i32 = unsafe { this.order.r() }.at((j) as usize).get();
+                    unsafe { this.order.r() }.at((j) as usize).set(unsafe { this.order.r() }.at((j + 1i32) as usize).get());
+                    unsafe { this.order.r() }.at((j + 1i32) as usize).set(num2);
+                    flag = true;
+                }
+                j += 1;
+            }
+        }
+    }
+}
+
+/// `HitTile.Prune` (HitTile.cs:283).
+pub fn prune_ref_hit_tile_object<'a>(g: &'a Gen, data_object: &mut hit_tile_hit_tile_object::Struct) -> bool {
+    if ((*data_object).type_ == 0i32) {
+        return false;
+    }
+    let mut tile: TileRef<'a> = g.grid.at((*data_object).x, (*data_object).y);
+    if ((*data_object).time_to_live <= 1i32) {
+        hit_tile_hit_tile_object::clear(g, &mut (*data_object));
+        return true;
+    }
+    (*data_object).time_to_live -= 1;
+    if (((*data_object).time_to_live as f64) < 12.0f64) {
+        (*data_object).damage = ((*data_object).damage - 10i32);
+    } else if (((*data_object).time_to_live as f64) < 24.0f64) {
+        (*data_object).damage = ((*data_object).damage - 7i32);
+    } else if (((*data_object).time_to_live as f64) < 36.0f64) {
+        (*data_object).damage = ((*data_object).damage - 5i32);
+    } else if (((*data_object).time_to_live as f64) < 48.0f64) {
+        (*data_object).damage = ((*data_object).damage - 2i32);
+    }
+    if ((*data_object).damage < 0i32) {
+        hit_tile_hit_tile_object::clear(g, &mut (*data_object));
+        return true;
+    }
+    if ((*data_object).type_ == 1i32) {
+        if !tile::active(g, tile) {
+            hit_tile_hit_tile_object::clear(g, &mut (*data_object));
+            return true;
+        }
+    } else if ((tile.wall.get() as i32) == 0i32) {
+        hit_tile_hit_tile_object::clear(g, &mut (*data_object));
+        return true;
+    }
+    return false;
+}
+
+/// `HitTile.SortSlots` (HitTile.cs:206).
+pub fn sort_slots<'a>(g: &'a Gen, this: &Ref<hit_tile::Object>, mut tile_id: i32) {
+    if (tile_id == this.buffer_location.get()) {
+        this.buffer_location.set(unsafe { this.order.r() }.at((500i32) as usize).get());
+        if (tile_id != this.buffer_location.get()) {
+            {
+                let v_ = &unsafe { this.data.r() }.at((this.buffer_location.get()) as usize);
+                let mut t_ = v_.get();
+                hit_tile_hit_tile_object::clear(g, &mut t_);
+                v_.set(t_);
+            };
+        }
+        {
+            let mut num: i32 = 500i32;
+            while (num > 0i32) {
+                unsafe { this.order.r() }.at((num) as usize).set(unsafe { this.order.r() }.at((num - 1i32) as usize).get());
+                num -= 1;
+            }
+        }
+        unsafe { this.order.r() }.at((0i32) as usize).set(this.buffer_location.get());
+    } else {
+        let mut num: i32 = Default::default();
+        {
+            num = 0i32;
+            while ((num <= 500i32) && (unsafe { this.order.r() }.at((num) as usize).get() != tile_id)) {
+                num += 1;
+            }
+        }
+        while (num > 1i32) {
+            let mut num2: i32 = unsafe { this.order.r() }.at((num - 1i32) as usize).get();
+            unsafe { this.order.r() }.at((num - 1i32) as usize).set(unsafe { this.order.r() }.at((num) as usize).get());
+            unsafe { this.order.r() }.at((num) as usize).set(num2);
+            num -= 1;
+        }
+        unsafe { this.order.r() }.at((1i32) as usize).set(tile_id);
+    }
+}
+
+/// `HitTile.TryClearingAndPruning` (HitTile.cs:147).
+#[inline]
+pub fn try_clearing_and_pruning<'a>(g: &'a Gen, this: &Ref<hit_tile::Object>, mut x: i32, mut y: i32, mut hit_type: i32) {
+    let mut num: i32 = hit_tile::try_finding(g, this, x, y, hit_type);
+    if (num != (-1i32)) {
+        hit_tile::clear(g, this, num);
+        hit_tile::prune(g, this);
+    }
+}
+
+/// `HitTile.TryFinding` (HitTile.cs:126).
+#[inline]
+pub fn try_finding<'a>(g: &'a Gen, this: &Ref<hit_tile::Object>, mut x: i32, mut y: i32, mut hit_type: i32) -> i32 {
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i <= 500i32) {
+            let mut num: i32 = unsafe { this.order.r() }.at((i) as usize).get();
+            let mut hit_tile_object: hit_tile_hit_tile_object::Struct = unsafe { this.data.r() }.at((num) as usize).get();
+            if (hit_tile_object.type_ == hit_type) {
+                if ((hit_tile_object.x == x) && (hit_tile_object.y == y)) {
+                    return num;
+                }
+            } else if ((i != 0i32) && (hit_tile_object.type_ == 0i32)) {
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    return (-1i32);
+}
+
+/// `HitTile.UpdatePosition` (HitTile.cs:179).
+#[inline]
+pub fn update_position<'a>(g: &'a Gen, this: &Ref<hit_tile::Object>, mut tile_id: i32, mut x: i32, mut y: i32) {
+    if ((tile_id >= 0i32) && (tile_id <= 500i32)) {
+        {
+            let v_ = &unsafe { this.data.r() }.at((tile_id) as usize);
+            let mut t_ = v_.get();
+            hit_tile_hit_tile_object::set_position(g, &mut t_, x, y);
+            v_.set(t_);
+        };
+    }
 }

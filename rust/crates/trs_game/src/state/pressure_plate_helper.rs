@@ -106,6 +106,35 @@ pub fn reset<'a>(g: &'a Gen) {
     }
 }
 
+/// `GameContent.PressurePlateHelper.ResetPlayer` (PressurePlateHelper.cs:42).
+#[inline]
+pub fn reset_player<'a>(g: &'a Gen, mut player: i32) {
+    let mut array: Arr<Point> = unsafe { g.pressure_plate_helper.pressure_plates_pressed.r() }.to_list().select(|x_| x_.key).to_array();
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            pressure_plate_helper::move_away_from(g, array.at((i) as usize).get(), player);
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.PressurePlateHelper.Update` (PressurePlateHelper.cs:19).
+#[inline]
+pub fn update<'a>(g: &'a Gen) {
+    if !g.pressure_plate_helper.needs_first_update.get() {
+        return;
+    }
+    'l1: for e_ in g.pressure_plate_helper.pressure_plates_pressed.get().to_list().to_vec() {
+        let mut key = e_.key;
+        {
+            pressure_plate_helper::poke_location(g, key);
+        }
+    }
+    g.pressure_plate_helper.pressure_plates_pressed.get().clear();
+    g.pressure_plate_helper.needs_first_update.set(false);
+}
+
 /// `GameContent.PressurePlateHelper.UpdatePlayerPosition` (PressurePlateHelper.cs:51).
 pub fn update_player_position<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
     let mut p: Point = Point::new(1i32, 1i32);

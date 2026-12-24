@@ -31,3 +31,96 @@ impl trs_worldgen::check::Fields for Object {
         f("UsageProxy", &self.usage_proxy);
     }
 }
+
+/// `DataStructures.PlayerIntentionGuesser.AllowTracking` (PlayerIntentionGuesser.cs:45).
+#[inline]
+pub fn allow_tracking<'a>(g: &'a Gen, this: &Ref<player_intention_guesser::Object>, mut time: i32) {
+    this.player_active_action_time_left.set(time);
+}
+
+/// `DataStructures.PlayerIntentionGuesser.PrepareUsageProxy` (PlayerIntentionGuesser.cs:98).
+#[inline]
+pub fn prepare_usage_proxy<'a>(
+    g: &'a Gen,
+    this: &Ref<player_intention_guesser::Object>,
+    mut player: Ref<player::Object>,
+    mut item_type: i32,
+    mut area_inflate_width: i32,
+    mut area_inflate_height: i32,
+) {
+    this.usage_proxy.get().player.set(player.clone());
+    if this.usage_proxy.get().item.get().is_null() {
+        this.usage_proxy.get().item.set(item::new(g));
+    }
+    crate::given::item_set_defaults(g, &this.usage_proxy.get().item.get(), item_type, Default::default());
+    this.usage_proxy.get().position.set(this.last_position.get());
+    this.usage_proxy.get().center.set(this.last_center.get());
+    this.usage_proxy.get().mouse.set(this.last_mouse.get());
+    this.usage_proxy.get().screen_target_x.set(this.last_x.get());
+    this.usage_proxy.get().screen_target_y.set(this.last_y.get());
+    this.usage_proxy.get().screen_target_x.set(math::clamp(this.usage_proxy.get().screen_target_x.get(), 10i32, (g.main.max_tiles_x.get() - 10i32)));
+    this.usage_proxy.get().screen_target_y.set(math::clamp(this.usage_proxy.get().screen_target_y.get(), 10i32, (g.main.max_tiles_y.get() - 10i32)));
+    let mut value: Rectangle = Rectangle::new(this.last_x.get(), this.last_y.get(), 1i32, 1i32);
+    value.inflate(area_inflate_width, area_inflate_height);
+    let mut value2: Rectangle = Rectangle::new(0i32, 0i32, g.main.max_tiles_x.get(), g.main.max_tiles_y.get());
+    value2.inflate((-10i32), (-10i32));
+    let mut rectangle: Rectangle = Default::default();
+    rectangle = Rectangle::intersect_rectangle_rectangle(value, value2);
+    this.usage_proxy.get().reachable_start_x.set(rectangle.left());
+    this.usage_proxy.get().reachable_start_y.set(rectangle.top());
+    this.usage_proxy.get().reachable_end_x.set(rectangle.right());
+    this.usage_proxy.get().reachable_end_y.set(rectangle.bottom());
+}
+
+/// `DataStructures.PlayerIntentionGuesser.Track` (PlayerIntentionGuesser.cs:30).
+#[inline]
+pub fn track<'a>(g: &'a Gen, this: &Ref<player_intention_guesser::Object>, mut player: Ref<player::Object>, mut x: i32, mut y: i32, mut intention: i32) {
+    if (this.player_active_action_time_left.get() != 0i32) {
+        this.last_x.set(x);
+        this.last_y.set(y);
+        this.intention.set(intention);
+        this.last_position.set(player.position.get());
+        this.last_center.set(player::entity_get_center(g, &player));
+        this.last_direction.set(player.direction.get());
+        this.last_width.set(player.width.get());
+        this.last_mouse.set(main::get_mouse_world(g));
+    }
+}
+
+/// `DataStructures.PlayerIntentionGuesser.Update` (PlayerIntentionGuesser.cs:50).
+pub fn update<'a>(g: &'a Gen, this: &Ref<player_intention_guesser::Object>, mut player: Ref<player::Object>) {
+    if (player.who_am_i.get() != g.main.my_player.get()) {
+        return;
+    }
+    this.time_with_intention.set(this.time_with_intention.get() + 1);
+    if (this.player_active_action_time_left.get() > 0i32) {
+        this.player_active_action_time_left.set(this.player_active_action_time_left.get() - 1);
+    }
+    if (this.intention.get() != 0i32) {
+        let mut num: f32 = utils::distance_vector2_vector2(g, player::entity_get_center(g, &player), this.last_center.get());
+        let mut flag: bool = false;
+        if (num > 80.0f32) {
+            flag = true;
+        }
+        if player.control_jump.get() {
+            flag = true;
+        }
+        let mut using_or_reusing_item: bool = player::get_using_or_reusing_item(g, &player);
+        if ((using_or_reusing_item && (this.intention.get() == 1i32)) && (player::get_held_item(g, &player).pick.get() <= 0i32)) {
+            flag = true;
+        }
+        if ((using_or_reusing_item && (this.intention.get() == 2i32)) && (player::get_held_item(g, &player).axe.get() <= 0i32)) {
+            flag = true;
+        }
+        if (this.time_with_intention.get() >= 480i32) {
+            flag = true;
+        }
+        if player.dead.get() {
+            flag = true;
+        }
+        if flag {
+            this.intention.set(0i32);
+            this.time_with_intention.set(0i32);
+        }
+    }
+}

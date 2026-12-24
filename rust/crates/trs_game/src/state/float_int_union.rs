@@ -21,6 +21,26 @@ pub fn op_implicit_f32<'a>(g: &'a Gen, mut value: f32) -> float_int_union::Struc
     return {
         let mut o_ = float_int_union::Struct::default();
         o_.float = value;
+        o_.int = o_.float.to_bits() as i32;
         o_
     };
+}
+
+/// `FloatIntUnion.op_Implicit` (FloatIntUnion.cs:42).
+#[inline]
+pub fn op_implicit_to_f32_float_int_union<'a>(g: &'a Gen, mut union: float_int_union::Struct) -> f32 {
+    return union.float;
+}
+
+/// `FloatIntUnion.set_Item` (FloatIntUnion.cs:20).
+#[inline]
+pub fn set_item<'a>(g: &'a Gen, this: &mut float_int_union::Struct, mut bit: i32, mut value: bool) {
+    let mut num: i32 = 1i32.wrapping_shl(bit as u32);
+    if value {
+        this.int = (this.int | num);
+        this.float = f32::from_bits(this.int as u32);
+    } else {
+        this.int = (this.int & !num);
+        this.float = f32::from_bits(this.int as u32);
+    }
 }

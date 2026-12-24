@@ -26,6 +26,47 @@ impl Statics {
     }
 }
 
+/// `GameContent.SmartCursorHelper.AllowNormalBlockPlacementBehaviourForItemType` (SmartCursorHelper.cs:211).
+#[inline]
+pub fn allow_normal_block_placement_behaviour_for_item_type<'a>(g: &'a Gen, mut item_type: i32) -> bool {
+    if ((item_type < 0i32) || (item_type >= (g.item_id.count.get() as i32))) {
+        return false;
+    }
+    if ((((item_type == 213i32) || (item_type == 5295i32)) || unsafe { g.item_id_sets.grass_seeds.r() }.at((item_type) as usize).get())
+        || unsafe { g.item_id_sets.moss.r() }.at((item_type) as usize).get())
+    {
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.SmartCursorHelper.AllowedForContinuity` (SmartCursorHelper.cs:1413).
+#[inline]
+pub fn allowed_for_continuity<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut skips_allowed: i32) -> bool {
+    if !g.smart_cursor_helper.locked_continuity_coords.get().is_some() {
+        return true;
+    }
+    let mut value: Point = g.smart_cursor_helper.locked_continuity_coords.get().expect("InvalidOperationException");
+    if ((x == value.x) && (y == value.y)) {
+        return true;
+    }
+    if !g.smart_cursor_helper.locked_desired_direction.get().is_some() {
+        return false;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < skips_allowed) {
+            value.x = (value.x + g.smart_cursor_helper.locked_desired_direction.get().expect("InvalidOperationException").x);
+            value.y = (value.y + g.smart_cursor_helper.locked_desired_direction.get().expect("InvalidOperationException").y);
+            if ((x == value.x) && (y == value.y)) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
 /// What `Terraria.GameContent.SmartCursorHelper` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.SmartCursorHelper") {
@@ -37,4 +78,4005 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.SmartCursorHelper._endpoints", || g.smart_cursor_helper.endpoints.set(List::<Point>::new()));
     g.starting("Terraria.GameContent.SmartCursorHelper._toRemove", || g.smart_cursor_helper.to_remove.set(List::<Point>::new()));
     g.starting("Terraria.GameContent.SmartCursorHelper._targets2", || g.smart_cursor_helper.targets2.set(List::<Point>::new()));
+}
+
+/// `GameContent.SmartCursorHelper.GetDesiredDirectionFrom` (SmartCursorHelper.cs:1440).
+#[inline]
+pub fn get_desired_direction_from<'a>(g: &'a Gen, mut offset: Vector2) -> Point {
+    if g.smart_cursor_helper.locked_desired_direction.get().is_some() {
+        return g.smart_cursor_helper.locked_desired_direction.get().expect("InvalidOperationException");
+    }
+    let mut num: f32 = utils::to_rotation_vector2_(g, offset);
+    if (num < 0.0f32) {
+        num = (num + 6.2831855f32);
+    }
+    let mut num2: f32 = 0.7853982f32;
+    return utils::to_point_vector2(
+        g,
+        Vector2::op_multiply_vector2_f32(
+            utils::to_rotation_vector2(g, ((i32_f64(((((num + (num2 / 2.0f32)) % 6.2831855f32) / num2) as f64)) as f32) * num2)),
+            1.5f32,
+        ),
+    );
+}
+
+/// `GameContent.SmartCursorHelper.IsHoveringOverAnInteractableTileThatBlocksSmartCursor` (SmartCursorHelper.cs:193).
+#[inline]
+pub fn is_hovering_over_an_interactable_tile_that_blocks_smart_cursor<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+) -> bool {
+    let mut result: bool = false;
+    let mut tile: TileRef<'a> = g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get());
+    if tile::active(g, tile) {
+        if unsafe { g.tile_id_sets.disable_smart_cursor.r() }.at((tile.type_.get() as i32) as usize).get() {
+            result = true;
+        }
+        if (((tile.type_.get() as i32) == 314i32) && (provided_info.player.get().grav_dir.get() == 1.0f32)) {
+            result = true;
+        }
+    }
+    return result;
+}
+
+/// `GameContent.SmartCursorHelper.IsPlatform` (SmartCursorHelper.cs:1455).
+#[inline]
+pub fn is_platform<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if tile::active(g, g.grid.at(x, y)) {
+        return unsafe { g.tile_id_sets.platforms.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get();
+    }
+    return false;
+}
+
+/// `GameContent.SmartCursorHelper.IsValidSpotForTorch` (SmartCursorHelper.cs:2877).
+#[inline]
+pub fn is_valid_spot_for_torch<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_cache: TileRef<'a>) -> bool {
+    if ((tile_cache.wall.get() as i32) > 0i32) {
+        return true;
+    }
+    if unsafe { g.tile_id_sets.torches.r() }.at((tile_cache.type_.get() as i32) as usize).get() {
+        return false;
+    }
+    let mut tile: TileRef<'a> = g.grid.at((x - 1i32), y);
+    if ((tile::active(g, tile) && (((tile::slope(g, tile) as i32) == 0i32) || (((tile::slope(g, tile) as i32) % 2i32) != 1i32)))
+        && (((((unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get()
+            && !unsafe { g.main.tile_no_attach.r() }.at((tile.type_.get() as i32) as usize).get())
+            && !unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get())
+            && !unsafe { g.tile_id_sets.not_really_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+            || unsafe { g.tile_id_sets.is_beam.r() }.at((tile.type_.get() as i32) as usize).get())
+            || ((world_gen::is_tree_type(g, (tile.type_.get() as i32)) && world_gen::is_tree_type(g, (g.grid.at((x - 1i32), (y - 1i32)).type_.get() as i32)))
+                && world_gen::is_tree_type(g, (g.grid.at((x - 1i32), (y + 1i32)).type_.get() as i32)))))
+    {
+        return true;
+    }
+    let mut tile2: TileRef<'a> = g.grid.at((x + 1i32), y);
+    if ((tile::active(g, tile2) && (((tile::slope(g, tile2) as i32) == 0i32) || (((tile::slope(g, tile2) as i32) % 2i32) != 0i32)))
+        && (((((unsafe { g.main.tile_solid.r() }.at((tile2.type_.get() as i32) as usize).get()
+            && !unsafe { g.main.tile_no_attach.r() }.at((tile2.type_.get() as i32) as usize).get())
+            && !unsafe { g.main.tile_solid_top.r() }.at((tile2.type_.get() as i32) as usize).get())
+            && !unsafe { g.tile_id_sets.not_really_solid.r() }.at((tile2.type_.get() as i32) as usize).get())
+            || unsafe { g.tile_id_sets.is_beam.r() }.at((tile2.type_.get() as i32) as usize).get())
+            || ((world_gen::is_tree_type(g, (tile2.type_.get() as i32))
+                && world_gen::is_tree_type(g, (g.grid.at((x + 1i32), (y - 1i32)).type_.get() as i32)))
+                && world_gen::is_tree_type(g, (g.grid.at((x + 1i32), (y + 1i32)).type_.get() as i32)))))
+    {
+        return true;
+    }
+    let mut tile3: TileRef<'a> = g.grid.at(x, (y + 1i32));
+    if ((((tile::active(g, tile3) && ((tile::slope(g, tile3) as i32) == 0i32)) && !tile::half_brick(g, tile3))
+        && ((unsafe { g.main.tile_solid.r() }.at((tile3.type_.get() as i32) as usize).get()
+            && !unsafe { g.main.tile_solid_top.r() }.at((tile3.type_.get() as i32) as usize).get())
+            || unsafe { g.tile_id_sets.platforms.r() }.at((tile3.type_.get() as i32) as usize).get()))
+        && !unsafe { g.tile_id_sets.not_really_solid.r() }.at((tile3.type_.get() as i32) as usize).get())
+    {
+        return true;
+    }
+    return false;
+}
+
+/// `GameContent.SmartCursorHelper.SmartCursorLookup` (SmartCursorHelper.cs:61).
+pub fn smart_cursor_lookup<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
+    g.main.smart_cursor_showing.set(false);
+    if ((!player.control_use_item.get() || !main::get_smart_cursor_is_used(g)) || !smart_cursor_helper::using_smart_cursor_with_continuity(g, player.clone())) {
+        g.smart_cursor_helper.locked_desired_direction.set(Default::default());
+        g.smart_cursor_helper.locked_continuity_coords.set(Default::default());
+    }
+    if !main::get_smart_cursor_is_used(g) {
+        return;
+    }
+    let mut smart_cursor_usage_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object> = {
+        let mut o_ = Ref::new(smart_cursor_helper_smart_cursor_usage_info::Object::default());
+        o_.player.set(player.clone());
+        o_.item.set(player::get_held_item(g, &player));
+        o_.mouse.set(main::get_mouse_world(g));
+        o_.position.set(player.position.get());
+        o_.center.set(player::entity_get_center(g, &player));
+        o_
+    };
+    let _ = player.grav_dir.get();
+    let mut tile_target_x: i32 = g.player.tile_target_x.get();
+    let mut tile_target_y: i32 = g.player.tile_target_y.get();
+    let _ = g.player.tile_range_x.get();
+    let _ = g.player.tile_range_y.get();
+    smart_cursor_usage_info.screen_target_x.set(math::clamp(tile_target_x, 10i32, (g.main.max_tiles_x.get() - 10i32)));
+    smart_cursor_usage_info.screen_target_y.set(math::clamp(tile_target_y, 10i32, (g.main.max_tiles_y.get() - 10i32)));
+    if g.grid.at(smart_cursor_usage_info.screen_target_x.get(), smart_cursor_usage_info.screen_target_y.get()).is_null() {
+        return;
+    }
+    let mut flag: bool = smart_cursor_helper::is_hovering_over_an_interactable_tile_that_blocks_smart_cursor(g, smart_cursor_usage_info.clone());
+    {
+        let f1_ = &smart_cursor_usage_info.paint_lookup;
+        let f2_ = &smart_cursor_usage_info.paint_coating_lookup;
+        let mut m1_ = f1_.get();
+        let mut m2_ = f2_.get();
+        smart_cursor_helper::try_finding_paint_inplayer_inventory(g, smart_cursor_usage_info.clone(), &mut m1_, &mut m2_);
+        f1_.set(m1_);
+        f2_.set(m2_);
+    };
+    let mut num: i32 = smart_cursor_usage_info.item.get().tile_boost.get();
+    if (((smart_cursor_usage_info.item.get().create_wall.get() > 0i32) || (smart_cursor_usage_info.item.get().create_tile.get() > 0i32))
+        || (smart_cursor_usage_info.item.get().tile_wand.get() > 0i32))
+    {
+        num = (num + player.block_range.get());
+    }
+    {
+        let f3_ = &smart_cursor_usage_info.reachable_start_x;
+        let f4_ = &smart_cursor_usage_info.reachable_start_y;
+        let f5_ = &smart_cursor_usage_info.reachable_end_x;
+        let f6_ = &smart_cursor_usage_info.reachable_end_y;
+        let mut m3_ = f3_.get();
+        let mut m4_ = f4_.get();
+        let mut m5_ = f5_.get();
+        let mut m6_ = f6_.get();
+        let v_ = &g.tile_reach_check_settings.simple;
+        let mut t_ = v_.get();
+        tile_reach_check_settings::get_tile_region_player_ref_i32_ref_i32_ref_i32_ref_i32_i32(
+            g,
+            &mut t_,
+            player.clone(),
+            &mut m3_,
+            &mut m4_,
+            &mut m5_,
+            &mut m6_,
+            num,
+        );
+        f3_.set(m3_);
+        f4_.set(m4_);
+        f5_.set(m5_);
+        f6_.set(m6_);
+        v_.set(t_);
+    };
+    smart_cursor_usage_info.reachable_start_x.set(math::clamp(smart_cursor_usage_info.reachable_start_x.get(), 10i32, (g.main.max_tiles_x.get() - 10i32)));
+    smart_cursor_usage_info.reachable_end_x.set(math::clamp(smart_cursor_usage_info.reachable_end_x.get(), 10i32, (g.main.max_tiles_x.get() - 10i32)));
+    smart_cursor_usage_info.reachable_start_y.set(math::clamp(smart_cursor_usage_info.reachable_start_y.get(), 10i32, (g.main.max_tiles_y.get() - 10i32)));
+    smart_cursor_usage_info.reachable_end_y.set(math::clamp(smart_cursor_usage_info.reachable_end_y.get(), 10i32, (g.main.max_tiles_y.get() - 10i32)));
+    if ((((!flag || (smart_cursor_usage_info.screen_target_x.get() < smart_cursor_usage_info.reachable_start_x.get()))
+        || (smart_cursor_usage_info.screen_target_x.get() > smart_cursor_usage_info.reachable_end_x.get()))
+        || (smart_cursor_usage_info.screen_target_y.get() < smart_cursor_usage_info.reachable_start_y.get()))
+        || (smart_cursor_usage_info.screen_target_y.get() > smart_cursor_usage_info.reachable_end_y.get()))
+    {
+        g.smart_cursor_helper.grapple_targets.get().clear();
+        let mut grappling: Arr<i32> = player.grappling.get();
+        let mut grap_count: i32 = player.grap_count.get();
+        {
+            let mut i: i32 = 0i32;
+            while (i < grap_count) {
+                let mut obj: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((grappling.at((i) as usize).get()) as usize).get();
+                let mut x: i32 = (i32_f64((projectile::entity_get_center(g, &obj).x as f64)) / 16i32);
+                let mut y: i32 = (i32_f64((projectile::entity_get_center(g, &obj).y as f64)) / 16i32);
+                g.smart_cursor_helper.grapple_targets.get().add(Point::new(x, y));
+                i += 1;
+            }
+        }
+        let mut f_x: i32 = (-1i32);
+        let mut f_y: i32 = (-1i32);
+        if !g.player_smart_cursor_settings.smart_axe_after_pickaxe.get() {
+            smart_cursor_helper::step_axe(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        }
+        smart_cursor_helper::step_force_cursor_to_any_minable_thing(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_pickaxe_mine_shinies(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_pickaxe_mine_solids(
+            g,
+            player.clone(),
+            player.position.get(),
+            player::entity_get_center(g, &player),
+            player.width.get(),
+            player.direction.get(),
+            smart_cursor_usage_info.clone(),
+            g.smart_cursor_helper.grapple_targets.get(),
+            &mut f_x,
+            &mut f_y,
+        );
+        if g.player_smart_cursor_settings.smart_axe_after_pickaxe.get() {
+            smart_cursor_helper::step_axe(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        }
+        smart_cursor_helper::step_colored_wrenches(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_multicolor_wrench(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_hammers(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_actuation_rod(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_wire_cutter(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_platforms(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_minecart_tracks(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_walls(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_pumpkin_seeds(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_grass_seeds(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_moss(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_pigronata(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_boulders(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_torch(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_lawn_mower(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_blocks_filling(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_blocks_lines(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_paint_roller(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_paint_brush(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_paint_scrapper(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_acorns(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_gem_corns(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_empty_buckets(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_actuators(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_alchemy_seeds(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_planter_box(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_clay_pots(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        smart_cursor_helper::step_staff_of_regrowth(g, smart_cursor_usage_info.clone(), &mut f_x, &mut f_y);
+        if ((f_x != (-1i32)) && (f_y != (-1i32))) {
+            g.main.smart_cursor_x.set({
+                let x_ = f_x;
+                g.player.tile_target_x.set(x_);
+                x_
+            });
+            g.main.smart_cursor_y.set({
+                let x_ = f_y;
+                g.player.tile_target_y.set(x_);
+                x_
+            });
+            g.main.smart_cursor_showing.set(true);
+        }
+        g.smart_cursor_helper.grapple_targets.get().clear();
+    }
+}
+
+/// `GameContent.SmartCursorHelper.Step_Acorns` (SmartCursorHelper.cs:2042).
+pub fn step_acorns<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    let mut num: i32 = 9i32;
+    let mut num2: i32 = 14i32;
+    let mut num3: i32 = 20i32;
+    if ((((provided_info.item.get().type_.get() != 27i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32)))
+        || (provided_info.reachable_start_y.get() <= 20i32))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    'c2: {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        let mut tile2: TileRef<'a> = g.grid.at(i, (j - 1i32));
+                        let mut tile3: TileRef<'a> = g.grid.at(i, (j + 1i32));
+                        let mut tile4: TileRef<'a> = g.grid.at((i - 1i32), j);
+                        let mut tile5: TileRef<'a> = g.grid.at((i + 1i32), j);
+                        let mut tile6: TileRef<'a> = g.grid.at((i - 2i32), j);
+                        let mut tile7: TileRef<'a> = g.grid.at((i + 2i32), j);
+                        let mut tile8: TileRef<'a> = g.grid.at((i - 3i32), j);
+                        let mut tile9: TileRef<'a> = g.grid.at((i + 3i32), j);
+                        if (((((tile::active(g, tile) && !unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get())
+                            && !unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile.type_.get() as i32) as usize).get())
+                            || ((tile::active(g, tile2) && !unsafe { g.main.tile_cut.r() }.at((tile2.type_.get() as i32) as usize).get())
+                                && !unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile2.type_.get() as i32) as usize).get()))
+                            || !tile::active(g, tile3))
+                            || !world_gen::solid_tile2_tile(g, tile3))
+                        {
+                            break 'c2;
+                        }
+                        let mut flag: bool = ((tile::active(g, tile4)
+                            && unsafe { g.tile_id_sets.common_sapling.r() }.at((tile4.type_.get() as i32) as usize).get())
+                            || (tile::active(g, tile5) && unsafe { g.tile_id_sets.common_sapling.r() }.at((tile5.type_.get() as i32) as usize).get()));
+                        let mut flag2: bool = ((((flag
+                            || (tile::active(g, tile6) && unsafe { g.tile_id_sets.common_sapling.r() }.at((tile6.type_.get() as i32) as usize).get()))
+                            || (tile::active(g, tile7) && unsafe { g.tile_id_sets.common_sapling.r() }.at((tile7.type_.get() as i32) as usize).get()))
+                            || (tile::active(g, tile8) && unsafe { g.tile_id_sets.common_sapling.r() }.at((tile8.type_.get() as i32) as usize).get()))
+                            || (tile::active(g, tile9) && unsafe { g.tile_id_sets.common_sapling.r() }.at((tile9.type_.get() as i32) as usize).get()));
+                        match tile3.type_.get() {
+                            60u16 => {
+                                if (!flag2 && world_gen::empty_tile_check(g, (i - 2i32), (i + 2i32), ((j - num2) + 1i32), j, 20i32)) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                                }
+                            }
+                            2u16 | 23u16 | 109u16 | 147u16 | 199u16 | 477u16 | 492u16 | 633u16 | 661u16 | 662u16 => {
+                                if ((((!flag2 && ((tile4.liquid.get() as i32) == 0i32)) && ((tile.liquid.get() as i32) == 0i32))
+                                    && ((tile5.liquid.get() as i32) == 0i32))
+                                    && world_gen::empty_tile_check(g, (i - 2i32), (i + 2i32), ((j - num) + 1i32), j, 20i32))
+                                {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                                }
+                            }
+                            53u16 | 112u16 | 116u16 | 234u16 => {
+                                if ((!flag && ((tile.liquid.get() as i32) == 0i32)) && world_gen::empty_tile_check(g, i, i, (j - num3), j, 20i32)) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    g.smart_cursor_helper.to_remove.get().clear();
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+            let mut flag3: bool = false;
+            {
+                let mut l: i32 = (-1i32);
+                while (l < 2i32) {
+                    let mut tile10: TileRef<'a> =
+                        g.grid.at((unsafe { g.smart_cursor_helper.targets.r() }.get(k).x + l), (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y + 1i32));
+                    if tile::active(g, tile10) {
+                        match tile10.type_.get() {
+                            2u16 | 23u16 | 53u16 | 60u16 | 109u16 | 112u16 | 116u16 | 147u16 | 199u16 | 234u16 | 477u16 | 492u16 | 633u16 | 661u16 | 662u16 => {
+                                flag3 = true;
+                            }
+                            _ => {}
+                        }
+                    }
+                    l = (l + 2i32);
+                }
+            }
+            if !flag3 {
+                g.smart_cursor_helper.to_remove.get().add(unsafe { g.smart_cursor_helper.targets.r() }.get(k));
+            }
+            k += 1;
+        }
+    }
+    {
+        let mut m: i32 = 0i32;
+        while (m < unsafe { g.smart_cursor_helper.to_remove.r() }.count()) {
+            g.smart_cursor_helper.targets.get().remove(&unsafe { g.smart_cursor_helper.to_remove.r() }.get(m));
+            m += 1;
+        }
+    }
+    g.smart_cursor_helper.to_remove.get().clear();
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num4: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut n: i32 = 0i32;
+            while (n < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num5: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(n).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(n).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num4 == (-1.0f32)) || (num5 < num4)) {
+                    num4 = num5;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(n);
+                }
+                n += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_ActuationRod` (SmartCursorHelper.cs:1504).
+pub fn step_actuation_rod<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    let mut actuation_rod_lock: bool = provided_info.player.get().actuation_rod_lock.get();
+    let mut actuation_rod_lock_setting: bool = provided_info.player.get().actuation_rod_lock_setting.get();
+    if (((provided_info.item.get().type_.get() != 3620i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if ((tile::active(g, tile) && tile::actuator(g, tile)) && (!actuation_rod_lock || (actuation_rod_lock_setting == tile::in_active(g, tile))))
+                    {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_Actuators` (SmartCursorHelper.cs:582).
+pub fn step_actuators<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    if (((provided_info.item.get().type_.get() != 849i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if (((((tile::wire(g, tile) || tile::wire2(g, tile)) || tile::wire3(g, tile)) || tile::wire4(g, tile)) && !tile::actuator(g, tile))
+                        && tile::active(g, tile))
+                    {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_AlchemySeeds` (SmartCursorHelper.cs:492).
+pub fn step_alchemy_seeds<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    if (((provided_info.item.get().create_tile.get() != 82i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    let mut place_style: i32 = provided_info.item.get().place_style.get();
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    'c2: {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        let mut tile2: TileRef<'a> = g.grid.at(i, (j + 1i32));
+                        let mut num: bool = (((!tile::active(g, tile)
+                            || unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile.type_.get() as i32) as usize).get())
+                            || ((unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get() && ((tile.type_.get() as i32) != 82i32))
+                                && ((tile.type_.get() as i32) != 83i32)))
+                            || world_gen::is_harvestable_herb_with_seed(g, (tile.type_.get() as i32), ((tile.frame_x.get() as i32) / 18i32), j));
+                        let mut flag: bool = ((tile::nactive(g, tile2) && !tile::half_brick(g, tile2)) && ((tile::slope(g, tile2) as i32) == 0i32));
+                        if (!num || !flag) {
+                            break 'c2;
+                        }
+                        match place_style {
+                            0i32 => {
+                                if ((((((((tile2.type_.get() as i32) != 78i32) && ((tile2.type_.get() as i32) != 380i32))
+                                    && ((tile2.type_.get() as i32) != 2i32))
+                                    && ((tile2.type_.get() as i32) != 477i32))
+                                    && ((tile2.type_.get() as i32) != 109i32))
+                                    && ((tile2.type_.get() as i32) != 492i32))
+                                    || ((tile.liquid.get() as i32) > 0i32))
+                                {
+                                    break 'c2;
+                                }
+                            }
+                            1i32 => {
+                                if (((((tile2.type_.get() as i32) != 78i32) && ((tile2.type_.get() as i32) != 380i32))
+                                    && ((tile2.type_.get() as i32) != 60i32))
+                                    || ((tile.liquid.get() as i32) > 0i32))
+                                {
+                                    break 'c2;
+                                }
+                            }
+                            2i32 => {
+                                if ((((((tile2.type_.get() as i32) != 78i32) && ((tile2.type_.get() as i32) != 380i32))
+                                    && ((tile2.type_.get() as i32) != 0i32))
+                                    && ((tile2.type_.get() as i32) != 59i32))
+                                    || ((tile.liquid.get() as i32) > 0i32))
+                                {
+                                    break 'c2;
+                                }
+                            }
+                            3i32 => {
+                                if ((((((((tile2.type_.get() as i32) != 78i32) && ((tile2.type_.get() as i32) != 380i32))
+                                    && ((tile2.type_.get() as i32) != 203i32))
+                                    && ((tile2.type_.get() as i32) != 199i32))
+                                    && ((tile2.type_.get() as i32) != 23i32))
+                                    && ((tile2.type_.get() as i32) != 25i32))
+                                    || ((tile.liquid.get() as i32) > 0i32))
+                                {
+                                    break 'c2;
+                                }
+                            }
+                            4i32 => {
+                                if ((((((tile2.type_.get() as i32) != 78i32) && ((tile2.type_.get() as i32) != 380i32))
+                                    && ((tile2.type_.get() as i32) != 53i32))
+                                    && ((tile2.type_.get() as i32) != 116i32))
+                                    || (((tile.liquid.get() as i32) > 0i32) && tile::lava(g, tile)))
+                                {
+                                    break 'c2;
+                                }
+                            }
+                            5i32 => {
+                                if ((((((tile2.type_.get() as i32) != 78i32) && ((tile2.type_.get() as i32) != 380i32))
+                                    && ((tile2.type_.get() as i32) != 57i32))
+                                    && ((tile2.type_.get() as i32) != 633i32))
+                                    || (((tile.liquid.get() as i32) > 0i32) && !tile::lava(g, tile)))
+                                {
+                                    break 'c2;
+                                }
+                            }
+                            6i32 => {
+                                if (((((((((tile2.type_.get() as i32) != 78i32) && ((tile2.type_.get() as i32) != 380i32))
+                                    && ((tile2.type_.get() as i32) != 147i32))
+                                    && ((tile2.type_.get() as i32) != 161i32))
+                                    && ((tile2.type_.get() as i32) != 163i32))
+                                    && ((tile2.type_.get() as i32) != 164i32))
+                                    && ((tile2.type_.get() as i32) != 200i32))
+                                    || (((tile.liquid.get() as i32) > 0i32) && tile::lava(g, tile)))
+                                {
+                                    break 'c2;
+                                }
+                            }
+                            _ => {}
+                        }
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num2: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num3: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num2 == (-1.0f32)) || (num3 < num2)) {
+                    num2 = num3;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_Axe` (SmartCursorHelper.cs:2592).
+pub fn step_axe<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, f_x: &mut i32, f_y: &mut i32) {
+    let mut reachable_start_x: i32 = provided_info.reachable_start_x.get();
+    let mut reachable_start_y: i32 = provided_info.reachable_start_y.get();
+    let mut reachable_end_x: i32 = provided_info.reachable_end_x.get();
+    let mut reachable_end_y: i32 = provided_info.reachable_end_y.get();
+    let _ = provided_info.screen_target_x.get();
+    let _ = provided_info.screen_target_y.get();
+    if (((provided_info.item.get().axe.get() <= 0i32) || ((*f_x) != (-1i32))) || ((*f_y) != (-1i32))) {
+        return;
+    }
+    let mut num: f32 = (-1.0f32);
+    {
+        let mut i: i32 = reachable_start_x;
+        while (i <= reachable_end_x) {
+            {
+                let mut j: i32 = reachable_start_y;
+                while (j <= reachable_end_y) {
+                    'c2: {
+                        if !tile::active(g, g.grid.at(i, j)) {
+                            break 'c2;
+                        }
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        if (!unsafe { g.main.tile_axe.r() }.at((tile.type_.get() as i32) as usize).get()
+                            || unsafe { g.tile_id_sets.ignore_smart_cursor_priority_axe.r() }.at((tile.type_.get() as i32) as usize).get())
+                        {
+                            break 'c2;
+                        }
+                        let mut num2: i32 = i;
+                        let mut k: i32 = j;
+                        let mut type_: i32 = (tile.type_.get() as i32);
+                        if unsafe { g.tile_id_sets.is_a_tree_trunk.r() }.at((type_) as usize).get() {
+                            if collision::in_tile_bounds(g, (num2 + 1i32), k, reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y) {
+                                if (((g.grid.at(num2, k).frame_y.get() as i32) >= 198i32) && ((g.grid.at(num2, k).frame_x.get() as i32) == 44i32)) {
+                                    num2 += 1;
+                                }
+                                if (((g.grid.at(num2, k).frame_x.get() as i32) == 66i32) && ((g.grid.at(num2, k).frame_y.get() as i32) <= 44i32)) {
+                                    num2 += 1;
+                                }
+                                if ((((g.grid.at(num2, k).frame_x.get() as i32) == 44i32) && ((g.grid.at(num2, k).frame_y.get() as i32) >= 132i32))
+                                    && ((g.grid.at(num2, k).frame_y.get() as i32) <= 176i32))
+                                {
+                                    num2 += 1;
+                                }
+                            }
+                            if collision::in_tile_bounds(g, (num2 - 1i32), k, reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y) {
+                                if (((g.grid.at(num2, k).frame_y.get() as i32) >= 198i32) && ((g.grid.at(num2, k).frame_x.get() as i32) == 66i32)) {
+                                    num2 -= 1;
+                                }
+                                if ((((g.grid.at(num2, k).frame_x.get() as i32) == 88i32) && ((g.grid.at(num2, k).frame_y.get() as i32) >= 66i32))
+                                    && ((g.grid.at(num2, k).frame_y.get() as i32) <= 110i32))
+                                {
+                                    num2 -= 1;
+                                }
+                                if ((((g.grid.at(num2, k).frame_x.get() as i32) == 22i32) && ((g.grid.at(num2, k).frame_y.get() as i32) >= 132i32))
+                                    && ((g.grid.at(num2, k).frame_y.get() as i32) <= 176i32))
+                                {
+                                    num2 -= 1;
+                                }
+                            }
+                            {
+                                while (((tile::active(g, g.grid.at(num2, k)) && ((g.grid.at(num2, k).type_.get() as i32) == type_))
+                                    && ((g.grid.at(num2, (k + 1i32)).type_.get() as i32) == type_))
+                                    && collision::in_tile_bounds(g, num2, (k + 1i32), reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y))
+                                {
+                                    k += 1;
+                                }
+                            }
+                        }
+                        if ((tile.type_.get() as i32) == 80i32) {
+                            if collision::in_tile_bounds(g, (num2 + 1i32), k, reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y) {
+                                if ((g.grid.at(num2, k).frame_x.get() as i32) == 54i32) {
+                                    num2 += 1;
+                                }
+                                if (((g.grid.at(num2, k).frame_x.get() as i32) == 108i32) && ((g.grid.at(num2, k).frame_y.get() as i32) == 36i32)) {
+                                    num2 += 1;
+                                }
+                            }
+                            if collision::in_tile_bounds(g, (num2 - 1i32), k, reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y) {
+                                if ((g.grid.at(num2, k).frame_x.get() as i32) == 36i32) {
+                                    num2 -= 1;
+                                }
+                                if (((g.grid.at(num2, k).frame_x.get() as i32) == 108i32) && ((g.grid.at(num2, k).frame_y.get() as i32) == 18i32)) {
+                                    num2 -= 1;
+                                }
+                            }
+                            {
+                                while (((tile::active(g, g.grid.at(num2, k)) && ((g.grid.at(num2, k).type_.get() as i32) == 80i32))
+                                    && ((g.grid.at(num2, (k + 1i32)).type_.get() as i32) == 80i32))
+                                    && collision::in_tile_bounds(g, num2, (k + 1i32), reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y))
+                                {
+                                    k += 1;
+                                }
+                            }
+                        }
+                        if (((tile.type_.get() as i32) == 323i32) || ((tile.type_.get() as i32) == 72i32)) {
+                            {
+                                while ((tile::active(g, g.grid.at(num2, k))
+                                    && ((((g.grid.at(num2, k).type_.get() as i32) == 323i32) && ((g.grid.at(num2, (k + 1i32)).type_.get() as i32) == 323i32))
+                                        || (((g.grid.at(num2, k).type_.get() as i32) == 72i32)
+                                            && ((g.grid.at(num2, (k + 1i32)).type_.get() as i32) == 72i32))))
+                                    && collision::in_tile_bounds(g, num2, (k + 1i32), reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y))
+                                {
+                                    k += 1;
+                                }
+                            }
+                        }
+                        let mut num3: f32 = Vector2::distance_vector2_vector2(
+                            Vector2::op_addition(
+                                Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((num2 as f32), (k as f32)), 16.0f32),
+                                Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                            ),
+                            provided_info.mouse.get(),
+                        );
+                        if ((num == (-1.0f32)) || (num3 < num)) {
+                            num = num3;
+                            (*f_x) = num2;
+                            (*f_y) = k;
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.SmartCursorHelper.Step_BlocksFilling` (SmartCursorHelper.cs:2702).
+pub fn step_blocks_filling<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, f_x: &mut i32, f_y: &mut i32) {
+    if !g.player_smart_cursor_settings.smart_blocks_enabled.get() {
+        return;
+    }
+    let mut type_: i32 = provided_info.item.get().type_.get();
+    if ((type_ < 0i32) || (type_ >= (g.item_id.count.get() as i32))) {
+        return;
+    }
+    let mut reachable_start_x: i32 = provided_info.reachable_start_x.get();
+    let mut reachable_start_y: i32 = provided_info.reachable_start_y.get();
+    let mut reachable_end_x: i32 = provided_info.reachable_end_x.get();
+    let mut reachable_end_y: i32 = provided_info.reachable_end_y.get();
+    let mut screen_target_x: i32 = provided_info.screen_target_x.get();
+    let mut screen_target_y: i32 = provided_info.screen_target_y.get();
+    if (((((((g.player_smart_cursor_settings.smart_blocks_enabled.get() || (provided_info.item.get().create_tile.get() <= (-1i32)))
+        || !smart_cursor_helper::allow_normal_block_placement_behaviour_for_item_type(g, type_))
+        || !unsafe { g.main.tile_solid.r() }.at((provided_info.item.get().create_tile.get()) as usize).get())
+        || unsafe { g.main.tile_solid_top.r() }.at((provided_info.item.get().create_tile.get()) as usize).get())
+        || unsafe { g.main.tile_frame_important.r() }.at((provided_info.item.get().create_tile.get()) as usize).get())
+        || ((*f_x) != (-1i32)))
+        || ((*f_y) != (-1i32)))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    let mut flag: bool = false;
+    if tile::active(g, g.grid.at(screen_target_x, screen_target_y)) {
+        flag = true;
+    }
+    if !collision::in_tile_bounds(g, screen_target_x, screen_target_y, reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y) {
+        flag = true;
+    }
+    if !flag {
+        {
+            let mut i: i32 = reachable_start_x;
+            while (i <= reachable_end_x) {
+                {
+                    let mut j: i32 = reachable_start_y;
+                    while (j <= reachable_end_y) {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        if ((!tile::active(g, tile) || unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get())
+                            || unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile.type_.get() as i32) as usize).get())
+                        {
+                            let mut num: i32 = 0i32;
+                            if ((tile::active(g, g.grid.at((i - 1i32), j))
+                                && unsafe { g.main.tile_solid.r() }.at((g.grid.at((i - 1i32), j).type_.get() as i32) as usize).get())
+                                && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((i - 1i32), j).type_.get() as i32) as usize).get())
+                            {
+                                num += 1;
+                            }
+                            if ((tile::active(g, g.grid.at((i + 1i32), j))
+                                && unsafe { g.main.tile_solid.r() }.at((g.grid.at((i + 1i32), j).type_.get() as i32) as usize).get())
+                                && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((i + 1i32), j).type_.get() as i32) as usize).get())
+                            {
+                                num += 1;
+                            }
+                            if ((tile::active(g, g.grid.at(i, (j - 1i32)))
+                                && unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, (j - 1i32)).type_.get() as i32) as usize).get())
+                                && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(i, (j - 1i32)).type_.get() as i32) as usize).get())
+                            {
+                                num += 1;
+                            }
+                            if ((tile::active(g, g.grid.at(i, (j + 1i32)))
+                                && unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, (j + 1i32)).type_.get() as i32) as usize).get())
+                                && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(i, (j + 1i32)).type_.get() as i32) as usize).get())
+                            {
+                                num += 1;
+                            }
+                            if (num >= 2i32) {
+                                g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num2: f32 = (-1.0f32);
+        let mut num3: f32 = f32::INFINITY;
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                if collision::empty_tile(g, unsafe { g.smart_cursor_helper.targets.r() }.get(k).x, unsafe { g.smart_cursor_helper.targets.r() }.get(k).y, true)
+                {
+                    let mut vector: Vector2 = Vector2::op_subtraction(
+                        Vector2::op_addition(
+                            Vector2::op_multiply_vector2_f32(
+                                Vector2::new_f32_f32(
+                                    (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                    (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                                ),
+                                16.0f32,
+                            ),
+                            Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                        ),
+                        provided_info.mouse.get(),
+                    );
+                    let mut flag2: bool = false;
+                    let mut num4: f32 = math::abs_f32(vector.x);
+                    let mut num5: f32 = vector.length();
+                    if (num4 < num3) {
+                        flag2 = true;
+                    }
+                    if ((num4 == num3) && ((num2 == (-1.0f32)) || (num5 < num2))) {
+                        flag2 = true;
+                    }
+                    if flag2 {
+                        num2 = num5;
+                        num3 = num4;
+                        point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                    }
+                }
+                k += 1;
+            }
+        }
+        if (collision::in_tile_bounds(g, point.x, point.y, reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y) && (num2 != (-1.0f32))) {
+            (*f_x) = point.x;
+            (*f_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_BlocksLines` (SmartCursorHelper.cs:819).
+pub fn step_blocks_lines<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    let mut type_: i32 = provided_info.item.get().type_.get();
+    if ((((((((((type_ < 0i32) || (type_ >= (g.item_id.count.get() as i32))) || !g.player_smart_cursor_settings.smart_blocks_enabled.get())
+        || (provided_info.item.get().create_tile.get() <= (-1i32)))
+        || !smart_cursor_helper::allow_normal_block_placement_behaviour_for_item_type(g, type_))
+        || !unsafe { g.main.tile_solid.r() }.at((provided_info.item.get().create_tile.get()) as usize).get())
+        || unsafe { g.main.tile_solid_top.r() }.at((provided_info.item.get().create_tile.get()) as usize).get())
+        || unsafe { g.main.tile_frame_important.r() }.at((provided_info.item.get().create_tile.get()) as usize).get())
+        || ((*focused_x) != (-1i32)))
+        || ((*focused_y) != (-1i32)))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    let mut flag: bool = false;
+    if tile::active(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get())) {
+        flag = true;
+    }
+    if !collision::in_tile_bounds(
+        g,
+        provided_info.screen_target_x.get(),
+        provided_info.screen_target_y.get(),
+        provided_info.reachable_start_x.get(),
+        provided_info.reachable_start_y.get(),
+        provided_info.reachable_end_x.get(),
+        provided_info.reachable_end_y.get(),
+    ) {
+        flag = true;
+    }
+    if !flag {
+        {
+            let mut i: i32 = provided_info.reachable_start_x.get();
+            while (i <= provided_info.reachable_end_x.get()) {
+                {
+                    let mut j: i32 = provided_info.reachable_start_y.get();
+                    while (j <= provided_info.reachable_end_y.get()) {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        if ((!tile::active(g, tile) || unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get())
+                            || unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile.type_.get() as i32) as usize).get())
+                        {
+                            let mut flag2: bool = false;
+                            if ((tile::active(g, g.grid.at((i - 1i32), j))
+                                && unsafe { g.main.tile_solid.r() }.at((g.grid.at((i - 1i32), j).type_.get() as i32) as usize).get())
+                                && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((i - 1i32), j).type_.get() as i32) as usize).get())
+                            {
+                                flag2 = true;
+                            }
+                            if ((tile::active(g, g.grid.at((i + 1i32), j))
+                                && unsafe { g.main.tile_solid.r() }.at((g.grid.at((i + 1i32), j).type_.get() as i32) as usize).get())
+                                && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at((i + 1i32), j).type_.get() as i32) as usize).get())
+                            {
+                                flag2 = true;
+                            }
+                            if ((tile::active(g, g.grid.at(i, (j - 1i32)))
+                                && unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, (j - 1i32)).type_.get() as i32) as usize).get())
+                                && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(i, (j - 1i32)).type_.get() as i32) as usize).get())
+                            {
+                                flag2 = true;
+                            }
+                            if ((tile::active(g, g.grid.at(i, (j + 1i32)))
+                                && unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, (j + 1i32)).type_.get() as i32) as usize).get())
+                                && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(i, (j + 1i32)).type_.get() as i32) as usize).get())
+                            {
+                                flag2 = true;
+                            }
+                            if flag2 {
+                                g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                if collision::empty_tile(g, unsafe { g.smart_cursor_helper.targets.r() }.get(k).x, unsafe { g.smart_cursor_helper.targets.r() }.get(k).y, false)
+                {
+                    let mut num2: f32 = Vector2::distance_vector2_vector2(
+                        Vector2::op_addition(
+                            Vector2::op_multiply_vector2_f32(
+                                Vector2::new_f32_f32(
+                                    (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                    (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                                ),
+                                16.0f32,
+                            ),
+                            Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                        ),
+                        provided_info.mouse.get(),
+                    );
+                    if ((num == (-1.0f32)) || (num2 < num)) {
+                        num = num2;
+                        point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                    }
+                }
+                k += 1;
+            }
+        }
+        if (collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) && (num != (-1.0f32)))
+        {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_Boulders` (SmartCursorHelper.cs:895).
+pub fn step_boulders<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    if (((((provided_info.item.get().create_tile.get() <= (-1i32)) || (provided_info.item.get().create_tile.get() >= (g.tile_id.count.get() as i32)))
+        || !unsafe { g.tile_id_sets.boulders.r() }.at((provided_info.item.get().create_tile.get()) as usize).get())
+        || ((*focused_x) != (-1i32)))
+        || ((*focused_y) != (-1i32)))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, (j + 1i32));
+                    let mut tile2: TileRef<'a> = g.grid.at((i + 1i32), (j + 1i32));
+                    let mut flag: bool = true;
+                    if (!tile::nactive(g, tile2) || !tile::nactive(g, tile)) {
+                        flag = false;
+                    }
+                    if (((((tile::slope(g, tile2) as i32) > 0i32) || ((tile::slope(g, tile) as i32) > 0i32)) || tile::half_brick(g, tile2))
+                        || tile::half_brick(g, tile))
+                    {
+                        flag = false;
+                    }
+                    if ((!unsafe { g.main.tile_solid.r() }.at((tile2.type_.get() as i32) as usize).get()
+                        && !unsafe { g.main.tile_table.r() }.at((tile2.type_.get() as i32) as usize).get())
+                        || (!unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get()
+                            && !unsafe { g.main.tile_table.r() }.at((tile.type_.get() as i32) as usize).get()))
+                    {
+                        flag = false;
+                    }
+                    if (unsafe { g.main.tile_no_attach.r() }.at((tile2.type_.get() as i32) as usize).get()
+                        || unsafe { g.main.tile_no_attach.r() }.at((tile.type_.get() as i32) as usize).get())
+                    {
+                        flag = false;
+                    }
+                    {
+                        let mut k: i32 = i;
+                        while (k <= (i + 1i32)) {
+                            {
+                                let mut l: i32 = (j - 1i32);
+                                while (l <= j) {
+                                    let mut tile3: TileRef<'a> = g.grid.at(k, l);
+                                    if (tile::active(g, tile3) && !unsafe { g.main.tile_cut.r() }.at((tile3.type_.get() as i32) as usize).get()) {
+                                        flag = false;
+                                    }
+                                    l += 1;
+                                }
+                            }
+                            k += 1;
+                        }
+                    }
+                    let mut x: i32 = (i * 16i32);
+                    let mut y: i32 = ((j * 16i32) - 16i32);
+                    let mut width: i32 = 32i32;
+                    let mut height: i32 = 32i32;
+                    let mut value: Rectangle = Rectangle::new(x, y, width, height);
+                    {
+                        let mut m: i32 = 0i32;
+                        'l5: while (m < 255i32) {
+                            let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((m) as usize).get();
+                            if ((player.active.get() && !player.dead.get()) && player::entity_get_hitbox(g, &player).intersects_rectangle(value)) {
+                                flag = false;
+                                break 'l5;
+                            }
+                            m += 1;
+                        }
+                    }
+                    if flag {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut n: i32 = 0i32;
+            while (n < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(n).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(n).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(n);
+                }
+                n += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_ClayPots` (SmartCursorHelper.cs:381).
+pub fn step_clay_pots<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    if (((provided_info.item.get().create_tile.get() != 78i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    let mut flag: bool = false;
+    if tile::active(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get())) {
+        flag = true;
+    }
+    if !collision::in_tile_bounds(
+        g,
+        provided_info.screen_target_x.get(),
+        provided_info.screen_target_y.get(),
+        provided_info.reachable_start_x.get(),
+        provided_info.reachable_start_y.get(),
+        provided_info.reachable_end_x.get(),
+        provided_info.reachable_end_y.get(),
+    ) {
+        flag = true;
+    }
+    if !flag {
+        {
+            let mut i: i32 = provided_info.reachable_start_x.get();
+            while (i <= provided_info.reachable_end_x.get()) {
+                {
+                    let mut j: i32 = provided_info.reachable_start_y.get();
+                    while (j <= provided_info.reachable_end_y.get()) {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        let mut tile2: TileRef<'a> = g.grid.at(i, (j + 1i32));
+                        if ((((((!tile::active(g, tile) || unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get())
+                            || unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile.type_.get() as i32) as usize).get())
+                            && tile::nactive(g, tile2))
+                            && !tile::half_brick(g, tile2))
+                            && ((tile::slope(g, tile2) as i32) == 0i32))
+                            && unsafe { g.main.tile_solid.r() }.at((tile2.type_.get() as i32) as usize).get())
+                        {
+                            g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                if collision::empty_tile(g, unsafe { g.smart_cursor_helper.targets.r() }.get(k).x, unsafe { g.smart_cursor_helper.targets.r() }.get(k).y, true)
+                {
+                    let mut num2: f32 = Vector2::distance_vector2_vector2(
+                        Vector2::op_addition(
+                            Vector2::op_multiply_vector2_f32(
+                                Vector2::new_f32_f32(
+                                    (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                    (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                                ),
+                                16.0f32,
+                            ),
+                            Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                        ),
+                        provided_info.mouse.get(),
+                    );
+                    if ((num == (-1.0f32)) || (num2 < num)) {
+                        num = num2;
+                        point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                    }
+                }
+                k += 1;
+            }
+        }
+        if (collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) && (num != (-1.0f32)))
+        {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_ColoredWrenches` (SmartCursorHelper.cs:1889).
+pub fn step_colored_wrenches<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    if ((((((provided_info.item.get().type_.get() != 509i32) && (provided_info.item.get().type_.get() != 850i32))
+        && (provided_info.item.get().type_.get() != 851i32))
+        && (provided_info.item.get().type_.get() != 3612i32))
+        || ((*focused_x) != (-1i32)))
+        || ((*focused_y) != (-1i32)))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    let mut num: i32 = 0i32;
+    if (provided_info.item.get().type_.get() == 509i32) {
+        num = 1i32;
+    }
+    if (provided_info.item.get().type_.get() == 850i32) {
+        num = 2i32;
+    }
+    if (provided_info.item.get().type_.get() == 851i32) {
+        num = 3i32;
+    }
+    if (provided_info.item.get().type_.get() == 3612i32) {
+        num = 4i32;
+    }
+    let mut flag: bool = false;
+    if (tile::wire(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get())) && (num == 1i32)) {
+        flag = true;
+    }
+    if (tile::wire2(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get())) && (num == 2i32)) {
+        flag = true;
+    }
+    if (tile::wire3(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get())) && (num == 3i32)) {
+        flag = true;
+    }
+    if (tile::wire4(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get())) && (num == 4i32)) {
+        flag = true;
+    }
+    if !flag {
+        {
+            let mut i: i32 = provided_info.reachable_start_x.get();
+            while (i <= provided_info.reachable_end_x.get()) {
+                {
+                    let mut j: i32 = provided_info.reachable_start_y.get();
+                    while (j <= provided_info.reachable_end_y.get()) {
+                        'c2: {
+                            let mut tile: TileRef<'a> = g.grid.at(i, j);
+                            if ((((!tile::wire(g, tile) || (num != 1i32)) && (!tile::wire2(g, tile) || (num != 2i32)))
+                                && (!tile::wire3(g, tile) || (num != 3i32)))
+                                && (!tile::wire4(g, tile) || (num != 4i32)))
+                            {
+                                break 'c2;
+                            }
+                            if (num == 1i32) {
+                                if !tile::wire(g, g.grid.at((i - 1i32), j)) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), j));
+                                }
+                                if !tile::wire(g, g.grid.at((i + 1i32), j)) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), j));
+                                }
+                                if !tile::wire(g, g.grid.at(i, (j - 1i32))) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, (j - 1i32)));
+                                }
+                                if !tile::wire(g, g.grid.at(i, (j + 1i32))) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, (j + 1i32)));
+                                }
+                            }
+                            if (num == 2i32) {
+                                if !tile::wire2(g, g.grid.at((i - 1i32), j)) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), j));
+                                }
+                                if !tile::wire2(g, g.grid.at((i + 1i32), j)) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), j));
+                                }
+                                if !tile::wire2(g, g.grid.at(i, (j - 1i32))) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, (j - 1i32)));
+                                }
+                                if !tile::wire2(g, g.grid.at(i, (j + 1i32))) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, (j + 1i32)));
+                                }
+                            }
+                            if (num == 3i32) {
+                                if !tile::wire3(g, g.grid.at((i - 1i32), j)) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), j));
+                                }
+                                if !tile::wire3(g, g.grid.at((i + 1i32), j)) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), j));
+                                }
+                                if !tile::wire3(g, g.grid.at(i, (j - 1i32))) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, (j - 1i32)));
+                                }
+                                if !tile::wire3(g, g.grid.at(i, (j + 1i32))) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, (j + 1i32)));
+                                }
+                            }
+                            if (num == 4i32) {
+                                if !tile::wire4(g, g.grid.at((i - 1i32), j)) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), j));
+                                }
+                                if !tile::wire4(g, g.grid.at((i + 1i32), j)) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), j));
+                                }
+                                if !tile::wire4(g, g.grid.at(i, (j - 1i32))) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, (j - 1i32)));
+                                }
+                                if !tile::wire4(g, g.grid.at(i, (j + 1i32))) {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, (j + 1i32)));
+                                }
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num2: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num3: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num2 == (-1.0f32)) || (num3 < num2)) {
+                    num2 = num3;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_EmptyBuckets` (SmartCursorHelper.cs:622).
+pub fn step_empty_buckets<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    if (((provided_info.item.get().type_.get() != 205i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    'c2: {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        if ((tile.liquid.get() as i32) <= 0i32) {
+                            break 'c2;
+                        }
+                        let mut num: i32 = (tile::liquid_type(g, tile) as i32);
+                        let mut num2: i32 = 0i32;
+                        {
+                            let mut k: i32 = (i - 1i32);
+                            while (k <= (i + 1i32)) {
+                                {
+                                    let mut l: i32 = (j - 1i32);
+                                    while (l <= (j + 1i32)) {
+                                        if ((tile::liquid_type(g, g.grid.at(k, l)) as i32) == num) {
+                                            num2 = (num2 + (g.grid.at(k, l).liquid.get() as i32));
+                                        }
+                                        l += 1;
+                                    }
+                                }
+                                k += 1;
+                            }
+                        }
+                        if (num2 > 100i32) {
+                            g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num3: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut m: i32 = 0i32;
+            while (m < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num4: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(m).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(m).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num3 == (-1.0f32)) || (num4 < num3)) {
+                    num3 = num4;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(m);
+                }
+                m += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_ForceCursorToAnyMinableThing` (SmartCursorHelper.cs:2239).
+pub fn step_force_cursor_to_any_minable_thing<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    f_x: &mut i32,
+    f_y: &mut i32,
+) {
+    let mut reachable_start_x: i32 = provided_info.reachable_start_x.get();
+    let mut reachable_start_y: i32 = provided_info.reachable_start_y.get();
+    let mut reachable_end_x: i32 = provided_info.reachable_end_x.get();
+    let mut reachable_end_y: i32 = provided_info.reachable_end_y.get();
+    let _ = provided_info.screen_target_x.get();
+    let _ = provided_info.screen_target_y.get();
+    let mut mouse: Vector2 = provided_info.mouse.get();
+    let mut item: Ref<item::Object> = provided_info.item.get();
+    if ((((*f_x) != (-1i32)) || ((*f_y) != (-1i32))) || player_input::get_using_gamepad(g)) {
+        return;
+    }
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, mouse);
+    let mut x: i32 = point.x;
+    let mut y: i32 = point.y;
+    if collision::in_tile_bounds(g, x, y, reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y) {
+        let mut tile: TileRef<'a> = g.grid.at(x, y);
+        let mut flag: bool = ((tile::active(g, tile) && world_gen::can_kill_tile_i32_i32(g, x, y))
+            && (!unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get()
+                || unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get()));
+        if ((flag && unsafe { g.main.tile_axe.r() }.at((tile.type_.get() as i32) as usize).get()) && (item.axe.get() < 1i32)) {
+            flag = false;
+        }
+        if ((flag && unsafe { g.main.tile_hammer.r() }.at((tile.type_.get() as i32) as usize).get()) && (item.hammer.get() < 1i32)) {
+            flag = false;
+        }
+        if (((flag && !unsafe { g.main.tile_hammer.r() }.at((tile.type_.get() as i32) as usize).get())
+            && !unsafe { g.main.tile_axe.r() }.at((tile.type_.get() as i32) as usize).get())
+            && (item.pick.get() < 1i32))
+        {
+            flag = false;
+        }
+        if flag {
+            (*f_x) = x;
+            (*f_y) = y;
+        }
+    }
+}
+
+/// `GameContent.SmartCursorHelper.Step_GemCorns` (SmartCursorHelper.cs:2169).
+pub fn step_gem_corns<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    let mut profile: world_gen_grow_tree_settings::Struct = Default::default();
+    if (((!world_gen_grow_tree_settings_profiles::try_get_from_item_id(g, provided_info.item.get().type_.get(), &mut profile) || ((*focused_x) != (-1i32)))
+        || ((*focused_y) != (-1i32)))
+        || (provided_info.reachable_start_y.get() <= 20i32))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    let mut tile2: TileRef<'a> = g.grid.at(i, (j - 1i32));
+                    let mut tile3: TileRef<'a> = g.grid.at(i, (j + 1i32));
+                    let mut tile4: TileRef<'a> = g.grid.at((i - 1i32), j);
+                    let mut tile5: TileRef<'a> = g.grid.at((i + 1i32), j);
+                    let mut tile6: TileRef<'a> = g.grid.at((i - 2i32), j);
+                    let mut tile7: TileRef<'a> = g.grid.at((i + 2i32), j);
+                    let mut tile8: TileRef<'a> = g.grid.at((i - 3i32), j);
+                    let mut tile9: TileRef<'a> = g.grid.at((i + 3i32), j);
+                    if ((((((((((((((profile.ground_test.f()(g, (tile3.type_.get() as i32))
+                        && ((!tile::active(g, tile) || unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get())
+                            || unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile.type_.get() as i32) as usize).get()))
+                        && ((!tile::active(g, tile2) || unsafe { g.main.tile_cut.r() }.at((tile2.type_.get() as i32) as usize).get())
+                            || unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile2.type_.get() as i32) as usize).get()))
+                        && (!tile::active(g, tile4) || !unsafe { g.tile_id_sets.common_sapling.r() }.at((tile4.type_.get() as i32) as usize).get()))
+                        && (!tile::active(g, tile5) || !unsafe { g.tile_id_sets.common_sapling.r() }.at((tile5.type_.get() as i32) as usize).get()))
+                        && (!tile::active(g, tile6) || !unsafe { g.tile_id_sets.common_sapling.r() }.at((tile6.type_.get() as i32) as usize).get()))
+                        && (!tile::active(g, tile7) || !unsafe { g.tile_id_sets.common_sapling.r() }.at((tile7.type_.get() as i32) as usize).get()))
+                        && (!tile::active(g, tile8) || !unsafe { g.tile_id_sets.common_sapling.r() }.at((tile8.type_.get() as i32) as usize).get()))
+                        && (!tile::active(g, tile9) || !unsafe { g.tile_id_sets.common_sapling.r() }.at((tile9.type_.get() as i32) as usize).get()))
+                        && tile::active(g, tile3))
+                        && world_gen::solid_tile2_tile(g, tile3))
+                        && ((tile4.liquid.get() as i32) == 0i32))
+                        && ((tile.liquid.get() as i32) == 0i32))
+                        && ((tile5.liquid.get() as i32) == 0i32))
+                        && world_gen::empty_tile_check(g, (i - 2i32), (i + 2i32), (j - profile.tree_height_max), j, (profile.sapling_tile_type as i32)))
+                    {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    g.smart_cursor_helper.to_remove.get().clear();
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+            let mut flag: bool = false;
+            {
+                let mut l: i32 = (-1i32);
+                while (l < 2i32) {
+                    let mut tile10: TileRef<'a> =
+                        g.grid.at((unsafe { g.smart_cursor_helper.targets.r() }.get(k).x + l), (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y + 1i32));
+                    if (tile::active(g, tile10) && profile.ground_test.f()(g, (tile10.type_.get() as i32))) {
+                        flag = true;
+                    }
+                    l = (l + 2i32);
+                }
+            }
+            if !flag {
+                g.smart_cursor_helper.to_remove.get().add(unsafe { g.smart_cursor_helper.targets.r() }.get(k));
+            }
+            k += 1;
+        }
+    }
+    {
+        let mut m: i32 = 0i32;
+        while (m < unsafe { g.smart_cursor_helper.to_remove.r() }.count()) {
+            g.smart_cursor_helper.targets.get().remove(&unsafe { g.smart_cursor_helper.to_remove.r() }.get(m));
+            m += 1;
+        }
+    }
+    g.smart_cursor_helper.to_remove.get().clear();
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut n: i32 = 0i32;
+            while (n < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(n).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(n).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(n);
+                }
+                n += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_GrassSeeds` (SmartCursorHelper.cs:266).
+pub fn step_grass_seeds<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    if (((*focused_x) > (-1i32)) || ((*focused_y) > (-1i32))) {
+        return;
+    }
+    let mut type_: i32 = provided_info.item.get().type_.get();
+    if (((type_ < 0i32) || (type_ >= (g.item_id.count.get() as i32))) || !unsafe { g.item_id_sets.grass_seeds.r() }.at((type_) as usize).get()) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    let mut flag: bool = (((!tile::active(g, g.grid.at((i - 1i32), j)) || !tile::active(g, g.grid.at(i, (j + 1i32))))
+                        || !tile::active(g, g.grid.at((i + 1i32), j)))
+                        || !tile::active(g, g.grid.at(i, (j - 1i32))));
+                    let mut flag2: bool = (((!tile::active(g, g.grid.at((i - 1i32), (j - 1i32))) || !tile::active(g, g.grid.at((i - 1i32), (j + 1i32))))
+                        || !tile::active(g, g.grid.at((i + 1i32), (j + 1i32))))
+                        || !tile::active(g, g.grid.at((i + 1i32), (j - 1i32))));
+                    if ((tile::active(g, tile) && !tile::in_active(g, tile)) && (flag || flag2)) {
+                        let mut flag3: bool = false;
+                        match type_ {
+                            59i32 | 2171i32 => {
+                                flag3 = (((tile.type_.get() as i32) == 0i32) || ((tile.type_.get() as i32) == 59i32));
+                            }
+                            194i32 | 195i32 => {
+                                flag3 = ((tile.type_.get() as i32) == 59i32);
+                            }
+                            5214i32 => {
+                                flag3 = ((tile.type_.get() as i32) == 57i32);
+                            }
+                            _ => {
+                                flag3 = ((tile.type_.get() as i32) == 0i32);
+                            }
+                        }
+                        if flag3 {
+                            g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_Hammers` (SmartCursorHelper.cs:1546).
+pub fn step_hammers<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    let mut width: i32 = provided_info.player.get().width.get();
+    let mut height: i32 = provided_info.player.get().height.get();
+    if (((provided_info.item.get().hammer.get() > 0i32) && ((*focused_x) == (-1i32))) && ((*focused_y) == (-1i32))) {
+        let mut vector: Vector2 = Vector2::op_subtraction(provided_info.mouse.get(), provided_info.center.get());
+        let mut num: i32 = math::sign_f32(vector.x);
+        let mut num2: i32 = math::sign_f32(vector.y);
+        if (math::abs_f32(vector.x) > (math::abs_f32(vector.y) * 3.0f32)) {
+            num2 = 0i32;
+            {
+                let v_ = &provided_info.mouse;
+                let w_ = provided_info.center.get().y;
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+        if (math::abs_f32(vector.y) > (math::abs_f32(vector.x) * 3.0f32)) {
+            num = 0i32;
+            {
+                let v_ = &provided_info.mouse;
+                let w_ = provided_info.center.get().x;
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+        }
+        let _ = (i32_f64((provided_info.center.get().x as f64)) / 16i32);
+        let _ = (i32_f64((provided_info.center.get().y as f64)) / 16i32);
+        g.smart_cursor_helper.points.get().clear();
+        g.smart_cursor_helper.endpoints.get().clear();
+        let mut num3: i32 = 1i32;
+        if ((num2 == (-1i32)) && (num != 0i32)) {
+            num3 = (-1i32);
+        }
+        let mut num4: i32 =
+            i32_f64(((((provided_info.position.get().x + ((width / 2i32) as f32)) + ((((width / 2i32) - 1i32) * num) as f32)) / 16.0f32) as f64));
+        let mut num5: i32 = i32_f64((((provided_info.position.get().y as f64) + 0.1f64) / 16.0f64));
+        if (num3 == (-1i32)) {
+            num5 = i32_f64(((((provided_info.position.get().y + (height as f32)) - 1.0f32) / 16.0f32) as f64));
+        }
+        let mut num6: i32 = ((width / 16i32) + (if ((width % 16i32) != 0i32) { 1i32 } else { 0i32 }));
+        let mut num7: i32 = ((height / 16i32) + (if ((height % 16i32) != 0i32) { 1i32 } else { 0i32 }));
+        if (num != 0i32) {
+            {
+                let mut i: i32 = 0i32;
+                while (i < num7) {
+                    if !g.grid.at(num4, (num5 + (i * num3))).is_null() {
+                        g.smart_cursor_helper.points.get().add(Point::new(num4, (num5 + (i * num3))));
+                    }
+                    i += 1;
+                }
+            }
+        }
+        if (num2 != 0i32) {
+            {
+                let mut j: i32 = 0i32;
+                while (j < num6) {
+                    if !g.grid.at((i32_f64(((provided_info.position.get().x / 16.0f32) as f64)) + j), num5).is_null() {
+                        g.smart_cursor_helper.points.get().add(Point::new((i32_f64(((provided_info.position.get().x / 16.0f32) as f64)) + j), num5));
+                    }
+                    j += 1;
+                }
+            }
+        }
+        let mut num8: i32 = i32_f64((((provided_info.mouse.get().x + ((((width / 2i32) - 1i32) * num) as f32)) / 16.0f32) as f64));
+        let mut num9: i32 = i32_f64(((((provided_info.mouse.get().y as f64) + 0.1f64) - (((height / 2i32) + 1i32) as f64)) / 16.0f64));
+        if (num3 == (-1i32)) {
+            num9 = i32_f64(((((provided_info.mouse.get().y + ((height / 2i32) as f32)) - 1.0f32) / 16.0f32) as f64));
+        }
+        if ((provided_info.player.get().grav_dir.get() == (-1.0f32)) && (num2 == 0i32)) {
+            num9 += 1;
+        }
+        if (num9 < 10i32) {
+            num9 = 10i32;
+        }
+        if (num9 > (g.main.max_tiles_y.get() - 10i32)) {
+            num9 = (g.main.max_tiles_y.get() - 10i32);
+        }
+        let mut num10: i32 = ((width / 16i32) + (if ((width % 16i32) != 0i32) { 1i32 } else { 0i32 }));
+        let mut num11: i32 = ((height / 16i32) + (if ((height % 16i32) != 0i32) { 1i32 } else { 0i32 }));
+        if (num != 0i32) {
+            {
+                let mut k: i32 = 0i32;
+                while (k < num11) {
+                    if !g.grid.at(num8, (num9 + (k * num3))).is_null() {
+                        g.smart_cursor_helper.endpoints.get().add(Point::new(num8, (num9 + (k * num3))));
+                    }
+                    k += 1;
+                }
+            }
+        }
+        if (num2 != 0i32) {
+            {
+                let mut l: i32 = 0i32;
+                while (l < num10) {
+                    if !g.grid.at((i32_f64((((provided_info.mouse.get().x - ((width / 2i32) as f32)) / 16.0f32) as f64)) + l), num9).is_null() {
+                        g.smart_cursor_helper
+                            .endpoints
+                            .get()
+                            .add(Point::new((i32_f64((((provided_info.mouse.get().x - ((width / 2i32) as f32)) / 16.0f32) as f64)) + l), num9));
+                    }
+                    l += 1;
+                }
+            }
+        }
+        g.smart_cursor_helper.targets.get().clear();
+        'l5: while (unsafe { g.smart_cursor_helper.points.r() }.count() > 0i32) {
+            let mut item: Point = unsafe { g.smart_cursor_helper.points.r() }.get(0i32);
+            let mut item2: Point = unsafe { g.smart_cursor_helper.endpoints.r() }.get(0i32);
+            let mut item3: Point = collision::hit_line_wall(g, item.x, item.y, item2.x, item2.y);
+            if ((item3.x == (-1i32)) || (item3.y == (-1i32))) {
+                g.smart_cursor_helper.points.get().remove(&item);
+                g.smart_cursor_helper.endpoints.get().remove(&item2);
+                continue 'l5;
+            }
+            if ((item3.x != item2.x) || (item3.y != item2.y)) {
+                g.smart_cursor_helper.targets.get().add(item3);
+            }
+            let _ = g.grid.at(item3.x, item3.y);
+            if collision::hit_wall_substep(g, item3.x, item3.y) {
+                g.smart_cursor_helper.targets.get().add(item3);
+            }
+            g.smart_cursor_helper.points.get().remove(&item);
+            g.smart_cursor_helper.endpoints.get().remove(&item2);
+        }
+        if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+            let mut num12: f32 = (-1.0f32);
+            let mut point: Point = Point::new((-1i32), (-1i32));
+            {
+                let mut m: i32 = 0i32;
+                while (m < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                    if (!tile::active(
+                        g,
+                        g.grid.at(unsafe { g.smart_cursor_helper.targets.r() }.get(m).x, unsafe { g.smart_cursor_helper.targets.r() }.get(m).y),
+                    ) || ((g
+                        .grid
+                        .at(unsafe { g.smart_cursor_helper.targets.r() }.get(m).x, unsafe { g.smart_cursor_helper.targets.r() }.get(m).y)
+                        .type_
+                        .get() as i32)
+                        != 26i32))
+                    {
+                        let mut num13: f32 = Vector2::distance_vector2_vector2(
+                            Vector2::op_addition(
+                                Vector2::op_multiply_vector2_f32(
+                                    Vector2::new_f32_f32(
+                                        (unsafe { g.smart_cursor_helper.targets.r() }.get(m).x as f32),
+                                        (unsafe { g.smart_cursor_helper.targets.r() }.get(m).y as f32),
+                                    ),
+                                    16.0f32,
+                                ),
+                                Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                            ),
+                            provided_info.center.get(),
+                        );
+                        if ((num12 == (-1.0f32)) || (num13 < num12)) {
+                            num12 = num13;
+                            point = unsafe { g.smart_cursor_helper.targets.r() }.get(m);
+                        }
+                    }
+                    m += 1;
+                }
+            }
+            if ((point.x != (-1i32))
+                && collision::in_tile_bounds(
+                    g,
+                    point.x,
+                    point.y,
+                    provided_info.reachable_start_x.get(),
+                    provided_info.reachable_start_y.get(),
+                    provided_info.reachable_end_x.get(),
+                    provided_info.reachable_end_y.get(),
+                ))
+            {
+                provided_info.player.get().pound_release.set(false);
+                (*focused_x) = point.x;
+                (*focused_y) = point.y;
+            }
+        }
+        g.smart_cursor_helper.targets.get().clear();
+        g.smart_cursor_helper.points.get().clear();
+        g.smart_cursor_helper.endpoints.get().clear();
+    }
+    if (((provided_info.item.get().hammer.get() <= 0i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut n: i32 = provided_info.reachable_start_x.get();
+        while (n <= provided_info.reachable_end_x.get()) {
+            {
+                let mut num14: i32 = provided_info.reachable_start_y.get();
+                while (num14 <= provided_info.reachable_end_y.get()) {
+                    if (((g.grid.at(n, num14).wall.get() as i32) > 0i32) && collision::hit_wall_substep(g, n, num14)) {
+                        g.smart_cursor_helper.targets.get().add(Point::new(n, num14));
+                    }
+                    num14 += 1;
+                }
+            }
+            n += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num15: f32 = (-1.0f32);
+        let mut point2: Point = Point::new((-1i32), (-1i32));
+        {
+            let mut num16: i32 = 0i32;
+            while (num16 < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                if (!tile::active(
+                    g,
+                    g.grid.at(unsafe { g.smart_cursor_helper.targets.r() }.get(num16).x, unsafe { g.smart_cursor_helper.targets.r() }.get(num16).y),
+                ) || ((g
+                    .grid
+                    .at(unsafe { g.smart_cursor_helper.targets.r() }.get(num16).x, unsafe { g.smart_cursor_helper.targets.r() }.get(num16).y)
+                    .type_
+                    .get() as i32)
+                    != 26i32))
+                {
+                    let mut num17: f32 = Vector2::distance_vector2_vector2(
+                        Vector2::op_addition(
+                            Vector2::op_multiply_vector2_f32(
+                                Vector2::new_f32_f32(
+                                    (unsafe { g.smart_cursor_helper.targets.r() }.get(num16).x as f32),
+                                    (unsafe { g.smart_cursor_helper.targets.r() }.get(num16).y as f32),
+                                ),
+                                16.0f32,
+                            ),
+                            Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                        ),
+                        provided_info.mouse.get(),
+                    );
+                    if ((num15 == (-1.0f32)) || (num17 < num15)) {
+                        num15 = num17;
+                        point2 = unsafe { g.smart_cursor_helper.targets.r() }.get(num16);
+                    }
+                }
+                num16 += 1;
+            }
+        }
+        if ((point2.x != (-1i32))
+            && collision::in_tile_bounds(
+                g,
+                point2.x,
+                point2.y,
+                provided_info.reachable_start_x.get(),
+                provided_info.reachable_start_y.get(),
+                provided_info.reachable_end_x.get(),
+                provided_info.reachable_end_y.get(),
+            ))
+        {
+            provided_info.player.get().pound_release.set(false);
+            (*focused_x) = point2.x;
+            (*focused_y) = point2.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_LawnMower` (SmartCursorHelper.cs:2905).
+pub fn step_lawn_mower<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, f_x: &mut i32, f_y: &mut i32) {
+    let mut reachable_start_x: i32 = provided_info.reachable_start_x.get();
+    let mut reachable_start_y: i32 = provided_info.reachable_start_y.get();
+    let mut reachable_end_x: i32 = provided_info.reachable_end_x.get();
+    let mut reachable_end_y: i32 = provided_info.reachable_end_y.get();
+    let _ = provided_info.screen_target_x.get();
+    let _ = provided_info.screen_target_y.get();
+    if (((provided_info.item.get().type_.get() != 4049i32) || ((*f_x) != (-1i32))) || ((*f_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = reachable_start_x;
+        while (i <= reachable_end_x) {
+            {
+                let mut j: i32 = reachable_start_y;
+                while (j <= reachable_end_y) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if (tile::active(g, tile) && (((tile.type_.get() as i32) == 2i32) || ((tile.type_.get() as i32) == 109i32))) {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(g, point.x, point.y, reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y) {
+            (*f_x) = point.x;
+            (*f_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_MinecartTracks` (SmartCursorHelper.cs:1175).
+pub fn step_minecart_tracks<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    if ((((provided_info.item.get().type_.get() == 2340i32) || (provided_info.item.get().type_.get() == 2739i32)) && ((*focused_x) == (-1i32)))
+        && ((*focused_y) == (-1i32)))
+    {
+        g.smart_cursor_helper.targets.get().clear();
+        let mut value: Vector2 =
+            utils::safe_normalize_vector2_vector2(g, Vector2::op_subtraction(main::get_mouse_world(g), provided_info.center.get()), Vector2::unit_y());
+        let mut num: f32 = Vector2::dot_vector2_vector2(value, Vector2::op_unary_negation(Vector2::unit_y()));
+        let mut flag: bool = (num >= 0.5f32);
+        let mut flag2: bool = (num <= (-0.5f32));
+        let mut num2: f32 = Vector2::dot_vector2_vector2(value, Vector2::unit_x());
+        let mut flag3: bool = (num2 >= 0.5f32);
+        let mut flag4: bool = (num2 <= (-0.5f32));
+        let mut flag5: bool = (flag & flag4);
+        let mut flag6: bool = (flag & flag3);
+        let mut flag7: bool = (flag2 & flag4);
+        let mut flag8: bool = (flag2 & flag3);
+        if flag5 {
+            flag4 = false;
+        }
+        if flag6 {
+            flag3 = false;
+        }
+        if flag7 {
+            flag4 = false;
+        }
+        if flag8 {
+            flag3 = false;
+        }
+        let mut flag9: bool = false;
+        if (tile::active(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get()))
+            && ((g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get()).type_.get() as i32) == 314i32))
+        {
+            flag9 = true;
+        }
+        if !flag9 {
+            {
+                let mut i: i32 = provided_info.reachable_start_x.get();
+                while (i <= provided_info.reachable_end_x.get()) {
+                    {
+                        let mut j: i32 = provided_info.reachable_start_y.get();
+                        while (j <= provided_info.reachable_end_y.get()) {
+                            let mut tile: TileRef<'a> = g.grid.at(i, j);
+                            if (tile::active(g, tile) && ((tile.type_.get() as i32) == 314i32)) {
+                                let mut flag10: bool =
+                                    (tile::active(g, g.grid.at((i + 1i32), (j + 1i32))) && ((g.grid.at((i + 1i32), (j + 1i32)).type_.get() as i32) == 314i32));
+                                let mut flag11: bool =
+                                    (tile::active(g, g.grid.at((i + 1i32), (j - 1i32))) && ((g.grid.at((i + 1i32), (j - 1i32)).type_.get() as i32) == 314i32));
+                                let mut flag12: bool =
+                                    (tile::active(g, g.grid.at((i - 1i32), (j + 1i32))) && ((g.grid.at((i - 1i32), (j + 1i32)).type_.get() as i32) == 314i32));
+                                let mut flag13: bool =
+                                    (tile::active(g, g.grid.at((i - 1i32), (j - 1i32))) && ((g.grid.at((i - 1i32), (j - 1i32)).type_.get() as i32) == 314i32));
+                                if (((flag5
+                                    && ((!tile::active(g, g.grid.at((i - 1i32), (j - 1i32)))
+                                        || unsafe { g.main.tile_cut.r() }.at((g.grid.at((i - 1i32), (j - 1i32)).type_.get() as i32) as usize).get())
+                                        || unsafe { g.tile_id_sets.breakable_when_placing.r() }
+                                            .at((g.grid.at((i - 1i32), (j - 1i32)).type_.get() as i32) as usize)
+                                            .get()))
+                                    && !(!flag10 & flag11))
+                                    && !flag12)
+                                {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), (j - 1i32)));
+                                }
+                                if (flag4
+                                    && ((!tile::active(g, g.grid.at((i - 1i32), j))
+                                        || unsafe { g.main.tile_cut.r() }.at((g.grid.at((i - 1i32), j).type_.get() as i32) as usize).get())
+                                        || unsafe { g.tile_id_sets.breakable_when_placing.r() }
+                                            .at((g.grid.at((i - 1i32), j).type_.get() as i32) as usize)
+                                            .get()))
+                                {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), j));
+                                }
+                                if (((flag7
+                                    && ((!tile::active(g, g.grid.at((i - 1i32), (j + 1i32)))
+                                        || unsafe { g.main.tile_cut.r() }.at((g.grid.at((i - 1i32), (j + 1i32)).type_.get() as i32) as usize).get())
+                                        || unsafe { g.tile_id_sets.breakable_when_placing.r() }
+                                            .at((g.grid.at((i - 1i32), (j + 1i32)).type_.get() as i32) as usize)
+                                            .get()))
+                                    && !(!flag11 & flag10))
+                                    && !flag13)
+                                {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), (j + 1i32)));
+                                }
+                                if (((flag6
+                                    && ((!tile::active(g, g.grid.at((i + 1i32), (j - 1i32)))
+                                        || unsafe { g.main.tile_cut.r() }.at((g.grid.at((i + 1i32), (j - 1i32)).type_.get() as i32) as usize).get())
+                                        || unsafe { g.tile_id_sets.breakable_when_placing.r() }
+                                            .at((g.grid.at((i + 1i32), (j - 1i32)).type_.get() as i32) as usize)
+                                            .get()))
+                                    && !(!flag12 & flag13))
+                                    && !flag10)
+                                {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), (j - 1i32)));
+                                }
+                                if (flag3
+                                    && ((!tile::active(g, g.grid.at((i + 1i32), j))
+                                        || unsafe { g.main.tile_cut.r() }.at((g.grid.at((i + 1i32), j).type_.get() as i32) as usize).get())
+                                        || unsafe { g.tile_id_sets.breakable_when_placing.r() }
+                                            .at((g.grid.at((i + 1i32), j).type_.get() as i32) as usize)
+                                            .get()))
+                                {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), j));
+                                }
+                                if (((flag8
+                                    && ((!tile::active(g, g.grid.at((i + 1i32), (j + 1i32)))
+                                        || unsafe { g.main.tile_cut.r() }.at((g.grid.at((i + 1i32), (j + 1i32)).type_.get() as i32) as usize).get())
+                                        || unsafe { g.tile_id_sets.breakable_when_placing.r() }
+                                            .at((g.grid.at((i + 1i32), (j + 1i32)).type_.get() as i32) as usize)
+                                            .get()))
+                                    && !(!flag13 & flag12))
+                                    && !flag11)
+                                {
+                                    g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), (j + 1i32)));
+                                }
+                            }
+                            j += 1;
+                        }
+                    }
+                    i += 1;
+                }
+            }
+        }
+        if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+            let mut num3: f32 = (-1.0f32);
+            let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+            {
+                let mut k: i32 = 0i32;
+                while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                    if ((!tile::active(
+                        g,
+                        g.grid.at(unsafe { g.smart_cursor_helper.targets.r() }.get(k).x, (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y - 1i32)),
+                    ) || ((g
+                        .grid
+                        .at(unsafe { g.smart_cursor_helper.targets.r() }.get(k).x, (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y - 1i32))
+                        .type_
+                        .get() as i32)
+                        != 314i32))
+                        && (!tile::active(
+                            g,
+                            g.grid.at(unsafe { g.smart_cursor_helper.targets.r() }.get(k).x, (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y + 1i32)),
+                        ) || ((g
+                            .grid
+                            .at(unsafe { g.smart_cursor_helper.targets.r() }.get(k).x, (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y + 1i32))
+                            .type_
+                            .get() as i32)
+                            != 314i32)))
+                    {
+                        let mut num4: f32 = Vector2::distance_vector2_vector2(
+                            Vector2::op_addition(
+                                Vector2::op_multiply_vector2_f32(
+                                    Vector2::new_f32_f32(
+                                        (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                        (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                                    ),
+                                    16.0f32,
+                                ),
+                                Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                            ),
+                            provided_info.mouse.get(),
+                        );
+                        if ((num3 == (-1.0f32)) || (num4 < num3)) {
+                            num3 = num4;
+                            point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                        }
+                    }
+                    k += 1;
+                }
+            }
+            if (collision::in_tile_bounds(
+                g,
+                point.x,
+                point.y,
+                provided_info.reachable_start_x.get(),
+                provided_info.reachable_start_y.get(),
+                provided_info.reachable_end_x.get(),
+                provided_info.reachable_end_y.get(),
+            ) && (num3 != (-1.0f32)))
+            {
+                (*focused_x) = point.x;
+                (*focused_y) = point.y;
+            }
+        }
+        g.smart_cursor_helper.targets.get().clear();
+    }
+    if (((provided_info.item.get().type_.get() != 2492i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    let mut flag14: bool = false;
+    if (tile::active(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get()))
+        && ((g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get()).type_.get() as i32) == 314i32))
+    {
+        flag14 = true;
+    }
+    if !flag14 {
+        {
+            let mut l: i32 = provided_info.reachable_start_x.get();
+            while (l <= provided_info.reachable_end_x.get()) {
+                {
+                    let mut m: i32 = provided_info.reachable_start_y.get();
+                    while (m <= provided_info.reachable_end_y.get()) {
+                        let mut tile2: TileRef<'a> = g.grid.at(l, m);
+                        if (tile::active(g, tile2) && ((tile2.type_.get() as i32) == 314i32)) {
+                            if ((!tile::active(g, g.grid.at((l - 1i32), m))
+                                || unsafe { g.main.tile_cut.r() }.at((g.grid.at((l - 1i32), m).type_.get() as i32) as usize).get())
+                                || unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((g.grid.at((l - 1i32), m).type_.get() as i32) as usize).get())
+                            {
+                                g.smart_cursor_helper.targets.get().add(Point::new((l - 1i32), m));
+                            }
+                            if ((!tile::active(g, g.grid.at((l + 1i32), m))
+                                || unsafe { g.main.tile_cut.r() }.at((g.grid.at((l + 1i32), m).type_.get() as i32) as usize).get())
+                                || unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((g.grid.at((l + 1i32), m).type_.get() as i32) as usize).get())
+                            {
+                                g.smart_cursor_helper.targets.get().add(Point::new((l + 1i32), m));
+                            }
+                        }
+                        m += 1;
+                    }
+                }
+                l += 1;
+            }
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num5: f32 = (-1.0f32);
+        let mut point2: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut n: i32 = 0i32;
+            while (n < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                if ((!tile::active(
+                    g,
+                    g.grid.at(unsafe { g.smart_cursor_helper.targets.r() }.get(n).x, (unsafe { g.smart_cursor_helper.targets.r() }.get(n).y - 1i32)),
+                ) || ((g
+                    .grid
+                    .at(unsafe { g.smart_cursor_helper.targets.r() }.get(n).x, (unsafe { g.smart_cursor_helper.targets.r() }.get(n).y - 1i32))
+                    .type_
+                    .get() as i32)
+                    != 314i32))
+                    && (!tile::active(
+                        g,
+                        g.grid.at(unsafe { g.smart_cursor_helper.targets.r() }.get(n).x, (unsafe { g.smart_cursor_helper.targets.r() }.get(n).y + 1i32)),
+                    ) || ((g
+                        .grid
+                        .at(unsafe { g.smart_cursor_helper.targets.r() }.get(n).x, (unsafe { g.smart_cursor_helper.targets.r() }.get(n).y + 1i32))
+                        .type_
+                        .get() as i32)
+                        != 314i32)))
+                {
+                    let mut num6: f32 = Vector2::distance_vector2_vector2(
+                        Vector2::op_addition(
+                            Vector2::op_multiply_vector2_f32(
+                                Vector2::new_f32_f32(
+                                    (unsafe { g.smart_cursor_helper.targets.r() }.get(n).x as f32),
+                                    (unsafe { g.smart_cursor_helper.targets.r() }.get(n).y as f32),
+                                ),
+                                16.0f32,
+                            ),
+                            Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                        ),
+                        provided_info.mouse.get(),
+                    );
+                    if ((num5 == (-1.0f32)) || (num6 < num5)) {
+                        num5 = num6;
+                        point2 = unsafe { g.smart_cursor_helper.targets.r() }.get(n);
+                    }
+                }
+                n += 1;
+            }
+        }
+        if (collision::in_tile_bounds(
+            g,
+            point2.x,
+            point2.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) && (num5 != (-1.0f32)))
+        {
+            (*focused_x) = point2.x;
+            (*focused_y) = point2.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_Moss` (SmartCursorHelper.cs:334).
+pub fn step_moss<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    if (((*focused_x) > (-1i32)) || ((*focused_y) > (-1i32))) {
+        return;
+    }
+    let mut type_: i32 = provided_info.item.get().type_.get();
+    if (((type_ < 0i32) || (type_ >= (g.item_id.count.get() as i32))) || !unsafe { g.item_id_sets.moss.r() }.at((type_) as usize).get()) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    let mut flag: bool = (((!tile::active(g, g.grid.at((i - 1i32), j)) || !tile::active(g, g.grid.at(i, (j + 1i32))))
+                        || !tile::active(g, g.grid.at((i + 1i32), j)))
+                        || !tile::active(g, g.grid.at(i, (j - 1i32))));
+                    let mut flag2: bool = (((!tile::active(g, g.grid.at((i - 1i32), (j - 1i32))) || !tile::active(g, g.grid.at((i - 1i32), (j + 1i32))))
+                        || !tile::active(g, g.grid.at((i + 1i32), (j + 1i32))))
+                        || !tile::active(g, g.grid.at((i + 1i32), (j - 1i32))));
+                    if (((tile::active(g, tile) && !tile::in_active(g, tile)) && (flag || flag2))
+                        && (((tile.type_.get() as i32) == 1i32) || ((tile.type_.get() as i32) == 38i32)))
+                    {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_MulticolorWrench` (SmartCursorHelper.cs:1734).
+pub fn step_multicolor_wrench<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    if (((provided_info.item.get().type_.get() != 3625i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    let mut tool_mode: i32 = g.wires_ui_settings.tool_mode.get();
+    let mut multi_tool_mode: i32 = 0i32;
+    if tile::wire(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get())) {
+        multi_tool_mode = (multi_tool_mode | 1i32);
+    }
+    if tile::wire2(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get())) {
+        multi_tool_mode = (multi_tool_mode | 4i32);
+    }
+    if tile::wire3(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get())) {
+        multi_tool_mode = (multi_tool_mode | 2i32);
+    }
+    if tile::wire4(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get())) {
+        multi_tool_mode = (multi_tool_mode | 8i32);
+    }
+    tool_mode = (tool_mode & (-33i32));
+    let mut flag: bool = (tool_mode == multi_tool_mode);
+    tool_mode = g.wires_ui_settings.tool_mode.get();
+    if !flag {
+        let mut flag2: bool = ((tool_mode & 1i32) != 0i32);
+        let mut flag3: bool = ((tool_mode & 4i32) != 0i32);
+        let mut flag4: bool = ((tool_mode & 2i32) != 0i32);
+        let mut flag5: bool = ((tool_mode & 8i32) != 0i32);
+        let mut flag6: bool = ((tool_mode & 32i32) != 0i32);
+        {
+            let mut i: i32 = provided_info.reachable_start_x.get();
+            while (i <= provided_info.reachable_end_x.get()) {
+                {
+                    let mut j: i32 = provided_info.reachable_start_y.get();
+                    while (j <= provided_info.reachable_end_y.get()) {
+                        'c2: {
+                            let mut tile: TileRef<'a> = g.grid.at(i, j);
+                            if flag6 {
+                                if ((((tile::wire(g, tile) & flag2) || (tile::wire2(g, tile) & flag3)) || (tile::wire3(g, tile) & flag4))
+                                    || (tile::wire4(g, tile) & flag5))
+                                {
+                                    g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                                }
+                            } else {
+                                if (((!(tile::wire(g, tile) & flag2) && !(tile::wire2(g, tile) & flag3)) && !(tile::wire3(g, tile) & flag4))
+                                    && !(tile::wire4(g, tile) & flag5))
+                                {
+                                    break 'c2;
+                                }
+                                if flag2 {
+                                    if !tile::wire(g, g.grid.at((i - 1i32), j)) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), j));
+                                    }
+                                    if !tile::wire(g, g.grid.at((i + 1i32), j)) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), j));
+                                    }
+                                    if !tile::wire(g, g.grid.at(i, (j - 1i32))) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new(i, (j - 1i32)));
+                                    }
+                                    if !tile::wire(g, g.grid.at(i, (j + 1i32))) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new(i, (j + 1i32)));
+                                    }
+                                }
+                                if flag3 {
+                                    if !tile::wire2(g, g.grid.at((i - 1i32), j)) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), j));
+                                    }
+                                    if !tile::wire2(g, g.grid.at((i + 1i32), j)) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), j));
+                                    }
+                                    if !tile::wire2(g, g.grid.at(i, (j - 1i32))) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new(i, (j - 1i32)));
+                                    }
+                                    if !tile::wire2(g, g.grid.at(i, (j + 1i32))) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new(i, (j + 1i32)));
+                                    }
+                                }
+                                if flag4 {
+                                    if !tile::wire3(g, g.grid.at((i - 1i32), j)) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), j));
+                                    }
+                                    if !tile::wire3(g, g.grid.at((i + 1i32), j)) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), j));
+                                    }
+                                    if !tile::wire3(g, g.grid.at(i, (j - 1i32))) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new(i, (j - 1i32)));
+                                    }
+                                    if !tile::wire3(g, g.grid.at(i, (j + 1i32))) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new(i, (j + 1i32)));
+                                    }
+                                }
+                                if flag5 {
+                                    if !tile::wire4(g, g.grid.at((i - 1i32), j)) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), j));
+                                    }
+                                    if !tile::wire4(g, g.grid.at((i + 1i32), j)) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), j));
+                                    }
+                                    if !tile::wire4(g, g.grid.at(i, (j - 1i32))) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new(i, (j - 1i32)));
+                                    }
+                                    if !tile::wire4(g, g.grid.at(i, (j + 1i32))) {
+                                        g.smart_cursor_helper.targets.get().add(Point::new(i, (j + 1i32)));
+                                    }
+                                }
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_PaintBrush` (SmartCursorHelper.cs:732).
+pub fn step_paint_brush<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    if (((((provided_info.item.get().type_.get() != 1071i32) && (provided_info.item.get().type_.get() != 1543i32))
+        || ((provided_info.paint_lookup.get() == 0i32) && (provided_info.paint_coating_lookup.get() == 0i32)))
+        || ((*focused_x) != (-1i32)))
+        || ((*focused_y) != (-1i32)))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    let mut paint_lookup: i32 = provided_info.paint_lookup.get();
+    let mut paint_coating_lookup: i32 = provided_info.paint_coating_lookup.get();
+    if ((paint_lookup != 0i32) || (paint_coating_lookup != 0i32)) {
+        {
+            let mut i: i32 = provided_info.reachable_start_x.get();
+            while (i <= provided_info.reachable_end_x.get()) {
+                {
+                    let mut j: i32 = provided_info.reachable_start_y.get();
+                    while (j <= provided_info.reachable_end_y.get()) {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        if (tile::active(g, tile)
+                            && ((((0u32 | (if ((paint_lookup != 0i32) && ((tile::color(g, tile) as i32) != paint_lookup)) { 1u32 } else { 0u32 }))
+                                | (if ((paint_coating_lookup == 1i32) && !tile::fullbright_block(g, tile)) { 1u32 } else { 0u32 }))
+                                | (if ((paint_coating_lookup == 2i32) && !tile::invisible_block(g, tile)) { 1u32 } else { 0u32 }))
+                                != 0u32))
+                        {
+                            g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_PaintRoller` (SmartCursorHelper.cs:777).
+pub fn step_paint_roller<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    if (((((provided_info.item.get().type_.get() != 1072i32) && (provided_info.item.get().type_.get() != 1544i32))
+        || ((provided_info.paint_lookup.get() == 0i32) && (provided_info.paint_coating_lookup.get() == 0i32)))
+        || ((*focused_x) != (-1i32)))
+        || ((*focused_y) != (-1i32)))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    let mut paint_lookup: i32 = provided_info.paint_lookup.get();
+    let mut paint_coating_lookup: i32 = provided_info.paint_coating_lookup.get();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if ((((tile.wall.get() as i32) > 0i32)
+                        && ((!tile::active(g, tile) || !unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+                            || unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get()))
+                        && ((((0u32 | (if ((paint_lookup != 0i32) && ((tile::wall_color(g, tile) as i32) != paint_lookup)) { 1u32 } else { 0u32 }))
+                            | (if ((paint_coating_lookup == 1i32) && !tile::fullbright_wall(g, tile)) { 1u32 } else { 0u32 }))
+                            | (if ((paint_coating_lookup == 2i32) && !tile::invisible_wall(g, tile)) { 1u32 } else { 0u32 }))
+                            != 0u32))
+                    {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_PaintScrapper` (SmartCursorHelper.cs:678).
+pub fn step_paint_scrapper<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    if ((!unsafe { g.item_id_sets.is_paint_scraper.r() }.at((provided_info.item.get().type_.get()) as usize).get() || ((*focused_x) != (-1i32)))
+        || ((*focused_y) != (-1i32)))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    let mut flag: bool = false;
+                    if tile::active(g, tile) {
+                        flag = (flag | ((tile::color(g, tile) as i32) > 0i32));
+                        flag = (flag | ((tile.type_.get() as i32) == 184i32));
+                        flag = (flag | tile::fullbright_block(g, tile));
+                        flag = (flag | tile::invisible_block(g, tile));
+                    }
+                    if ((tile.wall.get() as i32) > 0i32) {
+                        flag = (flag | ((tile::wall_color(g, tile) as i32) > 0i32));
+                        flag = (flag | tile::fullbright_wall(g, tile));
+                        flag = (flag | tile::invisible_wall(g, tile));
+                    }
+                    if flag {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_Pickaxe_MineShinies` (SmartCursorHelper.cs:2280).
+pub fn step_pickaxe_mine_shinies<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, f_x: &mut i32, f_y: &mut i32) {
+    let mut reachable_start_x: i32 = provided_info.reachable_start_x.get();
+    let mut reachable_start_y: i32 = provided_info.reachable_start_y.get();
+    let mut reachable_end_x: i32 = provided_info.reachable_end_x.get();
+    let mut reachable_end_y: i32 = provided_info.reachable_end_y.get();
+    let _ = provided_info.screen_target_x.get();
+    let _ = provided_info.screen_target_y.get();
+    let mut item: Ref<item::Object> = provided_info.item.get();
+    let mut mouse: Vector2 = provided_info.mouse.get();
+    if (((item.pick.get() <= 0i32) || ((*f_x) != (-1i32))) || ((*f_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    if ((item.type_.get() != 1333i32) && (item.type_.get() != 523i32)) {
+        let _ = (item.type_.get() != 4384i32);
+    } else {
+        let _ = 0i32;
+    }
+    let mut num: i32 = 0i32;
+    {
+        let mut i: i32 = reachable_start_x;
+        while (i <= reachable_end_x) {
+            {
+                let mut j: i32 = reachable_start_y;
+                while (j <= reachable_end_y) {
+                    'c2: {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        let _ = g.grid.at((i - 1i32), j);
+                        let _ = g.grid.at((i + 1i32), j);
+                        let _ = g.grid.at(i, (j + 1i32));
+                        if !tile::active(g, tile) {
+                            break 'c2;
+                        }
+                        let mut num2: i32 = unsafe { g.tile_id_sets.smart_cursor_pickaxe_priority_override.r() }.at((tile.type_.get() as i32) as usize).get();
+                        if (num2 > 0i32) {
+                            if (num < num2) {
+                                num = num2;
+                            }
+                            g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    g.smart_cursor_helper.targets2.get().clear();
+    {
+        let s3_ = g.smart_cursor_helper.targets2.get();
+        for i3_ in 0..s3_.count() {
+            let mut item2: Point = s3_.get(i3_);
+            let mut tile2: TileRef<'a> = g.grid.at(item2.x, item2.y);
+            if (unsafe { g.tile_id_sets.smart_cursor_pickaxe_priority_override.r() }.at((tile2.type_.get() as i32) as usize).get() < num) {
+                g.smart_cursor_helper.targets2.get().add(item2);
+            }
+        }
+    }
+    {
+        let s4_ = g.smart_cursor_helper.targets2.get();
+        for i4_ in 0..s4_.count() {
+            let mut item3: Point = s4_.get(i4_);
+            g.smart_cursor_helper.targets.get().remove(&item3);
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num3: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num4: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    mouse,
+                );
+                if ((num3 == (-1.0f32)) || (num4 < num3)) {
+                    num3 = num4;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(g, point.x, point.y, reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y) {
+            (*f_x) = point.x;
+            (*f_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_Pickaxe_MineSolids` (SmartCursorHelper.cs:2360).
+pub fn step_pickaxe_mine_solids<'a>(
+    g: &'a Gen,
+    mut player: Ref<player::Object>,
+    mut position: Vector2,
+    mut center: Vector2,
+    mut width: i32,
+    mut direction: i32,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    mut grapple_targets: List<Point>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    let mut height: i32 = player.height.get();
+    let mut grav_dir: f32 = player.grav_dir.get();
+    let mut who_am_i: i32 = player.who_am_i.get();
+    if (((provided_info.item.get().pick.get() <= 0i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    if player_input::get_using_gamepad(g) {
+        let mut navigator_directions: Vector2 = triggers_set::get_navigator_directions(g, &g.player_input.triggers.get().current.get());
+        let mut gamepad_thumbstick_left: Vector2 = g.player_input.gamepad_thumbstick_left.get();
+        let mut gamepad_thumbstick_right: Vector2 = g.player_input.gamepad_thumbstick_right.get();
+        if ((Vector2::op_equality(navigator_directions, Vector2::zero()) && (gamepad_thumbstick_left.length() < 0.05f32))
+            && (gamepad_thumbstick_right.length() < 0.05f32))
+        {
+            provided_info.mouse.set(Vector2::op_addition(center, Vector2::new_f32_f32(((direction * 1000i32) as f32), 0.0f32)));
+        }
+    }
+    let mut vector: Vector2 = Vector2::op_subtraction(provided_info.mouse.get(), center);
+    let mut num: i32 = math::sign_f32(vector.x);
+    let mut num2: i32 = math::sign_f32(vector.y);
+    if (math::abs_f32(vector.x) > (math::abs_f32(vector.y) * 3.0f32)) {
+        num2 = 0i32;
+        {
+            let v_ = &provided_info.mouse;
+            let w_ = center.y;
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+    }
+    if (math::abs_f32(vector.y) > (math::abs_f32(vector.x) * 3.0f32)) {
+        num = 0i32;
+        {
+            let v_ = &provided_info.mouse;
+            let w_ = center.x;
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+    }
+    let _ = (i32_f64((center.x as f64)) / 16i32);
+    let _ = (i32_f64((center.y as f64)) / 16i32);
+    g.smart_cursor_helper.points.get().clear();
+    g.smart_cursor_helper.endpoints.get().clear();
+    let mut num3: i32 = 1i32;
+    if ((num2 == (-1i32)) && (num != 0i32)) {
+        num3 = (-1i32);
+    }
+    let mut num4: i32 = i32_f64(((((position.x + ((width / 2i32) as f32)) + ((((width / 2i32) - 1i32) * num) as f32)) / 16.0f32) as f64));
+    let mut num5: i32 = i32_f64((((position.y as f64) + 0.1f64) / 16.0f64));
+    if (num3 == (-1i32)) {
+        num5 = i32_f64(((((position.y + (height as f32)) - 1.0f32) / 16.0f32) as f64));
+    }
+    let mut num6: i32 = ((width / 16i32) + (if ((width % 16i32) != 0i32) { 1i32 } else { 0i32 }));
+    let mut num7: i32 = ((height / 16i32) + (if ((height % 16i32) != 0i32) { 1i32 } else { 0i32 }));
+    if (num != 0i32) {
+        {
+            let mut i: i32 = 0i32;
+            while (i < num7) {
+                if !g.grid.at(num4, (num5 + (i * num3))).is_null() {
+                    g.smart_cursor_helper.points.get().add(Point::new(num4, (num5 + (i * num3))));
+                }
+                i += 1;
+            }
+        }
+    }
+    if (num2 != 0i32) {
+        {
+            let mut j: i32 = 0i32;
+            while (j < num6) {
+                if !g.grid.at((i32_f64(((position.x / 16.0f32) as f64)) + j), num5).is_null() {
+                    g.smart_cursor_helper.points.get().add(Point::new((i32_f64(((position.x / 16.0f32) as f64)) + j), num5));
+                }
+                j += 1;
+            }
+        }
+    }
+    let mut num8: i32 = i32_f64((((provided_info.mouse.get().x + ((((width / 2i32) - 1i32) * num) as f32)) / 16.0f32) as f64));
+    let mut num9: i32 = i32_f64(((((provided_info.mouse.get().y as f64) + 0.1f64) - (((height / 2i32) + 1i32) as f64)) / 16.0f64));
+    if (num3 == (-1i32)) {
+        num9 = i32_f64(((((provided_info.mouse.get().y + ((height / 2i32) as f32)) - 1.0f32) / 16.0f32) as f64));
+    }
+    if ((grav_dir == (-1.0f32)) && (num2 == 0i32)) {
+        num9 += 1;
+    }
+    if ((grav_dir == 1.0f32) && (num == 0i32)) {
+        num9 += 1;
+    }
+    if (num9 < 10i32) {
+        num9 = 10i32;
+    }
+    if (num9 > (g.main.max_tiles_y.get() - 10i32)) {
+        num9 = (g.main.max_tiles_y.get() - 10i32);
+    }
+    let mut num10: i32 = ((width / 16i32) + (if ((width % 16i32) != 0i32) { 1i32 } else { 0i32 }));
+    let mut num11: i32 = ((height / 16i32) + (if ((height % 16i32) != 0i32) { 1i32 } else { 0i32 }));
+    if world_gen::in_world_i32_i32_i32(g, num8, num9, 40i32) {
+        if (num != 0i32) {
+            {
+                let mut k: i32 = 0i32;
+                while (k < num11) {
+                    if !g.grid.at(num8, (num9 + (k * num3))).is_null() {
+                        g.smart_cursor_helper.endpoints.get().add(Point::new(num8, (num9 + (k * num3))));
+                    }
+                    k += 1;
+                }
+            }
+        }
+        if (num2 != 0i32) {
+            {
+                let mut l: i32 = 0i32;
+                while (l < num10) {
+                    if !g.grid.at((i32_f64((((provided_info.mouse.get().x - ((width / 2i32) as f32)) / 16.0f32) as f64)) + l), num9).is_null() {
+                        g.smart_cursor_helper
+                            .endpoints
+                            .get()
+                            .add(Point::new((i32_f64((((provided_info.mouse.get().x - ((width / 2i32) as f32)) / 16.0f32) as f64)) + l), num9));
+                    }
+                    l += 1;
+                }
+            }
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    'l5: while ((unsafe { g.smart_cursor_helper.points.r() }.count() > 0i32) && (unsafe { g.smart_cursor_helper.endpoints.r() }.count() > 0i32)) {
+        let mut item: Point = unsafe { g.smart_cursor_helper.points.r() }.get(0i32);
+        let mut item2: Point = unsafe { g.smart_cursor_helper.endpoints.r() }.get(0i32);
+        let mut col: Point = Default::default();
+        if !collision::hit_line(
+            g,
+            item.x,
+            item.y,
+            item2.x,
+            item2.y,
+            (num * i32_f64((grav_dir as f64))),
+            ((-num2) * i32_f64((grav_dir as f64))),
+            grapple_targets.clone(),
+            &mut col,
+        ) {
+            g.smart_cursor_helper.points.get().remove(&item);
+            g.smart_cursor_helper.endpoints.get().remove(&item2);
+            continue 'l5;
+        }
+        if ((col.x != item2.x) || (col.y != item2.y)) {
+            g.smart_cursor_helper.targets.get().add(col);
+        }
+        let mut tile: TileRef<'a> = g.grid.at(col.x, col.y);
+        if ((((!tile::in_active(g, tile) && tile::active(g, tile)) && unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+            && !unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get())
+            && !grapple_targets.contains(&col))
+        {
+            g.smart_cursor_helper.targets.get().add(col);
+        }
+        g.smart_cursor_helper.points.get().remove(&item);
+        g.smart_cursor_helper.endpoints.get().remove(&item2);
+    }
+    g.smart_cursor_helper.to_remove.get().clear();
+    {
+        let mut m: i32 = 0i32;
+        while (m < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+            if !world_gen::can_kill_tile_i32_i32(
+                g,
+                unsafe { g.smart_cursor_helper.targets.r() }.get(m).x,
+                unsafe { g.smart_cursor_helper.targets.r() }.get(m).y,
+            ) {
+                g.smart_cursor_helper.to_remove.get().add(unsafe { g.smart_cursor_helper.targets.r() }.get(m));
+            }
+            m += 1;
+        }
+    }
+    {
+        let mut n: i32 = 0i32;
+        while (n < unsafe { g.smart_cursor_helper.to_remove.r() }.count()) {
+            g.smart_cursor_helper.targets.get().remove(&unsafe { g.smart_cursor_helper.to_remove.r() }.get(n));
+            n += 1;
+        }
+    }
+    g.smart_cursor_helper.to_remove.get().clear();
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num12: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        let mut value: Vector2 = center;
+        {
+            let mut num18: i32 = 0i32;
+            while (num18 < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num19: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(num18).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(num18).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    value,
+                );
+                if ((num12 == (-1.0f32)) || (num19 < num12)) {
+                    num12 = num19;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(num18);
+                }
+                num18 += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.points.get().clear();
+    g.smart_cursor_helper.endpoints.get().clear();
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_Pigronata` (SmartCursorHelper.cs:978).
+pub fn step_pigronata<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    if (((provided_info.item.get().create_tile.get() != 454i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while ((j <= provided_info.reachable_end_y.get()) && !((j as f64) > (g.main.world_surface.get() - 2.0f64))) {
+                    let mut flag: bool = true;
+                    {
+                        let mut k: i32 = (i - 2i32);
+                        while (k <= (i + 1i32)) {
+                            {
+                                let mut l: i32 = (j - 1i32);
+                                while (l <= (j + 2i32)) {
+                                    let mut tile: TileRef<'a> = g.grid.at(k, l);
+                                    if (l == (j - 1i32)) {
+                                        if !world_gen::solid_tile_tile(g, tile) {
+                                            flag = false;
+                                        }
+                                    } else if (tile::active(g, tile)
+                                        && (!unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get()
+                                            || ((tile.type_.get() as i32) == 454i32)))
+                                    {
+                                        flag = false;
+                                    }
+                                    l += 1;
+                                }
+                            }
+                            k += 1;
+                        }
+                    }
+                    if flag {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut m: i32 = 0i32;
+            while (m < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(m).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(m).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(m);
+                }
+                m += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_PlanterBox` (SmartCursorHelper.cs:437).
+pub fn step_planter_box<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    if (((provided_info.item.get().create_tile.get() != 380i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    let mut flag: bool = false;
+    if (tile::active(g, g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get()))
+        && ((g.grid.at(provided_info.screen_target_x.get(), provided_info.screen_target_y.get()).type_.get() as i32) == 380i32))
+    {
+        flag = true;
+    }
+    if !flag {
+        {
+            let mut i: i32 = provided_info.reachable_start_x.get();
+            while (i <= provided_info.reachable_end_x.get()) {
+                {
+                    let mut j: i32 = provided_info.reachable_start_y.get();
+                    while (j <= provided_info.reachable_end_y.get()) {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        if (tile::active(g, tile) && ((tile.type_.get() as i32) == 380i32)) {
+                            if ((!tile::active(g, g.grid.at((i - 1i32), j))
+                                || unsafe { g.main.tile_cut.r() }.at((g.grid.at((i - 1i32), j).type_.get() as i32) as usize).get())
+                                || unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((g.grid.at((i - 1i32), j).type_.get() as i32) as usize).get())
+                            {
+                                g.smart_cursor_helper.targets.get().add(Point::new((i - 1i32), j));
+                            }
+                            if ((!tile::active(g, g.grid.at((i + 1i32), j))
+                                || unsafe { g.main.tile_cut.r() }.at((g.grid.at((i + 1i32), j).type_.get() as i32) as usize).get())
+                                || unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((g.grid.at((i + 1i32), j).type_.get() as i32) as usize).get())
+                            {
+                                g.smart_cursor_helper.targets.get().add(Point::new((i + 1i32), j));
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if (collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) && (num != (-1.0f32)))
+        {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_Platforms` (SmartCursorHelper.cs:1333).
+pub fn step_platforms<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    if (((((provided_info.item.get().create_tile.get() < 0i32)
+        || !unsafe { g.tile_id_sets.platforms.r() }.at((provided_info.item.get().create_tile.get()) as usize).get())
+        || ((*focused_x) != (-1i32)))
+        || ((*focused_y) != (-1i32)))
+        || smart_cursor_helper::is_platform(g, provided_info.screen_target_x.get(), provided_info.screen_target_y.get()))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    g.smart_cursor_helper.points.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    'c2: {
+                        let mut desired_direction_from: Point = smart_cursor_helper::get_desired_direction_from(
+                            g,
+                            Vector2::op_subtraction(provided_info.mouse.get(), utils::to_world_coordinates_point_f32_f32(g, Point::new(i, j), 8.0f32, 8.0f32)),
+                        );
+                        let mut flag: bool = !smart_cursor_helper::is_platform(g, i, j);
+                        if ((((flag && (desired_direction_from.y == 0i32)) && tile::active(g, g.grid.at(i, j)))
+                            && !world_gen::solid_tile_i32_i32_bool(g, i, j, false))
+                            && (smart_cursor_helper::is_platform(g, (i - 1i32), j) || smart_cursor_helper::is_platform(g, (i + 1i32), j)))
+                        {
+                            flag = false;
+                        }
+                        if flag {
+                            break 'c2;
+                        }
+                        let mut num: i32 = (if (desired_direction_from.x == desired_direction_from.y) {
+                            2i32
+                        } else {
+                            (if (desired_direction_from.x == (-desired_direction_from.y)) { 1i32 } else { 0i32 })
+                        });
+                        if (((num == 0i32) || ((tile::slope(g, g.grid.at(i, j)) as i32) != num))
+                            && ((desired_direction_from.x != 0i32)
+                                || (!smart_cursor_helper::is_platform(g, (i - 1i32), (j + desired_direction_from.y))
+                                    && !smart_cursor_helper::is_platform(g, (i + 1i32), (j + desired_direction_from.y)))))
+                        {
+                            let mut tile: TileRef<'a> = g.grid.at((i + desired_direction_from.x), (j + desired_direction_from.y));
+                            if ((!tile::active(g, tile) || unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get())
+                                && smart_cursor_helper::allowed_for_continuity(g, (i + desired_direction_from.x), (j + desired_direction_from.y), 2i32))
+                            {
+                                g.smart_cursor_helper.targets.get().add(Point::new((i + desired_direction_from.x), (j + desired_direction_from.y)));
+                                g.smart_cursor_helper.points.get().add(Point::new(desired_direction_from.x, desired_direction_from.y));
+                            }
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num2: f32 = (-1.0f32);
+        let mut num3: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        let mut point2: Point = unsafe { g.smart_cursor_helper.points.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut point3: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                let mut point4: Point = unsafe { g.smart_cursor_helper.points.r() }.get(k);
+                let mut value: Vector2 = Vector2::op_subtraction(
+                    provided_info.mouse.get(),
+                    utils::to_world_coordinates_point_f32_f32(g, unsafe { g.smart_cursor_helper.targets.r() }.get(k), 8.0f32, 8.0f32),
+                );
+                let mut num4: f32 = value.length();
+                let mut num5: f32 = Vector2::dot_vector2_vector2(value, utils::to_vector2_point(g, point4));
+                if (((num2 == (-1.0f32)) || (num4 < num2)) || ((num4 == num2) && (num5 > num3))) {
+                    num2 = num4;
+                    num3 = num5;
+                    point = point3;
+                    point2 = point4;
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+            g.smart_cursor_helper.locked_desired_direction.set(Some(Point::new(point2.x, point2.y)));
+            g.smart_cursor_helper.locked_continuity_coords.set(Some(Point::new((*focused_x), (*focused_y))));
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    g.smart_cursor_helper.points.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_PumpkinSeeds` (SmartCursorHelper.cs:1036).
+pub fn step_pumpkin_seeds<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    if (((provided_info.item.get().create_tile.get() != 254i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                'l2: while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, (j + 1i32));
+                    let mut tile2: TileRef<'a> = g.grid.at((i + 1i32), (j + 1i32));
+                    if ((j as f64) > (g.main.world_surface.get() - 2.0f64)) {
+                        break 'l2;
+                    }
+                    let mut flag: bool = true;
+                    if (!tile::active(g, tile2) || !tile::active(g, tile)) {
+                        flag = false;
+                    }
+                    if (((((tile::slope(g, tile2) as i32) > 0i32) || ((tile::slope(g, tile) as i32) > 0i32)) || tile::half_brick(g, tile2))
+                        || tile::half_brick(g, tile))
+                    {
+                        flag = false;
+                    }
+                    if (((((tile2.type_.get() as i32) != 2i32) && ((tile2.type_.get() as i32) != 477i32)) && ((tile2.type_.get() as i32) != 109i32))
+                        && ((tile2.type_.get() as i32) != 492i32))
+                    {
+                        flag = false;
+                    }
+                    if (((((tile.type_.get() as i32) != 2i32) && ((tile.type_.get() as i32) != 477i32)) && ((tile.type_.get() as i32) != 109i32))
+                        && ((tile.type_.get() as i32) != 492i32))
+                    {
+                        flag = false;
+                    }
+                    {
+                        let mut k: i32 = i;
+                        while (k <= (i + 1i32)) {
+                            {
+                                let mut l: i32 = (j - 1i32);
+                                while (l <= j) {
+                                    let mut tile3: TileRef<'a> = g.grid.at(k, l);
+                                    if (tile::active(g, tile3)
+                                        && (((((tile3.type_.get() as i32) < 0i32) || ((tile3.type_.get() as i32) >= (g.tile_id.count.get() as i32)))
+                                            || unsafe { g.main.tile_solid.r() }.at((tile3.type_.get() as i32) as usize).get())
+                                            || !world_gen::can_cut_tile(g, k, l, 3i32)))
+                                    {
+                                        flag = false;
+                                    }
+                                    l += 1;
+                                }
+                            }
+                            k += 1;
+                        }
+                    }
+                    if flag {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut m: i32 = 0i32;
+            while (m < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(m).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(m).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(m);
+                }
+                m += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_StaffOfRegrowth` (SmartCursorHelper.cs:224).
+pub fn step_staff_of_regrowth<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    focused_x: &mut i32,
+    focused_y: &mut i32,
+) {
+    if ((((provided_info.item.get().type_.get() != 213i32) && (provided_info.item.get().type_.get() != 5295i32)) || ((*focused_x) != (-1i32)))
+        || ((*focused_y) != (-1i32)))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    let mut flag: bool = (((!tile::active(g, g.grid.at((i - 1i32), j)) || !tile::active(g, g.grid.at(i, (j + 1i32))))
+                        || !tile::active(g, g.grid.at((i + 1i32), j)))
+                        || !tile::active(g, g.grid.at(i, (j - 1i32))));
+                    let mut flag2: bool = (((!tile::active(g, g.grid.at((i - 1i32), (j - 1i32))) || !tile::active(g, g.grid.at((i - 1i32), (j + 1i32))))
+                        || !tile::active(g, g.grid.at((i + 1i32), (j + 1i32))))
+                        || !tile::active(g, g.grid.at((i + 1i32), (j - 1i32))));
+                    if (((tile::active(g, tile) && !tile::in_active(g, tile)) && ((tile.type_.get() as i32) == 0i32))
+                        && (flag || (((tile.type_.get() as i32) == 0i32) & flag2)))
+                    {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_Torch` (SmartCursorHelper.cs:2805).
+pub fn step_torch<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, f_x: &mut i32, f_y: &mut i32) {
+    let mut reachable_start_x: i32 = provided_info.reachable_start_x.get();
+    let mut reachable_start_y: i32 = provided_info.reachable_start_y.get();
+    let mut reachable_end_x: i32 = provided_info.reachable_end_x.get();
+    let mut reachable_end_y: i32 = provided_info.reachable_end_y.get();
+    let _ = provided_info.screen_target_x.get();
+    let _ = provided_info.screen_target_y.get();
+    let mut type_: i32 = provided_info.item.get().type_.get();
+    if (((((type_ < 0i32) || (type_ >= (g.item_id.count.get() as i32))) || !unsafe { g.item_id_sets.torches.r() }.at((type_) as usize).get())
+        || ((*f_x) != (-1i32)))
+        || ((*f_y) != (-1i32)))
+    {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    let mut flag: bool = !unsafe { g.item_id_sets.water_torches.r() }.at((type_) as usize).get();
+    {
+        let mut i: i32 = reachable_start_x;
+        while (i <= reachable_end_x) {
+            {
+                let mut j: i32 = reachable_start_y;
+                while (j <= reachable_end_y) {
+                    'c2: {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        if ((flag && ((tile.liquid.get() as i32) > 0i32))
+                            || ((tile::active(g, tile) && !unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile.type_.get() as i32) as usize).get())
+                                && ((!unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get() || ((tile.type_.get() as i32) == 82i32))
+                                    || ((tile.type_.get() as i32) == 83i32))))
+                        {
+                            break 'c2;
+                        }
+                        let mut flag2: bool = false;
+                        {
+                            let mut k: i32 = (i - 8i32);
+                            'l3: while (k <= (i + 8i32)) {
+                                {
+                                    let mut l: i32 = (j - 8i32);
+                                    'l4: while (l <= (j + 8i32)) {
+                                        if !g.grid.at(k, l).is_null() {
+                                            let mut tile2: TileRef<'a> = g.grid.at(k, l);
+                                            if unsafe { g.tile_id_sets.torches.r() }.at((tile2.type_.get() as i32) as usize).get() {
+                                                flag2 = true;
+                                                break 'l4;
+                                            }
+                                        }
+                                        l += 1;
+                                    }
+                                }
+                                if flag2 {
+                                    break 'l3;
+                                }
+                                k += 1;
+                            }
+                        }
+                        if (!flag2 && smart_cursor_helper::is_valid_spot_for_torch(g, i, j, tile)) {
+                            g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut m: i32 = 0i32;
+            while (m < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(m).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(m).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(m);
+                }
+                m += 1;
+            }
+        }
+        if collision::in_tile_bounds(g, point.x, point.y, reachable_start_x, reachable_start_y, reachable_end_x, reachable_end_y) {
+            (*f_x) = point.x;
+            (*f_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_Walls` (SmartCursorHelper.cs:1109).
+pub fn step_walls<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    let mut width: i32 = provided_info.player.get().width.get();
+    let mut height: i32 = provided_info.player.get().height.get();
+    if (((provided_info.item.get().create_wall.get() <= 0i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if ((((tile.wall.get() as i32) == 0i32)
+                        && ((!tile::active(g, tile) || !unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+                            || unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get()))
+                        && collision::can_hit_with_check_vector2_i32_i32_vector2_i32_i32_tile_action_attempt(
+                            g,
+                            provided_info.position.get(),
+                            width,
+                            height,
+                            Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((i as f32), (j as f32)), 16.0f32),
+                            16i32,
+                            16i32,
+                            Fun::Method("delegate_methods::not_door_stand", Rc::new(delegate_methods::not_door_stand)),
+                        ))
+                    {
+                        let mut flag: bool = false;
+                        if (tile::active(g, g.grid.at((i - 1i32), j)) || ((g.grid.at((i - 1i32), j).wall.get() as i32) > 0i32)) {
+                            flag = true;
+                        }
+                        if (tile::active(g, g.grid.at((i + 1i32), j)) || ((g.grid.at((i + 1i32), j).wall.get() as i32) > 0i32)) {
+                            flag = true;
+                        }
+                        if (tile::active(g, g.grid.at(i, (j - 1i32))) || ((g.grid.at(i, (j - 1i32)).wall.get() as i32) > 0i32)) {
+                            flag = true;
+                        }
+                        if (tile::active(g, g.grid.at(i, (j + 1i32))) || ((g.grid.at(i, (j + 1i32)).wall.get() as i32) > 0i32)) {
+                            flag = true;
+                        }
+                        if world_gen::is_open_door_anchor_frame(g, i, j) {
+                            flag = false;
+                        }
+                        if flag {
+                            g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.Step_WireCutter` (SmartCursorHelper.cs:1464).
+pub fn step_wire_cutter<'a>(g: &'a Gen, mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>, focused_x: &mut i32, focused_y: &mut i32) {
+    if (((provided_info.item.get().type_.get() != 510i32) || ((*focused_x) != (-1i32))) || ((*focused_y) != (-1i32))) {
+        return;
+    }
+    g.smart_cursor_helper.targets.get().clear();
+    {
+        let mut i: i32 = provided_info.reachable_start_x.get();
+        while (i <= provided_info.reachable_end_x.get()) {
+            {
+                let mut j: i32 = provided_info.reachable_start_y.get();
+                while (j <= provided_info.reachable_end_y.get()) {
+                    let mut tile: TileRef<'a> = g.grid.at(i, j);
+                    if ((((tile::wire(g, tile) || tile::wire2(g, tile)) || tile::wire3(g, tile)) || tile::wire4(g, tile)) || tile::actuator(g, tile)) {
+                        g.smart_cursor_helper.targets.get().add(Point::new(i, j));
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (unsafe { g.smart_cursor_helper.targets.r() }.count() > 0i32) {
+        let mut num: f32 = (-1.0f32);
+        let mut point: Point = unsafe { g.smart_cursor_helper.targets.r() }.get(0i32);
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { g.smart_cursor_helper.targets.r() }.count()) {
+                let mut num2: f32 = Vector2::distance_vector2_vector2(
+                    Vector2::op_addition(
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::new_f32_f32(
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).x as f32),
+                                (unsafe { g.smart_cursor_helper.targets.r() }.get(k).y as f32),
+                            ),
+                            16.0f32,
+                        ),
+                        Vector2::op_multiply_vector2_f32(Vector2::one(), 8.0f32),
+                    ),
+                    provided_info.mouse.get(),
+                );
+                if ((num == (-1.0f32)) || (num2 < num)) {
+                    num = num2;
+                    point = unsafe { g.smart_cursor_helper.targets.r() }.get(k);
+                }
+                k += 1;
+            }
+        }
+        if collision::in_tile_bounds(
+            g,
+            point.x,
+            point.y,
+            provided_info.reachable_start_x.get(),
+            provided_info.reachable_start_y.get(),
+            provided_info.reachable_end_x.get(),
+            provided_info.reachable_end_y.get(),
+        ) {
+            (*focused_x) = point.x;
+            (*focused_y) = point.y;
+        }
+    }
+    g.smart_cursor_helper.targets.get().clear();
+}
+
+/// `GameContent.SmartCursorHelper.TileTargetDesired` (SmartCursorHelper.cs:1400).
+#[inline]
+pub fn tile_target_desired<'a>(g: &'a Gen) -> bool {
+    if g.smart_cursor_helper.locked_continuity_coords.get().is_some() {
+        if (g.main.smart_cursor_showing.get() && (g.player.tile_target_x.get() == g.main.smart_cursor_x.get())) {
+            return (g.player.tile_target_y.get() == g.main.smart_cursor_y.get());
+        }
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.SmartCursorHelper.TryFindingPaintInplayerInventory` (SmartCursorHelper.cs:177).
+#[inline]
+pub fn try_finding_paint_inplayer_inventory<'a>(
+    g: &'a Gen,
+    mut provided_info: Ref<smart_cursor_helper_smart_cursor_usage_info::Object>,
+    paint_lookup: &mut i32,
+    coating_lookup: &mut i32,
+) {
+    let _ = provided_info.player.get().inventory.get();
+    (*paint_lookup) = 0i32;
+    (*coating_lookup) = 0i32;
+    if ((((provided_info.item.get().type_.get() == 1071i32) || (provided_info.item.get().type_.get() == 1543i32))
+        || (provided_info.item.get().type_.get() == 1072i32))
+        || (provided_info.item.get().type_.get() == 1544i32))
+    {
+        let mut item: Ref<item::Object> = player::find_paint_or_coating(g, &provided_info.player.get());
+        if !item.is_null() {
+            (*coating_lookup) = (item.paint_coating.get() as i32);
+            (*paint_lookup) = (item.paint.get() as i32);
+        }
+    }
+}
+
+/// `GameContent.SmartCursorHelper.UsingSmartCursorWithContinuity` (SmartCursorHelper.cs:167).
+#[inline]
+pub fn using_smart_cursor_with_continuity<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> bool {
+    let mut held_item: Ref<item::Object> = player::get_held_item(g, &player);
+    if (held_item.create_tile.get() >= 0i32) {
+        return unsafe { g.tile_id_sets.platforms.r() }.at((held_item.create_tile.get()) as usize).get();
+    }
+    return false;
 }

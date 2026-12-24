@@ -7,8 +7,8 @@ pub fn apply<'a>(g: &'a Gen, this: &Ref<gen_action::Object>, mut origin: Point, 
     let mut flag: bool = true;
     {
         let mut i: i32 = 0i32;
-        while (i < cut::<i32>("System.Array.Length")) {
-            flag = (flag & cut::<bool>("WorldBuilding.GenCondition.IsValid"));
+        while (i < unsafe { this.modifiers_conditions_conditions.r() }.len()) {
+            flag = (flag & gen_condition::is_valid(g, &unsafe { this.modifiers_conditions_conditions.r() }.at((i) as usize).get(), x, y));
             i += 1;
         }
     }

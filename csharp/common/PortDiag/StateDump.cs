@@ -41,7 +41,7 @@ internal static class StateDump
 
 	internal static void EndTick()
 	{
-		if (Dir == null) return;
+		if (Dir == null || StateScene.Loaded) return;
 		if (_ticks == null)
 		{
 			_ticks = new HashSet<long>((Environment.GetEnvironmentVariable("STATE_DUMP_TICKS") ?? "60").Split(',').Select(long.Parse));
@@ -82,7 +82,7 @@ internal static class StateDump
 			foreach (Type t in Roots().Select(f => f.DeclaringType).Distinct())
 				try { RuntimeHelpers.RunClassConstructor(t.TypeHandle); }
 				catch (Exception e) { Console.WriteLine("[STATE] " + t.FullName + " does not start: " + (e.InnerException ?? e).Message); }
-			if (StateScene.Name != "living") Write();
+			if (!StateScene.Loaded) Write();
 			if (until == "start")
 			{
 				typeof(Main).GetMethod("Initialize_Entities", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(new Main(), null);
@@ -95,7 +95,7 @@ internal static class StateDump
 			Main.rand = new Utilities.UnifiedRandom(12345);
 			Main.showSplash = false;
 			typeof(Main).GetMethod("Initialize", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(main, null);
-			if (StateScene.Name != "living") Write();
+			if (!StateScene.Loaded) Write();
 			if (until == "load") Load();
 		}
 		catch (Exception e) { Console.Error.WriteLine("[STATE] FAILED: " + e); code = 3; }
@@ -108,13 +108,14 @@ internal static class StateDump
 	{
 		IO.PlayerFileData player = Player.GetFileData(Environment.GetEnvironmentVariable("STATE_PLAYER"), cloudSave: false);
 		player.SetAsActive();
-		if (StateScene.Name != "living") Write();
+		if (!StateScene.Loaded) Write();
 		Main.rand = new Utilities.UnifiedRandom(777);
 		Main.ActiveWorldFileData = IO.WorldFile.GetAllMetadata(Environment.GetEnvironmentVariable("STATE_WORLD"), cloudSave: false);
 		var time = System.Diagnostics.Stopwatch.StartNew();
 		IO.WorldFile.LoadWorld();
 		Console.WriteLine($"[STATE] load: {time.ElapsedMilliseconds} ms, failed: {WorldGen.loadFailed} {IO.WorldFile.LastThrownLoadException}");
 		_noTiles = false;
+		if (StateScene.Name == "playing") { StatePlay.Play(Dir, player.Player, Write); return; }
 		if (StateScene.Name == "living") { StateLife.Play(Dir, player.Player, Write); return; }
 		Write();
 		// Without the achievements and the map, which a server does not have.
@@ -127,6 +128,7 @@ internal static class StateDump
 	private static bool Outside(Type t)
 	{
 		if (_outside.TryGetValue(t, out bool r)) return r;
+		if (t.IsArray) return _outside[t] = Outside(t.GetElementType());
 		string n = (t.IsGenericType ? t.GetGenericTypeDefinition().FullName.Split('`')[0] : t.FullName ?? "").Replace('+', '.');
 		bool Match(string rule) => rule.EndsWith(".") ? n.StartsWith(rule) : n == rule || n.StartsWith(rule + ".");
 		return _outside[t] = !t.IsEnum && (_out.Any(Match) && !_in.Any(Match));
@@ -235,6 +237,13 @@ internal static class StateDump
 			w.Write(tag);
 			w.Write(a.Rank);
 			for (int i = 0; i < a.Rank; i++) w.Write(a.GetLength(i));
+			if (tag != 0 && t.GetElementType().IsEnum && a.Rank == 1)
+			{
+				// Mono copies no enums.
+				Type under = Enum.GetUnderlyingType(t.GetElementType()); Array plain = Array.CreateInstance(under, a.Length);
+				for (int i = 0; i < a.Length; i++) plain.SetValue(Convert.ChangeType(a.GetValue(i), under), i);
+				a = plain;
+			}
 			if (tag != 0) { var raw = new byte[Buffer.ByteLength(a)]; Buffer.BlockCopy(a, 0, raw, 0, raw.Length); w.Write(raw); }
 			else foreach (object x in a) Value(w, x);
 			return;
@@ -281,12 +290,14 @@ internal static class StateDump
 			int statics = 0, objects = 0;
 			long at = w.BaseStream.Position;
 			w.Write(0);
-			foreach (FieldInfo f in Roots())
+			// Of `Main.instance` only these three are part of the state.
+			var held = Main.instance == null ? Enumerable.Empty<FieldInfo>() : new[] { "ChumBucketProjectileHelper", "shop", "_achievements" }.Select(n => typeof(Main).GetField(n, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic));
+			foreach (FieldInfo f in Roots().Concat(held))
 			{
 				m.SetLength(0);
 				if (f.FieldType.IsPointer) continue;
-				Value(b, f.GetValue(null));
-				string name = f.DeclaringType.FullName + "." + FieldName(f);
+				Value(b, f.GetValue(f.IsStatic ? null : Main.instance));
+				string name = f.DeclaringType.FullName + (f.IsStatic ? "." : ".instance.") + FieldName(f);
 				ulong h = Hash(m.GetBuffer(), (int)m.Length);
 				if (_statics.TryGetValue(name, out ulong old) && old == h) continue;
 				_statics[name] = h;

@@ -7,7 +7,7 @@ pub fn drop_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     {
         item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
             g,
-            Source("EntitySource_TileBreak"),
+            entity_source_tile_break::new(g, (this.position.get().x as i32), (this.position.get().y as i32)),
             ((this.position.get().x as i32) * 16i32),
             ((this.position.get().y as i32) * 16i32),
             32i32,
@@ -22,6 +22,20 @@ pub fn drop_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
         );
     }
     this.te_weapons_rack_item.set(item::new(g));
+}
+
+/// `GameContent.Tile_Entities.TEWeaponsRack.FitsWeaponFrame` (TEWeaponsRack.cs:178).
+#[inline]
+pub fn fits_weapon_frame<'a>(g: &'a Gen, mut i: Ref<item::Object>) -> bool {
+    if (!item::get_is_air(g, &i)
+        && ((i.fishing_pole.get() > 0i32) || unsafe { g.item_id_sets.can_be_placed_on_weapon_racks.r() }.at((i.type_.get()) as usize).get()))
+    {
+        return true;
+    }
+    if ((i.damage.get() > 0i32) && (i.use_style.get() != 0i32)) {
+        return (i.stack.get() > 0i32);
+    }
+    return false;
 }
 
 /// `GameContent.Tile_Entities.TEWeaponsRack.FixLoadedData` (TEWeaponsRack.cs:235).
@@ -65,6 +79,9 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     let mut result: Ref<tile_entity::Object> = Default::default();
     if (crate::given::tile_entity_at(g, num3, num4, &mut result, te_weapons_rack::is) && (result.te_weapons_rack_item.get().stack.get() > 0i32)) {
         te_weapons_rack::drop_item(g, &result);
+        if (g.main.net_mode.get() != 2i32) {
+            player::interrupt_item_usage_if_over_tile(g, &main::get_local_player(g), 471i32);
+        }
     }
     g.world_gen.destroy_object.set(true);
     {
@@ -84,7 +101,7 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     }
     item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
         g,
-        Source("EntitySource_TileBreak"),
+        entity_source_tile_break::new(g, num3, num4),
         (num3 * 16i32),
         (num4 * 16i32),
         48i32,
@@ -135,6 +152,71 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     o_
 }
 
+/// `GameContent.Tile_Entities.TEWeaponsRack.OnPlayerInteraction` (TEWeaponsRack.cs:155).
+#[inline]
+pub fn on_player_interaction<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut click_x: i32, mut click_y: i32) {
+    if (te_weapons_rack::fits_weapon_frame(g, player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get())
+        && !player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().favorited.get())
+    {
+        player::gamepad_enable_grapple_cooldown(g, &player);
+        te_weapons_rack::place_item_in_frame(g, player.clone(), click_x, click_y);
+        return;
+    }
+    let mut num: i32 = click_x;
+    let mut num2: i32 = click_y;
+    num = (num - (((g.grid.at(num, num2).frame_x.get() as i32) % 54i32) / 18i32));
+    num2 = (num2 - (((g.grid.at(num, num2).frame_y.get() as i32) % 54i32) / 18i32));
+    let mut result: Ref<tile_entity::Object> = Default::default();
+    if (crate::given::tile_entity_at(g, num, num2, &mut result, te_weapons_rack::is) && (result.te_weapons_rack_item.get().stack.get() > 0i32)) {
+        player::gamepad_enable_grapple_cooldown(g, &player);
+        world_gen::kill_tile(g, num, num2, true, false, false);
+    }
+}
+
+/// `GameContent.Tile_Entities.TEWeaponsRack.PlaceItemInFrame` (TEWeaponsRack.cs:191).
+pub fn place_item_in_frame<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut x: i32, mut y: i32) {
+    if !player::get_item_time_is_zero(g, &player) {
+        return;
+    }
+    x = (x - (((g.grid.at(x, y).frame_x.get() as i32) % 54i32) / 18i32));
+    y = (y - (((g.grid.at(x, y).frame_y.get() as i32) % 54i32) / 18i32));
+    let mut result: Ref<tile_entity::Object> = Default::default();
+    if !crate::given::tile_entity_at(g, x, y, &mut result, te_weapons_rack::is) {
+        return;
+    }
+    if (result.te_weapons_rack_item.get().stack.get() > 0i32) {
+        world_gen::kill_tile(g, x, y, true, false, false);
+    }
+    {
+        te_weapons_rack::try_placing(
+            g,
+            x,
+            y,
+            player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().type_.get(),
+            (player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().prefix.get() as i32),
+            1i32,
+        );
+    }
+    {
+        let hv_ = player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get();
+        let v_ = &hv_.stack;
+        let mut t_ = v_.get();
+        t_ -= 1;
+        v_.set(t_);
+    }
+    if (player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().stack.get() <= 0i32) {
+        crate::given::item_set_defaults(g, &player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get(), 0i32, Default::default());
+        crate::given::item_set_defaults(g, &g.main.mouse_item.get(), 0i32, Default::default());
+    }
+    if (player::get_selected_item(g, &player) == 58i32) {
+        g.main.mouse_item.set(player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().copy());
+    }
+    player.release_use_item.set(false);
+    player.mouse_interface.set(true);
+    player::play_dropped_item_animation(g, &player, 20i32);
+    world_gen::range_frame(g, x, y, (x + 3i32), (y + 3i32));
+}
+
 /// `GameContent.Tile_Entities.TEWeaponsRack.ReadExtraData` (TEWeaponsRack.cs:61).
 #[inline]
 pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {
@@ -152,7 +234,7 @@ pub fn try_placing<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut p
     if !crate::given::tile_entity_at(g, x, y, &mut result, te_weapons_rack::is) {
         item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
             g,
-            Source("EntitySource_TileBreak"),
+            entity_source_tile_break::new(g, x, y),
             (x * 16i32),
             (y * 16i32),
             16i32,

@@ -164,6 +164,7 @@ pub struct Object {
     pub modifiers_blotches_min_x: Var<i32>,
     pub modifiers_blotches_min_y: Var<i32>,
     pub modifiers_checkerboard_percentile: Var<i32>,
+    pub modifiers_conditions_conditions: Var<Arr<Ref<gen_condition::Object>>>,
     pub modifiers_dither_failure_chance: Var<f64>,
     pub modifiers_expand_x_expansion: Var<i32>,
     pub modifiers_expand_y_expansion: Var<i32>,
@@ -321,6 +322,9 @@ impl trs_worldgen::check::Fields for Object {
         }
         if matches!(self.kind.get(), KIND_MODIFIERS_CHECKERBOARD) {
             f("_percentile", &self.modifiers_checkerboard_percentile);
+        }
+        if matches!(self.kind.get(), KIND_MODIFIERS_CONDITIONS) {
+            f("_conditions", &self.modifiers_conditions_conditions);
         }
         if matches!(self.kind.get(), KIND_MODIFIERS_DITHER) {
             f("_failureChance", &self.modifiers_dither_failure_chance);

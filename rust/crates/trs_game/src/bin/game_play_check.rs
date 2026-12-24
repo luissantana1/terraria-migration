@@ -1,0 +1,318 @@
+//! Plan 75, 15b-5 on: repeats what vanilla played with a controlled character (csharp/common/PortDiag/StatePlay.cs) and compares every tick.
+//!   game_play_check DIR [--all] [--mistake] [--time] [--trace]
+//! After every tick the random streams, the player, the NPCs, the projectiles and the items must be vanilla's; after every group the whole state.
+//! `--mistake` puts the character one pixel to the side: the check must find it. `--time` only measures the ticks. `--trace` shows where each exception was thrown. Exit 0: everything is equal.
+
+use std::collections::BTreeMap;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::Path;
+use trs_game::entity::Body;
+use trs_game::game::Game;
+use trs_game::state::{entity_source_wiring, item, main as vanilla, mount, npc, player, player_selected_item_state};
+use trs_game::{effects, given, input};
+use trs_worldgen::dump::State;
+use trs_worldgen::rt::{Arr, Cut, Exception, NotPorted, Rand};
+use trs_worldgen::vals::Vector2;
+
+fn main() {
+    let code = std::thread::Builder::new().stack_size(1 << 30).spawn(check).unwrap().join().unwrap_or_else(|e| {
+        println!("outside a tick: {:?} {:?}", e.downcast_ref::<NotPorted>().map(|n| n.0), e.downcast_ref::<Exception>().map(|x| &x.0));
+        101
+    });
+    std::process::exit(code);
+}
+
+fn all<T: Clone>(a: &Arr<T>) -> Vec<T> {
+    (0..a.len() as usize).map(|i| a.at(i).get()).collect()
+}
+
+struct Hash(u64);
+impl Hash {
+    fn new() -> Self {
+        Hash(14695981039346656037)
+    }
+    fn i(&mut self, v: i32) {
+        self.0 = (self.0 ^ v as u32 as u64).wrapping_mul(1099511628211);
+    }
+    fn f(&mut self, v: f32) {
+        self.i(v.to_bits() as i32);
+    }
+    fn body(&mut self, who: i32, e: &impl Body, direction: i32, wet: bool) {
+        self.i(who);
+        let (p, v) = (e.position().get(), e.velocity().get());
+        [p.x, p.y, v.x, v.y].map(|v| self.f(v));
+        [direction, e.width().get(), e.height().get(), wet as i32].map(|v| self.i(v));
+    }
+    fn done(self) -> String {
+        format!("{:x}", self.0 as u32)
+    }
+}
+
+fn stream(r: &Rand) -> String {
+    let (inext, seeds) = r.state();
+    let mut h = Hash::new();
+    h.i(inext as i32);
+    seeds.iter().for_each(|s| h.i(*s));
+    h.done()
+}
+
+/// The hashes of `StatePlay.Hashes`, by name.
+fn hashes(g: &Game) -> BTreeMap<String, String> {
+    let mut r = BTreeMap::new();
+    r.insert("main".into(), stream(&g.rand()));
+    for (k, s) in g.main.rngs.get().to_vec() {
+        r.insert(k.0.as_deref().unwrap_or("").replace(' ', "_"), stream(&s));
+    }
+    let p = g.main.player.get().at(0).get();
+    let mut h = Hash::new();
+    h.body(p.who_am_i.get(), &p, p.direction.get(), p.wet.get());
+    let held = p.inventory.get().at(player::get_selected_item(g, &p) as usize).get();
+    let m = p.mount.get();
+    [p.stat_life.get(), p.stat_mana.get(), p.item_animation.get(), p.item_time.get(), player::get_selected_item(g, &p), p.life_regen.get(), p.stat_defense.get(), p.immune_time.get(), p.fall_start.get(), m.type_.get(), m.frame.get(), held.type_.get(), held.stack.get(), p.dead.get() as i32, p.breath.get(), p.jump.get()].map(|v| h.i(v));
+    let at = p.item_location.get();
+    [p.item_rotation.get(), at.x, at.y, p.wing_time.get(), p.gravity.get(), p.max_run_speed.get(), p.run_acceleration.get()].map(|v| h.f(v));
+    all(&p.buff_type.get()).iter().zip(all(&p.buff_time.get())).for_each(|(a, b)| {
+        h.i(*a);
+        h.i(b);
+    });
+    r.insert("players".into(), h.done());
+    let mut h = Hash::new();
+    for n in all(&g.main.npc.get()).iter().filter(|n| n.active.get()) {
+        h.body(n.who_am_i.get(), n, n.direction.get(), n.wet.get());
+        [n.type_.get(), n.life.get(), n.target.get()].map(|v| h.i(v));
+        all(&n.ai.get()).iter().chain(&all(&n.local_ai.get())).for_each(|a| h.f(*a));
+        h.i(n.frame.get().y);
+        h.f(n.rotation.get());
+        h.f(n.frame_counter.get() as f32);
+    }
+    r.insert("npcs".into(), h.done());
+    let mut h = Hash::new();
+    for n in all(&g.main.projectile.get()).iter().filter(|n| n.active.get()) {
+        h.body(n.who_am_i.get(), n, n.direction.get(), n.wet.get());
+        [n.type_.get(), n.time_left.get(), n.damage.get()].map(|v| h.i(v));
+        h.f(n.knock_back.get());
+        all(&n.ai.get()).iter().chain(&all(&n.local_ai.get())).for_each(|a| h.f(*a));
+        h.f(n.rotation.get());
+        h.i(n.frame.get());
+    }
+    r.insert("projectiles".into(), h.done());
+    let mut h = Hash::new();
+    for n in all(&g.main.item.get()).iter().filter(|n| n.inner.get().type_.get() != 0) {
+        h.body(n.who_am_i.get(), n, n.direction.get(), n.wet.get());
+        let i = n.inner.get();
+        [i.type_.get(), i.stack.get(), i.prefix.get() as i32].map(|v| h.i(v));
+    }
+    r.insert("items".into(), h.done());
+    r
+}
+
+fn call(g: &Game, kind: &str, [a, b, c, d]: [i32; 4]) {
+    let m = &g.main;
+    let p = m.player.get().at(0).get();
+    match kind {
+        "I" => {
+            input::hold(g, &p, a as u32, b, c);
+            vanilla::do_update_in_world(g, &Cut);
+            effects::sweep(g);
+            // The mist of a graveyard (`StatePlay.Mist`).
+            if player::get_zone_graveyard(g, &p) {
+                for (k, s) in m.rngs.get().to_vec() {
+                    if k == trs_worldgen::rt::Str::new("DoUpdateInWorld") {
+                        s.set_seed(m.game_update_count.get() as i32);
+                    }
+                }
+            }
+        }
+        "g" => {
+            let i = p.inventory.get().at(a as usize).get();
+            given::item_set_defaults(g, &i, b, Default::default());
+            if d > 0 {
+                given::item_prefix_i32(g, &i, d);
+            }
+            i.stack.set(c.min(i.max_stack.get()));
+        }
+        "a" => given::item_set_defaults(g, &p.armor.get().at(a as usize).get(), b, Default::default()),
+        "q" => given::item_set_defaults(g, &p.misc_equips.get().at(a as usize).get(), b, Default::default()),
+        "s" => {
+            let mut s = p.selected_item_state.get();
+            player_selected_item_state::select(g, &mut s, a);
+            p.selected_item_state.set(s);
+        }
+        "b" => player::add_buff(g, &p, a, b, false),
+        "n" => {
+            let at = player::entity_get_center(g, &p);
+            drop(npc::new_npc(g, entity_source_wiring::new(g, 0, 0), at.x as i32 + b, at.y as i32 + c, a, 0, 0.0, 0.0, 0.0, 0.0, 255))
+        }
+        "t" => {
+            p.position.set(Vector2 { x: (a * 16 + 8 - p.width.get() / 2) as f32, y: (b * 16 - p.height.get()) as f32 });
+            p.velocity.set(Vector2::zero());
+            p.fall_start.set(b - 2);
+            p.old_position.set(p.position.get());
+        }
+        "z" => {
+            effects::sweep(g);
+            all(&m.npc.get()).iter().for_each(|n| n.active.set(false));
+            all(&m.projectile.get()).iter().for_each(|n| n.active.set(false));
+            all(&m.item.get()).iter().for_each(|n| item::turn_to_air(g, &n.inner.get()));
+            for k in 0..p.buff_type.get().len() as usize {
+                p.buff_type.get().at(k).set(0);
+                p.buff_time.get().at(k).set(0);
+            }
+            for l in [p.armor.get(), p.misc_equips.get(), p.inventory.get()] {
+                all(&l).iter().for_each(|i| item::turn_to_air(g, i));
+            }
+            p.stat_life_max.set(100);
+            p.stat_life.set(100);
+            p.dead.set(false);
+            p.respawn_timer.set(0);
+            p.grap_count.set(0);
+            mount::dismount(g, &p.mount.get(), p.clone(), false);
+        }
+        "v" => match a {
+            0 => m.day_time.set(b != 0),
+            1 => m.time.set(b as f64),
+            2 => m.hard_mode.set(b != 0),
+            3 => m.blood_moon.set(b != 0),
+            4 => {
+                p.stat_life_max.set(b);
+                p.stat_life.set(b);
+                p.stat_mana_max.set(200);
+                p.stat_mana.set(200);
+            }
+            _ => p.stat_life.set(b),
+        },
+        _ => panic!("a line of kind {kind}"),
+    }
+}
+
+/// The recorded game, with the English texts as vanilla has them.
+fn load(s: &State) -> Game {
+    let g = Game::load(s);
+    let home = std::env::var("HOME").expect("HOME");
+    *g.language.borrow_mut() = Some(trs_lang::data::load_english(&Path::new(&home).join(".local/share/terraria-rs/lang/en-US")).expect("the English texts"));
+    g
+}
+
+/// What is active in the world.
+fn list(g: &Game, when: &str) {
+    println!("{when} line:");
+    for (i, p) in all(&g.main.projectile.get()).iter().enumerate().filter(|(_, p)| p.active.get()) {
+        println!("  projectile {i}: type {} style {} at {:?} speed {:?} ai {:?} left {} damage {}", p.type_.get(), p.ai_style.get(), p.position.get(), p.velocity.get(), all(&p.ai.get()), p.time_left.get(), p.damage.get());
+    }
+    for (i, n) in all(&g.main.npc.get()).iter().enumerate().filter(|(_, n)| n.active.get()) {
+        println!("  npc {i}: type {} style {} at {:?} speed {:?} ai {:?} life {}", n.type_.get(), n.ai_style.get(), n.position.get(), n.velocity.get(), all(&n.ai.get()), n.life.get());
+    }
+    for (i, n) in all(&g.main.item.get()).iter().enumerate().filter(|(_, n)| !item::get_is_air(g, &n.inner.get())) {
+        println!("  item {i}: type {} x{} at {:?} speed {:?}", n.inner.get().type_.get(), n.inner.get().stack.get(), n.position.get(), n.velocity.get());
+    }
+}
+
+fn check() -> i32 {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let has = |n: &str| args.iter().any(|a| a == n);
+    let dir = Path::new(args.iter().find(|a| !a.starts_with("--")).expect("usage: game_play_check DIR [--all] [--mistake] [--time]"));
+    let show = if has("--all") { usize::MAX } else { 12 };
+    let calls = std::fs::read_to_string(dir.join("calls.txt")).expect("calls.txt");
+    let first = calls.lines().position(|l| l.starts_with('W')).expect("a state");
+    let mut s = State::open(dir).expect("state_000.bin");
+    let mut g = load(&s);
+    if !g.main.ded_serv.get() {
+        println!("the state is not a server's");
+        return 1;
+    }
+    if has("--mistake") {
+        let p = g.main.player.get().at(0).get();
+        let at = p.position.get();
+        p.position.set(Vector2 { x: at.x + 1.0, y: at.y });
+    }
+    let trace = has("--trace");
+    std::panic::set_hook(Box::new(move |i| {
+        let known = i.payload().downcast_ref::<NotPorted>().map(|n| n.0.to_string()).or(i.payload().downcast_ref::<Exception>().map(|x| x.0.to_string()));
+        if known.is_none() || trace {
+            eprintln!("{i} {known:?}\n{}", std::backtrace::Backtrace::force_capture().to_string().lines().filter(|l| l.contains("trs_")).take(12).collect::<Vec<_>>().join("\n"));
+        }
+    }));
+    let (mut good, mut bad, mut group, mut lost, mut ticks, mut took, mut slowest) = (0, 0, 0, false, 0u32, std::time::Duration::ZERO, std::time::Duration::ZERO);
+    let mut stops: BTreeMap<String, usize> = BTreeMap::new();
+    let mut lines = String::new();
+    for (number, line) in calls.lines().enumerate() {
+        let f: Vec<&str> = line.split(' ').collect();
+        match f[0] {
+            "N" => continue,
+            // The first state is the one the check starts from.
+            "W" if number == first => continue,
+            _ if number < first => continue,
+            "W" => {
+                group += 1;
+                if has("--time") {
+                    continue;
+                }
+                if s.advance().is_err() {
+                    println!("group {group}: no state file");
+                    return 1;
+                }
+                let (mut d, missing) = g.compare(&s);
+                // How dust and gore move on is the client's.
+                d.retain(|d| !["Terraria.Main.gore[", "Terraria.Main.dust[", "UpdateGores", "UpdateDust", "Terraria.Audio.SoundStyle._random", "Terraria.Audio.LegacySoundStyle.Random", "Time._dateData", "dpsEnd._dateData", "dpsStart._dateData", "dpsLastHit._dateData", "Terraria.Main.clientPlayer."].iter().any(|n| d.contains(n)));
+                d.retain(|d| !(d.to_lowercase().contains("givenname") && d.contains("Names")));
+                println!("group {group}: {}{}", if d.is_empty() && missing.is_empty() { "the whole state is the same".into() } else { format!("{} DIFFERENCES", d.len() + missing.len()) }, std::mem::take(&mut lines));
+                if !lost || show > 12 {
+                    d.iter().chain(&missing).take(show).for_each(|d| println!("  {d:.240}"));
+                }
+                bad += (!d.is_empty() || !missing.is_empty()) as usize;
+                g = load(&s);
+                lost = false;
+                continue;
+            }
+            _ => {}
+        }
+        if lost && !has("--all") {
+            bad += (f[0] == "I") as usize;
+            continue;
+        }
+        let a = [1, 2, 3, 4].map(|k| f[k].parse::<i32>().unwrap());
+        let start = std::time::Instant::now();
+        if has("--list") {
+            list(&g, "before");
+        }
+        let r = catch_unwind(AssertUnwindSafe(|| call(&g, f[0], a)));
+        if has("--list") {
+            list(&g, "after");
+        }
+        let time = start.elapsed();
+        if f[0] == "I" {
+            ticks += 1;
+            took += time;
+            slowest = slowest.max(time);
+        }
+        let threw = r.err().map(|e| match (e.downcast_ref::<NotPorted>(), e.downcast_ref::<Exception>()) {
+            (Some(n), _) => {
+                *stops.entry(n.0.to_string()).or_default() += 1;
+                format!("stopped: {}", n.0)
+            }
+            (_, Some(x)) => format!("threw {}", x.0),
+            _ => "panicked".into(),
+        });
+        g.sync.take();
+        g.effects.take();
+        if has("--time") {
+            continue;
+        }
+        let vanilla: Vec<(&str, &str)> = f[5..].iter().filter_map(|x| x.split_once('=')).filter(|(k, _)| !matches!(*k, "UpdateGores" | "UpdateDust")).collect();
+        let now = if f[0] == "I" { hashes(&g) } else { BTreeMap::new() };
+        let wrong: Vec<&str> = vanilla.iter().filter(|(k, v)| now.get(*k).map(|n| n != v).unwrap_or(true)).map(|(k, _)| *k).collect();
+        let same_end = threw.as_ref().is_some_and(|t| t.starts_with("threw")) == line.contains(" throws ") && !threw.as_ref().is_some_and(|t| !t.starts_with("threw"));
+        if wrong.is_empty() && same_end {
+            good += (f[0] == "I") as usize;
+        } else {
+            bad += 1;
+            let p = g.main.player.get().at(0).get();
+            let held = p.inventory.get().at(player::get_selected_item(&g, &p) as usize).get().type_.get();
+            lines += &format!("\n  line {number}: {} {a:?}: different {wrong:?}; {}; item in hand {held}", f[0], threw.as_deref().unwrap_or("ended"));
+            lost = true;
+        }
+    }
+    stops.iter().for_each(|(n, k)| println!("{k} x {n:.200}"));
+    println!("{good} ticks the same, {bad} different or not reached; {ticks} ticks made, {:.2} ms each, the slowest {:.1} ms", took.as_secs_f64() * 1000.0 / ticks.max(1) as f64, slowest.as_secs_f64() * 1000.0);
+    (bad > 0) as i32
+}

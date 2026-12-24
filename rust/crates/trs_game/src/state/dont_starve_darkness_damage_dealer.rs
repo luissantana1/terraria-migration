@@ -31,6 +31,37 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `GameContent.DontStarveDarknessDamageDealer.GetDarknessDamagePerHit` (DontStarveDarknessDamageDealer.cs:33).
+#[inline]
+pub fn get_darkness_damage_per_hit<'a>(g: &'a Gen) -> i32 {
+    return 250i32;
+}
+
+/// `GameContent.DontStarveDarknessDamageDealer.GetDarknessTimeBeforeStartingHits` (DontStarveDarknessDamageDealer.cs:38).
+#[inline]
+pub fn get_darkness_time_before_starting_hits<'a>(g: &'a Gen) -> i32 {
+    return 120i32;
+}
+
+/// `GameContent.DontStarveDarknessDamageDealer.GetDarknessTimeForMessage` (DontStarveDarknessDamageDealer.cs:43).
+#[inline]
+pub fn get_darkness_time_for_message<'a>(g: &'a Gen) -> i32 {
+    return 60i32;
+}
+
+/// `GameContent.DontStarveDarknessDamageDealer.IsPlayerSafe` (DontStarveDarknessDamageDealer.cs:98).
+#[inline]
+pub fn is_player_safe<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> bool {
+    return ((lighting::get_color_i32_i32(
+        g,
+        (i32_f64((player::entity_get_center(g, &player).x as f64)) / 16i32),
+        (i32_f64((player::entity_get_center(g, &player).y as f64)) / 16i32),
+    ))
+    .to_vector3()
+    .length()
+        >= 0.1f32);
+}
+
 /// `GameContent.DontStarveDarknessDamageDealer.Reset` (DontStarveDarknessDamageDealer.cs:20).
 #[inline]
 pub fn reset<'a>(g: &'a Gen) {
@@ -44,4 +75,50 @@ pub fn reset<'a>(g: &'a Gen) {
 pub fn reset_timer<'a>(g: &'a Gen) {
     g.dont_starve_darkness_damage_dealer.darkness_timer.set((-1i32));
     g.dont_starve_darkness_damage_dealer.darkness_hit_timer.set(0i32);
+}
+
+/// `GameContent.DontStarveDarknessDamageDealer.Update` (DontStarveDarknessDamageDealer.cs:48).
+#[inline]
+pub fn update<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
+    if (((player.dead.get() || !focus_helper::get_allow_dont_starve_darkness_damage(g)) || player.shimmering.get())
+        || g.main.disable_dont_starve_darkness_damage.get())
+    {
+        dont_starve_darkness_damage_dealer::reset_timer(g);
+        return;
+    }
+    dont_starve_darkness_damage_dealer::update_darkness_state(g, player.clone());
+    let mut darkness_time_before_starting_hits: i32 = dont_starve_darkness_damage_dealer::get_darkness_time_before_starting_hits(g);
+    if (g.dont_starve_darkness_damage_dealer.darkness_timer.get() >= darkness_time_before_starting_hits) {
+        g.dont_starve_darkness_damage_dealer.darkness_timer.set(darkness_time_before_starting_hits);
+        g.dont_starve_darkness_damage_dealer.darkness_hit_timer.set(g.dont_starve_darkness_damage_dealer.darkness_hit_timer.get() + 1);
+        if ((g.dont_starve_darkness_damage_dealer.darkness_hit_timer.get() > 60i32) && !player.immune.get()) {
+            let mut darkness_damage_per_hit: i32 = dont_starve_darkness_damage_dealer::get_darkness_damage_per_hit(g);
+            crate::effects::sound_at(g, &g.sound_id.item1.get(), player::entity_get_center(g, &player), 0.0f32, 1.0f32);
+            player::hurt(g, &player, player_death_reason::by_other(g, 17i32), darkness_damage_per_hit, 0i32, false, false, false, (-1i32), true);
+            g.dont_starve_darkness_damage_dealer.darkness_hit_timer.set(0i32);
+        }
+    }
+}
+
+/// `GameContent.DontStarveDarknessDamageDealer.UpdateDarknessState` (DontStarveDarknessDamageDealer.cs:71).
+#[inline]
+pub fn update_darkness_state<'a>(g: &'a Gen, mut player: Ref<player::Object>) {
+    if dont_starve_darkness_damage_dealer::is_player_safe(g, player.clone()) {
+        if g.dont_starve_darkness_damage_dealer.said_message.get() {
+            if !g.main.get_good_world.get() {
+                crate::sync::new_text(g, crate::given::text(g, &Str::new("Game.DarknessSafe"), &[]), 50u8, 200u8, 50u8);
+            }
+            g.dont_starve_darkness_damage_dealer.said_message.set(false);
+        }
+        dont_starve_darkness_damage_dealer::reset_timer(g);
+        return;
+    }
+    let mut darkness_time_for_message: i32 = dont_starve_darkness_damage_dealer::get_darkness_time_for_message(g);
+    if ((g.dont_starve_darkness_damage_dealer.darkness_timer.get() >= darkness_time_for_message) && !g.dont_starve_darkness_damage_dealer.said_message.get()) {
+        if !g.main.get_good_world.get() {
+            crate::sync::new_text(g, crate::given::text(g, &Str::new("Game.DarknessDanger"), &[]), 200u8, 50u8, 50u8);
+        }
+        g.dont_starve_darkness_damage_dealer.said_message.set(true);
+    }
+    g.dont_starve_darkness_damage_dealer.darkness_timer.set(g.dont_starve_darkness_damage_dealer.darkness_timer.get() + 1);
 }

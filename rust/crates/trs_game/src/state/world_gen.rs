@@ -304,6 +304,28 @@ impl Statics {
     }
 }
 
+/// `WorldGen.ActiveAndWalkableTile` (WorldGen.cs:71076).
+#[inline]
+pub fn active_and_walkable_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
+    match attempt(|| -> Flow<bool> {
+        let mut tile: TileRef<'a> = g.grid.at(i, j);
+        if tile.is_null() {
+            return Flow::Return(true);
+        }
+        if ((tile::active(g, tile) && unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get()) && !tile::in_active(g, tile)) {
+            return Flow::Return(true);
+        }
+        Flow::Next
+    }) {
+        Some(Flow::Return(v_)) => {
+            return v_;
+        }
+        Some(_) => {}
+        None => {}
+    }
+    return false;
+}
+
 /// `WorldGen.AddUpAlignmentCounts` (WorldGen.cs:72023).
 pub fn add_up_alignment_counts<'a>(g: &'a Gen, mut clear_counts: bool) {
     if clear_counts {
@@ -504,7 +526,7 @@ pub fn attempt_fossil_shattering<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut til
                         && (g.rand().next_i32(max_value) == 0i32))
                     {
                         world_gen::kill_tile(g, k, l, false, false, true);
-                        {
+                        if (g.main.net_mode.get() == 2i32) {
                             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (k as f32), (l as f32), 0.0f32, 0i32, 0i32, 0i32);
                         }
                     }
@@ -597,7 +619,7 @@ pub fn attempt_to_generate_plantera_bulb_at<'a>(g: &'a Gen, mut i: i32, mut j: i
             world_gen::square_tile_frame(g, i, j, true);
             world_gen::square_tile_frame(g, (i + 2i32), j, true);
             world_gen::square_tile_frame(g, (i - 1i32), j, true);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 8i32, 0u8);
             }
             return true;
@@ -608,7 +630,7 @@ pub fn attempt_to_generate_plantera_bulb_at<'a>(g: &'a Gen, mut i: i32, mut j: i
             world_gen::square_tile_frame(g, i, j, true);
             world_gen::square_tile_frame(g, (i + 2i32), j, true);
             world_gen::square_tile_frame(g, (i - 1i32), j, true);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 5i32, 0u8);
             }
             return true;
@@ -799,11 +821,8 @@ pub fn bottom_edge_can_be_attached_to<'a>(g: &'a Gen, mut i: i32, mut j: i32) ->
 
 /// `WorldGen.BroadcastText` (WorldGen.cs:88434).
 #[inline]
-pub fn broadcast_text_network_text_color<'a>(g: &'a Gen, mut text: Cut, mut color: Color) {
-    {
-        let n1_: i32 = (-1i32);
-        crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n1_ as f64]);
-    };
+pub fn broadcast_text_network_text_color<'a>(g: &'a Gen, mut text: Str, mut color: Color) {
+    crate::sync::broadcast_chat_message(g, text.clone(), color, (-1i32));
 }
 
 /// `WorldGen.BunnyCannonCanFire` (WorldGen.cs:51242).
@@ -1218,6 +1237,21 @@ pub fn can_kill_tile_i32_i32_ref_bool<'a>(g: &'a Gen, mut i: i32, mut j: i32, bl
         _ => {}
     }
     return true;
+}
+
+/// `WorldGen.CanKillTile` (WorldGen.cs:62813).
+#[inline]
+pub fn can_kill_tile_i32_i32_special_kill_tile_context<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut context: i32) -> bool {
+    if (context == 1i32) {
+        let mut tile: TileRef<'a> = g.grid.at(i, j);
+        if tile.is_null() {
+            return false;
+        }
+        if (((tile.type_.get() as i32) == 2i32) || ((tile.type_.get() as i32) == 109i32)) {
+            return true;
+        }
+    }
+    return world_gen::can_kill_tile_i32_i32(g, i, j);
 }
 
 /// `WorldGen.CanPlaceProjectilePressurePad` (WorldGen.cs:87911).
@@ -1667,6 +1701,9 @@ pub fn check1x2_top<'a>(g: &'a Gen, mut x: i32, mut j: i32, mut type_: u16) {
         && (result.te_dead_cells_display_jar_item.get().stack.get() > 0i32))
     {
         te_dead_cells_display_jar::drop_item(g, &result);
+        if (g.main.net_mode.get() != 2i32) {
+            player::interrupt_item_usage_if_over_tile(g, &main::get_local_player(g), 698i32);
+        }
     }
     if ((g.grid.at(x, num).type_.get() as i32) == (type_ as i32)) {
         world_gen::kill_tile(g, x, num, false, false, false);
@@ -2544,16 +2581,7 @@ pub fn check2x1<'a>(g: &'a Gen, mut i: i32, mut y: i32, mut type_: u16) {
             Default::default(),
             Default::default(),
         );
-        {
-            let n6_: i32 = 13i32;
-            let n7_: i32 = (i * 16i32);
-            let n8_: i32 = (y * 16i32);
-            let n9_: i32 = 1i32;
-            let n10_: f32 = 1.0f32;
-            let n11_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n6_ as f64, n7_ as f64, n8_ as f64, n9_ as f64, n10_ as f64, n11_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 13i32, (i * 16i32), (y * 16i32), 1i32, 1.0f32, 0.0f32);
     }
     match type_ {
         103u16 => {
@@ -2582,16 +2610,7 @@ pub fn check2x1<'a>(g: &'a Gen, mut i: i32, mut y: i32, mut type_: u16) {
                 Default::default(),
                 Default::default(),
             );
-            {
-                let n14_: i32 = 13i32;
-                let n15_: i32 = (i * 16i32);
-                let n16_: i32 = (y * 16i32);
-                let n17_: i32 = 1i32;
-                let n18_: f32 = 1.0f32;
-                let n19_: f32 = 0.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n14_ as f64, n15_ as f64, n16_ as f64, n17_ as f64, n18_ as f64, n19_ as f64]);
-                Cut
-            };
+            crate::effects::sound_of_near(g, 13i32, (i * 16i32), (y * 16i32), 1i32, 1.0f32, 0.0f32);
         }
         134u16 => {
             if (num3 == 1i32) {
@@ -7067,30 +7086,9 @@ pub fn check3x3<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             231i32 => {
                 let mut num10: i32 = (((i + 1i32) * 16i32) + 8i32);
                 let mut num11: i32 = (j * 16i32);
-                {
-                    let n12_: Vector2 = Vector2::new_f32_f32((num10 as f32), (num11 as f32));
-                    let n13_: Vector2 = Default::default();
-                    let n14_: i32 = 300i32;
-                    let n15_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n12_.x as f64, n12_.y as f64, n13_.x as f64, n13_.y as f64, n14_ as f64, n15_ as f64]);
-                    600i32
-                };
-                {
-                    let n16_: Vector2 = Vector2::new_f32_f32((num10 as f32), ((num11 + 8i32) as f32));
-                    let n17_: Vector2 = Default::default();
-                    let n18_: i32 = 301i32;
-                    let n19_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n16_.x as f64, n16_.y as f64, n17_.x as f64, n17_.y as f64, n18_ as f64, n19_ as f64]);
-                    600i32
-                };
-                {
-                    let n20_: Vector2 = Vector2::new_f32_f32((num10 as f32), ((num11 + 16i32) as f32));
-                    let n21_: Vector2 = Default::default();
-                    let n22_: i32 = 302i32;
-                    let n23_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n20_.x as f64, n20_.y as f64, n21_.x as f64, n21_.y as f64, n22_ as f64, n23_ as f64]);
-                    600i32
-                };
+                crate::effects::new_gore(g, gore::new_gore, Vector2::new_f32_f32((num10 as f32), (num11 as f32)), Default::default(), 300i32, 1.0f32);
+                crate::effects::new_gore(g, gore::new_gore, Vector2::new_f32_f32((num10 as f32), ((num11 + 8i32) as f32)), Default::default(), 301i32, 1.0f32);
+                crate::effects::new_gore(g, gore::new_gore, Vector2::new_f32_f32((num10 as f32), ((num11 + 16i32) as f32)), Default::default(), 302i32, 1.0f32);
                 let mut num12: f32 = ((i * 16i32) as f32);
                 let mut num13: f32 = ((j * 16i32) as f32);
                 let mut num14: f32 = (-1.0f32);
@@ -10444,13 +10442,13 @@ pub fn check_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
                     if ((g.grid.at(x, y).liquid.get() as i32) > 16i32) {
                         if ((g.grid.at(x, y).type_.get() as i32) == 83i32) {
                             g.grid.at(x, y).type_.set(84u16);
-                            {
+                            if (g.main.net_mode.get() == 2i32) {
                                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
                             }
                         }
                     } else if ((g.grid.at(x, y).type_.get() as i32) == 84i32) {
                         g.grid.at(x, y).type_.set(83u16);
-                        {
+                        if (g.main.net_mode.get() == 2i32) {
                             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
                         }
                     }
@@ -10542,7 +10540,7 @@ pub fn check_bamboo<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     }
     if (!tile::active(g, tile) || (((tile.type_.get() as i32) != 60i32) && ((tile.type_.get() as i32) != 571i32))) {
         world_gen::kill_tile(g, x, y, false, false, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         world_gen::square_tile_frame(g, x, y, true);
@@ -10564,26 +10562,26 @@ pub fn check_bamboo<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
         if flag {
             if ((num2 < 5i32) || (num2 > 14i32)) {
                 tile3.frame_x.set(((g.rand().next_i32_i32(5i32, 15i32) * 18i32) as i16));
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
                 }
             }
         } else if ((num2 < 1i32) || (num2 > 4i32)) {
             tile3.frame_x.set(((g.rand().next_i32_i32(1i32, 5i32) * 18i32) as i16));
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
         }
     } else if flag {
         if ((num2 < 15i32) || (num2 > 19i32)) {
             tile3.frame_x.set(((g.rand().next_i32_i32(15i32, 20i32) * 18i32) as i16));
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
         }
     } else if (num2 != 0i32) {
         tile3.frame_x.set(0i16);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
         }
     }
@@ -11332,7 +11330,7 @@ pub fn check_cat_tail<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
             while (i <= num2) {
                 if ((!g.grid.at(x, i).is_null() && tile::active(g, g.grid.at(x, i))) && ((g.grid.at(x, i).type_.get() as i32) == 519i32)) {
                     world_gen::kill_tile(g, x, i, false, false, false);
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (i as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                     world_gen::square_tile_frame(g, x, i, true);
@@ -11349,7 +11347,7 @@ pub fn check_cat_tail<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
             while (k < num2) {
                 if ((!g.grid.at(x, k).is_null() && tile::active(g, g.grid.at(x, k))) && ((g.grid.at(x, k).type_.get() as i32) == 519i32)) {
                     g.grid.at(x, k).frame_y.set((num5 as i16));
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, num, 0u8);
                     }
                 }
@@ -11951,7 +11949,7 @@ pub fn check_exploit_destroy_queue<'a>(g: &'a Gen) {
         let mut point: Point = g.world_gen.exploit_destroy_queue.get().dequeue();
         if tile::active(g, framing::get_tile_safely_i32_i32(g, point.x, point.y)) {
             world_gen::square_tile_frame(g, point.x, point.y, true);
-            {
+            if (g.main.net_mode.get() != 0i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), point.x, point.y, 0u8);
             }
         }
@@ -11969,6 +11967,9 @@ pub fn check_food_platter<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32
         && (result.te_food_platter_item.get().stack.get() > 0i32))
     {
         te_food_platter::drop_item(g, &result);
+        if (g.main.net_mode.get() != 2i32) {
+            player::interrupt_item_usage_if_over_tile(g, &main::get_local_player(g), 520i32);
+        }
     }
     g.world_gen.destroy_object.set(true);
     if ((g.grid.at(x, y).type_.get() as i32) == type_) {
@@ -12296,7 +12297,7 @@ pub fn check_jungle_plant<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32
 pub fn check_lily_pad<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     if ((tile::liquid_type(g, g.grid.at(x, y)) as i32) != 0i32) {
         world_gen::kill_tile(g, x, y, false, false, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         return;
@@ -12325,7 +12326,7 @@ pub fn check_lily_pad<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     if (num2 >= 0i32) {
         if (num2 != (g.grid.at(x, y).frame_y.get() as i32)) {
             g.grid.at(x, y).frame_y.set((num2 as i16));
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
         }
@@ -12340,7 +12341,7 @@ pub fn check_lily_pad<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
             tile::active_bool(g, g.grid.at(x, y), false);
             g.grid.at(x, y).type_.set(0u16);
             world_gen::square_tile_frame(g, x, (y - 1i32), false);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), x, (y - 1i32), 1i32, 2i32, 0u8);
             }
         } else {
@@ -12359,7 +12360,7 @@ pub fn check_lily_pad<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
                 tile::active_bool(g, g.grid.at(x, y), false);
                 g.grid.at(x, y).type_.set(0u16);
                 world_gen::square_tile_frame(g, x, (y + 1i32), false);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 1i32, 2i32, 0u8);
                 }
             } else if ((tile::active(g, tile_safely) && !unsafe { g.tile_id_sets.platforms.r() }.at((tile_safely.type_.get() as i32) as usize).get())
@@ -12367,14 +12368,14 @@ pub fn check_lily_pad<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
                     || unsafe { g.main.tile_solid_top.r() }.at((tile_safely.type_.get() as i32) as usize).get()))
             {
                 world_gen::kill_tile(g, x, y, false, false, false);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
         }
     } else {
         world_gen::kill_tile(g, x, y, false, false, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
@@ -13097,12 +13098,11 @@ pub fn check_orb<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                         }
                     }
                 } else {
-                    let mut localized_text: Cut = Cut;
-                    if (g.world_gen.shadow_orb_count.get() == 2i32) {}
-                    {
-                        let n12_: i32 = (-1i32);
-                        crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n12_ as f64]);
-                    };
+                    let mut localized_text: Str = crate::given::lang(g, "misc", 10i32);
+                    if (g.world_gen.shadow_orb_count.get() == 2i32) {
+                        localized_text = crate::given::lang(g, "misc", 11i32);
+                    }
+                    crate::sync::broadcast_chat_message(g, localized_text.clone(), g.chat_colors.world.get(), (-1i32));
                 }
                 achievements_helper::notify_progression_event(g, 7i32);
             }
@@ -13110,27 +13110,9 @@ pub fn check_orb<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
         }
     }
     if flag {
-        {
-            let n13_: i32 = 4i32;
-            let n14_: i32 = (i * 16i32);
-            let n15_: i32 = (j * 16i32);
-            let n16_: i32 = 1i32;
-            let n17_: f32 = 1.0f32;
-            let n18_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n13_ as f64, n14_ as f64, n15_ as f64, n16_ as f64, n17_ as f64, n18_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 4i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     } else {
-        {
-            let n19_: i32 = 13i32;
-            let n20_: i32 = (i * 16i32);
-            let n21_: i32 = (j * 16i32);
-            let n22_: i32 = 1i32;
-            let n23_: f32 = 1.0f32;
-            let n24_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n19_ as f64, n20_ as f64, n21_ as f64, n22_ as f64, n23_ as f64, n24_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 13i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     }
     g.world_gen.destroy_object.set(false);
 }
@@ -13290,38 +13272,11 @@ pub fn check_pot<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
     }
     g.world_gen.destroy_object.set(true);
     if ((num4 >= 7i32) && (num4 <= 9i32)) {
-        {
-            let n6_: i32 = 6i32;
-            let n7_: i32 = (i * 16i32);
-            let n8_: i32 = (j * 16i32);
-            let n9_: i32 = 1i32;
-            let n10_: f32 = 1.0f32;
-            let n11_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n6_ as f64, n7_ as f64, n8_ as f64, n9_ as f64, n10_ as f64, n11_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 6i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     } else if ((num4 >= 16i32) && (num4 <= 24i32)) {
-        {
-            let n12_: i32 = 4i32;
-            let n13_: i32 = (i * 16i32);
-            let n14_: i32 = (j * 16i32);
-            let n15_: i32 = 1i32;
-            let n16_: f32 = 1.0f32;
-            let n17_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n12_ as f64, n13_ as f64, n14_ as f64, n15_ as f64, n16_ as f64, n17_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 4i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     } else {
-        {
-            let n18_: i32 = 13i32;
-            let n19_: i32 = (i * 16i32);
-            let n20_: i32 = (j * 16i32);
-            let n21_: i32 = 1i32;
-            let n22_: f32 = 1.0f32;
-            let n23_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n18_ as f64, n19_ as f64, n20_ as f64, n21_ as f64, n22_ as f64, n23_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 13i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     }
     {
         let mut m: i32 = num;
@@ -13338,293 +13293,261 @@ pub fn check_pot<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             m += 1;
         }
     }
-    's26: {
+    's8: {
         match num4 {
             0i32 => {
-                {
-                    let n28_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n29_: Vector2 = Default::default();
-                    let n30_: i32 = 51i32;
-                    let n31_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n28_.x as f64, n28_.y as f64, n29_.x as f64, n29_.y as f64, n30_ as f64, n31_ as f64]);
-                    600i32
-                };
-                {
-                    let n32_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n33_: Vector2 = Default::default();
-                    let n34_: i32 = 52i32;
-                    let n35_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n32_.x as f64, n32_.y as f64, n33_.x as f64, n33_.y as f64, n34_ as f64, n35_ as f64]);
-                    600i32
-                };
-                {
-                    let n36_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n37_: Vector2 = Default::default();
-                    let n38_: i32 = 53i32;
-                    let n39_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n36_.x as f64, n36_.y as f64, n37_.x as f64, n37_.y as f64, n38_ as f64, n39_ as f64]);
-                    600i32
-                };
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    51i32,
+                    1.0f32,
+                );
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    52i32,
+                    1.0f32,
+                );
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    53i32,
+                    1.0f32,
+                );
             }
             1i32 => {
-                {
-                    let n40_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n41_: Vector2 = Default::default();
-                    let n42_: i32 = 166i32;
-                    let n43_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n40_.x as f64, n40_.y as f64, n41_.x as f64, n41_.y as f64, n42_ as f64, n43_ as f64]);
-                    600i32
-                };
-                {
-                    let n44_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n45_: Vector2 = Default::default();
-                    let n46_: i32 = 167i32;
-                    let n47_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n44_.x as f64, n44_.y as f64, n45_.x as f64, n45_.y as f64, n46_ as f64, n47_ as f64]);
-                    600i32
-                };
-                {
-                    let n48_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n49_: Vector2 = Default::default();
-                    let n50_: i32 = 168i32;
-                    let n51_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n48_.x as f64, n48_.y as f64, n49_.x as f64, n49_.y as f64, n50_ as f64, n51_ as f64]);
-                    600i32
-                };
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    166i32,
+                    1.0f32,
+                );
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    167i32,
+                    1.0f32,
+                );
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    168i32,
+                    1.0f32,
+                );
             }
             2i32 => {
-                {
-                    let n52_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n53_: Vector2 = Default::default();
-                    let n54_: i32 = 169i32;
-                    let n55_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n52_.x as f64, n52_.y as f64, n53_.x as f64, n53_.y as f64, n54_ as f64, n55_ as f64]);
-                    600i32
-                };
-                {
-                    let n56_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n57_: Vector2 = Default::default();
-                    let n58_: i32 = 170i32;
-                    let n59_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n56_.x as f64, n56_.y as f64, n57_.x as f64, n57_.y as f64, n58_ as f64, n59_ as f64]);
-                    600i32
-                };
-                {
-                    let n60_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n61_: Vector2 = Default::default();
-                    let n62_: i32 = 171i32;
-                    let n63_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n60_.x as f64, n60_.y as f64, n61_.x as f64, n61_.y as f64, n62_ as f64, n63_ as f64]);
-                    600i32
-                };
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    169i32,
+                    1.0f32,
+                );
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    170i32,
+                    1.0f32,
+                );
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    171i32,
+                    1.0f32,
+                );
             }
             3i32 => {
-                {
-                    let n64_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n65_: Vector2 = Default::default();
-                    let n66_: i32 = 172i32;
-                    let n67_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n64_.x as f64, n64_.y as f64, n65_.x as f64, n65_.y as f64, n66_ as f64, n67_ as f64]);
-                    600i32
-                };
-                {
-                    let n68_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n69_: Vector2 = Default::default();
-                    let n70_: i32 = 173i32;
-                    let n71_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n68_.x as f64, n68_.y as f64, n69_.x as f64, n69_.y as f64, n70_ as f64, n71_ as f64]);
-                    600i32
-                };
-                {
-                    let n72_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n73_: Vector2 = Default::default();
-                    let n74_: i32 = 174i32;
-                    let n75_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n72_.x as f64, n72_.y as f64, n73_.x as f64, n73_.y as f64, n74_ as f64, n75_ as f64]);
-                    600i32
-                };
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    172i32,
+                    1.0f32,
+                );
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    173i32,
+                    1.0f32,
+                );
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    174i32,
+                    1.0f32,
+                );
             }
             4i32 | 5i32 | 6i32 => {
-                {
-                    let n76_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n77_: Vector2 = Default::default();
-                    let n78_: i32 = 197i32;
-                    let n79_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n76_.x as f64, n76_.y as f64, n77_.x as f64, n77_.y as f64, n78_ as f64, n79_ as f64]);
-                    600i32
-                };
-                {
-                    let n80_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n81_: Vector2 = Default::default();
-                    let n82_: i32 = 198i32;
-                    let n83_: f32 = 1.0f32;
-                    crate::given::note(g, "Gore.NewGore", &[n80_.x as f64, n80_.y as f64, n81_.x as f64, n81_.y as f64, n82_ as f64, n83_ as f64]);
-                    600i32
-                };
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    197i32,
+                    1.0f32,
+                );
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    Default::default(),
+                    198i32,
+                    1.0f32,
+                );
             }
             _ => {
                 if ((num4 >= 7i32) && (num4 <= 9i32)) {
-                    {
-                        let n84_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                        let n85_: Vector2 = Default::default();
-                        let n86_: i32 = 199i32;
-                        let n87_: f32 = 1.0f32;
-                        crate::given::note(g, "Gore.NewGore", &[n84_.x as f64, n84_.y as f64, n85_.x as f64, n85_.y as f64, n86_ as f64, n87_ as f64]);
-                        600i32
-                    };
-                    {
-                        let n88_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                        let n89_: Vector2 = Default::default();
-                        let n90_: i32 = 200i32;
-                        let n91_: f32 = 1.0f32;
-                        crate::given::note(g, "Gore.NewGore", &[n88_.x as f64, n88_.y as f64, n89_.x as f64, n89_.y as f64, n90_ as f64, n91_ as f64]);
-                        600i32
-                    };
+                    crate::effects::new_gore(
+                        g,
+                        gore::new_gore,
+                        Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                        Default::default(),
+                        199i32,
+                        1.0f32,
+                    );
+                    crate::effects::new_gore(
+                        g,
+                        gore::new_gore,
+                        Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                        Default::default(),
+                        200i32,
+                        1.0f32,
+                    );
                 } else if ((num4 >= 10i32) && (num4 <= 12i32)) {
-                    {
-                        let n92_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                        let n93_: Vector2 = Default::default();
-                        let n94_: i32 = 201i32;
-                        let n95_: f32 = 1.0f32;
-                        crate::given::note(g, "Gore.NewGore", &[n92_.x as f64, n92_.y as f64, n93_.x as f64, n93_.y as f64, n94_ as f64, n95_ as f64]);
-                        600i32
-                    };
-                    {
-                        let n96_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                        let n97_: Vector2 = Default::default();
-                        let n98_: i32 = 202i32;
-                        let n99_: f32 = 1.0f32;
-                        crate::given::note(g, "Gore.NewGore", &[n96_.x as f64, n96_.y as f64, n97_.x as f64, n97_.y as f64, n98_ as f64, n99_ as f64]);
-                        600i32
-                    };
+                    crate::effects::new_gore(
+                        g,
+                        gore::new_gore,
+                        Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                        Default::default(),
+                        201i32,
+                        1.0f32,
+                    );
+                    crate::effects::new_gore(
+                        g,
+                        gore::new_gore,
+                        Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                        Default::default(),
+                        202i32,
+                        1.0f32,
+                    );
                 } else if ((num4 >= 13i32) && (num4 <= 15i32)) {
-                    {
-                        let n100_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                        let n101_: Vector2 = Default::default();
-                        let n102_: i32 = 203i32;
-                        let n103_: f32 = 1.0f32;
-                        crate::given::note(g, "Gore.NewGore", &[n100_.x as f64, n100_.y as f64, n101_.x as f64, n101_.y as f64, n102_ as f64, n103_ as f64]);
-                        600i32
-                    };
-                    {
-                        let n104_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                        let n105_: Vector2 = Default::default();
-                        let n106_: i32 = 204i32;
-                        let n107_: f32 = 1.0f32;
-                        crate::given::note(g, "Gore.NewGore", &[n104_.x as f64, n104_.y as f64, n105_.x as f64, n105_.y as f64, n106_ as f64, n107_ as f64]);
-                        600i32
-                    };
+                    crate::effects::new_gore(
+                        g,
+                        gore::new_gore,
+                        Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                        Default::default(),
+                        203i32,
+                        1.0f32,
+                    );
+                    crate::effects::new_gore(
+                        g,
+                        gore::new_gore,
+                        Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                        Default::default(),
+                        204i32,
+                        1.0f32,
+                    );
                 } else {
                     if ((((num4 >= 16i32) && (num4 <= 18i32)) || ((num4 >= 19i32) && (num4 <= 21i32))) || ((num4 >= 22i32) && (num4 <= 24i32))) {
-                        break 's26;
+                        break 's8;
                     }
                     if ((num4 >= 25i32) && (num4 <= 27i32)) {
-                        {
-                            let n108_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                            let n109_: Vector2 = Default::default();
-                            let n110_: i32 = g.rand().next_i32_i32(217i32, 220i32);
-                            let n111_: f32 = 1.0f32;
-                            crate::given::note(
-                                g,
-                                "Gore.NewGore",
-                                &[n108_.x as f64, n108_.y as f64, n109_.x as f64, n109_.y as f64, n110_ as f64, n111_ as f64],
-                            );
-                            600i32
-                        };
-                        {
-                            let n112_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                            let n113_: Vector2 = Default::default();
-                            let n114_: i32 = g.rand().next_i32_i32(217i32, 220i32);
-                            let n115_: f32 = 1.0f32;
-                            crate::given::note(
-                                g,
-                                "Gore.NewGore",
-                                &[n112_.x as f64, n112_.y as f64, n113_.x as f64, n113_.y as f64, n114_ as f64, n115_ as f64],
-                            );
-                            600i32
-                        };
+                        crate::effects::new_gore(
+                            g,
+                            gore::new_gore,
+                            Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                            Default::default(),
+                            g.rand().next_i32_i32(217i32, 220i32),
+                            1.0f32,
+                        );
+                        crate::effects::new_gore(
+                            g,
+                            gore::new_gore,
+                            Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                            Default::default(),
+                            g.rand().next_i32_i32(217i32, 220i32),
+                            1.0f32,
+                        );
                     } else if ((num4 >= 28i32) && (num4 <= 30i32)) {
-                        {
-                            let n116_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                            let n117_: Vector2 = Default::default();
-                            let n118_: i32 = g.rand().next_i32_i32(315i32, 317i32);
-                            let n119_: f32 = 1.0f32;
-                            crate::given::note(
-                                g,
-                                "Gore.NewGore",
-                                &[n116_.x as f64, n116_.y as f64, n117_.x as f64, n117_.y as f64, n118_ as f64, n119_ as f64],
-                            );
-                            600i32
-                        };
-                        {
-                            let n120_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                            let n121_: Vector2 = Default::default();
-                            let n122_: i32 = g.rand().next_i32_i32(315i32, 317i32);
-                            let n123_: f32 = 1.0f32;
-                            crate::given::note(
-                                g,
-                                "Gore.NewGore",
-                                &[n120_.x as f64, n120_.y as f64, n121_.x as f64, n121_.y as f64, n122_ as f64, n123_ as f64],
-                            );
-                            600i32
-                        };
+                        crate::effects::new_gore(
+                            g,
+                            gore::new_gore,
+                            Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                            Default::default(),
+                            g.rand().next_i32_i32(315i32, 317i32),
+                            1.0f32,
+                        );
+                        crate::effects::new_gore(
+                            g,
+                            gore::new_gore,
+                            Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                            Default::default(),
+                            g.rand().next_i32_i32(315i32, 317i32),
+                            1.0f32,
+                        );
                     } else if ((num4 >= 31i32) && (num4 <= 33i32)) {
                         let mut num6: i32 = g.rand().next_i32_i32(2i32, 5i32);
                         {
                             let mut num7: i32 = 0i32;
                             while (num7 < num6) {
-                                {
-                                    let n125_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                                    let n126_: Vector2 = Default::default();
-                                    let n127_: i32 = (698i32 + g.rand().next_i32(6i32));
-                                    let n128_: f32 = 1.0f32;
-                                    crate::given::note(
-                                        g,
-                                        "Gore.NewGore",
-                                        &[n125_.x as f64, n125_.y as f64, n126_.x as f64, n126_.y as f64, n127_ as f64, n128_ as f64],
-                                    );
-                                    600i32
-                                };
+                                crate::effects::new_gore(
+                                    g,
+                                    gore::new_gore,
+                                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                                    Default::default(),
+                                    (698i32 + g.rand().next_i32(6i32)),
+                                    1.0f32,
+                                );
                                 num7 += 1;
                             }
                         }
                     } else if ((num4 >= 34i32) && (num4 <= 36i32)) {
-                        {
-                            let n129_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                            let n130_: Vector2 = Default::default();
-                            let n131_: i32 = 1122i32;
-                            let n132_: f32 = 1.0f32;
-                            crate::given::note(
-                                g,
-                                "Gore.NewGore",
-                                &[n129_.x as f64, n129_.y as f64, n130_.x as f64, n130_.y as f64, n131_ as f64, n132_ as f64],
-                            );
-                            600i32
-                        };
-                        {
-                            let n133_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                            let n134_: Vector2 = Default::default();
-                            let n135_: i32 = 1123i32;
-                            let n136_: f32 = 1.0f32;
-                            crate::given::note(
-                                g,
-                                "Gore.NewGore",
-                                &[n133_.x as f64, n133_.y as f64, n134_.x as f64, n134_.y as f64, n135_ as f64, n136_ as f64],
-                            );
-                            600i32
-                        };
-                        {
-                            let n137_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                            let n138_: Vector2 = Default::default();
-                            let n139_: i32 = 1124i32;
-                            let n140_: f32 = 1.0f32;
-                            crate::given::note(
-                                g,
-                                "Gore.NewGore",
-                                &[n137_.x as f64, n137_.y as f64, n138_.x as f64, n138_.y as f64, n139_ as f64, n140_ as f64],
-                            );
-                            600i32
-                        };
+                        crate::effects::new_gore(
+                            g,
+                            gore::new_gore,
+                            Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                            Default::default(),
+                            1122i32,
+                            1.0f32,
+                        );
+                        crate::effects::new_gore(
+                            g,
+                            gore::new_gore,
+                            Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                            Default::default(),
+                            1123i32,
+                            1.0f32,
+                        );
+                        crate::effects::new_gore(
+                            g,
+                            gore::new_gore,
+                            Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                            Default::default(),
+                            1124i32,
+                            1.0f32,
+                        );
                     }
                 }
             }
@@ -13935,7 +13858,7 @@ pub fn check_room<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut iteration: i32, mu
 pub fn check_sea_oat<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     if !world_gen::sea_oat_water_check(g, x, y) {
         world_gen::kill_tile(g, x, y, false, false, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         return false;
@@ -14076,6 +13999,9 @@ pub fn check_sign<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16) {
             && (result.te_item_frame_item.get().stack.get() > 0i32))
         {
             te_item_frame::drop_item(g, &result);
+            if (g.main.net_mode.get() != 2i32) {
+                player::interrupt_item_usage_if_over_tile(g, &main::get_local_player(g), 395i32);
+            }
         }
         g.world_gen.destroy_object.set(true);
         {
@@ -15749,11 +15675,61 @@ pub fn check_tree_with_settings<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut sett
     }
 }
 
+/// `WorldGen.checkUnderground` (WorldGen.cs:10110).
+pub fn check_underground<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    match attempt(|| -> Flow<bool> {
+        let mut num: i32 = 120i32;
+        let mut num2: i32 = 80i32;
+        let mut num3: i32 = 3i32;
+        if ((y as f64) > (g.main.world_surface.get() + (num2 as f64))) {
+            return Flow::Return(true);
+        }
+        if ((y as f64) < (g.main.world_surface.get() / 2.0f64)) {
+            return Flow::Return(false);
+        }
+        let mut num4: i32 = (y - num2);
+        let mut num5: i32 = (x - (num / 2i32));
+        let mut num6: i32 = 0i32;
+        if (num5 < 0i32) {
+            num5 = 0i32;
+        }
+        if (num5 >= (g.main.max_tiles_x.get() - num)) {
+            num5 = ((g.main.max_tiles_x.get() - num) - 1i32);
+        }
+        {
+            let mut i: i32 = num5;
+            while (i < (num5 + num)) {
+                {
+                    let mut j: i32 = num4;
+                    while (j < (num4 + num3)) {
+                        if (world_gen::solid_tile_i32_i32_bool(g, i, j, false) || ((g.grid.at(x, y).wall.get() as i32) > 0i32)) {
+                            num6 += 1;
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+        if ((num6 as f64) >= (((num * num3) as f64) * 0.8f64)) {
+            return Flow::Return(true);
+        }
+        Flow::Next
+    }) {
+        Some(Flow::Return(v_)) => {
+            return v_;
+        }
+        Some(_) => {}
+        None => {}
+    }
+    return false;
+}
+
 /// `WorldGen.CheckUnderwaterPlant` (WorldGen.cs:59184).
 pub fn check_underwater_plant<'a>(g: &'a Gen, mut type_: u16, mut x: i32, mut y: i32) {
     if !world_gen::can_underwater_plant_grow_here(g, type_, x, y, true) {
         world_gen::kill_tile(g, x, y, false, false, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
         world_gen::square_tile_frame(g, x, y, true);
@@ -15769,20 +15745,20 @@ pub fn check_underwater_plant<'a>(g: &'a Gen, mut type_: u16, mut x: i32, mut y:
     if num {
         if ((1i32 > num2) || (num2 > 7i32)) {
             tile_safely2.frame_x.set(((g.rand().next_i32_i32(1i32, 8i32) * 18i32) as i16));
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
         }
     } else if flag {
         if ((7i32 > num2) || (num2 > 12i32)) {
             tile_safely2.frame_x.set(((g.rand().next_i32_i32(7i32, 13i32) * 18i32) as i16));
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
         }
     } else if (num2 != 0i32) {
         tile_safely2.frame_x.set(0i16);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
         }
     }
@@ -15927,6 +15903,9 @@ pub fn check_weapons_rack<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     let mut result: Ref<tile_entity::Object> = Default::default();
     if (crate::given::tile_entity_at(g, num, num2, &mut result, te_weapons_rack::is) && (result.te_weapons_rack_item.get().stack.get() > 0i32)) {
         te_weapons_rack::drop_item(g, &result);
+        if (g.main.net_mode.get() != 2i32) {
+            player::interrupt_item_usage_if_over_tile(g, &main::get_local_player(g), 471i32);
+        }
     }
     g.world_gen.destroy_object.set(true);
     item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
@@ -16133,6 +16112,75 @@ pub fn check_xmas_tree<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     g.world_gen.destroy_object.set(false);
 }
 
+/// `WorldGen.checkXmasTreeDrop` (WorldGen.cs:39661).
+pub fn check_xmas_tree_drop<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut obj: i32) -> i32 {
+    let mut num: i32 = x;
+    let mut num2: i32 = y;
+    if ((g.grid.at(x, y).frame_x.get() as i32) < 10i32) {
+        num = (num - (g.grid.at(x, y).frame_x.get() as i32));
+        num2 = (num2 - (g.grid.at(x, y).frame_y.get() as i32));
+    }
+    let mut num3: i32 = 0i32;
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 1i32) == 1i32) {
+        num3 += 1;
+    }
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 2i32) == 2i32) {
+        num3 = (num3 + 2i32);
+    }
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 4i32) == 4i32) {
+        num3 = (num3 + 4i32);
+    }
+    let mut num4: i32 = 0i32;
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 8i32) == 8i32) {
+        num4 += 1;
+    }
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 16i32) == 16i32) {
+        num4 = (num4 + 2i32);
+    }
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 32i32) == 32i32) {
+        num4 = (num4 + 4i32);
+    }
+    let mut num5: i32 = 0i32;
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 64i32) == 64i32) {
+        num5 += 1;
+    }
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 128i32) == 128i32) {
+        num5 = (num5 + 2i32);
+    }
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 256i32) == 256i32) {
+        num5 = (num5 + 4i32);
+    }
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 512i32) == 512i32) {
+        num5 = (num5 + 8i32);
+    }
+    let mut num6: i32 = 0i32;
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 1024i32) == 1024i32) {
+        num6 += 1;
+    }
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 2048i32) == 2048i32) {
+        num6 = (num6 + 2i32);
+    }
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 4096i32) == 4096i32) {
+        num6 = (num6 + 4i32);
+    }
+    if (((g.grid.at(num, num2).frame_y.get() as i32) & 8192i32) == 8192i32) {
+        num6 = (num6 + 8i32);
+    }
+    if ((obj == 0i32) && (num3 > 0i32)) {
+        return num3;
+    }
+    if ((obj == 1i32) && (num4 > 0i32)) {
+        return num4;
+    }
+    if ((obj == 2i32) && (num5 > 0i32)) {
+        return num5;
+    }
+    if ((obj == 3i32) && (num6 > 0i32)) {
+        return num6;
+    }
+    return (-1i32);
+}
+
 /// `WorldGen.ChlorophyteDefense` (WorldGen.cs:70231).
 #[inline]
 pub fn chlorophyte_defense<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
@@ -16239,11 +16287,49 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.WorldGen._preventInfiniteRopeFraming", || g.world_gen.prevent_infinite_rope_framing.set(false));
 }
 
+/// `WorldGen.ClearUnbreakableWallsWithPaintUpTo` (WorldGen.cs:32067).
+pub fn clear_unbreakable_walls_with_paint_up_to<'a>(g: &'a Gen, mut tier_color: i32) {
+    {
+        let transform_: Fun<dyn for<'x> Fn(&'x Gen)> = {
+            let tier_color = tier_color.clone();
+            Fun::Known(Rc::new(move |g: &Gen| {
+                {
+                    let mut i: i32 = 0i32;
+                    while (i < g.main.max_tiles_x.get()) {
+                        {
+                            let mut j: i32 = 0i32;
+                            while (j < g.main.max_tiles_y.get()) {
+                                let mut tile: TileRef<'_> = g.grid.at(i, j);
+                                if (((tile.wall.get() as i32) == 350i32) && (((tile::wall_color(g, tile) as i32) & 15i32) <= tier_color)) {
+                                    tile.wall.set(unsafe { g.tile_id_sets.matching_unsafe_wall.r() }.at((tile.type_.get() as i32) as usize).get());
+                                    tile::wall_color_u8(g, tile, 0u8);
+                                }
+                                j += 1;
+                            }
+                        }
+                        i += 1;
+                    }
+                }
+                return;
+            }))
+        };
+        let then_: Fun<dyn for<'x> Fn(&'x Gen)> = {
+            Fun::Known(Rc::new(move |g: &Gen| {
+                if (g.main.net_mode.get() == 2i32) {
+                    {
+                        crate::given::note(g, "Netplay.ResetSections", &[]);
+                    };
+                }
+                return;
+            }))
+        };
+        crate::given::transform_world(g, transform_, then_)
+    };
+}
+
 /// `WorldGen.clearWorld` (WorldGen.cs:6890).
 pub fn clear_world<'a>(g: &'a Gen) {
-    {
-        crate::given::note(g, "TimeLogger.Reset", &[]);
-    };
+    ();
     {
         crate::given::note(g, "Testing.RecordReplay.Reset", &[]);
     };
@@ -16495,6 +16581,9 @@ pub fn clear_world<'a>(g: &'a Gen) {
     }
     g.world_gen.last_max_tiles_x.set(g.main.max_tiles_x.get());
     g.world_gen.last_max_tiles_y.set(g.main.max_tiles_y.get());
+    if (g.main.net_mode.get() != 2i32) {
+        g.main.section_manager.set(world_sections::new(g, (g.main.max_tiles_x.get() / 200i32), (g.main.max_tiles_y.get() / 150i32)));
+    }
     {
         {
             let mut l: i32 = 0i32;
@@ -16530,12 +16619,21 @@ pub fn clear_world<'a>(g: &'a Gen) {
     {
         let mut num3: i32 = 0i32;
         while (num3 < 6000i32) {
+            g.main.dust.get().at((num3) as usize).set(Ref::new(dust::Object::default()));
+            unsafe { g.main.dust.r() }.at((num3) as usize).get().dust_index.set(num3);
             num3 += 1;
         }
     }
     {
         let mut num4: i32 = 0i32;
         while (num4 < 600i32) {
+            g.main.gore.get().at((num4) as usize).set({
+                let o_ = Ref::new(gore::Object::default());
+                o_.sticky.set(true);
+                o_.time_left.set(g.gore.gore_time.get());
+                o_.frame.set(sprite_frame::new_u8_u8(g, 1u8, 1u8));
+                o_
+            });
             num4 += 1;
         }
     }
@@ -16679,16 +16777,7 @@ pub fn close_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut forced: bool) -> b
             n += 1;
         }
     }
-    {
-        let n9_: i32 = 9i32;
-        let n10_: i32 = (i * 16i32);
-        let n11_: i32 = (j * 16i32);
-        let n12_: i32 = 1i32;
-        let n13_: f32 = 1.0f32;
-        let n14_: f32 = 0.0f32;
-        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64]);
-        Cut
-    };
+    crate::effects::sound_of_near(g, 9i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     return true;
 }
 
@@ -16900,7 +16989,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, 403i32);
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
@@ -16970,7 +17059,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, 70i32);
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
@@ -17022,7 +17111,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, 396i32);
                 } else if (unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() && ((type_ as i32) != 69i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
@@ -17069,7 +17158,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, 161i32);
                 } else if (unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() && ((type_ as i32) != 69i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
@@ -17142,7 +17231,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, new_type7);
                 } else if ((tiles && unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get()) && ((type_ as i32) != 69i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
@@ -17234,7 +17323,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, 60i32);
                 } else if (((the_tile.type_.get() as i32) == 32i32) || ((g.grid.at(i2, j2).type_.get() as i32) == 352i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
@@ -17269,7 +17358,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     }
                     24u16 | 32u16 | 201u16 | 205u16 | 352u16 | 636u16 => {
                         world_gen::kill_tile(g, i2, j2, false, false, false);
-                        {
+                        if (g.main.net_mode.get() != 0i32) {
                             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                         }
                     }
@@ -17298,7 +17387,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     }
                     24u16 | 32u16 | 201u16 | 205u16 | 352u16 | 636u16 => {
                         world_gen::kill_tile(g, i2, j2, false, false, false);
-                        {
+                        if (g.main.net_mode.get() != 0i32) {
                             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                         }
                     }
@@ -17450,7 +17539,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_torch(g, conversion_type, i2, j2, &mut the_tile, 20i32);
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (((type_ as i32) != 117i32) && !unsafe { g.main.tile_frame_important.r() }.at((type_ as i32) as usize).get()) {
@@ -17468,7 +17557,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_torch(g, conversion_type, i2, j2, &mut the_tile, 22i32);
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
@@ -17512,7 +17601,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, 397i32);
                 } else if (unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() && ((type_ as i32) != 69i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (((type_ as i32) != 396i32) && !unsafe { g.main.tile_frame_important.r() }.at((type_ as i32) as usize).get()) {
@@ -17550,7 +17639,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, 147i32);
                 } else if (unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() && ((type_ as i32) != 69i32)) {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (((type_ as i32) != 161i32) && !unsafe { g.main.tile_frame_important.r() }.at((type_ as i32) as usize).get()) {
@@ -17601,7 +17690,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_tile(g, conversion_type, i2, j2, &mut the_tile, new_type4);
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 } else if (((type_ as i32) != 1i32) && !unsafe { g.main.tile_frame_important.r() }.at((type_ as i32) as usize).get()) {
@@ -17685,7 +17774,7 @@ pub fn convert_i32_i32_i32_bool_bool<'a>(g: &'a Gen, mut i2: i32, mut j2: i32, m
                     world_gen::convert_actually_convert_torch(g, conversion_type, i2, j2, &mut the_tile, 21i32);
                 } else if unsafe { g.tile_id_sets_conversion.thorn.r() }.at((type_ as i32) as usize).get() {
                     world_gen::kill_tile(g, i2, j2, false, false, false);
-                    {
+                    if (g.main.net_mode.get() != 0i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i2 as f32), (j2 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
@@ -18019,7 +18108,7 @@ pub fn count_tiles_i32<'a>(g: &'a Gen, mut x: i32) {
         if (((g.world_gen.t_blood.get() as i32) == 0i32) && (g.world_gen.total_blood.get() > 0i32)) {
             g.world_gen.t_blood.set(1u8);
         }
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 57i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         g.world_gen.total_evil2.set(0i32);
@@ -18148,7 +18237,7 @@ pub fn dont_starve_try_watering_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
         && !world_gen::try_toggle_light(g, x, y, Some(false), false))
     {
         world_gen::kill_tile(g, x, y, false, false, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
@@ -18414,6 +18503,36 @@ pub fn eligible_for_spawn_protection<'a>(g: &'a Gen, mut item: Ref<world_item::O
     return false;
 }
 
+/// `WorldGen.EmptyLiquid` (WorldGen.cs:4466).
+#[inline]
+pub fn empty_liquid<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if !world_gen::in_world_i32_i32_i32(g, x, y, 0i32) {
+        return false;
+    }
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if tile.is_null() {
+        return false;
+    }
+    tile::liquid_type(g, tile);
+    if ((tile::nactive(g, tile) && unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+        && !unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get())
+    {
+        return false;
+    }
+    tile::clear(g, tile, 16i32);
+    world_gen::square_tile_frame(g, x, y, false);
+    if (g.main.net_mode.get() != 0i32) {
+        {
+            let n1_: i32 = x;
+            let n2_: i32 = y;
+            crate::given::note(g, "NetMessage.sendWater", &[n1_ as f64, n2_ as f64]);
+        };
+    } else {
+        liquid::add_water(g, x, y);
+    }
+    return true;
+}
+
 /// `WorldGen.EmptyTileCheck` (WorldGen.cs:31769).
 pub fn empty_tile_check<'a>(g: &'a Gen, mut start_x: i32, mut end_x: i32, mut start_y: i32, mut end_y: i32, mut ignore_id: i32) -> bool {
     if (start_x < 0i32) {
@@ -18480,6 +18599,28 @@ pub fn empty_tile_check<'a>(g: &'a Gen, mut start_x: i32, mut end_x: i32, mut st
         }
     }
     return true;
+}
+
+/// `WorldGen.FindAnyHomelessTownNPC` (WorldGen.cs:5551).
+#[inline]
+pub fn find_any_homeless_town_npc<'a>(g: &'a Gen, mut include_guide: bool) -> i32 {
+    let mut result: i32 = (-1i32);
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            if (((((((n_pc.active.get() && n_pc.town_npc.get()) && n_pc.homeless.get()) && (n_pc.type_.get() != 37i32)) && (n_pc.type_.get() != 453i32))
+                && (n_pc.type_.get() != 368i32))
+                && (n_pc.type_.get() != 160i32))
+                && (include_guide || (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() != 22i32)))
+            {
+                result = i;
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    return result;
 }
 
 /// `WorldGen.FindNPCLookingForHomeThatCanMoveIn` (WorldGen.cs:5539).
@@ -19065,6 +19206,20 @@ pub fn get_campfire_item_drop<'a>(g: &'a Gen, mut style: i32) -> i32 {
             }
         },
     }
+}
+
+/// `WorldGen.GetChestIcon` (WorldGen.cs:58592).
+#[inline]
+pub fn get_chest_icon<'a>(g: &'a Gen, mut chest_style: i32, mut containers2: bool) -> i32 {
+    let mut result: i32 = 0i32;
+    if containers2 {
+        if ((chest_style >= 0i32) && (chest_style < 38i32)) {
+            result = unsafe { g.chest.chest_type_to_icon2.r() }.at((chest_style) as usize).get();
+        }
+    } else if ((chest_style >= 0i32) && (chest_style < 52i32)) {
+        result = unsafe { g.chest.chest_type_to_icon.r() }.at((chest_style) as usize).get();
+    }
+    return result;
 }
 
 /// `WorldGen.GetDesiredStalagtiteStyle` (WorldGen.cs:39168).
@@ -23139,32 +23294,32 @@ pub fn get_item_drop_workbenches<'a>(g: &'a Gen, mut style: i32) -> i32 {
 
 /// `WorldGen.GetItemSource_FromCoinRain` (WorldGen.cs:70194).
 #[inline]
-pub fn get_item_source_from_coin_rain<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Source {
-    return Source("EntitySource_CoinRain");
+pub fn get_item_source_from_coin_rain<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_coin_rain::new(g, x, y);
 }
 
 /// `WorldGen.GetItemSource_FromTileBreak` (WorldGen.cs:70189).
 #[inline]
-pub fn get_item_source_from_tile_break<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Source {
-    return Source("EntitySource_TileBreak");
+pub fn get_item_source_from_tile_break<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_tile_break::new(g, x, y);
 }
 
 /// `WorldGen.GetItemSource_FromTreeShake` (WorldGen.cs:70209).
 #[inline]
-pub fn get_item_source_from_tree_shake<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Source {
-    return Source("EntitySource_ShakeTree");
+pub fn get_item_source_from_tree_shake<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_shake_tree::new(g, x, y);
 }
 
 /// `WorldGen.GetItemSource_FromWallBreak` (WorldGen.cs:70204).
 #[inline]
-pub fn get_item_source_from_wall_break<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Source {
-    return Source("EntitySource_TileBreak");
+pub fn get_item_source_from_wall_break<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_tile_break::new(g, x, y);
 }
 
 /// `WorldGen.GetItemSource_ShakeTree` (WorldGen.cs:4452).
 #[inline]
-pub fn get_item_source_shake_tree<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Source {
-    return Source("EntitySource_ShakeTree");
+pub fn get_item_source_shake_tree<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_shake_tree::new(g, x, y);
 }
 
 /// `WorldGen.GetLiquidChangeType` (WorldGen.cs:4573).
@@ -23193,14 +23348,14 @@ pub fn get_liquid_change_type<'a>(g: &'a Gen, mut liquid_type: i32, mut other_li
 
 /// `WorldGen.GetNPCSource_FromTileBreak` (WorldGen.cs:70199).
 #[inline]
-pub fn get_npc_source_from_tile_break<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Source {
-    return Source("EntitySource_TileBreak");
+pub fn get_npc_source_from_tile_break<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_tile_break::new(g, x, y);
 }
 
 /// `WorldGen.GetNPCSource_TileBreak` (WorldGen.cs:4437).
 #[inline]
-pub fn get_npc_source_tile_break<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Source {
-    return Source("EntitySource_TileBreak");
+pub fn get_npc_source_tile_break<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_tile_break::new(g, x, y);
 }
 
 /// `WorldGen.get_oceanLevel` (WorldGen.cs:4364).
@@ -23222,23 +23377,29 @@ pub fn get_player_for_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<player
 
 /// `WorldGen.GetProjectileSource_PlayerOrWires` (WorldGen.cs:4457).
 #[inline]
-pub fn get_projectile_source_player_or_wires<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut from_wiring: bool, mut player: Ref<player::Object>) -> Source {
+pub fn get_projectile_source_player_or_wires<'a>(
+    g: &'a Gen,
+    mut x: i32,
+    mut y: i32,
+    mut from_wiring: bool,
+    mut player: Ref<player::Object>,
+) -> Ref<i_entity_source::Object> {
     if from_wiring {
-        return Source("EntitySource_Wiring");
+        return entity_source_wiring::new(g, x, y);
     }
-    return Source("EntitySource_TileInteraction");
+    return entity_source_tile_interaction::new(g, Entity::from(player.clone()), x, y);
 }
 
 /// `WorldGen.GetProjectileSource_ShakeTree` (WorldGen.cs:4447).
 #[inline]
-pub fn get_projectile_source_shake_tree<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Source {
-    return Source("EntitySource_ShakeTree");
+pub fn get_projectile_source_shake_tree<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_shake_tree::new(g, x, y);
 }
 
 /// `WorldGen.GetProjectileSource_TileBreak` (WorldGen.cs:4432).
 #[inline]
-pub fn get_projectile_source_tile_break<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Source {
-    return Source("EntitySource_TileBreak");
+pub fn get_projectile_source_tile_break<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_tile_break::new(g, x, y);
 }
 
 /// `WorldGen.GetRainbowPaintIDForPosition` (WorldGen.cs:24745).
@@ -23253,6 +23414,16 @@ pub fn get_rainbow_paint_id_for_position<'a>(g: &'a Gen, mut x: i32, mut y: i32,
     let mut num3: i32 = ((num % 44i32) + (num2 % 44i32));
     num3 = (num3 % 11i32);
     return ((13i32 + num3) as u8);
+}
+
+/// `WorldGen.GetRandomStatueStyleForStatueMimics` (WorldGen.cs:38356).
+#[inline]
+pub fn get_random_statue_style_for_statue_mimics<'a>(g: &'a Gen) -> i32 {
+    let mut num: i32 = g.rand().next_i32(83i32);
+    while ((num >= 43i32) && (num <= 49i32)) {
+        num = g.rand().next_i32(83i32);
+    }
+    return num;
 }
 
 /// `WorldGen.GetRidOfCultists` (WorldGen.cs:88374).
@@ -23581,6 +23752,25 @@ pub fn get_tile_type_count_by_category<'a>(g: &'a Gen, mut tile_type_counts: Arr
             return 0i32;
         }
     }
+}
+
+/// `WorldGen.GetTileVisualHitbox` (WorldGen.cs:67229).
+#[inline]
+pub fn get_tile_visual_hitbox<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Option<Rectangle> {
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if (tile.is_null() || !tile::nactive(g, tile)) {
+        return Default::default();
+    }
+    let mut value: Rectangle = Rectangle::new((x * 16i32), (y * 16i32), 16i32, 16i32);
+    let mut type_: u16 = tile.type_.get();
+    if ((type_ as i32) == 323i32) {
+        value.x = (value.x + (tile.frame_y.get() as i32));
+    }
+    if tile::half_brick(g, tile) {
+        value.y = (value.y + 8i32);
+        value.height = 8i32;
+    }
+    return Some(value);
 }
 
 /// `WorldGen.GetTopLeftAndStyles` (WorldGen.cs:52322).
@@ -23935,7 +24125,7 @@ pub fn grow_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
             && (((tile::liquid_type(g, g.grid.at(x, y)) as i32) != 0i32) || ((num != 1i32) && (num != 4i32))))
         {
             world_gen::kill_tile(g, x, y, false, false, false);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
             world_gen::square_tile_frame(g, x, y, true);
@@ -23953,7 +24143,7 @@ pub fn grow_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
             }
             if flag {
                 g.grid.at(x, y).type_.set(83u16);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
                 }
                 world_gen::square_tile_frame(g, x, y, true);
@@ -23962,7 +24152,7 @@ pub fn grow_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
             && (g.rand().next_i32(50i32) == 0i32))
         {
             g.grid.at(x, y).type_.set(83u16);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
             world_gen::square_tile_frame(g, x, y, true);
@@ -23970,7 +24160,7 @@ pub fn grow_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
             && (g.rand().next_i32(50i32) == 0i32))
         {
             g.grid.at(x, y).type_.set(83u16);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
             world_gen::square_tile_frame(g, x, y, true);
@@ -23978,7 +24168,7 @@ pub fn grow_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
             && (g.rand().next_i32(50i32) == 0i32))
         {
             g.grid.at(x, y).type_.set(83u16);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
             world_gen::square_tile_frame(g, x, y, true);
@@ -23987,7 +24177,7 @@ pub fn grow_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
             && (g.rand().next_i32(50i32) == 0i32))
         {
             g.grid.at(x, y).type_.set(83u16);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
             world_gen::square_tile_frame(g, x, y, true);
@@ -23996,7 +24186,7 @@ pub fn grow_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
             && (g.rand().next_i32(50i32) == 0i32))
         {
             g.grid.at(x, y).type_.set(83u16);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
             world_gen::square_tile_frame(g, x, y, true);
@@ -24005,19 +24195,19 @@ pub fn grow_alch<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
         if ((g.grid.at(x, y).type_.get() as i32) == 83i32) {
             if (g.rand().next_i32(2i32) == 0i32) {
                 g.grid.at(x, y).type_.set(84u16);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
                 }
             }
         } else if (((g.grid.at(x, y).type_.get() as i32) == 84i32) || (g.rand().next_i32(5i32) == 0i32)) {
             g.grid.at(x, y).type_.set(83u16);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
             }
         }
     } else if ((((g.grid.at(x, y).frame_x.get() as i32) == 108i32) && ((g.grid.at(x, y).type_.get() as i32) == 83i32)) && (g.rand().next_i32(30i32) == 0i32)) {
         g.grid.at(x, y).type_.set(84u16);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
         }
         world_gen::square_tile_frame(g, x, y, true);
@@ -24122,7 +24312,7 @@ pub fn grow_cactus<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             tile::active_bool(g, tile2, true);
             tile2.type_.set(80u16);
             tile::copy_paint_and_coating(g, tile2, tile);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, (j - 1i32), 0u8);
             }
             world_gen::square_tile_frame(g, num, (num2 - 1i32), true);
@@ -24188,7 +24378,7 @@ pub fn grow_cactus<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                     g.grid.at(num, (num2 - 1i32)).type_.set(80u16);
                     tile::copy_paint_and_coating(g, g.grid.at(num, (num2 - 1i32)), tile);
                     world_gen::square_tile_frame(g, num, (num2 - 1i32), true);
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), num, (num2 - 1i32), 0u8);
                     }
                 }
@@ -24218,7 +24408,7 @@ pub fn grow_cactus<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                 g.grid.at((num - 1i32), num2).type_.set(80u16);
                 tile::copy_paint_and_coating(g, g.grid.at((num - 1i32), num2), tile);
                 world_gen::square_tile_frame(g, (num - 1i32), num2, true);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), (num - 1i32), num2, 0u8);
                 }
             } else if ((num12 == 1i32) & flag2) {
@@ -24226,7 +24416,7 @@ pub fn grow_cactus<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                 g.grid.at((num + 1i32), num2).type_.set(80u16);
                 tile::copy_paint_and_coating(g, g.grid.at((num + 1i32), num2), tile);
                 world_gen::square_tile_frame(g, (num + 1i32), num2, true);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), (num + 1i32), num2, 0u8);
                 }
             } else if ((((num6 < g.rand().next_i32_i32(2i32, 8i32))
@@ -24238,7 +24428,7 @@ pub fn grow_cactus<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                 g.grid.at(num, (num2 - 1i32)).type_.set(80u16);
                 tile::copy_paint_and_coating(g, g.grid.at(num, (num2 - 1i32)), tile);
                 world_gen::square_tile_frame(g, num, (num2 - 1i32), true);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), num, (num2 - 1i32), 0u8);
                 }
             }
@@ -24251,7 +24441,7 @@ pub fn grow_cactus<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             g.grid.at(num, (num2 - 1i32)).type_.set(80u16);
             tile::copy_paint_and_coating(g, g.grid.at(num, (num2 - 1i32)), tile);
             world_gen::square_tile_frame(g, num, (num2 - 1i32), true);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), num, (num2 - 1i32), 0u8);
             }
         }
@@ -24287,7 +24477,7 @@ pub fn grow_cat_tail<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
         && unsafe { g.main.tile_cut.r() }.at((g.grid.at(x, (num - 1i32)).type_.get() as i32) as usize).get())
     {
         world_gen::kill_tile(g, x, (num - 1i32), false, false, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), ((num - 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
@@ -24297,7 +24487,7 @@ pub fn grow_cat_tail<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
     if ((g.grid.at(x, num).frame_x.get() as i32) == 0i32) {
         g.grid.at(x, num).frame_x.set(18i16);
         world_gen::square_tile_frame(g, x, num, true);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, num, 0u8);
         }
     } else if ((g.grid.at(x, num).frame_x.get() as i32) == 18i32) {
@@ -24310,7 +24500,7 @@ pub fn grow_cat_tail<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
         tile::slope_u8(g, g.grid.at(x, (num - 1i32)), 0u8);
         tile::copy_paint_and_coating(g, g.grid.at(x, (num - 1i32)), g.grid.at(x, num));
         world_gen::square_tile_frame(g, x, num, true);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, num, 0u8);
         }
     } else if ((g.grid.at(x, num).frame_x.get() as i32) == 90i32) {
@@ -24354,7 +24544,7 @@ pub fn grow_cat_tail<'a>(g: &'a Gen, mut x: i32, mut j: i32) {
         }
     }
     world_gen::square_tile_frame(g, x, (num - 1i32), false);
-    {
+    if (g.main.net_mode.get() == 2i32) {
         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), x, (num - 1i32), 1i32, 2i32, 0u8);
     }
 }
@@ -24367,7 +24557,7 @@ pub fn grow_check_seaweed<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     {
         if ((tile::active(g, g.grid.at(x, y)) && ((g.grid.at(x, y).type_.get() as i32) == 549i32)) && (g.rand().next_i32(2i32) == 0i32)) {
             world_gen::kill_tile(g, x, y, false, false, false);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
         }
@@ -24409,7 +24599,7 @@ pub fn grow_check_seaweed<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
         }
         if ((k - y) < (num - g.rand().next_i32(20i32))) {
             world_gen::place_tile(g, x, (y - 1i32), 549i32, true, false, (-1i32), 0i32);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, (y - 1i32), 0u8);
             }
         }
@@ -24623,7 +24813,7 @@ pub fn grow_pumpkin<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
             }
         }
     }
-    {
+    if (g.main.net_mode.get() == 2i32) {
         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), num3, num, 2i32, 2i32, 0u8);
     }
 }
@@ -24634,7 +24824,7 @@ pub fn grow_sea_oat<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     if ((g.grid.at(x, y).frame_x.get() as i32) < 180i32) {
         g.grid.at(x, y).frame_x.set((((g.grid.at(x, y).frame_x.get() as i32) + 90i32) as i16));
     }
-    {
+    if (g.main.net_mode.get() == 2i32) {
         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
     }
     return false;
@@ -24736,7 +24926,7 @@ pub fn grow_spike<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut spike_type: u16, m
         tile::active_bool(g, g.grid.at(num2, num3), true);
         tile::copy_paint_and_coating(g, g.grid.at(num2, num3), g.grid.at(i, j));
         world_gen::square_tile_frame(g, num2, num3, true);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), num2, num3, 1i32, 0u8);
         }
     }
@@ -25157,7 +25347,7 @@ pub fn grow_tree<'a>(g: &'a Gen, mut i: i32, mut y: i32, mut tree_height_addon: 
                     }
                 }
                 world_gen::range_frame(g, (i - 2i32), ((j - num2) - 1i32), (i + 2i32), (j + 1i32));
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), (i - 1i32), (j - num2), 3i32, num2, 0u8);
                 }
                 return true;
@@ -25557,7 +25747,7 @@ pub fn grow_tree_with_settings<'a>(
         }
     }
     world_gen::range_frame(g, (checked_x - 2i32), ((num - num3) - 1i32), (checked_x + 2i32), (num + 1i32));
-    {
+    if (g.main.net_mode.get() == 2i32) {
         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), (checked_x - 1i32), (num - num3), 3i32, num3, 0u8);
     }
     return true;
@@ -25599,7 +25789,7 @@ pub fn grow_web<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     if (flag && !tile::active(g, g.grid.at(i, j))) {
         world_gen::place_tile(g, i, j, 51i32, true, false, (-1i32), 0i32);
         world_gen::tile_frame(g, i, j, true, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 1i32, 0u8);
         }
     }
@@ -26316,6 +26506,36 @@ pub fn is_alchemy_plant_harvestable<'a>(g: &'a Gen, mut style: i32, mut y: i32) 
     return false;
 }
 
+/// `WorldGen.IsBackgroundConsideredTheSame` (WorldGen.cs:8021).
+pub fn is_background_considered_the_same<'a>(g: &'a Gen, mut old_bg: i32, mut new_bg: i32) -> bool {
+    match old_bg {
+        3i32 | 31i32 => {
+            if (new_bg != 3i32) {
+                return (new_bg == 31i32);
+            }
+            return true;
+        }
+        5i32 | 51i32 => {
+            if (new_bg != 5i32) {
+                return (new_bg == 51i32);
+            }
+            return true;
+        }
+        7i32 | 71i32 | 72i32 | 73i32 => {
+            if (new_bg != 7i32) {
+                if (new_bg >= 71i32) {
+                    return (new_bg <= 73i32);
+                }
+                return false;
+            }
+            return true;
+        }
+        _ => {
+            return (old_bg == new_bg);
+        }
+    }
+}
+
 /// `WorldGen.IsBelowANonHammeredPlatform` (WorldGen.cs:38737).
 #[inline]
 pub fn is_below_a_non_hammered_platform<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
@@ -26402,6 +26622,12 @@ pub fn is_lightning_attractor<'a>(g: &'a Gen, mut tile: TileRef<'a>) -> bool {
     return false;
 }
 
+/// `WorldGen.IsLockedDoor` (WorldGen.cs:69957).
+#[inline]
+pub fn is_locked_door_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    return world_gen::is_locked_door_tile(g, g.grid.at(x, y));
+}
+
 /// `WorldGen.IsLockedDoor` (WorldGen.cs:69962).
 #[inline]
 pub fn is_locked_door_tile<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
@@ -26448,6 +26674,34 @@ pub fn is_room_considered_already_occupied<'a>(g: &'a Gen, mut spawn_tile_x: i32
             {
                 result = true;
                 break 'l1;
+            }
+            i += 1;
+        }
+    }
+    return result;
+}
+
+/// `WorldGen.IsRoomConsideredOccupiedForNPCIndex` (WorldGen.cs:5718).
+#[inline]
+pub fn is_room_considered_occupied_for_npc_index<'a>(g: &'a Gen, mut npc: i32) -> bool {
+    let mut result: bool = true;
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < g.main.max_np_cs.get()) {
+            if (i != npc) {
+                let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+                if (((((n_pc.active.get() && n_pc.town_npc.get()) && !n_pc.homeless.get()) && (n_pc.home_tile_x.get() == g.world_gen.best_x.get()))
+                    && (n_pc.home_tile_y.get() == g.world_gen.best_y.get()))
+                    && !town_room_manager::can_np_cs_live_with_each_other_npc_npc(
+                        g,
+                        &g.world_gen.town_manager.get(),
+                        unsafe { g.main.npc.r() }.at((npc) as usize).get(),
+                        n_pc.clone(),
+                    ))
+                {
+                    result = false;
+                    break 'l1;
+                }
             }
             i += 1;
         }
@@ -26573,6 +26827,19 @@ pub fn is_there_a_spawnable_prioritized_town_npc<'a>(g: &'a Gen, mut x: i32, mut
     return result;
 }
 
+/// `WorldGen.isThisInTheRockLayer` (WorldGen.cs:27060).
+#[inline]
+pub fn is_this_in_the_rock_layer<'a>(g: &'a Gen, mut y: i32) -> bool {
+    if g.main.remix_world.get() {
+        if (((y as f64) > g.main.world_surface.get()) && ((y as f64) <= g.main.rock_layer.get())) {
+            return true;
+        }
+    } else if ((y as f64) > g.main.rock_layer.get()) {
+        return true;
+    }
+    return false;
+}
+
 /// `WorldGen.IsTileALeafyTreeTop` (WorldGen.cs:29989).
 #[inline]
 pub fn is_tile_a_leafy_tree_top_i32_i32<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
@@ -26653,6 +26920,15 @@ pub fn is_tile_a_tree_root<'a>(g: &'a Gen, mut x: i32, mut y: i32, offset_to_tru
     return false;
 }
 
+/// `WorldGen.IsTileLoaded` (WorldGen.cs:9675).
+#[inline]
+pub fn is_tile_loaded<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if world_gen::in_world_i32_i32_i32(g, x, y, 0i32) {
+        return !g.grid.at(x, y).is_null();
+    }
+    return false;
+}
+
 /// `WorldGen.IsTileReplaceable` (WorldGen.cs:62945).
 pub fn is_tile_replaceable<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     let mut tile: TileRef<'a> = g.grid.at(x, y);
@@ -26719,18 +26995,10 @@ pub fn is_tree_type<'a>(g: &'a Gen, mut tree: i32) -> bool {
 }
 
 /// `WorldGen.KillActuator` (WorldGen.cs:58625).
+#[inline]
 pub fn kill_actuator<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if tile::actuator(g, g.grid.at(i, j)) {
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::actuator_bool(g, g.grid.at(i, j), false);
         {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
@@ -26752,22 +27020,19 @@ pub fn kill_actuator<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
         {
             let mut k: i32 = 0i32;
             while (k < 5i32) {
-                {
-                    let n8_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n9_: i32 = 16i32;
-                    let n10_: i32 = 16i32;
-                    let n11_: i32 = 50i32;
-                    let n12_: f32 = 0.0f32;
-                    let n13_: f32 = 0.0f32;
-                    let n14_: i32 = 0i32;
-                    let n15_: f32 = 1.0f32;
-                    crate::given::note(
-                        g,
-                        "Dust.NewDust",
-                        &[n8_.x as f64, n8_.y as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64, n15_ as f64],
-                    );
-                    6000i32
-                };
+                crate::effects::new_dust(
+                    g,
+                    dust::new_dust,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    16i32,
+                    16i32,
+                    50i32,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    Default::default(),
+                    1.0f32,
+                );
                 k += 1;
             }
         }
@@ -26957,6 +27222,9 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
         && (result.te_item_frame_item.get().stack.get() > 0i32))
     {
         te_item_frame::drop_item(g, &result);
+        if (g.main.net_mode.get() != 2i32) {
+            player::interrupt_item_usage_if_over_tile(g, &main::get_local_player(g), 395i32);
+        }
         return;
     }
     let mut result2: Ref<tile_entity::Object> = Default::default();
@@ -26971,6 +27239,9 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
         && (result2.te_dead_cells_display_jar_item.get().stack.get() > 0i32))
     {
         te_dead_cells_display_jar::drop_item(g, &result2);
+        if (g.main.net_mode.get() != 2i32) {
+            player::interrupt_item_usage_if_over_tile(g, &main::get_local_player(g), 698i32);
+        }
         return;
     }
     let mut result3: Ref<tile_entity::Object> = Default::default();
@@ -26985,6 +27256,9 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
         && (result3.te_weapons_rack_item.get().stack.get() > 0i32))
     {
         te_weapons_rack::drop_item(g, &result3);
+        if (g.main.net_mode.get() != 2i32) {
+            player::interrupt_item_usage_if_over_tile(g, &main::get_local_player(g), 471i32);
+        }
         return;
     }
     let mut result4: Ref<tile_entity::Object> = Default::default();
@@ -26992,6 +27266,9 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
         && (result4.te_food_platter_item.get().stack.get() > 0i32))
     {
         te_food_platter::drop_item(g, &result4);
+        if (g.main.net_mode.get() != 2i32) {
+            player::interrupt_item_usage_if_over_tile(g, &main::get_local_player(g), 520i32);
+        }
         return;
     }
     let mut result5: Ref<tile_entity::Object> = Default::default();
@@ -27088,7 +27365,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
                     && !world_gen::solid_tile_i32_i32_bool(g, num13, (num14 + 1i32), false))
                 {
                     world_gen::kill_tile(g, num13, num14, false, false, true);
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (num13 as f32), (num14 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                     let mut num15: i32 = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
@@ -27158,7 +27435,7 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
                 {
                     tile::active_bool(g, tile, false);
                     world_gen::kill_tile(g, num17, num18, false, false, true);
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 20i32, (num17 as f32), (num18 as f32), 0.0f32, 0i32, 0i32, 0i32);
                     }
                 }
@@ -27167,8 +27444,25 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
         }
         let mut type_: i32 = (((tile.type_.get() as i32) - 481i32) + 736i32);
         let mut damage: i32 = 20i32;
-        let mut projectile_source_tile_break: Source = world_gen::get_projectile_source_tile_break(g, i, j);
-        {
+        let mut projectile_source_tile_break: Ref<i_entity_source::Object> = world_gen::get_projectile_source_tile_break(g, i, j);
+        if (g.main.net_mode.get() == 0i32) {
+            projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                g,
+                projectile_source_tile_break.clone(),
+                (((i * 16i32) + 8i32) as f32),
+                (((j * 16i32) + 8i32) as f32),
+                0.0f32,
+                0.41f32,
+                type_,
+                damage,
+                0.0f32,
+                g.main.my_player.get(),
+                0.0f32,
+                0.0f32,
+                0.0f32,
+                Default::default(),
+            );
+        } else if (g.main.net_mode.get() == 2i32) {
             let mut num19: i32 = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
                 g,
                 projectile_source_tile_break.clone(),
@@ -27209,6 +27503,9 @@ pub fn kill_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: bool, mut eff
     }
     if ((tile.type_.get() as i32) == 724i32) {
         te_critter_anchor::kill(g, i, j);
+    }
+    if (g.main.net_mode.get() != 2i32) {
+        achievements_helper::notify_tile_destroyed(g, unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(), tile.type_.get());
     }
     tile::active_bool(g, tile, false);
     tile::half_brick_bool(g, tile, false);
@@ -27339,14 +27636,16 @@ pub fn kill_tile_drop_bait<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cach
         );
         npc::target_closest(g, &unsafe { g.main.npc.r() }.at((num8) as usize).get(), true);
         {
-            let v_ = &unsafe { g.main.npc.r() }.at((num8) as usize).get().velocity;
+            let hv_ = unsafe { g.main.npc.r() }.at((num8) as usize).get();
+            let v_ = &hv_.velocity;
             let w_ = ((g.rand().next_i32_i32((-50i32), (-21i32)) as f32) * 0.1f32);
             let mut t_ = v_.get();
             t_.y = w_;
             v_.set(t_);
         }
         {
-            let v_ = &unsafe { g.main.npc.r() }.at((num8) as usize).get().velocity;
+            let hv_ = unsafe { g.main.npc.r() }.at((num8) as usize).get();
+            let v_ = &hv_.velocity;
             let w_ = (((g.rand().next_i32_i32(0i32, 26i32) as f32) * 0.1f32) * ((-unsafe { g.main.npc.r() }.at((num8) as usize).get().direction.get()) as f32));
             let mut t_ = v_.get();
             t_.x = w_;
@@ -27392,14 +27691,16 @@ pub fn kill_tile_drop_bait<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cach
         );
         npc::target_closest(g, &unsafe { g.main.npc.r() }.at((num9) as usize).get(), true);
         {
-            let v_ = &unsafe { g.main.npc.r() }.at((num9) as usize).get().velocity;
+            let hv_ = unsafe { g.main.npc.r() }.at((num9) as usize).get();
+            let v_ = &hv_.velocity;
             let w_ = ((g.rand().next_i32_i32((-50i32), (-21i32)) as f32) * 0.1f32);
             let mut t_ = v_.get();
             t_.y = w_;
             v_.set(t_);
         }
         {
-            let v_ = &unsafe { g.main.npc.r() }.at((num9) as usize).get().velocity;
+            let hv_ = unsafe { g.main.npc.r() }.at((num9) as usize).get();
+            let v_ = &hv_.velocity;
             let w_ = (((g.rand().next_i32_i32(0i32, 26i32) as f32) * 0.1f32) * ((-unsafe { g.main.npc.r() }.at((num9) as usize).get().direction.get()) as f32));
             let mut t_ = v_.get();
             t_.x = w_;
@@ -27433,14 +27734,16 @@ pub fn kill_tile_drop_bait<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cach
         );
         npc::target_closest(g, &unsafe { g.main.npc.r() }.at((num10) as usize).get(), true);
         {
-            let v_ = &unsafe { g.main.npc.r() }.at((num10) as usize).get().velocity;
+            let hv_ = unsafe { g.main.npc.r() }.at((num10) as usize).get();
+            let v_ = &hv_.velocity;
             let w_ = ((g.rand().next_i32_i32((-50i32), (-21i32)) as f32) * 0.1f32);
             let mut t_ = v_.get();
             t_.y = w_;
             v_.set(t_);
         }
         {
-            let v_ = &unsafe { g.main.npc.r() }.at((num10) as usize).get().velocity;
+            let hv_ = unsafe { g.main.npc.r() }.at((num10) as usize).get();
+            let v_ = &hv_.velocity;
             let w_ =
                 (((g.rand().next_i32_i32(0i32, 26i32) as f32) * 0.1f32) * ((-unsafe { g.main.npc.r() }.at((num10) as usize).get().direction.get()) as f32));
             let mut t_ = v_.get();
@@ -27470,14 +27773,16 @@ pub fn kill_tile_drop_bait<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cach
         );
         npc::target_closest(g, &unsafe { g.main.npc.r() }.at((num11) as usize).get(), true);
         {
-            let v_ = &unsafe { g.main.npc.r() }.at((num11) as usize).get().velocity;
+            let hv_ = unsafe { g.main.npc.r() }.at((num11) as usize).get();
+            let v_ = &hv_.velocity;
             let w_ = ((g.rand().next_i32_i32((-50i32), (-21i32)) as f32) * 0.1f32);
             let mut t_ = v_.get();
             t_.y = w_;
             v_.set(t_);
         }
         {
-            let v_ = &unsafe { g.main.npc.r() }.at((num11) as usize).get().velocity;
+            let hv_ = unsafe { g.main.npc.r() }.at((num11) as usize).get();
+            let v_ = &hv_.velocity;
             let w_ =
                 (((g.rand().next_i32_i32(0i32, 26i32) as f32) * 0.1f32) * ((-unsafe { g.main.npc.r() }.at((num11) as usize).get().direction.get()) as f32));
             let mut t_ = v_.get();
@@ -28966,14 +29271,16 @@ pub fn kill_tile_get_item_drops<'a>(
                                 255i32,
                             );
                             {
-                                let v_ = &unsafe { g.main.npc.r() }.at((num4) as usize).get().velocity;
+                                let hv_ = unsafe { g.main.npc.r() }.at((num4) as usize).get();
+                                let v_ = &hv_.velocity;
                                 let w_ = ((g.rand().next_i32_i32((-200i32), 201i32) as f32) * 0.002f32);
                                 let mut t_ = v_.get();
                                 t_.x = w_;
                                 v_.set(t_);
                             }
                             {
-                                let v_ = &unsafe { g.main.npc.r() }.at((num4) as usize).get().velocity;
+                                let hv_ = unsafe { g.main.npc.r() }.at((num4) as usize).get();
+                                let v_ = &hv_.velocity;
                                 let w_ = ((g.rand().next_i32_i32((-200i32), 201i32) as f32) * 0.002f32);
                                 let mut t_ = v_.get();
                                 t_.y = w_;
@@ -31327,23 +31634,21 @@ pub fn kill_tile_make_tile_dust<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile
         if ((((tile_cache.type_.get() as i32) == 627i32) || ((tile_cache.type_.get() as i32) == 628i32))
             || (((tile_cache.type_.get() as i32) == 184i32) && (((tile_cache.frame_x.get() as i32) / 22i32) == 10i32)))
         {
-            let mut num19: i32 = {
-                let n19_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n20_: i32 = 16i32;
-                let n21_: i32 = 16i32;
-                let n22_: i32 = num;
-                let n23_: f32 = 0.0f32;
-                let n24_: f32 = 0.0f32;
-                let n25_: i32 = 0i32;
-                let _ = Color::new_i32_i32_i32(g.main.disco_r.get(), g.main.disco_g.get(), g.main.disco_b.get());
-                let n26_: f32 = 1.0f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n19_.x as f64, n19_.y as f64, n20_ as f64, n21_ as f64, n22_ as f64, n23_ as f64, n24_ as f64, n25_ as f64, n26_ as f64],
-                );
-                6000i32
-            };
+            let mut num19: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                num,
+                0.0f32,
+                0.0f32,
+                0i32,
+                Color::new_i32_i32_i32(g.main.disco_r.get(), g.main.disco_g.get(), g.main.disco_b.get()),
+                1.0f32,
+            );
+            unsafe { g.main.dust.r() }.at((num19) as usize).get().no_gravity.set(true);
+            unsafe { g.main.dust.r() }.at((num19) as usize).get().no_light_emittance.set(true);
             return num19;
         }
         if ((tile_cache.type_.get() as i32) == 518i32) {
@@ -31352,257 +31657,237 @@ pub fn kill_tile_make_tile_dust<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile
             if (world_gen::solid_tile_i32_i32_bool(g, i, (j - 1i32), false) && (num20 > 8i32)) {
                 num20 = 8i32;
             }
-            return {
-                let n27_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), (((j * 16i32) - num20) as f32));
-                let n28_: i32 = 16i32;
-                let n29_: i32 = 16i32;
-                let n30_: i32 = num;
-                let n31_: f32 = 0.0f32;
-                let n32_: f32 = 0.0f32;
-                let n33_: i32 = 0i32;
-                let n34_: f32 = 1.0f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n27_.x as f64, n27_.y as f64, n28_ as f64, n29_ as f64, n30_ as f64, n31_ as f64, n32_ as f64, n33_ as f64, n34_ as f64],
-                );
-                6000i32
-            };
+            return crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), (((j * 16i32) - num20) as f32)),
+                16i32,
+                16i32,
+                num,
+                0.0f32,
+                0.0f32,
+                0i32,
+                Default::default(),
+                1.0f32,
+            );
         }
         if (((tile_cache.type_.get() as i32) == 352i32) && (num == 5i32)) {
-            let mut num21: i32 = {
-                let n35_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n36_: i32 = 16i32;
-                let n37_: i32 = 16i32;
-                let n38_: i32 = 5i32;
-                let n39_: f32 = 0.0f32;
-                let n40_: f32 = 0.0f32;
-                let n41_: i32 = 100i32;
-                let n42_: f32 = 1.0f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n35_.x as f64, n35_.y as f64, n36_ as f64, n37_ as f64, n38_ as f64, n39_ as f64, n40_ as f64, n41_ as f64, n42_ as f64],
-                );
-                6000i32
-            };
+            let mut num21: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                5i32,
+                0.0f32,
+                0.0f32,
+                100i32,
+                Default::default(),
+                1.0f32,
+            );
+            unsafe { g.main.dust.r() }.at((num21) as usize).get().scale.set(1.5f32);
+            unsafe { g.main.dust.r() }.at((num21) as usize).get().no_gravity.set(true);
+            unsafe { g.main.dust.r() }
+                .at((num21) as usize)
+                .get()
+                .velocity
+                .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num21) as usize).get().velocity.get(), 1.65f32));
+            unsafe { g.main.dust.r() }.at((num21) as usize).get().fade_in.set(1.6f32);
             return num21;
         }
         if (((tile_cache.type_.get() as i32) == 160i32) || ((tile_cache.type_.get() as i32) == 692i32)) {
-            let mut num22: i32 = {
-                let n43_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n44_: i32 = 16i32;
-                let n45_: i32 = 16i32;
-                let n46_: i32 = 66i32;
-                let n47_: f32 = 0.0f32;
-                let n48_: f32 = 0.0f32;
-                let n49_: i32 = 100i32;
-                let _ = Color::new_i32_i32_i32(g.main.disco_r.get(), g.main.disco_g.get(), g.main.disco_b.get());
-                let n50_: f32 = 0.75f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n43_.x as f64, n43_.y as f64, n44_ as f64, n45_ as f64, n46_ as f64, n47_ as f64, n48_ as f64, n49_ as f64, n50_ as f64],
-                );
-                6000i32
-            };
+            let mut num22: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                66i32,
+                0.0f32,
+                0.0f32,
+                100i32,
+                Color::new_i32_i32_i32(g.main.disco_r.get(), g.main.disco_g.get(), g.main.disco_b.get()),
+                0.75f32,
+            );
+            unsafe { g.main.dust.r() }.at((num22) as usize).get().no_gravity.set(true);
             return num22;
         }
         if ((tile_cache.type_.get() as i32) == 323i32) {
             let mut frame_y: i32 = (tile_cache.frame_y.get() as i32);
-            return {
-                let n51_: Vector2 = Vector2::new_f32_f32((((i * 16i32) + frame_y) as f32), ((j * 16i32) as f32));
-                let n52_: i32 = 16i32;
-                let n53_: i32 = 16i32;
-                let n54_: i32 = num;
-                let n55_: f32 = 0.0f32;
-                let n56_: f32 = 0.0f32;
-                let n57_: i32 = 0i32;
-                let n58_: f32 = 1.0f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n51_.x as f64, n51_.y as f64, n52_ as f64, n53_ as f64, n54_ as f64, n55_ as f64, n56_ as f64, n57_ as f64, n58_ as f64],
-                );
-                6000i32
-            };
+            return crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32((((i * 16i32) + frame_y) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                num,
+                0.0f32,
+                0.0f32,
+                0i32,
+                Default::default(),
+                1.0f32,
+            );
         }
         if ((tile_cache.type_.get() as i32) == 314i32) {
-            let mut num23: i32 = {
-                let n59_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n60_: i32 = 16i32;
-                let n61_: i32 = 16i32;
-                let n62_: i32 = 213i32;
-                let n63_: f32 = (g.rand().next_i32_i32((-2i32), 3i32) as f32);
-                let n64_: f32 = (g.rand().next_i32_i32((-2i32), 3i32) as f32);
-                let n65_: i32 = 0i32;
-                let n66_: f32 = 1.0f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n59_.x as f64, n59_.y as f64, n60_ as f64, n61_ as f64, n62_ as f64, n63_ as f64, n64_ as f64, n65_ as f64, n66_ as f64],
-                );
-                6000i32
-            };
-            let _ = ((f32::default() + 1.0f32) + (0.01f32 * (g.rand().next_i32_i32(0i32, 51i32) as f32)));
+            let mut num23: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                213i32,
+                (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+                (g.rand().next_i32_i32((-2i32), 3i32) as f32),
+                0i32,
+                Default::default(),
+                1.0f32,
+            );
+            unsafe { g.main.dust.r() }.at((num23) as usize).get().no_gravity.set(true);
+            unsafe { g.main.dust.r() }
+                .at((num23) as usize)
+                .get()
+                .fade_in
+                .set(((unsafe { g.main.dust.r() }.at((num23) as usize).get().scale.get() + 1.0f32) + (0.01f32 * (g.rand().next_i32_i32(0i32, 51i32) as f32))));
+            unsafe { g.main.dust.r() }.at((num23) as usize).get().no_gravity.set(true);
             return num23;
         }
         if flag2 {
-            let mut num24: i32 = {
-                let n67_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n68_: i32 = 16i32;
-                let n69_: i32 = 16i32;
-                let n70_: i32 = num;
-                let n71_: f32 = 0.0f32;
-                let n72_: f32 = 0.0f32;
-                let n73_: i32 = 75i32;
-                let n74_: f32 = 0.75f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n67_.x as f64, n67_.y as f64, n68_ as f64, n69_ as f64, n70_ as f64, n71_ as f64, n72_ as f64, n73_ as f64, n74_ as f64],
-                );
-                6000i32
-            };
+            let mut num24: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                num,
+                0.0f32,
+                0.0f32,
+                75i32,
+                Default::default(),
+                0.75f32,
+            );
+            unsafe { g.main.dust.r() }.at((num24) as usize).get().no_light.set(true);
             return num24;
         }
         if ((((tile_cache.type_.get() as i32) == 193i32) || (((tile_cache.type_.get() as i32) == 18i32) && (num == 4i32)))
             || (((tile_cache.type_.get() as i32) == 19i32) && (num == 4i32)))
         {
-            return {
-                let n75_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n76_: i32 = 16i32;
-                let n77_: i32 = 16i32;
-                let n78_: i32 = num;
-                let n79_: f32 = 0.0f32;
-                let n80_: f32 = 0.0f32;
-                let n81_: i32 = 75i32;
-                let _ = Color::new_i32_i32_i32_i32(0i32, 80i32, 255i32, 100i32);
-                let n82_: f32 = 0.75f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n75_.x as f64, n75_.y as f64, n76_ as f64, n77_ as f64, n78_ as f64, n79_ as f64, n80_ as f64, n81_ as f64, n82_ as f64],
-                );
-                6000i32
-            };
+            return crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                num,
+                0.0f32,
+                0.0f32,
+                75i32,
+                Color::new_i32_i32_i32_i32(0i32, 80i32, 255i32, 100i32),
+                0.75f32,
+            );
         }
         if ((tile_cache.type_.get() as i32) == 197i32) {
-            return {
-                let n83_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n84_: i32 = 16i32;
-                let n85_: i32 = 16i32;
-                let n86_: i32 = num;
-                let n87_: f32 = 0.0f32;
-                let n88_: f32 = 0.0f32;
-                let n89_: i32 = 75i32;
-                let _ = Color::new_i32_i32_i32_i32(97i32, 200i32, 255i32, 100i32);
-                let n90_: f32 = 0.75f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n83_.x as f64, n83_.y as f64, n84_ as f64, n85_ as f64, n86_ as f64, n87_ as f64, n88_ as f64, n89_ as f64, n90_ as f64],
-                );
-                6000i32
-            };
+            return crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                num,
+                0.0f32,
+                0.0f32,
+                75i32,
+                Color::new_i32_i32_i32_i32(97i32, 200i32, 255i32, 100i32),
+                0.75f32,
+            );
         }
         if ((((tile_cache.type_.get() as i32) == 185i32) && (num >= 86i32)) && (num <= 91i32)) {
-            let mut num25: i32 = {
-                let n91_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n92_: i32 = 16i32;
-                let n93_: i32 = 16i32;
-                let n94_: i32 = num;
-                let n95_: f32 = 0.0f32;
-                let n96_: f32 = 0.0f32;
-                let n97_: i32 = 75i32;
-                let n98_: f32 = 0.75f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n91_.x as f64, n91_.y as f64, n92_ as f64, n93_ as f64, n94_ as f64, n95_ as f64, n96_ as f64, n97_ as f64, n98_ as f64],
-                );
-                6000i32
-            };
+            let mut num25: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                num,
+                0.0f32,
+                0.0f32,
+                75i32,
+                Default::default(),
+                0.75f32,
+            );
+            unsafe { g.main.dust.r() }.at((num25) as usize).get().no_light.set(true);
             return num25;
         }
         if (((tile_cache.type_.get() as i32) == 4i32) && (num == 66i32)) {
-            let mut num26: i32 = {
-                let n99_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n100_: i32 = 16i32;
-                let n101_: i32 = 16i32;
-                let n102_: i32 = num;
-                let n103_: f32 = 0.0f32;
-                let n104_: f32 = 0.0f32;
-                let n105_: i32 = 0i32;
-                let _ = Color::new_f32_f32_f32(
+            let mut num26: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                num,
+                0.0f32,
+                0.0f32,
+                0i32,
+                Color::new_f32_f32_f32(
                     ((g.main.disco_r.get() as f32) / 255.0f32),
                     ((g.main.disco_g.get() as f32) / 255.0f32),
                     ((g.main.disco_b.get() as f32) / 255.0f32),
-                );
-                let n106_: f32 = 1.0f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n99_.x as f64, n99_.y as f64, n100_ as f64, n101_ as f64, n102_ as f64, n103_ as f64, n104_ as f64, n105_ as f64, n106_ as f64],
-                );
-                6000i32
-            };
+                ),
+                1.0f32,
+            );
+            unsafe { g.main.dust.r() }.at((num26) as usize).get().no_gravity.set(true);
             return num26;
         }
         if (num == 139i32) {
             let mut type_: i32 = (num + g.rand().next_i32(4i32));
-            return {
-                let n107_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n108_: i32 = 16i32;
-                let n109_: i32 = 16i32;
-                let n110_: i32 = type_;
-                let n111_: f32 = 0.0f32;
-                let n112_: f32 = 0.0f32;
-                let n113_: i32 = 0i32;
-                let n114_: f32 = 1.0f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n107_.x as f64, n107_.y as f64, n108_ as f64, n109_ as f64, n110_ as f64, n111_ as f64, n112_ as f64, n113_ as f64, n114_ as f64],
-                );
-                6000i32
-            };
+            return crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                type_,
+                0.0f32,
+                0.0f32,
+                0i32,
+                Default::default(),
+                1.0f32,
+            );
         }
         if ((tile_cache.type_.get() as i32) == 722i32) {
-            let mut num27: i32 = {
-                let n115_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n116_: i32 = 16i32;
-                let n117_: i32 = 16i32;
-                let n118_: i32 = num;
-                let n119_: f32 = 0.0f32;
-                let n120_: f32 = 0.0f32;
-                let n121_: i32 = 0i32;
-                let n122_: f32 = 1.0f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n115_.x as f64, n115_.y as f64, n116_ as f64, n117_ as f64, n118_ as f64, n119_ as f64, n120_ as f64, n121_ as f64, n122_ as f64],
-                );
-                6000i32
-            };
+            let mut num27: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                num,
+                0.0f32,
+                0.0f32,
+                0i32,
+                Default::default(),
+                1.0f32,
+            );
+            unsafe { g.main.dust.r() }
+                .at((num27) as usize)
+                .get()
+                .velocity
+                .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num27) as usize).get().velocity.get(), 0.4f32));
             return num27;
         }
-        return {
-            let n123_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-            let n124_: i32 = 16i32;
-            let n125_: i32 = 16i32;
-            let n126_: i32 = num;
-            let n127_: f32 = 0.0f32;
-            let n128_: f32 = 0.0f32;
-            let n129_: i32 = 0i32;
-            let n130_: f32 = 1.0f32;
-            crate::given::note(
-                g,
-                "Dust.NewDust",
-                &[n123_.x as f64, n123_.y as f64, n124_ as f64, n125_ as f64, n126_ as f64, n127_ as f64, n128_ as f64, n129_ as f64, n130_ as f64],
-            );
-            6000i32
-        };
+        return crate::effects::new_dust(
+            g,
+            dust::new_dust,
+            Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+            16i32,
+            16i32,
+            num,
+            0.0f32,
+            0.0f32,
+            0i32,
+            Default::default(),
+            1.0f32,
+        );
     }
     return 6000i32;
 }
@@ -31614,117 +31899,35 @@ pub fn kill_tile_play_sounds<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: b
     }
     let mut type_: i32 = (tile_cache.type_.get() as i32);
     if ((type_ == 127i32) || (type_ == 623i32)) {
-        {
-            let n1_: i32 = (i * 16i32);
-            let n2_: i32 = (j * 16i32);
-            let n3_: f32 = 0.0f32;
-            let n4_: f32 = 1.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64]);
-            Cut
-        };
+        crate::effects::sound_near(g, &g.sound_id.item27.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
     } else if ((type_ == 147i32) || (type_ == 224i32)) {
         if (g.rand().next_i32(2i32) == 0i32) {
-            {
-                let n5_: i32 = (i * 16i32);
-                let n6_: i32 = (j * 16i32);
-                let n7_: f32 = 0.0f32;
-                let n8_: f32 = 1.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n5_ as f64, n6_ as f64, n7_ as f64, n8_ as f64]);
-                Cut
-            };
+            crate::effects::sound_near(g, &g.sound_id.item48.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
         } else {
-            {
-                let n9_: i32 = (i * 16i32);
-                let n10_: i32 = (j * 16i32);
-                let n11_: f32 = 0.0f32;
-                let n12_: f32 = 1.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64]);
-                Cut
-            };
+            crate::effects::sound_near(g, &g.sound_id.item49.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
         }
     } else if ((((((type_ == 161i32) || (type_ == 163i32)) || (type_ == 164i32)) || (type_ == 200i32)) || (type_ == 541i32)) || (type_ == 736i32)) {
-        {
-            let n13_: i32 = (i * 16i32);
-            let n14_: i32 = (j * 16i32);
-            let n15_: f32 = 0.0f32;
-            let n16_: f32 = 1.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n13_ as f64, n14_ as f64, n15_ as f64, n16_ as f64]);
-            Cut
-        };
+        crate::effects::sound_near(g, &g.sound_id.item50.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
     } else if ((((((((type_ == 518i32) || (type_ == 519i32)) || (type_ == 528i32)) || (type_ == 529i32)) || (type_ == 549i32)) || (type_ == 637i32))
         || (type_ == 638i32))
         || (type_ == 636i32))
     {
-        {
-            let n17_: i32 = 6i32;
-            let n18_: i32 = (i * 16i32);
-            let n19_: i32 = (j * 16i32);
-            let n20_: i32 = 1i32;
-            let n21_: f32 = 1.0f32;
-            let n22_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n17_ as f64, n18_ as f64, n19_ as f64, n20_ as f64, n21_ as f64, n22_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 6i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     } else if ((type_ == 530i32) && ((tile_cache.frame_x.get() as i32) < 270i32)) {
-        {
-            let n23_: i32 = 6i32;
-            let n24_: i32 = (i * 16i32);
-            let n25_: i32 = (j * 16i32);
-            let n26_: i32 = 1i32;
-            let n27_: f32 = 1.0f32;
-            let n28_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n23_ as f64, n24_ as f64, n25_ as f64, n26_ as f64, n27_ as f64, n28_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 6i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     } else if ((type_ == 705i32) && (((tile_cache.frame_x.get() as i32) % 6i32) < 270i32)) {
-        {
-            let n29_: i32 = 6i32;
-            let n30_: i32 = (i * 16i32);
-            let n31_: i32 = (j * 16i32);
-            let n32_: i32 = 1i32;
-            let n33_: f32 = 1.0f32;
-            let n34_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n29_ as f64, n30_ as f64, n31_ as f64, n32_ as f64, n33_ as f64, n34_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 6i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     } else {
-        's35: {
+        's1: {
             match type_ {
                 3i32 | 110i32 => {
-                    {
-                        let n37_: i32 = 6i32;
-                        let n38_: i32 = (i * 16i32);
-                        let n39_: i32 = (j * 16i32);
-                        let n40_: i32 = 1i32;
-                        let n41_: f32 = 1.0f32;
-                        let n42_: f32 = 0.0f32;
-                        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n37_ as f64, n38_ as f64, n39_ as f64, n40_ as f64, n41_ as f64, n42_ as f64]);
-                        Cut
-                    };
+                    crate::effects::sound_of_near(g, 6i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
                 }
                 254i32 => {
-                    {
-                        let n43_: i32 = 6i32;
-                        let n44_: i32 = (i * 16i32);
-                        let n45_: i32 = (j * 16i32);
-                        let n46_: i32 = 1i32;
-                        let n47_: f32 = 1.0f32;
-                        let n48_: f32 = 0.0f32;
-                        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n43_ as f64, n44_ as f64, n45_ as f64, n46_ as f64, n47_ as f64, n48_ as f64]);
-                        Cut
-                    };
+                    crate::effects::sound_of_near(g, 6i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
                 }
                 24i32 => {
-                    {
-                        let n49_: i32 = 6i32;
-                        let n50_: i32 = (i * 16i32);
-                        let n51_: i32 = (j * 16i32);
-                        let n52_: i32 = 1i32;
-                        let n53_: f32 = 1.0f32;
-                        let n54_: f32 = 0.0f32;
-                        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n49_ as f64, n50_ as f64, n51_ as f64, n52_ as f64, n53_ as f64, n54_ as f64]);
-                        Cut
-                    };
+                    crate::effects::sound_of_near(g, 6i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
                 }
                 _ => {
                     if ((((((((((((((((((((((((((unsafe { g.main.tile_alch.r() }.at((type_) as usize).get() || (type_ == 384i32))
@@ -31754,66 +31957,20 @@ pub fn kill_tile_play_sounds<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: b
                         || (type_ == 700i32))
                         || (type_ == 701i32))
                     {
-                        {
-                            let n55_: i32 = 6i32;
-                            let n56_: i32 = (i * 16i32);
-                            let n57_: i32 = (j * 16i32);
-                            let n58_: i32 = 1i32;
-                            let n59_: f32 = 1.0f32;
-                            let n60_: f32 = 0.0f32;
-                            crate::given::note(
-                                g,
-                                "Audio.SoundEngine.PlaySound",
-                                &[n55_ as f64, n56_ as f64, n57_ as f64, n58_ as f64, n59_ as f64, n60_ as f64],
-                            );
-                            Cut
-                        };
-                        break 's35;
+                        crate::effects::sound_of_near(g, 6i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
+                        break 's1;
                     }
                     if (type_ == 485i32) {
-                        {
-                            let n61_: i32 = 4i32;
-                            let n62_: i32 = (i * 16i32);
-                            let n63_: i32 = (j * 16i32);
-                            let n64_: i32 = 11i32;
-                            let n65_: f32 = 1.0f32;
-                            let n66_: f32 = 0.0f32;
-                            crate::given::note(
-                                g,
-                                "Audio.SoundEngine.PlaySound",
-                                &[n61_ as f64, n62_ as f64, n63_ as f64, n64_ as f64, n65_ as f64, n66_ as f64],
-                            );
-                            Cut
-                        };
-                        break 's35;
+                        crate::effects::sound_of_near(g, 4i32, (i * 16i32), (j * 16i32), 11i32, 1.0f32, 0.0f32);
+                        break 's1;
                     }
                     if (type_ == 201i32) {
-                        {
-                            let n67_: i32 = 6i32;
-                            let n68_: i32 = (i * 16i32);
-                            let n69_: i32 = (j * 16i32);
-                            let n70_: i32 = 1i32;
-                            let n71_: f32 = 1.0f32;
-                            let n72_: f32 = 0.0f32;
-                            crate::given::note(
-                                g,
-                                "Audio.SoundEngine.PlaySound",
-                                &[n67_ as f64, n68_ as f64, n69_ as f64, n70_ as f64, n71_ as f64, n72_ as f64],
-                            );
-                            Cut
-                        };
-                        break 's35;
+                        crate::effects::sound_of_near(g, 6i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
+                        break 's1;
                     }
                     if (((type_ == 481i32) || (type_ == 482i32)) || (type_ == 483i32)) {
-                        {
-                            let n73_: i32 = (i * 16i32);
-                            let n74_: i32 = (j * 16i32);
-                            let n75_: f32 = 0.0f32;
-                            let n76_: f32 = 1.0f32;
-                            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n73_ as f64, n74_ as f64, n75_ as f64, n76_ as f64]);
-                            Cut
-                        };
-                        break 's35;
+                        crate::effects::sound_near(g, &g.sound_id.item127.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
+                        break 's1;
                     }
                     if (((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((type_
                         == 1i32)
@@ -31942,143 +32099,43 @@ pub fn kill_tile_play_sounds<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: b
                         || (type_ == 745i32))
                         || (type_ == 750i32))
                     {
-                        {
-                            let n77_: i32 = 21i32;
-                            let n78_: i32 = (i * 16i32);
-                            let n79_: i32 = (j * 16i32);
-                            let n80_: i32 = 1i32;
-                            let n81_: f32 = 1.0f32;
-                            let n82_: f32 = 0.0f32;
-                            crate::given::note(
-                                g,
-                                "Audio.SoundEngine.PlaySound",
-                                &[n77_ as f64, n78_ as f64, n79_ as f64, n80_ as f64, n81_ as f64, n82_ as f64],
-                            );
-                            Cut
-                        };
-                        break 's35;
+                        crate::effects::sound_of_near(g, 21i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
+                        break 's1;
                     }
                     if (type_ == 666i32) {
-                        {
-                            let n83_: i32 = (i * 16i32);
-                            let n84_: i32 = (j * 16i32);
-                            let n85_: f32 = 0.0f32;
-                            let n86_: f32 = 1.0f32;
-                            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n83_ as f64, n84_ as f64, n85_ as f64, n86_ as f64]);
-                            Cut
-                        };
-                        break 's35;
+                        crate::effects::sound_near(g, &g.sound_id.item177.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
+                        break 's1;
                     }
                     if (type_ == 739i32) {
-                        {
-                            let n87_: i32 = (i * 16i32);
-                            let n88_: i32 = (j * 16i32);
-                            let n89_: f32 = 0.0f32;
-                            let n90_: f32 = 1.0f32;
-                            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n87_ as f64, n88_ as f64, n89_ as f64, n90_ as f64]);
-                            Cut
-                        };
-                        break 's35;
+                        crate::effects::sound_near(g, &g.sound_id.npc_hit25.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
+                        break 's1;
                     }
                     if (((type_ == 231i32) || (type_ == 195i32)) || (type_ == 474i32)) {
-                        {
-                            let n91_: i32 = 4i32;
-                            let n92_: i32 = (i * 16i32);
-                            let n93_: i32 = (j * 16i32);
-                            let n94_: i32 = 1i32;
-                            let n95_: f32 = 1.0f32;
-                            let n96_: f32 = 0.0f32;
-                            crate::given::note(
-                                g,
-                                "Audio.SoundEngine.PlaySound",
-                                &[n91_ as f64, n92_ as f64, n93_ as f64, n94_ as f64, n95_ as f64, n96_ as f64],
-                            );
-                            Cut
-                        };
+                        crate::effects::sound_of_near(g, 4i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
                         if (type_ == 231i32) {
-                            {
-                                let n97_: i32 = (i * 16i32);
-                                let n98_: i32 = (j * 16i32);
-                                let n99_: f32 = 0.0f32;
-                                let n100_: f32 = 1.0f32;
-                                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n97_ as f64, n98_ as f64, n99_ as f64, n100_ as f64]);
-                                Cut
-                            };
+                            crate::effects::sound_near(g, &g.sound_id.item173.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
                         }
-                        break 's35;
+                        break 's1;
                     }
                     if (((type_ == 26i32) || (type_ == 695i32)) && ((tile_cache.frame_x.get() as i32) >= 54i32)) {
-                        {
-                            let n101_: i32 = 4i32;
-                            let n102_: i32 = (i * 16i32);
-                            let n103_: i32 = (j * 16i32);
-                            let n104_: i32 = 1i32;
-                            let n105_: f32 = 1.0f32;
-                            let n106_: f32 = 0.0f32;
-                            crate::given::note(
-                                g,
-                                "Audio.SoundEngine.PlaySound",
-                                &[n101_ as f64, n102_ as f64, n103_ as f64, n104_ as f64, n105_ as f64, n106_ as f64],
-                            );
-                            Cut
-                        };
-                        break 's35;
+                        crate::effects::sound_of_near(g, 4i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
+                        break 's1;
                     }
                     match type_ {
                         314i32 => {
-                            {
-                                let n109_: i32 = (i * 16i32);
-                                let n110_: i32 = (j * 16i32);
-                                let n111_: f32 = 0.0f32;
-                                let n112_: f32 = 1.0f32;
-                                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n109_ as f64, n110_ as f64, n111_ as f64, n112_ as f64]);
-                                Cut
-                            };
+                            crate::effects::sound_near(g, &g.sound_id.item52.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
                         }
                         330i32 | 331i32 | 332i32 | 333i32 => {
-                            {
-                                let n113_: i32 = 18i32;
-                                let n114_: i32 = (i * 16i32);
-                                let n115_: i32 = (j * 16i32);
-                                let n116_: i32 = 1i32;
-                                let n117_: f32 = 1.0f32;
-                                let n118_: f32 = 0.0f32;
-                                crate::given::note(
-                                    g,
-                                    "Audio.SoundEngine.PlaySound",
-                                    &[n113_ as f64, n114_ as f64, n115_ as f64, n116_ as f64, n117_ as f64, n118_ as f64],
-                                );
-                                Cut
-                            };
+                            crate::effects::sound_of_near(g, 18i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
                         }
                         _ => {
                             if (((((type_ == 162i32) || (type_ == 385i32)) || (type_ == 129i32))
                                 || ((type_ == 165i32) && ((tile_cache.frame_x.get() as i32) < 54i32)))
                                 && !fail)
                             {
-                                {
-                                    let n119_: i32 = (i * 16i32);
-                                    let n120_: i32 = (j * 16i32);
-                                    let n121_: f32 = 0.0f32;
-                                    let n122_: f32 = 1.0f32;
-                                    crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n119_ as f64, n120_ as f64, n121_ as f64, n122_ as f64]);
-                                    Cut
-                                };
+                                crate::effects::sound_near(g, &g.sound_id.item27.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
                             } else if (type_ != 138i32) {
-                                {
-                                    let n123_: i32 = 0i32;
-                                    let n124_: i32 = (i * 16i32);
-                                    let n125_: i32 = (j * 16i32);
-                                    let n126_: i32 = 1i32;
-                                    let n127_: f32 = 1.0f32;
-                                    let n128_: f32 = 0.0f32;
-                                    crate::given::note(
-                                        g,
-                                        "Audio.SoundEngine.PlaySound",
-                                        &[n123_ as f64, n124_ as f64, n125_ as f64, n126_ as f64, n127_ as f64, n128_ as f64],
-                                    );
-                                    Cut
-                                };
+                                crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
                             }
                         }
                     }
@@ -32089,16 +32146,7 @@ pub fn kill_tile_play_sounds<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut fail: b
     if !fail {
         match tile_cache.type_.get() {
             13u16 | 54u16 | 326u16 | 327u16 | 328u16 | 329u16 | 345u16 | 458u16 | 459u16 | 507u16 | 508u16 | 708u16 | 748u16 => {
-                {
-                    let n131_: i32 = 13i32;
-                    let n132_: i32 = (i * 16i32);
-                    let n133_: i32 = (j * 16i32);
-                    let n134_: i32 = 1i32;
-                    let n135_: f32 = 1.0f32;
-                    let n136_: f32 = 0.0f32;
-                    crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n131_ as f64, n132_ as f64, n133_ as f64, n134_ as f64, n135_ as f64, n136_ as f64]);
-                    Cut
-                };
+                crate::effects::sound_of_near(g, 13i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
             }
             _ => {}
         }
@@ -33538,84 +33586,82 @@ pub fn kill_wall_make_wall_dust<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile
         num = 195i32;
     }
     if ((tile_cache.wall.get() as i32) == 348i32) {
-        let _ = {
-            let n5_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-            let n6_: i32 = 16i32;
-            let n7_: i32 = 16i32;
-            let n8_: i32 = num;
-            let n9_: f32 = 0.0f32;
-            let n10_: f32 = 0.0f32;
-            let n11_: i32 = 0i32;
-            let n12_: f32 = 1.0f32;
-            crate::given::note(
-                g,
-                "Dust.NewDust",
-                &[n5_.x as f64, n5_.y as f64, n6_ as f64, n7_ as f64, n8_ as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64],
-            );
-            6000i32
-        };
+        {
+            let hv_ = g
+                .main
+                .dust
+                .get()
+                .at((crate::effects::new_dust(
+                    g,
+                    dust::new_dust,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    16i32,
+                    16i32,
+                    num,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    Default::default(),
+                    1.0f32,
+                )) as usize)
+                .get();
+            let v_ = &hv_.velocity;
+            let n_ = Vector2::op_multiply_vector2_f32(v_.get(), 0.4f32);
+            v_.set(n_);
+        }
     } else if (((tile_cache.wall.get() as i32) == 44i32) || ((tile_cache.wall.get() as i32) == 346i32)) {
-        let mut num2: i32 = {
-            let n13_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-            let n14_: i32 = 16i32;
-            let n15_: i32 = 16i32;
-            let n16_: i32 = 66i32;
-            let n17_: f32 = 0.0f32;
-            let n18_: f32 = 0.0f32;
-            let n19_: i32 = 100i32;
-            let _ = Color::new_i32_i32_i32(g.main.disco_r.get(), g.main.disco_g.get(), g.main.disco_b.get());
-            let n20_: f32 = 0.75f32;
-            crate::given::note(
-                g,
-                "Dust.NewDust",
-                &[n13_.x as f64, n13_.y as f64, n14_ as f64, n15_ as f64, n16_ as f64, n17_ as f64, n18_ as f64, n19_ as f64, n20_ as f64],
-            );
-            6000i32
-        };
+        let mut num2: i32 = crate::effects::new_dust(
+            g,
+            dust::new_dust,
+            Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+            16i32,
+            16i32,
+            66i32,
+            0.0f32,
+            0.0f32,
+            100i32,
+            Color::new_i32_i32_i32(g.main.disco_r.get(), g.main.disco_g.get(), g.main.disco_b.get()),
+            0.75f32,
+        );
+        unsafe { g.main.dust.r() }.at((num2) as usize).get().no_gravity.set(true);
     } else if (((((tile_cache.wall.get() as i32) < 133i32) || ((tile_cache.wall.get() as i32) > 135i32))
         && (((tile_cache.wall.get() as i32) < 116i32) || ((tile_cache.wall.get() as i32) > 125i32)))
         && (((tile_cache.wall.get() as i32) < 126i32) || ((tile_cache.wall.get() as i32) > 132i32)))
     {
         if ((tile_cache.wall.get() as i32) == 76i32) {
-            {
-                let n21_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n22_: i32 = 16i32;
-                let n23_: i32 = 16i32;
-                let n24_: i32 = num;
-                let n25_: f32 = 0.0f32;
-                let n26_: f32 = 0.0f32;
-                let n27_: i32 = 75i32;
-                let _ = Color::new_i32_i32_i32_i32(0i32, 80i32, 255i32, 100i32);
-                let n28_: f32 = 0.75f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n21_.x as f64, n21_.y as f64, n22_ as f64, n23_ as f64, n24_ as f64, n25_ as f64, n26_ as f64, n27_ as f64, n28_ as f64],
-                );
-                6000i32
-            };
+            crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                num,
+                0.0f32,
+                0.0f32,
+                75i32,
+                Color::new_i32_i32_i32_i32(0i32, 80i32, 255i32, 100i32),
+                0.75f32,
+            );
         } else if (num >= 0i32) {
-            {
-                let n29_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                let n30_: i32 = 16i32;
-                let n31_: i32 = 16i32;
-                let n32_: i32 = num;
-                let n33_: f32 = 0.0f32;
-                let n34_: f32 = 0.0f32;
-                let n35_: i32 = 0i32;
-                let n36_: f32 = 1.0f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n29_.x as f64, n29_.y as f64, n30_ as f64, n31_ as f64, n32_ as f64, n33_ as f64, n34_ as f64, n35_ as f64, n36_ as f64],
-                );
-                6000i32
-            };
+            crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                16i32,
+                16i32,
+                num,
+                0.0f32,
+                0.0f32,
+                0i32,
+                Default::default(),
+                1.0f32,
+            );
         }
     }
 }
 
 /// `WorldGen.KillWall_PlaySounds` (WorldGen.cs:61034).
+#[inline]
 pub fn kill_wall_play_sounds<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>) {
     if ((((((((((((((((tile_cache.wall.get() as i32) == 241i32)
         || (((tile_cache.wall.get() as i32) >= 88i32) && ((tile_cache.wall.get() as i32) <= 93i32)))
@@ -33633,66 +33679,24 @@ pub fn kill_wall_play_sounds<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_ca
         || ((tile_cache.wall.get() as i32) == 347i32))
         || ((tile_cache.wall.get() as i32) == 365i32))
     {
-        {
-            let n1_: i32 = 13i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 13i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     } else if ((((((tile_cache.wall.get() as i32) >= 63i32) && ((tile_cache.wall.get() as i32) <= 70i32)) || ((tile_cache.wall.get() as i32) == 264i32))
         || ((tile_cache.wall.get() as i32) == 268i32))
         || ((tile_cache.wall.get() as i32) == 265i32))
     {
-        {
-            let n7_: i32 = 6i32;
-            let n8_: i32 = (i * 16i32);
-            let n9_: i32 = (j * 16i32);
-            let n10_: i32 = 1i32;
-            let n11_: f32 = 1.0f32;
-            let n12_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n7_ as f64, n8_ as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 6i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     } else if ((tile_cache.wall.get() as i32) == 357i32) {
-        {
-            let n13_: i32 = (i * 16i32);
-            let n14_: i32 = (j * 16i32);
-            let n15_: f32 = 0.0f32;
-            let n16_: f32 = 1.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n13_ as f64, n14_ as f64, n15_ as f64, n16_ as f64]);
-            Cut
-        };
+        crate::effects::sound_near(g, &g.sound_id.npc_hit25.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
     } else {
-        {
-            let n17_: i32 = 0i32;
-            let n18_: i32 = (i * 16i32);
-            let n19_: i32 = (j * 16i32);
-            let n20_: i32 = 1i32;
-            let n21_: f32 = 1.0f32;
-            let n22_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n17_ as f64, n18_ as f64, n19_ as f64, n20_ as f64, n21_ as f64, n22_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     }
 }
 
 /// `WorldGen.KillWire` (WorldGen.cs:58725).
+#[inline]
 pub fn kill_wire<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if tile::wire(g, g.grid.at(i, j)) {
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire_bool(g, g.grid.at(i, j), false);
         {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
@@ -33714,22 +33718,19 @@ pub fn kill_wire<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
         {
             let mut k: i32 = 0i32;
             while (k < 5i32) {
-                {
-                    let n8_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n9_: i32 = 16i32;
-                    let n10_: i32 = 16i32;
-                    let n11_: i32 = 50i32;
-                    let n12_: f32 = 0.0f32;
-                    let n13_: f32 = 0.0f32;
-                    let n14_: i32 = 0i32;
-                    let n15_: f32 = 1.0f32;
-                    crate::given::note(
-                        g,
-                        "Dust.NewDust",
-                        &[n8_.x as f64, n8_.y as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64, n15_ as f64],
-                    );
-                    6000i32
-                };
+                crate::effects::new_dust(
+                    g,
+                    dust::new_dust,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    16i32,
+                    16i32,
+                    50i32,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    Default::default(),
+                    1.0f32,
+                );
                 k += 1;
             }
         }
@@ -33739,18 +33740,10 @@ pub fn kill_wire<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
 }
 
 /// `WorldGen.KillWire2` (WorldGen.cs:58755).
+#[inline]
 pub fn kill_wire2<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if tile::wire2(g, g.grid.at(i, j)) {
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire2_bool(g, g.grid.at(i, j), false);
         {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
@@ -33772,22 +33765,19 @@ pub fn kill_wire2<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
         {
             let mut k: i32 = 0i32;
             while (k < 5i32) {
-                {
-                    let n8_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n9_: i32 = 16i32;
-                    let n10_: i32 = 16i32;
-                    let n11_: i32 = 50i32;
-                    let n12_: f32 = 0.0f32;
-                    let n13_: f32 = 0.0f32;
-                    let n14_: i32 = 0i32;
-                    let n15_: f32 = 1.0f32;
-                    crate::given::note(
-                        g,
-                        "Dust.NewDust",
-                        &[n8_.x as f64, n8_.y as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64, n15_ as f64],
-                    );
-                    6000i32
-                };
+                crate::effects::new_dust(
+                    g,
+                    dust::new_dust,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    16i32,
+                    16i32,
+                    50i32,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    Default::default(),
+                    1.0f32,
+                );
                 k += 1;
             }
         }
@@ -33797,18 +33787,10 @@ pub fn kill_wire2<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
 }
 
 /// `WorldGen.KillWire3` (WorldGen.cs:58785).
+#[inline]
 pub fn kill_wire3<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if tile::wire3(g, g.grid.at(i, j)) {
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire3_bool(g, g.grid.at(i, j), false);
         {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
@@ -33830,22 +33812,19 @@ pub fn kill_wire3<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
         {
             let mut k: i32 = 0i32;
             while (k < 5i32) {
-                {
-                    let n8_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n9_: i32 = 16i32;
-                    let n10_: i32 = 16i32;
-                    let n11_: i32 = 50i32;
-                    let n12_: f32 = 0.0f32;
-                    let n13_: f32 = 0.0f32;
-                    let n14_: i32 = 0i32;
-                    let n15_: f32 = 1.0f32;
-                    crate::given::note(
-                        g,
-                        "Dust.NewDust",
-                        &[n8_.x as f64, n8_.y as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64, n15_ as f64],
-                    );
-                    6000i32
-                };
+                crate::effects::new_dust(
+                    g,
+                    dust::new_dust,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    16i32,
+                    16i32,
+                    50i32,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    Default::default(),
+                    1.0f32,
+                );
                 k += 1;
             }
         }
@@ -33855,18 +33834,10 @@ pub fn kill_wire3<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
 }
 
 /// `WorldGen.KillWire4` (WorldGen.cs:58815).
+#[inline]
 pub fn kill_wire4<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if tile::wire4(g, g.grid.at(i, j)) {
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire4_bool(g, g.grid.at(i, j), false);
         {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
@@ -33888,22 +33859,19 @@ pub fn kill_wire4<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
         {
             let mut k: i32 = 0i32;
             while (k < 5i32) {
-                {
-                    let n8_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                    let n9_: i32 = 16i32;
-                    let n10_: i32 = 16i32;
-                    let n11_: i32 = 50i32;
-                    let n12_: f32 = 0.0f32;
-                    let n13_: f32 = 0.0f32;
-                    let n14_: i32 = 0i32;
-                    let n15_: f32 = 1.0f32;
-                    crate::given::note(
-                        g,
-                        "Dust.NewDust",
-                        &[n8_.x as f64, n8_.y as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64, n15_ as f64],
-                    );
-                    6000i32
-                };
+                crate::effects::new_dust(
+                    g,
+                    dust::new_dust,
+                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                    16i32,
+                    16i32,
+                    50i32,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    Default::default(),
+                    1.0f32,
+                );
                 k += 1;
             }
         }
@@ -34010,6 +33978,31 @@ pub fn left_edge_can_be_attached_to<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> b
     return false;
 }
 
+/// `WorldGen.MessageLunarApocalypse` (WorldGen.cs:88389).
+#[inline]
+pub fn message_lunar_apocalypse<'a>(g: &'a Gen) {
+    if g.npc.lunar_apocalypse_is_up.get() {
+        let mut num: i32 = 0i32;
+        if !g.npc.tower_active_solar.get() {
+            num += 1;
+        }
+        if !g.npc.tower_active_vortex.get() {
+            num += 1;
+        }
+        if !g.npc.tower_active_nebula.get() {
+            num += 1;
+        }
+        if !g.npc.tower_active_stardust.get() {
+            num += 1;
+        }
+        world_gen::broadcast_text_network_text_color(
+            g,
+            crate::given::text(g, &crate::given::lang_key("misc", (43i32 + num)), &[]),
+            g.chat_colors.boss_or_event.get(),
+        );
+    }
+}
+
 /// `WorldGen.meteor` (WorldGen.cs:6318).
 pub fn meteor<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut ignore_players: bool) -> bool {
     if ((i < 50i32) || (i > (g.main.max_tiles_x.get() - 50i32))) {
@@ -34111,8 +34104,8 @@ pub fn meteor<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut ignore_players: bool) 
                             if !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num2, num3).type_.get() as i32) as usize).get() {
                                 tile::active_bool(g, g.grid.at(num2, num3), false);
                             }
-                            world_gen::paint_tile(g, num2, num3, 0u8, true, false);
-                            world_gen::paint_coat_tile(g, num2, num3, 0u8, true, false);
+                            world_gen::paint_tile(g, num2, num3, 0u8, (g.main.net_mode.get() == 2i32), false);
+                            world_gen::paint_coat_tile(g, num2, num3, 0u8, (g.main.net_mode.get() == 2i32), false);
                             tile::clear_slope(g, g.grid.at(num2, num3));
                             g.grid.at(num2, num3).type_.set(37u16);
                         }
@@ -34198,8 +34191,8 @@ pub fn meteor<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut ignore_players: bool) 
                             if unsafe { g.tile_id_sets.gets_destroyed_for_meteors.r() }.at((g.grid.at(num14, num15).type_.get() as i32) as usize).get() {
                                 world_gen::kill_tile(g, num14, num15, false, false, false);
                             }
-                            world_gen::paint_tile(g, num14, num15, 0u8, true, false);
-                            world_gen::paint_coat_tile(g, num14, num15, 0u8, true, false);
+                            world_gen::paint_tile(g, num14, num15, 0u8, (g.main.net_mode.get() == 2i32), false);
+                            world_gen::paint_coat_tile(g, num14, num15, 0u8, (g.main.net_mode.get() == 2i32), false);
                             tile::clear_slope(g, g.grid.at(num14, num15));
                             g.grid.at(num14, num15).type_.set(37u16);
                             world_gen::square_tile_frame(g, num14, num15, true);
@@ -34230,8 +34223,8 @@ pub fn meteor<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut ignore_players: bool) 
                             if unsafe { g.tile_id_sets.gets_destroyed_for_meteors.r() }.at((g.grid.at(num18, num19).type_.get() as i32) as usize).get() {
                                 world_gen::kill_tile(g, num18, num19, false, false, false);
                             }
-                            world_gen::paint_tile(g, num18, num19, 0u8, true, false);
-                            world_gen::paint_coat_tile(g, num18, num19, 0u8, true, false);
+                            world_gen::paint_tile(g, num18, num19, 0u8, (g.main.net_mode.get() == 2i32), false);
+                            world_gen::paint_coat_tile(g, num18, num19, 0u8, (g.main.net_mode.get() == 2i32), false);
                             tile::clear_slope(g, g.grid.at(num18, num19));
                             g.grid.at(num18, num19).type_.set(37u16);
                             world_gen::square_tile_frame(g, num18, num19, true);
@@ -34244,10 +34237,7 @@ pub fn meteor<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut ignore_players: bool) 
         }
     }
     g.world_gen.stop_drops.set(false);
-    {
-        let n17_: i32 = (-1i32);
-        crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n17_ as f64]);
-    };
+    crate::sync::broadcast_chat_message(g, crate::given::text(g, &crate::given::lang_key("gen", 59i32), &[]), g.chat_colors.world.get(), (-1i32));
     {
         net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, centered_square_size, 0u8);
     }
@@ -34304,6 +34294,46 @@ pub fn move_replace_tile_anchor<'a>(g: &'a Gen, x: &mut i32, y: &mut i32, mut ta
         (*x) = ((*x) - (((t.frame_x.get() as i32) % 54i32) / 18i32));
         (*y) = ((*y) - (((t.frame_y.get() as i32) % 36i32) / 18i32));
     }
+}
+
+/// `WorldGen.NearFriendlyWall` (WorldGen.cs:52810).
+pub fn near_friendly_wall<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    match attempt(|| -> Flow<bool> {
+        if ((((x < 2i32) || (x >= (g.main.max_tiles_x.get() - 2i32))) || (y < 2i32)) || (y >= (g.main.max_tiles_y.get() - 2i32))) {
+            return Flow::Return(true);
+        }
+        if (((g.grid.at(x, y).wall.get() as i32) == 0i32) || unsafe { g.main.wall_house.r() }.at((g.grid.at(x, y).wall.get() as i32) as usize).get()) {
+            return Flow::Return(true);
+        }
+        if (((g.grid.at((x - 1i32), y).wall.get() as i32) == 0i32)
+            || unsafe { g.main.wall_house.r() }.at((g.grid.at((x - 1i32), y).wall.get() as i32) as usize).get())
+        {
+            return Flow::Return(true);
+        }
+        if (((g.grid.at((x + 1i32), y).wall.get() as i32) == 0i32)
+            || unsafe { g.main.wall_house.r() }.at((g.grid.at((x + 1i32), y).wall.get() as i32) as usize).get())
+        {
+            return Flow::Return(true);
+        }
+        if (((g.grid.at(x, (y - 1i32)).wall.get() as i32) == 0i32)
+            || unsafe { g.main.wall_house.r() }.at((g.grid.at(x, (y - 1i32)).wall.get() as i32) as usize).get())
+        {
+            return Flow::Return(true);
+        }
+        if (((g.grid.at(x, (y + 1i32)).wall.get() as i32) == 0i32)
+            || unsafe { g.main.wall_house.r() }.at((g.grid.at(x, (y + 1i32)).wall.get() as i32) as usize).get())
+        {
+            return Flow::Return(true);
+        }
+        Flow::Next
+    }) {
+        Some(Flow::Return(v_)) => {
+            return v_;
+        }
+        Some(_) => {}
+        None => {}
+    }
+    return false;
 }
 
 /// `WorldGen.nearbyChlorophyte` (WorldGen.cs:70292).
@@ -34502,16 +34532,7 @@ pub fn open_door<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut direction: i32) -> 
         wiring::skip_wire_i32_i32(g, (num6 + 1i32), (num + 2i32));
     }
     let mut num8: i32 = ((num4 % 36i32) * 54i32);
-    {
-        let n4_: i32 = 8i32;
-        let n5_: i32 = (i * 16i32);
-        let n6_: i32 = (j * 16i32);
-        let n7_: i32 = 1i32;
-        let n8_: f32 = 1.0f32;
-        let n9_: f32 = 0.0f32;
-        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n4_ as f64, n5_ as f64, n6_ as f64, n7_ as f64, n8_ as f64, n9_ as f64]);
-        Cut
-    };
+    crate::effects::sound_of_near(g, 8i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
     tile::active_bool(g, g.grid.at(num6, num), true);
     g.grid.at(num6, num).type_.set(11u16);
     g.grid.at(num6, num).frame_y.set((num8 as i16));
@@ -34659,10 +34680,10 @@ pub fn ore_runner<'a>(
                                     || (((tile.type_.get() as i32) == 225i32) && ((tile.wall.get() as i32) != 108i32)))
                                 {
                                     g.grid.at(k, l).type_.set((tile_type as u16));
-                                    world_gen::paint_tile(g, k, l, 0u8, true, false);
+                                    world_gen::paint_tile(g, k, l, 0u8, (g.main.net_mode.get() == 2i32), false);
                                     {
                                         world_gen::square_tile_frame(g, k, l, true);
-                                        {
+                                        if (g.main.net_mode.get() == 2i32) {
                                             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), k, l, 0u8);
                                         }
                                     }
@@ -34672,10 +34693,10 @@ pub fn ore_runner<'a>(
                                 break 'c3;
                             }
                             g.grid.at(k, l).wall.set((wall_type as u16));
-                            world_gen::paint_wall(g, k, l, 0u8, true, false);
+                            world_gen::paint_wall(g, k, l, 0u8, (g.main.net_mode.get() == 2i32), false);
                             {
                                 world_gen::square_wall_frame(g, k, l, true);
-                                {
+                                if (g.main.net_mode.get() == 2i32) {
                                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), k, l, 0u8);
                                 }
                             }
@@ -34698,6 +34719,7 @@ pub fn ore_runner<'a>(
 }
 
 /// `WorldGen.paintCoatEffect` (WorldGen.cs:44538).
+#[inline]
 pub fn paint_coat_effect<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut paint_coat_id: u8, mut old_colors: List<Color>) {
     let mut color: Color = world_gen::coating_color(g, (paint_coat_id as i32));
     {
@@ -34707,24 +34729,24 @@ pub fn paint_coat_effect<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut paint_coat_
             if (((paint_coat_id as i32) == 0i32) && (old_colors.count() > 0i32)) {
                 new_color = old_colors.get(g.rand().next_i32(old_colors.count()));
             }
-            let mut num: i32 = {
-                let n2_: Vector2 = Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32));
-                let n3_: i32 = 16i32;
-                let n4_: i32 = 16i32;
-                let n5_: i32 = 143i32;
-                let n6_: f32 = 0.0f32;
-                let n7_: f32 = 0.0f32;
-                let n8_: i32 = 50i32;
-                let n9_: f32 = 1.0f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n2_.x as f64, n2_.y as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64, n7_ as f64, n8_ as f64, n9_ as f64],
-                );
-                6000i32
-            };
+            let mut num: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32)),
+                16i32,
+                16i32,
+                143i32,
+                0.0f32,
+                0.0f32,
+                50i32,
+                new_color,
+                1.0f32,
+            );
             if (g.rand().next_i32(2i32) == 0i32) {
+                unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(true);
+                unsafe { g.main.dust.r() }.at((num) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() * 1.2f32));
             } else {
+                unsafe { g.main.dust.r() }.at((num) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() * 0.5f32));
             }
             i += 1;
         }
@@ -35133,6 +35155,7 @@ pub fn paint_color<'a>(g: &'a Gen, mut color: i32) -> Color {
 }
 
 /// `WorldGen.paintEffect` (WorldGen.cs:44515).
+#[inline]
 pub fn paint_effect<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut color: u8, mut old_color: u8) {
     let mut color2: i32 = (color as i32);
     if ((color as i32) == 0i32) {
@@ -35142,24 +35165,24 @@ pub fn paint_effect<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut color: u8, mut o
     {
         let mut i: i32 = 0i32;
         while (i < 10i32) {
-            let mut num: i32 = {
-                let n2_: Vector2 = Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32));
-                let n3_: i32 = 16i32;
-                let n4_: i32 = 16i32;
-                let n5_: i32 = 143i32;
-                let n6_: f32 = 0.0f32;
-                let n7_: f32 = 0.0f32;
-                let n8_: i32 = 50i32;
-                let n9_: f32 = 1.0f32;
-                crate::given::note(
-                    g,
-                    "Dust.NewDust",
-                    &[n2_.x as f64, n2_.y as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64, n7_ as f64, n8_ as f64, n9_ as f64],
-                );
-                6000i32
-            };
+            let mut num: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32)),
+                16i32,
+                16i32,
+                143i32,
+                0.0f32,
+                0.0f32,
+                50i32,
+                new_color,
+                1.0f32,
+            );
             if (g.rand().next_i32(2i32) == 0i32) {
+                unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(true);
+                unsafe { g.main.dust.r() }.at((num) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() * 1.2f32));
             } else {
+                unsafe { g.main.dust.r() }.at((num) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() * 0.5f32));
             }
             i += 1;
         }
@@ -36367,16 +36390,7 @@ pub fn place6x4_wall<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16, mut
 #[inline]
 pub fn place_actuator<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if !tile::actuator(g, g.grid.at(i, j)) {
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::actuator_bool(g, g.grid.at(i, j), true);
         return true;
     }
@@ -37289,7 +37303,7 @@ pub fn place_liquid<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut liquid_type: u8,
         }
         tile.liquid.set((((tile.liquid.get() as i32) + (amount as i32)) as u8));
         world_gen::square_tile_frame(g, x, y, true);
-        {
+        if (g.main.net_mode.get() != 0i32) {
             {
                 let n1_: i32 = x;
                 let n2_: i32 = y;
@@ -37319,7 +37333,7 @@ pub fn place_liquid<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut liquid_type: u8,
         tile::liquid_type_i32(g, tile, 0i32);
         world_gen::place_tile(g, x, y, liquid_merge_tile_type, true, false, (-1i32), 0i32);
         world_gen::square_tile_frame(g, x, y, true);
-        {
+        if (g.main.net_mode.get() != 0i32) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(
                 g,
                 (-1i32),
@@ -37540,6 +37554,7 @@ pub fn place_oasis_plant<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: u16)
 }
 
 /// `WorldGen.PlaceObject` (WorldGen.cs:51967).
+#[inline]
 pub fn place_object<'a>(
     g: &'a Gen,
     mut x: i32,
@@ -37562,16 +37577,7 @@ pub fn place_object<'a>(
     if tile_object::place(g, object_data) {
         world_gen::square_tile_frame(g, x, y, true);
         if !mute {
-            {
-                let n1_: i32 = 0i32;
-                let n2_: i32 = (x * 16i32);
-                let n3_: i32 = (y * 16i32);
-                let n4_: i32 = 1i32;
-                let n5_: f32 = 1.0f32;
-                let n6_: f32 = 0.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-                Cut
-            };
+            crate::effects::sound_of_near(g, 0i32, (x * 16i32), (y * 16i32), 1i32, 1.0f32, 0.0f32);
         }
     }
     return true;
@@ -38535,17 +38541,18 @@ pub fn place_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
                         }
                         20i32 => {
                             if g.grid.at(i, (j + 1i32)).is_null() {}
-                            let mut type_: i32 = (g.grid.at(i, (j + 1i32)).type_.get() as i32);
+                            let mut type_v2: i32 = (g.grid.at(i, (j + 1i32)).type_.get() as i32);
                             if (tile::active(g, g.grid.at(i, (j + 1i32)))
-                                && (((((((((((((type_ == 2i32) || (type_ == 109i32)) || (type_ == 147i32)) || (type_ == 60i32)) || (type_ == 23i32))
-                                    || (type_ == 199i32))
-                                    || (type_ == 661i32))
-                                    || (type_ == 662i32))
-                                    || (type_ == 53i32))
-                                    || (type_ == 234i32))
-                                    || (type_ == 116i32))
-                                    || (type_ == 112i32))
-                                    || (type_ == 633i32)))
+                                && (((((((((((((type_v2 == 2i32) || (type_v2 == 109i32)) || (type_v2 == 147i32)) || (type_v2 == 60i32))
+                                    || (type_v2 == 23i32))
+                                    || (type_v2 == 199i32))
+                                    || (type_v2 == 661i32))
+                                    || (type_v2 == 662i32))
+                                    || (type_v2 == 53i32))
+                                    || (type_v2 == 234i32))
+                                    || (type_v2 == 116i32))
+                                    || (type_v2 == 112i32))
+                                    || (type_v2 == 633i32)))
                             {
                                 world_gen::place1x2(g, i, j, (num as u16), style);
                                 world_gen::square_tile_frame(g, i, j, true);
@@ -38710,88 +38717,35 @@ pub fn place_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
                 if !mute {
                     match num {
                         127i32 => {
-                            {
-                                let n12_: i32 = (i * 16i32);
-                                let n13_: i32 = (j * 16i32);
-                                let n14_: f32 = 0.0f32;
-                                let n15_: f32 = 1.0f32;
-                                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n12_ as f64, n13_ as f64, n14_ as f64, n15_ as f64]);
-                                Cut
-                            };
+                            crate::effects::sound_near(g, &g.sound_id.item30.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
                         }
                         314i32 => {
-                            {
-                                let n16_: i32 = (i * 16i32);
-                                let n17_: i32 = (j * 16i32);
-                                let n18_: f32 = 0.0f32;
-                                let n19_: f32 = 1.0f32;
-                                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n16_ as f64, n17_ as f64, n18_ as f64, n19_ as f64]);
-                                Cut
-                            };
+                            crate::effects::sound_near(g, &g.sound_id.item52.get(), (i * 16i32), (j * 16i32), 0.0f32, 1.0f32);
                         }
                         330i32 | 331i32 | 332i32 | 333i32 => {
-                            {
-                                let n20_: i32 = 18i32;
-                                let n21_: i32 = (i * 16i32);
-                                let n22_: i32 = (j * 16i32);
-                                let n23_: i32 = 1i32;
-                                let n24_: f32 = 1.0f32;
-                                let n25_: f32 = 0.0f32;
-                                crate::given::note(
-                                    g,
-                                    "Audio.SoundEngine.PlaySound",
-                                    &[n20_ as f64, n21_ as f64, n22_ as f64, n23_ as f64, n24_ as f64, n25_ as f64],
-                                );
-                                Cut
-                            };
+                            crate::effects::sound_of_near(g, 18i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
                         }
                         _ => {
-                            {
-                                let n26_: i32 = 0i32;
-                                let n27_: i32 = (i * 16i32);
-                                let n28_: i32 = (j * 16i32);
-                                let n29_: i32 = 1i32;
-                                let n30_: f32 = 1.0f32;
-                                let n31_: f32 = 0.0f32;
-                                crate::given::note(
-                                    g,
-                                    "Audio.SoundEngine.PlaySound",
-                                    &[n26_ as f64, n27_ as f64, n28_ as f64, n29_ as f64, n30_ as f64, n31_ as f64],
-                                );
-                                Cut
-                            };
+                            crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
                         }
                     }
                     if ((num == 22i32) || (num == 140i32)) {
                         {
                             let mut l: i32 = 0i32;
                             while (l < 3i32) {
-                                {
-                                    let n33_: Vector2 = Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32));
-                                    let n34_: i32 = 16i32;
-                                    let n35_: i32 = 16i32;
-                                    let n36_: i32 = 14i32;
-                                    let n37_: f32 = 0.0f32;
-                                    let n38_: f32 = 0.0f32;
-                                    let n39_: i32 = 0i32;
-                                    let n40_: f32 = 1.0f32;
-                                    crate::given::note(
-                                        g,
-                                        "Dust.NewDust",
-                                        &[
-                                            n33_.x as f64,
-                                            n33_.y as f64,
-                                            n34_ as f64,
-                                            n35_ as f64,
-                                            n36_ as f64,
-                                            n37_ as f64,
-                                            n38_ as f64,
-                                            n39_ as f64,
-                                            n40_ as f64,
-                                        ],
-                                    );
-                                    6000i32
-                                };
+                                crate::effects::new_dust(
+                                    g,
+                                    dust::new_dust,
+                                    Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)),
+                                    16i32,
+                                    16i32,
+                                    14i32,
+                                    0.0f32,
+                                    0.0f32,
+                                    0i32,
+                                    Default::default(),
+                                    1.0f32,
+                                );
                                 l += 1;
                             }
                         }
@@ -39123,16 +39077,7 @@ pub fn place_wall<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
         g.grid.at(i, j).wall.set((type_ as u16));
         world_gen::square_wall_frame(g, i, j, true);
         if !mute {
-            {
-                let n1_: i32 = 0i32;
-                let n2_: i32 = (i * 16i32);
-                let n3_: i32 = (j * 16i32);
-                let n4_: i32 = 1i32;
-                let n5_: f32 = 1.0f32;
-                let n6_: f32 = 0.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-                Cut
-            };
+            crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         }
     }
 }
@@ -39141,16 +39086,7 @@ pub fn place_wall<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32, mut mu
 #[inline]
 pub fn place_wire<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if !tile::wire(g, g.grid.at(i, j)) {
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire_bool(g, g.grid.at(i, j), true);
         return true;
     }
@@ -39161,16 +39097,7 @@ pub fn place_wire<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
 #[inline]
 pub fn place_wire2<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if !tile::wire2(g, g.grid.at(i, j)) {
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire2_bool(g, g.grid.at(i, j), true);
         return true;
     }
@@ -39181,16 +39108,7 @@ pub fn place_wire2<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
 #[inline]
 pub fn place_wire3<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if !tile::wire3(g, g.grid.at(i, j)) {
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire3_bool(g, g.grid.at(i, j), true);
         return true;
     }
@@ -39201,16 +39119,7 @@ pub fn place_wire3<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
 #[inline]
 pub fn place_wire4<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     if !tile::wire4(g, g.grid.at(i, j)) {
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         tile::wire4_bool(g, g.grid.at(i, j), true);
         return true;
     }
@@ -39412,7 +39321,7 @@ pub fn plant_alch<'a>(g: &'a Gen) {
     }
     if (num5 < num4) {
         world_gen::place_suitable_herb_here(g, num, num2);
-        if tile::active(g, g.grid.at(num, (num2 - 1i32))) {
+        if (tile::active(g, g.grid.at(num, (num2 - 1i32))) && (g.main.net_mode.get() == 2i32)) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), num, (num2 - 1i32), 0u8);
         }
     }
@@ -39801,7 +39710,7 @@ pub fn plant_sea_oat<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
     g.grid.at(x, y).frame_x.set(((g.rand().next_i32(5i32) * 18i32) as i16));
     let mut num: i32 = 0i32;
     g.grid.at(x, y).frame_y.set(((num * 34i32) as i16));
-    {
+    if (g.main.net_mode.get() == 2i32) {
         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 0u8);
     }
     return true;
@@ -39821,73 +39730,33 @@ pub fn platform_proper_top_frame<'a>(g: &'a Gen, mut frame_x: i16) -> bool {
 }
 
 /// `WorldGen.PlayLiquidChangeSound` (WorldGen.cs:4548).
+#[inline]
 pub fn play_liquid_change_sound<'a>(g: &'a Gen, mut event_type: u8, mut x: i32, mut y: i32, mut count: i32) {
     match event_type {
         1u8 => {
-            {
-                let n3_: i32 = ((x * 16i32) + (count * 8i32));
-                let n4_: i32 = ((y * 16i32) + (count * 8i32));
-                let n5_: f32 = 0.0f32;
-                let n6_: f32 = 1.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-                Cut
-            };
+            crate::effects::sound_near(g, &g.sound_id.liquids_water_lava.get(), ((x * 16i32) + (count * 8i32)), ((y * 16i32) + (count * 8i32)), 0.0f32, 1.0f32);
         }
         2u8 => {
-            {
-                let n7_: i32 = ((x * 16i32) + (count * 8i32));
-                let n8_: i32 = ((y * 16i32) + (count * 8i32));
-                let n9_: f32 = 0.0f32;
-                let n10_: f32 = 1.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n7_ as f64, n8_ as f64, n9_ as f64, n10_ as f64]);
-                Cut
-            };
+            crate::effects::sound_near(
+                g,
+                &g.sound_id.liquids_honey_water.get(),
+                ((x * 16i32) + (count * 8i32)),
+                ((y * 16i32) + (count * 8i32)),
+                0.0f32,
+                1.0f32,
+            );
         }
         3u8 => {
-            {
-                let n11_: i32 = ((x * 16i32) + (count * 8i32));
-                let n12_: i32 = ((y * 16i32) + (count * 8i32));
-                let n13_: f32 = 0.0f32;
-                let n14_: f32 = 1.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64]);
-                Cut
-            };
+            crate::effects::sound_near(g, &g.sound_id.liquids_honey_lava.get(), ((x * 16i32) + (count * 8i32)), ((y * 16i32) + (count * 8i32)), 0.0f32, 1.0f32);
         }
         4u8 => {
-            {
-                let n15_: i32 = 19i32;
-                let n16_: i32 = ((x * 16i32) + (count * 8i32));
-                let n17_: i32 = ((y * 16i32) + (count * 8i32));
-                let n18_: i32 = 4i32;
-                let n19_: f32 = 1.0f32;
-                let n20_: f32 = 0.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n15_ as f64, n16_ as f64, n17_ as f64, n18_ as f64, n19_ as f64, n20_ as f64]);
-                Cut
-            };
+            crate::effects::sound_of_near(g, 19i32, ((x * 16i32) + (count * 8i32)), ((y * 16i32) + (count * 8i32)), 4i32, 1.0f32, 0.0f32);
         }
         5u8 => {
-            {
-                let n21_: i32 = 19i32;
-                let n22_: i32 = ((x * 16i32) + (count * 8i32));
-                let n23_: i32 = ((y * 16i32) + (count * 8i32));
-                let n24_: i32 = 4i32;
-                let n25_: f32 = 1.0f32;
-                let n26_: f32 = 0.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n21_ as f64, n22_ as f64, n23_ as f64, n24_ as f64, n25_ as f64, n26_ as f64]);
-                Cut
-            };
+            crate::effects::sound_of_near(g, 19i32, ((x * 16i32) + (count * 8i32)), ((y * 16i32) + (count * 8i32)), 4i32, 1.0f32, 0.0f32);
         }
         6u8 => {
-            {
-                let n27_: i32 = 19i32;
-                let n28_: i32 = ((x * 16i32) + (count * 8i32));
-                let n29_: i32 = ((y * 16i32) + (count * 8i32));
-                let n30_: i32 = 4i32;
-                let n31_: f32 = 1.0f32;
-                let n32_: f32 = 0.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n27_ as f64, n28_ as f64, n29_ as f64, n30_ as f64, n31_ as f64, n32_ as f64]);
-                Cut
-            };
+            crate::effects::sound_of_near(g, 19i32, ((x * 16i32) + (count * 8i32)), ((y * 16i32) + (count * 8i32)), 4i32, 1.0f32, 0.0f32);
         }
         _ => {}
     }
@@ -39937,16 +39806,7 @@ pub fn pound_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     }
     if !g.world_gen.is_generating_or_loading_world.get() {
         world_gen::kill_tile(g, i, j, true, true, false);
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         world_gen::square_tile_frame(g, i, j, true);
         if !tile::half_brick(g, g.grid.at(i, j)) {
             let mut rectangle: Rectangle = Rectangle::new((i * 16i32), (j * 16i32), 16i32, 16i32);
@@ -39968,7 +39828,8 @@ pub fn pound_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
                                     - (rectangle.y as f32))),
                         );
                         {
-                            let v_ = &unsafe { g.main.player.r() }.at((k) as usize).get().position;
+                            let hv_ = unsafe { g.main.player.r() }.at((k) as usize).get();
+                            let v_ = &hv_.position;
                             let w_ = ((rectangle.y - unsafe { g.main.player.r() }.at((k) as usize).get().height.get()) as f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
@@ -39983,10 +39844,195 @@ pub fn pound_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     return true;
 }
 
+/// `WorldGen.QuickFindHome` (WorldGen.cs:5654).
+pub fn quick_find_home<'a>(g: &'a Gen, mut npc: i32) {
+    let mut flag: bool = unsafe { g.main.tile_solid.r() }.at((379i32) as usize).get();
+    unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(true);
+    if ((((unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_x.get() > 10i32)
+        && (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_y.get() > 10i32))
+        && (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_x.get() < (g.main.max_tiles_x.get() - 10i32)))
+        && (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_y.get() < g.main.max_tiles_y.get()))
+    {
+        g.world_gen.can_spawn.set(false);
+        world_gen::start_room_check(
+            g,
+            unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_x.get(),
+            (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_y.get() - 1i32),
+            Default::default(),
+        );
+        if !g.world_gen.can_spawn.get() {
+            {
+                let mut i: i32 = (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_x.get() - 1i32);
+                while (i < (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_x.get() + 2i32)) {
+                    {
+                        let mut j: i32 = (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_y.get() - 1i32);
+                        while ((j < (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_y.get() + 2i32))
+                            && !world_gen::start_room_check(g, i, j, Default::default()))
+                        {
+                            j += 1;
+                        }
+                    }
+                    i += 1;
+                }
+            }
+        }
+        if !g.world_gen.can_spawn.get() {
+            let mut num: i32 = 10i32;
+            {
+                let mut k: i32 = (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_x.get() - num);
+                while (k <= (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_x.get() + num)) {
+                    {
+                        let mut l: i32 = (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_y.get() - num);
+                        while ((l <= (unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_y.get() + num))
+                            && !world_gen::start_room_check(g, k, l, Default::default()))
+                        {
+                            l = (l + 2i32);
+                        }
+                    }
+                    k = (k + 2i32);
+                }
+            }
+        }
+        if !world_gen::check_special_town_npc_spawning_conditions(g, unsafe { g.main.npc.r() }.at((npc) as usize).get().type_.get()) {
+            g.world_gen.can_spawn.set(false);
+        }
+        if g.world_gen.can_spawn.get() {
+            world_gen::room_needs(g);
+            if g.world_gen.can_spawn.get() {
+                world_gen::score_room(g, npc, unsafe { g.main.npc.r() }.at((npc) as usize).get().type_.get(), Default::default());
+            }
+            if (g.world_gen.can_spawn.get() && (g.world_gen.hi_score.get() > 0i32)) {
+                g.world_gen.can_spawn.set(world_gen::is_room_considered_occupied_for_npc_index(g, npc));
+            }
+            if (g.world_gen.can_spawn.get() && (g.world_gen.hi_score.get() > 0i32)) {
+                unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_x.set(g.world_gen.best_x.get());
+                unsafe { g.main.npc.r() }.at((npc) as usize).get().home_tile_y.set(g.world_gen.best_y.get());
+                unsafe { g.main.npc.r() }.at((npc) as usize).get().homeless.set(false);
+                unsafe { g.main.npc.r() }.at((npc) as usize).get().homeless_despawn.set(false);
+                achievements_helper::notify_progression_event(g, 8i32);
+                g.world_gen.can_spawn.set(false);
+            } else {
+                unsafe { g.main.npc.r() }.at((npc) as usize).get().homeless.set(true);
+            }
+        } else {
+            unsafe { g.main.npc.r() }.at((npc) as usize).get().homeless.set(true);
+        }
+    }
+    unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(flag);
+}
+
 /// `WorldGen.RandomWorldPoint` (WorldGen.cs:27399).
 #[inline]
 pub fn random_world_point_i32_i32_i32_i32<'a>(g: &'a Gen, mut top: i32, mut right: i32, mut bottom: i32, mut left: i32) -> Point {
     return Point::new(g.rand().next_i32_i32(left, (g.main.max_tiles_x.get() - right)), g.rand().next_i32_i32(top, (g.main.max_tiles_y.get() - bottom)));
+}
+
+/// `WorldGen.RandomizeBackgroundBasedOnPlayer` (WorldGen.cs:7753).
+pub fn randomize_background_based_on_player<'a>(g: &'a Gen, mut random: Ref<Rand>, mut player: Ref<player::Object>) {
+    if player::get_zone_glowshroom(g, &player) {
+        let mut num: i32 = g.world_gen.mushroom_bg.get();
+        while (num == g.world_gen.mushroom_bg.get()) {
+            world_gen::set_bg(g, 8i32, random.next_i32(5i32));
+        }
+    } else if player::get_zone_underworld_height(g, &player) {
+        let mut num: i32 = g.world_gen.underworld_bg.get();
+        while (num == g.world_gen.underworld_bg.get()) {
+            world_gen::set_bg(g, 9i32, random.next_i32(3i32));
+        }
+    } else if player::get_zone_desert(g, &player) {
+        let mut num: i32 = g.world_gen.desert_bg.get();
+        loop {
+            g.world_gen.desert_bg.set(world_gen::randomize_backgrounds_desert(g, random.clone()));
+            if !(num == g.world_gen.desert_bg.get()) {
+                break;
+            }
+        }
+        world_gen::set_bg(g, 6i32, g.world_gen.desert_bg.get());
+    } else if player::get_zone_hallow(g, &player) {
+        let mut num: i32 = g.world_gen.hallow_bg.get();
+        while (num == g.world_gen.hallow_bg.get()) {
+            world_gen::set_bg(g, 4i32, random.next_i32(6i32));
+        }
+    } else if player::get_zone_corrupt(g, &player) {
+        let mut num: i32 = g.world_gen.corrupt_bg.get();
+        loop {
+            g.world_gen.corrupt_bg.set(world_gen::randomize_backgrounds_corruption(g, random.clone()));
+            if !(num == g.world_gen.corrupt_bg.get()) {
+                break;
+            }
+        }
+        world_gen::set_bg(g, 1i32, g.world_gen.corrupt_bg.get());
+    } else if player::get_zone_crimson(g, &player) {
+        let mut num: i32 = g.world_gen.crimson_bg.get();
+        while (num == g.world_gen.crimson_bg.get()) {
+            world_gen::set_bg(g, 5i32, random.next_i32(7i32));
+        }
+    } else if player::get_zone_jungle(g, &player) {
+        let mut num: i32 = g.world_gen.jungle_bg.get();
+        while (num == g.world_gen.jungle_bg.get()) {
+            world_gen::set_bg(g, 2i32, random.next_i32(7i32));
+        }
+    } else if player::get_zone_snow(g, &player) {
+        let mut num: i32 = g.world_gen.snow_bg.get();
+        while (num == g.world_gen.snow_bg.get()) {
+            g.world_gen.snow_bg.set(random.next_i32(9i32));
+            if ((g.world_gen.snow_bg.get() == 2i32) && (random.next_i32(2i32) == 0i32)) {
+                if (random.next_i32(2i32) == 0i32) {
+                    g.world_gen.snow_bg.set(21i32);
+                } else {
+                    g.world_gen.snow_bg.set(22i32);
+                }
+            }
+            if ((g.world_gen.snow_bg.get() == 3i32) && (random.next_i32(2i32) == 0i32)) {
+                if (random.next_i32(2i32) == 0i32) {
+                    g.world_gen.snow_bg.set(31i32);
+                } else {
+                    g.world_gen.snow_bg.set(32i32);
+                }
+            }
+            if ((g.world_gen.snow_bg.get() == 4i32) && (random.next_i32(2i32) == 0i32)) {
+                if (random.next_i32(2i32) == 0i32) {
+                    g.world_gen.snow_bg.set(41i32);
+                } else {
+                    g.world_gen.snow_bg.set(42i32);
+                }
+            }
+            world_gen::set_bg(g, 3i32, g.world_gen.snow_bg.get());
+        }
+    } else if player::get_zone_beach(g, &player) {
+        let mut num: i32 = g.world_gen.ocean_bg.get();
+        while (num == g.world_gen.ocean_bg.get()) {
+            world_gen::set_bg(g, 7i32, random.next_i32(8i32));
+        }
+    } else {
+        let mut num2: i32 = i32_f64(((player::entity_get_center(g, &player).x / 16.0f32) as f64));
+        if (num2 < unsafe { g.main.tree_x.r() }.at((0i32) as usize).get()) {
+            let mut num: i32 = g.world_gen.tree_bg1.get();
+            while world_gen::is_background_considered_the_same(g, num, g.world_gen.tree_bg1.get()) {
+                g.world_gen.tree_bg1.set(world_gen::roll_random_forest_bg_style(g, random.clone()));
+            }
+            world_gen::set_bg(g, 0i32, g.world_gen.tree_bg1.get());
+        } else if (num2 < unsafe { g.main.tree_x.r() }.at((1i32) as usize).get()) {
+            let mut num: i32 = g.world_gen.tree_bg2.get();
+            while world_gen::is_background_considered_the_same(g, num, g.world_gen.tree_bg2.get()) {
+                g.world_gen.tree_bg2.set(world_gen::roll_random_forest_bg_style(g, random.clone()));
+            }
+            world_gen::set_bg(g, 10i32, g.world_gen.tree_bg2.get());
+        } else if (num2 < unsafe { g.main.tree_x.r() }.at((2i32) as usize).get()) {
+            let mut num: i32 = g.world_gen.tree_bg3.get();
+            while world_gen::is_background_considered_the_same(g, num, g.world_gen.tree_bg3.get()) {
+                g.world_gen.tree_bg3.set(world_gen::roll_random_forest_bg_style(g, random.clone()));
+            }
+            world_gen::set_bg(g, 11i32, g.world_gen.tree_bg3.get());
+        } else {
+            let mut num: i32 = g.world_gen.tree_bg4.get();
+            while world_gen::is_background_considered_the_same(g, num, g.world_gen.tree_bg4.get()) {
+                g.world_gen.tree_bg4.set(world_gen::roll_random_forest_bg_style(g, random.clone()));
+            }
+            world_gen::set_bg(g, 12i32, g.world_gen.tree_bg4.get());
+        }
+    }
+    background_change_flash_info::update_cache(g, &g.world_gen.backgrounds_cache.get());
 }
 
 /// `WorldGen.RandomizeBackgrounds` (WorldGen.cs:7908).
@@ -40560,6 +40606,14 @@ pub fn room_needs<'a>(g: &'a Gen) -> bool {
         g.world_gen.can_spawn.set(false);
     }
     return g.world_gen.can_spawn.get();
+}
+
+/// `WorldGen.saveToonWhilePlaying` (WorldGen.cs:6827).
+#[inline]
+pub fn save_toon_while_playing<'a>(g: &'a Gen) {
+    {
+        crate::given::note(g, "System.Threading.ThreadPool.QueueUserWorkItem", &[]);
+    };
 }
 
 /// `WorldGen.ScoreRoom` (WorldGen.cs:5793).
@@ -41385,6 +41439,94 @@ pub fn set_world_size<'a>(g: &'a Gen) {
     g.main.max_sections_y.set((g.main.max_tiles_y.get() / 150i32));
 }
 
+/// `WorldGen.setXmasTree` (WorldGen.cs:39836).
+pub fn set_xmas_tree<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut obj: i32, mut style: i32) {
+    let mut num: i32 = x;
+    let mut num2: i32 = y;
+    if ((g.grid.at(x, y).frame_x.get() as i32) < 10i32) {
+        num = (num - (g.grid.at(x, y).frame_x.get() as i32));
+        num2 = (num2 - (g.grid.at(x, y).frame_y.get() as i32));
+    }
+    if (obj == 0i32) {
+        if ((style & 1i32) == 1i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 1i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-2i32)) as i16));
+        }
+        if ((style & 2i32) == 2i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 2i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-3i32)) as i16));
+        }
+        if ((style & 4i32) == 4i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 4i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-5i32)) as i16));
+        }
+    }
+    if (obj == 1i32) {
+        if ((style & 1i32) == 1i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 8i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-9i32)) as i16));
+        }
+        if ((style & 2i32) == 2i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 16i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-17i32)) as i16));
+        }
+        if ((style & 4i32) == 4i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 32i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-33i32)) as i16));
+        }
+    }
+    if (obj == 2i32) {
+        if ((style & 1i32) == 1i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 64i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-65i32)) as i16));
+        }
+        if ((style & 2i32) == 2i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 128i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-129i32)) as i16));
+        }
+        if ((style & 4i32) == 4i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 256i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-257i32)) as i16));
+        }
+        if ((style & 8i32) == 8i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 512i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-513i32)) as i16));
+        }
+    }
+    if (obj == 3i32) {
+        if ((style & 1i32) == 1i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 1024i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-1025i32)) as i16));
+        }
+        if ((style & 2i32) == 2i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 2048i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-2049i32)) as i16));
+        }
+        if ((style & 4i32) == 4i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 4096i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-4097i32)) as i16));
+        }
+        if ((style & 8i32) == 8i32) {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) | 8192i32) as i16));
+        } else {
+            g.grid.at(num, num2).frame_y.set((((g.grid.at(num, num2).frame_y.get() as i32) & (-8193i32)) as i16));
+        }
+    }
+}
+
 /// `WorldGen.ShakeTree` (WorldGen.cs:63771).
 pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     if (g.world_gen.num_tree_shakes.get() == g.world_gen.max_tree_shakes.get()) {
@@ -41710,13 +41852,37 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
         if (player::get_closest_roll_luck_i32_i32_i32(g, bottom_x, bottom_y, g.npc.gold_critter_chance.get()) == 0.0f32) {
             type3 = (if (g.rand().next_i32(2i32) != 0i32) { 539i32 } else { 442i32 });
         }
-        npc::new_npc(g, Source("EntitySource_ShakeTree"), (bottom_x * 16i32), (bottom_y * 16i32), type3, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+        npc::new_npc(
+            g,
+            entity_source_shake_tree::new(g, bottom_x, bottom_y),
+            (bottom_x * 16i32),
+            (bottom_y * 16i32),
+            type3,
+            0i32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            255i32,
+        );
     } else if (((g.rand().next_i32(50i32) == 0i32) && (tree_type_and_tree_bottom == 7i32)) && !g.main.day_time.get()) {
         let mut type4: i32 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![583i16, 584i16, 585i16])) as i32);
         if (g.main.tenth_anniversary_world.get() && (g.rand().next_i32(4i32) != 0i32)) {
             type4 = 583i32;
         }
-        npc::new_npc(g, Source("EntitySource_ShakeTree"), (bottom_x * 16i32), (bottom_y * 16i32), type4, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+        npc::new_npc(
+            g,
+            entity_source_shake_tree::new(g, bottom_x, bottom_y),
+            (bottom_x * 16i32),
+            (bottom_y * 16i32),
+            type4,
+            0i32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            255i32,
+        );
     } else if (((g.rand().next_i32(50i32) == 0i32) && (tree_type_and_tree_bottom == 1i32)) && !g.main.day_time.get()) {
         let mut obj: Ref<npc::Object> = g
             .main
@@ -41724,7 +41890,7 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             .get()
             .at((npc::new_npc(
                 g,
-                Source("EntitySource_ShakeTree"),
+                entity_source_shake_tree::new(g, bottom_x, bottom_y),
                 (bottom_x * 16i32),
                 (bottom_y * 16i32),
                 611i32,
@@ -41751,7 +41917,7 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             .get()
             .at((npc::new_npc(
                 g,
-                Source("EntitySource_ShakeTree"),
+                entity_source_shake_tree::new(g, bottom_x, bottom_y),
                 (bottom_x * 16i32),
                 (bottom_y * 16i32),
                 (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![671i16, 672i16, 673i16, 674i16, 675i16])) as i32),
@@ -41772,7 +41938,19 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
         }
         obj2.net_update.set(true);
     } else if ((((g.rand().next_i32(40i32) == 0i32) && (tree_type_and_tree_bottom == 1i32)) && !g.main.day_time.get()) && g.main.halloween.get()) {
-        npc::new_npc(g, Source("EntitySource_ShakeTree"), (bottom_x * 16i32), (bottom_y * 16i32), 301i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+        npc::new_npc(
+            g,
+            entity_source_shake_tree::new(g, bottom_x, bottom_y),
+            (bottom_x * 16i32),
+            (bottom_y * 16i32),
+            301i32,
+            0i32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            255i32,
+        );
     } else if ((g.rand().next_i32(50i32) == 0i32) && ((tree_type_and_tree_bottom == 1i32) || (tree_type_and_tree_bottom == 7i32))) {
         {
             let mut l: i32 = 0i32;
@@ -41790,7 +41968,7 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                     .get()
                     .at((npc::new_npc(
                         g,
-                        Source("EntitySource_ShakeTree"),
+                        entity_source_shake_tree::new(g, bottom_x, bottom_y),
                         (point.x * 16i32),
                         (point.y * 16i32),
                         type5,
@@ -41819,7 +41997,7 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                     .get()
                     .at((npc::new_npc(
                         g,
-                        Source("EntitySource_ShakeTree"),
+                        entity_source_shake_tree::new(g, bottom_x, bottom_y),
                         (point2.x * 16i32),
                         (point2.y * 16i32),
                         (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![210i16, 211i16])) as i32),
@@ -41842,11 +42020,23 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             || (tree_type_and_tree_bottom == 11i32)))
         && !world_gen::is_palm_oasis_tree(g, bottom_x))
     {
-        npc::new_npc(g, Source("EntitySource_ShakeTree"), (bottom_x * 16i32), (bottom_y * 16i32), 603i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+        npc::new_npc(
+            g,
+            entity_source_shake_tree::new(g, bottom_x, bottom_y),
+            (bottom_x * 16i32),
+            (bottom_y * 16i32),
+            603i32,
+            0i32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            255i32,
+        );
     } else if ((g.rand().next_i32(30i32) == 0i32) && ((tree_type_and_tree_bottom == 4i32) || (tree_type_and_tree_bottom == 9i32))) {
         npc::new_npc(
             g,
-            Source("EntitySource_ShakeTree"),
+            entity_source_shake_tree::new(g, bottom_x, bottom_y),
             ((bottom_x * 16i32) + 8i32),
             ((bottom_y - 1i32) * 16i32),
             (-22i32),
@@ -41860,7 +42050,7 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     } else if ((g.rand().next_i32(30i32) == 0i32) && ((tree_type_and_tree_bottom == 2i32) || (tree_type_and_tree_bottom == 10i32))) {
         npc::new_npc(
             g,
-            Source("EntitySource_ShakeTree"),
+            entity_source_shake_tree::new(g, bottom_x, bottom_y),
             ((bottom_x * 16i32) + 8i32),
             ((bottom_y - 1i32) * 16i32),
             (-11i32),
@@ -41872,7 +42062,19 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
             255i32,
         );
     } else if (((g.rand().next_i32(30i32) == 0i32) && (tree_type_and_tree_bottom == 5i32)) && !g.main.day_time.get()) {
-        npc::new_npc(g, Source("EntitySource_ShakeTree"), (bottom_x * 16i32), (bottom_y * 16i32), 51i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+        npc::new_npc(
+            g,
+            entity_source_shake_tree::new(g, bottom_x, bottom_y),
+            (bottom_x * 16i32),
+            (bottom_y * 16i32),
+            51i32,
+            0i32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            255i32,
+        );
     } else if ((g.rand().next_i32(40i32) == 0i32) && (tree_type_and_tree_bottom == 5i32)) {
         projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
             g,
@@ -41899,12 +42101,24 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
         if (player::get_closest_roll_luck_i32_i32_i32(g, bottom_x, bottom_y, g.npc.gold_critter_chance.get()) == 0.0f32) {
             type6 = 444i32;
         }
-        npc::new_npc(g, Source("EntitySource_ShakeTree"), (bottom_x * 16i32), (bottom_y * 16i32), type6, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+        npc::new_npc(
+            g,
+            entity_source_shake_tree::new(g, bottom_x, bottom_y),
+            (bottom_x * 16i32),
+            (bottom_y * 16i32),
+            type6,
+            0i32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            255i32,
+        );
     } else if (((g.rand().next_i32(20i32) == 0i32) && (tree_type_and_tree_bottom == 12i32)) && (bottom_y > (g.main.max_tiles_y.get() - 250i32))) {
         let mut num5: i32 = g.rand().next_i32(3i32);
         npc::new_npc(
             g,
-            Source("EntitySource_ShakeTree"),
+            entity_source_shake_tree::new(g, bottom_x, bottom_y),
             (bottom_x * 16i32),
             (bottom_y * 16i32),
             (match num5 {
@@ -42096,8 +42310,11 @@ pub fn shake_tree<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     let mut pass_style: i32 = 0i32;
     world_gen::get_tree_leaf(g, bottom_x, g.grid.at(bottom_x, bottom_y), g.grid.at(bottom_x, num), &mut tree_height, &mut tree_frame, &mut pass_style);
     if (pass_style != (-1i32)) {
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 112i32, (-1i32), (-1i32), Default::default(), 1i32, (bottom_x as f32), (bottom_y as f32), 1.0f32, pass_style, 1i32, 0i32);
+        }
+        if (g.main.net_mode.get() == 0i32) {
+            world_gen::tree_grow_fx(g, bottom_x, bottom_y, 1i32, pass_style, true);
         }
     }
 }
@@ -42146,16 +42363,7 @@ pub fn shift_tall_gate<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut closing: bool
             k += 1;
         }
     }
-    {
-        let n4_: i32 = 8i32;
-        let n5_: i32 = ((x * 16i32) + 16i32);
-        let n6_: i32 = ((y * 16i32) + 16i32);
-        let n7_: i32 = 1i32;
-        let n8_: f32 = 1.0f32;
-        let n9_: f32 = 0.0f32;
-        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n4_ as f64, n5_ as f64, n6_ as f64, n7_ as f64, n8_ as f64, n9_ as f64]);
-        Cut
-    };
+    crate::effects::sound_of_near(g, 8i32, ((x * 16i32) + 16i32), ((y * 16i32) + 16i32), 1i32, 1.0f32, 0.0f32);
     {
         let mut l: i32 = 0i32;
         while (l < height) {
@@ -42198,16 +42406,7 @@ pub fn shift_trapdoor<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut player_above: 
             if (!collision::empty_tile(g, x, (y + 1i32), true) || !collision::empty_tile(g, (x + 1i32), (y + 1i32), true)) {
                 return false;
             }
-            {
-                let n1_: i32 = 8i32;
-                let n2_: i32 = ((x * 16i32) + 16i32);
-                let n3_: i32 = ((y * 16i32) + 16i32);
-                let n4_: i32 = 1i32;
-                let n5_: f32 = 1.0f32;
-                let n6_: f32 = 0.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-                Cut
-            };
+            crate::effects::sound_of_near(g, 8i32, ((x * 16i32) + 16i32), ((y * 16i32) + 16i32), 1i32, 1.0f32, 0.0f32);
             {
                 let mut i: i32 = 0i32;
                 while (i < 2i32) {
@@ -42256,16 +42455,7 @@ pub fn shift_trapdoor<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut player_above: 
             if (!collision::empty_tile(g, x, y, true) || !collision::empty_tile(g, (x + 1i32), y, true)) {
                 return false;
             }
-            {
-                let n11_: i32 = 8i32;
-                let n12_: i32 = ((x * 16i32) + 16i32);
-                let n13_: i32 = (y * 16i32);
-                let n14_: i32 = 1i32;
-                let n15_: f32 = 1.0f32;
-                let n16_: f32 = 0.0f32;
-                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64, n15_ as f64, n16_ as f64]);
-                Cut
-            };
+            crate::effects::sound_of_near(g, 8i32, ((x * 16i32) + 16i32), (y * 16i32), 1i32, 1.0f32, 0.0f32);
             {
                 let mut m: i32 = 0i32;
                 while (m < 2i32) {
@@ -42331,16 +42521,7 @@ pub fn shift_trapdoor<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut player_above: 
             wiring::skip_wire_i32_i32(g, (x + 1i32), y);
             wiring::skip_wire_i32_i32(g, (x + 1i32), (y + num3));
         }
-        {
-            let n22_: i32 = 8i32;
-            let n23_: i32 = ((x * 16i32) + 16i32);
-            let n24_: i32 = (y * 16i32);
-            let n25_: i32 = 1i32;
-            let n26_: f32 = 1.0f32;
-            let n27_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n22_ as f64, n23_ as f64, n24_ as f64, n25_ as f64, n26_ as f64, n27_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 8i32, ((x * 16i32) + 16i32), (y * 16i32), 1i32, 1.0f32, 0.0f32);
         {
             let mut num5: i32 = 0i32;
             while (num5 < 2i32) {
@@ -42389,16 +42570,7 @@ pub fn shift_trapdoor<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut player_above: 
         }
         return true;
     }
-    {
-        let n33_: i32 = 9i32;
-        let n34_: i32 = (x * 16i32);
-        let n35_: i32 = (y * 16i32);
-        let n36_: i32 = 1i32;
-        let n37_: f32 = 1.0f32;
-        let n38_: f32 = 0.0f32;
-        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n33_ as f64, n34_ as f64, n35_ as f64, n36_ as f64, n37_ as f64, n38_ as f64]);
-        Cut
-    };
+    crate::effects::sound_of_near(g, 9i32, (x * 16i32), (y * 16i32), 1i32, 1.0f32, 0.0f32);
     return false;
 }
 
@@ -42504,11 +42676,11 @@ pub fn shoot_from_cannon<'a>(
     num8 = (num / num8);
     num6 = (num6 * num8);
     num7 = (num7 * num8);
-    if ((g.main.my_player.get() != owner) && ((ammo == 4i32) || (ammo == 5i32))) {
+    if (((g.main.my_player.get() != owner) && (g.main.net_mode.get() == 2i32)) && ((ammo == 4i32) || (ammo == 5i32))) {
         crate::sync::send_data(g, 108i32, owner, (-1i32), Default::default(), damage, knock_back, (x as f32), (y as f32), angle, ammo, owner);
         return;
     }
-    if (true & from_wire) {
+    if ((g.main.net_mode.get() == 2i32) & from_wire) {
         owner = g.main.my_player.get();
     }
     ();
@@ -42542,16 +42714,7 @@ pub fn slope_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut slope: i32, mut no
         if !no_effects {
             world_gen::kill_tile(g, i, j, true, true, false);
         }
-        {
-            let n1_: i32 = 0i32;
-            let n2_: i32 = (i * 16i32);
-            let n3_: i32 = (j * 16i32);
-            let n4_: i32 = 1i32;
-            let n5_: f32 = 1.0f32;
-            let n6_: f32 = 0.0f32;
-            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
-            Cut
-        };
+        crate::effects::sound_of_near(g, 0i32, (i * 16i32), (j * 16i32), 1i32, 1.0f32, 0.0f32);
         world_gen::square_tile_frame(g, i, j, true);
         slope = (tile::slope(g, g.grid.at(i, j)) as i32);
         if (slope == 0i32) {
@@ -42574,7 +42737,8 @@ pub fn slope_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut slope: i32, mut no
                                     - (rectangle.y as f32))),
                         );
                         {
-                            let v_ = &unsafe { g.main.player.r() }.at((k) as usize).get().position;
+                            let hv_ = unsafe { g.main.player.r() }.at((k) as usize).get();
+                            let v_ = &hv_.position;
                             let w_ = ((rectangle.y - unsafe { g.main.player.r() }.at((k) as usize).get().height.get()) as f32);
                             let mut t_ = v_.get();
                             t_.y = w_;
@@ -42626,10 +42790,7 @@ pub fn smash_altar<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                 num7 = (num7 + 9i32);
                 num3 = (num3 * 0.8999999761581421f64);
             }
-            {
-                let n3_: i32 = (-1i32);
-                crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n3_ as f64]);
-            };
+            crate::sync::broadcast_chat_message(g, crate::given::text(g, &crate::given::lang_key("misc", num7), &[]), g.chat_colors.world.get(), (-1i32));
             num = g.world_gen_saved_ore_tiers.cobalt.get();
             num3 = (num3 * 1.0499999523162842f64);
         }
@@ -42653,10 +42814,7 @@ pub fn smash_altar<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                 num6 = (num6 + 9i32);
                 num3 = (num3 * 0.8999999761581421f64);
             }
-            {
-                let n4_: i32 = (-1i32);
-                crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n4_ as f64]);
-            };
+            crate::sync::broadcast_chat_message(g, crate::given::text(g, &crate::given::lang_key("misc", num6), &[]), g.chat_colors.world.get(), (-1i32));
             num = g.world_gen_saved_ore_tiers.mythril.get();
         }
         _ => {
@@ -42679,10 +42837,7 @@ pub fn smash_altar<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
                 num5 = (num5 + 9i32);
                 num3 = (num3 * 0.8999999761581421f64);
             }
-            {
-                let n5_: i32 = (-1i32);
-                crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n5_ as f64]);
-            };
+            crate::sync::broadcast_chat_message(g, crate::given::text(g, &crate::given::lang_key("misc", num5), &[]), g.chat_colors.world.get(), (-1i32));
             num = g.world_gen_saved_ore_tiers.adamantite.get();
         }
     }
@@ -42872,6 +43027,12 @@ pub fn solid_tile3_i32_i32<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     return world_gen::solid_tile3_tile(g, g.grid.at(i, j));
 }
 
+/// `WorldGen.SolidTile3` (WorldGen.cs:71236).
+#[inline]
+pub fn solid_tile3_point<'a>(g: &'a Gen, mut p: Point) -> bool {
+    return world_gen::solid_tile3_i32_i32(g, p.x, p.y);
+}
+
 /// `WorldGen.SolidTile3` (WorldGen.cs:71250).
 #[inline]
 pub fn solid_tile3_tile<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
@@ -43056,6 +43217,73 @@ pub fn solid_tile_i32_i32_bool<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut no_do
     return false;
 }
 
+/// `WorldGen.SolidTileNoAttach` (WorldGen.cs:71287).
+#[inline]
+pub fn solid_tile_no_attach<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
+    match attempt(|| -> Flow<bool> {
+        if g.grid.at(i, j).is_null() {
+            return Flow::Return(true);
+        }
+        if (((((tile::active(g, g.grid.at(i, j)) && unsafe { g.main.tile_solid.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
+            && !unsafe { g.main.tile_no_attach.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
+            && ((tile::slope(g, g.grid.at(i, j)) as i32) == 0i32))
+            && !tile::half_brick(g, g.grid.at(i, j)))
+            && !tile::in_active(g, g.grid.at(i, j)))
+        {
+            return Flow::Return(true);
+        }
+        Flow::Next
+    }) {
+        Some(Flow::Return(v_)) => {
+            return v_;
+        }
+        Some(_) => {}
+        None => {}
+    }
+    return false;
+}
+
+/// `WorldGen.SolidTileNoPlatforms` (WorldGen.cs:70972).
+#[inline]
+pub fn solid_tile_no_platforms_i32_i32<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
+    match attempt(|| -> Flow<bool> {
+        if !world_gen::in_world_i32_i32_i32(g, i, j, 0i32) {
+            return Flow::Return(true);
+        }
+        let mut tile: TileRef<'a> = g.grid.at(i, j);
+        if tile.is_null() {
+            return Flow::Return(true);
+        }
+        if (((tile::active(g, tile) && !unsafe { g.tile_id_sets.platforms.r() }.at((tile.type_.get() as i32) as usize).get())
+            && (unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get()
+                || unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get()))
+            && !tile::in_active(g, tile))
+        {
+            return Flow::Return(true);
+        }
+        Flow::Next
+    }) {
+        Some(Flow::Return(v_)) => {
+            return v_;
+        }
+        Some(_) => {}
+        None => {}
+    }
+    return false;
+}
+
+/// `WorldGen.SolidTileNoPlatforms` (WorldGen.cs:70967).
+#[inline]
+pub fn solid_tile_no_platforms_point<'a>(g: &'a Gen, mut p: Point) -> bool {
+    return world_gen::solid_tile_no_platforms_i32_i32(g, p.x, p.y);
+}
+
+/// `WorldGen.SolidTile` (WorldGen.cs:70882).
+#[inline]
+pub fn solid_tile_point<'a>(g: &'a Gen, mut p: Point) -> bool {
+    return world_gen::solid_tile_i32_i32_bool(g, p.x, p.y, false);
+}
+
 /// `WorldGen.SolidTile` (WorldGen.cs:70732).
 #[inline]
 pub fn solid_tile_tile<'a>(g: &'a Gen, mut test_tile: TileRef<'a>) -> bool {
@@ -43098,7 +43326,29 @@ pub fn spawn_falling_block_projectile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mu
     let mut dmg: i32 = Default::default();
     world_gen::get_sandfall_proj_data(g, type_, &mut proj_type, &mut dmg);
     tile::clear_tile(g, tile_cache);
-    {
+    if (g.main.net_mode.get() == 0i32) {
+        let mut num: i32 = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+            g,
+            world_gen::get_projectile_source_tile_break(g, i, j),
+            (((i * 16i32) + 8i32) as f32),
+            (((j * 16i32) + 8i32) as f32),
+            0.0f32,
+            0.41f32,
+            proj_type,
+            dmg,
+            0.0f32,
+            g.main.my_player.get(),
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            Default::default(),
+        );
+        unsafe { unsafe { g.main.projectile.r() }.at((num) as usize).get().ai.r() }.at((0i32) as usize).set(1.0f32);
+        world_gen::square_tile_frame(g, i, j, true);
+        g.world_gen.exploit_destroy_queue.get().enqueue(Point::new(i, j));
+        g.world_gen.exploit_destroy_queue.get().enqueue(Point::new(i, (j - 1i32)));
+    }
+    if (g.main.net_mode.get() == 2i32) {
         let mut flag: bool = false;
         {
             let mut k: i32 = 0i32;
@@ -43137,14 +43387,16 @@ pub fn spawn_falling_block_projectile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mu
                 Default::default(),
             );
             {
-                let v_ = &unsafe { g.main.projectile.r() }.at((num2) as usize).get().velocity;
+                let hv_ = unsafe { g.main.projectile.r() }.at((num2) as usize).get();
+                let v_ = &hv_.velocity;
                 let w_ = 0.5f32;
                 let mut t_ = v_.get();
                 t_.y = w_;
                 v_.set(t_);
             }
             {
-                let v_ = &unsafe { g.main.projectile.r() }.at((num2) as usize).get().position;
+                let hv_ = unsafe { g.main.projectile.r() }.at((num2) as usize).get();
+                let v_ = &hv_.position;
                 let n_ = (v_.get().y + 2.0f32);
                 let mut t_ = v_.get();
                 t_.y = n_;
@@ -43199,7 +43451,7 @@ pub fn spawn_falling_objects<'a>(g: &'a Gen) {
                 let mut value: f32 = (g.main.wind_speed_current.get() * 16.0f32);
                 value = math::clamp(value, (-16.0f32), 16.0f32);
                 let mut speed_y: f32 = 8.0f32;
-                let mut spawn_source: Source = Source("EntitySource_ByProjectileSourceId");
+                let mut spawn_source: Ref<i_entity_source::Object> = entity_source_by_projectile_source_id::new(g, 19i32);
                 if (g.rand().next_i32(50i32) == 0i32) {
                     projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
                         g,
@@ -43252,7 +43504,7 @@ pub fn spawn_falling_objects<'a>(g: &'a Gen) {
             let mut num10: i32 = (-1i32);
             if !collision::solid_collision_vector2_i32_i32(g, position2, 32i32, 32i32) {
                 let mut spinninpoint: Vector2 = Vector2::new_f32_f32(math::clamp((g.main.wind_speed_current.get() * 16.0f32), (-16.0f32), 16.0f32), 8.0f32);
-                let mut spawn_source2: Source = Source("EntitySource_ByProjectileSourceId");
+                let mut spawn_source2: Ref<i_entity_source::Object> = entity_source_by_projectile_source_id::new(g, 20i32);
                 spinninpoint = utils::rotated_by_random(g, spinninpoint, 0.13089969754219055f64);
                 projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
                     g,
@@ -43302,7 +43554,7 @@ pub fn spawn_falling_objects<'a>(g: &'a Gen) {
                 num17 = ((num11 as f32) / num17);
                 num15 = (num15 * num17);
                 num16 = (num16 * num17);
-                let mut spawn_source3: Source = Source("EntitySource_ByProjectileSourceId");
+                let mut spawn_source3: Ref<i_entity_source::Object> = entity_source_by_projectile_source_id::new(g, 21i32);
                 let mut damage: i32 = 50i32;
                 if main::get_master_mode(g) {
                     damage = 35i32;
@@ -43426,7 +43678,7 @@ pub fn spawn_falling_objects<'a>(g: &'a Gen) {
                     num32 = (num32 * num33);
                     projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
                         g,
-                        Source("EntitySource_ByProjectileSourceId"),
+                        entity_source_by_projectile_source_id::new(g, 11i32),
                         position5.x,
                         position5.y,
                         num31,
@@ -43445,6 +43697,252 @@ pub fn spawn_falling_objects<'a>(g: &'a Gen) {
             i += 1;
         }
     }
+}
+
+/// `WorldGen.SpawnHomelessNPC` (WorldGen.cs:4956).
+pub fn spawn_homeless_npc<'a>(g: &'a Gen) {
+    if ((((g.main.eclipse.get() || !g.main.day_time.get())
+        || (((g.main.invasion_type.get() > 0i32) && (g.main.invasion_delay.get() == 0i32)) && (g.main.invasion_size.get() > 0i32)))
+        || (g.world_gen.prioritized_town_npc_type.get() == 0i32))
+        || (g.world_gen.homeless_spawn_timeout.get() > 0i32))
+    {
+        return;
+    }
+    let mut num: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            if (((((n_pc.active.get() && n_pc.town_npc.get()) && !n_pc.homeless.get()) && (n_pc.type_.get() != 37i32)) && (n_pc.type_.get() != 453i32))
+                && (n_pc.type_.get() != 368i32))
+            {
+                num += 1;
+            }
+            i += 1;
+        }
+    }
+    if ((num == 0i32) || (world_gen::find_any_homeless_town_npc(g, true) != (-1i32))) {
+        return;
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < g.main.max_np_cs.get()) {
+            if (unsafe { g.main.npc.r() }.at((j) as usize).get().active.get()
+                && (unsafe { g.main.npc.r() }.at((j) as usize).get().type_.get() == g.world_gen.prioritized_town_npc_type.get()))
+            {
+                return;
+            }
+            j += 1;
+        }
+    }
+    let mut flag: bool = unsafe { g.main.tile_solid.r() }.at((379i32) as usize).get();
+    unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(true);
+    {
+        let _finally = crate::given::finally(|| {
+            unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(flag);
+        });
+        if (world_gen::spawn_town_npc(g, g.world_gen.last_found_house.get().x, g.world_gen.last_found_house.get().y, true) == 1i32) {
+            g.world_gen.homeless_spawn_timeout.set(54000i32);
+            return;
+        }
+    }
+    let _ = Point::zero();
+    let mut array: Arr<i32> = Arr::<i32>::new(g.main.max_np_cs.get());
+    let mut array2: Arr<Point> = Arr::<Point>::new(g.main.max_np_cs.get());
+    let mut num2: i32 = 0i32;
+    {
+        let mut k: i32 = 0i32;
+        while (k < g.main.max_np_cs.get()) {
+            let mut n_pc2: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((k) as usize).get();
+            if (((n_pc2.active.get() && n_pc2.town_npc.get()) && (n_pc2.type_.get() != 37i32)) && !n_pc2.homeless.get()) {
+                array.at((num2) as usize).set(k);
+                array2.at((num2) as usize).set(Point::new(n_pc2.home_tile_x.get(), n_pc2.home_tile_y.get()));
+                num2 += 1;
+            }
+            k += 1;
+        }
+    }
+    if (num2 == 0i32) {
+        return;
+    }
+    let mut num3: i32 = g.rand().next_i32(num2);
+    let _ = array.at((num3) as usize).get();
+    let mut point: Point = array2.at((num3) as usize).get();
+    g.world_gen.best_x.set(point.x);
+    g.world_gen.best_y.set(point.y);
+    let mut min_value: i32 = g.world_gen.best_x.get();
+    let mut num4: i32 = g.world_gen.best_x.get();
+    let mut num5: i32 = g.world_gen.best_y.get();
+    let mut num6: i32 = g.world_gen.best_x.get();
+    while (((((num6 > (g.world_gen.best_x.get() - 10i32))
+        && (world_gen::solid_tile_i32_i32_bool(g, num6, num5, false)
+            || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num6, num5).type_.get() as i32) as usize).get()))
+        && ((!tile::active(g, g.grid.at(num6, (num5 - 1i32)))
+            || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num6, (num5 - 1i32)).type_.get() as i32) as usize).get())
+            || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num6, (num5 - 1i32)).type_.get() as i32) as usize).get()))
+        && ((!tile::active(g, g.grid.at(num6, (num5 - 2i32)))
+            || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num6, (num5 - 2i32)).type_.get() as i32) as usize).get())
+            || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num6, (num5 - 2i32)).type_.get() as i32) as usize).get()))
+        && ((!tile::active(g, g.grid.at(num6, (num5 - 3i32)))
+            || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num6, (num5 - 3i32)).type_.get() as i32) as usize).get())
+            || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num6, (num5 - 3i32)).type_.get() as i32) as usize).get()))
+    {
+        min_value = num6;
+        num6 -= 1;
+    }
+    {
+        let mut l: i32 = g.world_gen.best_x.get();
+        while (((((l < (g.world_gen.best_x.get() + 10i32))
+            && (world_gen::solid_tile_i32_i32_bool(g, l, num5, false)
+                || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(l, num5).type_.get() as i32) as usize).get()))
+            && ((!tile::active(g, g.grid.at(l, (num5 - 1i32)))
+                || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(l, (num5 - 1i32)).type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(l, (num5 - 1i32)).type_.get() as i32) as usize).get()))
+            && ((!tile::active(g, g.grid.at(l, (num5 - 2i32)))
+                || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(l, (num5 - 2i32)).type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(l, (num5 - 2i32)).type_.get() as i32) as usize).get()))
+            && ((!tile::active(g, g.grid.at(l, (num5 - 3i32)))
+                || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(l, (num5 - 3i32)).type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(l, (num5 - 3i32)).type_.get() as i32) as usize).get()))
+        {
+            num4 = l;
+            l += 1;
+        }
+    }
+    {
+        let mut m: i32 = 0i32;
+        'l6: while (m < 30i32) {
+            let mut num7: i32 = g.rand().next_i32_i32(min_value, (num4 + 1i32));
+            if (m < 20i32) {
+                if ((num7 < (g.world_gen.best_x.get() - 1i32)) || (num7 > (g.world_gen.best_x.get() + 1i32))) {
+                    g.world_gen.best_x.set(num7);
+                    break 'l6;
+                }
+            } else if (num7 != g.world_gen.best_x.get()) {
+                g.world_gen.best_x.set(num7);
+                break 'l6;
+            }
+            m += 1;
+        }
+    }
+    let mut num8: i32 = g.world_gen.best_x.get();
+    let mut num9: i32 = g.world_gen.best_y.get();
+    let mut flag2: bool = false;
+    if (!flag2 && !((num9 as f64) > g.main.world_surface.get())) {
+        {
+            let mut n: i32 = 20i32;
+            'l7: while (n < 500i32) {
+                {
+                    let mut num10: i32 = 0i32;
+                    'l8: while (num10 < 2i32) {
+                        num8 = (if (num10 != 0i32) { (g.world_gen.best_x.get() - (n * 2i32)) } else { (g.world_gen.best_x.get() + (n * 2i32)) });
+                        if ((num8 > 10i32) && (num8 < (g.main.max_tiles_x.get() - 10i32))) {
+                            let mut num11: i32 = (g.world_gen.best_y.get() - n);
+                            let mut num12: f64 = ((g.world_gen.best_y.get() + n) as f64);
+                            if (num11 < 10i32) {
+                                num11 = 10i32;
+                            }
+                            if (num12 > g.main.world_surface.get()) {
+                                num12 = g.main.world_surface.get();
+                            }
+                            {
+                                let mut num13: i32 = num11;
+                                'l9: while ((num13 as f64) < num12) {
+                                    'c9: {
+                                        num9 = num13;
+                                        if (!tile::nactive(g, g.grid.at(num8, num9))
+                                            || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num8, num9).type_.get() as i32) as usize).get())
+                                        {
+                                            break 'c9;
+                                        }
+                                        if (((((g.grid.at(num8, (num9 - 3i32)).liquid.get() as i32) != 0i32)
+                                            || ((g.grid.at(num8, (num9 - 2i32)).liquid.get() as i32) != 0i32))
+                                            || ((g.grid.at(num8, (num9 - 1i32)).liquid.get() as i32) != 0i32))
+                                            || collision::solid_tiles_i32_i32_i32_i32(g, (num8 - 1i32), (num8 + 1i32), (num9 - 3i32), (num9 - 1i32)))
+                                        {
+                                            break 'l9;
+                                        }
+                                        flag2 = true;
+                                        let mut value: Rectangle = Rectangle::new(
+                                            ((((num8 * 16i32) + 8i32) - (npc::get_s_width(g) / 2i32)) - g.npc.safe_range_x.get()),
+                                            ((((num9 * 16i32) + 8i32) - (npc::get_s_height(g) / 2i32)) - g.npc.safe_range_y.get()),
+                                            (npc::get_s_width(g) + (g.npc.safe_range_x.get() * 2i32)),
+                                            (npc::get_s_height(g) + (g.npc.safe_range_y.get() * 2i32)),
+                                        );
+                                        {
+                                            let mut num14: i32 = 0i32;
+                                            'l10: while (num14 < 255i32) {
+                                                if (unsafe { g.main.player.r() }.at((num14) as usize).get().active.get()
+                                                    && Rectangle::new(
+                                                        i32_f64((unsafe { g.main.player.r() }.at((num14) as usize).get().position.get().x as f64)),
+                                                        i32_f64((unsafe { g.main.player.r() }.at((num14) as usize).get().position.get().y as f64)),
+                                                        unsafe { g.main.player.r() }.at((num14) as usize).get().width.get(),
+                                                        unsafe { g.main.player.r() }.at((num14) as usize).get().height.get(),
+                                                    )
+                                                    .intersects_rectangle(value))
+                                                {
+                                                    flag2 = false;
+                                                    break 'l10;
+                                                }
+                                                num14 += 1;
+                                            }
+                                        }
+                                        break 'l9;
+                                    }
+                                    num13 += 1;
+                                }
+                            }
+                        }
+                        if flag2 {
+                            break 'l8;
+                        }
+                        num10 += 1;
+                    }
+                }
+                if flag2 {
+                    break 'l7;
+                }
+                n += 1;
+            }
+        }
+    }
+    let mut num15: i32 = npc::new_npc(
+        g,
+        npc::get_spawn_source_for_town_spawn(g),
+        (num8 * 16i32),
+        (num9 * 16i32),
+        g.world_gen.prioritized_town_npc_type.get(),
+        1i32,
+        0.0f32,
+        0.0f32,
+        0.0f32,
+        0.0f32,
+        255i32,
+    );
+    unsafe { g.main.npc.r() }.at((num15) as usize).get().home_tile_x.set(g.world_gen.best_x.get());
+    unsafe { g.main.npc.r() }.at((num15) as usize).get().home_tile_y.set(g.world_gen.best_y.get());
+    unsafe { g.main.npc.r() }.at((num15) as usize).get().homeless.set(true);
+    unsafe { g.main.npc.r() }.at((num15) as usize).get().homeless_despawn.set(true);
+    if (num8 < g.world_gen.best_x.get()) {
+        unsafe { g.main.npc.r() }.at((num15) as usize).get().direction.set(1i32);
+    } else if (num8 > g.world_gen.best_x.get()) {
+        unsafe { g.main.npc.r() }.at((num15) as usize).get().direction.set((-1i32));
+    }
+    unsafe { g.main.npc.r() }.at((num15) as usize).get().net_update.set(true);
+    world_gen::quick_find_home(g, num15);
+    let mut num16: i32 = g.rand().next_i32(6i32);
+    let _ = npc::get_full_name(g, &unsafe { g.main.npc.r() }.at((num15) as usize).get());
+    let mut key: Str = (if !unsafe { g.main.npc.r() }.at((num15) as usize).get().homeless.get() {
+        Str::new("Announcement.HasArrived")
+    } else {
+        crate::given::join(&[&Str::new("Announcement.HomelessArrived_"), &Str::new(&(num16).to_string())])
+    });
+    crate::sync::broadcast_chat_message(
+        g,
+        crate::given::text(g, &key.clone(), &[("", npc::get_full_net_name(g, &unsafe { g.main.npc.r() }.at((num15) as usize).get()))]),
+        g.chat_colors.npc_travel.get(),
+        (-1i32),
+    );
 }
 
 /// `WorldGen.SpawnPlanteraThorns` (WorldGen.cs:77114).
@@ -43467,7 +43965,7 @@ pub fn spawn_plantera_thorns<'a>(g: &'a Gen, mut position: Vector2) {
                 num2 -= 1;
                 if !tile::active(g, g.grid.at(num3, num4)) {
                     world_gen::place_tile(g, num3, num4, 655i32, false, false, (-1i32), 0i32);
-                    if tile::active(g, g.grid.at(num3, num4)) {
+                    if (tile::active(g, g.grid.at(num3, num4)) && (g.main.net_mode.get() == 2i32)) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), num3, num4, 0u8);
                     }
                 }
@@ -44783,7 +45281,7 @@ pub fn spawn_things_from_pot<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut x2: i32
         }
         return;
     }
-    if (g.rand().next_i32(30i32) == 0i32) {
+    if ((g.main.net_mode.get() == 2i32) && (g.rand().next_i32(30i32) == 0i32)) {
         item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
             g,
             world_gen::get_item_source_from_tile_break(g, i, j),
@@ -45471,10 +45969,16 @@ pub fn spawn_town_npc<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut can_spawn_new_
             unsafe { g.main.npc.r() }.at((num9) as usize).get().direction.set((-1i32));
         }
         unsafe { g.main.npc.r() }.at((num9) as usize).get().net_update.set(true);
-        {
-            let n6_: i32 = (-1i32);
-            crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n6_ as f64]);
-        };
+        crate::sync::broadcast_chat_message(
+            g,
+            crate::given::text(
+                g,
+                &Str::new("Announcement.HasArrived"),
+                &[("", npc::get_full_net_name(g, &unsafe { g.main.npc.r() }.at((num9) as usize).get()))],
+            ),
+            g.chat_colors.npc_travel.get(),
+            (-1i32),
+        );
         achievements_helper::notify_progression_event(g, 8i32);
         match unsafe { g.main.npc.r() }.at((num9) as usize).get().type_.get() {
             160i32 => {
@@ -45514,6 +46018,220 @@ pub fn spawn_town_npc<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut can_spawn_new_
     }
     g.world_gen.last_found_house.set(Point::new(x, y));
     return 5i32;
+}
+
+/// `WorldGen.SpawnTravelNPC` (WorldGen.cs:5172).
+pub fn spawn_travel_npc<'a>(g: &'a Gen) {
+    if ((g.main.eclipse.get() || !g.main.day_time.get())
+        || (((g.main.invasion_type.get() > 0i32) && (g.main.invasion_delay.get() == 0i32)) && (g.main.invasion_size.get() > 0i32)))
+    {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            if (unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() && (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 368i32)) {
+                return;
+            }
+            i += 1;
+        }
+    }
+    chest::setup_travel_shop(g);
+    net_message::send_travel_shop(g, (-1i32));
+    let _ = Point::zero();
+    let mut array: Arr<i32> = Arr::<i32>::new(g.main.max_np_cs.get());
+    let mut array2: Arr<Point> = Arr::<Point>::new(g.main.max_np_cs.get());
+    let mut num: i32 = 0i32;
+    {
+        let mut j: i32 = 0i32;
+        while (j < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((j) as usize).get();
+            if (((n_pc.active.get() && n_pc.town_npc.get()) && (n_pc.type_.get() != 37i32)) && !n_pc.homeless.get()) {
+                array.at((num) as usize).set(j);
+                array2.at((num) as usize).set(Point::new(n_pc.home_tile_x.get(), n_pc.home_tile_y.get()));
+                num += 1;
+            }
+            j += 1;
+        }
+    }
+    if (num == 0i32) {
+        {
+            let mut k: i32 = 0i32;
+            while (k < g.main.max_np_cs.get()) {
+                let mut n_pc2: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((k) as usize).get();
+                if (((n_pc2.active.get() && n_pc2.town_npc.get()) && (n_pc2.type_.get() != 37i32)) && n_pc2.homeless.get()) {
+                    let mut room_position: Point = Point::zero();
+                    if town_room_manager::has_room(g, &g.world_gen.town_manager.get(), n_pc2.type_.get(), &mut room_position) {
+                        array.at((num) as usize).set(k);
+                        array2.at((num) as usize).set(room_position);
+                        num += 1;
+                    }
+                }
+                k += 1;
+            }
+        }
+    }
+    if (num == 0i32) {
+        return;
+    }
+    let mut num2: i32 = g.rand().next_i32(num);
+    let _ = array.at((num2) as usize).get();
+    let mut point: Point = array2.at((num2) as usize).get();
+    g.world_gen.best_x.set(point.x);
+    g.world_gen.best_y.set(point.y);
+    let mut min_value: i32 = g.world_gen.best_x.get();
+    let mut num3: i32 = g.world_gen.best_x.get();
+    let mut num4: i32 = g.world_gen.best_y.get();
+    let mut num5: i32 = g.world_gen.best_x.get();
+    while (((((num5 > (g.world_gen.best_x.get() - 10i32))
+        && (world_gen::solid_tile_i32_i32_bool(g, num5, num4, false)
+            || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num5, num4).type_.get() as i32) as usize).get()))
+        && ((!tile::active(g, g.grid.at(num5, (num4 - 1i32)))
+            || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num5, (num4 - 1i32)).type_.get() as i32) as usize).get())
+            || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num5, (num4 - 1i32)).type_.get() as i32) as usize).get()))
+        && ((!tile::active(g, g.grid.at(num5, (num4 - 2i32)))
+            || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num5, (num4 - 2i32)).type_.get() as i32) as usize).get())
+            || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num5, (num4 - 2i32)).type_.get() as i32) as usize).get()))
+        && ((!tile::active(g, g.grid.at(num5, (num4 - 3i32)))
+            || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num5, (num4 - 3i32)).type_.get() as i32) as usize).get())
+            || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(num5, (num4 - 3i32)).type_.get() as i32) as usize).get()))
+    {
+        min_value = num5;
+        num5 -= 1;
+    }
+    {
+        let mut l: i32 = g.world_gen.best_x.get();
+        while (((((l < (g.world_gen.best_x.get() + 10i32))
+            && (world_gen::solid_tile_i32_i32_bool(g, l, num4, false)
+                || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(l, num4).type_.get() as i32) as usize).get()))
+            && ((!tile::active(g, g.grid.at(l, (num4 - 1i32)))
+                || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(l, (num4 - 1i32)).type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(l, (num4 - 1i32)).type_.get() as i32) as usize).get()))
+            && ((!tile::active(g, g.grid.at(l, (num4 - 2i32)))
+                || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(l, (num4 - 2i32)).type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(l, (num4 - 2i32)).type_.get() as i32) as usize).get()))
+            && ((!tile::active(g, g.grid.at(l, (num4 - 3i32)))
+                || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(l, (num4 - 3i32)).type_.get() as i32) as usize).get())
+                || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(l, (num4 - 3i32)).type_.get() as i32) as usize).get()))
+        {
+            num3 = l;
+            l += 1;
+        }
+    }
+    {
+        let mut m: i32 = 0i32;
+        'l6: while (m < 30i32) {
+            let mut num6: i32 = g.rand().next_i32_i32(min_value, (num3 + 1i32));
+            if (m < 20i32) {
+                if ((num6 < (g.world_gen.best_x.get() - 1i32)) || (num6 > (g.world_gen.best_x.get() + 1i32))) {
+                    g.world_gen.best_x.set(num6);
+                    break 'l6;
+                }
+            } else if (num6 != g.world_gen.best_x.get()) {
+                g.world_gen.best_x.set(num6);
+                break 'l6;
+            }
+            m += 1;
+        }
+    }
+    let mut num7: i32 = g.world_gen.best_x.get();
+    let mut num8: i32 = g.world_gen.best_y.get();
+    let mut flag: bool = false;
+    if (!flag && !((num8 as f64) > g.main.world_surface.get())) {
+        {
+            let mut n: i32 = 20i32;
+            'l7: while (n < 500i32) {
+                {
+                    let mut num9: i32 = 0i32;
+                    'l8: while (num9 < 2i32) {
+                        num7 = (if (num9 != 0i32) { (g.world_gen.best_x.get() - (n * 2i32)) } else { (g.world_gen.best_x.get() + (n * 2i32)) });
+                        if ((num7 > 10i32) && (num7 < (g.main.max_tiles_x.get() - 10i32))) {
+                            let mut num10: i32 = (g.world_gen.best_y.get() - n);
+                            let mut num11: f64 = ((g.world_gen.best_y.get() + n) as f64);
+                            if (num10 < 10i32) {
+                                num10 = 10i32;
+                            }
+                            if (num11 > g.main.world_surface.get()) {
+                                num11 = g.main.world_surface.get();
+                            }
+                            {
+                                let mut num12: i32 = num10;
+                                'l9: while ((num12 as f64) < num11) {
+                                    'c9: {
+                                        num8 = num12;
+                                        if (!tile::nactive(g, g.grid.at(num7, num8))
+                                            || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(num7, num8).type_.get() as i32) as usize).get())
+                                        {
+                                            break 'c9;
+                                        }
+                                        if (((((g.grid.at(num7, (num8 - 3i32)).liquid.get() as i32) != 0i32)
+                                            || ((g.grid.at(num7, (num8 - 2i32)).liquid.get() as i32) != 0i32))
+                                            || ((g.grid.at(num7, (num8 - 1i32)).liquid.get() as i32) != 0i32))
+                                            || collision::solid_tiles_i32_i32_i32_i32(g, (num7 - 1i32), (num7 + 1i32), (num8 - 3i32), (num8 - 1i32)))
+                                        {
+                                            break 'l9;
+                                        }
+                                        flag = true;
+                                        let mut value: Rectangle = Rectangle::new(
+                                            ((((num7 * 16i32) + 8i32) - (npc::get_s_width(g) / 2i32)) - g.npc.safe_range_x.get()),
+                                            ((((num8 * 16i32) + 8i32) - (npc::get_s_height(g) / 2i32)) - g.npc.safe_range_y.get()),
+                                            (npc::get_s_width(g) + (g.npc.safe_range_x.get() * 2i32)),
+                                            (npc::get_s_height(g) + (g.npc.safe_range_y.get() * 2i32)),
+                                        );
+                                        {
+                                            let mut num13: i32 = 0i32;
+                                            'l10: while (num13 < 255i32) {
+                                                if (unsafe { g.main.player.r() }.at((num13) as usize).get().active.get()
+                                                    && Rectangle::new(
+                                                        i32_f64((unsafe { g.main.player.r() }.at((num13) as usize).get().position.get().x as f64)),
+                                                        i32_f64((unsafe { g.main.player.r() }.at((num13) as usize).get().position.get().y as f64)),
+                                                        unsafe { g.main.player.r() }.at((num13) as usize).get().width.get(),
+                                                        unsafe { g.main.player.r() }.at((num13) as usize).get().height.get(),
+                                                    )
+                                                    .intersects_rectangle(value))
+                                                {
+                                                    flag = false;
+                                                    break 'l10;
+                                                }
+                                                num13 += 1;
+                                            }
+                                        }
+                                        break 'l9;
+                                    }
+                                    num12 += 1;
+                                }
+                            }
+                        }
+                        if flag {
+                            break 'l8;
+                        }
+                        num9 += 1;
+                    }
+                }
+                if flag {
+                    break 'l7;
+                }
+                n += 1;
+            }
+        }
+    }
+    let mut num14: i32 =
+        npc::new_npc(g, npc::get_spawn_source_for_town_spawn(g), (num7 * 16i32), (num8 * 16i32), 368i32, 1i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+    unsafe { g.main.npc.r() }.at((num14) as usize).get().home_tile_x.set(g.world_gen.best_x.get());
+    unsafe { g.main.npc.r() }.at((num14) as usize).get().home_tile_y.set(g.world_gen.best_y.get());
+    unsafe { g.main.npc.r() }.at((num14) as usize).get().homeless.set(true);
+    if (num7 < g.world_gen.best_x.get()) {
+        unsafe { g.main.npc.r() }.at((num14) as usize).get().direction.set(1i32);
+    } else if (num7 > g.world_gen.best_x.get()) {
+        unsafe { g.main.npc.r() }.at((num14) as usize).get().direction.set((-1i32));
+    }
+    unsafe { g.main.npc.r() }.at((num14) as usize).get().net_update.set(true);
+    crate::sync::broadcast_chat_message(
+        g,
+        crate::given::text(g, &Str::new("Announcement.HasArrived"), &[("", npc::get_full_net_name(g, &unsafe { g.main.npc.r() }.at((num14) as usize).get()))]),
+        g.chat_colors.npc_travel.get(),
+        (-1i32),
+    );
 }
 
 /// `WorldGen.SpreadDesertWalls` (WorldGen.cs:75831).
@@ -45925,6 +46643,7 @@ pub fn square_wall_frame<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut reset_frame
 }
 
 /// `WorldGen.StartHardmode` (WorldGen.cs:32024).
+#[inline]
 pub fn start_hardmode<'a>(g: &'a Gen, mut force: bool) {
     if (g.main.hard_mode.get() && !force) {
         return;
@@ -45935,12 +46654,9 @@ pub fn start_hardmode<'a>(g: &'a Gen, mut force: bool) {
         let transform_: Fun<dyn for<'x> Fn(&'x Gen)> = Fun::Method("world_gen::initialize_hard_mode", Rc::new(world_gen::initialize_hard_mode));
         let then_: Fun<dyn for<'x> Fn(&'x Gen)> = {
             Fun::Known(Rc::new(move |g: &Gen| {
-                {
-                    let n1_: i32 = (-1i32);
-                    crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n1_ as f64]);
-                };
+                crate::sync::broadcast_chat_message(g, crate::given::text(g, &crate::given::lang_key("misc", 15i32), &[]), g.chat_colors.world.get(), (-1i32));
                 achievements_helper::notify_progression_event(g, 9i32);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     {
                         crate::given::note(g, "Netplay.ResetSections", &[]);
                     };
@@ -45960,17 +46676,18 @@ pub fn start_impending_doom<'a>(g: &'a Gen, mut countdown_time: i32) {
     g.npc.max_moon_lord_countdown.set(countdown_time);
     g.npc.moon_lord_countdown.set(g.npc.max_moon_lord_countdown.get());
     crate::sync::send_data(g, 103i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
-    world_gen::broadcast_text_network_text_color(
-        g,
-        {
-            crate::given::note(g, "Localization.NetworkText.FromKey", &[]);
-            Cut
-        },
-        g.chat_colors.world.get(),
-    );
+    world_gen::broadcast_text_network_text_color(g, crate::given::text(g, &crate::given::lang_key("misc", 52i32), &[]), g.chat_colors.world.get());
     {
         world_gen::get_rid_of_cultists(g);
     }
+}
+
+/// `WorldGen.StartMeteorShower` (WorldGen.cs:6189).
+#[inline]
+pub fn start_meteor_shower<'a>(g: &'a Gen) {
+    g.world_gen.meteor_shower_count.set(g.rand().next_i32_i32(650i32, 751i32));
+    g.world_gen.meteor_shower_count.set((g.world_gen.meteor_shower_count.get() * 4i32));
+    crate::sync::broadcast_chat_message(g, crate::given::text(g, &crate::given::lang_key("gen", 92i32), &[]), g.chat_colors.world.get(), (-1i32));
 }
 
 /// `WorldGen.StartRoomCheck` (WorldGen.cs:5991).
@@ -52197,6 +52914,80 @@ pub fn tile_merge_attempt_weird<'a>(
     }
 }
 
+/// `WorldGen.ToggleGemLock` (WorldGen.cs:46939).
+pub fn toggle_gem_lock<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut on: bool) {
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, i, j);
+    if ((!tile::active(g, tile_safely) || ((tile_safely.type_.get() as i32) != 440i32)) || (((tile_safely.frame_y.get() as i32) < 54i32) && !on)) {
+        return;
+    }
+    let mut flag: bool = false;
+    let mut num: i32 = (-1i32);
+    if ((tile_safely.frame_y.get() as i32) >= 54i32) {
+        flag = true;
+    }
+    let mut num2: i32 = ((g.grid.at(i, j).frame_x.get() as i32) / 54i32);
+    let mut num3: i32 = (((g.grid.at(i, j).frame_x.get() as i32) % 54i32) / 18i32);
+    let mut num4: i32 = (((g.grid.at(i, j).frame_y.get() as i32) % 54i32) / 18i32);
+    match num2 {
+        0i32 => {
+            num = 1526i32;
+        }
+        1i32 => {
+            num = 1524i32;
+        }
+        2i32 => {
+            num = 1525i32;
+        }
+        3i32 => {
+            num = 1523i32;
+        }
+        4i32 => {
+            num = 1522i32;
+        }
+        5i32 => {
+            num = 1527i32;
+        }
+        6i32 => {
+            num = 3643i32;
+        }
+        _ => {}
+    }
+    {
+        let mut k: i32 = (i - num3);
+        while (k < ((i - num3) + 3i32)) {
+            {
+                let mut l: i32 = (j - num4);
+                while (l < ((j - num4) + 3i32)) {
+                    g.grid.at(k, l).frame_y.set((((if on { 54i32 } else { 0i32 }) + (((l - j) + num4) * 18i32)) as i16));
+                    l += 1;
+                }
+            }
+            k += 1;
+        }
+    }
+    if ((num != (-1i32)) & flag) {
+        item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+            g,
+            world_gen::get_item_source_from_tile_break(g, i, j),
+            (i * 16i32),
+            (j * 16i32),
+            32i32,
+            32i32,
+            num,
+            1i32,
+            false,
+            0i32,
+            0i32,
+            Default::default(),
+            Default::default(),
+        );
+    }
+    world_gen::square_tile_frame(g, i, j, true);
+    net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), (i - num3), (j - num4), 3i32, 3i32, 0u8);
+    wiring::hit_switch(g, (i - num3), (j - num4));
+    crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), (i - num3), ((j - num4) as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+}
+
 /// `WorldGen.TooManyJunglePlantsNearby` (WorldGen.cs:73999).
 pub fn too_many_jungle_plants_nearby<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut max_count: i32) -> bool {
     let mut num: i32 = math::clamp((i - 9i32), 10i32, ((g.main.max_tiles_x.get() - 1i32) - 10i32));
@@ -52285,6 +53076,219 @@ pub fn top_edge_can_be_attached_to<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bo
     return false;
 }
 
+/// `WorldGen.TreeGrowFX` (WorldGen.cs:29915).
+pub fn tree_grow_fx<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut height: i32, mut tree_gore: i32, mut hit_tree: bool) {
+    let mut vector: Vector2 =
+        Vector2::op_addition(Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((x as f32), (y as f32)), 16.0f32), Vector2::new_f32_f32(8.0f32, 8.0f32));
+    if (tree_gore == 1278i32) {
+        world_gen::tree_grow_fx_ash_shake(g, x, y, height, hit_tree);
+        return;
+    }
+    let mut current_column: u8 = 0u8;
+    if world_gen::in_world_i32_i32_i32(g, x, y, 2i32) {
+        let mut tile: TileRef<'a> = g.grid.at(x, y);
+        if ((!tile.is_null() && tile::active(g, tile))
+            && (unsafe { g.tile_id_sets.is_a_tree_trunk.r() }.at((tile.type_.get() as i32) as usize).get() || ((tile.type_.get() as i32) == 323i32)))
+        {
+            current_column = tile::color(g, g.grid.at(x, y));
+        }
+    }
+    {
+        let mut num: i32 = 0i32;
+        while (num > (-height)) {
+            let mut num2: f32 = 10.0f32;
+            let mut vector2: Vector2 = Vector2::new_f32_f32(5.0f32, 7.0f32);
+            {
+                let hv_ = g
+                    .main
+                    .gore
+                    .get()
+                    .at((crate::effects::new_gore(
+                        g,
+                        gore::new_gore,
+                        Vector2::op_subtraction(Vector2::op_addition(vector, Vector2::new_f32_f32((-16.0f32), ((num * 16i32) as f32))), vector2),
+                        utils::random_vector2(g, g.rand().clone(), (-num2), num2),
+                        tree_gore,
+                        (0.7f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.6f32)),
+                    )) as usize)
+                    .get();
+                let v_ = &hv_.frame;
+                let mut t_ = v_.get();
+                sprite_frame::set_current_column2(g, &mut t_, current_column);
+                v_.set(t_);
+            };
+            {
+                let hv_ = g
+                    .main
+                    .gore
+                    .get()
+                    .at((crate::effects::new_gore(
+                        g,
+                        gore::new_gore,
+                        Vector2::op_subtraction(Vector2::op_addition(vector, Vector2::new_f32_f32(0.0f32, ((num * 16i32) as f32))), vector2),
+                        utils::random_vector2(g, g.rand().clone(), (-num2), num2),
+                        tree_gore,
+                        (0.7f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.6f32)),
+                    )) as usize)
+                    .get();
+                let v_ = &hv_.frame;
+                let mut t_ = v_.get();
+                sprite_frame::set_current_column2(g, &mut t_, current_column);
+                v_.set(t_);
+            };
+            {
+                let hv_ = g
+                    .main
+                    .gore
+                    .get()
+                    .at((crate::effects::new_gore(
+                        g,
+                        gore::new_gore,
+                        Vector2::op_subtraction(Vector2::op_addition(vector, Vector2::new_f32_f32(16.0f32, ((num * 16i32) as f32))), vector2),
+                        utils::random_vector2(g, g.rand().clone(), (-num2), num2),
+                        tree_gore,
+                        (0.7f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.6f32)),
+                    )) as usize)
+                    .get();
+                let v_ = &hv_.frame;
+                let mut t_ = v_.get();
+                sprite_frame::set_current_column2(g, &mut t_, current_column);
+                v_.set(t_);
+            };
+            if (num == ((-height) + 1i32)) {
+                let mut num3: i32 = 20i32;
+                if hit_tree {
+                    num3 = 5i32;
+                }
+                {
+                    let mut i: i32 = 0i32;
+                    while (i < num3) {
+                        {
+                            let hv_ = g
+                                .main
+                                .gore
+                                .get()
+                                .at((crate::effects::new_gore(
+                                    g,
+                                    gore::new_gore,
+                                    Vector2::op_subtraction(
+                                        Vector2::op_addition(
+                                            Vector2::op_addition(vector, Vector2::new_f32_f32(0.0f32, (((num * 16i32) - 40i32) as f32))),
+                                            utils::random_vector2(g, g.rand().clone(), (-40.0f32), 40.0f32),
+                                        ),
+                                        vector2,
+                                    ),
+                                    utils::random_vector2(g, g.rand().clone(), (-10.0f32), 10.0f32),
+                                    tree_gore,
+                                    (0.7f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.6f32)),
+                                )) as usize)
+                                .get();
+                            let v_ = &hv_.frame;
+                            let mut t_ = v_.get();
+                            sprite_frame::set_current_column2(g, &mut t_, current_column);
+                            v_.set(t_);
+                        };
+                        i += 1;
+                    }
+                }
+            }
+            num -= 1;
+        }
+    }
+}
+
+/// `WorldGen.TreeGrowFX_AshShake` (WorldGen.cs:29954).
+pub fn tree_grow_fx_ash_shake<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut height: i32, mut hit_tree: bool) {
+    let mut vector: Vector2 =
+        Vector2::op_addition(Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((x as f32), (y as f32)), 16.0f32), Vector2::new_f32_f32(8.0f32, 8.0f32));
+    {
+        let mut num: i32 = 0i32;
+        while (num > (-height)) {
+            if ((num >= ((-height) / 2i32)) && (g.rand().next_i32(3i32) != 0i32)) {
+                let mut num2: i32 = (if hit_tree { 10i32 } else { 5i32 });
+                {
+                    let mut i: i32 = 0i32;
+                    while (i < num2) {
+                        dust::new_dust_direct(
+                            g,
+                            Vector2::op_addition(
+                                Vector2::op_addition(vector, Vector2::new_f32_f32((-16.0f32), ((num * 16i32) as f32))),
+                                utils::random_vector2(g, g.rand().clone(), (-30.0f32), 30.0f32),
+                            ),
+                            4i32,
+                            4i32,
+                            31i32,
+                            0.0f32,
+                            (-3.0f32),
+                            100i32,
+                            Default::default(),
+                            1.0f32,
+                        )
+                        .velocity
+                        .set(Vector2::op_addition(utils::next_vector2_circular(g, g.rand().clone(), 2.0f32, 2.0f32), Vector2::new_f32_f32(0.0f32, (-0.6f32))));
+                        i += 1;
+                    }
+                }
+            }
+            if (((num as f32) >= (((-height) as f32) * 0.7f32)) && (g.rand().next_i32(3i32) != 0i32)) {
+                let mut num3: i32 = (if hit_tree { 16i32 } else { 10i32 });
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < num3) {
+                        let mut dust: Ref<dust::Object> = dust::new_dust_direct(
+                            g,
+                            Vector2::op_addition(
+                                Vector2::op_addition(vector, Vector2::new_f32_f32((-16.0f32), ((num * 16i32) as f32))),
+                                utils::random_vector2(g, g.rand().clone(), (-30.0f32), 30.0f32),
+                            ),
+                            4i32,
+                            4i32,
+                            6i32,
+                            0.0f32,
+                            (-4.0f32),
+                            0i32,
+                            Default::default(),
+                            (1.0f32 + (0.7f32 * utils::next_float_unified_random(g, g.rand().clone()))),
+                        );
+                        dust.velocity.set(Vector2::op_addition(
+                            utils::next_vector2_circular(g, g.rand().clone(), 2.0f32, 2.0f32),
+                            Vector2::new_f32_f32(0.0f32, (-0.6f32)),
+                        ));
+                        if (g.rand().next_i32(2i32) == 0i32) {
+                            dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 2.0f32));
+                            dust.no_gravity.set(true);
+                        }
+                        dust.velocity
+                            .set(Vector2::op_addition(dust.velocity.get(), Vector2::new_f32_f32(0.0f32, (if hit_tree { (-1.0f32) } else { (-2.0f32) }))));
+                        j += 1;
+                    }
+                }
+            }
+            if !hit_tree {
+                {
+                    let v_ = &gore::new_gore_direct(
+                        g,
+                        Vector2::op_addition(
+                            Vector2::op_addition(vector, Vector2::new_f32_f32((-16.0f32), (((num * 16i32) - 40i32) as f32))),
+                            Vector2::op_multiply_vector2_vector2(
+                                utils::random_vector2(g, g.rand().clone(), (-40.0f32), 40.0f32),
+                                Vector2::new_f32_f32(0.5f32, 1.0f32),
+                            ),
+                        ),
+                        Vector2::zero(),
+                        (61i32 + g.rand().next_i32(3i32)),
+                        1.0f32,
+                    )
+                    .velocity;
+                    let n_ = Vector2::op_multiply_vector2_f32(v_.get(), 0.5f32);
+                    v_.set(n_);
+                }
+            }
+            num -= 1;
+        }
+    }
+}
+
 /// `WorldGen.TreeGrowFXCheck` (WorldGen.cs:29659).
 pub fn tree_grow_fx_check<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     let mut tree_height: i32 = 1i32;
@@ -52318,8 +53322,11 @@ pub fn tree_grow_fx_check<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
         }
     }
     if ((tree_height > 0i32) && (pass_style > 0i32)) {
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 112i32, (-1i32), (-1i32), Default::default(), 1i32, (x as f32), (y as f32), (tree_height as f32), pass_style, 0i32, 0i32);
+        }
+        if (g.main.net_mode.get() == 0i32) {
+            world_gen::tree_grow_fx(g, x, y, tree_height, pass_style, false);
         }
     }
 }
@@ -52331,6 +53338,171 @@ pub fn tree_type_drops_acorns<'a>(g: &'a Gen, mut tree_type: i32) -> bool {
         return false;
     }
     return true;
+}
+
+/// `WorldGen.TriggerLunarApocalypse` (WorldGen.cs:88237).
+pub fn trigger_lunar_apocalypse<'a>(g: &'a Gen) {
+    let mut list: List<i32> = {
+        let mut o_ = List::<i32>::new();
+        o_.add(517i32);
+        o_.add(422i32);
+        o_.add(507i32);
+        o_.add(493i32);
+        o_
+    };
+    let mut array: Arr<i32> = Arr::<i32>::new(4i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 4i32) {
+            array.at((i) as usize).set(list.get(g.rand().next_i32(list.count())));
+            list.remove(&array.at((i) as usize).get());
+            i += 1;
+        }
+    }
+    let mut num: i32 = (g.main.max_tiles_x.get() / 5i32);
+    let mut num2: i32 = i32_f64(g.main.world_surface.get());
+    {
+        let mut j: i32 = 0i32;
+        while (j < 4i32) {
+            let mut num3: i32 = (num * (1i32 + j));
+            let mut flag: bool = false;
+            {
+                let mut k: i32 = 0i32;
+                'l3: while (k < 30i32) {
+                    'c3: {
+                        let mut num4: i32 = g.rand().next_i32_i32((-100i32), 101i32);
+                        if ((g.main.remix_world.get() && g.main.get_good_world.get()) || !main::get_is_there_a_world_surface(g)) {
+                            let mut num5: i32 = g.rand().next_i32_i32(i32_f64(g.main.world_surface.get()), (g.main.max_tiles_y.get() - 350i32));
+                            if !main::get_is_there_a_world_surface(g) {
+                                num5 = g.rand().next_i32_i32(i32_f64(g.main.rock_layer.get()), (g.main.max_tiles_y.get() - 350i32));
+                            }
+                            if (((!world_gen::player_los(g, ((num3 + num4) - 10i32), num5) && !world_gen::player_los(g, ((num3 + num4) + 10i32), num5))
+                                && !world_gen::player_los(g, ((num3 + num4) - 10i32), (num5 - 20i32)))
+                                && !world_gen::player_los(g, ((num3 + num4) + 10i32), (num5 - 20i32)))
+                            {
+                                let mut num6: i32 = npc::new_npc(
+                                    g,
+                                    {
+                                        let o_ = Ref::new(i_entity_source::Object::default());
+                                        o_.kind.set(i_entity_source::KIND_ENTITY_SOURCE_WORLD_EVENT);
+                                        o_
+                                    },
+                                    ((num3 + num4) * 16i32),
+                                    (num5 * 16i32),
+                                    array.at((j) as usize).get(),
+                                    0i32,
+                                    0.0f32,
+                                    0.0f32,
+                                    0.0f32,
+                                    0.0f32,
+                                    255i32,
+                                );
+                                if ((g.main.net_mode.get() == 2i32) && (num6 < g.main.max_np_cs.get())) {
+                                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num6, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                }
+                                flag = true;
+                                break 'l3;
+                            }
+                            break 'c3;
+                        }
+                        {
+                            let mut num7: i32 = num2;
+                            'l4: while (num7 > 100i32) {
+                                if ((((!collision::solid_tiles_i32_i32_i32_i32(
+                                    g,
+                                    ((num3 + num4) - 10i32),
+                                    ((num3 + num4) + 10i32),
+                                    (num7 - 20i32),
+                                    (num7 + 15i32),
+                                ) && !world_gen::player_los(g, ((num3 + num4) - 10i32), num7))
+                                    && !world_gen::player_los(g, ((num3 + num4) + 10i32), num7))
+                                    && !world_gen::player_los(g, ((num3 + num4) - 10i32), (num7 - 20i32)))
+                                    && !world_gen::player_los(g, ((num3 + num4) + 10i32), (num7 - 20i32)))
+                                {
+                                    let mut num8: i32 = npc::new_npc(
+                                        g,
+                                        {
+                                            let o_ = Ref::new(i_entity_source::Object::default());
+                                            o_.kind.set(i_entity_source::KIND_ENTITY_SOURCE_WORLD_EVENT);
+                                            o_
+                                        },
+                                        ((num3 + num4) * 16i32),
+                                        (num7 * 16i32),
+                                        array.at((j) as usize).get(),
+                                        0i32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        255i32,
+                                    );
+                                    if ((g.main.net_mode.get() == 2i32) && (num8 < g.main.max_np_cs.get())) {
+                                        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num8, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                                    }
+                                    flag = true;
+                                    break 'l4;
+                                }
+                                num7 -= 1;
+                            }
+                        }
+                        if flag {
+                            break 'l3;
+                        }
+                    }
+                    k += 1;
+                }
+            }
+            if !flag {
+                npc::new_npc(
+                    g,
+                    {
+                        let o_ = Ref::new(i_entity_source::Object::default());
+                        o_.kind.set(i_entity_source::KIND_ENTITY_SOURCE_WORLD_EVENT);
+                        o_
+                    },
+                    (num3 * 16i32),
+                    ((num2 - 40i32) * 16i32),
+                    array.at((j) as usize).get(),
+                    0i32,
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    255i32,
+                );
+            }
+            j += 1;
+        }
+    }
+    g.npc.tower_active_vortex.set({
+        let x_ = {
+            let x_ = {
+                let x_ = true;
+                g.npc.tower_active_stardust.set(x_);
+                x_
+            };
+            g.npc.tower_active_solar.set(x_);
+            x_
+        };
+        g.npc.tower_active_nebula.set(x_);
+        x_
+    });
+    g.npc.lunar_apocalypse_is_up.set(true);
+    g.npc.shield_strength_tower_solar.set({
+        let x_ = {
+            let x_ = {
+                let x_ = npc::get_shield_strength_tower_max(g);
+                g.npc.shield_strength_tower_stardust.set(x_);
+                x_
+            };
+            g.npc.shield_strength_tower_nebula.set(x_);
+            x_
+        };
+        g.npc.shield_strength_tower_vortex.set(x_);
+        x_
+    });
+    crate::sync::send_data(g, 101i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    world_gen::message_lunar_apocalypse(g);
 }
 
 /// `WorldGen.TryConvertingOrKillingTreesAboveIfTheyWouldBecomeInvalid` (WorldGen.cs:55369).
@@ -52435,7 +53607,7 @@ pub fn try_growing_abigails_flower<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bo
             if ((world_gen::has_valid_ground_for_abigails_flower_below_spot(g, num2, num3) && world_gen::no_nearby_abigails_flower(g, num2, num3))
                 && world_gen::place_tile(g, num2, num3, 624i32, true, false, (-1i32), 0i32))
             {
-                if (!g.grid.at(num2, num3).is_null() && tile::active(g, g.grid.at(num2, num3))) {
+                if (((g.main.net_mode.get() == 2i32) && !g.grid.at(num2, num3).is_null()) && tile::active(g, g.grid.at(num2, num3))) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), num2, num3, 0u8);
                 }
                 return true;
@@ -52568,6 +53740,38 @@ pub fn try_growing_tree_by_type<'a>(
     return result;
 }
 
+/// `WorldGen.TryKillingReplaceableTile` (WorldGen.cs:59923).
+#[inline]
+pub fn try_killing_replaceable_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_type: i32) -> bool {
+    if !world_gen::in_world_i32_i32_i32(g, x, y, 2i32) {
+        return false;
+    }
+    if (tile::active(g, g.grid.at(x, y))
+        && ((unsafe { g.main.tile_cut.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get()
+            || unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get())
+            || unsafe { g.tile_id_sets.is_a_drip_tile.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get()))
+    {
+        if ((g.grid.at(x, y).type_.get() as i32) != tile_type) {
+            let mut num: bool = ((((g.grid.at(x, (y + 1i32)).type_.get() as i32) != 78i32) && ((g.grid.at(x, (y + 1i32)).type_.get() as i32) != 380i32))
+                && ((g.grid.at(x, (y + 1i32)).type_.get() as i32) != 579i32));
+            let mut flag: bool = (((g.grid.at(x, y).type_.get() as i32) == 3i32) || ((g.grid.at(x, y).type_.get() as i32) == 73i32));
+            let mut flag2: bool = (unsafe { g.main.tile_alch.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get()
+                && world_gen::is_harvestable_herb_with_seed(g, (g.grid.at(x, y).type_.get() as i32), ((g.grid.at(x, y).frame_x.get() as i32) / 18i32), y));
+            let mut flag3: bool = unsafe { g.main.tile_alch.r() }.at((tile_type) as usize).get();
+            if (num || ((flag | flag2) & flag3)) {
+                world_gen::kill_tile(g, x, y, false, false, false);
+                if (!tile::active(g, g.grid.at(x, y)) && (g.main.net_mode.get() != 0i32)) {
+                    crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+                }
+                return true;
+            }
+            return false;
+        }
+        return false;
+    }
+    return false;
+}
+
 /// `WorldGen.TryProtectingSpawnedItems` (WorldGen.cs:31859).
 #[inline]
 pub fn try_protecting_spawned_items<'a>(g: &'a Gen) {
@@ -52597,7 +53801,7 @@ pub fn try_spawn_lightning_bolt_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) 
     }
     projectile::new_projectile_i_entity_source_vector2_vector2_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
         g,
-        Source("EntitySource_ByProjectileSourceId"),
+        entity_source_by_projectile_source_id::new(g, 22i32),
         vector,
         Vector2::zero(),
         1091i32,
@@ -52735,6 +53939,178 @@ pub fn undo_spawned_item_protection<'a>(g: &'a Gen) {
             }
             i += 1;
         }
+    }
+}
+
+/// `WorldGen.UnlockDoor` (WorldGen.cs:38028).
+pub fn unlock_door<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
+    let mut num: i32 = j;
+    if g.grid.at(i, num).is_null() {
+        return;
+    }
+    while ((g.grid.at(i, num).frame_y.get() as i32) != 594i32) {
+        num -= 1;
+        if (((g.grid.at(i, num).frame_y.get() as i32) < 594i32) || (num <= 0i32)) {
+            return;
+        }
+    }
+    crate::effects::sound_of_near(g, 22i32, (i * 16i32), ((num * 16i32) + 16i32), 1i32, 1.0f32, 0.0f32);
+    {
+        let mut k: i32 = num;
+        while (k <= (num + 2i32)) {
+            if g.grid.at(i, k).is_null() {}
+            g.grid.at(i, k).frame_y.set((((g.grid.at(i, k).frame_y.get() as i32) + 54i32) as i16));
+            {
+                let mut l: i32 = 0i32;
+                while (l < 4i32) {
+                    crate::effects::new_dust(
+                        g,
+                        dust::new_dust,
+                        Vector2::new_f32_f32(((i * 16i32) as f32), ((k * 16i32) as f32)),
+                        16i32,
+                        16i32,
+                        11i32,
+                        0.0f32,
+                        0.0f32,
+                        0i32,
+                        Default::default(),
+                        1.0f32,
+                    );
+                    l += 1;
+                }
+            }
+            k += 1;
+        }
+    }
+    achievements_helper::notify_progression_event(g, 22i32);
+}
+
+/// `WorldGen.UnspawnHomelessNPC` (WorldGen.cs:5127).
+pub fn unspawn_homeless_npc<'a>(g: &'a Gen) {
+    let mut num: i32 = (-1i32);
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < g.main.max_np_cs.get()) {
+            if (unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() && unsafe { g.main.npc.r() }.at((i) as usize).get().homeless_despawn.get()) {
+                num = i;
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    if (num == (-1i32)) {
+        return;
+    }
+    if ((!unsafe { g.main.npc.r() }.at((num) as usize).get().homeless.get() || !unsafe { g.main.npc.r() }.at((num) as usize).get().active.get())
+        || !unsafe { g.main.npc.r() }.at((num) as usize).get().town_npc.get())
+    {
+        unsafe { g.main.npc.r() }.at((num) as usize).get().homeless_despawn.set(false);
+        num = (-1i32);
+    }
+    if (num == (-1i32)) {
+        return;
+    }
+    let mut num2: i32 = i32_f64(((npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num) as usize).get()).x / 16.0f32) as f64));
+    let mut num3: i32 = i32_f64(((npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num) as usize).get()).y / 16.0f32) as f64));
+    let mut flag: bool = true;
+    let mut value: Rectangle = Rectangle::new(
+        ((((num2 * 16i32) + 8i32) - (npc::get_s_width(g) / 2i32)) - g.npc.safe_range_x.get()),
+        ((((num3 * 16i32) + 8i32) - (npc::get_s_height(g) / 2i32)) - g.npc.safe_range_y.get()),
+        (npc::get_s_width(g) + (g.npc.safe_range_x.get() * 2i32)),
+        (npc::get_s_height(g) + (g.npc.safe_range_y.get() * 2i32)),
+    );
+    {
+        let mut j: i32 = 0i32;
+        'l2: while (j < 255i32) {
+            if (unsafe { g.main.player.r() }.at((j) as usize).get().active.get()
+                && Rectangle::new(
+                    i32_f64((unsafe { g.main.player.r() }.at((j) as usize).get().position.get().x as f64)),
+                    i32_f64((unsafe { g.main.player.r() }.at((j) as usize).get().position.get().y as f64)),
+                    unsafe { g.main.player.r() }.at((j) as usize).get().width.get(),
+                    unsafe { g.main.player.r() }.at((j) as usize).get().height.get(),
+                )
+                .intersects_rectangle(value))
+            {
+                flag = false;
+                break 'l2;
+            }
+            j += 1;
+        }
+    }
+    if flag {
+        crate::sync::broadcast_chat_message(
+            g,
+            crate::given::text(
+                g,
+                &crate::given::lang_key("misc", 35i32),
+                &[("", npc::get_full_net_name(g, &unsafe { g.main.npc.r() }.at((num) as usize).get()))],
+            ),
+            g.chat_colors.npc_travel.get(),
+            (-1i32),
+        );
+        unsafe { g.main.npc.r() }.at((num) as usize).get().active.set(false);
+        unsafe { g.main.npc.r() }.at((num) as usize).get().life.set(0i32);
+        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `WorldGen.UnspawnTravelNPC` (WorldGen.cs:4920).
+pub fn unspawn_travel_npc<'a>(g: &'a Gen) {
+    let mut num: i32 = (-1i32);
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < g.main.max_np_cs.get()) {
+            if (unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() && (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 368i32)) {
+                num = i;
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    if (num < 0i32) {
+        return;
+    }
+    let mut num2: i32 = i32_f64(((npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num) as usize).get()).x / 16.0f32) as f64));
+    let mut num3: i32 = i32_f64(((npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num) as usize).get()).y / 16.0f32) as f64));
+    let mut flag: bool = true;
+    let mut value: Rectangle = Rectangle::new(
+        ((((num2 * 16i32) + 8i32) - (npc::get_s_width(g) / 2i32)) - g.npc.safe_range_x.get()),
+        ((((num3 * 16i32) + 8i32) - (npc::get_s_height(g) / 2i32)) - g.npc.safe_range_y.get()),
+        (npc::get_s_width(g) + (g.npc.safe_range_x.get() * 2i32)),
+        (npc::get_s_height(g) + (g.npc.safe_range_y.get() * 2i32)),
+    );
+    {
+        let mut j: i32 = 0i32;
+        'l2: while (j < 255i32) {
+            if (unsafe { g.main.player.r() }.at((j) as usize).get().active.get()
+                && Rectangle::new(
+                    i32_f64((unsafe { g.main.player.r() }.at((j) as usize).get().position.get().x as f64)),
+                    i32_f64((unsafe { g.main.player.r() }.at((j) as usize).get().position.get().y as f64)),
+                    unsafe { g.main.player.r() }.at((j) as usize).get().width.get(),
+                    unsafe { g.main.player.r() }.at((j) as usize).get().height.get(),
+                )
+                .intersects_rectangle(value))
+            {
+                flag = false;
+                break 'l2;
+            }
+            j += 1;
+        }
+    }
+    if flag {
+        crate::sync::broadcast_chat_message(
+            g,
+            crate::given::text(
+                g,
+                &crate::given::lang_key("misc", 35i32),
+                &[("", npc::get_full_net_name(g, &unsafe { g.main.npc.r() }.at((num) as usize).get()))],
+            ),
+            g.chat_colors.npc_travel.get(),
+            (-1i32),
+        );
+        unsafe { g.main.npc.r() }.at((num) as usize).get().active.set(false);
+        unsafe { g.main.npc.r() }.at((num) as usize).get().life.set(0i32);
+        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
 }
 
@@ -52886,7 +54262,7 @@ pub fn update_stalagtite_style<'a>(g: &'a Gen, mut x: i32, mut j: i32) -> bool {
                 i += 1;
             }
         }
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), x, y, 1i32, 2i32, 0u8);
         }
     }
@@ -53145,7 +54521,7 @@ pub fn update_world_grass_growth<'a>(
                 world_gen::place_tile(g, i, min_j, num3, true, false, (-1i32), 0i32);
                 if (tile::active(g, g.grid.at(i, min_j)) && ((g.grid.at(i, min_j).type_.get() as i32) == num3)) {
                     tile::copy_paint_and_coating(g, g.grid.at(i, min_j), g.grid.at(i, j));
-                    if tile::active(g, g.grid.at(i, min_j)) {
+                    if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(i, min_j))) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 0u8);
                     }
                 }
@@ -53184,7 +54560,7 @@ pub fn update_world_grass_growth<'a>(
                     k += 1;
                 }
             }
-            if (true & flag3) {
+            if ((g.main.net_mode.get() == 2i32) & flag3) {
                 net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 3i32, 0u8);
             }
         }
@@ -53224,7 +54600,7 @@ pub fn update_world_grass_growth<'a>(
                             world_gen::square_tile_frame(g, i, min_j, true);
                             world_gen::square_tile_frame(g, (i + 2i32), min_j, true);
                             world_gen::square_tile_frame(g, (i - 1i32), min_j, true);
-                            if ((g.grid.at(i, min_j).type_.get() as i32) == 238i32) {
+                            if (((g.grid.at(i, min_j).type_.get() as i32) == 238i32) && (g.main.net_mode.get() == 2i32)) {
                                 net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 5i32, 0u8);
                             }
                         }
@@ -53260,7 +54636,7 @@ pub fn update_world_grass_growth<'a>(
                             world_gen::place_jungle_plant(g, i, min_j, 236u16, g.rand().next_i32(3i32), 0i32, true);
                             world_gen::square_tile_frame(g, i, min_j, true);
                             world_gen::square_tile_frame(g, (i + 1i32), (min_j + 1i32), true);
-                            if ((g.grid.at(i, min_j).type_.get() as i32) == 236i32) {
+                            if (((g.grid.at(i, min_j).type_.get() as i32) == 236i32) && (g.main.net_mode.get() == 2i32)) {
                                 net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 4i32, 0u8);
                             }
                         }
@@ -53268,13 +54644,13 @@ pub fn update_world_grass_growth<'a>(
                     }
                     world_gen::place_jungle_plant(g, i, min_j, 233u16, g.rand().next_i32(8i32), 0i32, true);
                     if ((g.grid.at(i, min_j).type_.get() as i32) == 233i32) {
-                        {
+                        if (g.main.net_mode.get() == 2i32) {
                             net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 4i32, 0u8);
                         }
                         break 's5;
                     }
                     world_gen::place_jungle_plant(g, i, min_j, 233u16, g.rand().next_i32(12i32), 1i32, true);
-                    if ((g.grid.at(i, min_j).type_.get() as i32) == 233i32) {
+                    if (((g.grid.at(i, min_j).type_.get() as i32) == 233i32) && (g.main.net_mode.get() == 2i32)) {
                         net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 3i32, 0u8);
                     }
                 }
@@ -53320,7 +54696,7 @@ pub fn update_world_grass_growth<'a>(
                 }
                 if (num14 < 6i32) {
                     world_gen::place_pumpkin(g, i, min_j);
-                    if ((g.grid.at(i, min_j).type_.get() as i32) == 254i32) {
+                    if ((g.main.net_mode.get() == 2i32) && ((g.grid.at(i, min_j).type_.get() as i32) == 254i32)) {
                         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), (i - 1i32), (min_j - 1i32), 2i32, 2i32, 0u8);
                     }
                 }
@@ -53346,7 +54722,7 @@ pub fn update_world_grass_growth<'a>(
                     world_gen::place_tile(g, i, min_j, num17, true, false, (-1i32), 0i32);
                     if (tile::active(g, g.grid.at(i, min_j)) && ((g.grid.at(i, min_j).type_.get() as i32) == num17)) {
                         tile::copy_paint_and_coating(g, g.grid.at(i, min_j), g.grid.at(i, j));
-                        if tile::active(g, g.grid.at(i, min_j)) {
+                        if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(i, min_j))) {
                             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 0u8);
                         }
                     }
@@ -53465,7 +54841,7 @@ pub fn update_world_grass_growth<'a>(
                     num19 += 1;
                 }
             }
-            if (true & flag7) {
+            if ((g.main.net_mode.get() == 2i32) & flag7) {
                 net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 3i32, 0u8);
             }
         }
@@ -53476,7 +54852,7 @@ pub fn update_world_grass_growth<'a>(
                     if tile::active(g, g.grid.at(i, min_j)) {
                         tile::copy_paint_and_coating(g, g.grid.at(i, min_j), g.grid.at(i, j));
                     }
-                    if tile::active(g, g.grid.at(i, min_j)) {
+                    if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(i, min_j))) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 0u8);
                     }
                 }
@@ -53510,7 +54886,7 @@ pub fn update_world_grass_growth<'a>(
                     num23 += 1;
                 }
             }
-            if (true & flag11) {
+            if ((g.main.net_mode.get() == 2i32) & flag11) {
                 net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 3i32, 0u8);
             }
         }
@@ -53520,7 +54896,7 @@ pub fn update_world_grass_growth<'a>(
                 if tile::active(g, g.grid.at(i, min_j)) {
                     tile::copy_paint_and_coating(g, g.grid.at(i, min_j), g.grid.at(i, j));
                 }
-                if tile::active(g, g.grid.at(i, min_j)) {
+                if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(i, min_j))) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 0u8);
                 }
             } else if ((g.rand().next_i32(500i32) == 0i32)
@@ -53534,12 +54910,12 @@ pub fn update_world_grass_growth<'a>(
             } else if ((g.rand().next_i32(25i32) == 0i32) && ((g.grid.at(i, min_j).liquid.get() as i32) == 0i32)) {
                 world_gen::place_jungle_plant(g, i, min_j, 233u16, g.rand().next_i32(8i32), 0i32, true);
                 if ((g.grid.at(i, min_j).type_.get() as i32) == 233i32) {
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 4i32, 0u8);
                     }
                 } else {
                     world_gen::place_jungle_plant(g, i, min_j, 233u16, g.rand().next_i32(12i32), 1i32, true);
-                    if ((g.grid.at(i, min_j).type_.get() as i32) == 233i32) {
+                    if (((g.grid.at(i, min_j).type_.get() as i32) == 233i32) && (g.main.net_mode.get() == 2i32)) {
                         net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 3i32, 0u8);
                     }
                 }
@@ -53567,7 +54943,7 @@ pub fn update_world_grass_growth<'a>(
                     num21 += 1;
                 }
             }
-            if (true & flag9) {
+            if ((g.main.net_mode.get() == 2i32) & flag9) {
                 net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 3i32, 0u8);
             }
         }
@@ -53577,7 +54953,7 @@ pub fn update_world_grass_growth<'a>(
                 if tile::active(g, g.grid.at(i, min_j)) {
                     tile::copy_paint_and_coating(g, g.grid.at(i, min_j), g.grid.at(i, j));
                 }
-                if tile::active(g, g.grid.at(i, min_j)) {
+                if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(i, min_j))) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 0u8);
                 }
             }
@@ -53588,7 +54964,7 @@ pub fn update_world_grass_growth<'a>(
                 if (tile::active(g, g.grid.at(i, min_j)) && ((g.grid.at(i, min_j).type_.get() as i32) == 637i32)) {
                     tile::copy_paint_and_coating(g, g.grid.at(i, min_j), g.grid.at(i, j));
                 }
-                if tile::active(g, g.grid.at(i, min_j)) {
+                if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(i, min_j))) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, min_j, 0u8);
                 }
             }
@@ -53615,7 +54991,7 @@ pub fn update_world_grass_growth<'a>(
                     num11 += 1;
                 }
             }
-            if (true & flag6) {
+            if ((g.main.net_mode.get() == 2i32) & flag6) {
                 net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 3i32, 0u8);
             }
         }
@@ -53646,7 +55022,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
     }
     if (((g.grid.at(i, j).type_.get() as i32) == 655i32) && !npc::any_np_cs(g, 262i32)) {
         world_gen::kill_tile(g, i, j, false, false, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
@@ -53707,7 +55083,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                             if ((g.grid.at(i, k).type_.get() as i32) == 81i32) {
                                 tile::copy_paint_and_coating(g, g.grid.at(i, k), other);
                             }
-                            {
+                            if (g.main.net_mode.get() == 2i32) {
                                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, k, 0u8);
                             }
                         }
@@ -53717,7 +55093,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                             if ((g.grid.at(i, k).type_.get() as i32) == 324i32) {
                                 tile::copy_paint_and_coating(g, g.grid.at(i, k), other);
                             }
-                            {
+                            if (g.main.net_mode.get() == 2i32) {
                                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, k, 0u8);
                             }
                         }
@@ -53732,7 +55108,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
         && (((g.grid.at(i, (j + 1i32)).type_.get() as i32) == 199i32) || ((g.grid.at(i, (j + 1i32)).type_.get() as i32) == 23i32)))
     {
         world_gen::kill_tile(g, i, j, false, false, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
         }
     }
@@ -53753,7 +55129,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
             || (((g.grid.at(i, (j - 1i32)).liquid.get() as i32) > 0i32) && tile::active(g, g.grid.at(i, (j - 1i32)))))
         {
             world_gen::kill_tile(g, i, j, false, false, false);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
         } else {
@@ -53769,7 +55145,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
         if tile::active(g, g.grid.at(i, j)) {
             if unsafe { g.tile_id_sets.slowly_dies_in_water.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get() {
                 world_gen::kill_tile(g, i, j, false, false, false);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             } else if (((g.grid.at(i, j).type_.get() as i32) == 60i32) || ((g.grid.at(i, j).type_.get() as i32) == 226i32)) {
@@ -53777,12 +55153,12 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
             }
         } else if (g.rand().next_i32(600i32) == 0i32) {
             world_gen::place_tile(g, i, j, 518i32, true, false, (-1i32), 0i32);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
             }
         } else if (g.rand().next_i32(600i32) == 0i32) {
             world_gen::place_tile(g, i, j, 519i32, true, false, (-1i32), 0i32);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
             }
         }
@@ -53808,7 +55184,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
             if !tile::active(g, g.grid.at(i, num3)) {
                 if (g.rand().next_i32(25i32) == 0i32) {
                     world_gen::place_oasis_plant(g, i, num3, 530u16);
-                    if ((g.grid.at(i, num3).type_.get() as i32) == 530i32) {
+                    if (((g.grid.at(i, num3).type_.get() as i32) == 530i32) && (g.main.net_mode.get() == 2i32)) {
                         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), (i - 1i32), (num3 - 1i32), 3i32, 2i32, 0u8);
                     }
                 }
@@ -53840,7 +55216,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                                 && ((g.grid.at(i, (num3 - 4i32)).liquid.get() as i32) == 255i32))
                             {
                                 world_gen::place_tile(g, i, num3, 81i32, true, false, (-1i32), 0i32);
-                                if tile::active(g, g.grid.at(i, num3)) {
+                                if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(i, num3))) {
                                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num3, 0u8);
                                 }
                             }
@@ -53856,7 +55232,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
         } else if ((g.grid.at(i, j).type_.get() as i32) == 530i32) {
             if !world_gen::oasis_plant_water_check(g, i, j, true) {
                 world_gen::kill_tile(g, i, j, false, false, false);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
                 }
             }
@@ -53890,7 +55266,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                 if (num15 < 2i32) {
                     world_gen::place_tight(g, i, (j + 1i32), false);
                     world_gen::square_tile_frame(g, i, (j + 1i32), true);
-                    if tile::active(g, g.grid.at(i, (j + 1i32))) {
+                    if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(i, (j + 1i32)))) {
                         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, (j + 1i32), 1i32, 2i32, 0u8);
                     }
                 }
@@ -53904,7 +55280,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
         {
             if (!tile::active(g, g.grid.at(i, num3)) && (g.rand().next_i32(2i32) == 0i32)) {
                 world_gen::place_tile(g, i, num3, 3i32, true, false, (-1i32), 0i32);
-                if tile::active(g, g.grid.at(i, num3)) {
+                if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(i, num3))) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num3, 0u8);
                 }
             }
@@ -53948,7 +55324,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                         num17 += 1;
                     }
                 }
-                if (true & flag) {
+                if ((g.main.net_mode.get() == 2i32) & flag) {
                     net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 3i32, 0u8);
                 }
                 if (g.rand().next_i32(6i32) == 0i32) {
@@ -53972,7 +55348,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                         if world_gen::place_tile(g, num20, num21, 184i32, true, false, (-1i32), 0i32) {
                             tile::copy_paint_and_coating(g, g.grid.at(num20, num21), g.grid.at(i, j));
                         }
-                        if tile::active(g, g.grid.at(num20, num21)) {
+                        if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(num20, num21))) {
                             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), num20, num21, 0u8);
                         }
                     }
@@ -53993,7 +55369,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
         } else if (((g.grid.at(i, j).type_.get() as i32) == 3i32) && (g.rand().next_i32(20i32) == 0i32)) {
             if ((g.grid.at(i, j).frame_x.get() as i32) != 144i32) {
                 g.grid.at(i, j).type_.set(73u16);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
                 }
             }
@@ -54001,7 +55377,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
             && ((g.grid.at(i, j).frame_x.get() as i32) < 144i32))
         {
             g.grid.at(i, j).type_.set(113u16);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
             }
         }
@@ -54094,7 +55470,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                     tile::active_bool(g, g.grid.at(i, num26), true);
                     tile::copy_paint_and_coating(g, g.grid.at(i, num26), g.grid.at(i, j));
                     world_gen::square_tile_frame(g, i, num26, true);
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num26, 0u8);
                     }
                 }
@@ -54107,7 +55483,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                 g.grid.at(i, j).frame_x.set(((162i32 + (g.rand().next_i32(8i32) * 18i32)) as i16));
             }
             g.grid.at(i, j).type_.set(74u16);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
             }
         }
@@ -54152,7 +55528,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                     tile::active_bool(g, g.grid.at(i, num28), true);
                     tile::copy_paint_and_coating(g, g.grid.at(i, num28), g.grid.at(i, j));
                     world_gen::square_tile_frame(g, i, num28, true);
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num28, 0u8);
                     }
                 }
@@ -54187,7 +55563,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                     tile::active_bool(g, g.grid.at(i, num30), true);
                     tile::copy_paint_and_coating(g, g.grid.at(i, num30), g.grid.at(i, j));
                     world_gen::square_tile_frame(g, i, num30, true);
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num30, 0u8);
                     }
                 }
@@ -54223,7 +55599,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                     tile::active_bool(g, g.grid.at(i, num32), true);
                     tile::copy_paint_and_coating(g, g.grid.at(i, num32), g.grid.at(i, j));
                     world_gen::square_tile_frame(g, i, num32, true);
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num32, 0u8);
                     }
                 }
@@ -54261,7 +55637,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                     tile::active_bool(g, g.grid.at(i, num34), true);
                     tile::copy_paint_and_coating(g, g.grid.at(i, num34), g.grid.at(i, j));
                     world_gen::square_tile_frame(g, i, num34, true);
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num34, 0u8);
                     }
                 }
@@ -54299,7 +55675,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                     tile::active_bool(g, g.grid.at(i, num36), true);
                     tile::copy_paint_and_coating(g, g.grid.at(i, num36), g.grid.at(i, j));
                     world_gen::square_tile_frame(g, i, num36, true);
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num36, 0u8);
                     }
                 }
@@ -54335,7 +55711,7 @@ pub fn update_world_overground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut 
                     tile::active_bool(g, g.grid.at(i, num38), true);
                     tile::copy_paint_and_coating(g, g.grid.at(i, num38), g.grid.at(i, j));
                     world_gen::square_tile_frame(g, i, num38, true);
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num38, 0u8);
                     }
                 }
@@ -54372,7 +55748,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
     }
     if (((g.grid.at(i, j).type_.get() as i32) == 655i32) && !npc::any_np_cs(g, 262i32)) {
         world_gen::kill_tile(g, i, j, false, false, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (i as f32), (j as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
@@ -54415,7 +55791,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
                     g.grid.at(i, j).frame_x.set(((162i32 + (g.rand().next_i32(8i32) * 18i32)) as i16));
                 }
                 g.grid.at(i, j).type_.set(74u16);
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
                 }
             }
@@ -54446,7 +55822,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
                     tile::active_bool(g, g.grid.at(i, num6), true);
                     world_gen::square_tile_frame(g, i, num6, true);
                     tile::copy_paint_and_coating(g, g.grid.at(i, num6), g.grid.at(i, (num6 - 1i32)));
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num6, 0u8);
                     }
                 }
@@ -54483,7 +55859,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
                         tile::active_bool(g, g.grid.at(i, num8), true);
                         tile::copy_paint_and_coating(g, g.grid.at(i, num8), g.grid.at(i, (num8 - 1i32)));
                         world_gen::square_tile_frame(g, i, num8, true);
-                        {
+                        if (g.main.net_mode.get() == 2i32) {
                             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num8, 0u8);
                         }
                     }
@@ -54520,7 +55896,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
                         tile::active_bool(g, g.grid.at(i, num10), true);
                         tile::copy_paint_and_coating(g, g.grid.at(i, num10), g.grid.at(i, (num10 - 1i32)));
                         world_gen::square_tile_frame(g, i, num10, true);
-                        {
+                        if (g.main.net_mode.get() == 2i32) {
                             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num10, 0u8);
                         }
                     }
@@ -54558,7 +55934,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
                         tile::active_bool(g, g.grid.at(i, num12), true);
                         tile::copy_paint_and_coating(g, g.grid.at(i, num12), g.grid.at(i, (num12 - 1i32)));
                         world_gen::square_tile_frame(g, i, num12, true);
-                        {
+                        if (g.main.net_mode.get() == 2i32) {
                             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num12, 0u8);
                         }
                     }
@@ -54596,7 +55972,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
                         tile::active_bool(g, g.grid.at(i, num14), true);
                         tile::copy_paint_and_coating(g, g.grid.at(i, num14), g.grid.at(i, (num14 - 1i32)));
                         world_gen::square_tile_frame(g, i, num14, true);
-                        {
+                        if (g.main.net_mode.get() == 2i32) {
                             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num14, 0u8);
                         }
                     }
@@ -54684,7 +56060,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
                         num17 += 1;
                     }
                 }
-                {
+                if (g.main.net_mode.get() == 2i32) {
                     net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, (num15 - 1i32), 2i32, 3i32, 0u8);
                 }
             }
@@ -54770,7 +56146,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
                             }
                         }
                     }
-                    {
+                    if (g.main.net_mode.get() == 2i32) {
                         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, (j - 2i32), 2i32, 2i32, 0u8);
                     }
                 }
@@ -54807,7 +56183,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
                 if (num29 < 2i32) {
                     world_gen::place_tight(g, i, (j + 1i32), false);
                     world_gen::square_tile_frame(g, i, (j + 1i32), true);
-                    if tile::active(g, g.grid.at(i, (j + 1i32))) {
+                    if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(i, (j + 1i32)))) {
                         net_message::send_tile_square_i32_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, (j + 1i32), 1i32, 2i32, 0u8);
                     }
                 }
@@ -54841,7 +56217,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
                     num31 += 1;
                 }
             }
-            if (true & flag9) {
+            if ((g.main.net_mode.get() == 2i32) & flag9) {
                 net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 3i32, 0u8);
             }
             if (g.rand().next_i32(6i32) == 0i32) {
@@ -54865,7 +56241,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
                     if world_gen::place_tile(g, num34, num35, 184i32, true, false, (-1i32), 0i32) {
                         tile::copy_paint_and_coating(g, g.grid.at(num34, num35), g.grid.at(i, j));
                     }
-                    if tile::active(g, g.grid.at(num34, num35)) {
+                    if ((g.main.net_mode.get() == 2i32) && tile::active(g, g.grid.at(num34, num35))) {
                         net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), num34, num35, 0u8);
                     }
                 }
@@ -54930,7 +56306,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
             g.grid.at(i, j).frame_x.set(((162i32 + (g.rand().next_i32(8i32) * 18i32)) as i16));
         }
         g.grid.at(i, j).type_.set(74u16);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, j, 0u8);
         }
     }
@@ -54969,7 +56345,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
             tile::active_bool(g, g.grid.at(i, num39), true);
             tile::copy_paint_and_coating(g, g.grid.at(i, num39), g.grid.at(i, (num39 - 1i32)));
             world_gen::square_tile_frame(g, i, num39, true);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num39, 0u8);
             }
         }
@@ -55004,7 +56380,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
             tile::active_bool(g, g.grid.at(i, num41), true);
             tile::copy_paint_and_coating(g, g.grid.at(i, num41), g.grid.at(i, (num41 - 1i32)));
             world_gen::square_tile_frame(g, i, num41, true);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num41, 0u8);
             }
         }
@@ -55042,7 +56418,7 @@ pub fn update_world_underground_tile<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut
             tile::active_bool(g, g.grid.at(i, num43), true);
             tile::copy_paint_and_coating(g, g.grid.at(i, num43), g.grid.at(i, (num43 - 1i32)));
             world_gen::square_tile_frame(g, i, num43, true);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), i, num43, 0u8);
             }
         }
@@ -55163,7 +56539,7 @@ pub fn validate_tile_square_is_active_and_of_type<'a>(
                         let mut tile2: TileRef<'a> = g.grid.at(num3, num4);
                         if ((!tile2.is_null() && tile::active(g, tile2)) && ((tile2.type_.get() as i32) == type_)) {
                             world_gen::kill_tile(g, num3, num4, false, false, false);
-                            {
+                            if (g.main.net_mode.get() != 0i32) {
                                 crate::sync::send_data(
                                     g,
                                     17i32,

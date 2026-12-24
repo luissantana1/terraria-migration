@@ -23,6 +23,12 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.Metadata.TileMaterials", || static_new(g));
 }
 
+/// `GameContent.Metadata.TileMaterials.GetByTileId` (TileMaterials.cs:44).
+#[inline]
+pub fn get_by_tile_id<'a>(g: &'a Gen, mut tile_id: u16) -> Ref<tile_material::Object> {
+    return unsafe { g.tile_materials.materials_by_tile_id.r() }.at((tile_id as i32) as usize).get();
+}
+
 /// `GameContent.Metadata.TileMaterials.SetForTileId` (TileMaterials.cs:39).
 #[inline]
 pub fn set_for_tile_id<'a>(g: &'a Gen, mut tile_id: u16, mut material: Ref<tile_material::Object>) {

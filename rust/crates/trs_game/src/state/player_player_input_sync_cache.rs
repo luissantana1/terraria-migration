@@ -11,3 +11,26 @@ pub struct Struct {
     pub control_jump: bool,
 }
 trs_worldgen::struct_val!(Struct { control_left = "controlLeft", control_right = "controlRight", control_up = "controlUp", control_down = "controlDown", control_jump = "controlJump" });
+
+/// `Player+PlayerInputSyncCache.get_PressingAnyInput` (Player.cs:90).
+#[inline]
+pub fn get_pressing_any_input<'a>(g: &'a Gen, this: &mut player_player_input_sync_cache::Struct) -> bool {
+    if (((!this.control_left && !this.control_right) && !this.control_up) && !this.control_down) {
+        return this.control_jump;
+    }
+    return true;
+}
+
+/// `Player+PlayerInputSyncCache..ctor` (Player.cs:100).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> player_player_input_sync_cache::Struct {
+    let mut this = Struct::default();
+
+    this.control_left = player.control_left.get();
+    this.control_right = player.control_right.get();
+    this.control_up = player.control_up.get();
+    this.control_down = player.control_down.get();
+    this.control_jump = player.control_jump.get();
+
+    this
+}

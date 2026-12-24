@@ -390,6 +390,58 @@ pub fn generate_list_bolt_u32_vector2_vector2_bool_bool<'a>(
     return result.clone();
 }
 
+/// `GameContent.LightningGenerator.GenerateMainBoltPath` (LightningGenerator.cs:293).
+#[inline]
+pub fn generate_main_bolt_path<'a>(
+    g: &'a Gen,
+    this: &Ref<lightning_generator::Object>,
+    mut seed: u32,
+    mut target_position: Vector2,
+    mut direction: Option<Vector2>,
+) -> Ref<lightning_generator_bolt::Object> {
+    return lightning_generator::generate_list_bolt_u32_vector2_nullable_vector2_bool_bool(
+        g,
+        this,
+        Default::default(),
+        seed,
+        target_position,
+        direction,
+        true,
+        false,
+    );
+}
+
+/// `GameContent.LightningGenerator.GetArcSurgeWeaponGenerator` (LightningGenerator.cs:303).
+pub fn get_arc_surge_weapon_generator<'a>(g: &'a Gen, mut start: Vector2, mut end: Vector2) -> Ref<lightning_generator::Object> {
+    let mut from_value: f32 = Vector2::distance_vector2_vector2(start, end);
+    return {
+        let mut o_ = {
+            let o_ = Ref::new(lightning_generator::Object::default());
+            o_.source_rotation_limit.set(0.34906587f32);
+            o_.length.set(1000.0f32);
+            o_
+        };
+        o_.source_rotation_limit.set(0.0f32);
+        o_.length.set(1.0f32);
+        o_.rotation_strength.set(0.7f32);
+        o_.step_size.set(6i32);
+        o_.layers.set(5i32);
+        o_.layer_strength_factor.set(1.2f32);
+        o_.perpendicular_deviation_factor.set(utils::remap_f32_f32_f32_f32_f32_bool(g, from_value, 0.0f32, 1000.0f32, 5.0f32, 1.0f32, true));
+        o_.reduce_randomness_after.set(0.7f32);
+        o_.fork_generation_threshold_angle_fraction.set(utils::remap_f32_f32_f32_f32_f32_bool(g, from_value, 0.0f32, 1000.0f32, 0.3f32, 0.5f32, true));
+        o_.fork_reflect_angle_multiplier.set(utils::remap_f32_f32_f32_f32_f32_bool(g, from_value, 0.0f32, 1000.0f32, 0.6f32, 0.2f32, true));
+        o_.fork_rotation_strength_multiplier.set(0.9f32);
+        o_.fork_step_size_multiplier.set(0.8f32);
+        o_.fork_length_multiplier.set(0.7f32);
+        o_.max_forks_per_bolt.set(3i32);
+        o_.max_fork_depth.set(3i32);
+        o_.fork_progress_range.set(float_range::new(g, utils::remap_f32_f32_f32_f32_f32_bool(g, from_value, 0.0f32, 1000.0f32, 0.1f32, 0.5f32, true), 0.8f32));
+        o_.solid_tile_collision.set(true);
+        o_
+    };
+}
+
 /// `GameContent.LightningGenerator.PickHighLayerToReroll` (LightningGenerator.cs:241).
 #[inline]
 pub fn pick_high_layer_to_reroll<'a>(g: &'a Gen, this: &Ref<lightning_generator::Object>, mut r: f64, mut chance: f32, layer: &mut i32) -> bool {

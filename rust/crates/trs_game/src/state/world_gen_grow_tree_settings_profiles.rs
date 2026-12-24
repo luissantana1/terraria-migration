@@ -206,6 +206,52 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `WorldGen+GrowTreeSettings+Profiles.TryGetFromItemId` (WorldGen.cs:3874).
+pub fn try_get_from_item_id<'a>(g: &'a Gen, mut item_type: i32, profile: &mut world_gen_grow_tree_settings::Struct) -> bool {
+    match item_type {
+        4857i32 => {
+            (*profile) = g.world_gen_grow_tree_settings_profiles.gem_tree_amber.get();
+            return true;
+        }
+        4852i32 => {
+            (*profile) = g.world_gen_grow_tree_settings_profiles.gem_tree_amethyst.get();
+            return true;
+        }
+        4856i32 => {
+            (*profile) = g.world_gen_grow_tree_settings_profiles.gem_tree_diamond.get();
+            return true;
+        }
+        4854i32 => {
+            (*profile) = g.world_gen_grow_tree_settings_profiles.gem_tree_emerald.get();
+            return true;
+        }
+        4855i32 => {
+            (*profile) = g.world_gen_grow_tree_settings_profiles.gem_tree_ruby.get();
+            return true;
+        }
+        4853i32 => {
+            (*profile) = g.world_gen_grow_tree_settings_profiles.gem_tree_sapphire.get();
+            return true;
+        }
+        4851i32 => {
+            (*profile) = g.world_gen_grow_tree_settings_profiles.gem_tree_topaz.get();
+            return true;
+        }
+        4907i32 => {
+            (*profile) = g.world_gen_grow_tree_settings_profiles.vanity_tree_willow.get();
+            return true;
+        }
+        4871i32 => {
+            (*profile) = g.world_gen_grow_tree_settings_profiles.vanity_tree_sakura.get();
+            return true;
+        }
+        _ => {
+            (*profile) = Default::default();
+            return false;
+        }
+    }
+}
+
 /// `WorldGen+GrowTreeSettings+Profiles.TryGetFromTreeId` (WorldGen.cs:3911).
 pub fn try_get_from_tree_id<'a>(g: &'a Gen, mut tile_type: i32, profile: &mut world_gen_grow_tree_settings::Struct) -> bool {
     match tile_type {

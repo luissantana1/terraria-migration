@@ -13,3 +13,33 @@ pub struct Struct {
     pub is_pet_small: bool,
 }
 trs_worldgen::struct_val!(Struct { is_petting = "isPetting", npc = "npc", proj = "proj", type_ = "type", mount = "mount", offset_from_pet = "offsetFromPet", is_pet_small = "isPetSmall" });
+
+/// `GameContent.PlayerPettingInfo.TryGetTarget` (PlayerPettingInfo.cs:54).
+pub fn try_get_target<'a>(g: &'a Gen, this: &mut player_petting_info::Struct, target: &mut Entity) -> bool {
+    if (this.npc >= 0i32) {
+        let mut n_pc: Ref<npc::Object> = {
+            let x_ = Entity::from(unsafe { g.main.npc.r() }.at((this.npc) as usize).get());
+            (*target) = x_.clone();
+            x_
+        }
+        .as_npc();
+        if n_pc.active.get() {
+            return (n_pc.type_.get() == this.type_);
+        }
+        return false;
+    }
+    if this.mount {
+        (*target) = Default::default();
+        return true;
+    }
+    let mut projectile: Ref<projectile::Object> = {
+        let x_ = Entity::from(unsafe { g.main.projectile.r() }.at((this.proj) as usize).get());
+        (*target) = x_.clone();
+        x_
+    }
+    .as_projectile();
+    if projectile.active.get() {
+        return (projectile.type_.get() == this.type_);
+    }
+    return false;
+}

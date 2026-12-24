@@ -31,6 +31,155 @@ impl Statics {
     }
 }
 
+/// `GameContent.CoinLossRevengeSystem.AddMarker` (CoinLossRevengeSystem.cs:350).
+#[inline]
+pub fn add_marker<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system::Object>, mut marker: Ref<coin_loss_revenge_system_revenge_marker::Object>) {
+    {
+        this.markers.get().add(marker.clone());
+    }
+}
+
+/// `GameContent.CoinLossRevengeSystem.CacheEnemy` (CoinLossRevengeSystem.cs:371).
+#[inline]
+pub fn cache_enemy<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system::Object>, mut npc: Ref<npc::Object>) {
+    if (((((((npc.boss.get() || ((npc.real_life.get() != (-1i32)) && (npc.real_life.get() != npc.who_am_i.get()))) || (npc.rarity.get() > 0i32))
+        || (npc.extra_value.get() < g.coin_loss_revenge_system.minimum_coins_for_caching.get()))
+        || (npc.position.get().x < ((g.main.left_world.get() + 640.0f32) + 16.0f32)))
+        || ((npc.position.get().x + (npc.width.get() as f32)) > ((g.main.right_world.get() - 640.0f32) - 32.0f32)))
+        || (npc.position.get().y < ((g.main.top_world.get() + 640.0f32) + 16.0f32)))
+        || (npc.position.get().y > (((g.main.bottom_world.get() - 640.0f32) - 32.0f32) - (npc.height.get() as f32))))
+    {
+        return;
+    }
+    let mut num: i32 = npc.net_id.get();
+    let mut value: i32 = Default::default();
+    if g.npcid_sets.respawn_enemy_id.get().try_get_value(&num, &mut value) {
+        num = value;
+    }
+    if (num != 0i32) {
+        let mut marker: Ref<coin_loss_revenge_system_revenge_marker::Object> = coin_loss_revenge_system_revenge_marker::new(
+            g,
+            npc::entity_get_center(g, &npc),
+            num,
+            npc::get_life_percent(g, &npc),
+            npc.type_.get(),
+            npc.ai_style.get(),
+            npc.extra_value.get(),
+            npc.value.get(),
+            npc.spawned_from_statue.get(),
+            this.game_time.get(),
+            (-1i32),
+        );
+        coin_loss_revenge_system::add_marker(g, this, marker.clone());
+        if (g.main.net_mode.get() == 2i32) {
+            {
+                let n1_: i32 = (-1i32);
+                let n2_: i32 = (-1i32);
+                crate::given::note(g, "NetMessage.SendCoinLossRevengeMarker", &[n1_ as f64, n2_ as f64]);
+            };
+        }
+        if g.coin_loss_revenge_system.display_caching.get() {
+            crate::sync::new_text(g, crate::given::join(&[&Str::new("Cached "), &npc::get_given_or_type_name(g, &npc)]), 255u8, 255u8, 255u8);
+        }
+    }
+}
+
+/// `GameContent.CoinLossRevengeSystem.CheckRespawns` (CoinLossRevengeSystem.cs:415).
+pub fn check_respawns<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system::Object>) {
+    {
+        if (unsafe { this.markers.r() }.count() == 0i32) {
+            return;
+        }
+    }
+    let mut list: List<Ref<Triple<i32, Rectangle, Rectangle>>> = List::<Ref<Triple<i32, Rectangle, Rectangle>>>::new();
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((i) as usize).get();
+            if (player.active.get() && !player.dead.get()) {
+                list.add(Ref::new(Triple {
+                    item1: Var::new(i),
+                    item2: Var::new(utils::centered_rectangle_vector2_vector2(
+                        g,
+                        player::entity_get_center(g, &player),
+                        g.coin_loss_revenge_system.player_box_size_inner.get(),
+                    )),
+                    item3: Var::new(utils::centered_rectangle_vector2_vector2(
+                        g,
+                        player::entity_get_center(g, &player),
+                        g.coin_loss_revenge_system.player_box_size_outer.get(),
+                    )),
+                }));
+            }
+            i += 1;
+        }
+    }
+    if (list.count() == 0i32) {
+        return;
+    }
+    coin_loss_revenge_system::remove_expired_or_invalid_markers(g, this);
+    {
+        let mut list2: List<Ref<coin_loss_revenge_system_revenge_marker::Object>> = List::<Ref<coin_loss_revenge_system_revenge_marker::Object>>::new();
+        {
+            let mut j: i32 = 0i32;
+            while (j < unsafe { this.markers.r() }.count()) {
+                'c2: {
+                    let mut revenge_marker: Ref<coin_loss_revenge_system_revenge_marker::Object> = unsafe { this.markers.r() }.get(j);
+                    let mut flag: bool = false;
+                    let mut tuple: Ref<Triple<i32, Rectangle, Rectangle>> = Default::default();
+                    {
+                        let s3_ = list.clone();
+                        'l3: for i3_ in 0..s3_.count() {
+                            let mut item: Ref<Triple<i32, Rectangle, Rectangle>> = s3_.get(i3_);
+                            if coin_loss_revenge_system_revenge_marker::intersects(g, &revenge_marker, item.item2.get(), item.item3.get()) {
+                                tuple = item.clone();
+                                flag = true;
+                                break 'l3;
+                            }
+                        }
+                    }
+                    if !flag {
+                        coin_loss_revenge_system_revenge_marker::set_respawn_attempt_lock(g, &revenge_marker, false);
+                    } else {
+                        if coin_loss_revenge_system_revenge_marker::get_respawn_attempt_locked(g, &revenge_marker) {
+                            break 'c2;
+                        }
+                        coin_loss_revenge_system_revenge_marker::set_respawn_attempt_lock(g, &revenge_marker, true);
+                        if coin_loss_revenge_system_revenge_marker::would_npc_be_discouraged(
+                            g,
+                            &revenge_marker,
+                            unsafe { g.main.player.r() }.at((tuple.item1.get()) as usize).get(),
+                        ) {
+                            coin_loss_revenge_system_revenge_marker::set_to_expire(g, &revenge_marker);
+                            break 'c2;
+                        }
+                        coin_loss_revenge_system_revenge_marker::spawn_enemy(g, &revenge_marker);
+                        list2.add(revenge_marker.clone());
+                        {
+                            crate::sync::send_data(
+                                g,
+                                127i32,
+                                (-1i32),
+                                (-1i32),
+                                Default::default(),
+                                coin_loss_revenge_system_revenge_marker::get_unique_id2(g, &revenge_marker),
+                                0.0f32,
+                                0.0f32,
+                                0.0f32,
+                                0i32,
+                                0i32,
+                                0i32,
+                            );
+                        }
+                    }
+                }
+                j += 1;
+            }
+        }
+        this.markers.set(this.markers.get().except(&list2.clone()).copy());
+    }
+}
+
 /// What `Terraria.GameContent.CoinLossRevengeSystem` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.CoinLossRevengeSystem") {
@@ -60,6 +209,92 @@ pub fn new<'a>(g: &'a Gen) -> Ref<coin_loss_revenge_system::Object> {
     this_.clone()
 }
 
+/// `GameContent.CoinLossRevengeSystem.RemoveExpiredOrInvalidMarkers` (CoinLossRevengeSystem.cs:483).
+pub fn remove_expired_or_invalid_markers<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system::Object>) {
+    {
+        let mut enumerable: List<Ref<coin_loss_revenge_system_revenge_marker::Object>> = {
+            let q1_ = this.markers.get();
+            let f1_: Fun<dyn for<'x> Fn(&'x Gen, Ref<coin_loss_revenge_system_revenge_marker::Object>) -> bool> = {
+                let self_ = this.clone();
+                Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<coin_loss_revenge_system_revenge_marker::Object>| -> bool {
+                    let this = &self_;
+                    return coin_loss_revenge_system_revenge_marker::is_expired(g, &x, this.game_time.get());
+                }))
+            };
+            q1_.filter(|x_| f1_.f()(g, x_))
+        };
+        let mut enumerable2: List<Ref<coin_loss_revenge_system_revenge_marker::Object>> = {
+            let q2_ = this.markers.get();
+            let f2_: Fun<dyn for<'x> Fn(&'x Gen, Ref<coin_loss_revenge_system_revenge_marker::Object>) -> bool> = {
+                Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<coin_loss_revenge_system_revenge_marker::Object>| -> bool {
+                    return coin_loss_revenge_system_revenge_marker::is_invalid(g, &x);
+                }))
+            };
+            q2_.filter(|x_| f2_.f()(g, x_))
+        };
+        {
+            let q3_ = this.markers.get();
+            let f3_: Fun<dyn for<'x> Fn(&'x Gen, Ref<coin_loss_revenge_system_revenge_marker::Object>) -> bool> = {
+                Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<coin_loss_revenge_system_revenge_marker::Object>| -> bool {
+                    return coin_loss_revenge_system_revenge_marker::is_invalid(g, &x);
+                }))
+            };
+            q3_.remove_all(|x_| f3_.f()(g, x_))
+        };
+        {
+            let q4_ = this.markers.get();
+            let f4_: Fun<dyn for<'x> Fn(&'x Gen, Ref<coin_loss_revenge_system_revenge_marker::Object>) -> bool> = {
+                let self_ = this.clone();
+                Fun::Known(Rc::new(move |g: &Gen, mut x: Ref<coin_loss_revenge_system_revenge_marker::Object>| -> bool {
+                    let this = &self_;
+                    return coin_loss_revenge_system_revenge_marker::is_expired(g, &x, this.game_time.get());
+                }))
+            };
+            q4_.remove_all(|x_| f4_.f()(g, x_))
+        };
+        {
+            let s5_ = enumerable.clone();
+            for i5_ in 0..s5_.count() {
+                let mut item: Ref<coin_loss_revenge_system_revenge_marker::Object> = s5_.get(i5_);
+                crate::sync::send_data(
+                    g,
+                    127i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    coin_loss_revenge_system_revenge_marker::get_unique_id2(g, &item),
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+        }
+        {
+            let s6_ = enumerable2.clone();
+            for i6_ in 0..s6_.count() {
+                let mut item2: Ref<coin_loss_revenge_system_revenge_marker::Object> = s6_.get(i6_);
+                crate::sync::send_data(
+                    g,
+                    127i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    coin_loss_revenge_system_revenge_marker::get_unique_id2(g, &item2),
+                    0.0f32,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+        }
+    }
+}
+
 /// `GameContent.CoinLossRevengeSystem.Reset` (CoinLossRevengeSystem.cs:397).
 #[inline]
 pub fn reset<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system::Object>) {
@@ -67,4 +302,10 @@ pub fn reset<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system::Object>) {
         this.markers.get().clear();
     }
     this.game_time.set(0i32);
+}
+
+/// `GameContent.CoinLossRevengeSystem.Update` (CoinLossRevengeSystem.cs:406).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system::Object>) {
+    this.game_time.set(this.game_time.get() + 1);
 }

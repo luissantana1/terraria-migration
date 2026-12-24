@@ -50,6 +50,28 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// The virtual `GameContent.ItemDropRules.IItemDropRuleChainAttempt.CanChainIntoRule`.
+pub fn v_can_chain_into_rule<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule_chain_attempt::Object>, parent_result: item_drop_attempt_result::Struct) -> bool {
+    match this.kind.get() {
+        i_item_drop_rule_chain_attempt::KIND_CHAINS_TRY_IF_FAILED_RANDOM_ROLL => chains_try_if_failed_random_roll::can_chain_into_rule(g, this, parent_result),
+        i_item_drop_rule_chain_attempt::KIND_CHAINS_TRY_IF_SUCCEEDED => chains_try_if_succeeded::can_chain_into_rule(g, this, parent_result),
+        i_item_drop_rule_chain_attempt::KIND_CHAINS_TRY_IF_DOESNT_FILL_CONDITIONS => {
+            chains_try_if_doesnt_fill_conditions::can_chain_into_rule(g, this, parent_result)
+        }
+        _ => cut("IItemDropRuleChainAttempt.CanChainIntoRule of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.ItemDropRules.IItemDropRuleChainAttempt.get_RuleToChain`.
+pub fn v_get_rule_to_chain<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule_chain_attempt::Object>) -> Ref<i_item_drop_rule::Object> {
+    match this.kind.get() {
+        i_item_drop_rule_chain_attempt::KIND_CHAINS_TRY_IF_FAILED_RANDOM_ROLL => this.chains_try_if_failed_random_roll_rule_to_chain.get(),
+        i_item_drop_rule_chain_attempt::KIND_CHAINS_TRY_IF_SUCCEEDED => this.chains_try_if_succeeded_rule_to_chain.get(),
+        i_item_drop_rule_chain_attempt::KIND_CHAINS_TRY_IF_DOESNT_FILL_CONDITIONS => this.chains_try_if_doesnt_fill_conditions_rule_to_chain.get(),
+        _ => cut("IItemDropRuleChainAttempt.get_RuleToChain of a class the generator does not make"),
+    }
+}
+
 /// The virtual `GameContent.ItemDropRules.IItemDropRuleChainAttempt.ReportDroprates`.
 pub fn v_report_droprates<'a>(
     g: &'a Gen,

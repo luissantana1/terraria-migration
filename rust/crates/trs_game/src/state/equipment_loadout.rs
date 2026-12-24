@@ -114,3 +114,65 @@ pub fn serialize<'a>(g: &'a Gen, this: &Ref<equipment_loadout::Object>, mut writ
         }
     }
 }
+
+/// `EquipmentLoadout.Swap` (EquipmentLoadout.cs:63).
+pub fn swap<'a>(g: &'a Gen, this: &Ref<equipment_loadout::Object>, mut player: Ref<player::Object>) {
+    let mut armor: Arr<Ref<item::Object>> = player.armor.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < armor.len()) {
+            {
+                let s_ = armor.at((i) as usize).get();
+                let w_ = unsafe { this.armor.r() }.at((i) as usize).get();
+                armor.at((i) as usize).set(w_);
+                unsafe { this.armor.r() }.at((i) as usize).set(s_);
+            };
+            i += 1;
+        }
+    }
+    let mut dye: Arr<Ref<item::Object>> = player.dye.get();
+    {
+        let mut j: i32 = 0i32;
+        while (j < dye.len()) {
+            {
+                let s_ = dye.at((j) as usize).get();
+                let w_ = unsafe { this.dye.r() }.at((j) as usize).get();
+                dye.at((j) as usize).set(w_);
+                unsafe { this.dye.r() }.at((j) as usize).set(s_);
+            };
+            j += 1;
+        }
+    }
+    let mut hide_visible_accessory: Arr<bool> = player.hide_visible_accessory.get();
+    {
+        let mut k: i32 = 0i32;
+        while (k < hide_visible_accessory.len()) {
+            {
+                let s_ = hide_visible_accessory.at((k) as usize).get();
+                let w_ = unsafe { this.hide.r() }.at((k) as usize).get();
+                hide_visible_accessory.at((k) as usize).set(w_);
+                unsafe { this.hide.r() }.at((k) as usize).set(s_);
+            };
+            k += 1;
+        }
+    }
+}
+
+/// `EquipmentLoadout.TryDroppingItems` (EquipmentLoadout.cs:82).
+#[inline]
+pub fn try_dropping_items<'a>(g: &'a Gen, this: &Ref<equipment_loadout::Object>, mut player: Ref<player::Object>, mut source: Ref<i_entity_source::Object>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.armor.r() }.len()) {
+            player::try_dropping_single_item_i_entity_source_item(g, &player, source.clone(), unsafe { this.armor.r() }.at((i) as usize).get());
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { this.dye.r() }.len()) {
+            player::try_dropping_single_item_i_entity_source_item(g, &player, source.clone(), unsafe { this.dye.r() }.at((j) as usize).get());
+            j += 1;
+        }
+    }
+}

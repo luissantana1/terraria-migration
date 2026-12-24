@@ -37,3 +37,12 @@ pub fn reset<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
         }
     }
 }
+
+/// The virtual `GameContent.Creative.CreativePowers+APerPlayerTogglePower.GetIsUnlocked`.
+pub fn v_get_is_unlocked<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) -> bool {
+    match this.kind.get() {
+        i_creative_power::KIND_CREATIVE_POWERS_GODMODE_POWER => creative_powers_godmode_power::get_is_unlocked(g, this),
+        i_creative_power::KIND_CREATIVE_POWERS_FAR_PLACEMENT_RANGE_POWER => creative_powers_far_placement_range_power::get_is_unlocked(g, this),
+        _ => cut("APerPlayerTogglePower.GetIsUnlocked of a class the generator does not make"),
+    }
+}

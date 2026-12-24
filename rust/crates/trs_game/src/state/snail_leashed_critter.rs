@@ -40,3 +40,18 @@ pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut samp
         this.leashed_critter_scale.set(((g.rand().next_i32_i32(80i32, 111i32) as f32) * 0.01f32));
     }
 }
+
+/// `GameContent.LeashedEntities.SnailLeashedCritter.VisualEffects` (SnailLeashedCritter.cs:16).
+#[inline]
+pub fn visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::visual_effects(g, this);
+    match this.leashed_critter_npc_type.get() {
+        360i32 => {
+            ();
+        }
+        655i32 => {
+            ();
+        }
+        _ => {}
+    }
+}

@@ -52,6 +52,28 @@ pub fn read<'a>(g: &'a Gen, mut reader: Stream, mut networking: bool) {
     }
 }
 
+/// `GameContent.ExtraSpawnPointManager.TryGetExtraSpawnPointForTeam` (ExtraSpawnPointManager.cs:18).
+#[inline]
+pub fn try_get_extra_spawn_point_for_team<'a>(g: &'a Gen, mut team: i32, spawn_point: &mut Point) -> bool {
+    (*spawn_point) = Point::zero();
+    if !g.main.team_based_spawns_seed.get() {
+        return false;
+    }
+    if ((team < 0i32) || (team >= unsafe { g.extra_spawn_point_manager.extra_spawn_points.r() }.len())) {
+        return false;
+    }
+    match attempt_of("IndexOutOfRangeException", || -> Flow<bool> {
+        (*spawn_point) = unsafe { g.extra_spawn_point_manager.extra_spawn_points.r() }.at((team) as usize).get();
+        Flow::Next
+    }) {
+        Some(_) => {}
+        None => {
+            return false;
+        }
+    }
+    return true;
+}
+
 /// `GameContent.ExtraSpawnPointManager.Write` (ExtraSpawnPointManager.cs:449).
 #[inline]
 pub fn write<'a>(g: &'a Gen, mut writer: Stream, mut networking: bool) {

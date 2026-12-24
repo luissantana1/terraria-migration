@@ -11,3 +11,22 @@ pub struct Struct {
     pub map_y_offset: i32,
 }
 trs_worldgen::struct_val!(Struct { has_a_stool = "HasAStool", is_in_use = "IsInUse", height_boost = "HeightBoost", visual_y_offset = "VisualYOffset", map_y_offset = "MapYOffset" });
+
+/// `DataStructures.PortableStoolUsage.Reset` (PortableStoolUsage.cs:15).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &mut portable_stool_usage::Struct) {
+    this.has_a_stool = false;
+    this.is_in_use = false;
+    this.height_boost = 0i32;
+    this.visual_y_offset = 0i32;
+    this.map_y_offset = 0i32;
+}
+
+/// `DataStructures.PortableStoolUsage.SetStats` (PortableStoolUsage.cs:24).
+#[inline]
+pub fn set_stats<'a>(g: &'a Gen, this: &mut portable_stool_usage::Struct, mut height_boost: i32, mut visual_y_offset: i32, mut map_y_offset: i32) {
+    this.has_a_stool = true;
+    this.height_boost = height_boost;
+    this.visual_y_offset = visual_y_offset;
+    this.map_y_offset = map_y_offset;
+}

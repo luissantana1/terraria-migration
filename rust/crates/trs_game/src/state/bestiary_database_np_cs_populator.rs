@@ -4979,8 +4979,11 @@ pub fn try_giving_entry_flavor_text_if_it_is_missing<'a>(
                 let p5_ = item.clone();
                 spawn_condition_bestiary_info_element::is(&p5_)
                     && {
-                        display_text_priority = p5_.filter_provider_info_element_display_text_priority.get();
-                        true
+                        let p6_ = p5_.filter_provider_info_element_display_text_priority.get();
+                        true && {
+                            display_text_priority = p6_.clone();
+                            true
+                        }
                     }
                     && {
                         spawn_condition_bestiary_info_element3 = p5_.clone();

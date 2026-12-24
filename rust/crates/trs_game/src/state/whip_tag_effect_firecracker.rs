@@ -21,3 +21,55 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.whip_tag_effect_firecracker.proc_damage_multiplier.set(2.75f32)
     });
 }
+
+/// `GameContent.Items.WhipTagEffect_Firecracker.CreateExplosion` (WhipTagEffect_Firecracker.cs:20).
+#[inline]
+pub fn create_explosion<'a>(g: &'a Gen, mut projectile: Ref<projectile::Object>, mut npc_hit: Ref<npc::Object>, mut proc_damage: i32) {
+    let mut num: i32 = projectile::new_projectile_i_entity_source_vector2_vector2_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+        g,
+        projectile::get_projectile_source_from_this(g, &projectile),
+        npc::entity_get_center(g, &npc_hit),
+        Vector2::zero(),
+        918i32,
+        proc_damage,
+        0.0f32,
+        projectile.owner.get(),
+        0.0f32,
+        0.0f32,
+        0.0f32,
+        Default::default(),
+    );
+    unsafe { unsafe { g.main.projectile.r() }.at((num) as usize).get().local_npc_immunity.r() }.at((npc_hit.who_am_i.get()) as usize).set((-1i32));
+}
+
+/// `GameContent.Items.WhipTagEffect_Firecracker.ModifyProcHit` (WhipTagEffect_Firecracker.cs:9).
+#[inline]
+pub fn modify_proc_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<unique_tag_effect::Object>,
+    mut owner: Ref<player::Object>,
+    mut optional_projectile: Ref<projectile::Object>,
+    mut npc_hit: Ref<npc::Object>,
+    changes: &mut tag_damage_changes::Struct,
+) {
+    (*changes).total_damage_multiplier = ((*changes).total_damage_multiplier * g.whip_tag_effect_firecracker.proc_damage_multiplier.get());
+}
+
+/// `GameContent.Items.WhipTagEffect_Firecracker.OnProcHit` (WhipTagEffect_Firecracker.cs:14).
+#[inline]
+pub fn on_proc_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<unique_tag_effect::Object>,
+    mut owner: Ref<player::Object>,
+    mut optional_projectile: Ref<projectile::Object>,
+    mut npc_hit: Ref<npc::Object>,
+    mut calc_damage: i32,
+) -> bool {
+    whip_tag_effect_firecracker::create_explosion(
+        g,
+        optional_projectile.clone(),
+        npc_hit.clone(),
+        i32_f64((((calc_damage as f32) * g.whip_tag_effect_firecracker.proc_damage_multiplier.get()) as f64)),
+    );
+    return true;
+}

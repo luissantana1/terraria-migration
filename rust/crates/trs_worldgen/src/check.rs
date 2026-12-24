@@ -4,7 +4,7 @@
 //! changed in vanilla either: such a change is reported too, so a forgotten side effect cannot hide.
 
 use crate::dump::{Changes, Object, State, Value};
-use crate::rt::{Arr, Arr2, Boxed, Cut, Fun, List, Map, Pair, Queue, Ref, Set, Str, Var};
+use crate::rt::{Arr, Arr2, Arr3, Triple, Boxed, Cut, Fun, List, Map, Pair, Queue, Ref, Set, Str, Var};
 use crate::tile::{TileData, TileRef};
 use std::any::Any;
 use std::rc::Rc;
@@ -183,12 +183,15 @@ impl Val for Str {
         match v {
             Value::Null => Str(None),
             Value::Str(s) => Str::new(s),
+            // A text in the player's language: the state has its key elsewhere.
+            Value::Other(t) if t == "Terraria.Localization.LocalizedText" => Str(None),
             _ => panic!("{v:?} is not a string"),
         }
     }
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
         let o = match v {
             Value::Str(s) => Some(s.as_str()),
+            Value::Other(t) if t == "Terraria.Localization.LocalizedText" => return,
             _ => None,
         };
         let mine = self.0.as_deref().map(|s| c.state.texts.get(s).map_or(s, |t| t));
@@ -308,6 +311,31 @@ impl<T: Val> Val for Arr2<T> {
     }
 }
 
+impl<T: Val> Val for Arr3<T> {
+    fn load(v: &Value, l: &mut Loader) -> Self {
+        let Value::Object(id) = v else { return Arr3::default() };
+        if let Some(a) = l.known(*id) {
+            return a;
+        }
+        let o = l.state.object(*id);
+        let Object::Array(dims, items) = &*o else { panic!("object {id} is not an array") };
+        assert_eq!(dims.len(), 3, "object {id} has {} dimensions", dims.len());
+        let a = Arr3::from_vec([dims[0], dims[1], dims[2]], items.iter().map(|v| T::load(v, l)).collect());
+        l.made.insert(*id, Box::new(a.clone()));
+        a
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let Some((id, o)) = c.enter(v, self.flat().address(), path) else { return };
+        c.whole.insert(id);
+        let Object::Array(dims, items) = &*o else { return c.differ(path, "an array", format!("{o:?}")) };
+        if *dims != self.size() {
+            return c.differ(path, format!("{:?}", self.size()), format!("{dims:?}"));
+        }
+        let mine: Vec<T> = (0..self.flat().len() as usize).map(|i| self.flat().at(i).get()).collect();
+        check_items(&mine, &items, c, path);
+    }
+}
+
 /// Wiring's work lists: empty whenever a state is written, so only whether they are there counts.
 impl<T: Val> Val for crate::rt::DoubleStack<T> {
     fn load(v: &Value, _: &mut Loader) -> Self {
@@ -421,6 +449,13 @@ impl<T: ?Sized + 'static> Val for Fun<T> {
     }
 }
 /// Objects of the running game.
+/// A matrix is never compared: only the angle is kept.
+impl Val for crate::vals::Turn {
+    fn load(_: &Value, _: &mut Loader) -> Self {
+        Default::default()
+    }
+    fn check(&self, _: &Value, _: &mut Checker, _: &str) {}
+}
 impl Val for Cut {
     fn load(_: &Value, _: &mut Loader) -> Self {
         Cut
@@ -491,6 +526,13 @@ impl Field for RandPlace<'_> {
     }
     fn check(&self, v: &Value, c: &mut Checker, path: &str) {
         self.0.state().0.check(v, c, path)
+    }
+}
+impl<A: Val + Default + Clone + 'static, B: Val + Default + Clone + 'static, C: Val + Default + Clone + 'static> Fields for Triple<A, B, C> {
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn Field)) {
+        f("m_Item1", &self.item1);
+        f("m_Item2", &self.item2);
+        f("m_Item3", &self.item3);
     }
 }
 impl<A: Val + Default + Clone + 'static, B: Val + Default + Clone + 'static> Fields for Pair<A, B> {

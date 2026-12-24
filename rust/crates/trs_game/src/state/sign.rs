@@ -74,3 +74,19 @@ pub fn read_sign<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut create_if_missing: 
     }
     return num5;
 }
+
+/// `Sign.TextSign` (Sign.cs:63).
+#[inline]
+pub fn text_sign<'a>(g: &'a Gen, mut i: i32, mut text: Str) {
+    if ((g.grid.at(unsafe { g.main.sign.r() }.at((i) as usize).get().x.get(), unsafe { g.main.sign.r() }.at((i) as usize).get().y.get()).is_null()
+        || !tile::active(g, g.grid.at(unsafe { g.main.sign.r() }.at((i) as usize).get().x.get(), unsafe { g.main.sign.r() }.at((i) as usize).get().y.get())))
+        || !unsafe { g.main.tile_sign.r() }
+            .at((g.grid.at(unsafe { g.main.sign.r() }.at((i) as usize).get().x.get(), unsafe { g.main.sign.r() }.at((i) as usize).get().y.get()).type_.get()
+                as i32) as usize)
+            .get())
+    {
+        unsafe { g.main.sign.r() }.at((i) as usize).set(Default::default());
+    } else {
+        unsafe { g.main.sign.r() }.at((i) as usize).get().text.set(text.clone());
+    }
+}

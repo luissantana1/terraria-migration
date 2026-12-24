@@ -22,6 +22,32 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Creative.ItemsSacrificedUnlocksTracker.CountFullyResearchedItems` (ItemsSacrificedUnlocksTracker.cs:60).
+#[inline]
+pub fn count_fully_researched_items<'a>(
+    g: &'a Gen,
+    this: &Ref<items_sacrificed_unlocks_tracker::Object>,
+    fully_researched_items: &mut i32,
+    all_items: &mut i32,
+) {
+    (*fully_researched_items) = 0i32;
+    (*all_items) = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < (g.item_id.count.get() as i32)) {
+            let mut amount_we_have: i32 = Default::default();
+            let mut amount_needed_total: i32 = Default::default();
+            if items_sacrificed_unlocks_tracker::try_get_sacrifice_numbers(g, this, i, &mut amount_we_have, &mut amount_needed_total) {
+                (*all_items) += 1;
+                if (amount_we_have >= amount_needed_total) {
+                    (*fully_researched_items) += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `GameContent.Creative.ItemsSacrificedUnlocksTracker.Load` (ItemsSacrificedUnlocksTracker.cs:171).
 pub fn load<'a>(g: &'a Gen, this: &Ref<items_sacrificed_unlocks_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
     if (game_version_save_was_made_on >= 282i32) {
@@ -82,4 +108,34 @@ pub fn save<'a>(g: &'a Gen, this: &Ref<items_sacrificed_unlocks_tracker::Object>
             i += 1;
         }
     }
+}
+
+/// `GameContent.Creative.ItemsSacrificedUnlocksTracker.TryGetSacrificeNumbers` (ItemsSacrificedUnlocksTracker.cs:77).
+#[inline]
+pub fn try_get_sacrifice_numbers<'a>(
+    g: &'a Gen,
+    this: &Ref<items_sacrificed_unlocks_tracker::Object>,
+    mut item_id: i32,
+    amount_we_have: &mut i32,
+    amount_needed_total: &mut i32,
+) -> bool {
+    let mut value: i32 = Default::default();
+    if g.content_samples.creative_research_item_persistent_id_override.get().try_get_value(&item_id, &mut value) {
+        item_id = value;
+    }
+    (*amount_we_have) = {
+        let x_ = 0i32;
+        (*amount_needed_total) = x_;
+        x_
+    };
+    if !creative_item_sacrifices_catalog::try_get_sacrifice_count_cap_to_unlock_infinite_items(
+        g,
+        &g.creative_item_sacrifices_catalog.instance.get(),
+        item_id,
+        &mut (*amount_needed_total),
+    ) {
+        return false;
+    }
+    this.sacrifices_count_by_item_id_cache.get().try_get_value(&item_id, &mut (*amount_we_have));
+    return true;
 }

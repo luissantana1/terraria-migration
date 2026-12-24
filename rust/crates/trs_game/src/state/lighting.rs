@@ -25,16 +25,53 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Lighting._mode", || g.lighting.mode.set(3i32));
 }
 
-/// `Lighting.Clear` (Lighting.cs:179).
+/// `Lighting.GetColor` (Lighting.cs:222).
 #[inline]
-pub fn clear<'a>(g: &'a Gen) {
-    cut::<()>("Graphics.Light.ILightingEngine.Clear");
+pub fn get_color_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> Color {
+    let mut result: Color = Default::default();
+    let mut color: Vector3 = crate::given::light(g, x, y);
+    let mut num: f32 = (g.lighting.global_brightness.get() * 255.0f32);
+    let mut num2: i32 = i32_f64(((color.x * num) as f64));
+    let mut num3: i32 = i32_f64(((color.y * num) as f64));
+    let mut num4: i32 = i32_f64(((color.z * num) as f64));
+    if (num2 > 255i32) {
+        num2 = 255i32;
+    }
+    if (num3 > 255i32) {
+        num3 = 255i32;
+    }
+    if (num4 > 255i32) {
+        num4 = 255i32;
+    }
+    num4 = num4.wrapping_shl(16i32 as u32);
+    num3 = num3.wrapping_shl(8i32 as u32);
+    {
+        let mut t_ = result;
+        t_.set_packed_value(((((num2 | num3) | num4) | (-16777216i32)) as u32));
+        result = t_;
+    }
+    return result;
+}
+
+/// `Lighting.GetColor` (Lighting.cs:184).
+#[inline]
+pub fn get_color_point<'a>(g: &'a Gen, mut tile_coords: Point) -> Color {
+    return Color::new_vector3(Vector3::op_multiply_vector3_f32(crate::given::light(g, tile_coords.x, tile_coords.y), g.lighting.global_brightness.get()));
 }
 
 /// `Lighting.get_Mode` (Lighting.cs:31).
 #[inline]
 pub fn get_mode2<'a>(g: &'a Gen) -> i32 {
     return g.lighting.mode.get();
+}
+
+/// `Lighting.get_NotRetro` (Lighting.cs:65).
+#[inline]
+pub fn get_not_retro<'a>(g: &'a Gen) -> bool {
+    if (lighting::get_mode2(g) != 1i32) {
+        return (lighting::get_mode2(g) != 2i32);
+    }
+    return false;
 }
 
 /// `Lighting.get_UsingNewLighting` (Lighting.cs:75).

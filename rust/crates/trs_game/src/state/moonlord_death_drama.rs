@@ -33,3 +33,15 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
     g.starting("Terraria.GameContent.Events.MoonlordDeathDrama._lightSources", || g.moonlord_death_drama.light_sources.set(List::<Vector2>::new()));
 }
+
+/// `GameContent.Events.MoonlordDeathDrama.RequestLight` (MoonlordDeathDrama.cs:249).
+#[inline]
+pub fn request_light<'a>(g: &'a Gen, mut light: f32, mut spot: Vector2) {
+    g.moonlord_death_drama.light_sources.get().add(spot);
+    if (light > 1.0f32) {
+        light = 1.0f32;
+    }
+    if (g.moonlord_death_drama.requested_light.get() < light) {
+        g.moonlord_death_drama.requested_light.set(light);
+    }
+}

@@ -5,6 +5,7 @@ use super::*;
 #[derive(Default)]
 pub struct Object {
     pub colors: Var<Arr<Color>>,
+    pub entity: Var<Entity>,
     pub iterations: Var<i32>,
     pub positions: Var<List<Vector2>>,
     pub time: Var<f32>,
@@ -12,6 +13,7 @@ pub struct Object {
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
         f("_colors", &self.colors);
+        f("_entity", &self.entity);
         f("_iterations", &self.iterations);
         f("_positions", &self.positions);
         f("_time", &self.time);

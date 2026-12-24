@@ -19,3 +19,50 @@ impl trs_worldgen::check::Fields for Object {
         f("Rarity", &self.rarity);
     }
 }
+
+/// `GameContent.FishDropRules.FishDropRule.Attempt` (FishDropRule.cs:31).
+#[inline]
+pub fn attempt<'a>(g: &'a Gen, this: &Ref<fish_drop_rule::Object>, mut context: Ref<fishing_context::Object>, result_item_type: &mut i32) -> bool {
+    (*result_item_type) = 0i32;
+    if !fish_drop_rule::meets_conditions(g, this, context.clone(), false) {
+        return false;
+    }
+    if (context.random.get().next_i32(this.chance_denominator.get()) >= this.chance_numerator.get()) {
+        return false;
+    }
+    if !fish_rarity_condition::v_matches(g, &this.rarity.get(), context.clone()) {
+        return false;
+    }
+    if (!this.possible_items.get().is_null() && (unsafe { this.possible_items.r() }.len() != 0i32)) {
+        (*result_item_type) = context.random.get().next_from_list(&this.possible_items.get());
+    }
+    return true;
+}
+
+/// `GameContent.FishDropRules.FishDropRule.get_IsStopper` (FishDropRule.cs:17).
+#[inline]
+pub fn get_is_stopper<'a>(g: &'a Gen, this: &Ref<fish_drop_rule::Object>) -> bool {
+    if (unsafe { this.possible_items.r() }.len() != 0i32) {
+        if this.rarity.get().hacked_is_any.get() {
+            return (this.chance_denominator.get() == this.chance_numerator.get());
+        }
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.FishDropRules.FishDropRule.MeetsConditions` (FishDropRule.cs:53).
+#[inline]
+pub fn meets_conditions<'a>(g: &'a Gen, this: &Ref<fish_drop_rule::Object>, mut context: Ref<fishing_context::Object>, mut for_display: bool) -> bool {
+    let mut conditions: Arr<Ref<a_fishing_condition::Object>> = this.conditions.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < conditions.len()) {
+            if !a_fishing_condition::v_matches(g, &conditions.at((i) as usize).get(), context.clone()) {
+                return false;
+            }
+            i += 1;
+        }
+    }
+    return true;
+}

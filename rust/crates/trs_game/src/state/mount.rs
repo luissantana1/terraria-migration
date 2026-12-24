@@ -25,6 +25,7 @@ pub struct Object {
     pub frame_state: Var<i32>,
     pub idle_time: Var<i32>,
     pub idle_time_next: Var<i32>,
+    pub mount_specific_data: Var<Any>,
     pub should_super_cart: Var<bool>,
     pub type_: Var<i32>,
     pub walking_grace_time_left: Var<i32>,
@@ -52,6 +53,7 @@ impl trs_worldgen::check::Fields for Object {
         f("_frameState", &self.frame_state);
         f("_idleTime", &self.idle_time);
         f("_idleTimeNext", &self.idle_time_next);
+        f("_mountSpecificData", &self.mount_specific_data);
         f("_shouldSuperCart", &self.should_super_cart);
         f("_type", &self.type_);
         f("_walkingGraceTimeLeft", &self.walking_grace_time_left);
@@ -101,6 +103,379 @@ impl Statics {
     }
 }
 
+/// `Mount.AbilityRecovery` (Mount.cs:2950).
+#[inline]
+pub fn ability_recovery<'a>(g: &'a Gen, this: &Ref<mount::Object>) {
+    if this.ability_charging.get() {
+        if (this.ability_charge.get() < this.data.get().ability_charge_max.get()) {
+            this.ability_charge.set(this.ability_charge.get() + 1);
+        }
+    } else if (this.ability_charge.get() > 0i32) {
+        this.ability_charge.set(this.ability_charge.get() - 1);
+    }
+    if (this.ability_cooldown.get() > 0i32) {
+        this.ability_cooldown.set(this.ability_cooldown.get() - 1);
+    }
+    if (this.ability_duration.get() > 0i32) {
+        this.ability_duration.set(this.ability_duration.get() - 1);
+    }
+}
+
+/// `Mount.AimAbility` (Mount.cs:5401).
+pub fn aim_ability<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut mouse_position: Vector2) -> bool {
+    this.aiming.set(true);
+    match this.type_.get() {
+        9i32 => {
+            let mut frame_extra: i32 = this.frame_extra.get();
+            let mut direction: i32 = mounted_player.direction.get();
+            let mut num3: f32 = math_helper::to_degrees(utils::to_rotation_vector2_(
+                g,
+                Vector2::op_subtraction(
+                    mount::clamp_to_dead_zone(g, this, mounted_player.clone(), mouse_position),
+                    player::entity_get_center(g, &mounted_player),
+                ),
+            ));
+            if (num3 > 90.0f32) {
+                mounted_player.direction.set((-1i32));
+                num3 = (180.0f32 - num3);
+            } else if (num3 < (-90.0f32)) {
+                mounted_player.direction.set((-1i32));
+                num3 = ((-180.0f32) - num3);
+            } else {
+                mounted_player.direction.set(1i32);
+            }
+            if (((mounted_player.direction.get() > 0i32) && (mounted_player.velocity.get().x < 0.0f32))
+                || ((mounted_player.direction.get() < 0i32) && (mounted_player.velocity.get().x > 0.0f32)))
+            {
+                this.flip_draw.set(true);
+            } else {
+                this.flip_draw.set(false);
+            }
+            if (num3 >= 0.0f32) {
+                if ((num3 as f64) < 22.5f64) {
+                    this.frame_extra.set(8i32);
+                } else if ((num3 as f64) < 67.5f64) {
+                    this.frame_extra.set(9i32);
+                } else if ((num3 as f64) < 112.5f64) {
+                    this.frame_extra.set(10i32);
+                }
+            } else if ((num3 as f64) > (-22.5f64)) {
+                this.frame_extra.set(8i32);
+            } else if ((num3 as f64) > (-67.5f64)) {
+                this.frame_extra.set(7i32);
+            } else if ((num3 as f64) > (-112.5f64)) {
+                this.frame_extra.set(6i32);
+            }
+            let mut ability_charge: f32 = mount::get_ability_charge2(g, this);
+            if (ability_charge > 0.0f32) {
+                let mut vector: Vector2 = Default::default();
+                vector.x = (mounted_player.position.get().x + ((mounted_player.width.get() / 2i32) as f32));
+                vector.y = (mounted_player.position.get().y + (mounted_player.height.get() as f32));
+                let mut num4: i32 = ((this.frame_extra.get() - 6i32) * 2i32);
+                let mut vector2: Vector2 = Default::default();
+                {
+                    let mut i: i32 = 0i32;
+                    while (i < 2i32) {
+                        vector2.y = (vector.y + unsafe { g.mount.scutlix_eye_positions.r() }.at((num4 + i) as usize).get().y);
+                        if (mounted_player.direction.get() == (-1i32)) {
+                            vector2.x = ((vector.x - unsafe { g.mount.scutlix_eye_positions.r() }.at((num4 + i) as usize).get().x)
+                                - (this.data.get().x_offset.get() as f32));
+                        } else {
+                            vector2.x = ((vector.x + unsafe { g.mount.scutlix_eye_positions.r() }.at((num4 + i) as usize).get().x)
+                                + (this.data.get().x_offset.get() as f32));
+                        }
+                        ();
+                        i += 1;
+                    }
+                }
+            }
+            if (this.frame_extra.get() == frame_extra) {
+                return (mounted_player.direction.get() != direction);
+            }
+            return true;
+        }
+        46i32 => {
+            let mut frame_extra: i32 = this.frame_extra.get();
+            let mut direction: i32 = mounted_player.direction.get();
+            let mut num3: f32 = math_helper::to_degrees(utils::to_rotation_vector2_(
+                g,
+                Vector2::op_subtraction(
+                    mount::clamp_to_dead_zone(g, this, mounted_player.clone(), mouse_position),
+                    player::entity_get_center(g, &mounted_player),
+                ),
+            ));
+            if (num3 > 90.0f32) {
+                mounted_player.direction.set((-1i32));
+                num3 = (180.0f32 - num3);
+            } else if (num3 < (-90.0f32)) {
+                mounted_player.direction.set((-1i32));
+                num3 = ((-180.0f32) - num3);
+            } else {
+                mounted_player.direction.set(1i32);
+            }
+            if (((mounted_player.direction.get() > 0i32) && (mounted_player.velocity.get().x < 0.0f32))
+                || ((mounted_player.direction.get() < 0i32) && (mounted_player.velocity.get().x > 0.0f32)))
+            {
+                this.flip_draw.set(true);
+            } else {
+                this.flip_draw.set(false);
+            }
+            let mut ability_charge: f32 = mount::get_ability_charge2(g, this);
+            if (ability_charge > 0.0f32) {
+                let mut vector3: Vector2 = Default::default();
+                vector3.x = (mounted_player.position.get().x + ((mounted_player.width.get() / 2i32) as f32));
+                vector3.y = (mounted_player.position.get().y + (mounted_player.height.get() as f32));
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < 2i32) {
+                        let mut vector4: Vector2 =
+                            Vector2::new_f32_f32((vector3.x + ((mounted_player.width.get() * mounted_player.direction.get()) as f32)), (vector3.y - 12.0f32));
+                        ();
+                        j += 1;
+                    }
+                }
+            }
+            if (this.frame_extra.get() == frame_extra) {
+                return (mounted_player.direction.get() != direction);
+            }
+            return true;
+        }
+        8i32 => {
+            let mut v: Vector2 = Vector2::op_subtraction(
+                mount::clamp_to_dead_zone(g, this, mounted_player.clone(), mouse_position),
+                player::entity_get_center(g, &mounted_player),
+            );
+            let mut drill_mount_data: Ref<mount_drill_mount_data::Object> = this.mount_specific_data.get().to::<Ref<mount_drill_mount_data::Object>>();
+            let mut num: f32 = utils::to_rotation_vector2_(g, v);
+            if (num < 0.0f32) {
+                num = (num + 6.2831855f32);
+            }
+            drill_mount_data.diode_rotation_target.set(num);
+            let mut num2: f32 = (drill_mount_data.diode_rotation.get() % 6.2831855f32);
+            if (num2 < 0.0f32) {
+                num2 = (num2 + 6.2831855f32);
+            }
+            if (num2 < num) {
+                if ((num - num2) > 3.1415927f32) {
+                    num2 = (num2 + 6.2831855f32);
+                }
+            } else if ((num2 - num) > 3.1415927f32) {
+                num2 = (num2 - 6.2831855f32);
+            }
+            drill_mount_data.diode_rotation.set(num2);
+            drill_mount_data.crosshair_position.set(mouse_position);
+            return true;
+        }
+        _ => {
+            return false;
+        }
+    }
+}
+
+/// `Mount.CanDismount` (Mount.cs:6685).
+#[inline]
+pub fn can_dismount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounting_player: Ref<player::Object>) -> bool {
+    return (mount::can_dismount_with_result(g, this, mounting_player.clone()) == 0i32);
+}
+
+/// `Mount.CanDismountWithResult` (Mount.cs:6690).
+#[inline]
+pub fn can_dismount_with_result<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounting_player: Ref<player::Object>) -> i32 {
+    let mut result: i32 = 0i32;
+    let mut changed_hitbox: Rectangle = Default::default();
+    if (g.mount_id_sets.dont_dismount_when_c_ced.get().at((mount::get_type_2(g, this)) as usize).get() && player::get_c_ced(g, &mounting_player)) {
+        result = 1i32;
+    } else if !collision::try_changing_size_from_bottom_center(g, player::entity_get_hitbox(g, &mounting_player), 20i32, 42i32, &mut changed_hitbox) {
+        result = 2i32;
+    }
+    return result;
+}
+
+/// `Mount.CanFly` (Mount.cs:2865).
+#[inline]
+pub fn can_fly<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) -> bool {
+    if !this.active.get() {
+        return false;
+    }
+    if ((this.type_.get() == 54i32) && this.mount_specific_data.get().to::<Ref<mount_selective_flying_mount_data::Object>>().allowed_to_fly.get()) {
+        return true;
+    }
+    if (this.data.get().flight_time_max.get() == 0i32) {
+        return false;
+    }
+    if (this.type_.get() == 48i32) {
+        return false;
+    }
+    return true;
+}
+
+/// `Mount.CanHover` (Mount.cs:2886).
+#[inline]
+pub fn can_hover<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    if (!this.active.get() || !this.data.get().uses_hover.get()) {
+        return false;
+    }
+    if (this.type_.get() == 49i32) {
+        return (this.frame_state.get() == 4i32);
+    }
+    if !this.data.get().uses_hover.get() {
+        return false;
+    }
+    return true;
+}
+
+/// `Mount.CanMount` (Mount.cs:6660).
+#[inline]
+pub fn can_mount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut m: i32, mut mounting_player: Ref<player::Object>) -> bool {
+    let mut obj: Ref<mount_mount_data::Object> = unsafe { g.mount.mounts.r() }.at((m) as usize).get();
+    let mut vector: Vector2 = Vector2::op_addition(
+        player::entity_get_size(g, &mounting_player),
+        Vector2::new_f32_f32(0.0f32, (unsafe { g.mount.mounts.r() }.at((m) as usize).get().height_boost.get() as f32)),
+    );
+    let mut player_size: Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool> = obj.delegations.get().player_size.get();
+    let mut size: Option<Vector2> = Default::default();
+    if ((!player_size.is_null() && player_size.f()(g, mounting_player.clone(), &mut size)) && size.is_some()) {
+        vector.x = (i32_f64((size.expect("InvalidOperationException").x as f64)) as f32);
+        vector.y = (i32_f64((size.expect("InvalidOperationException").y as f64)) as f32);
+    }
+    if !player::can_fit_in_space_with_size(g, &mounting_player, vector, Default::default()) {
+        return false;
+    }
+    if ((m == 56i32)
+        && ((mounting_player.wet.get() || mounting_player.dripping.get())
+            || collision::wet_collision(
+                g,
+                Vector2::op_subtraction(player::entity_get_bottom(g, &mounting_player), Vector2::op_multiply_vector2_f32(vector, 0.5f32)),
+                i32_f64((vector.x as f64)),
+                i32_f64((vector.y as f64)),
+            )))
+    {
+        return false;
+    }
+    if ((!unsafe { g.mount_id_sets.cart.r() }.at((m) as usize).get() && !unsafe { g.mount_id_sets.can_use_hooks.r() }.at((m) as usize).get())
+        && (unsafe { mounting_player.grappling.r() }.at((0i32) as usize).get() >= 0i32))
+    {
+        return false;
+    }
+    return true;
+}
+
+/// `Mount.CanVisuallyHoldItem` (Mount.cs:6651).
+#[inline]
+pub fn can_visually_hold_item<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut item: Ref<item::Object>) -> bool {
+    if ((mount::get_type_2(g, this) >= 0i32) && g.mount_id_sets.dont_hold_items.get().at((mount::get_type_2(g, this)) as usize).get()) {
+        return false;
+    }
+    return true;
+}
+
+/// `Mount.CastSuperCartLaser` (Mount.cs:5268).
+pub fn cast_super_cart_laser<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) {
+    let mut num: i32 = math::sign_f32(mounted_player.velocity.get().x);
+    if (num == 0i32) {
+        num = mounted_player.direction.get();
+    }
+    if ((mounted_player.who_am_i.get() != g.main.my_player.get()) || (mounted_player.velocity.get().x == 0.0f32)) {
+        return;
+    }
+    let mut minecart_mech_point: Vector2 = mount::get_minecart_mech_point(g, mounted_player.clone(), 20i32, (-19i32));
+    let mut damage: i32 = 60i32;
+    let mut num2: i32 = 0i32;
+    let mut num3: f32 = 0.0f32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            if ((((((n_pc.active.get() && (unsafe { n_pc.immune.r() }.at((mounted_player.who_am_i.get()) as usize).get() <= 0i32))
+                && !n_pc.dont_take_damage.get())
+                && (npc::entity_distance(g, &n_pc, minecart_mech_point) < 300.0f32))
+                && npc::can_be_chased_by(g, &n_pc, Any::Entity(Entity::from(mounted_player.clone())), false))
+                && collision::can_hit_line(g, n_pc.position.get(), n_pc.width.get(), n_pc.height.get(), minecart_mech_point, 0i32, 0i32))
+                && (math::abs_f32(math_helper::wrap_angle(
+                    (math_helper::wrap_angle(npc::entity_angle_from(g, &n_pc, minecart_mech_point))
+                        - math_helper::wrap_angle((if ((mounted_player.full_rotation.get() + (num as f32)) == (-1.0f32)) { 3.1415927f32 } else { 0.0f32 }))),
+                )) < 0.7853982f32))
+            {
+                minecart_mech_point = mount::get_minecart_mech_point(g, mounted_player.clone(), (-20i32), (-39i32));
+                let mut v: Vector2 = Vector2::op_subtraction(
+                    Vector2::op_addition(
+                        n_pc.position.get(),
+                        Vector2::op_multiply_vector2_vector2(npc::entity_get_size(g, &n_pc), utils::random_vector2(g, g.rand().clone(), 0.0f32, 1.0f32)),
+                    ),
+                    minecart_mech_point,
+                );
+                num3 = (num3 + utils::to_rotation_vector2_(g, v));
+                num2 += 1;
+                let mut num4: i32 = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                    g,
+                    mount::get_projectile_spawn_source(g, this, mounted_player.clone()),
+                    minecart_mech_point.x,
+                    minecart_mech_point.y,
+                    v.x,
+                    v.y,
+                    591i32,
+                    0i32,
+                    0.0f32,
+                    mounted_player.who_am_i.get(),
+                    (mounted_player.who_am_i.get() as f32),
+                    0.0f32,
+                    0.0f32,
+                    Default::default(),
+                );
+                projectile::entity_set_center(g, &unsafe { g.main.projectile.r() }.at((num4) as usize).get(), npc::entity_get_center(g, &n_pc));
+                unsafe { g.main.projectile.r() }.at((num4) as usize).get().damage.set(damage);
+                projectile::damage(g, &unsafe { g.main.projectile.r() }.at((num4) as usize).get());
+                unsafe { g.main.projectile.r() }.at((num4) as usize).get().damage.set(0i32);
+                projectile::entity_set_center(g, &unsafe { g.main.projectile.r() }.at((num4) as usize).get(), minecart_mech_point);
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Mount.CheckMountBuff` (Mount.cs:5341).
+#[inline]
+pub fn check_mount_buff<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) {
+    if ((this.type_.get() != (-1i32)) && (player::find_buff_index(g, &mounted_player, this.data.get().buff.get()) == (-1i32))) {
+        mount::try_dismount(g, this, mounted_player.clone());
+    }
+}
+
+/// `Mount.ClampToDeadZone` (Mount.cs:5362).
+pub fn clamp_to_dead_zone<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut position: Vector2) -> Vector2 {
+    let mut num: i32 = Default::default();
+    let mut num2: i32 = Default::default();
+    match this.type_.get() {
+        9i32 => {
+            num = i32_f64((g.mount.scutlix_texture_size.get().y as f64));
+            num2 = i32_f64((g.mount.scutlix_texture_size.get().x as f64));
+        }
+        46i32 => {
+            num = i32_f64((g.mount.santank_texture_size.get().y as f64));
+            num2 = i32_f64((g.mount.santank_texture_size.get().x as f64));
+        }
+        8i32 => {
+            num = i32_f64((g.mount.drill_texture_size.get().y as f64));
+            num2 = i32_f64((g.mount.drill_texture_size.get().x as f64));
+        }
+        _ => {
+            return position;
+        }
+    }
+    let mut center: Vector2 = player::entity_get_center(g, &mounted_player);
+    position = Vector2::op_subtraction(position, center);
+    if ((((position.x > ((-num2) as f32)) && (position.x < (num2 as f32))) && (position.y > ((-num) as f32))) && (position.y < (num as f32))) {
+        let mut num3: f32 = ((num2 as f32) / math::abs_f32(position.x));
+        let mut num4: f32 = ((num as f32) / math::abs_f32(position.y));
+        if (num3 > num4) {
+            position = Vector2::op_multiply_vector2_f32(position, num4);
+        } else {
+            position = Vector2::op_multiply_vector2_f32(position, num3);
+        }
+    }
+    return Vector2::op_addition(position, center);
+}
+
 /// What `Terraria.Mount` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.Mount") {
@@ -122,16 +497,1049 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `Mount.Dismount` (Mount.cs:6214).
+pub fn dismount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut ignore_effect: bool) {
+    if !this.active.get() {
+        return;
+    }
+    let mut cart: bool = mount::get_cart(g, this);
+    this.active.set(false);
+    player::clear_buff(g, &mounted_player, this.data.get().buff.get());
+    this.mount_specific_data.set(Default::default());
+    let mut type_: i32 = this.type_.get();
+    if (((((type_ - 55i32) as u32) <= 1u32) && mounted_player.no_items.get()) && !mounted_player.cursed.get()) {
+        mounted_player.no_items.set(false);
+    }
+    if cart {
+        mounted_player.cart_flip.set(false);
+        mounted_player.last_boost.set(Vector2::zero());
+    }
+    mounted_player.full_rotation.set(0.0f32);
+    mounted_player.full_rotation_origin.set(Vector2::zero());
+    if (mounted_player.petting.get().is_petting && mounted_player.petting.get().mount) {
+        player::stop_petting_animal(g, &mounted_player);
+    }
+    if !ignore_effect {
+        mount::do_spawn_dust(g, this, mounted_player.clone(), true);
+    }
+    mount::reset(g, this);
+    if (!mounted_player.is_display_doll_or_inanimate.get() && (mounted_player.who_am_i.get() == g.main.my_player.get())) {
+        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), mounted_player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    let mut changed_hitbox: Rectangle = Default::default();
+    if collision::try_changing_size_from_bottom_center(g, player::entity_get_hitbox(g, &mounted_player), 20i32, 42i32, &mut changed_hitbox) {
+        let mut vector: Vector2 = Vector2::op_subtraction(utils::top_left(g, changed_hitbox), mounted_player.position.get());
+        mounted_player.position.set(Vector2::op_addition(mounted_player.position.get(), vector));
+        mounted_player.width.set(20i32);
+        mounted_player.height.set(42i32);
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { mounted_player.shadow_pos.r() }.len()) {
+                {
+                    let v_ = &unsafe { mounted_player.shadow_pos.r() }.at((i) as usize);
+                    let n_ = Vector2::op_addition(v_.get(), vector);
+                    v_.set(n_);
+                }
+                i += 1;
+            }
+        }
+    } else {
+        {
+            let v_ = &mounted_player.position;
+            let n_ = (v_.get().y + (mounted_player.height.get() as f32));
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        mounted_player.width.set(20i32);
+        mounted_player.height.set(42i32);
+        {
+            let v_ = &mounted_player.position;
+            let n_ = (v_.get().y - (mounted_player.height.get() as f32));
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+    }
+}
+
+/// `Mount.DismountsOnItemUse` (Mount.cs:6646).
+#[inline]
+pub fn dismounts_on_item_use<'a>(g: &'a Gen, mut mount_type: i32) -> bool {
+    return unsafe { g.mount.mounts.r() }.at((mount_type) as usize).get().dismounts_on_item_use.get();
+}
+
+/// `Mount.DoConfettiMinecartEffect` (Mount.cs:4822).
+pub fn do_confetti_minecart_effect<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) {
+    let mut num: f32 = mounted_player.velocity.get().length();
+    if (((num < 1.0f32) && (g.rand().next_i32(6i32) != 0i32)) || ((num < 3.0f32) && (g.rand().next_i32(3i32) != 0i32))) {
+        return;
+    }
+    let mut num2: i32 = (1i32 + (i32_f64((num as f64)) / 6i32));
+    while (num2 > 0i32) {
+        num2 -= 1;
+        let mut num3: f32 = (utils::next_float_unified_random(g, g.rand().clone()) * 2.0f32);
+        let mut vector: Vector2 =
+            Vector2::op_multiply_vector2_vector2(utils::next_vector2_square(g, g.rand().clone(), (-1.0f32), 1.0f32), Vector2::new_f32_f32(3.0f32, 8.0f32));
+        let mut vector2: Vector2 = Vector2::op_multiply_vector2_vector2(Vector2::new_f32_f32((-18.0f32), 4.0f32), player::get_directions(g, &mounted_player));
+        vector2.x = (vector2.x + (((num * (mounted_player.direction.get() as f32)) * 0.5f32) + (((mounted_player.direction.get() * num2) as f32) * num3)));
+        if (num2 > 0i32) {
+            vector2 = Vector2::op_addition(vector2, Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), ((num2 / 3i32) as f32)));
+        }
+        let mut pos: Vector2 = Vector2::op_addition(Vector2::op_addition(player::entity_get_center(g, &mounted_player), vector2), vector);
+        pos = player::rotated_relative_point(g, &mounted_player, pos, false, true, 0i32);
+        let mut dust: Ref<dust::Object> =
+            dust::new_dust_perfect(g, pos, (139i32 + g.rand().next_i32(4i32)), Default::default(), 0i32, Default::default(), 1.0f32);
+        dust.no_gravity.set(true);
+        dust.fade_in.set(0.6f32);
+        dust.scale.set((0.5f32 + (num3 / 2.0f32)));
+        dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.2f32));
+        if (num < 1.0f32) {
+            {
+                let v_ = &dust.velocity;
+                let n_ = (v_.get().x - (0.5f32 * (mounted_player.direction.get() as f32)));
+                let mut t_ = v_.get();
+                t_.x = n_;
+                v_.set(t_);
+            }
+        }
+        let _ = Cut;
+    }
+}
+
+/// `Mount.DoExhaustMinecartEffect` (Mount.cs:4786).
+pub fn do_exhaust_minecart_effect<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut dust_type: i32) {
+    let mut num: f32 = mounted_player.velocity.get().length();
+    if ((num < 1.0f32) && (g.rand().next_i32(4i32) != 0i32)) {
+        return;
+    }
+    let mut num2: i32 = (1i32 + (i32_f64((num as f64)) / 6i32));
+    while (num2 > 0i32) {
+        num2 -= 1;
+        let mut vector: Vector2 =
+            Vector2::op_multiply_vector2_vector2(utils::next_vector2_square(g, g.rand().clone(), (-1.0f32), 1.0f32), Vector2::new_f32_f32(3.0f32, 3.0f32));
+        let mut vector2: Vector2 = Vector2::op_multiply_vector2_vector2(Vector2::new_f32_f32((-18.0f32), 20.0f32), player::get_directions(g, &mounted_player));
+        if (num > 6.0f32) {
+            vector2.x = (vector2.x + ((4i32 * mounted_player.direction.get()) as f32));
+        }
+        if (num2 > 0i32) {
+            vector2 = Vector2::op_addition(vector2, Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), ((num2 / 3i32) as f32)));
+        }
+        let mut pos: Vector2 = Vector2::op_addition(Vector2::op_addition(player::entity_get_center(g, &mounted_player), vector2), vector);
+        pos = player::rotated_relative_point(g, &mounted_player, pos, false, true, 0i32);
+        let mut dust: Ref<dust::Object> = dust::new_dust_perfect(g, pos, dust_type, Default::default(), 0i32, Default::default(), 1.0f32);
+        dust.no_gravity.set(true);
+        dust.fade_in.set(0.6f32);
+        dust.scale.set(1.2f32);
+        dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.2f32));
+        if (num < 1.0f32) {
+            {
+                let v_ = &dust.velocity;
+                let n_ = (v_.get().x - (0.5f32 * (mounted_player.direction.get() as f32)));
+                let mut t_ = v_.get();
+                t_.x = n_;
+                v_.set(t_);
+            }
+        }
+        let _ = Cut;
+    }
+}
+
+/// `Mount.DoFailedDismountDust` (Mount.cs:6394).
+pub fn do_failed_dismount_dust<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut dust_amount: i32) {
+    if (g.main.net_mode.get() == 2i32) {
+        return;
+    }
+    let mut new_color: Color = Color::transparent();
+    if (this.type_.get() == 56i32) {
+        new_color = Color::black();
+    }
+    if (this.type_.get() == 61i32) {
+        new_color = projectile::get_fairy_queen_weapons_color_full(
+            g,
+            mounted_player.who_am_i.get(),
+            player::entity_get_center(g, &mounted_player),
+            0.27f32,
+            1.0f32,
+            0.15f32,
+            1.0f32,
+            0.7f32,
+        );
+    }
+    let mut hitbox: Rectangle = player::entity_get_hitbox(g, &mounted_player);
+    hitbox.inflate(10i32, 10i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < dust_amount) {
+            let mut spawn_dust: i32 = this.data.get().spawn_dust.get();
+            let mut scale: f32 = 1.0f32;
+            let mut alpha: i32 = 0i32;
+            let mut num: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                utils::top_left(g, hitbox),
+                hitbox.width,
+                hitbox.height,
+                spawn_dust,
+                0.0f32,
+                0.0f32,
+                alpha,
+                new_color,
+                scale,
+            );
+            unsafe { g.main.dust.r() }
+                .at((num) as usize)
+                .get()
+                .scale
+                .set((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() + ((g.rand().next_i32_i32((-10i32), 21i32) as f32) * 0.01f32)));
+            if (this.type_.get() == 56i32) {
+                let mut obj: Ref<dust::Object> = unsafe { g.main.dust.r() }.at((num) as usize).get();
+                obj.scale.set(0.7f32);
+                obj.velocity.set(Vector2::op_multiply_vector2_f32(obj.velocity.get(), 0.4f32));
+                {
+                    let v_ = &obj.velocity;
+                    let n_ = (v_.get().y + (mounted_player.grav_dir.get() * 0.5f32));
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+            }
+            if (this.type_.get() == 61i32) {
+                let mut obj2: Ref<dust::Object> = unsafe { g.main.dust.r() }.at((num) as usize).get();
+                obj2.scale.set((obj2.scale.get() * (1.0f32 + (0.3f32 * utils::next_float_unified_random(g, g.rand().clone())))));
+                obj2.velocity.set(Vector2::op_addition(
+                    obj2.velocity.get(),
+                    Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), utils::next_float_unified_random(g, g.rand().clone())),
+                ));
+            }
+            if this.data.get().spawn_dust_no_gravity.get() {
+                unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(true);
+            } else if (g.rand().next_i32(2i32) == 0i32) {
+                unsafe { g.main.dust.r() }.at((num) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() * 1.3f32));
+                unsafe { g.main.dust.r() }.at((num) as usize).get().no_gravity.set(true);
+            } else {
+                unsafe { g.main.dust.r() }
+                    .at((num) as usize)
+                    .get()
+                    .velocity
+                    .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.get(), 0.5f32));
+            }
+            unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.set(Vector2::op_addition(
+                unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.get(),
+                Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), 0.8f32),
+            ));
+            i += 1;
+        }
+    }
+}
+
+/// `Mount.DoGemMinecartEffect` (Mount.cs:4750).
+#[inline]
+pub fn do_gem_minecart_effect<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut dust_type: i32) {
+    if (g.rand().next_i32(10i32) == 0i32) {
+        let mut vector: Vector2 =
+            Vector2::op_multiply_vector2_vector2(utils::next_vector2_square(g, g.rand().clone(), (-1.0f32), 1.0f32), Vector2::new_f32_f32(22.0f32, 10.0f32));
+        let mut vector2: Vector2 = Vector2::op_multiply_vector2_vector2(Vector2::new_f32_f32(0.0f32, 10.0f32), player::get_directions(g, &mounted_player));
+        let mut pos: Vector2 = Vector2::op_addition(Vector2::op_addition(player::entity_get_center(g, &mounted_player), vector2), vector);
+        pos = player::rotated_relative_point(g, &mounted_player, pos, false, true, 0i32);
+        let mut dust: Ref<dust::Object> = dust::new_dust_perfect(g, pos, dust_type, Default::default(), 0i32, Default::default(), 1.0f32);
+        dust.no_gravity.set(true);
+        dust.fade_in.set(0.6f32);
+        dust.scale.set(0.4f32);
+        dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.25f32));
+        let _ = Cut;
+    }
+}
+
+/// `Mount.DoSpawnDust` (Mount.cs:6448).
+pub fn do_spawn_dust<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut is_dismounting: bool) {
+    if (g.main.net_mode.get() == 2i32) {
+        return;
+    }
+    if (this.type_.get() == 52i32) {
+        {
+            let mut i: i32 = 0i32;
+            while (i < 100i32) {
+                let _ = this.data.get().spawn_dust.get();
+                let mut dust: Ref<dust::Object> = dust::new_dust_direct(
+                    g,
+                    Vector2::new_f32_f32((mounted_player.position.get().x - 20.0f32), mounted_player.position.get().y),
+                    (mounted_player.width.get() + 40i32),
+                    mounted_player.height.get(),
+                    267i32,
+                    0.0f32,
+                    0.0f32,
+                    60i32,
+                    Color::new_i32_i32_i32_i32(130i32, 60i32, 255i32, 70i32),
+                    1.0f32,
+                );
+                dust.scale.set((dust.scale.get() + ((g.rand().next_i32_i32((-10i32), 21i32) as f32) * 0.01f32)));
+                dust.no_gravity.set(true);
+                dust.velocity.set(Vector2::op_addition(dust.velocity.get(), Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), 0.8f32)));
+                dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), utils::next_float_unified_random(g, g.rand().clone())));
+                {
+                    let v_ = &dust.velocity;
+                    let n_ = (v_.get().y + (2.0f32 * utils::next_float_direction(g, g.rand().clone())));
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                dust.no_light.set(true);
+                if (g.rand().next_i32(3i32) == 0i32) {
+                    let mut dust2: Ref<dust::Object> = dust::clone_dust_dust(g, dust.clone());
+                    dust2.color.set(Color::white());
+                    dust2.scale.set((dust2.scale.get() * 0.5f32));
+                    dust2.alpha.set(0i32);
+                }
+                i += 1;
+            }
+        }
+        return;
+    }
+    if ((((this.type_.get() == 62i32) || (this.type_.get() == 63i32)) || (this.type_.get() == 64i32)) || (this.type_.get() == 65i32)) {
+        {
+            let mut j: i32 = 0i32;
+            while (j < 100i32) {
+                let _ = this.data.get().spawn_dust.get();
+                let mut dust3: Ref<dust::Object> = dust::new_dust_direct(
+                    g,
+                    Vector2::new_f32_f32((mounted_player.position.get().x - 20.0f32), mounted_player.position.get().y),
+                    (mounted_player.width.get() + 40i32),
+                    mounted_player.height.get(),
+                    306i32,
+                    0.0f32,
+                    0.0f32,
+                    60i32,
+                    Color::new_i32_i32_i32_i32(100i32, 227i32, 255i32, 127i32),
+                    2.0f32,
+                );
+                dust3.scale.set((dust3.scale.get() + ((g.rand().next_i32_i32((-10i32), 21i32) as f32) * 0.01f32)));
+                dust3.no_gravity.set(true);
+                dust3.velocity.set(Vector2::op_addition(dust3.velocity.get(), Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), 0.8f32)));
+                dust3.velocity.set(Vector2::op_multiply_vector2_f32(dust3.velocity.get(), utils::next_float_unified_random(g, g.rand().clone())));
+                {
+                    let v_ = &dust3.velocity;
+                    let n_ = (v_.get().y + (4.0f32 * utils::next_float_direction(g, g.rand().clone())));
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                dust3.no_light.set(true);
+                if (g.rand().next_i32(3i32) == 0i32) {
+                    let mut dust4: Ref<dust::Object> = dust::clone_dust_dust(g, dust3.clone());
+                    dust4.color.set(Color::white());
+                    dust4.scale.set((dust4.scale.get() * 0.5f32));
+                    dust4.alpha.set(0i32);
+                }
+                j += 1;
+            }
+        }
+        return;
+    }
+    let mut new_color: Color = Color::transparent();
+    if (this.type_.get() == 23i32) {
+        new_color = Color::new_i32_i32_i32_i32(255i32, 255i32, 0i32, 255i32);
+    }
+    if (this.type_.get() == 56i32) {
+        new_color = Color::black();
+    }
+    if (this.type_.get() == 61i32) {
+        new_color = projectile::get_fairy_queen_weapons_color_full(
+            g,
+            mounted_player.who_am_i.get(),
+            player::entity_get_center(g, &mounted_player),
+            0.27f32,
+            1.0f32,
+            0.15f32,
+            1.0f32,
+            0.7f32,
+        );
+    }
+    let mut num: i32 = 100i32;
+    if ((this.type_.get() > 0i32) && unsafe { g.mount_id_sets.is_roller_skates.r() }.at((this.type_.get()) as usize).get()) {
+        num = 40i32;
+    }
+    let mut r: Rectangle = Rectangle::new(
+        (i32_f64((mounted_player.position.get().x as f64)) - 20i32),
+        i32_f64((mounted_player.position.get().y as f64)),
+        (mounted_player.width.get() + 40i32),
+        mounted_player.height.get(),
+    );
+    if ((this.type_.get() == 56i32) || (this.type_.get() == 61i32)) {
+        if is_dismounting {
+            let mut bottom: Vector2 = player::entity_get_bottom(g, &mounted_player);
+            r = Rectangle::new(
+                (i32_f64((bottom.x as f64)) - (i32_f64((player::get_default_size(g, &mounted_player).x as f64)) / 2i32)),
+                (i32_f64((bottom.y as f64)) - i32_f64((player::get_default_size(g, &mounted_player).y as f64))),
+                i32_f64((player::get_default_size(g, &mounted_player).x as f64)),
+                i32_f64((player::get_default_size(g, &mounted_player).y as f64)),
+            );
+        } else {
+            r = player::entity_get_hitbox(g, &mounted_player);
+        }
+        r.inflate(10i32, 10i32);
+    }
+    if ((this.type_.get() > 0i32) && unsafe { g.mount_id_sets.is_roller_skates.r() }.at((this.type_.get()) as usize).get()) {
+        let mut num2: i32 = 10i32;
+        let mut num3: i32 = (mounted_player.width.get() / 2i32);
+        let mut num4: i32 = 10i32;
+        r = Rectangle::new(
+            ((i32_f64((player::entity_get_center(g, &mounted_player).x as f64)) - num3) - num2),
+            (i32_f64((player::entity_get_bottom(g, &mounted_player).y as f64)) - num4),
+            math::max_i32(1i32, (num3 + (num2 * 2i32))),
+            num4,
+        );
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < num) {
+            'c3: {
+                if unsafe { g.mount_id_sets.cart.r() }.at((this.type_.get()) as usize).get() {
+                    if ((k % 10i32) == 0i32) {
+                        let mut type_: i32 = g.rand().next_i32_i32(61i32, 64i32);
+                        let mut num5: i32 = crate::effects::new_gore(
+                            g,
+                            gore::new_gore,
+                            Vector2::new_f32_f32((mounted_player.position.get().x - 20.0f32), mounted_player.position.get().y),
+                            Vector2::zero(),
+                            type_,
+                            1.0f32,
+                        );
+                        unsafe { g.main.gore.r() }.at((num5) as usize).get().alpha.set(100i32);
+                        unsafe { g.main.gore.r() }.at((num5) as usize).get().velocity.set({
+                            let t_: Turn = Turn(((g.rand().next_double() * 6.2831854820251465f64) as f32));
+                            t_.turn(Vector2::new_f32_f32(1.0f32, 0.0f32))
+                        });
+                    }
+                    break 'c3;
+                }
+                let mut type2: i32 = this.data.get().spawn_dust.get();
+                let mut scale: f32 = 1.0f32;
+                let mut alpha: i32 = 0i32;
+                if (((this.type_.get() == 40i32) || (this.type_.get() == 41i32)) || (this.type_.get() == 42i32)) {
+                    type2 = (if (g.rand().next_i32(2i32) != 0i32) { 16i32 } else { 31i32 });
+                    scale = 0.9f32;
+                    alpha = 50i32;
+                    if (this.type_.get() == 42i32) {
+                        type2 = 31i32;
+                    }
+                    if (this.type_.get() == 41i32) {
+                        type2 = 16i32;
+                    }
+                }
+                if ((this.type_.get() == 61i32) && (g.rand().next_i32((if is_dismounting { 2i32 } else { 5i32 })) != 0i32)) {
+                    break 'c3;
+                }
+                let mut num6: i32 =
+                    crate::effects::new_dust(g, dust::new_dust, utils::top_left(g, r), r.width, r.height, type2, 0.0f32, 0.0f32, alpha, new_color, scale);
+                unsafe { g.main.dust.r() }
+                    .at((num6) as usize)
+                    .get()
+                    .scale
+                    .set((unsafe { g.main.dust.r() }.at((num6) as usize).get().scale.get() + ((g.rand().next_i32_i32((-10i32), 21i32) as f32) * 0.01f32)));
+                if ((this.type_.get() > 0i32) && unsafe { g.mount_id_sets.is_roller_skates.r() }.at((this.type_.get()) as usize).get()) {
+                    let mut obj: Ref<dust::Object> = unsafe { g.main.dust.r() }.at((num6) as usize).get();
+                    obj.velocity.set(Vector2::op_multiply_vector2_f32(obj.velocity.get(), 0.8f32));
+                    {
+                        let v_ = &obj.velocity;
+                        let n_ = (v_.get().y * 0.75f32);
+                        let mut t_ = v_.get();
+                        t_.y = n_;
+                        v_.set(t_);
+                    }
+                    {
+                        let v_ = &obj.velocity;
+                        let n_ = (v_.get().y + (mounted_player.grav_dir.get() * 0.25f32));
+                        let mut t_ = v_.get();
+                        t_.y = n_;
+                        v_.set(t_);
+                    }
+                    obj.no_light_emittance.set(true);
+                    obj.no_gravity.set(true);
+                }
+                if (this.type_.get() == 56i32) {
+                    let mut obj2: Ref<dust::Object> = unsafe { g.main.dust.r() }.at((num6) as usize).get();
+                    obj2.scale.set(0.7f32);
+                    obj2.velocity.set(Vector2::op_multiply_vector2_f32(obj2.velocity.get(), 0.4f32));
+                    {
+                        let v_ = &obj2.velocity;
+                        let n_ = (v_.get().y + (mounted_player.grav_dir.get() * 0.5f32));
+                        let mut t_ = v_.get();
+                        t_.y = n_;
+                        v_.set(t_);
+                    }
+                }
+                if (this.type_.get() == 61i32) {
+                    let mut dust5: Ref<dust::Object> = unsafe { g.main.dust.r() }.at((num6) as usize).get();
+                    dust5.scale.set((dust5.scale.get() * (1.0f32 + (0.3f32 * utils::next_float_unified_random(g, g.rand().clone())))));
+                    if !is_dismounting {
+                        dust5.position.set(Vector2::lerp_vector2_vector2_f32(dust5.position.get(), utils::to_vector2_point(g, r.center()), 0.7f32));
+                        dust5.velocity.set(Vector2::op_multiply_vector2_f32(dust5.velocity.get(), (-2.0f32)));
+                        {
+                            let v_ = &dust5.velocity;
+                            let mut t_ = v_.get();
+                            t_.y -= 1.0;
+                            v_.set(t_);
+                        }
+                    }
+                    dust5.velocity.set(Vector2::op_addition(
+                        dust5.velocity.get(),
+                        Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), utils::next_float_unified_random(g, g.rand().clone())),
+                    ));
+                }
+                if this.data.get().spawn_dust_no_gravity.get() {
+                    unsafe { g.main.dust.r() }.at((num6) as usize).get().no_gravity.set(true);
+                } else if (g.rand().next_i32(2i32) == 0i32) {
+                    unsafe { g.main.dust.r() }.at((num6) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num6) as usize).get().scale.get() * 1.3f32));
+                    unsafe { g.main.dust.r() }.at((num6) as usize).get().no_gravity.set(true);
+                } else {
+                    unsafe { g.main.dust.r() }
+                        .at((num6) as usize)
+                        .get()
+                        .velocity
+                        .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num6) as usize).get().velocity.get(), 0.5f32));
+                }
+                unsafe { g.main.dust.r() }.at((num6) as usize).get().velocity.set(Vector2::op_addition(
+                    unsafe { g.main.dust.r() }.at((num6) as usize).get().velocity.get(),
+                    Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), 0.8f32),
+                ));
+                if (((this.type_.get() == 40i32) || (this.type_.get() == 41i32)) || (this.type_.get() == 42i32)) {
+                    unsafe { g.main.dust.r() }.at((num6) as usize).get().velocity.set(Vector2::op_multiply_vector2_f32(
+                        unsafe { g.main.dust.r() }.at((num6) as usize).get().velocity.get(),
+                        utils::next_float_unified_random(g, g.rand().clone()),
+                    ));
+                }
+            }
+            k += 1;
+        }
+    }
+    if (((this.type_.get() == 40i32) || (this.type_.get() == 41i32)) || (this.type_.get() == 42i32)) {
+        {
+            let mut l: i32 = 0i32;
+            while (l < 5i32) {
+                let mut type3: i32 = g.rand().next_i32_i32(61i32, 64i32);
+                if ((this.type_.get() == 41i32) || ((this.type_.get() == 40i32) && (g.rand().next_i32(2i32) == 0i32))) {
+                    type3 = g.rand().next_i32_i32(11i32, 14i32);
+                }
+                let mut num7: i32 = crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32(
+                        (mounted_player.position.get().x + ((mounted_player.direction.get() * 8i32) as f32)),
+                        (mounted_player.position.get().y + 20.0f32),
+                    ),
+                    Vector2::zero(),
+                    type3,
+                    1.0f32,
+                );
+                unsafe { g.main.gore.r() }.at((num7) as usize).get().alpha.set(100i32);
+                unsafe { g.main.gore.r() }.at((num7) as usize).get().velocity.set(Vector2::op_multiply_vector2_f32(
+                    {
+                        let t_: Turn = Turn(((g.rand().next_double() * 6.2831854820251465f64) as f32));
+                        t_.turn(Vector2::new_f32_f32(1.0f32, 0.0f32))
+                    },
+                    1.4f32,
+                ));
+                l += 1;
+            }
+        }
+    }
+    if (this.type_.get() == 23i32) {
+        {
+            let mut m: i32 = 0i32;
+            while (m < 4i32) {
+                let mut type4: i32 = g.rand().next_i32_i32(61i32, 64i32);
+                let mut num8: i32 = crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    Vector2::new_f32_f32((mounted_player.position.get().x - 20.0f32), mounted_player.position.get().y),
+                    Vector2::zero(),
+                    type4,
+                    1.0f32,
+                );
+                unsafe { g.main.gore.r() }.at((num8) as usize).get().alpha.set(100i32);
+                unsafe { g.main.gore.r() }.at((num8) as usize).get().velocity.set({
+                    let t_: Turn = Turn(((g.rand().next_double() * 6.2831854820251465f64) as f32));
+                    t_.turn(Vector2::new_f32_f32(1.0f32, 0.0f32))
+                });
+                m += 1;
+            }
+        }
+    }
+}
+
+/// `Mount.DoSteamMinecartEffect` (Mount.cs:4767).
+#[inline]
+pub fn do_steam_minecart_effect<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut dust_type: i32) {
+    let mut num: f32 = math::abs_f32(mounted_player.velocity.get().x);
+    if (!(num < 1.0f32) && (!(num < 6.0f32) || (this.frame.get() == 0i32))) {
+        let mut vector: Vector2 =
+            Vector2::op_multiply_vector2_vector2(utils::next_vector2_square(g, g.rand().clone(), (-1.0f32), 1.0f32), Vector2::new_f32_f32(3.0f32, 3.0f32));
+        let mut vector2: Vector2 =
+            Vector2::op_multiply_vector2_vector2(Vector2::new_f32_f32((-10.0f32), (-4.0f32)), player::get_directions(g, &mounted_player));
+        let mut pos: Vector2 = Vector2::op_addition(Vector2::op_addition(player::entity_get_center(g, &mounted_player), vector2), vector);
+        pos = player::rotated_relative_point(g, &mounted_player, pos, false, true, 0i32);
+        let mut dust: Ref<dust::Object> = dust::new_dust_perfect(g, pos, dust_type, Default::default(), 0i32, Default::default(), 1.0f32);
+        dust.no_gravity.set(true);
+        dust.fade_in.set(0.6f32);
+        dust.scale.set(1.8f32);
+        dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.25f32));
+        {
+            let v_ = &dust.velocity;
+            let n_ = (v_.get().y - 2.0f32);
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        let _ = Cut;
+    }
+}
+
+/// `Mount.DoesHoverIgnoresFatigue` (Mount.cs:3582).
+#[inline]
+pub fn does_hover_ignores_fatigue<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    if (((((((this.type_.get() != 7i32) && (this.type_.get() != 8i32)) && (this.type_.get() != 12i32)) && (this.type_.get() != 23i32))
+        && (this.type_.get() != 44i32))
+        && (this.type_.get() != 49i32))
+        && (this.type_.get() != 56i32))
+    {
+        return (this.type_.get() == 61i32);
+    }
+    return true;
+}
+
+/// `Mount.DrillSmartCursor_Blocks` (Mount.cs:3193).
+pub fn drill_smart_cursor_blocks<'a>(
+    g: &'a Gen,
+    this: &Ref<mount::Object>,
+    mut mounted_player: Ref<player::Object>,
+    mut data: Ref<mount_drill_mount_data::Object>,
+) -> point16::Struct {
+    let mut vector: Vector2 = (if (mounted_player.who_am_i.get() != g.main.my_player.get()) {
+        data.crosshair_position.get()
+    } else {
+        Vector2::op_addition(g.main.screen_position.get(), Vector2::new_f32_f32((g.main.mouse_x.get() as f32), (g.main.mouse_y.get() as f32)))
+    });
+    let mut center: Vector2 = player::entity_get_center(g, &mounted_player);
+    let mut vector2: Vector2 = Vector2::op_subtraction(vector, center);
+    let mut num: f32 = vector2.length();
+    if (num > 224.0f32) {
+        num = 224.0f32;
+    }
+    num = (num + 32.0f32);
+    vector2.normalize();
+    let mut end: Vector2 = Vector2::op_addition(center, Vector2::op_multiply_vector2_f32(vector2, num));
+    let tile_point: Rc<Var<point16::Struct>> = Rc::new(Var::new(point16::new_i32_i32(g, (-1i32), (-1i32))));
+    if !utils::plot_tile_line_vector2_vector2_f32_tile_action_attempt(g, center, end, 65.6f32, {
+        let tile_point = tile_point.clone();
+        let data = data.clone();
+        Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> bool {
+            tile_point.set(point16::new_i32_i32(g, x, y));
+            {
+                let mut i: i32 = 0i32;
+                while (i < unsafe { data.beams.r() }.len()) {
+                    if (point16::op_equality(g, unsafe { data.beams.r() }.at((i) as usize).get().cur_tile_target.get(), tile_point.get())
+                        && (unsafe { data.beams.r() }.at((i) as usize).get().last_purpose.get() == 0i32))
+                    {
+                        return true;
+                    }
+                    i += 1;
+                }
+            }
+            if !world_gen::can_kill_tile_i32_i32(g, x, y) {
+                return true;
+            }
+            return (if ((g.grid.at(x, y).is_null() || tile::in_active(g, g.grid.at(x, y))) || !tile::active(g, g.grid.at(x, y))) { true } else { false });
+        }))
+    }) {
+        return tile_point.get();
+    }
+    return point16::new_i32_i32(g, (-1i32), (-1i32));
+}
+
+/// `Mount.DrillSmartCursor_Walls` (Mount.cs:3229).
+pub fn drill_smart_cursor_walls<'a>(
+    g: &'a Gen,
+    this: &Ref<mount::Object>,
+    mut mounted_player: Ref<player::Object>,
+    mut data: Ref<mount_drill_mount_data::Object>,
+) -> point16::Struct {
+    let mut vector: Vector2 = (if (mounted_player.who_am_i.get() != g.main.my_player.get()) {
+        data.crosshair_position.get()
+    } else {
+        Vector2::op_addition(g.main.screen_position.get(), Vector2::new_f32_f32((g.main.mouse_x.get() as f32), (g.main.mouse_y.get() as f32)))
+    });
+    let mut center: Vector2 = player::entity_get_center(g, &mounted_player);
+    let mut vector2: Vector2 = Vector2::op_subtraction(vector, center);
+    let mut num: f32 = vector2.length();
+    if (num > 224.0f32) {
+        num = 224.0f32;
+    }
+    num = (num + 32.0f32);
+    num = (num + 16.0f32);
+    vector2.normalize();
+    let mut end: Vector2 = Vector2::op_addition(center, Vector2::op_multiply_vector2_f32(vector2, num));
+    let tile_point: Rc<Var<point16::Struct>> = Rc::new(Var::new(point16::new_i32_i32(g, (-1i32), (-1i32))));
+    if !utils::plot_tile_line_vector2_vector2_f32_tile_action_attempt(g, center, end, 97.6f32, {
+        let tile_point = tile_point.clone();
+        let data = data.clone();
+        Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> bool {
+            tile_point.set(point16::new_i32_i32(g, x, y));
+            {
+                let mut i: i32 = 0i32;
+                while (i < unsafe { data.beams.r() }.len()) {
+                    if (point16::op_equality(g, unsafe { data.beams.r() }.at((i) as usize).get().cur_tile_target.get(), tile_point.get())
+                        && (unsafe { data.beams.r() }.at((i) as usize).get().last_purpose.get() == 1i32))
+                    {
+                        return true;
+                    }
+                    i += 1;
+                }
+            }
+            let mut tile: TileRef<'_> = g.grid.at(x, y);
+            if tile.is_null() {
+                return false;
+            }
+            return (if (((tile.wall.get() as i32) <= 0i32) || !player::can_player_smash_wall(g, x, y)) { true } else { false });
+        }))
+    }) {
+        return tile_point.get();
+    }
+    return point16::new_i32_i32(g, (-1i32), (-1i32));
+}
+
+/// `Mount.EmitGolfCartWheelDust` (Mount.cs:4718).
+pub fn emit_golf_cart_wheel_dust<'a>(g: &'a Gen, mut mounted_player: Ref<player::Object>, mut leg_spot: Vector2) {
+    if (g.rand().next_i32(5i32) != 0i32) {
+        return;
+    }
+    let mut p: Point =
+        utils::to_tile_coordinates_vector2(g, Vector2::op_addition(leg_spot, Vector2::new_f32_f32(0.0f32, (mounted_player.grav_dir.get() * 2.0f32))));
+    if !world_gen::in_world_i32_i32_i32(g, p.x, p.y, 10i32) {
+        return;
+    }
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, p.x, p.y);
+    if world_gen::solid_tile_point(g, p) {
+        let mut num: i32 = world_gen::kill_tile_get_tile_dust_amount(g, true, tile_safely);
+        if (num > 1i32) {
+            num = 1i32;
+        }
+        let mut vector: Vector2 = Vector2::new_f32_f32(((-mounted_player.direction.get()) as f32), ((-mounted_player.grav_dir.get()) * 1.0f32));
+        {
+            let mut i: i32 = 0i32;
+            while (i < num) {
+                let mut obj: Ref<dust::Object> = g.main.dust.get().at((world_gen::kill_tile_make_tile_dust(g, p.x, p.y, tile_safely)) as usize).get();
+                obj.velocity.set(Vector2::op_multiply_vector2_f32(obj.velocity.get(), 0.2f32));
+                obj.velocity.set(Vector2::op_addition(obj.velocity.get(), vector));
+                obj.position.set(leg_spot);
+                obj.scale.set((obj.scale.get() * 0.8f32));
+                obj.fade_in.set((obj.fade_in.get() * 0.8f32));
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `Mount.EmitGolfCartlight` (Mount.cs:4693).
+#[inline]
+pub fn emit_golf_cartlight<'a>(g: &'a Gen, mut world_location: Vector2, mut player_direction: i32) {
+    let mut num: f32 = 0.0f32;
+    if (player_direction == (-1i32)) {
+        num = 3.1415927f32;
+    }
+    let mut num2: f32 = 0.09817477f32;
+    let mut num3: i32 = 5i32;
+    let mut num4: f32 = 200.0f32;
+    g.delegate_methods.v2_1.set(utils::to_vector2_point(g, utils::to_tile_coordinates_vector2(g, world_location)));
+    g.delegate_methods.f_1.set((num4 / 16.0f32));
+    g.delegate_methods.v3_1.set(Vector3::new_f32_f32_f32(0.7f32, 0.7f32, 0.7f32));
+    {
+        let mut num5: f32 = 0.0f32;
+        while (num5 < (num3 as f32)) {
+            let mut vector: Vector2 = utils::to_rotation_vector2(g, (num + (num2 * (num5 - ((num3 / 2i32) as f32)))));
+            utils::plot_tile_line_vector2_vector2_f32_tile_action_attempt(
+                g,
+                world_location,
+                Vector2::op_addition(world_location, Vector2::op_multiply_vector2_f32(vector, num4)),
+                8.0f32,
+                Fun::Method(
+                    "delegate_methods::cast_light_open_stop_for_solids_scale_with_distance",
+                    Rc::new(delegate_methods::cast_light_open_stop_for_solids_scale_with_distance),
+                ),
+            );
+            num5 += 1.0;
+        }
+    }
+}
+
+/// `Mount.FatigueRecovery` (Mount.cs:2973).
+#[inline]
+pub fn fatigue_recovery<'a>(g: &'a Gen, this: &Ref<mount::Object>) {
+    if (this.fatigue.get() > 2.0f32) {
+        this.fatigue.set((this.fatigue.get() - 2.0f32));
+    } else {
+        this.fatigue.set(0.0f32);
+    }
+}
+
+/// `Mount.FinalizeMountData` (Mount.cs:6381).
+#[inline]
+pub fn finalize_mount_data<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut m: i32, mut mounted_player: Ref<player::Object>) {
+    if ((this.type_.get() == 8i32) && mounted_player.is_display_doll_or_inanimate.get()) {
+        let mut diode_rotation: f32 = 0.0f32;
+        if (mounted_player.direction.get() == (-1i32)) {
+            diode_rotation = 3.1415927f32;
+        }
+        this.mount_specific_data.get().to::<Ref<mount_drill_mount_data::Object>>().diode_rotation.set(diode_rotation);
+    }
+}
+
+/// `Mount.Flight` (Mount.cs:2985).
+#[inline]
+pub fn flight<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    if (this.fly_time.get() <= 0i32) {
+        return false;
+    }
+    this.fly_time.set(this.fly_time.get() - 1);
+    return true;
+}
+
+/// `Mount.get_AbilityActive` (Mount.cs:630).
+#[inline]
+pub fn get_ability_active2<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    return this.ability_active.get();
+}
+
+/// `Mount.get_AbilityCharge` (Mount.cs:632).
+#[inline]
+pub fn get_ability_charge2<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> f32 {
+    return ((this.ability_charge.get() as f32) / (this.data.get().ability_charge_max.get() as f32));
+}
+
+/// `Mount.get_AbilityCharging` (Mount.cs:628).
+#[inline]
+pub fn get_ability_charging2<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    return this.ability_charging.get();
+}
+
+/// `Mount.get_Acceleration` (Mount.cs:504).
+#[inline]
+pub fn get_acceleration<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> f32 {
+    if this.should_super_cart.get() {
+        return g.mount.super_cart_acceleration.get();
+    }
+    return this.data.get().acceleration.get();
+}
+
 /// `Mount.get_Active` (Mount.cs:391).
 #[inline]
 pub fn get_active2<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
     return this.active.get();
 }
 
+/// `Mount.get_AllowDirectionChange` (Mount.cs:636).
+#[inline]
+pub fn get_allow_direction_change<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    let mut type_: i32 = this.type_.get();
+    if (type_ == 9i32) {
+        return (this.ability_cooldown.get() < (this.data.get().ability_cooldown.get() / 2i32));
+    }
+    return true;
+}
+
+/// `Mount.get_AnyTrackRider` (Mount.cs:560).
+#[inline]
+pub fn get_any_track_rider<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    if (this.data.get().is_null() || !this.active.get()) {
+        return false;
+    }
+    if !this.data.get().minecart.get() {
+        return this.data.get().can_ride_minecart_tracks.get();
+    }
+    return true;
+}
+
+/// `Mount.get_AutoJump` (Mount.cs:518).
+#[inline]
+pub fn get_auto_jump<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    return this.data.get().constant_jump.get();
+}
+
+/// `Mount.get_BlockExtraJumps` (Mount.cs:520).
+#[inline]
+pub fn get_block_extra_jumps<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    return this.data.get().block_extra_jumps.get();
+}
+
+/// `Mount.get_BodyFrame` (Mount.cs:401).
+#[inline]
+pub fn get_body_frame<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+    return this.data.get().body_frame.get();
+}
+
+/// `Mount.get_CanGrindRails` (Mount.cs:548).
+#[inline]
+pub fn get_can_grind_rails<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    if (this.data.get().is_null() || !this.active.get()) {
+        return false;
+    }
+    return this.data.get().can_ride_minecart_tracks.get();
+}
+
+/// `Mount.get_CanUseWings` (Mount.cs:576).
+#[inline]
+pub fn get_can_use_wings<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    if (this.data.get().is_null() || !this.active.get()) {
+        return true;
+    }
+    return this.data.get().can_use_wings.get();
+}
+
+/// `Mount.get_Cart` (Mount.cs:536).
+#[inline]
+pub fn get_cart<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    if (this.data.get().is_null() || !this.active.get()) {
+        return false;
+    }
+    return this.data.get().minecart.get();
+}
+
+/// `Mount.get_DashSpeed` (Mount.cs:492).
+#[inline]
+pub fn get_dash_speed<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> f32 {
+    if this.should_super_cart.get() {
+        return g.mount.super_cart_dash_speed.get();
+    }
+    return this.data.get().dash_speed.get();
+}
+
+/// `Mount.get_Delegations` (Mount.cs:616).
+#[inline]
+pub fn get_delegations<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> Ref<mount_mount_delegates_data::Object> {
+    if this.data.get().is_null() {
+        return this.default_delegates_data.get();
+    }
+    return this.data.get().delegations.get();
+}
+
+/// `Mount.get_DismountOnItemUse` (Mount.cs:649).
+#[inline]
+pub fn get_dismount_on_item_use<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    if !mount::get_active2(g, this) {
+        return false;
+    }
+    return this.data.get().dismounts_on_item_use.get();
+}
+
+/// `Mount.get_ExtraFall` (Mount.cs:514).
+#[inline]
+pub fn get_extra_fall<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+    return this.data.get().extra_fall.get();
+}
+
+/// `Mount.get_FallDamage` (Mount.cs:516).
+#[inline]
+pub fn get_fall_damage<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> f32 {
+    return this.data.get().fall_damage.get();
+}
+
+/// `Mount.get_FlyTime` (Mount.cs:397).
+#[inline]
+pub fn get_fly_time2<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+    return this.fly_time.get();
+}
+
+/// `Mount.get_Frame` (Mount.cs:395).
+#[inline]
+pub fn get_frame2<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+    return this.frame.get();
+}
+
+/// `Mount.GetHeightBoost` (Mount.cs:2806).
+#[inline]
+pub fn get_height_boost<'a>(g: &'a Gen, mut mount_type: i32) -> i32 {
+    if ((mount_type <= (-1i32)) || (mount_type >= g.mount_id.count.get())) {
+        return 0i32;
+    }
+    return unsafe { g.mount.mounts.r() }.at((mount_type) as usize).get().height_boost.get();
+}
+
 /// `Mount.get_HeightBoost` (Mount.cs:451).
 #[inline]
-pub fn get_height_boost<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+pub fn get_height_boost_value<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
     return this.data.get().height_boost.get();
+}
+
+/// `Mount.GetIntendedGroundedFrame` (Mount.cs:4595).
+#[inline]
+pub fn get_intended_grounded_frame<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) -> i32 {
+    let mut num: bool = (g.mount_id_sets.can_use_hooks.get().at((mount::get_type_2(g, this)) as usize).get()
+        && (unsafe { mounted_player.grappling.r() }.at((0i32) as usize).get() >= 0i32));
+    let mut flag: bool = ((mounted_player.velocity.get().x == 0.0f32)
+        || ((((mounted_player.slippy.get() || mounted_player.slippy2.get()) || mounted_player.wind_pushed.get()) && !mounted_player.control_left.get())
+            && !mounted_player.control_right.get()));
+    if num {
+        return 2i32;
+    }
+    if flag {
+        return 0i32;
+    }
+    return 1i32;
+}
+
+/// `Mount.get_IsConsideredASlimeMount` (Mount.cs:524).
+#[inline]
+pub fn get_is_considered_a_slime_mount<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    if (this.type_.get() != 3i32) {
+        return (this.type_.get() == 50i32);
+    }
+    return true;
+}
+
+/// `Mount.GetMinecartMechPoint` (Mount.cs:5302).
+#[inline]
+pub fn get_minecart_mech_point<'a>(g: &'a Gen, mut mounted_player: Ref<player::Object>, mut off_x: i32, mut off_y: i32) -> Vector2 {
+    let mut num: i32 = math::sign_f32(mounted_player.velocity.get().x);
+    if (num == 0i32) {
+        num = mounted_player.direction.get();
+    }
+    let mut num2: f32 = (off_x as f32);
+    let mut num3: i32 = math::sign_i32(off_x);
+    if (mounted_player.direction.get() != num) {
+        num2 = (num2 - (num3 as f32));
+    }
+    if (num == (-1i32)) {
+        num2 = (num2 - (num3 as f32));
+    }
+    let mut vector: Vector2 = utils::rotated_by_vector2_f64_vector2(
+        g,
+        Vector2::new_f32_f32((num2 * (num as f32)), (off_y as f32)),
+        (mounted_player.full_rotation.get() as f64),
+        Default::default(),
+    );
+    let mut vector2: Vector2 = utils::rotated_by_vector2_f64_vector2(
+        g,
+        Vector2::new_f32_f32(
+            math_helper::lerp(0.0f32, (-8.0f32), (mounted_player.full_rotation.get() / 0.7853982f32)),
+            math_helper::lerp(0.0f32, 2.0f32, math::abs_f32((mounted_player.full_rotation.get() / 0.7853982f32))),
+        ),
+        (mounted_player.full_rotation.get() as f64),
+        Default::default(),
+    );
+    if (num == math::sign_f32(mounted_player.full_rotation.get())) {
+        vector2 =
+            Vector2::op_multiply_vector2_f32(vector2, math_helper::lerp(1.0f32, 0.6f32, math::abs_f32((mounted_player.full_rotation.get() / 0.7853982f32))));
+    }
+    return Vector2::op_addition(Vector2::op_addition(player::entity_get_bottom(g, &mounted_player), vector), vector2);
+}
+
+/// `Mount.get_MovementStatsAreAdditive` (Mount.cs:588).
+#[inline]
+pub fn get_movement_stats_are_additive<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    if (this.data.get().is_null() || !this.active.get()) {
+        return false;
+    }
+    return this.data.get().movement_stats_are_additive.get();
 }
 
 /// `Mount.get_PlayerOffset` (Mount.cs:413).
@@ -153,6 +1561,283 @@ pub fn get_player_offset_hitbox<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i3
         return 0i32;
     }
     return ((-mount::get_player_offset(g, this)) + this.data.get().height_boost.get());
+}
+
+/// `Mount.GetProjectileSpawnSource` (Mount.cs:2903).
+#[inline]
+pub fn get_projectile_spawn_source<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) -> Ref<i_entity_source::Object> {
+    return entity_source_mount::new(g, Entity::from(mounted_player.clone()), mount::get_type_2(g, this));
+}
+
+/// `Mount.get_RunSpeed` (Mount.cs:455).
+#[inline]
+pub fn get_run_speed<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> f32 {
+    if ((this.type_.get() == 4i32) && (this.frame_state.get() == 4i32)) {
+        return this.data.get().swim_speed.get();
+    }
+    if ((((this.type_.get() == 12i32) || (this.type_.get() == 44i32)) || (this.type_.get() == 49i32)) && (this.frame_state.get() == 4i32)) {
+        return this.data.get().swim_speed.get();
+    }
+    if ((this.type_.get() == 12i32) && (this.frame_state.get() == 2i32)) {
+        return (this.data.get().run_speed.get() + 13.5f32);
+    }
+    if ((this.type_.get() == 44i32) && (this.frame_state.get() == 2i32)) {
+        return (this.data.get().run_speed.get() + 4.0f32);
+    }
+    if ((this.type_.get() == 5i32) && (this.frame_state.get() == 2i32)) {
+        let mut num: f32 = (this.fatigue.get() / this.fatigue_max.get());
+        return (this.data.get().run_speed.get() + (4.0f32 * (1.0f32 - num)));
+    }
+    if ((this.type_.get() == 50i32) && (this.frame_state.get() == 2i32)) {
+        return (this.data.get().run_speed.get() + 2.0f32);
+    }
+    if this.should_super_cart.get() {
+        return g.mount.super_cart_run_speed.get();
+    }
+    return this.data.get().run_speed.get();
+}
+
+/// `Mount.get_RunningGraceTime` (Mount.cs:407).
+#[inline]
+pub fn get_running_grace_time<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+    return this.walking_grace_time_left.get();
+}
+
+/// `Mount.get_Type` (Mount.cs:393).
+#[inline]
+pub fn get_type_2<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+    return this.type_.get();
+}
+
+/// `Mount.GetWitchBroomTrinketOriginOffset` (Mount.cs:3606).
+#[inline]
+pub fn get_witch_broom_trinket_origin_offset<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut player: Ref<player::Object>) -> Vector2 {
+    return Vector2::new_f32_f32(((29i32 * player.direction.get()) as f32), (-4.0f32));
+}
+
+/// `Mount.GetWitchBroomTrinketRotation` (Mount.cs:3591).
+#[inline]
+pub fn get_witch_broom_trinket_rotation<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut player: Ref<player::Object>) -> f32 {
+    let mut num: f32 = math::clamp((player.velocity.get().x / 10.0f32), (-1.0f32), 1.0f32);
+    let mut num2: f32 = 0.0f32;
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, player::entity_get_center(g, &player));
+    let mut num3: f32 = 0.5f32;
+    if world_gen::in_a_place_with_wind_i32_i32_i32_i32(g, point.x, point.y, 1i32, 1i32) {
+        num3 = 1.0f32;
+    }
+    num2 = (((((math::sin((((((player.misc_counter.get() as f32) / 300.0f32) * 6.2831855f32) * 3.0f32) as f64)) as f32) * 0.7853982f32)
+        * math::abs_f32(main::get_wind_for_visuals(g)))
+        * 0.5f32)
+        + ((0.7853982f32 * (-main::get_wind_for_visuals(g))) * 0.5f32));
+    num2 = (num2 * num3);
+    return (((((num * (math::sin((((((player.misc_counter.get() as f32) / 150.0f32) * 6.2831855f32) * 3.0f32) as f64)) as f32)) * 0.7853982f32) * 0.5f32)
+        + ((num * 0.7853982f32) * 0.5f32))
+        + num2);
+}
+
+/// `Mount.Hover` (Mount.cs:3358).
+pub fn hover<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) -> bool {
+    let mut flag: bool = mount::does_hover_ignores_fatigue(g, this);
+    let mut flag2: bool = ((this.frame_state.get() == 2i32) || (this.frame_state.get() == 4i32));
+    if (this.type_.get() == 49i32) {
+        flag2 = (this.frame_state.get() == 4i32);
+    }
+    if (this.type_.get() == 56i32) {
+        flag2 = ((this.frame_state.get() == 2i32) || (this.frame_state.get() == 3i32));
+    }
+    if (this.type_.get() == 61i32) {
+        flag2 = (((this.frame_state.get() == 2i32) || (this.frame_state.get() == 3i32)) || (this.frame_state.get() == 4i32));
+    }
+    if flag2 {
+        let mut flag3: bool = true;
+        let mut num: f32 = 1.0f32;
+        let mut num2: f32 = (mounted_player.gravity.get() / g.player.default_gravity.get());
+        if mounted_player.slow_fall.get() {
+            num2 = (num2 / 3.0f32);
+        }
+        if (num2 < 0.25f32) {
+            num2 = 0.25f32;
+        }
+        if !flag {
+            if (this.fly_time.get() > 0i32) {
+                this.fly_time.set(this.fly_time.get() - 1);
+            } else if (this.fatigue.get() < this.fatigue_max.get()) {
+                this.fatigue.set((this.fatigue.get() + num2));
+            } else {
+                flag3 = false;
+            }
+        }
+        if ((this.type_.get() == 12i32) && !player::get_mount_fishron_special(g, &mounted_player)) {
+            num = 0.5f32;
+        }
+        let mut num3: f32 = (this.fatigue.get() / this.fatigue_max.get());
+        if flag {
+            num3 = 0.0f32;
+        }
+        let mut flag4: bool = true;
+        if (this.type_.get() == 48i32) {
+            flag4 = false;
+        }
+        let mut num4: f32 = (4.0f32 * num3);
+        let mut num5: f32 = (4.0f32 * num3);
+        let mut flag5: bool = false;
+        if (this.type_.get() == 48i32) {
+            num4 = 0.0f32;
+            num5 = 0.0f32;
+            if !flag3 {
+                flag5 = true;
+            }
+            if mounted_player.control_down.get() {
+                num5 = 8.0f32;
+            }
+        }
+        if (num4 == 0.0f32) {
+            num4 = (-0.001f32);
+        }
+        if (num5 == 0.0f32) {
+            num5 = (-0.001f32);
+        }
+        let mut num6: f32 = mounted_player.velocity.get().y;
+        if ((flag4 && (mounted_player.control_up.get() || mounted_player.control_jump.get())) & flag3) {
+            num4 = ((-2.0f32) - (6.0f32 * (1.0f32 - num3)));
+            if (this.type_.get() == 48i32) {
+                num4 = (num4 / 3.0f32);
+            }
+            if ((this.type_.get() == 56i32) || (this.type_.get() == 61i32)) {
+                num4 = (-this.data.get().dash_speed.get());
+            }
+            num6 = (num6 - (this.data.get().acceleration.get() * num));
+        } else if mounted_player.control_down.get() {
+            num5 = 8.0f32;
+            if ((this.type_.get() == 56i32) || (this.type_.get() == 61i32)) {
+                num5 = this.data.get().dash_speed.get();
+            }
+            num6 = (num6 + (this.data.get().acceleration.get() * num));
+        } else if flag5 {
+            let mut num7: f32 = (mounted_player.gravity.get() * mounted_player.grav_dir.get());
+            num6 = (num6 + num7);
+            num5 = 4.0f32;
+        } else {
+            let _ = mounted_player.jump.get();
+        }
+        if (num6 < num4) {
+            num6 = (if !((num4 - num6) < this.data.get().acceleration.get()) { (num6 + (this.data.get().acceleration.get() * num)) } else { num4 });
+        } else if (num6 > num5) {
+            num6 = (if !((num6 - num5) < this.data.get().acceleration.get()) { (num6 - (this.data.get().acceleration.get() * num)) } else { num5 });
+        }
+        if ((this.type_.get() == 56i32) || (this.type_.get() == 61i32)) {
+            if (num4 != (-0.001f32)) {
+                num6 = math_helper::max(num6, num4);
+            }
+            if (num5 != (-0.001f32)) {
+                num6 = math_helper::min(num6, num5);
+            }
+        }
+        {
+            let v_ = &mounted_player.velocity;
+            let w_ = num6;
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        if (((num4 == (-0.001f32)) && (num5 == (-0.001f32))) && (num6 == (-0.001f32))) {
+            {
+                let v_ = &mounted_player.position;
+                let n_ = (v_.get().y - (-0.001f32));
+                let mut t_ = v_.get();
+                t_.y = n_;
+                v_.set(t_);
+            }
+            mount::try_stabilizing_small_mount_position_between_slopes(g, mounted_player.clone());
+        }
+        mounted_player.fall_start.set(i32_f64(((mounted_player.position.get().y / 16.0f32) as f64)));
+    } else if !flag {
+        {
+            let v_ = &mounted_player.velocity;
+            let n_ = (v_.get().y + (mounted_player.gravity.get() * mounted_player.grav_dir.get()));
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+    } else if (mounted_player.velocity.get().y == 0.0f32) {
+        let mut velocity: Vector2 =
+            Vector2::op_multiply_vector2_f32(Vector2::op_multiply_vector2_f32(Vector2::unit_y(), mounted_player.grav_dir.get()), 1.0f32);
+        if ((collision::tile_collision(
+            g,
+            mounted_player.position.get(),
+            velocity,
+            mounted_player.width.get(),
+            mounted_player.height.get(),
+            false,
+            false,
+            i32_f64((mounted_player.grav_dir.get() as f64)),
+            false,
+            false,
+            true,
+        )
+        .y != 0.0f32)
+            || mounted_player.control_down.get())
+        {
+            {
+                let v_ = &mounted_player.velocity;
+                let w_ = 0.001f32;
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    } else if (mounted_player.velocity.get().y == (-0.001f32)) {
+        {
+            let v_ = &mounted_player.velocity;
+            let n_ = (v_.get().y - (-0.001f32));
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+    }
+    if (this.type_.get() == 7i32) {
+        let mut num8: f32 = (mounted_player.velocity.get().x / this.data.get().dash_speed.get());
+        if ((num8 as f64) > 0.95f64) {
+            num8 = 0.95f32;
+        }
+        if ((num8 as f64) < (-0.95f64)) {
+            num8 = (-0.95f32);
+        }
+        let mut full_rotation: f32 = ((0.7853982f32 * num8) / 2.0f32);
+        let mut num9: f32 = (math::abs_f32((2.0f32 - ((this.frame.get() as f32) / 2.0f32))) / 2.0f32);
+        ();
+        mounted_player.full_rotation.set(full_rotation);
+    } else if (this.type_.get() == 8i32) {
+        let mut num10: f32 = (mounted_player.velocity.get().x / this.data.get().dash_speed.get());
+        if ((num10 as f64) > 0.95f64) {
+            num10 = 0.95f32;
+        }
+        if ((num10 as f64) < (-0.95f64)) {
+            num10 = (-0.95f32);
+        }
+        let mut full_rotation2: f32 = ((0.7853982f32 * num10) / 2.0f32);
+        mounted_player.full_rotation.set(full_rotation2);
+        let mut drill_mount_data: Ref<mount_drill_mount_data::Object> = this.mount_specific_data.get().to::<Ref<mount_drill_mount_data::Object>>();
+        let mut outer_ring_rotation: f32 = drill_mount_data.outer_ring_rotation.get();
+        outer_ring_rotation = (outer_ring_rotation + (mounted_player.velocity.get().x / 80.0f32));
+        if (outer_ring_rotation > 3.1415927f32) {
+            outer_ring_rotation = (outer_ring_rotation - 6.2831855f32);
+        } else if (outer_ring_rotation < (-3.1415927f32)) {
+            outer_ring_rotation = (outer_ring_rotation + 6.2831855f32);
+        }
+        drill_mount_data.outer_ring_rotation.set(outer_ring_rotation);
+    } else if (this.type_.get() == 23i32) {
+        let mut value: f32 = ((-mounted_player.velocity.get().y) / this.data.get().dash_speed.get());
+        value = math_helper::clamp(value, (-1.0f32), 1.0f32);
+        let mut value2: f32 = (mounted_player.velocity.get().x / this.data.get().dash_speed.get());
+        value2 = math_helper::clamp(value2, (-1.0f32), 1.0f32);
+        let mut num11: f32 = (((-0.19634955f32) * value) * (mounted_player.direction.get() as f32));
+        let mut num12: f32 = (0.19634955f32 * value2);
+        let mut full_rotation3: f32 = (num11 + num12);
+        mounted_player.full_rotation.set(full_rotation3);
+        mounted_player.full_rotation_origin.set(Vector2::new_f32_f32(((mounted_player.width.get() / 2i32) as f32), (mounted_player.height.get() as f32)));
+    }
+    return true;
 }
 
 /// `Mount.Initialize` (Mount.cs:701).
@@ -218,6 +1903,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -282,6 +1971,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -352,6 +2045,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -411,6 +2108,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.idle_frame_delay.set(0i32);
     mount_data.idle_frame_start.set(0i32);
     mount_data.idle_frame_loop.set(false);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -420,7 +2121,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     unsafe { g.mount.mounts.r() }.at((6i32) as usize).set(mount_data.clone());
     mount_data.minecart.set(true);
     mount_data.delegations.set(mount_mount_delegates_data::new(g));
-    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.Sparks"));
+    mount_data.delegations.get().minecart_dust.set(Fun::Method("delegate_methods_minecart::sparks", Rc::new(delegate_methods_minecart::sparks)));
     mount_data.spawn_dust.set(213i32);
     mount_data.buff.set(118i32);
     mount_data.height_boost.set(10i32);
@@ -462,6 +2163,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.idle_frame_delay.set(0i32);
     mount_data.idle_frame_start.set(0i32);
     mount_data.idle_frame_loop.set(false);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -590,9 +2295,9 @@ pub fn initialize<'a>(g: &'a Gen) {
     };
     unsafe { g.mount.mounts.r() }.at((33i32) as usize).set(mount_data.clone());
     mount::set_as_minecart(g, mount_data.clone(), 249i32, Cut, 0i32, 0i32);
-    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.SparksMeow"));
-    mount_data.delegations.get().minecart_landing_sound.set(Fun::Cut("Mount.MeowcartLandingSound"));
-    mount_data.delegations.get().minecart_bumper_sound.set(Fun::Cut("Mount.MeowcartBumperSound"));
+    mount_data.delegations.get().minecart_dust.set(Fun::Method("delegate_methods_minecart::sparks_meow", Rc::new(delegate_methods_minecart::sparks_meow)));
+    mount_data.delegations.get().minecart_landing_sound.set(Fun::Method("mount::meowcart_landing_sound", Rc::new(mount::meowcart_landing_sound)));
+    mount_data.delegations.get().minecart_bumper_sound.set(Fun::Method("mount::meowcart_bumper_sound", Rc::new(mount::meowcart_bumper_sound)));
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -625,6 +2330,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     };
     unsafe { g.mount.mounts.r() }.at((38i32) as usize).set(mount_data.clone());
     mount::set_as_minecart(g, mount_data.clone(), 269i32, Cut, 0i32, 0i32);
+    if (g.main.net_mode.get() != 2i32) {}
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -634,6 +2340,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     unsafe { g.mount.mounts.r() }.at((39i32) as usize).set(mount_data.clone());
     mount::set_as_minecart(g, mount_data.clone(), 272i32, Cut, 0i32, 0i32);
     mount_data.y_offset.set((mount_data.y_offset.get() - 2i32));
+    if (g.main.net_mode.get() != 2i32) {}
     mount_data.run_speed.set(6.0f32);
     mount_data.dash_speed.set(6.0f32);
     mount_data.acceleration.set(0.02f32);
@@ -646,7 +2353,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     unsafe { g.mount.mounts.r() }.at((16i32) as usize).set(mount_data.clone());
     mount_data.minecart.set(true);
     mount_data.delegations.set(mount_mount_delegates_data::new(g));
-    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.Sparks"));
+    mount_data.delegations.get().minecart_dust.set(Fun::Method("delegate_methods_minecart::sparks", Rc::new(delegate_methods_minecart::sparks)));
     mount_data.spawn_dust.set(213i32);
     mount_data.buff.set(210i32);
     mount_data.height_boost.set(10i32);
@@ -688,6 +2395,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.idle_frame_delay.set(0i32);
     mount_data.idle_frame_start.set(0i32);
     mount_data.idle_frame_loop.set(false);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -697,10 +2408,22 @@ pub fn initialize<'a>(g: &'a Gen) {
     unsafe { g.mount.mounts.r() }.at((51i32) as usize).set(mount_data.clone());
     mount::set_as_minecart(g, mount_data.clone(), 338i32, Cut, (-10i32), (-8i32));
     mount_data.spawn_dust.set(211i32);
-    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.SparksFart"));
-    mount_data.delegations.get().minecart_bumper_sound.set(Fun::Cut("Minecart.BumperSoundFart"));
-    mount_data.delegations.get().minecart_landing_sound.set(Fun::Cut("Minecart.LandingSoundFart"));
-    mount_data.delegations.get().minecart_jumping_sound.set(Fun::Cut("Minecart.JumpingSoundFart"));
+    mount_data.delegations.get().minecart_dust.set(Fun::Method("delegate_methods_minecart::sparks_fart", Rc::new(delegate_methods_minecart::sparks_fart)));
+    mount_data
+        .delegations
+        .get()
+        .minecart_bumper_sound
+        .set(Fun::Method("delegate_methods_minecart::bumper_sound_fart", Rc::new(delegate_methods_minecart::bumper_sound_fart)));
+    mount_data
+        .delegations
+        .get()
+        .minecart_landing_sound
+        .set(Fun::Method("delegate_methods_minecart::landing_sound_fart", Rc::new(delegate_methods_minecart::landing_sound_fart)));
+    mount_data
+        .delegations
+        .get()
+        .minecart_jumping_sound
+        .set(Fun::Method("delegate_methods_minecart::jumping_sound_fart", Rc::new(delegate_methods_minecart::jumping_sound_fart)));
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -710,10 +2433,26 @@ pub fn initialize<'a>(g: &'a Gen) {
     unsafe { g.mount.mounts.r() }.at((53i32) as usize).set(mount_data.clone());
     mount::set_as_minecart(g, mount_data.clone(), 346i32, Cut, (-10i32), (-8i32));
     mount_data.spawn_dust.set(211i32);
-    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.SparksTerraFart"));
-    mount_data.delegations.get().minecart_bumper_sound.set(Fun::Cut("Minecart.BumperSoundFart"));
-    mount_data.delegations.get().minecart_landing_sound.set(Fun::Cut("Minecart.LandingSoundFart"));
-    mount_data.delegations.get().minecart_jumping_sound.set(Fun::Cut("Minecart.JumpingSoundFart"));
+    mount_data
+        .delegations
+        .get()
+        .minecart_dust
+        .set(Fun::Method("delegate_methods_minecart::sparks_terra_fart", Rc::new(delegate_methods_minecart::sparks_terra_fart)));
+    mount_data
+        .delegations
+        .get()
+        .minecart_bumper_sound
+        .set(Fun::Method("delegate_methods_minecart::bumper_sound_fart", Rc::new(delegate_methods_minecart::bumper_sound_fart)));
+    mount_data
+        .delegations
+        .get()
+        .minecart_landing_sound
+        .set(Fun::Method("delegate_methods_minecart::landing_sound_fart", Rc::new(delegate_methods_minecart::landing_sound_fart)));
+    mount_data
+        .delegations
+        .get()
+        .minecart_jumping_sound
+        .set(Fun::Method("delegate_methods_minecart::jumping_sound_fart", Rc::new(delegate_methods_minecart::jumping_sound_fart)));
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -765,6 +2504,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(6i32);
     mount_data.swim_frame_delay.set(12i32);
     mount_data.swim_frame_start.set(6i32);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -819,6 +2562,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(0i32);
     mount_data.swim_frame_delay.set(12i32);
     mount_data.swim_frame_start.set(0i32);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -873,6 +2620,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(0i32);
     mount_data.swim_frame_delay.set(12i32);
     mount_data.swim_frame_start.set(0i32);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -928,6 +2679,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(0i32);
     mount_data.swim_frame_delay.set(12i32);
     mount_data.swim_frame_start.set(0i32);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     g.mount.drill_texture_size.set(Vector2::new_f32_f32(80.0f32, 80.0f32));
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
@@ -984,6 +2739,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(0i32);
     mount_data.swim_frame_delay.set(12i32);
     mount_data.swim_frame_start.set(0i32);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     g.mount.scutlix_eye_positions.set(Arr::<Vector2>::new(10i32));
     g.mount.scutlix_eye_positions.get().at((0i32) as usize).set(Vector2::new_f32_f32(60.0f32, 2.0f32));
     g.mount.scutlix_eye_positions.get().at((1i32) as usize).set(Vector2::new_f32_f32(70.0f32, 6.0f32));
@@ -1095,6 +2854,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1104,7 +2867,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     unsafe { g.mount.mounts.r() }.at((11i32) as usize).set(mount_data.clone());
     mount_data.minecart.set(true);
     mount_data.delegations.set(mount_mount_delegates_data::new(g));
-    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.SparksMech"));
+    mount_data.delegations.get().minecart_dust.set(Fun::Method("delegate_methods_minecart::sparks_mech", Rc::new(delegate_methods_minecart::sparks_mech)));
     mount_data.spawn_dust.set(213i32);
     mount_data.buff.set(166i32);
     mount_data.height_boost.set(12i32);
@@ -1146,6 +2909,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.idle_frame_delay.set(0i32);
     mount_data.idle_frame_start.set(0i32);
     mount_data.idle_frame_loop.set(false);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1200,6 +2967,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(8i32);
     mount_data.swim_frame_delay.set(4i32);
     mount_data.swim_frame_start.set(15i32);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1209,7 +2980,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     unsafe { g.mount.mounts.r() }.at((13i32) as usize).set(mount_data.clone());
     mount_data.minecart.set(true);
     mount_data.delegations.set(mount_mount_delegates_data::new(g));
-    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.Sparks"));
+    mount_data.delegations.get().minecart_dust.set(Fun::Method("delegate_methods_minecart::sparks", Rc::new(delegate_methods_minecart::sparks)));
     mount_data.spawn_dust.set(213i32);
     mount_data.buff.set(184i32);
     mount_data.height_boost.set(10i32);
@@ -1251,6 +3022,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.idle_frame_delay.set(0i32);
     mount_data.idle_frame_start.set(0i32);
     mount_data.idle_frame_loop.set(false);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1312,6 +3087,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1358,6 +3137,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1412,6 +3195,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(0i32);
     mount_data.swim_frame_delay.set(0i32);
     mount_data.swim_frame_start.set(0i32);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1458,6 +3245,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.running_frame_count.get());
     mount_data.swim_frame_delay.set(10i32);
     mount_data.swim_frame_start.set(mount_data.running_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1530,6 +3321,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(1i32);
     mount_data.swim_frame_delay.set(5i32);
     mount_data.swim_frame_start.set(0i32);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1568,6 +3363,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.running_frame_count.set(10i32);
     mount_data.running_frame_delay.set(8i32);
     mount_data.running_frame_start.set(0i32);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1614,6 +3413,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.running_frame_count.get());
     mount_data.swim_frame_delay.set(20i32);
     mount_data.swim_frame_start.set(mount_data.running_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1670,6 +3473,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_delay.set(mount_data.running_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.running_frame_start.get());
     g.mount.santank_texture_size.set(Vector2::new_f32_f32(23.0f32, 2.0f32));
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1758,6 +3565,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1824,6 +3635,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.running_frame_count.set(6i32);
     mount_data.running_frame_delay.set(8i32);
     mount_data.running_frame_start.set(0i32);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1872,6 +3687,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(4i32);
     mount_data.swim_frame_delay.set(16i32);
     mount_data.swim_frame_start.set(0i32);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1935,6 +3754,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.idle_frame_delay.set(0i32);
     mount_data.idle_frame_start.set(0i32);
     mount_data.idle_frame_loop.set(false);
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -1943,8 +3766,12 @@ pub fn initialize<'a>(g: &'a Gen) {
     };
     unsafe { g.mount.mounts.r() }.at((52i32) as usize).set(mount_data.clone());
     mount_data.delegations.set(mount_mount_delegates_data::new(g));
-    mount_data.delegations.get().mouth_position.set(Fun::Cut("Mount.WolfMouthPosition"));
-    mount_data.delegations.get().hand_position.set(Fun::Cut("Mount.NoPosition"));
+    mount_data
+        .delegations
+        .get()
+        .mouth_position
+        .set(Fun::Method("delegate_methods_mount::wolf_mouth_position", Rc::new(delegate_methods_mount::wolf_mouth_position)));
+    mount_data.delegations.get().hand_position.set(Fun::Method("delegate_methods_mount::no_position", Rc::new(delegate_methods_mount::no_position)));
     mount_data.spawn_dust.set(31i32);
     mount_data.buff.set(342i32);
     mount_data.flight_time_max.set(0i32);
@@ -2042,6 +3869,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -2050,8 +3881,12 @@ pub fn initialize<'a>(g: &'a Gen) {
     };
     unsafe { g.mount.mounts.r() }.at((54i32) as usize).set(mount_data.clone());
     mount_data.delegations.set(mount_mount_delegates_data::new(g));
-    mount_data.delegations.get().mouth_position.set(Fun::Cut("Mount.VelociraptorMouthPosition"));
-    mount_data.delegations.get().hand_position.set(Fun::Cut("Mount.NoPosition"));
+    mount_data
+        .delegations
+        .get()
+        .mouth_position
+        .set(Fun::Method("delegate_methods_mount::velociraptor_mouth_position", Rc::new(delegate_methods_mount::velociraptor_mouth_position)));
+    mount_data.delegations.get().hand_position.set(Fun::Method("delegate_methods_mount::no_position", Rc::new(delegate_methods_mount::no_position)));
     mount_data.spawn_dust.set(31i32);
     mount_data.buff.set(370i32);
     mount_data.flight_time_max.set(0i32);
@@ -2093,6 +3928,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -2101,9 +3940,9 @@ pub fn initialize<'a>(g: &'a Gen) {
     };
     unsafe { g.mount.mounts.r() }.at((55i32) as usize).set(mount_data.clone());
     mount_data.delegations.set(mount_mount_delegates_data::new(g));
-    mount_data.delegations.get().mouth_position.set(Fun::Cut("Mount.NoPosition"));
-    mount_data.delegations.get().hand_position.set(Fun::Cut("Mount.NoPosition"));
-    mount_data.delegations.get().player_size.set(Fun::Cut("Mount.RatPlayerSize"));
+    mount_data.delegations.get().mouth_position.set(Fun::Method("delegate_methods_mount::no_position", Rc::new(delegate_methods_mount::no_position)));
+    mount_data.delegations.get().hand_position.set(Fun::Method("delegate_methods_mount::no_position", Rc::new(delegate_methods_mount::no_position)));
+    mount_data.delegations.get().player_size.set(Fun::Method("delegate_methods_mount::rat_player_size", Rc::new(delegate_methods_mount::rat_player_size)));
     mount_data.spawn_dust.set(31i32);
     mount_data.buff.set(374i32);
     mount_data.flight_time_max.set(0i32);
@@ -2147,6 +3986,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -2155,10 +3998,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     };
     unsafe { g.mount.mounts.r() }.at((56i32) as usize).set(mount_data.clone());
     mount_data.delegations.set(mount_mount_delegates_data::new(g));
-    mount_data.delegations.get().mouth_position.set(Fun::Cut("Mount.NoPosition"));
-    mount_data.delegations.get().hand_position.set(Fun::Cut("Mount.NoPosition"));
-    mount_data.delegations.get().player_size.set(Fun::Cut("Mount.BatPlayerSize"));
-    mount_data.delegations.get().dash_dust.set(Fun::Cut("Mount.BatDashDust"));
+    mount_data.delegations.get().mouth_position.set(Fun::Method("delegate_methods_mount::no_position", Rc::new(delegate_methods_mount::no_position)));
+    mount_data.delegations.get().hand_position.set(Fun::Method("delegate_methods_mount::no_position", Rc::new(delegate_methods_mount::no_position)));
+    mount_data.delegations.get().player_size.set(Fun::Method("delegate_methods_mount::bat_player_size", Rc::new(delegate_methods_mount::bat_player_size)));
+    mount_data.delegations.get().dash_dust.set(Fun::Method("delegate_methods_mount::bat_dash_dust", Rc::new(delegate_methods_mount::bat_dash_dust)));
     mount_data.spawn_dust.set(31i32);
     mount_data.buff.set(377i32);
     mount_data.flight_time_max.set(320i32);
@@ -2208,6 +4051,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.flying_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.flying_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.flying_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -2216,10 +4063,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     };
     unsafe { g.mount.mounts.r() }.at((61i32) as usize).set(mount_data.clone());
     mount_data.delegations.set(mount_mount_delegates_data::new(g));
-    mount_data.delegations.get().mouth_position.set(Fun::Cut("Mount.NoPosition"));
-    mount_data.delegations.get().hand_position.set(Fun::Cut("Mount.NoPosition"));
-    mount_data.delegations.get().player_size.set(Fun::Cut("Mount.PixiePlayerSize"));
-    mount_data.delegations.get().dash_dust.set(Fun::Cut("Mount.PixieDashDust"));
+    mount_data.delegations.get().mouth_position.set(Fun::Method("delegate_methods_mount::no_position", Rc::new(delegate_methods_mount::no_position)));
+    mount_data.delegations.get().hand_position.set(Fun::Method("delegate_methods_mount::no_position", Rc::new(delegate_methods_mount::no_position)));
+    mount_data.delegations.get().player_size.set(Fun::Method("delegate_methods_mount::pixie_player_size", Rc::new(delegate_methods_mount::pixie_player_size)));
+    mount_data.delegations.get().dash_dust.set(Fun::Method("delegate_methods_mount::pixie_dash_dust", Rc::new(delegate_methods_mount::pixie_dash_dust)));
     mount_data.spawn_dust.set(43i32);
     mount_data.spawn_dust_no_gravity.set(true);
     mount_data.buff.set(384i32);
@@ -2270,6 +4117,10 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount_data.swim_frame_count.set(mount_data.flying_frame_count.get());
     mount_data.swim_frame_delay.set(mount_data.flying_frame_delay.get());
     mount_data.swim_frame_start.set(mount_data.flying_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        mount_data.texture_width.set(32i32);
+        mount_data.texture_height.set(32i32);
+    }
     mount_data = {
         let o_ = Ref::new(mount_mount_data::Object::default());
         o_.light_color.set(Vector3::one());
@@ -2336,6 +4187,79 @@ pub fn initialize<'a>(g: &'a Gen) {
     mount::set_as_chillet(g, mount_data.clone(), 392i32, Cut, true);
 }
 
+/// `Mount.JumpHeight` (Mount.cs:2815).
+#[inline]
+pub fn jump_height<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut x_velocity: f32) -> i32 {
+    let mut num: i32 = this.data.get().jump_height.get();
+    match this.type_.get() {
+        0i32 => {
+            num = (num + i32_f64(((math::abs_f32(x_velocity) / 4.0f32) as f64)));
+        }
+        1i32 => {
+            num = (num + i32_f64(((math::abs_f32(x_velocity) / 2.5f32) as f64)));
+        }
+        4i32 | 49i32 => {
+            if (this.frame_state.get() == 4i32) {
+                num = (num + 5i32);
+            }
+        }
+        _ => {}
+    }
+    if this.should_super_cart.get() {
+        num = g.mount.super_cart_jump_height.get();
+    }
+    return num;
+}
+
+/// `Mount.JumpSpeed` (Mount.cs:2841).
+#[inline]
+pub fn jump_speed<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut x_velocity: f32) -> f32 {
+    let mut num: f32 = this.data.get().jump_speed.get();
+    match this.type_.get() {
+        0i32 | 1i32 => {
+            num = (num + (math::abs_f32(x_velocity) / 7.0f32));
+        }
+        4i32 | 49i32 => {
+            if (this.frame_state.get() == 4i32) {
+                num = (num + 2.5f32);
+            }
+        }
+        _ => {}
+    }
+    if this.should_super_cart.get() {
+        num = g.mount.super_cart_jump_speed.get();
+    }
+    return num;
+}
+
+/// `Mount.MeowcartBumperSound` (Mount.cs:669).
+#[inline]
+pub fn meowcart_bumper_sound<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut position: Vector2, mut width: i32, mut height: i32) {
+    crate::effects::sound_of_near(
+        g,
+        37i32,
+        (i32_f64((position.x as f64)) + (width / 2i32)),
+        (i32_f64((position.y as f64)) + (height / 2i32)),
+        3i32,
+        1.0f32,
+        0.0f32,
+    );
+}
+
+/// `Mount.MeowcartLandingSound` (Mount.cs:664).
+#[inline]
+pub fn meowcart_landing_sound<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut position: Vector2, mut width: i32, mut height: i32) {
+    crate::effects::sound_of_near(
+        g,
+        37i32,
+        (i32_f64((position.x as f64)) + (width / 2i32)),
+        (i32_f64((position.y as f64)) + (height / 2i32)),
+        5i32,
+        1.0f32,
+        0.0f32,
+    );
+}
+
 /// `Mount..ctor` (Mount.cs:674).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<mount::Object> {
@@ -2372,6 +4296,30 @@ pub fn reset<'a>(g: &'a Gen, this: &Ref<mount::Object>) {
     this.ability_charge.set(0i32);
     this.aiming.set(false);
     this.should_super_cart.set(false);
+}
+
+/// `Mount.ResetFlightTime` (Mount.cs:5328).
+#[inline]
+pub fn reset_flight_time<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) {
+    this.fly_time.set((if this.active.get() { this.data.get().flight_time_max.get() } else { 0i32 }));
+    if (this.type_.get() == 0i32) {
+        this.fly_time.set((this.fly_time.get() + i32_f64(((math::abs_f32(mounted_player.velocity.get().x) * 20.0f32) as f64))));
+    }
+    if (this.type_.get() == 54i32) {
+        this.fly_time.set(mounted_player.wing_time_max.get());
+    }
+}
+
+/// `Mount.ResetHeadPosition` (Mount.cs:5349).
+#[inline]
+pub fn reset_head_position<'a>(g: &'a Gen, this: &Ref<mount::Object>) {
+    if this.aiming.get() {
+        this.aiming.set(false);
+        if (this.type_.get() != 46i32) {
+            this.frame_extra.set(0i32);
+        }
+        this.flip_draw.set(false);
+    }
 }
 
 /// `Mount.SetAsChillet` (Mount.cs:2675).
@@ -2466,6 +4414,10 @@ pub fn set_as_chillet<'a>(g: &'a Gen, mut new_mount: Ref<mount_mount_data::Objec
     new_mount.swim_frame_count.set(new_mount.in_air_frame_count.get());
     new_mount.swim_frame_delay.set(new_mount.in_air_frame_delay.get());
     new_mount.swim_frame_start.set(new_mount.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        new_mount.texture_width.set(32i32);
+        new_mount.texture_height.set(32i32);
+    }
 }
 
 /// `Mount.SetAsHorse` (Mount.cs:2612).
@@ -2551,6 +4503,10 @@ pub fn set_as_horse<'a>(g: &'a Gen, mut new_mount: Ref<mount_mount_data::Object>
     new_mount.swim_frame_count.set(new_mount.in_air_frame_count.get());
     new_mount.swim_frame_delay.set(new_mount.in_air_frame_delay.get());
     new_mount.swim_frame_start.set(new_mount.in_air_frame_start.get());
+    if (g.main.net_mode.get() != 2i32) {
+        new_mount.texture_width.set(32i32);
+        new_mount.texture_height.set(32i32);
+    }
 }
 
 /// `Mount.SetAsMinecart` (Mount.cs:2752).
@@ -2564,7 +4520,7 @@ pub fn set_as_minecart<'a>(
 ) {
     new_mount.minecart.set(true);
     new_mount.delegations.set(mount_mount_delegates_data::new(g));
-    new_mount.delegations.get().minecart_dust.set(Fun::Cut("Minecart.Sparks"));
+    new_mount.delegations.get().minecart_dust.set(Fun::Method("delegate_methods_minecart::sparks", Rc::new(delegate_methods_minecart::sparks)));
     new_mount.spawn_dust.set(213i32);
     new_mount.buff.set(buff);
     new_mount.height_boost.set(10i32);
@@ -2606,6 +4562,10 @@ pub fn set_as_minecart<'a>(
     new_mount.idle_frame_delay.set(0i32);
     new_mount.idle_frame_start.set(0i32);
     new_mount.idle_frame_loop.set(false);
+    if (g.main.net_mode.get() != 2i32) {
+        new_mount.texture_width.set(32i32);
+        new_mount.texture_height.set(32i32);
+    }
 }
 
 /// `Mount.SetAsRollerSkate` (Mount.cs:2574).
@@ -2638,4 +4598,2423 @@ pub fn set_as_roller_skate<'a>(g: &'a Gen, mut new_mount: Ref<mount_mount_data::
     new_mount.standing_frame_count.set(1i32);
     new_mount.standing_frame_delay.set(6i32);
     new_mount.standing_frame_start.set(0i32);
+    if (g.main.net_mode.get() != 2i32) {
+        new_mount.texture_width.set(1i32);
+        new_mount.texture_height.set(1i32);
+    }
+}
+
+/// `Mount.SetMount` (Mount.cs:6269).
+pub fn set_mount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut m: i32, mut mounted_player: Ref<player::Object>) {
+    if ((((this.type_.get() == m) || (m <= (-1i32))) || (m >= g.mount_id.count.get())) || ((m == 5i32) && mounted_player.wet.get())) {
+        return;
+    }
+    if this.active.get() {
+        player::clear_buff(g, &mounted_player, this.data.get().buff.get());
+        if mount::get_any_track_rider(g, this) {
+            mounted_player.cart_flip.set(false);
+            mounted_player.last_boost.set(Vector2::zero());
+        }
+        mounted_player.full_rotation.set(0.0f32);
+        mounted_player.full_rotation_origin.set(Vector2::zero());
+        this.mount_specific_data.set(Default::default());
+    } else {
+        this.active.set(true);
+    }
+    this.fly_time.set(0i32);
+    this.type_.set(m);
+    this.data.set(unsafe { g.mount.mounts.r() }.at((m) as usize).get());
+    this.fatigue_max.set((this.data.get().fatigue_max.get() as f32));
+    if (!mounted_player.is_display_doll_or_inanimate.get() && (mounted_player.who_am_i.get() == g.main.my_player.get())) {
+        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), mounted_player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    player::add_buff(g, &mounted_player, this.data.get().buff.get(), 3600i32, false);
+    this.flip_draw.set(false);
+    if (this.type_.get() == 44i32) {
+        mounted_player.velocity.set(Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), 0.2f32));
+        mounted_player.dash.set(0i32);
+        mounted_player.dash_type.set(0i32);
+        mounted_player.dash_delay.set(0i32);
+        mounted_player.dash_time.set(0i32);
+    }
+    if ((this.type_.get() == 9i32) && (this.ability_cooldown.get() < 20i32)) {
+        this.ability_cooldown.set(20i32);
+    }
+    if ((this.type_.get() == 46i32) && (this.ability_cooldown.get() < 40i32)) {
+        this.ability_cooldown.set(40i32);
+    }
+    let mut player_size: Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool> = this.data.get().delegations.get().player_size.get();
+    let mut size: Option<Vector2> = Default::default();
+    if ((!player_size.is_null() && player_size.f()(g, mounted_player.clone(), &mut size)) && size.is_some()) {
+        let mut value: Vector2 = size.expect("InvalidOperationException");
+        let mut bottom: Vector2 = player::entity_get_bottom(g, &mounted_player);
+        mounted_player.position.set(player::entity_get_bottom(g, &mounted_player));
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { mounted_player.shadow_pos.r() }.len()) {
+                {
+                    let v_ = &unsafe { mounted_player.shadow_pos.r() }.at((i) as usize);
+                    let n_ = (v_.get().x + ((mounted_player.width.get() / 2i32) as f32));
+                    let mut t_ = v_.get();
+                    t_.x = n_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &unsafe { mounted_player.shadow_pos.r() }.at((i) as usize);
+                    let n_ = (v_.get().y + (mounted_player.height.get() as f32));
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                i += 1;
+            }
+        }
+        mounted_player.width.set(i32_f64((value.x as f64)));
+        mounted_player.height.set(i32_f64((value.y as f64)));
+        mounted_player.position.set(Vector2::new_f32_f32((bottom.x - (value.x / 2.0f32)), (bottom.y - (mounted_player.height.get() as f32))));
+        {
+            let mut j: i32 = 0i32;
+            while (j < unsafe { mounted_player.shadow_pos.r() }.len()) {
+                {
+                    let v_ = &unsafe { mounted_player.shadow_pos.r() }.at((j) as usize);
+                    let n_ = (v_.get().x - ((mounted_player.width.get() / 2i32) as f32));
+                    let mut t_ = v_.get();
+                    t_.x = n_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &unsafe { mounted_player.shadow_pos.r() }.at((j) as usize);
+                    let n_ = (v_.get().y - (mounted_player.height.get() as f32));
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                j += 1;
+            }
+        }
+    } else {
+        {
+            let v_ = &mounted_player.position;
+            let n_ = (v_.get().y + (mounted_player.height.get() as f32));
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        {
+            let mut k: i32 = 0i32;
+            while (k < unsafe { mounted_player.shadow_pos.r() }.len()) {
+                {
+                    let v_ = &unsafe { mounted_player.shadow_pos.r() }.at((k) as usize);
+                    let n_ = (v_.get().y + (mounted_player.height.get() as f32));
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                k += 1;
+            }
+        }
+        mounted_player.height.set((42i32 + this.data.get().height_boost.get()));
+        {
+            let v_ = &mounted_player.position;
+            let n_ = (v_.get().y - (mounted_player.height.get() as f32));
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        {
+            let mut l: i32 = 0i32;
+            while (l < unsafe { mounted_player.shadow_pos.r() }.len()) {
+                {
+                    let v_ = &unsafe { mounted_player.shadow_pos.r() }.at((l) as usize);
+                    let n_ = (v_.get().y - (mounted_player.height.get() as f32));
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                l += 1;
+            }
+        }
+    }
+    player::reset_advanced_shadows(g, &mounted_player);
+    if ((this.type_.get() == 7i32) || (this.type_.get() == 8i32)) {
+        mounted_player
+            .full_rotation_origin
+            .set(Vector2::new_f32_f32(((mounted_player.width.get() / 2i32) as f32), ((mounted_player.height.get() / 2i32) as f32)));
+    }
+    let mut type_: i32 = this.type_.get();
+    if (((type_ - 62i32) as u32) <= 3u32) {
+        crate::effects::sound_at(g, &g.sound_id.pal_chillet.get(), player::entity_get_center(g, &mounted_player), 0.0f32, 1.0f32);
+    }
+    if (this.type_.get() == 8i32) {
+        this.mount_specific_data.set(Any::object(mount_drill_mount_data::new(g)));
+    }
+    if (this.type_.get() == 35i32) {
+        this.mount_specific_data.set(Any::object(mount_extra_frame_mount_data::new(g)));
+    }
+    if (this.type_.get() == 54i32) {
+        this.mount_specific_data.set(Any::object(mount_selective_flying_mount_data::new(g)));
+    }
+    mount::finalize_mount_data(g, this, m, mounted_player.clone());
+    mount::do_spawn_dust(g, this, mounted_player.clone(), false);
+    if ((this.type_.get() == 38i32) && (mounted_player.who_am_i.get() == g.main.my_player.get())) {
+        achievements_helper::notify_progression_event(g, 32i32);
+    }
+}
+
+/// `Mount.StartAbilityCharge` (Mount.cs:2908).
+#[inline]
+pub fn start_ability_charge<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) {
+    if (g.main.my_player.get() == mounted_player.who_am_i.get()) {
+        let mut type_: i32 = this.type_.get();
+        if (type_ == 9i32) {
+            let mut type2: i32 = 441i32;
+            let mut num: f32 = (g.main.screen_position.get().x + (g.main.mouse_x.get() as f32));
+            let mut num2: f32 = (g.main.screen_position.get().y + (g.main.mouse_y.get() as f32));
+            let mut ai: f32 = (num - mounted_player.position.get().x);
+            let mut ai2: f32 = (num2 - mounted_player.position.get().y);
+            projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                g,
+                mount::get_projectile_spawn_source(g, this, mounted_player.clone()),
+                num,
+                num2,
+                0.0f32,
+                0.0f32,
+                type2,
+                0i32,
+                0.0f32,
+                mounted_player.who_am_i.get(),
+                ai,
+                ai2,
+                0.0f32,
+                Default::default(),
+            );
+            this.ability_charging.set(true);
+        }
+    } else {
+        let mut type_: i32 = this.type_.get();
+        if (type_ == 9i32) {
+            this.ability_charging.set(true);
+        }
+    }
+}
+
+/// `Mount.StopAbilityCharge` (Mount.cs:2934).
+#[inline]
+pub fn stop_ability_charge<'a>(g: &'a Gen, this: &Ref<mount::Object>) {
+    let mut type_: i32 = this.type_.get();
+    if ((type_ == 9i32) || (type_ == 46i32)) {
+        this.ability_charging.set(false);
+        this.ability_cooldown.set(this.data.get().ability_cooldown.get());
+        this.ability_duration.set(this.data.get().ability_duration.get());
+    }
+}
+
+/// `Mount.TryBeginningFlight` (Mount.cs:4575).
+pub fn try_beginning_flight<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut state: i32) {
+    if (((((((this.frame_state.get() == state) || mounted_player.tongued.get()) || ((state != 2i32) && (state != 3i32))) || !mount::can_hover(g, this))
+        || mounted_player.control_up.get())
+        || mounted_player.control_down.get())
+        || mounted_player.control_jump.get())
+    {
+        return;
+    }
+    let mut velocity: Vector2 = Vector2::op_multiply_vector2_f32(Vector2::unit_y(), mounted_player.grav_dir.get());
+    if (collision::tile_collision(
+        g,
+        Vector2::op_addition(mounted_player.position.get(), Vector2::new_f32_f32(0.0f32, (-0.001f32))),
+        velocity,
+        mounted_player.width.get(),
+        mounted_player.height.get(),
+        false,
+        false,
+        i32_f64((mounted_player.grav_dir.get() as f64)),
+        false,
+        false,
+        true,
+    )
+    .y != 0.0f32)
+    {
+        if mount::does_hover_ignores_fatigue(g, this) {
+            {
+                let v_ = &mounted_player.position;
+                let n_ = (v_.get().y + (-0.001f32));
+                let mut t_ = v_.get();
+                t_.y = n_;
+                v_.set(t_);
+            }
+            return;
+        }
+        let mut num: f32 = (mounted_player.gravity.get() * mounted_player.grav_dir.get());
+        {
+            let v_ = &mounted_player.position;
+            let n_ = (v_.get().y - mounted_player.velocity.get().y);
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &mounted_player.velocity;
+            let n_ = (v_.get().y - num);
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+    }
+}
+
+/// `Mount.TryDismount` (Mount.cs:6209).
+#[inline]
+pub fn try_dismount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) -> bool {
+    return (mount::try_dismount_with_result(g, this, mounted_player.clone()) == 0i32);
+}
+
+/// `Mount.TryDismountWithResult` (Mount.cs:6199).
+#[inline]
+pub fn try_dismount_with_result<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) -> i32 {
+    let mut dismount_check_result: i32 = mount::can_dismount_with_result(g, this, mounted_player.clone());
+    if (dismount_check_result == 0i32) {
+        mount::dismount(g, this, mounted_player.clone(), false);
+    }
+    return dismount_check_result;
+}
+
+/// `Mount.TryEarlyDismount` (Mount.cs:6705).
+#[inline]
+pub fn try_early_dismount<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut player: Ref<player::Object>) {
+    if ((mount::get_active2(g, this) && this.data.get().dismounts_on_item_use.get()) && mount::can_dismount(g, this, player.clone())) {
+        mount::dismount(g, this, player.clone(), false);
+    }
+}
+
+/// `Mount.TryLanding` (Mount.cs:4610).
+#[inline]
+pub fn try_landing<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) {
+    if (((((this.frame_state.get() == 3i32) || (this.frame_state.get() == 2i32)) && !mounted_player.control_up.get()) && !mounted_player.control_down.get())
+        && !mounted_player.control_jump.get())
+    {
+        let mut velocity: Vector2 =
+            Vector2::op_multiply_vector2_f32(Vector2::op_multiply_vector2_f32(Vector2::unit_y(), mounted_player.grav_dir.get()), 4.0f32);
+        if (collision::tile_collision(
+            g,
+            mounted_player.position.get(),
+            velocity,
+            mounted_player.width.get(),
+            mounted_player.height.get(),
+            false,
+            false,
+            i32_f64((mounted_player.grav_dir.get() as f64)),
+            false,
+            false,
+            true,
+        )
+        .y == 0.0f32)
+        {
+            mount::update_frame(
+                g,
+                this,
+                mounted_player.clone(),
+                mount::get_intended_grounded_frame(g, this, mounted_player.clone()),
+                mounted_player.velocity.get(),
+            );
+        }
+    }
+}
+
+/// `Mount.TryStabilizingSmallMountPositionBetweenSlopes` (Mount.cs:3573).
+#[inline]
+pub fn try_stabilizing_small_mount_position_between_slopes<'a>(g: &'a Gen, mut mounted_player: Ref<player::Object>) {
+    if (mounted_player.height.get() < 42i32) {
+        let mut vec: Vector4 = collision::slope_collision(
+            g,
+            mounted_player.position.get(),
+            mounted_player.velocity.get(),
+            mounted_player.width.get(),
+            mounted_player.height.get(),
+            0.0f32,
+            false,
+            false,
+        );
+        mounted_player.position.set(utils::xy(g, vec));
+    }
+}
+
+/// `Mount.UpdateAfterEquips` (Mount.cs:2995).
+pub fn update_after_equips<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) {
+    if !this.active.get() {
+        return;
+    }
+    if (this.type_.get() == 54i32) {
+        let mut flag: bool = (mounted_player.wings_logic.get() > 0i32);
+        this.mount_specific_data.get().to::<Ref<mount_selective_flying_mount_data::Object>>().allowed_to_fly.set(flag);
+        if (flag && mounted_player.empress_brooch.get()) {
+            this.fly_time.set(mounted_player.wing_time_max.get());
+        }
+    }
+    if (this.type_.get() != 55i32) {
+        return;
+    }
+    mounted_player.spiked_boots.set(mounted_player.spiked_boots.get() + 1);
+    mounted_player.full_rotation_origin.set(Vector2::op_division_vector2_f32(player::entity_get_size(g, &mounted_player), 2.0f32));
+    if (mounted_player.slide_dir.get() >= 1i32) {
+        if ((1.5707964f32 - math::abs_f32(mounted_player.full_rotation.get())) <= 0.1f32) {
+            mounted_player.full_rotation.set((-1.5707964f32));
+        } else {
+            mounted_player.full_rotation.set(utils::angle_lerp(g, mounted_player.full_rotation.get(), (-1.5707964f32), 0.5f32));
+        }
+    } else if (mounted_player.slide_dir.get() <= (-1i32)) {
+        if ((1.5707964f32 - math::abs_f32(mounted_player.full_rotation.get())) <= 0.1f32) {
+            mounted_player.full_rotation.set(1.5707964f32);
+        } else {
+            mounted_player.full_rotation.set(utils::angle_lerp(g, mounted_player.full_rotation.get(), 1.5707964f32, 0.5f32));
+        }
+    } else if (math::abs_f32(mounted_player.full_rotation.get()) <= 0.1f32) {
+        mounted_player.full_rotation.set(0.0f32);
+    } else {
+        mounted_player.full_rotation.set(utils::angle_lerp(g, mounted_player.full_rotation.get(), 0.0f32, 0.5f32));
+    }
+}
+
+/// `Mount.UpdateDrill` (Mount.cs:3048).
+#[inline]
+pub fn update_drill<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut control_up: bool, mut control_down: bool) {
+    let mut drill_mount_data: Ref<mount_drill_mount_data::Object> = this.mount_specific_data.get().to::<Ref<mount_drill_mount_data::Object>>();
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { drill_mount_data.beams.r() }.len()) {
+            let mut drill_beam: Ref<mount_drill_beam::Object> = unsafe { drill_mount_data.beams.r() }.at((i) as usize).get();
+            if (drill_beam.cooldown.get() > 1i32) {
+                drill_beam.cooldown.set(drill_beam.cooldown.get() - 1);
+            } else if (drill_beam.cooldown.get() == 1i32) {
+                drill_beam.cooldown.set(0i32);
+                drill_beam.cur_tile_target.set(g.point16.negative_one.get());
+            }
+            i += 1;
+        }
+    }
+    drill_mount_data.diode_rotation.set(((drill_mount_data.diode_rotation.get() * 0.85f32) + (0.15f32 * drill_mount_data.diode_rotation_target.get())));
+    if (drill_mount_data.beam_cooldown.get() > 0i32) {
+        drill_mount_data.beam_cooldown.set(drill_mount_data.beam_cooldown.get() - 1);
+    }
+}
+
+/// `Mount.UpdateEffects` (Mount.cs:4856).
+pub fn update_effects<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) {
+    mounted_player.auto_jump.set(mount::get_auto_jump(g, this));
+    this.should_super_cart.set((unsafe { g.mount_id_sets.cart.r() }.at((this.type_.get()) as usize).get() && player::get_using_super_cart(g, &mounted_player)));
+    if this.should_super_cart.get() {
+        mount::cast_super_cart_laser(g, this, mounted_player.clone());
+        let mut num: f32 = (1.0f32 + ((math::abs_f32(mounted_player.velocity.get().x) / mount::get_run_speed(g, this)) * 2.5f32));
+        mounted_player.stat_defense.set((mounted_player.stat_defense.get() + i32_f64(((2.0f32 * num) as f64))));
+    }
+    's1: {
+        match this.type_.get() {
+            62i32 | 63i32 | 64i32 | 65i32 => {
+                mounted_player.melee_damage.set((mounted_player.melee_damage.get() + 0.1f32));
+                mounted_player.ranged_damage.set((mounted_player.ranged_damage.get() + 0.1f32));
+                mounted_player.magic_damage.set((mounted_player.magic_damage.get() + 0.1f32));
+                mounted_player.minion_damage.set((mounted_player.minion_damage.get() + 0.1f32));
+            }
+            23i32 => {
+                let mut pos3: Vector2 = Vector2::op_addition(
+                    Vector2::op_addition(
+                        player::entity_get_center(g, &mounted_player),
+                        mount::get_witch_broom_trinket_origin_offset(g, this, mounted_player.clone()),
+                    ),
+                    Vector2::op_multiply_vector2_f32(
+                        utils::to_rotation_vector2(g, (mount::get_witch_broom_trinket_rotation(g, this, mounted_player.clone()) + 1.5707964f32)),
+                        11.0f32,
+                    ),
+                );
+                let mut rgb: Vector3 = Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(1.0f32, 0.75f32, 0.5f32), 0.85f32);
+                let mut vector11: Vector2 = player::rotated_relative_point(g, &mounted_player, pos3, false, true, 0i32);
+                ();
+                if (g.rand().next_i32(45i32) == 0i32) {
+                    let mut vector12: Vector2 = utils::next_vector2_circular(g, g.rand().clone(), 4.0f32, 4.0f32);
+                    let mut dust3: Ref<dust::Object> = dust::new_dust_perfect(
+                        g,
+                        Vector2::op_addition(vector11, vector12),
+                        43i32,
+                        Some(Vector2::zero()),
+                        254i32,
+                        Color::new_i32_i32_i32_i32(255i32, 255i32, 0i32, 255i32),
+                        0.3f32,
+                    );
+                    if Vector2::op_inequality(vector12, Vector2::zero()) {
+                        dust3.velocity.set(Vector2::op_multiply_vector2_f32(utils::direction_to(g, vector11, dust3.position.get()), 0.2f32));
+                    }
+                    dust3.fade_in.set(0.3f32);
+                    dust3.no_light_emittance.set(true);
+                    dust3.custom_data.set(Any::Entity(Entity::from(mounted_player.clone())));
+                    let _ = Cut;
+                }
+                let mut num13: f32 = 0.1f32;
+                num13 = (num13 + (mounted_player.velocity.get().length() / 30.0f32));
+                let mut pos4: Vector2 = Vector2::op_addition(
+                    player::entity_get_center(g, &mounted_player),
+                    Vector2::new_f32_f32(
+                        (18.0f32 - ((20.0f32 * utils::next_float_unified_random(g, g.rand().clone())) * (mounted_player.direction.get() as f32))),
+                        12.0f32,
+                    ),
+                );
+                let mut pos5: Vector2 = Vector2::op_addition(
+                    player::entity_get_center(g, &mounted_player),
+                    Vector2::new_f32_f32(((52i32 * mounted_player.direction.get()) as f32), (-6.0f32)),
+                );
+                pos4 = player::rotated_relative_point(g, &mounted_player, pos4, false, true, 0i32);
+                pos5 = player::rotated_relative_point(g, &mounted_player, pos5, false, true, 0i32);
+                if !(utils::next_float_unified_random(g, g.rand().clone()) <= num13) {
+                    break 's1;
+                }
+                let mut num14: f32 = utils::next_float_unified_random(g, g.rand().clone());
+                {
+                    let mut num15: f32 = 0.0f32;
+                    while (num15 < 1.0f32) {
+                        if (g.rand().next_i32(15i32) == 0i32) {
+                            let mut spinningpoint: Vector2 = Vector2::op_multiply_vector2_f32(
+                                Vector2::op_multiply_vector2_vector2(
+                                    utils::to_rotation_vector2(g, ((6.2831855f32 * num15) + num14)),
+                                    Vector2::new_f32_f32(0.5f32, 1.0f32),
+                                ),
+                                4.0f32,
+                            );
+                            spinningpoint =
+                                utils::rotated_by_vector2_f64_vector2(g, spinningpoint, (mounted_player.full_rotation.get() as f64), Default::default());
+                            let mut dust4: Ref<dust::Object> = dust::new_dust_perfect(
+                                g,
+                                Vector2::op_addition(pos4, spinningpoint),
+                                43i32,
+                                Some(Vector2::zero()),
+                                254i32,
+                                Color::new_i32_i32_i32_i32(255i32, 255i32, 0i32, 255i32),
+                                0.3f32,
+                            );
+                            dust4.velocity.set(Vector2::op_addition(
+                                Vector2::op_multiply_vector2_f32(spinningpoint, 0.025f32),
+                                Vector2::op_multiply_vector2_f32(utils::direction_to(g, pos5, dust4.position.get()), 0.5f32),
+                            ));
+                            dust4.fade_in.set(0.3f32);
+                            dust4.no_light_emittance.set(true);
+                            let _ = Cut;
+                        }
+                        num15 = (num15 + 0.125f32);
+                    }
+                }
+            }
+            25i32 => {
+                mount::do_gem_minecart_effect(g, this, mounted_player.clone(), 86i32);
+            }
+            26i32 => {
+                mount::do_gem_minecart_effect(g, this, mounted_player.clone(), 87i32);
+            }
+            27i32 => {
+                mount::do_gem_minecart_effect(g, this, mounted_player.clone(), 88i32);
+            }
+            28i32 => {
+                mount::do_gem_minecart_effect(g, this, mounted_player.clone(), 89i32);
+            }
+            29i32 => {
+                mount::do_gem_minecart_effect(g, this, mounted_player.clone(), 90i32);
+            }
+            30i32 => {
+                mount::do_gem_minecart_effect(g, this, mounted_player.clone(), 91i32);
+            }
+            31i32 => {
+                mount::do_gem_minecart_effect(g, this, mounted_player.clone(), 262i32);
+            }
+            9i32 | 46i32 => {
+                if (this.type_.get() == 46i32) {
+                    mounted_player.has_jump_option_santank.set(true);
+                }
+                let mut center: Vector2 = player::entity_get_center(g, &mounted_player);
+                let mut vector: Vector2 = center;
+                let mut flag2: bool = false;
+                let mut num2: f32 = 1500.0f32;
+                let mut num3: f32 = 850.0f32;
+                {
+                    let mut i: i32 = 0i32;
+                    while (i < g.main.max_np_cs.get()) {
+                        'c4: {
+                            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+                            if !npc::can_be_chased_by(g, &n_pc, Any::object(this.clone()), false) {
+                                break 'c4;
+                            }
+                            let mut v: Vector2 = Vector2::op_subtraction(npc::entity_get_center(g, &n_pc), center);
+                            let mut num4: f32 = v.length();
+                            if ((num4 < num3) && (((Vector2::distance_vector2_vector2(vector, center) > num4) && (num4 < num2)) || !flag2)) {
+                                let mut flag3: bool = true;
+                                let mut num5: f32 = math::abs_f32(utils::to_rotation_vector2_(g, v));
+                                if ((mounted_player.direction.get() == 1i32) && ((num5 as f64) > 1.047197594907988f64)) {
+                                    flag3 = false;
+                                } else if ((mounted_player.direction.get() == (-1i32)) && ((num5 as f64) < 2.0943951461045853f64)) {
+                                    flag3 = false;
+                                }
+                                if (collision::can_hit_line(g, center, 0i32, 0i32, n_pc.position.get(), n_pc.width.get(), n_pc.height.get()) & flag3) {
+                                    num2 = num4;
+                                    vector = npc::entity_get_center(g, &n_pc);
+                                    flag2 = true;
+                                }
+                            }
+                        }
+                        i += 1;
+                    }
+                }
+                if flag2 {
+                    let mut flag4: bool = (this.ability_cooldown.get() == 0i32);
+                    if (this.type_.get() == 46i32) {
+                        flag4 = ((this.ability_cooldown.get() % 10i32) == 0i32);
+                    }
+                    if (flag4 && (mounted_player.who_am_i.get() == g.main.my_player.get())) {
+                        mount::aim_ability(g, this, mounted_player.clone(), vector);
+                        if (this.ability_cooldown.get() == 0i32) {
+                            mount::stop_ability_charge(g, this);
+                        }
+                        mount::use_ability(g, this, mounted_player.clone(), vector, false);
+                    } else {
+                        mount::aim_ability(g, this, mounted_player.clone(), vector);
+                        this.ability_charging.set(true);
+                    }
+                } else {
+                    this.ability_charging.set(false);
+                    mount::reset_head_position(g, this);
+                }
+            }
+            10i32 => {
+                mounted_player.has_jump_option_unicorn.set(true);
+                if (math::abs_f32(mounted_player.velocity.get().x)
+                    > (mount::get_dash_speed(g, &mounted_player.mount.get()) - (mount::get_run_speed(g, &mounted_player.mount.get()) / 2.0f32)))
+                {
+                    mounted_player.no_knockback.set(true);
+                }
+                if ((mounted_player.item_animation.get() > 0i32)
+                    && (mounted_player.inventory.get().at((player::get_selected_item(g, &mounted_player)) as usize).get().type_.get() == 1260i32))
+                {
+                    achievements_helper::handle_special_event(g, mounted_player.clone(), 5i32);
+                }
+            }
+            47i32 => {
+                mounted_player.has_jump_option_wall_of_flesh_goat.set(true);
+                if (math::abs_f32(mounted_player.velocity.get().x)
+                    > (mount::get_dash_speed(g, &mounted_player.mount.get()) - (mount::get_run_speed(g, &mounted_player.mount.get()) / 2.0f32)))
+                {
+                    mounted_player.no_knockback.set(true);
+                }
+            }
+            14i32 => {
+                mounted_player.has_jump_option_basilisk.set(true);
+                if (math::abs_f32(mounted_player.velocity.get().x)
+                    > (mount::get_dash_speed(g, &mounted_player.mount.get()) - (mount::get_run_speed(g, &mounted_player.mount.get()) / 2.0f32)))
+                {
+                    mounted_player.no_knockback.set(true);
+                }
+            }
+            40i32 | 41i32 | 42i32 => {
+                if (math::abs_f32(mounted_player.velocity.get().x)
+                    > (mount::get_dash_speed(g, &mounted_player.mount.get()) - (mount::get_run_speed(g, &mounted_player.mount.get()) / 2.0f32)))
+                {
+                    mounted_player.no_knockback.set(true);
+                }
+            }
+            12i32 => {
+                if player::get_mount_fishron_special(g, &mounted_player) {
+                    let mut vector10: Vector3 = (Color::default()).to_vector3();
+                    vector10 = Vector3::op_multiply_vector3_f32(vector10, 0.4f32);
+                    let mut point: Point = utils::to_tile_coordinates_vector2(
+                        g,
+                        Vector2::op_addition(
+                            Vector2::op_addition(
+                                player::entity_get_center(g, &mounted_player),
+                                Vector2::op_multiply_vector2_f32(
+                                    Vector2::op_multiply_vector2_f32(Vector2::unit_x(), (mounted_player.direction.get() as f32)),
+                                    20.0f32,
+                                ),
+                            ),
+                            Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), 10.0f32),
+                        ),
+                    );
+                    if !world_gen::solid_tile_i32_i32_bool(g, point.x, point.y, false) {
+                        ();
+                    } else {
+                        ();
+                    }
+                    mounted_player.melee_damage.set((mounted_player.melee_damage.get() + 0.15f32));
+                    mounted_player.ranged_damage.set((mounted_player.ranged_damage.get() + 0.15f32));
+                    mounted_player.magic_damage.set((mounted_player.magic_damage.get() + 0.15f32));
+                    mounted_player.minion_damage.set((mounted_player.minion_damage.get() + 0.15f32));
+                }
+                if (mounted_player.stat_life.get() <= (mounted_player.stat_life_max2.get() / 2i32)) {
+                    mounted_player.mount_fishron_special_counter.set(60.0f32);
+                }
+                if (mounted_player.wet.get()
+                    || (g.main.raining.get()
+                        && world_gen::in_a_place_with_wind_vector2_i32_i32(
+                            g,
+                            mounted_player.position.get(),
+                            mounted_player.width.get(),
+                            mounted_player.height.get(),
+                        )))
+                {
+                    mounted_player.mount_fishron_special_counter.set(420.0f32);
+                }
+            }
+            8i32 => {
+                if (unsafe { mounted_player.owned_projectile_counts.r() }.at((453i32) as usize).get() < 1i32) {
+                    this.ability_active.set(false);
+                }
+            }
+            11i32 => {
+                let mut vector5: Vector3 = Vector3::new_f32_f32_f32(0.4f32, 0.12f32, 0.15f32);
+                let mut num8: f32 = (1.0f32 + ((math::abs_f32(mounted_player.velocity.get().x) / mount::get_run_speed(g, this)) * 2.5f32));
+                let mut num9: i32 = math::sign_f32(mounted_player.velocity.get().x);
+                if (num9 == 0i32) {
+                    num9 = mounted_player.direction.get();
+                }
+                if (g.main.net_mode.get() == 2i32) {
+                    break 's1;
+                }
+                vector5 = Vector3::op_multiply_vector3_f32(vector5, num8);
+                ();
+                ();
+                ();
+                ();
+                ();
+                let mut num10: f32 = (-24.0f32);
+                if (mounted_player.direction.get() != num9) {
+                    num10 = (-22.0f32);
+                }
+                if (num9 == (-1i32)) {
+                    num10 += 1.0;
+                }
+                let mut vector6: Vector2 = utils::rotated_by_vector2_f64_vector2(
+                    g,
+                    Vector2::new_f32_f32((num10 * (num9 as f32)), (-19.0f32)),
+                    (mounted_player.full_rotation.get() as f64),
+                    Default::default(),
+                );
+                let mut vector7: Vector2 = utils::rotated_by_vector2_f64_vector2(
+                    g,
+                    Vector2::new_f32_f32(
+                        math_helper::lerp(0.0f32, (-8.0f32), (mounted_player.full_rotation.get() / 0.7853982f32)),
+                        math_helper::lerp(0.0f32, 2.0f32, math::abs_f32((mounted_player.full_rotation.get() / 0.7853982f32))),
+                    ),
+                    (mounted_player.full_rotation.get() as f64),
+                    Default::default(),
+                );
+                if (num9 == math::sign_f32(mounted_player.full_rotation.get())) {
+                    vector7 = Vector2::op_multiply_vector2_f32(
+                        vector7,
+                        math_helper::lerp(1.0f32, 0.6f32, math::abs_f32((mounted_player.full_rotation.get() / 0.7853982f32))),
+                    );
+                }
+                let mut vector8: Vector2 = Vector2::op_addition(Vector2::op_addition(player::entity_get_bottom(g, &mounted_player), vector6), vector7);
+                let mut vector9: Vector2 = Vector2::op_addition(
+                    Vector2::op_addition(
+                        Vector2::op_addition(
+                            mounted_player.old_position.get(),
+                            Vector2::op_multiply_vector2_vector2(player::entity_get_size(g, &mounted_player), Vector2::new_f32_f32(0.5f32, 1.0f32)),
+                        ),
+                        vector6,
+                    ),
+                    vector7,
+                );
+                if (Vector2::distance_vector2_vector2(vector8, vector9) > 3.0f32) {
+                    let mut num11: i32 = (i32_f64((Vector2::distance_vector2_vector2(vector8, vector9) as f64)) / 3i32);
+                    if ((Vector2::distance_vector2_vector2(vector8, vector9) % 3.0f32) != 0.0f32) {
+                        num11 += 1;
+                    }
+                    {
+                        let mut num12: f32 = 1.0f32;
+                        while (num12 <= (num11 as f32)) {
+                            let mut obj: Ref<dust::Object> = g
+                                .main
+                                .dust
+                                .get()
+                                .at((crate::effects::new_dust(
+                                    g,
+                                    dust::new_dust,
+                                    player::entity_get_center(g, &mounted_player),
+                                    0i32,
+                                    0i32,
+                                    182i32,
+                                    0.0f32,
+                                    0.0f32,
+                                    0i32,
+                                    Default::default(),
+                                    1.0f32,
+                                )) as usize)
+                                .get();
+                            obj.position.set(Vector2::lerp_vector2_vector2_f32(vector9, vector8, (num12 / (num11 as f32))));
+                            obj.no_gravity.set(true);
+                            obj.velocity.set(Vector2::zero());
+                            obj.custom_data.set(Any::Entity(Entity::from(mounted_player.clone())));
+                            let _ = Cut;
+                            num12 += 1.0;
+                        }
+                    }
+                } else {
+                    let mut obj2: Ref<dust::Object> = g
+                        .main
+                        .dust
+                        .get()
+                        .at((crate::effects::new_dust(
+                            g,
+                            dust::new_dust,
+                            player::entity_get_center(g, &mounted_player),
+                            0i32,
+                            0i32,
+                            182i32,
+                            0.0f32,
+                            0.0f32,
+                            0i32,
+                            Default::default(),
+                            1.0f32,
+                        )) as usize)
+                        .get();
+                    obj2.position.set(vector8);
+                    obj2.no_gravity.set(true);
+                    obj2.velocity.set(Vector2::zero());
+                    obj2.custom_data.set(Any::Entity(Entity::from(mounted_player.clone())));
+                    let _ = Cut;
+                }
+            }
+            22i32 => {
+                mounted_player.lava_max.set((mounted_player.lava_max.get() + 420i32));
+                let mut vector2: Vector2 = Vector2::op_addition(
+                    player::entity_get_center(g, &mounted_player),
+                    Vector2::op_multiply_vector2_vector2(Vector2::new_f32_f32(20.0f32, 10.0f32), player::get_directions(g, &mounted_player)),
+                );
+                let mut pos: Vector2 = Vector2::op_addition(vector2, mounted_player.velocity.get());
+                let mut pos2: Vector2 = Vector2::op_addition(
+                    vector2,
+                    Vector2::op_multiply_vector2_vector2(Vector2::new_f32_f32((-1.0f32), (-0.5f32)), player::get_directions(g, &mounted_player)),
+                );
+                vector2 = player::rotated_relative_point(g, &mounted_player, vector2, false, true, 0i32);
+                pos = player::rotated_relative_point(g, &mounted_player, pos, false, true, 0i32);
+                pos2 = player::rotated_relative_point(g, &mounted_player, pos2, false, true, 0i32);
+                let mut value: Vector2 = Vector2::op_addition(
+                    Vector2::op_subtraction(unsafe { mounted_player.shadow_pos.r() }.at((2i32) as usize).get(), mounted_player.position.get()),
+                    vector2,
+                );
+                let mut vector3: Vector2 = Vector2::op_subtraction(pos, vector2);
+                vector2 = Vector2::op_addition(vector2, vector3);
+                value = Vector2::op_addition(value, vector3);
+                let mut vector4: Vector2 = Vector2::op_subtraction(pos, pos2);
+                let mut num6: f32 = math_helper::clamp((mounted_player.velocity.get().length() / 5.0f32), 0.0f32, 1.0f32);
+                {
+                    let mut num7: f32 = 0.0f32;
+                    while (num7 <= 1.0f32) {
+                        if !(utils::next_float_unified_random(g, g.rand().clone()) < num6) {
+                            let mut dust2: Ref<dust::Object> = dust::new_dust_perfect(
+                                g,
+                                Vector2::lerp_vector2_vector2_f32(value, vector2, num7),
+                                65i32,
+                                Some(Vector2::op_multiply_vector2_f32(utils::next_vector2_circular(g, g.rand().clone(), 0.5f32, 0.5f32), num6)),
+                                0i32,
+                                Default::default(),
+                                1.0f32,
+                            );
+                            dust2.scale.set(0.6f32);
+                            dust2.fade_in.set(0.0f32);
+                            dust2.custom_data.set(Any::Entity(Entity::from(mounted_player.clone())));
+                            dust2.velocity.set(Vector2::op_multiply_vector2_f32(dust2.velocity.get(), (-1.0f32)));
+                            dust2.no_gravity.set(true);
+                            dust2.velocity.set(Vector2::op_subtraction(dust2.velocity.get(), vector4));
+                            let _ = Cut;
+                            if (g.rand().next_i32(10i32) == 0i32) {
+                                dust2.fade_in.set(1.3f32);
+                                dust2.velocity.set(Vector2::op_multiply_vector2_f32(utils::next_vector2_circular(g, g.rand().clone(), 3.0f32, 3.0f32), num6));
+                            }
+                        }
+                        num7 = (num7 + 0.1f32);
+                    }
+                }
+            }
+            16i32 => {
+                mounted_player.ignore_water.set(true);
+            }
+            24i32 => {
+                g.delegate_methods.v3_1.set(Vector3::op_multiply_vector3_f32(Vector3::new_f32_f32_f32(0.1f32, 0.3f32, 1.0f32), 0.4f32));
+                utils::plot_tile_line_vector2_vector2_f32_tile_action_attempt(
+                    g,
+                    player::get_mounted_center(g, &mounted_player),
+                    Vector2::op_addition(
+                        player::get_mounted_center(g, &mounted_player),
+                        Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), 6.0f32),
+                    ),
+                    40.0f32,
+                    Fun::Method("delegate_methods::cast_light_open", Rc::new(delegate_methods::cast_light_open)),
+                );
+                utils::plot_tile_line_vector2_vector2_f32_tile_action_attempt(
+                    g,
+                    player::entity_get_left(g, &mounted_player),
+                    player::entity_get_right(g, &mounted_player),
+                    40.0f32,
+                    Fun::Method("delegate_methods::cast_light_open", Rc::new(delegate_methods::cast_light_open)),
+                );
+            }
+            36i32 => {
+                mount::do_steam_minecart_effect(g, this, mounted_player.clone(), 303i32);
+            }
+            32i32 => {
+                mount::do_exhaust_minecart_effect(g, this, mounted_player.clone(), 31i32);
+            }
+            34i32 => {
+                mount::do_confetti_minecart_effect(g, this, mounted_player.clone());
+            }
+            37i32 => {
+                mounted_player.can_float_in_water.set(true);
+                mounted_player.acc_flipper.set(true);
+            }
+            55i32 | 56i32 => {
+                mounted_player.is_allowed_to_hold_items.set(false);
+                mounted_player.no_items.set(true);
+            }
+            61i32 => {
+                mounted_player.is_allowed_to_hold_items.set(false);
+                mounted_player.no_items.set(true);
+                let mut flag: bool = (g.rand().next_i32(15i32) == 0i32);
+                if (((i32_f64(g.main.time_for_visual_effects.get()) % 2i32) == 0i32)
+                    && (flag || (((g.rand().next_i32(6i32) + 1i32) as f32) < mounted_player.velocity.get().length())))
+                {
+                    let mut fairy_queen_weapons_color_full: Color = projectile::get_fairy_queen_weapons_color_full(
+                        g,
+                        mounted_player.who_am_i.get(),
+                        player::entity_get_center(g, &mounted_player),
+                        0.41f32,
+                        1.0f32,
+                        0.45f32,
+                        1.0f32,
+                        0.7f32,
+                    );
+                    let mut fairy_queen_weapons_color_full2: Color = projectile::get_fairy_queen_weapons_color_full(
+                        g,
+                        mounted_player.who_am_i.get(),
+                        player::entity_get_center(g, &mounted_player),
+                        0.41f32,
+                        1.0f32,
+                        0.0f32,
+                        1.0f32,
+                        0.7f32,
+                    );
+                    let mut dust: Ref<dust::Object> = dust::new_dust_direct(
+                        g,
+                        player::entity_get_center(g, &mounted_player),
+                        0i32,
+                        0i32,
+                        278i32,
+                        0.0f32,
+                        0.0f32,
+                        200i32,
+                        Color::lerp(fairy_queen_weapons_color_full, fairy_queen_weapons_color_full2, utils::next_float_unified_random(g, g.rand().clone())),
+                        0.65f32,
+                    );
+                    dust.position.set(Vector2::op_addition(player::entity_get_center(g, &mounted_player), Vector2::new_f32_f32(0.0f32, (-2.0f32))));
+                    if flag {
+                        dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.4f32));
+                    } else {
+                        dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), (0.04f32 * mounted_player.velocity.get().length())));
+                    }
+                    dust.velocity.set(Vector2::op_addition(dust.velocity.get(), Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), 0.3f32)));
+                    dust.position.set(Vector2::op_addition(dust.position.get(), Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), 0.7f32)));
+                    dust.position.set(Vector2::op_addition(
+                        dust.position.get(),
+                        Vector2::op_multiply_vector2_f32(
+                            Vector2::op_multiply_vector2_f32(
+                                utils::to_rotation_vector2(g, (utils::next_float_unified_random(g, g.rand().clone()) * 6.2831855f32)),
+                                utils::next_float_unified_random(g, g.rand().clone()),
+                            ),
+                            2.0f32,
+                        ),
+                    ));
+                    dust.no_gravity.set(true);
+                    dust.no_light.set(true);
+                }
+            }
+            57i32 | 58i32 | 59i32 | 60i32 => {
+                {
+                    let v_ = &mounted_player.minecart_settings;
+                    let n_ = (v_.get().magnet_offset.y - 5.0f32);
+                    let mut t_ = v_.get();
+                    t_.magnet_offset.y = n_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &mounted_player.minecart_settings;
+                    let w_ = 4.0f32;
+                    let mut t_ = v_.get();
+                    t_.minecart_texture_width = w_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &mounted_player.minecart_settings;
+                    let w_ = 2.0f32;
+                    let mut t_ = v_.get();
+                    t_.magnet_offset.x = w_;
+                    v_.set(t_);
+                }
+                {
+                    let v_ = &mounted_player.minecart_settings;
+                    let w_ = 4.0f32;
+                    let mut t_ = v_.get();
+                    t_.wheel_offset.x = w_;
+                    v_.set(t_);
+                }
+                door_opening_helper::allow_opening_doors_by_velocity_alone_for_a_time(g, &mounted_player.door_helper.get(), 60i32);
+            }
+            13i32 | 15i32 | 17i32 | 18i32 | 19i32 | 20i32 | 21i32 | 33i32 | 35i32 | 38i32 | 39i32 | 43i32 | 44i32 | 45i32 | 48i32 | 49i32 | 50i32 | 51i32
+            | 52i32 | 53i32 | 54i32 => {}
+            _ => {}
+        }
+    }
+}
+
+/// `Mount.UpdateFrame` (Mount.cs:3611).
+pub fn update_frame<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut state: i32, mut velocity: Vector2) {
+    if (this.frame_state.get() != state) {
+        if ((this.type_.get() == 56i32)
+            && (((this.frame_state.get() == 5i32) && ((mounted_player.dash.get() <= 0i32) || (mounted_player.dash_delay.get() >= 0i32)))
+                || (((this.frame_state.get() != 5i32) && (mounted_player.dash.get() > 0i32)) && (mounted_player.dash_delay.get() < 0i32))))
+        {
+            this.frame_counter.set(0.0f32);
+        }
+        this.frame_state.set(state);
+        let mut flag: bool = true;
+        if ((this.type_.get() == 48i32) && ((state == 1i32) || (state == 2i32))) {
+            flag = false;
+        }
+        if ((this.type_.get() == 56i32) && (((state == 1i32) || (state == 4i32)) || (state == 2i32))) {
+            flag = false;
+        }
+        if ((this.type_.get() == 61i32) && (((state == 1i32) || (state == 4i32)) || (state == 2i32))) {
+            flag = false;
+        }
+        if ((this.type_.get() == 55i32) && ((((state == 1i32) || (state == 5i32)) || (state == 4i32)) || ((state == 2i32) && mounted_player.sliding.get()))) {
+            flag = false;
+        }
+        if flag {
+            this.frame_counter.set(0.0f32);
+        }
+    }
+    if (state != 0i32) {
+        this.idle_time.set(0i32);
+    }
+    if mounted_player.is_display_doll_or_inanimate.get() {
+        this.idle_time.set(0i32);
+    }
+    if (velocity.y == 0.0f32) {
+        this.walking_grace_time_left.set(this.data.get().walking_grace_time_max.get());
+    } else if (this.walking_grace_time_left.get() > 0i32) {
+        this.walking_grace_time_left.set(this.walking_grace_time_left.get() - 1);
+    }
+    if (mounted_player.just_jumped.get() || (mounted_player.control_down.get() && (mounted_player.velocity.get().y > 0.0f32))) {
+        this.walking_grace_time_left.set(0i32);
+    }
+    if this.data.get().emits_light.get() {
+        let mut point: Point = utils::to_tile_coordinates_vector2(g, player::entity_get_center(g, &mounted_player));
+        ();
+    }
+    's1: {
+        match this.type_.get() {
+            61i32 => {
+                let mut point2: Point = utils::to_tile_coordinates_vector2(g, player::entity_get_center(g, &mounted_player));
+                let mut vector8: Vector3 = Vector3::op_multiply_vector3_f32(
+                    (projectile::get_fairy_queen_weapons_color_full(
+                        g,
+                        mounted_player.who_am_i.get(),
+                        player::entity_get_center(g, &mounted_player),
+                        0.41f32,
+                        1.0f32,
+                        0.1f32,
+                        1.0f32,
+                        0.5f32,
+                    ))
+                    .to_vector3(),
+                    0.55f32,
+                );
+                ();
+                if (this.frame_state.get() == 4i32) {
+                    this.frame_state.set({
+                        let x_ = 2i32;
+                        state = x_;
+                        x_
+                    });
+                }
+            }
+            55i32 => {
+                if mounted_player.sliding.get() {
+                    this.frame_state.set({
+                        let x_ = 1i32;
+                        state = x_;
+                        x_
+                    });
+                    break 's1;
+                }
+                match state {
+                    4i32 => {
+                        this.frame_state.set({
+                            let x_ = 2i32;
+                            state = x_;
+                            x_
+                        });
+                    }
+                    1i32 | 5i32 => {
+                        if (math::abs_f32(mounted_player.velocity.get().x) > 4.0f32) {
+                            this.frame_state.set({
+                                let x_ = 5i32;
+                                state = x_;
+                                x_
+                            });
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            56i32 => {
+                if ((mounted_player.dash.get() > 0i32) && (mounted_player.dash_delay.get() < 0i32)) {
+                    this.frame_state.set({
+                        let x_ = 5i32;
+                        state = x_;
+                        x_
+                    });
+                } else if ((state != 0i32) && (state != 1i32)) {
+                    this.frame_state.set({
+                        let x_ = 2i32;
+                        state = x_;
+                        x_
+                    });
+                }
+            }
+            52i32 => {
+                if (state == 4i32) {
+                    state = 2i32;
+                }
+            }
+            54i32 => {
+                mount::update_frame_velociraptor(g, this, mounted_player.clone(), &mut state);
+            }
+            17i32 => {
+                mount::update_frame_golf_cart(g, this, mounted_player.clone(), state, velocity);
+            }
+            5i32 => {
+                if (state != 2i32) {
+                    this.frame_extra.set(0i32);
+                    this.frame_extra_counter.set(0.0f32);
+                }
+            }
+            7i32 => {
+                state = 2i32;
+            }
+            49i32 => {
+                if ((state != 4i32) && mounted_player.wet.get()) {
+                    this.frame_state.set({
+                        let x_ = 4i32;
+                        state = x_;
+                        x_
+                    });
+                }
+                velocity.length();
+                let mut num4: f32 = (mounted_player.velocity.get().y * 0.05f32);
+                if (mounted_player.direction.get() < 0i32) {
+                    num4 = (num4 * (-1.0f32));
+                }
+                mounted_player.full_rotation.set(num4);
+                mounted_player
+                    .full_rotation_origin
+                    .set(Vector2::new_f32_f32(((mounted_player.width.get() / 2i32) as f32), ((mounted_player.height.get() / 2i32) as f32)));
+            }
+            43i32 => {
+                if (mounted_player.velocity.get().y == 0.0f32) {
+                    mounted_player.is_performing_pogostick_tricks.set(false);
+                }
+                if mounted_player.is_performing_pogostick_tricks.get() {
+                    mounted_player
+                        .full_rotation
+                        .set((mounted_player.full_rotation.get() + (((mounted_player.direction.get() as f32) * 6.2831855f32) / 30.0f32)));
+                } else {
+                    mounted_player.full_rotation.set(
+                        (((math::sign_f32(mounted_player.velocity.get().x) as f32)
+                            * utils::get_lerp_value_f32_f32_f32_bool(
+                                g,
+                                0.0f32,
+                                (mount::get_run_speed(g, this) - 0.2f32),
+                                math::abs_f32(mounted_player.velocity.get().x),
+                                true,
+                            ))
+                            * 0.4f32),
+                    );
+                }
+                mounted_player
+                    .full_rotation_origin
+                    .set(Vector2::new_f32_f32(((mounted_player.width.get() / 2i32) as f32), ((mounted_player.height.get() as f32) * 0.8f32)));
+            }
+            9i32 => {
+                if this.aiming.get() {
+                    break 's1;
+                }
+                this.frame_extra_counter.set(this.frame_extra_counter.get() + 1.0);
+                if (this.frame_extra_counter.get() >= 12.0f32) {
+                    this.frame_extra_counter.set(0.0f32);
+                    this.frame_extra.set(this.frame_extra.get() + 1);
+                    if (this.frame_extra.get() >= 6i32) {
+                        this.frame_extra.set(0i32);
+                    }
+                }
+            }
+            46i32 => {
+                if (state != 0i32) {
+                    state = 1i32;
+                }
+                if !this.aiming.get() {
+                    if (state == 0i32) {
+                        this.frame_extra.set(12i32);
+                        this.frame_extra_counter.set(0.0f32);
+                        break 's1;
+                    }
+                    if (this.frame_extra.get() < 12i32) {
+                        this.frame_extra.set(12i32);
+                    }
+                    this.frame_extra_counter.set((this.frame_extra_counter.get() + math::abs_f32(velocity.x)));
+                    if (this.frame_extra_counter.get() >= 8.0f32) {
+                        this.frame_extra_counter.set(0.0f32);
+                        this.frame_extra.set(this.frame_extra.get() + 1);
+                        if (this.frame_extra.get() >= 24i32) {
+                            this.frame_extra.set(12i32);
+                        }
+                    }
+                    break 's1;
+                }
+                if (this.frame_extra.get() < 24i32) {
+                    this.frame_extra.set(24i32);
+                }
+                this.frame_extra_counter.set(this.frame_extra_counter.get() + 1.0);
+                if (this.frame_extra_counter.get() >= 3.0f32) {
+                    this.frame_extra_counter.set(0.0f32);
+                    this.frame_extra.set(this.frame_extra.get() + 1);
+                    if (this.frame_extra.get() >= 27i32) {
+                        this.frame_extra.set(24i32);
+                    }
+                }
+            }
+            8i32 => {
+                if ((state != 0i32) && (state != 1i32)) {
+                    break 's1;
+                }
+                let mut position: Vector2 = Default::default();
+                position.x = mounted_player.position.get().x;
+                position.y = (mounted_player.position.get().y + (mounted_player.height.get() as f32));
+                let mut num10: i32 = i32_f64(((position.x / 16.0f32) as f64));
+                let _ = (position.y / 16.0f32);
+                let mut num11: f32 = 0.0f32;
+                let mut num12: f32 = (mounted_player.width.get() as f32);
+                while (num12 > 0.0f32) {
+                    let mut num13: f32 = ((((num10 + 1i32) * 16i32) as f32) - position.x);
+                    if (num13 > num12) {
+                        num13 = num12;
+                    }
+                    num11 = (num11 + (collision::get_tile_rotation(g, position) * num13));
+                    num12 = (num12 - num13);
+                    position.x = (position.x + num13);
+                    num10 += 1;
+                }
+                let mut num14: f32 = ((num11 / (mounted_player.width.get() as f32)) - mounted_player.full_rotation.get());
+                let mut num15: f32 = 0.0f32;
+                let mut num16: f32 = 0.15707964f32;
+                if (num14 < 0.0f32) {
+                    num15 = (if !(num14 > (-num16)) { (-num16) } else { num14 });
+                } else if (num14 > 0.0f32) {
+                    num15 = (if !(num14 < num16) { num16 } else { num14 });
+                }
+                if (num15 != 0.0f32) {
+                    mounted_player.full_rotation.set((mounted_player.full_rotation.get() + num15));
+                    if (mounted_player.full_rotation.get() > 0.7853982f32) {
+                        mounted_player.full_rotation.set(0.7853982f32);
+                    }
+                    if (mounted_player.full_rotation.get() < (-0.7853982f32)) {
+                        mounted_player.full_rotation.set((-0.7853982f32));
+                    }
+                }
+            }
+            10i32 | 40i32 | 41i32 | 42i32 | 47i32 => {
+                let mut flag7: bool = (math::abs_f32(velocity.x) > (mount::get_dash_speed(g, this) - (mount::get_run_speed(g, this) / 2.0f32)));
+                if (state == 1i32) {
+                    let mut flag8: bool = false;
+                    if flag7 {
+                        state = 5i32;
+                        if (this.frame_extra.get() < 6i32) {
+                            flag8 = true;
+                        }
+                        this.frame_extra.set(this.frame_extra.get() + 1);
+                    } else {
+                        this.frame_extra.set(0i32);
+                    }
+                    if (((this.type_.get() == 10i32) || (this.type_.get() == 47i32)) & flag8) {
+                        let mut type_: i32 = 6i32;
+                        if (this.type_.get() == 10i32) {
+                            type_ = g.rand().next_from_list(&Arr::<i32>::from_vec(vec![176i32, 177i32, 179i32]));
+                        }
+                        let mut vector9: Vector2 = Vector2::op_addition(
+                            player::entity_get_center(g, &mounted_player),
+                            Vector2::new_f32_f32(((mounted_player.width.get() * mounted_player.direction.get()) as f32), 0.0f32),
+                        );
+                        let mut vector10: Vector2 = Vector2::new_f32_f32(40.0f32, 30.0f32);
+                        let mut num21: f32 = (6.2831855f32 * utils::next_float_unified_random(g, g.rand().clone()));
+                        {
+                            let mut num22: f32 = 0.0f32;
+                            while (num22 < 14.0f32) {
+                                let mut dust5: Ref<dust::Object> = g
+                                    .main
+                                    .dust
+                                    .get()
+                                    .at((crate::effects::new_dust(
+                                        g,
+                                        dust::new_dust,
+                                        vector9,
+                                        0i32,
+                                        0i32,
+                                        type_,
+                                        0.0f32,
+                                        0.0f32,
+                                        0i32,
+                                        Default::default(),
+                                        1.0f32,
+                                    )) as usize)
+                                    .get();
+                                let mut vector11: Vector2 = utils::rotated_by_vector2_f64_vector2(
+                                    g,
+                                    Vector2::unit_y(),
+                                    ((((num22 * 6.2831855f32) / 14.0f32) + num21) as f64),
+                                    Default::default(),
+                                );
+                                vector11 = Vector2::op_multiply_vector2_f32(vector11, (0.2f32 * (this.frame_extra.get() as f32)));
+                                dust5.position.set(Vector2::op_addition(vector9, Vector2::op_multiply_vector2_vector2(vector11, vector10)));
+                                dust5.velocity.set(Vector2::op_addition(
+                                    vector11,
+                                    Vector2::new_f32_f32(
+                                        (mount::get_run_speed(g, this) - (((math::sign_f32(velocity.x) * this.frame_extra.get()) * 2i32) as f32)),
+                                        0.0f32,
+                                    ),
+                                ));
+                                dust5.no_gravity.set(true);
+                                if (this.type_.get() == 47i32) {
+                                    dust5.no_light_emittance.set(true);
+                                }
+                                dust5.scale.set((1.0f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.8f32)));
+                                dust5.fade_in.set((utils::next_float_unified_random(g, g.rand().clone()) * 2.0f32));
+                                let _ = Cut;
+                                num22 += 1.0;
+                            }
+                        }
+                    }
+                }
+                if ((this.type_.get() == 10i32) & flag7) {
+                    let mut obj3: Ref<dust::Object> = g
+                        .main
+                        .dust
+                        .get()
+                        .at((crate::effects::new_dust(
+                            g,
+                            dust::new_dust,
+                            mounted_player.position.get(),
+                            mounted_player.width.get(),
+                            mounted_player.height.get(),
+                            g.rand().next_from_list(&Arr::<i32>::from_vec(vec![176i32, 177i32, 179i32])),
+                            0.0f32,
+                            0.0f32,
+                            0i32,
+                            Default::default(),
+                            1.0f32,
+                        )) as usize)
+                        .get();
+                    obj3.velocity.set(Vector2::zero());
+                    obj3.no_gravity.set(true);
+                    obj3.scale.set((0.5f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.8f32)));
+                    obj3.fade_in.set((1.0f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 2.0f32)));
+                    let _ = Cut;
+                }
+                if (((this.type_.get() == 47i32) & flag7) && (velocity.y == 0.0f32)) {
+                    let mut num23: i32 = (i32_f64((player::entity_get_center(g, &mounted_player).x as f64)) / 16i32);
+                    let mut num24: i32 = (i32_f64((((mounted_player.position.get().y + (mounted_player.height.get() as f32)) - 1.0f32) as f64)) / 16i32);
+                    let mut tile: TileRef<'a> = g.grid.at(num23, (num24 + 1i32));
+                    if (((!tile.is_null() && tile::active(g, tile)) && ((tile.liquid.get() as i32) == 0i32))
+                        && world_gen::solid_tile_allow_bottom_slope(g, num23, (num24 + 1i32)))
+                    {
+                        crate::effects::particles(
+                            g,
+                            true,
+                            3u8,
+                            {
+                                let mut o_ = particle_orchestra_settings::Struct::default();
+                                o_.position_in_world = Vector2::new_f32_f32((((num23 * 16i32) + 8i32) as f32), (((num24 * 16i32) + 16i32) as f32));
+                                o_
+                            },
+                            Some(mounted_player.who_am_i.get()),
+                        );
+                    }
+                }
+            }
+            44i32 => {
+                state = 1i32;
+                let mut flag3: bool = (math::abs_f32(velocity.x) > (mount::get_dash_speed(g, this) - (mount::get_run_speed(g, this) / 4.0f32)));
+                if this.mount_specific_data.get().is_null() {
+                    this.mount_specific_data.set(Any::of(false));
+                }
+                let mut flag4: bool = this.mount_specific_data.get().value::<bool>();
+                if (flag4 && !flag3) {
+                    this.mount_specific_data.set(Any::of(false));
+                } else if (!flag4 & flag3) {
+                    this.mount_specific_data.set(Any::of(true));
+                    let mut vector2: Vector2 = Vector2::op_addition(
+                        player::entity_get_center(g, &mounted_player),
+                        Vector2::new_f32_f32(((mounted_player.width.get() * mounted_player.direction.get()) as f32), 0.0f32),
+                    );
+                    let mut vector3: Vector2 = Vector2::new_f32_f32(40.0f32, 30.0f32);
+                    let mut num5: f32 = (6.2831855f32 * utils::next_float_unified_random(g, g.rand().clone()));
+                    {
+                        let mut num6: f32 = 0.0f32;
+                        while (num6 < 20.0f32) {
+                            let mut dust2: Ref<dust::Object> = g
+                                .main
+                                .dust
+                                .get()
+                                .at(
+                                    (crate::effects::new_dust(g, dust::new_dust, vector2, 0i32, 0i32, 228i32, 0.0f32, 0.0f32, 0i32, Default::default(), 1.0f32))
+                                        as usize,
+                                )
+                                .get();
+                            let mut vector4: Vector2 = utils::rotated_by_vector2_f64_vector2(
+                                g,
+                                Vector2::unit_y(),
+                                ((((num6 * 6.2831855f32) / 20.0f32) + num5) as f64),
+                                Default::default(),
+                            );
+                            vector4 = Vector2::op_multiply_vector2_f32(vector4, 0.8f32);
+                            dust2.position.set(Vector2::op_addition(vector2, Vector2::op_multiply_vector2_vector2(vector4, vector3)));
+                            dust2.velocity.set(Vector2::op_addition(
+                                vector4,
+                                Vector2::new_f32_f32((mount::get_run_speed(g, this) - (math::sign_f32(velocity.length()) as f32)), 0.0f32),
+                            ));
+                            if (velocity.x > 0.0f32) {
+                                {
+                                    let v_ = &dust2.velocity;
+                                    let n_ = (v_.get().x * (-1.0f32));
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (g.rand().next_i32(2i32) == 0i32) {
+                                dust2.velocity.set(Vector2::op_multiply_vector2_f32(dust2.velocity.get(), 0.5f32));
+                            }
+                            dust2.no_gravity.set(true);
+                            dust2.scale.set((1.5f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.8f32)));
+                            dust2.fade_in.set(0.0f32);
+                            let _ = Cut;
+                            num6 += 1.0;
+                        }
+                    }
+                }
+                let mut num7: i32 = (i32_f64((mount::get_run_speed(g, this) as f64)) - i32_f64((math::abs_f32(velocity.x) as f64)));
+                if (num7 <= 0i32) {
+                    num7 = 1i32;
+                }
+                if (g.rand().next_i32(num7) == 0i32) {
+                    let mut num8: i32 = 22i32;
+                    let mut num9: i32 = ((mounted_player.width.get() / 2i32) + 10i32);
+                    let mut bottom: Vector2 = player::entity_get_bottom(g, &mounted_player);
+                    bottom.x = (bottom.x - (num9 as f32));
+                    bottom.y = (bottom.y - ((num8 - 6i32) as f32));
+                    let mut obj2: Ref<dust::Object> = g
+                        .main
+                        .dust
+                        .get()
+                        .at(
+                            (crate::effects::new_dust(g, dust::new_dust, bottom, (num9 * 2i32), num8, 228i32, 0.0f32, 0.0f32, 0i32, Default::default(), 1.0f32))
+                                as usize,
+                        )
+                        .get();
+                    obj2.velocity.set(Vector2::zero());
+                    obj2.no_gravity.set(true);
+                    obj2.no_light.set(true);
+                    obj2.scale.set((0.25f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.8f32)));
+                    obj2.fade_in.set((0.5f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 2.0f32)));
+                    let _ = Cut;
+                }
+            }
+            45i32 => {
+                let mut flag5: bool = (math::abs_f32(velocity.x) > (mount::get_dash_speed(g, this) * 0.9f32));
+                if this.mount_specific_data.get().is_null() {
+                    this.mount_specific_data.set(Any::of(false));
+                }
+                let mut flag6: bool = this.mount_specific_data.get().value::<bool>();
+                if (flag6 && !flag5) {
+                    this.mount_specific_data.set(Any::of(false));
+                } else if (!flag6 & flag5) {
+                    this.mount_specific_data.set(Any::of(true));
+                    let mut vector5: Vector2 = Vector2::op_addition(
+                        player::entity_get_center(g, &mounted_player),
+                        Vector2::new_f32_f32(((mounted_player.width.get() * mounted_player.direction.get()) as f32), 0.0f32),
+                    );
+                    let mut vector6: Vector2 = Vector2::new_f32_f32(40.0f32, 30.0f32);
+                    let mut num17: f32 = (6.2831855f32 * utils::next_float_unified_random(g, g.rand().clone()));
+                    {
+                        let mut num18: f32 = 0.0f32;
+                        while (num18 < 20.0f32) {
+                            let mut dust3: Ref<dust::Object> = g
+                                .main
+                                .dust
+                                .get()
+                                .at((crate::effects::new_dust(g, dust::new_dust, vector5, 0i32, 0i32, 6i32, 0.0f32, 0.0f32, 0i32, Default::default(), 1.0f32))
+                                    as usize)
+                                .get();
+                            let mut vector7: Vector2 = utils::rotated_by_vector2_f64_vector2(
+                                g,
+                                Vector2::unit_y(),
+                                ((((num18 * 6.2831855f32) / 20.0f32) + num17) as f64),
+                                Default::default(),
+                            );
+                            vector7 = Vector2::op_multiply_vector2_f32(vector7, 0.8f32);
+                            dust3.position.set(Vector2::op_addition(vector5, Vector2::op_multiply_vector2_vector2(vector7, vector6)));
+                            dust3.velocity.set(Vector2::op_addition(
+                                vector7,
+                                Vector2::new_f32_f32((mount::get_run_speed(g, this) - (math::sign_f32(velocity.length()) as f32)), 0.0f32),
+                            ));
+                            if (velocity.x > 0.0f32) {
+                                {
+                                    let v_ = &dust3.velocity;
+                                    let n_ = (v_.get().x * (-1.0f32));
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (g.rand().next_i32(2i32) == 0i32) {
+                                dust3.velocity.set(Vector2::op_multiply_vector2_f32(dust3.velocity.get(), 0.5f32));
+                            }
+                            dust3.no_gravity.set(true);
+                            dust3.scale.set((1.5f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.8f32)));
+                            dust3.fade_in.set(0.0f32);
+                            let _ = Cut;
+                            num18 += 1.0;
+                        }
+                    }
+                }
+                if flag5 {
+                    let mut num19: i32 = (g.rand().next_from_list(&Arr::<i16>::from_vec(vec![6i16, 6i16, 31i16])) as i32);
+                    let mut num20: i32 = 6i32;
+                    let mut dust4: Ref<dust::Object> = g
+                        .main
+                        .dust
+                        .get()
+                        .at((crate::effects::new_dust(
+                            g,
+                            dust::new_dust,
+                            Vector2::op_subtraction(
+                                player::entity_get_center(g, &mounted_player),
+                                Vector2::new_f32_f32((num20 as f32), ((num20 - 12i32) as f32)),
+                            ),
+                            (num20 * 2i32),
+                            (num20 * 2i32),
+                            num19,
+                            0.0f32,
+                            0.0f32,
+                            0i32,
+                            Default::default(),
+                            1.0f32,
+                        )) as usize)
+                        .get();
+                    dust4.velocity.set(Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), 0.1f32));
+                    if (g.rand().next_i32(2i32) == 0i32) {
+                        dust4.no_gravity.set(true);
+                    }
+                    dust4.scale.set((0.7f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.8f32)));
+                    if (g.rand().next_i32(3i32) == 0i32) {
+                        dust4.fade_in.set(0.1f32);
+                    }
+                    if (num19 == 31i32) {
+                        dust4.no_gravity.set(true);
+                        dust4.scale.set((dust4.scale.get() * 1.5f32));
+                        dust4.fade_in.set(0.2f32);
+                    }
+                    let _ = Cut;
+                }
+            }
+            48i32 => {
+                state = 1i32;
+            }
+            39i32 => {
+                this.frame_extra_counter.set(this.frame_extra_counter.get() + 1.0);
+                if (this.frame_extra_counter.get() > 6.0f32) {
+                    this.frame_extra_counter.set(0.0f32);
+                    this.frame_extra.set(this.frame_extra.get() + 1);
+                    if (this.frame_extra.get() > 5i32) {
+                        this.frame_extra.set(0i32);
+                    }
+                }
+            }
+            50i32 => {
+                if (mounted_player.velocity.get().y == 0.0f32) {
+                    this.frame_extra_counter.set(0.0f32);
+                    this.frame_extra.set(3i32);
+                    break 's1;
+                }
+                this.frame_extra_counter.set(this.frame_extra_counter.get() + 1.0);
+                if (this.fly_time.get() > 0i32) {
+                    this.frame_extra_counter.set(this.frame_extra_counter.get() + 1.0);
+                }
+                if (this.frame_extra_counter.get() > 7.0f32) {
+                    this.frame_extra_counter.set(0.0f32);
+                    this.frame_extra.set(this.frame_extra.get() + 1);
+                    if (this.frame_extra.get() > 3i32) {
+                        this.frame_extra.set(0i32);
+                    }
+                }
+            }
+            14i32 => {
+                let mut flag2: bool = (math::abs_f32(velocity.x) > (mount::get_run_speed(g, this) / 2.0f32));
+                let mut num: f32 = (math::sign_f32(mounted_player.velocity.get().x) as f32);
+                let mut num2: f32 = 12.0f32;
+                let mut num3: f32 = 40.0f32;
+                if !flag2 {
+                    mounted_player.basilisk_charge.set(0.0f32);
+                } else {
+                    mounted_player.basilisk_charge.set(math::clamp((mounted_player.basilisk_charge.get() + 0.0055555557f32), 0.0f32, 1.0f32));
+                }
+                if ((mounted_player.position.get().y as f64) > ((g.main.world_surface.get() * 16.0f64) + 160.0f64)) {
+                    ();
+                }
+                if (flag2 && (velocity.y == 0.0f32)) {
+                    {
+                        let mut i: i32 = 0i32;
+                        while (i < 2i32) {
+                            let mut obj: Ref<dust::Object> = g
+                                .main
+                                .dust
+                                .get()
+                                .at((crate::effects::new_dust(
+                                    g,
+                                    dust::new_dust,
+                                    player::entity_get_bottom_left(g, &mounted_player),
+                                    mounted_player.width.get(),
+                                    6i32,
+                                    31i32,
+                                    0.0f32,
+                                    0.0f32,
+                                    0i32,
+                                    Default::default(),
+                                    1.0f32,
+                                )) as usize)
+                                .get();
+                            obj.velocity.set(Vector2::new_f32_f32((velocity.x * 0.15f32), (utils::next_float_unified_random(g, g.rand().clone()) * (-2.0f32))));
+                            obj.no_light.set(true);
+                            obj.scale.set((0.5f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.8f32)));
+                            obj.fade_in.set((0.5f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 1.0f32)));
+                            let _ = Cut;
+                            i += 1;
+                        }
+                    }
+                    if (mounted_player.c_mount.get() == 0i32) {
+                        mounted_player.position.set(Vector2::op_addition(mounted_player.position.get(), Vector2::new_f32_f32((num * 24.0f32), 0.0f32)));
+                        player::floor_visuals(g, &mounted_player, true);
+                        mounted_player.position.set(Vector2::op_subtraction(mounted_player.position.get(), Vector2::new_f32_f32((num * 24.0f32), 0.0f32)));
+                    }
+                }
+                if (num != (mounted_player.direction.get() as f32)) {
+                    break 's1;
+                }
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < i32_f64(((3.0f32 * mounted_player.basilisk_charge.get()) as f64))) {
+                        let mut dust: Ref<dust::Object> = g
+                            .main
+                            .dust
+                            .get()
+                            .at((crate::effects::new_dust(
+                                g,
+                                dust::new_dust,
+                                player::entity_get_bottom_left(g, &mounted_player),
+                                mounted_player.width.get(),
+                                6i32,
+                                6i32,
+                                0.0f32,
+                                0.0f32,
+                                0i32,
+                                Default::default(),
+                                1.0f32,
+                            )) as usize)
+                            .get();
+                        let mut vector: Vector2 = Vector2::op_addition(player::entity_get_center(g, &mounted_player), Vector2::new_f32_f32((num * num3), num2));
+                        dust.position.set(Vector2::op_addition(
+                            player::entity_get_center(g, &mounted_player),
+                            Vector2::new_f32_f32(
+                                (num * (num3 - 2.0f32)),
+                                ((num2 - 6.0f32) + (utils::next_float_unified_random(g, g.rand().clone()) * 12.0f32)),
+                            ),
+                        ));
+                        dust.velocity.set(Vector2::op_multiply_vector2_f32(
+                            utils::safe_normalize_vector2_vector2(g, Vector2::op_subtraction(dust.position.get(), vector), Vector2::zero()),
+                            (3.5f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.5f32)),
+                        ));
+                        if (dust.velocity.get().y < 0.0f32) {
+                            {
+                                let v_ = &dust.velocity;
+                                let n_ = (v_.get().y * (1.0f32 + (2.0f32 * utils::next_float_unified_random(g, g.rand().clone()))));
+                                let mut t_ = v_.get();
+                                t_.y = n_;
+                                v_.set(t_);
+                            }
+                        }
+                        dust.velocity.set(Vector2::op_addition(dust.velocity.get(), Vector2::op_multiply_vector2_f32(mounted_player.velocity.get(), 0.55f32)));
+                        dust.velocity.set(Vector2::op_multiply_vector2_f32(
+                            dust.velocity.get(),
+                            (mounted_player.velocity.get().length() / mount::get_run_speed(g, this)),
+                        ));
+                        dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), mounted_player.basilisk_charge.get()));
+                        dust.no_gravity.set(true);
+                        dust.no_light.set(true);
+                        dust.scale.set((0.5f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.8f32)));
+                        dust.fade_in.set((0.5f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 1.0f32)));
+                        let _ = Cut;
+                        j += 1;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    's11: {
+        match state {
+            0i32 => {
+                if (this.data.get().idle_frame_count.get() != 0i32) {
+                    if (this.type_.get() == 5i32) {
+                        if (this.fatigue.get() != 0.0f32) {
+                            if (this.idle_time.get() == 0i32) {
+                                this.idle_time_next.set((this.idle_time.get() + 1i32));
+                            }
+                        } else {
+                            this.idle_time.set(0i32);
+                            this.idle_time_next.set(2i32);
+                        }
+                    } else if (this.idle_time.get() == 0i32) {
+                        this.idle_time_next.set(g.rand().next_i32_i32(900i32, 1500i32));
+                        if (this.type_.get() == 17i32) {
+                            this.idle_time_next.set(g.rand().next_i32_i32(120i32, 300i32));
+                        }
+                        if (this.type_.get() == 2i32) {
+                            this.idle_time_next.set(g.rand().next_i32_i32(600i32, 900i32));
+                        }
+                        if (this.type_.get() == 55i32) {
+                            this.idle_time_next.set(g.rand().next_i32_i32(120i32, 420i32));
+                        }
+                        if ((((this.type_.get() == 62i32) || (this.type_.get() == 63i32)) || (this.type_.get() == 64i32)) || (this.type_.get() == 65i32)) {
+                            this.idle_time_next.set(g.rand().next_i32_i32(900i32, 1500i32));
+                        }
+                    }
+                    this.idle_time.set(this.idle_time.get() + 1);
+                }
+                this.frame_counter.set(this.frame_counter.get() + 1.0);
+                if ((this.data.get().idle_frame_count.get() != 0i32) && (this.idle_time.get() >= this.idle_time_next.get())) {
+                    let mut num33: f32 = (this.data.get().idle_frame_delay.get() as f32);
+                    if (this.type_.get() == 5i32) {
+                        num33 = (num33 * (2.0f32 - ((1.0f32 * this.fatigue.get()) / this.fatigue_max.get())));
+                    }
+                    let mut idle_frame_count: i32 = this.data.get().idle_frame_count.get();
+                    if (this.type_.get() == 55i32) {
+                        let mut num34: i32 = i32_f64(
+                            ((((((this.idle_time.get() as f32) - (this.idle_time_next.get() as f32)) / num33) / (idle_frame_count as f32))
+                                * (unsafe { g.mount.idle_frames_rat.r() }.len() as f32)) as f64),
+                        );
+                        if (num34 >= unsafe { g.mount.idle_frames_rat.r() }.len()) {
+                            this.frame_counter.set(0.0f32);
+                            this.frame.set(this.data.get().standing_frame_start.get());
+                            this.idle_time.set(0i32);
+                        } else {
+                            this.frame.set((this.data.get().idle_frame_start.get() + unsafe { g.mount.idle_frames_rat.r() }.at((num34) as usize).get()));
+                        }
+                        break 's11;
+                    }
+                    let mut num35: i32 = i32_f64(((((this.idle_time.get() - this.idle_time_next.get()) as f32) / num33) as f64));
+                    if (num35 >= idle_frame_count) {
+                        if this.data.get().idle_frame_loop.get() {
+                            this.idle_time.set(this.idle_time_next.get());
+                            this.frame.set(this.data.get().idle_frame_start.get());
+                            if (((((this.type_.get() == 62i32) || (this.type_.get() == 63i32)) || (this.type_.get() == 64i32)) || (this.type_.get() == 65i32))
+                                && (g.rand().next_i32(20i32) == 0i32))
+                            {
+                                this.frame_counter.set(0.0f32);
+                                this.frame.set(this.data.get().standing_frame_start.get());
+                                this.idle_time.set(0i32);
+                            }
+                        } else {
+                            this.frame_counter.set(0.0f32);
+                            this.frame.set(this.data.get().standing_frame_start.get());
+                            this.idle_time.set(0i32);
+                        }
+                    } else {
+                        this.frame.set((this.data.get().idle_frame_start.get() + num35));
+                        if this.data.get().idle_frame_loop.get() {
+                            if ((this.frame.get() < this.data.get().idle_frame_start.get())
+                                || (this.frame.get() >= (this.data.get().idle_frame_start.get() + this.data.get().idle_frame_count.get())))
+                            {
+                                this.frame.set(this.data.get().idle_frame_start.get());
+                            }
+                        } else if ((this.frame.get() < this.data.get().idle_frame_start.get())
+                            || (this.frame.get() >= (this.data.get().idle_frame_start.get() + this.data.get().idle_frame_count.get())))
+                        {
+                            this.frame.set(this.data.get().standing_frame_start.get());
+                        }
+                    }
+                    if (this.type_.get() == 5i32) {
+                        this.frame_extra.set(this.frame.get());
+                    }
+                    if (this.type_.get() == 17i32) {
+                        this.frame_extra.set(this.frame.get());
+                        this.frame.set(0i32);
+                    }
+                } else {
+                    if (this.frame_counter.get() > (this.data.get().standing_frame_delay.get() as f32)) {
+                        this.frame_counter.set((this.frame_counter.get() - (this.data.get().standing_frame_delay.get() as f32)));
+                        this.frame.set(this.frame.get() + 1);
+                    }
+                    if ((this.frame.get() < this.data.get().standing_frame_start.get())
+                        || (this.frame.get() >= (this.data.get().standing_frame_start.get() + this.data.get().standing_frame_count.get())))
+                    {
+                        this.frame.set(this.data.get().standing_frame_start.get());
+                    }
+                }
+            }
+            1i32 => {
+                let mut num25: f32 = Default::default();
+                match this.type_.get() {
+                    9i32 | 46i32 => {
+                        num25 = (if !this.flip_draw.get() { math::abs_f32(velocity.x) } else { (-math::abs_f32(velocity.x)) });
+                    }
+                    44i32 => {
+                        num25 = math::max_f32(1.0f32, (math::abs_f32(velocity.x) * 0.25f32));
+                    }
+                    48i32 => {
+                        num25 = math::max_f32(0.5f32, (velocity.length() * 0.125f32));
+                    }
+                    50i32 => {
+                        num25 = (math::abs_f32(velocity.x) * 0.5f32);
+                    }
+                    55i32 => {
+                        num25 = (if !mounted_player.sliding.get() { math::abs_f32(velocity.x) } else { velocity.length() });
+                    }
+                    56i32 => {
+                        num25 = math_helper::clamp((velocity.length() * 0.5f32), 1.0f32, 2.0f32);
+                    }
+                    _ => {
+                        num25 = math::abs_f32(velocity.x);
+                    }
+                }
+                this.frame_counter.set((this.frame_counter.get() + num25));
+                if (num25 >= 0.0f32) {
+                    if (this.frame_counter.get() > (this.data.get().running_frame_delay.get() as f32)) {
+                        this.frame_counter.set((this.frame_counter.get() - (this.data.get().running_frame_delay.get() as f32)));
+                        this.frame.set(this.frame.get() + 1);
+                    }
+                    if ((this.frame.get() < this.data.get().running_frame_start.get())
+                        || (this.frame.get() >= (this.data.get().running_frame_start.get() + this.data.get().running_frame_count.get())))
+                    {
+                        this.frame.set(this.data.get().running_frame_start.get());
+                    }
+                } else {
+                    if (this.frame_counter.get() < 0.0f32) {
+                        this.frame_counter.set((this.frame_counter.get() + (this.data.get().running_frame_delay.get() as f32)));
+                        this.frame.set(this.frame.get() - 1);
+                    }
+                    if ((this.frame.get() < this.data.get().running_frame_start.get())
+                        || (this.frame.get() >= (this.data.get().running_frame_start.get() + this.data.get().running_frame_count.get())))
+                    {
+                        this.frame.set(((this.data.get().running_frame_start.get() + this.data.get().running_frame_count.get()) - 1i32));
+                    }
+                }
+            }
+            3i32 => {
+                let mut num31: f32 = 1.0f32;
+                if ((this.type_.get() == 56i32) || (this.type_.get() == 61i32)) {
+                    num31 = math_helper::clamp((velocity.length() * 0.5f32), 1.0f32, 2.0f32);
+                }
+                this.frame_counter.set((this.frame_counter.get() + num31));
+                let mut num32: i32 = this.data.get().flying_frame_delay.get();
+                if ((mount::get_type_2(g, this) == 54i32) && (this.fly_time.get() > 0i32)) {
+                    num32 = (num32 - 2i32);
+                }
+                if (this.frame_counter.get() > (num32 as f32)) {
+                    this.frame_counter.set((this.frame_counter.get() - (num32 as f32)));
+                    this.frame.set(this.frame.get() + 1);
+                }
+                if ((this.frame.get() < this.data.get().flying_frame_start.get())
+                    || (this.frame.get() >= (this.data.get().flying_frame_start.get() + this.data.get().flying_frame_count.get())))
+                {
+                    this.frame.set(this.data.get().flying_frame_start.get());
+                }
+            }
+            2i32 => {
+                let mut num26: f32 = 1.0f32;
+                if ((this.type_.get() == 56i32) || (this.type_.get() == 61i32)) {
+                    num26 = math_helper::clamp((velocity.length() * 0.5f32), 1.0f32, 2.0f32);
+                }
+                let mut frame: i32 = this.frame.get();
+                this.frame_counter.set((this.frame_counter.get() + num26));
+                if (this.frame_counter.get() > (this.data.get().in_air_frame_delay.get() as f32)) {
+                    this.frame_counter.set((this.frame_counter.get() - (this.data.get().in_air_frame_delay.get() as f32)));
+                    this.frame.set(this.frame.get() + 1);
+                }
+                if ((this.frame.get() < this.data.get().in_air_frame_start.get())
+                    || (this.frame.get() >= (this.data.get().in_air_frame_start.get() + this.data.get().in_air_frame_count.get())))
+                {
+                    this.frame.set(this.data.get().in_air_frame_start.get());
+                }
+                if ((((this.type_.get() == 62i32) || (this.type_.get() == 63i32)) || (this.type_.get() == 64i32)) || (this.type_.get() == 65i32)) {
+                    let mut num27: i32 = (this.data.get().in_air_frame_delay.get() - 1i32);
+                    if (frame < 4i32) {
+                        this.frame_counter.set((num27 as f32));
+                    }
+                    num27 = 6i32;
+                    if (this.frame_counter.get() < (num27 as f32)) {
+                        this.frame.set(5i32);
+                    } else {
+                        this.frame_counter.set((num27 as f32));
+                    }
+                }
+                if (this.type_.get() == 4i32) {
+                    if (velocity.y < 0.0f32) {
+                        this.frame.set(3i32);
+                    } else {
+                        this.frame.set(6i32);
+                    }
+                } else if ((this.type_.get() == 52i32) || (this.type_.get() == 55i32)) {
+                    if (velocity.y < 0.0f32) {
+                        this.frame.set(this.data.get().in_air_frame_start.get());
+                    }
+                    if (this.frame.get() == ((this.data.get().in_air_frame_start.get() + this.data.get().in_air_frame_count.get()) - 1i32)) {
+                        this.frame_counter.set(0.0f32);
+                    }
+                } else if (this.type_.get() == 54i32) {
+                    if (unsafe { mounted_player.grappling.r() }.at((0i32) as usize).get() >= 0i32) {
+                        if (velocity.length() > 0.01f32) {
+                            if (this.frame.get() == ((this.data.get().in_air_frame_start.get() + this.data.get().in_air_frame_count.get()) - 1i32)) {
+                                this.frame_counter.set(0.0f32);
+                            }
+                        } else {
+                            this.frame.set(7i32);
+                        }
+                    } else if (velocity.y < 0.0f32) {
+                        if (this.frame.get() == ((this.data.get().in_air_frame_start.get() + this.data.get().in_air_frame_count.get()) - 1i32)) {
+                            this.frame_counter.set(0.0f32);
+                        }
+                    } else {
+                        this.frame.set(7i32);
+                    }
+                } else if (this.type_.get() == 5i32) {
+                    let mut num28: f32 = (this.fatigue.get() / this.fatigue_max.get());
+                    this.frame_extra_counter.set((this.frame_extra_counter.get() + (6.0f32 - (4.0f32 * num28))));
+                    if (this.frame_extra_counter.get() > (this.data.get().flying_frame_delay.get() as f32)) {
+                        this.frame_extra.set(this.frame_extra.get() + 1);
+                        this.frame_extra_counter.set((this.frame_extra_counter.get() - (this.data.get().flying_frame_delay.get() as f32)));
+                    }
+                    if ((this.frame_extra.get() < this.data.get().flying_frame_start.get())
+                        || (this.frame_extra.get() >= (this.data.get().flying_frame_start.get() + this.data.get().flying_frame_count.get())))
+                    {
+                        this.frame_extra.set(this.data.get().flying_frame_start.get());
+                    }
+                } else if (this.type_.get() == 23i32) {
+                    let mut num29: f32 = mounted_player.velocity.get().length();
+                    if (num29 < 1.0f32) {
+                        this.frame.set(0i32);
+                        this.frame_counter.set(0.0f32);
+                    } else if (num29 > 5.0f32) {
+                        this.frame_counter.set(this.frame_counter.get() + 1.0);
+                    }
+                }
+            }
+            4i32 => {
+                let mut num30: i32 = i32_f64((((math::abs_f32(velocity.x) + math::abs_f32(velocity.y)) / 2.0f32) as f64));
+                this.frame_counter.set((this.frame_counter.get() + (num30 as f32)));
+                if (this.frame_counter.get() > (this.data.get().swim_frame_delay.get() as f32)) {
+                    this.frame_counter.set((this.frame_counter.get() - (this.data.get().swim_frame_delay.get() as f32)));
+                    this.frame.set(this.frame.get() + 1);
+                }
+                if ((this.frame.get() < this.data.get().swim_frame_start.get())
+                    || (this.frame.get() >= (this.data.get().swim_frame_start.get() + this.data.get().swim_frame_count.get())))
+                {
+                    this.frame.set(this.data.get().swim_frame_start.get());
+                }
+                if ((mount::get_type_2(g, this) == 37i32) && (velocity.x == 0.0f32)) {
+                    this.frame.set(4i32);
+                }
+            }
+            5i32 => {
+                let mut type2: i32 = this.type_.get();
+                let mut num25: f32 = Default::default();
+                if (type2 != 9i32) {
+                    num25 = math::abs_f32(velocity.x);
+                } else {
+                    num25 = (if !this.flip_draw.get() { math::abs_f32(velocity.x) } else { (-math::abs_f32(velocity.x)) });
+                }
+                this.frame_counter.set((this.frame_counter.get() + num25));
+                if (num25 >= 0.0f32) {
+                    if (this.frame_counter.get() > (this.data.get().dashing_frame_delay.get() as f32)) {
+                        this.frame_counter.set((this.frame_counter.get() - (this.data.get().dashing_frame_delay.get() as f32)));
+                        this.frame.set(this.frame.get() + 1);
+                    }
+                    if ((this.frame.get() < this.data.get().dashing_frame_start.get())
+                        || (this.frame.get() >= (this.data.get().dashing_frame_start.get() + this.data.get().dashing_frame_count.get())))
+                    {
+                        this.frame.set(this.data.get().dashing_frame_start.get());
+                    }
+                } else {
+                    if (this.frame_counter.get() < 0.0f32) {
+                        this.frame_counter.set((this.frame_counter.get() + (this.data.get().dashing_frame_delay.get() as f32)));
+                        this.frame.set(this.frame.get() - 1);
+                    }
+                    if ((this.frame.get() < this.data.get().dashing_frame_start.get())
+                        || (this.frame.get() >= (this.data.get().dashing_frame_start.get() + this.data.get().dashing_frame_count.get())))
+                    {
+                        this.frame.set(((this.data.get().dashing_frame_start.get() + this.data.get().dashing_frame_count.get()) - 1i32));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if ((((((this.type_.get() == 62i32) || (this.type_.get() == 63i32)) || (this.type_.get() == 64i32)) || (this.type_.get() == 65i32))
+        && (mounted_player.dash_delay.get() < 0i32))
+        && (mounted_player.dash_delay.get() >= (-5i32)))
+    {
+        this.frame.set(5i32);
+    }
+}
+
+/// `Mount.UpdateFrame_GolfCart` (Mount.cs:4622).
+pub fn update_frame_golf_cart<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut state: i32, mut velocity: Vector2) {
+    if (state != 2i32) {
+        if ((this.frame_extra_counter.get() != 0.0f32) || (this.frame_extra.get() != 0i32)) {
+            if (this.frame_extra_counter.get() == (-1.0f32)) {
+                this.frame_extra_counter.set(0.0f32);
+                this.frame_extra.set(1i32);
+            }
+            if ({
+                let v_ = &this.frame_extra_counter;
+                let mut t_ = v_.get();
+                let o_ = t_;
+                t_ = o_ + 1.0;
+                v_.set(t_);
+                o_ + 1.0
+            } >= 6.0f32)
+            {
+                this.frame_extra_counter.set(0.0f32);
+                if (this.frame_extra.get() > 0i32) {
+                    this.frame_extra.set(this.frame_extra.get() - 1);
+                }
+            }
+        } else {
+            this.frame_extra.set(0i32);
+            this.frame_extra_counter.set(0.0f32);
+        }
+    } else if (velocity.y >= 0.0f32) {
+        if (this.frame_extra.get() < 1i32) {
+            this.frame_extra.set(1i32);
+        }
+        if (this.frame_extra.get() == 2i32) {
+            this.frame_extra_counter.set((-1.0f32));
+        } else if ({
+            let v_ = &this.frame_extra_counter;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1.0;
+            v_.set(t_);
+            o_ + 1.0
+        } >= 6.0f32)
+        {
+            this.frame_extra_counter.set(0.0f32);
+            if (this.frame_extra.get() < 2i32) {
+                this.frame_extra.set(this.frame_extra.get() + 1);
+            }
+        }
+    }
+    if ((((state != 2i32) && (state != 0i32)) && (state != 3i32)) && (state != 4i32)) {
+        mount::emit_golf_cart_wheel_dust(
+            g,
+            mounted_player.clone(),
+            Vector2::op_addition(
+                player::entity_get_bottom(g, &mounted_player),
+                Vector2::new_f32_f32(((mounted_player.direction.get() * (-20i32)) as f32), 0.0f32),
+            ),
+        );
+        mount::emit_golf_cart_wheel_dust(
+            g,
+            mounted_player.clone(),
+            Vector2::op_addition(
+                player::entity_get_bottom(g, &mounted_player),
+                Vector2::new_f32_f32(((mounted_player.direction.get() * 20i32) as f32), 0.0f32),
+            ),
+        );
+    }
+    mount::emit_golf_cartlight(
+        g,
+        Vector2::op_addition(
+            player::entity_get_bottom(g, &mounted_player),
+            Vector2::new_f32_f32(((mounted_player.direction.get() * 40i32) as f32), (-20.0f32)),
+        ),
+        mounted_player.direction.get(),
+    );
+}
+
+/// `Mount.UpdateFrame_Velociraptor` (Mount.cs:4556).
+#[inline]
+pub fn update_frame_velociraptor<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, state: &mut i32) {
+    let mut selective_flying_mount_data: Ref<mount_selective_flying_mount_data::Object> =
+        this.mount_specific_data.get().to::<Ref<mount_selective_flying_mount_data::Object>>();
+    if ((*state) == 4i32) {
+        (*state) = (if selective_flying_mount_data.allowed_to_fly.get() { 3i32 } else { 2i32 });
+    }
+    let mut num: bool = (((*state) == 2i32) || ((*state) == 3i32));
+    let mut num2: i32 = (if (mounted_player.wings.get() > 0i32) { mounted_player.wings.get() } else { mounted_player.wings_logic.get() });
+    if ((num && selective_flying_mount_data.allowed_to_fly.get())
+        && (((num2 > 0i32) && !unsafe { g.armor_i_ds_wing_sets.always_animated.r() }.at((num2) as usize).get())
+            || player::should_draw_wings_that_are_always_animated(g, &mounted_player, true)))
+    {
+        (*state) = 3i32;
+    } else if ((*state) == 3i32) {
+        (*state) = 2i32;
+    }
+}
+
+/// `Mount.UseAbility` (Mount.cs:3267).
+pub fn use_ability<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>, mut mouse_position: Vector2, mut toggle_on: bool) {
+    's1: {
+        match this.type_.get() {
+            9i32 => {
+                if (g.main.my_player.get() != mounted_player.who_am_i.get()) {
+                    break 's1;
+                }
+                let mut type2: i32 = 606i32;
+                mouse_position = mount::clamp_to_dead_zone(g, this, mounted_player.clone(), mouse_position);
+                let mut vector5: Vector2 = Default::default();
+                vector5.x = (mounted_player.position.get().x + ((mounted_player.width.get() / 2i32) as f32));
+                vector5.y = (mounted_player.position.get().y + (mounted_player.height.get() as f32));
+                let mut num3: i32 = ((this.frame_extra.get() - 6i32) * 2i32);
+                let mut vector6: Vector2 = Default::default();
+                {
+                    let mut i: i32 = 0i32;
+                    while (i < 2i32) {
+                        vector6.y = ((vector5.y + unsafe { g.mount.scutlix_eye_positions.r() }.at((num3 + i) as usize).get().y)
+                            + (this.data.get().y_offset.get() as f32));
+                        if (mounted_player.direction.get() == (-1i32)) {
+                            vector6.x = ((vector5.x - unsafe { g.mount.scutlix_eye_positions.r() }.at((num3 + i) as usize).get().x)
+                                - (this.data.get().x_offset.get() as f32));
+                        } else {
+                            vector6.x = ((vector5.x + unsafe { g.mount.scutlix_eye_positions.r() }.at((num3 + i) as usize).get().x)
+                                + (this.data.get().x_offset.get() as f32));
+                        }
+                        let mut vector7: Vector2 = Vector2::op_subtraction(mouse_position, vector6);
+                        vector7.normalize();
+                        vector7 = Vector2::op_multiply_vector2_f32(vector7, 14.0f32);
+                        let mut damage3: i32 = 150i32;
+                        vector6 = Vector2::op_addition(vector6, vector7);
+                        projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                            g,
+                            mount::get_projectile_spawn_source(g, this, mounted_player.clone()),
+                            vector6.x,
+                            vector6.y,
+                            vector7.x,
+                            vector7.y,
+                            type2,
+                            damage3,
+                            0.0f32,
+                            g.main.my_player.get(),
+                            0.0f32,
+                            0.0f32,
+                            0.0f32,
+                            Default::default(),
+                        );
+                        i += 1;
+                    }
+                }
+            }
+            46i32 => {
+                if (g.main.my_player.get() == mounted_player.who_am_i.get()) {
+                    if (this.ability_cooldown.get() <= 10i32) {
+                        let mut damage: i32 = 120i32;
+                        let mut vector: Vector2 = Vector2::op_addition(
+                            player::entity_get_center(g, &mounted_player),
+                            Vector2::new_f32_f32(((mounted_player.width.get() * (-mounted_player.direction.get())) as f32), 26.0f32),
+                        );
+                        let mut vector2: Vector2 = utils::rotated_by_random(g, Vector2::new_f32_f32(0.0f32, (-4.0f32)), 0.10000000149011612f64);
+                        projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                            g,
+                            mount::get_projectile_spawn_source(g, this, mounted_player.clone()),
+                            vector.x,
+                            vector.y,
+                            vector2.x,
+                            vector2.y,
+                            930i32,
+                            damage,
+                            0.0f32,
+                            g.main.my_player.get(),
+                            0.0f32,
+                            0.0f32,
+                            0.0f32,
+                            Default::default(),
+                        );
+                        crate::effects::sound_of_near(
+                            g,
+                            g.sound_id.item89.get().legacy_sound_style_sound_id.get(),
+                            i32_f64((vector.x as f64)),
+                            i32_f64((vector.y as f64)),
+                            legacy_sound_style::get_style2(g, &g.sound_id.item89.get()),
+                            0.2f32,
+                            0.0f32,
+                        );
+                    }
+                    let mut type_: i32 = 14i32;
+                    let mut damage2: i32 = 100i32;
+                    mouse_position = mount::clamp_to_dead_zone(g, this, mounted_player.clone(), mouse_position);
+                    let mut vector3: Vector2 = Default::default();
+                    vector3.x = (mounted_player.position.get().x + ((mounted_player.width.get() / 2i32) as f32));
+                    vector3.y = (mounted_player.position.get().y + (mounted_player.height.get() as f32));
+                    let mut vector4: Vector2 =
+                        Vector2::new_f32_f32((vector3.x + ((mounted_player.width.get() * mounted_player.direction.get()) as f32)), (vector3.y - 12.0f32));
+                    let mut v: Vector2 = Vector2::op_subtraction(mouse_position, vector4);
+                    v = utils::safe_normalize_vector2_vector2(g, v, Vector2::zero());
+                    v = Vector2::op_multiply_vector2_f32(v, 12.0f32);
+                    v = utils::rotated_by_random(g, v, 0.20000000298023224f64);
+                    projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                        g,
+                        mount::get_projectile_spawn_source(g, this, mounted_player.clone()),
+                        vector4.x,
+                        vector4.y,
+                        v.x,
+                        v.y,
+                        type_,
+                        damage2,
+                        0.0f32,
+                        g.main.my_player.get(),
+                        0.0f32,
+                        0.0f32,
+                        0.0f32,
+                        Default::default(),
+                    );
+                    crate::effects::sound_of_near(
+                        g,
+                        g.sound_id.item11.get().legacy_sound_style_sound_id.get(),
+                        i32_f64((vector4.x as f64)),
+                        i32_f64((vector4.y as f64)),
+                        legacy_sound_style::get_style2(g, &g.sound_id.item11.get()),
+                        0.2f32,
+                        0.0f32,
+                    );
+                }
+            }
+            8i32 => {
+                if (g.main.my_player.get() == mounted_player.who_am_i.get()) {
+                    if !toggle_on {
+                        this.ability_active.set(false);
+                    } else if !this.ability_active.get() {
+                        if (mounted_player.who_am_i.get() == g.main.my_player.get()) {
+                            let mut num: f32 = (g.main.screen_position.get().x + (g.main.mouse_x.get() as f32));
+                            let mut num2: f32 = (g.main.screen_position.get().y + (g.main.mouse_y.get() as f32));
+                            let mut ai: f32 = (num - mounted_player.position.get().x);
+                            let mut ai2: f32 = (num2 - mounted_player.position.get().y);
+                            projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                                g,
+                                mount::get_projectile_spawn_source(g, this, mounted_player.clone()),
+                                num,
+                                num2,
+                                0.0f32,
+                                0.0f32,
+                                453i32,
+                                0i32,
+                                0.0f32,
+                                mounted_player.who_am_i.get(),
+                                ai,
+                                ai2,
+                                0.0f32,
+                                Default::default(),
+                            );
+                        }
+                        this.ability_active.set(true);
+                    }
+                } else {
+                    this.ability_active.set(toggle_on);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `Mount.UseDrill` (Mount.cs:3071).
+pub fn use_drill<'a>(g: &'a Gen, this: &Ref<mount::Object>, mut mounted_player: Ref<player::Object>) {
+    if ((this.type_.get() != 8i32) || !this.ability_active.get()) {
+        return;
+    }
+    let mut drill_mount_data: Ref<mount_drill_mount_data::Object> = this.mount_specific_data.get().to::<Ref<mount_drill_mount_data::Object>>();
+    let mut flag: bool = (mounted_player.who_am_i.get() == g.main.my_player.get());
+    if mounted_player.control_use_item.get() {
+        {
+            let mut i: i32 = 0i32;
+            'l1: while (i < g.mount.amount_of_beams_at_once.get()) {
+                if (drill_mount_data.beam_cooldown.get() != 0i32) {
+                    break 'l1;
+                }
+                {
+                    let mut j: i32 = 0i32;
+                    'l2: while (j < unsafe { drill_mount_data.beams.r() }.len()) {
+                        'c2: {
+                            let mut drill_beam: Ref<mount_drill_beam::Object> = unsafe { drill_mount_data.beams.r() }.at((j) as usize).get();
+                            if (drill_beam.cooldown.get() != 0i32) {
+                                break 'c2;
+                            }
+                            let mut point: point16::Struct = mount::drill_smart_cursor_blocks(g, this, mounted_player.clone(), drill_mount_data.clone());
+                            if point16::op_equality(g, point, g.point16.negative_one.get()) {
+                                break 'c2;
+                            }
+                            drill_beam.cur_tile_target.set(point);
+                            let mut pick_power: i32 = g.mount.drill_pick_power.get();
+                            if flag {
+                                let mut flag2: bool = true;
+                                if (((world_gen::in_world_i32_i32_i32(g, (point.x as i32), (point.y as i32), 0i32)
+                                    && !g.grid.at((point.x as i32), (point.y as i32)).is_null())
+                                    && ((g.grid.at((point.x as i32), (point.y as i32)).type_.get() as i32) == 26i32))
+                                    && !g.main.hard_mode.get())
+                                {
+                                    flag2 = false;
+                                    player::hurt(
+                                        g,
+                                        &mounted_player,
+                                        player_death_reason::by_other(g, 4i32),
+                                        (mounted_player.stat_life.get() / 2i32),
+                                        (-mounted_player.direction.get()),
+                                        false,
+                                        false,
+                                        false,
+                                        (-1i32),
+                                        true,
+                                    );
+                                }
+                                if mounted_player.no_building.get() {
+                                    flag2 = false;
+                                }
+                                if flag2 {
+                                    player::pick_tile(g, &mounted_player, (point.x as i32), (point.y as i32), pick_power, (-1i32));
+                                }
+                            }
+                            let mut vector: Vector2 = Vector2::new_f32_f32(
+                                (((point.x as i32).wrapping_shl(4i32 as u32) as f32) + 8.0f32),
+                                (((point.y as i32).wrapping_shl(4i32 as u32) as f32) + 8.0f32),
+                            );
+                            let mut num: f32 = utils::to_rotation_vector2_(g, Vector2::op_subtraction(vector, player::entity_get_center(g, &mounted_player)));
+                            {
+                                let mut k: i32 = 0i32;
+                                while (k < 2i32) {
+                                    let mut num2: f32 = (num + ((if (g.rand().next_i32(2i32) == 1i32) { (-1.0f32) } else { 1.0f32 }) * 1.5707964f32));
+                                    let mut num3: f32 = (((g.rand().next_double() as f32) * 2.0f32) + 2.0f32);
+                                    let mut vector2: Vector2 =
+                                        Vector2::new_f32_f32(((math::cos((num2 as f64)) as f32) * num3), ((math::sin((num2 as f64)) as f32) * num3));
+                                    let mut num4: i32 = crate::effects::new_dust(
+                                        g,
+                                        dust::new_dust,
+                                        vector,
+                                        0i32,
+                                        0i32,
+                                        230i32,
+                                        vector2.x,
+                                        vector2.y,
+                                        0i32,
+                                        Default::default(),
+                                        1.0f32,
+                                    );
+                                    unsafe { g.main.dust.r() }.at((num4) as usize).get().no_gravity.set(true);
+                                    unsafe { g.main.dust.r() }.at((num4) as usize).get().custom_data.set(Any::Entity(Entity::from(mounted_player.clone())));
+                                    k += 1;
+                                }
+                            }
+                            if flag {
+                                tile::smooth_slope(g, (point.x as i32), (point.y as i32), true, true);
+                            }
+                            drill_beam.cooldown.set(g.mount.drill_pick_time.get());
+                            drill_beam.last_purpose.set(0i32);
+                            break 'l2;
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+    }
+    if !mounted_player.control_use_tile.get() {
+        return;
+    }
+    {
+        let mut l: i32 = 0i32;
+        'l4: while (l < g.mount.amount_of_beams_at_once.get()) {
+            if (drill_mount_data.beam_cooldown.get() != 0i32) {
+                break 'l4;
+            }
+            {
+                let mut m: i32 = 0i32;
+                'l5: while (m < unsafe { drill_mount_data.beams.r() }.len()) {
+                    'c5: {
+                        let mut drill_beam2: Ref<mount_drill_beam::Object> = unsafe { drill_mount_data.beams.r() }.at((m) as usize).get();
+                        if (drill_beam2.cooldown.get() != 0i32) {
+                            break 'c5;
+                        }
+                        let mut point2: point16::Struct = mount::drill_smart_cursor_walls(g, this, mounted_player.clone(), drill_mount_data.clone());
+                        if point16::op_equality(g, point2, g.point16.negative_one.get()) {
+                            break 'c5;
+                        }
+                        drill_beam2.cur_tile_target.set(point2);
+                        let mut damage: i32 = g.mount.drill_pick_power.get();
+                        if flag {
+                            let mut flag3: bool = true;
+                            if mounted_player.no_building.get() {
+                                flag3 = false;
+                            }
+                            if flag3 {
+                                player::pick_wall(g, &mounted_player, (point2.x as i32), (point2.y as i32), damage);
+                            }
+                        }
+                        let mut vector3: Vector2 = Vector2::new_f32_f32(
+                            (((point2.x as i32).wrapping_shl(4i32 as u32) as f32) + 8.0f32),
+                            (((point2.y as i32).wrapping_shl(4i32 as u32) as f32) + 8.0f32),
+                        );
+                        let mut num5: f32 = utils::to_rotation_vector2_(g, Vector2::op_subtraction(vector3, player::entity_get_center(g, &mounted_player)));
+                        {
+                            let mut n: i32 = 0i32;
+                            while (n < 2i32) {
+                                let mut num6: f32 = (num5 + ((if (g.rand().next_i32(2i32) == 1i32) { (-1.0f32) } else { 1.0f32 }) * 1.5707964f32));
+                                let mut num7: f32 = (((g.rand().next_double() as f32) * 2.0f32) + 2.0f32);
+                                let mut vector4: Vector2 =
+                                    Vector2::new_f32_f32(((math::cos((num6 as f64)) as f32) * num7), ((math::sin((num6 as f64)) as f32) * num7));
+                                let mut num8: i32 = crate::effects::new_dust(
+                                    g,
+                                    dust::new_dust,
+                                    vector3,
+                                    0i32,
+                                    0i32,
+                                    230i32,
+                                    vector4.x,
+                                    vector4.y,
+                                    0i32,
+                                    Default::default(),
+                                    1.0f32,
+                                );
+                                unsafe { g.main.dust.r() }.at((num8) as usize).get().no_gravity.set(true);
+                                unsafe { g.main.dust.r() }.at((num8) as usize).get().custom_data.set(Any::Entity(Entity::from(mounted_player.clone())));
+                                n += 1;
+                            }
+                        }
+                        drill_beam2.cooldown.set(g.mount.drill_pick_time.get());
+                        drill_beam2.last_purpose.set(1i32);
+                        break 'l5;
+                    }
+                    m += 1;
+                }
+            }
+            l += 1;
+        }
+    }
 }

@@ -18,10 +18,78 @@ impl Statics {
     }
 }
 
+/// `Utils.AngleLerp` (Utils.cs:2154).
+#[inline]
+pub fn angle_lerp<'a>(g: &'a Gen, mut cur_angle: f32, mut target_angle: f32, mut amount: f32) -> f32 {
+    let mut angle: f32 = Default::default();
+    if (target_angle < cur_angle) {
+        let mut num: f32 = (target_angle + 6.2831855f32);
+        angle = (if ((num - cur_angle) > (cur_angle - target_angle)) {
+            math_helper::lerp(cur_angle, target_angle, amount)
+        } else {
+            math_helper::lerp(cur_angle, num, amount)
+        });
+    } else {
+        if !(target_angle > cur_angle) {
+            return cur_angle;
+        }
+        let mut num: f32 = (target_angle - 6.2831855f32);
+        angle = (if ((target_angle - cur_angle) > (cur_angle - num)) {
+            math_helper::lerp(cur_angle, num, amount)
+        } else {
+            math_helper::lerp(cur_angle, target_angle, amount)
+        });
+    }
+    return math_helper::wrap_angle(angle);
+}
+
+/// `Utils.AngleTo` (Utils.cs:2042).
+#[inline]
+pub fn angle_to<'a>(g: &'a Gen, mut origin: Vector2, mut target: Vector2) -> f32 {
+    return (math::atan2(((target.y - origin.y) as f64), ((target.x - origin.x) as f64)) as f32);
+}
+
+/// `Utils.AngleTowards` (Utils.cs:2174).
+#[inline]
+pub fn angle_towards<'a>(g: &'a Gen, mut cur_angle: f32, mut target_angle: f32, mut max_change: f32) -> f32 {
+    cur_angle = math_helper::wrap_angle(cur_angle);
+    target_angle = math_helper::wrap_angle(target_angle);
+    if (cur_angle < target_angle) {
+        if ((target_angle - cur_angle) > 3.1415927f32) {
+            cur_angle = (cur_angle + 6.2831855f32);
+        }
+    } else if ((cur_angle - target_angle) > 3.1415927f32) {
+        cur_angle = (cur_angle - 6.2831855f32);
+    }
+    cur_angle = (cur_angle + math_helper::clamp((target_angle - cur_angle), (-max_change), max_change));
+    return math_helper::wrap_angle(cur_angle);
+}
+
+/// `Utils.Between` (Utils.cs:1806).
+#[inline]
+pub fn between<'a>(g: &'a Gen, mut vec: Vector2, mut minimum: Vector2, mut maximum: Vector2) -> bool {
+    if (((vec.x >= minimum.x) && (vec.x <= maximum.x)) && (vec.y >= minimum.y)) {
+        return (vec.y <= maximum.y);
+    }
+    return false;
+}
+
+/// `Utils.BottomLeft` (Utils.cs:1512).
+#[inline]
+pub fn bottom_left<'a>(g: &'a Gen, mut r: Rectangle) -> Vector2 {
+    return Vector2::new_f32_f32((r.x as f32), ((r.y + r.height) as f32));
+}
+
 /// `Utils.BottomRight` (Utils.cs:1517).
 #[inline]
 pub fn bottom_right<'a>(g: &'a Gen, mut r: Rectangle) -> Vector2 {
     return Vector2::new_f32_f32(((r.x + r.width) as f32), ((r.y + r.height) as f32));
+}
+
+/// `Utils.Center` (Utils.cs:1546).
+#[inline]
+pub fn center<'a>(g: &'a Gen, mut r: Rectangle) -> Vector2 {
+    return Vector2::new_f32_f32(((r.x + (r.width / 2i32)) as f32), ((r.y + (r.height / 2i32)) as f32));
 }
 
 /// `Utils.CenteredRectangle` (Utils.cs:966).
@@ -39,6 +107,283 @@ pub fn centered_rectangle_vector2_vector2<'a>(g: &'a Gen, mut center: Vector2, m
         i32_f64((size.x as f64)),
         i32_f64((size.y as f64)),
     );
+}
+
+/// `Utils.CheckForGoodTeleportationSpot` (Utils.cs:518).
+pub fn check_for_good_teleportation_spot<'a>(
+    g: &'a Gen,
+    can_spawn: &mut bool,
+    mut teleport_start_x: i32,
+    mut teleport_range_x: i32,
+    mut teleport_start_y: i32,
+    mut teleport_range_y: i32,
+    mut settings: Ref<utils_random_teleportation_attempt_settings::Object>,
+) -> Vector2 {
+    let mut num: i32 = i32_f64((settings.teleportee_size.get().x as f64));
+    let mut num2: i32 = i32_f64((settings.teleportee_size.get().y as f64));
+    let mut teleportee_velocity: Vector2 = settings.teleportee_velocity.get();
+    let mut teleportee_gravity_direction: f32 = settings.teleportee_gravity_direction.get();
+    let mut rectangle: Rectangle = Rectangle::new(teleport_start_x, teleport_start_y, (teleport_range_x + 1i32), (teleport_range_y + 1i32));
+    let mut num3: i32 = 0i32;
+    let mut num4: i32 = 0i32;
+    let mut num5: i32 = 0i32;
+    let mut num6: i32 = num;
+    let mut vector: Vector2 = Vector2::op_addition(
+        Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((num4 as f32), (num5 as f32)), 16.0f32),
+        Vector2::new_f32_f32(((((-num6) / 2i32) + 8i32) as f32), ((-num2) as f32)),
+    );
+    'l1: while (!(*can_spawn) && (num3 < settings.attempts_before_giving_up.get())) {
+        num3 += 1;
+        num4 = g.rand().next_i32_i32(rectangle.left(), (rectangle.right() + 1i32));
+        num5 = g.rand().next_i32_i32(rectangle.top(), (rectangle.bottom() + 1i32));
+        let mut num7: i32 = 45i32;
+        num4 = i32_f64((math_helper::clamp((num4 as f32), (num7 as f32), ((g.main.max_tiles_x.get() - num7) as f32)) as f64));
+        num5 = i32_f64((math_helper::clamp((num5 as f32), (num7 as f32), ((g.main.max_tiles_y.get() - num7) as f32)) as f64));
+        if (settings.strict_range.get() && !rectangle.contains_point(Point::new(num4, num5))) {
+            continue 'l1;
+        }
+        vector = Vector2::op_addition(
+            Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((num4 as f32), (num5 as f32)), 16.0f32),
+            Vector2::new_f32_f32(((((-num6) / 2i32) + 8i32) as f32), ((-num2) as f32)),
+        );
+        if collision::solid_collision_vector2_i32_i32(g, vector, num6, num2) {
+            continue 'l1;
+        }
+        if g.grid.at(num4, num5).is_null() {}
+        let mut tile: TileRef<'a> = g.grid.at(num4, num5);
+        if ((((settings.avoid_walls.get() && ((tile.wall.get() as i32) > 0i32)) || (((tile.wall.get() as i32) == 87i32) && !g.npc.downed_plant_boss.get()))
+            || ((unsafe { g.main.wall_dungeon.r() }.at((tile.wall.get() as i32) as usize).get() && ((num5 as f64) > g.main.world_surface.get()))
+                && !g.npc.downed_boss3.get()))
+            || !utils::check_for_good_teleportation_spot_check_no_invalid_tiles(g, num4, num5, settings.clone()))
+        {
+            continue 'l1;
+        }
+        let mut flag: bool = false;
+        let mut num8: i32 = 0i32;
+        'l2: while (num8 < settings.maximum_fall_distance_from_orignal_point.get()) {
+            if (settings.strict_range.get() && !rectangle.contains_point(Point::new(num4, (num5 + num8)))) {
+                flag = true;
+                break 'l2;
+            }
+            if g.grid.at(num4, (num5 + num8)).is_null() {}
+            let mut tile2: TileRef<'a> = g.grid.at(num4, (num5 + num8));
+            vector = Vector2::op_addition(
+                Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32((num4 as f32), ((num5 + num8) as f32)), 16.0f32),
+                Vector2::new_f32_f32(((((-num6) / 2i32) + 8i32) as f32), ((-num2) as f32)),
+            );
+            collision::slope_collision(g, vector, teleportee_velocity, num6, num2, teleportee_gravity_direction, false, false);
+            if !collision::solid_collision_vector2_i32_i32_bool(g, vector, num6, (num2 + 1i32), settings.allow_solid_top_floor.get()) {
+                num8 += 1;
+                continue 'l2;
+            }
+            if ((tile::active(g, tile2) && !tile::in_active(g, tile2)) && unsafe { g.main.tile_solid.r() }.at((tile2.type_.get() as i32) as usize).get()) {
+                break 'l2;
+            }
+            num8 += 1;
+        }
+        if flag {
+            continue 'l1;
+        }
+        let mut num9: i32 = (i32_f64((vector.x as f64)) / 16i32);
+        let mut num10: i32 = (i32_f64((vector.y as f64)) / 16i32);
+        if !utils::check_for_good_teleportation_spot_check_no_invalid_tiles(g, num9, num10, settings.clone()) {
+            continue 'l1;
+        }
+        let mut num11: i32 = (i32_f64(((vector.x + ((num6 as f32) * 0.5f32)) as f64)) / 16i32);
+        let mut num12: i32 = (i32_f64(((vector.y + (num2 as f32)) as f64)) / 16i32);
+        let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, num9, num10);
+        let mut tile_safely2: TileRef<'a> = framing::get_tile_safely_i32_i32(g, num11, num12);
+        let mut tile_safely3: TileRef<'a> = framing::get_tile_safely_i32_i32(g, (num11 - 1i32), num12);
+        let mut tile_safely4: TileRef<'a> = framing::get_tile_safely_i32_i32(g, (num11 + 1i32), num12);
+        if ((!settings.specialized_conditions.get().is_null()
+            && !settings.specialized_conditions.get().f()(g, num11, num12, tile_safely2, tile_safely3, tile_safely4))
+            || (settings.avoid_any_liquid.get() && ((tile_safely2.liquid.get() as i32) > 0i32)))
+        {
+            continue 'l1;
+        }
+        if settings.mostly_solid_floor.get() {
+            let mut flag2: bool = false;
+            let mut flag3: bool = false;
+            if settings.allow_solid_top_floor.get() {
+                flag2 = (!tile::in_active(g, tile_safely3) && world_gen::solid_tile_allow_bottom_slope(g, (num11 - 1i32), num12));
+                flag3 = (!tile::in_active(g, tile_safely4) && world_gen::solid_tile_allow_bottom_slope(g, (num11 + 1i32), num12));
+            } else {
+                flag2 = (((tile::active(g, tile_safely3) && !tile::in_active(g, tile_safely3))
+                    && unsafe { g.main.tile_solid.r() }.at((tile_safely3.type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((tile_safely3.type_.get() as i32) as usize).get());
+                flag3 = (((tile::active(g, tile_safely4) && !tile::in_active(g, tile_safely4))
+                    && unsafe { g.main.tile_solid.r() }.at((tile_safely4.type_.get() as i32) as usize).get())
+                    && !unsafe { g.main.tile_solid_top.r() }.at((tile_safely4.type_.get() as i32) as usize).get());
+            }
+            if (!flag2 && !flag3) {
+                continue 'l1;
+            }
+        }
+        if ((((((settings.avoid_walls.get() && ((tile_safely.wall.get() as i32) > 0i32))
+            || (settings.avoid_any_liquid.get() && collision::wet_collision(g, vector, num6, num2)))
+            || (settings.avoid_lava.get() && collision::lava_collision(g, vector, num6, num2)))
+            || (settings.avoid_hurt_tiles.get() && collision::any_hurting_tiles(g, vector, num6, num2)))
+            || collision::solid_collision_vector2_i32_i32_bool(g, vector, num6, num2, settings.allow_solid_top_floor.get()))
+            || (num8 >= (settings.maximum_fall_distance_from_orignal_point.get() - 1i32)))
+        {
+            continue 'l1;
+        }
+        let mut vector2: Vector2 = Vector2::op_multiply_vector2_f32(Vector2::unit_x(), 16.0f32);
+        if Vector2::op_inequality(
+            collision::tile_collision(
+                g,
+                Vector2::op_subtraction(vector, vector2),
+                vector2,
+                num,
+                num2,
+                false,
+                false,
+                i32_f64((teleportee_gravity_direction as f64)),
+                false,
+                false,
+                true,
+            ),
+            vector2,
+        ) {
+            continue 'l1;
+        }
+        vector2 = Vector2::op_multiply_vector2_f32(Vector2::op_unary_negation(Vector2::unit_x()), 16.0f32);
+        if Vector2::op_inequality(
+            collision::tile_collision(
+                g,
+                Vector2::op_subtraction(vector, vector2),
+                vector2,
+                num,
+                num2,
+                false,
+                false,
+                i32_f64((teleportee_gravity_direction as f64)),
+                false,
+                false,
+                true,
+            ),
+            vector2,
+        ) {
+            continue 'l1;
+        }
+        vector2 = Vector2::op_multiply_vector2_f32(Vector2::unit_y(), 16.0f32);
+        if !Vector2::op_inequality(
+            collision::tile_collision(
+                g,
+                Vector2::op_subtraction(vector, vector2),
+                vector2,
+                num,
+                num2,
+                false,
+                false,
+                i32_f64((teleportee_gravity_direction as f64)),
+                false,
+                false,
+                true,
+            ),
+            vector2,
+        ) {
+            vector2 = Vector2::op_multiply_vector2_f32(Vector2::op_unary_negation(Vector2::unit_y()), 16.0f32);
+            if (!Vector2::op_inequality(
+                collision::tile_collision(
+                    g,
+                    Vector2::op_subtraction(vector, vector2),
+                    vector2,
+                    num,
+                    num2,
+                    false,
+                    false,
+                    i32_f64((teleportee_gravity_direction as f64)),
+                    false,
+                    false,
+                    true,
+                ),
+                vector2,
+            ) && (!g.main.dual_dungeons_seed.get() || !unbreakable_wall_scan::inside_unbreakable_walls(g, Point::new(num9, num10))))
+            {
+                (*can_spawn) = true;
+                num5 = (num5 + num8);
+                break 'l1;
+            }
+        }
+    }
+    return vector;
+}
+
+/// `Utils.CheckForGoodTeleportationSpot_CheckNoInvalidTiles` (Utils.cs:484).
+pub fn check_for_good_teleportation_spot_check_no_invalid_tiles<'a>(
+    g: &'a Gen,
+    mut tpx: i32,
+    mut tpy: i32,
+    mut settings: Ref<utils_random_teleportation_attempt_settings::Object>,
+) -> bool {
+    if ((settings.tiles_to_avoid_range.get() > 0i32) && !settings.tiles_to_avoid.get().is_null()) {
+        let mut tiles_to_avoid_range: i32 = settings.tiles_to_avoid_range.get();
+        {
+            let mut i: i32 = (-tiles_to_avoid_range);
+            while (i <= tiles_to_avoid_range) {
+                {
+                    let mut j: i32 = (-tiles_to_avoid_range);
+                    while (j <= tiles_to_avoid_range) {
+                        'c2: {
+                            let mut num: i32 = (tpx + i);
+                            let mut num2: i32 = (tpy + j);
+                            if !world_gen::in_world_i32_i32_i32(g, num, num2, 2i32) {
+                                break 'c2;
+                            }
+                            let mut tile: TileRef<'a> = g.grid.at(num, num2);
+                            if (tile.is_null() || !tile::active(g, tile)) {
+                                break 'c2;
+                            }
+                            let mut type_: u16 = tile.type_.get();
+                            {
+                                let mut k: i32 = 0i32;
+                                while (k < unsafe { settings.tiles_to_avoid.r() }.len()) {
+                                    if ((type_ as i32) == unsafe { settings.tiles_to_avoid.r() }.at((k) as usize).get()) {
+                                        return false;
+                                    }
+                                    k += 1;
+                                }
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+    }
+    return true;
+}
+
+/// `Utils.Clamp` (Utils.cs:236).
+#[inline]
+pub fn clamp_rectangle_rectangle<'a>(g: &'a Gen, mut r: Rectangle, mut bounds: Rectangle) -> Rectangle {
+    return Rectangle::new(
+        math::clamp(r.x, bounds.left(), (bounds.right() - r.width)),
+        math::clamp(r.y, bounds.top(), (bounds.bottom() - r.height)),
+        r.width,
+        r.height,
+    );
+}
+
+/// `Utils.ClampWithinWorld` (Utils.cs:431).
+#[inline]
+pub fn clamp_within_world<'a>(
+    g: &'a Gen,
+    min_x: &mut i32,
+    min_y: &mut i32,
+    max_x: &mut i32,
+    max_y: &mut i32,
+    mut last_values_inclusive_to_iteration: bool,
+    mut fluff_x: i32,
+    mut fluff_y: i32,
+) {
+    let mut num: i32 = (if last_values_inclusive_to_iteration { 1i32 } else { 0i32 });
+    (*min_x) = math::clamp((*min_x), fluff_x, ((g.main.max_tiles_x.get() - num) - fluff_x));
+    (*max_x) = math::clamp((*max_x), fluff_x, ((g.main.max_tiles_x.get() - num) - fluff_x));
+    (*min_y) = math::clamp((*min_y), fluff_y, ((g.main.max_tiles_y.get() - num) - fluff_y));
+    (*max_y) = math::clamp((*max_y), fluff_y, ((g.main.max_tiles_y.get() - num) - fluff_y));
 }
 
 /// `Utils.ClampedInWorld` (Utils.cs:1959).
@@ -59,6 +404,41 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Utils._floodFillQueue1", || g.utils.flood_fill_queue1.set(List::<Point>::new()));
     g.starting("Terraria.Utils._floodFillQueue2", || g.utils.flood_fill_queue2.set(List::<Point>::new()));
     g.starting("Terraria.Utils._floodFillBitset", || g.utils.flood_fill_bitset.set(BitSet2D::new()));
+}
+
+/// `Utils.ClosestPointInRect` (Utils.cs:1653).
+#[inline]
+pub fn closest_point_in_rect<'a>(g: &'a Gen, mut r: Rectangle, mut point: Vector2) -> Vector2 {
+    let mut result: Vector2 = point;
+    if (result.x < (r.left() as f32)) {
+        result.x = (r.left() as f32);
+    }
+    if (result.x > (r.right() as f32)) {
+        result.x = (r.right() as f32);
+    }
+    if (result.y < (r.top() as f32)) {
+        result.y = (r.top() as f32);
+    }
+    if (result.y > (r.bottom() as f32)) {
+        result.y = (r.bottom() as f32);
+    }
+    return result;
+}
+
+/// `Utils.ClosestPointOnLine` (Utils.cs:1964).
+#[inline]
+pub fn closest_point_on_line_vector2_vector2_vector2<'a>(g: &'a Gen, mut p: Vector2, mut a: Vector2, mut b: Vector2) -> Vector2 {
+    let mut value: Vector2 = Vector2::op_subtraction(p, a);
+    let mut vector: Vector2 = Vector2::op_subtraction(b, a);
+    let mut num: f32 = vector.length_squared();
+    let mut num2: f32 = (Vector2::dot_vector2_vector2(value, vector) / num);
+    if (num2 < 0.0f32) {
+        return a;
+    }
+    if (num2 > 1.0f32) {
+        return b;
+    }
+    return Vector2::op_addition(a, Vector2::op_multiply_vector2_f32(vector, num2));
 }
 
 /// `Utils.CoinsCount` (Utils.cs:1054).
@@ -169,6 +549,71 @@ pub fn deep_compare_rectangles_rectangles<'a>(g: &'a Gen, mut first_array: Arr2<
     return false;
 }
 
+/// `Utils.DirectionFrom` (Utils.cs:2081).
+#[inline]
+pub fn direction_from<'a>(g: &'a Gen, mut origin: Vector2, mut target: Vector2) -> Vector2 {
+    return Vector2::normalize_vector2(Vector2::op_subtraction(origin, target));
+}
+
+/// `Utils.DirectionTo` (Utils.cs:2076).
+#[inline]
+pub fn direction_to<'a>(g: &'a Gen, mut origin: Vector2, mut target: Vector2) -> Vector2 {
+    return Vector2::normalize_vector2(Vector2::op_subtraction(target, origin));
+}
+
+/// `Utils.Distance` (Utils.cs:1556).
+pub fn distance_rectangle_vector2<'a>(g: &'a Gen, mut r: Rectangle, mut point: Vector2) -> f32 {
+    if utils::float_intersect(g, (r.left() as f32), (r.top() as f32), (r.width as f32), (r.height as f32), point.x, point.y, 0.0f32, 0.0f32) {
+        return 0.0f32;
+    }
+    if ((point.x >= (r.left() as f32)) && (point.x <= (r.right() as f32))) {
+        if (point.y < (r.top() as f32)) {
+            return ((r.top() as f32) - point.y);
+        }
+        return (point.y - (r.bottom() as f32));
+    }
+    if ((point.y >= (r.top() as f32)) && (point.y <= (r.bottom() as f32))) {
+        if (point.x < (r.left() as f32)) {
+            return ((r.left() as f32) - point.x);
+        }
+        return (point.x - (r.right() as f32));
+    }
+    if (point.x < (r.left() as f32)) {
+        if (point.y < (r.top() as f32)) {
+            return Vector2::distance_vector2_vector2(point, utils::top_left(g, r));
+        }
+        return Vector2::distance_vector2_vector2(point, utils::bottom_left(g, r));
+    }
+    if (point.y < (r.top() as f32)) {
+        return Vector2::distance_vector2_vector2(point, utils::top_right(g, r));
+    }
+    return Vector2::distance_vector2_vector2(point, utils::bottom_right(g, r));
+}
+
+/// `Utils.Distance` (Utils.cs:2059).
+#[inline]
+pub fn distance_vector2_vector2<'a>(g: &'a Gen, mut origin: Vector2, mut target: Vector2) -> f32 {
+    return Vector2::distance_vector2_vector2(origin, target);
+}
+
+/// `Utils.DoesFitInCone` (Utils.cs:1718).
+#[inline]
+pub fn does_fit_in_cone<'a>(
+    g: &'a Gen,
+    mut point: Vector2,
+    mut cone_center: Vector2,
+    mut cone_length: f32,
+    mut cone_rotation: f32,
+    mut maximum_angle: f32,
+) -> bool {
+    let mut spinningpoint: Vector2 = Vector2::op_subtraction(point, cone_center);
+    let mut num: f32 = utils::to_rotation_vector2_(g, utils::rotated_by_vector2_f64_vector2(g, spinningpoint, ((-cone_rotation) as f64), Default::default()));
+    if ((num < (-maximum_angle)) || (num > maximum_angle)) {
+        return false;
+    }
+    return (spinningpoint.length() < cone_length);
+}
+
 /// `Utils.FactorAcceleration` (Utils.cs:714).
 #[inline]
 pub fn factor_acceleration<'a>(
@@ -184,6 +629,82 @@ pub fn factor_acceleration<'a>(
         time_to_interception,
     );
     return Vector2::op_subtraction(current_velocity, vector);
+}
+
+/// `Utils.FloatIntersect` (Utils.cs:998).
+#[inline]
+pub fn float_intersect<'a>(
+    g: &'a Gen,
+    mut r1_start_x: f32,
+    mut r1_start_y: f32,
+    mut r1_width: f32,
+    mut r1_height: f32,
+    mut r2_start_x: f32,
+    mut r2_start_y: f32,
+    mut r2_width: f32,
+    mut r2_height: f32,
+) -> bool {
+    if ((((r1_start_x > (r2_start_x + r2_width)) || (r1_start_y > (r2_start_y + r2_height))) || ((r1_start_x + r1_width) < r2_start_x))
+        || ((r1_start_y + r1_height) < r2_start_y))
+    {
+        return false;
+    }
+    return true;
+}
+
+/// `Utils.FloodFillTile` (Utils.cs:2548).
+pub fn flood_fill_tile<'a>(g: &'a Gen, mut point: Point, mut max_dist: f32, mut plot: Fun<dyn for<'x> Fn(&'x Gen, i32, i32) -> bool>) {
+    if !world_gen::in_world_point_i32(g, point, 0i32) {
+        return;
+    }
+    let mut t: List<Point> = g.utils.flood_fill_queue1.get();
+    let mut t2: List<Point> = g.utils.flood_fill_queue2.get();
+    let mut flood_fill_bitset: BitSet2D = g.utils.flood_fill_bitset.get();
+    flood_fill_bitset.reset(point, (i32_f64(math::ceiling((max_dist as f64))) + 1i32));
+    t2.clear();
+    t2.add(point);
+    flood_fill_bitset.add(point);
+    while (t2.count() > 0i32) {
+        {
+            let s_ = t.clone();
+            let w_ = t2.clone();
+            t = w_;
+            t2 = s_;
+        };
+        t2.clear();
+        {
+            let s2_ = t.clone();
+            for i2_ in 0..s2_.count() {
+                let mut item: Point = s2_.get(i2_);
+                if plot.f()(g, item.x, item.y) {
+                    let mut point2: Point = Point::new((item.x - 1i32), item.y);
+                    if (world_gen::in_world_point_i32(g, point2, 0i32) && flood_fill_bitset.add(point2)) {
+                        t2.add(point2);
+                    }
+                    point2 = Point::new((item.x + 1i32), item.y);
+                    if (world_gen::in_world_point_i32(g, point2, 0i32) && flood_fill_bitset.add(point2)) {
+                        t2.add(point2);
+                    }
+                    point2 = Point::new(item.x, (item.y - 1i32));
+                    if (world_gen::in_world_point_i32(g, point2, 0i32) && flood_fill_bitset.add(point2)) {
+                        t2.add(point2);
+                    }
+                    point2 = Point::new(item.x, (item.y + 1i32));
+                    if (world_gen::in_world_point_i32(g, point2, 0i32) && flood_fill_bitset.add(point2)) {
+                        t2.add(point2);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// `Utils.Floor` (Utils.cs:1790).
+#[inline]
+pub fn floor<'a>(g: &'a Gen, mut vec: Vector2) -> Vector2 {
+    vec.x = (i32_f64((vec.x as f64)) as f32);
+    vec.y = (i32_f64((vec.y as f64)) as f32);
+    return vec;
 }
 
 /// `Utils.GetChaseResults` (Utils.cs:651).
@@ -238,6 +759,18 @@ pub fn get_chase_results<'a>(
     return result;
 }
 
+/// `Utils.GetJumpForce` (Utils.cs:704).
+#[inline]
+pub fn get_jump_force<'a>(g: &'a Gen, mut jump_height: f32, mut at_gravity: f32) -> f32 {
+    return ((math::sqrt((((jump_height / at_gravity) * 2.0f32) as f64)) as f32) * at_gravity);
+}
+
+/// `Utils.GetJumpTimeToApex` (Utils.cs:709).
+#[inline]
+pub fn get_jump_time_to_apex<'a>(g: &'a Gen, mut jump_height: f32, mut at_gravity: f32) -> f32 {
+    return (math::sqrt((((jump_height / at_gravity) * 2.0f32) as f64)) as f32);
+}
+
 /// `Utils.GetLerpValue` (Utils.cs:315).
 #[inline]
 pub fn get_lerp_value_f32_f32_f32_bool<'a>(g: &'a Gen, mut from: f32, mut to: f32, mut t: f32, mut clamped: bool) -> f32 {
@@ -270,10 +803,106 @@ pub fn has_na_ns<'a>(g: &'a Gen, mut vec: Vector2) -> bool {
     return true;
 }
 
+/// `Utils.Including` (Utils.cs:971).
+#[inline]
+pub fn including<'a>(g: &'a Gen, mut rect: Rectangle, mut point: Point) -> Rectangle {
+    let mut num: i32 = math::min_i32(rect.left(), point.x);
+    let mut num2: i32 = math::max_i32(rect.right(), point.x);
+    let mut num3: i32 = math::min_i32(rect.top(), point.y);
+    let mut num4: i32 = math::max_i32(rect.bottom(), point.y);
+    return Rectangle::new(num, num3, (num2 - num), (num4 - num3));
+}
+
+/// `Utils.IntersectsConeFastInaccurate` (Utils.cs:1680).
+#[inline]
+pub fn intersects_cone_fast_inaccurate<'a>(
+    g: &'a Gen,
+    mut target_rect: Rectangle,
+    mut cone_center: Vector2,
+    mut cone_length: f32,
+    mut cone_rotation: f32,
+    mut maximum_angle: f32,
+) -> bool {
+    let mut point: Vector2 = Vector2::op_addition(cone_center, Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, cone_rotation), cone_length));
+    let mut spinningpoint: Vector2 = Vector2::op_subtraction(utils::closest_point_in_rect(g, target_rect, point), cone_center);
+    let mut num: f32 = utils::to_rotation_vector2_(g, utils::rotated_by_vector2_f64_vector2(g, spinningpoint, ((-cone_rotation) as f64), Default::default()));
+    if ((num < (-maximum_angle)) || (num > maximum_angle)) {
+        return false;
+    }
+    return (spinningpoint.length() < cone_length);
+}
+
+/// `Utils.IntersectsConeSlowMoreAccurate` (Utils.cs:1692).
+#[inline]
+pub fn intersects_cone_slow_more_accurate<'a>(
+    g: &'a Gen,
+    mut target_rect: Rectangle,
+    mut cone_center: Vector2,
+    mut cone_length: f32,
+    mut cone_rotation: f32,
+    mut maximum_angle: f32,
+) -> bool {
+    let mut point: Vector2 = Vector2::op_addition(cone_center, Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, cone_rotation), cone_length));
+    if utils::does_fit_in_cone(g, utils::closest_point_in_rect(g, target_rect, point), cone_center, cone_length, cone_rotation, maximum_angle) {
+        return true;
+    }
+    if utils::does_fit_in_cone(g, utils::top_left(g, target_rect), cone_center, cone_length, cone_rotation, maximum_angle) {
+        return true;
+    }
+    if utils::does_fit_in_cone(g, utils::top_right(g, target_rect), cone_center, cone_length, cone_rotation, maximum_angle) {
+        return true;
+    }
+    if utils::does_fit_in_cone(g, utils::bottom_left(g, target_rect), cone_center, cone_length, cone_rotation, maximum_angle) {
+        return true;
+    }
+    if utils::does_fit_in_cone(g, utils::bottom_right(g, target_rect), cone_center, cone_length, cone_rotation, maximum_angle) {
+        return true;
+    }
+    return false;
+}
+
+/// `Utils.JustBecameTrue` (Utils.cs:1253).
+#[inline]
+pub fn just_became_true<'a>(g: &'a Gen, mut state: bool, released_state_holder: &mut bool) -> bool {
+    let mut result: bool = false;
+    if state {
+        if (*released_state_holder) {
+            result = true;
+        }
+        (*released_state_holder) = false;
+    } else {
+        (*released_state_holder) = true;
+    }
+    return result;
+}
+
 /// `Utils.Lerp` (Utils.cs:107).
 #[inline]
 pub fn lerp<'a>(g: &'a Gen, mut value1: f64, mut value2: f64, mut amount: f64) -> f64 {
     return (value1 + ((value2 - value1) * amount));
+}
+
+/// `Utils.LineRectangleDistance` (Utils.cs:837).
+#[inline]
+pub fn line_rectangle_distance<'a>(g: &'a Gen, mut rect: Rectangle, mut line_start: Vector2, mut line_end: Vector2) -> f32 {
+    let mut vector: Vector2 = utils::top_left(g, rect);
+    let mut vector2: Vector2 = utils::top_right(g, rect);
+    let mut vector3: Vector2 = utils::bottom_left(g, rect);
+    let mut vector4: Vector2 = utils::bottom_right(g, rect);
+    if (utils::between(g, line_start, vector, vector4) || utils::between(g, line_end, vector, vector4)) {
+        return 0.0f32;
+    }
+    let mut value: f32 = utils::distance_vector2_vector2(g, vector, utils::closest_point_on_line_vector2_vector2_vector2(g, vector, line_start, line_end));
+    let mut value2: f32 = utils::distance_vector2_vector2(g, vector2, utils::closest_point_on_line_vector2_vector2_vector2(g, vector2, line_start, line_end));
+    let mut value3: f32 = utils::distance_vector2_vector2(g, vector3, utils::closest_point_on_line_vector2_vector2_vector2(g, vector3, line_start, line_end));
+    let mut value4: f32 = utils::distance_vector2_vector2(g, vector4, utils::closest_point_on_line_vector2_vector2_vector2(g, vector4, line_start, line_end));
+    return math_helper::min(value, math_helper::min(value2, math_helper::min(value3, value4)));
+}
+
+/// `Utils.Modified` (Utils.cs:1675).
+#[inline]
+pub fn modified<'a>(g: &'a Gen, mut r: Rectangle, mut x: i32, mut y: i32, mut w: i32, mut h: i32) -> Rectangle {
+    return Rectangle::new((r.x + x), (r.y + y), (r.width + w), (r.height + h));
 }
 
 /// `Utils.MoveTowards` (Utils.cs:1862).
@@ -368,10 +997,29 @@ pub fn next_vector2_from_rectangle<'a>(g: &'a Gen, mut r: Ref<Rand>, mut rect: R
     );
 }
 
+/// `Utils.NextVector2Square` (Utils.cs:1286).
+#[inline]
+pub fn next_vector2_square<'a>(g: &'a Gen, mut r: Ref<Rand>, mut min: f32, mut max: f32) -> Vector2 {
+    return Vector2::new_f32_f32((((max - min) * (r.next_double() as f32)) + min), (((max - min) * (r.next_double() as f32)) + min));
+}
+
 /// `Utils.NextVector2Unit` (Utils.cs:1296).
 #[inline]
 pub fn next_vector2_unit<'a>(g: &'a Gen, mut r: Ref<Rand>, mut start_rotation: f32, mut rotation_range: f32) -> Vector2 {
     return utils::to_rotation_vector2(g, (start_rotation + (rotation_range * utils::next_float_unified_random(g, r.clone()))));
+}
+
+/// `Utils.PingPongFrom01To010` (Utils.cs:246).
+#[inline]
+pub fn ping_pong_from01_to010<'a>(g: &'a Gen, mut value: f32) -> f32 {
+    value = (value % 1.0f32);
+    if (value < 0.0f32) {
+        value += 1.0;
+    }
+    if (value >= 0.5f32) {
+        return (2.0f32 - (value * 2.0f32));
+    }
+    return (value * 2.0f32);
 }
 
 /// `Utils.PlotLine` (Utils.cs:2359).
@@ -498,53 +1146,65 @@ pub fn plot_tile_line_vector2_d_vector2_d_f64_tile_action_attempt<'a>(
     );
 }
 
+/// `Utils.PlotTileLine` (Utils.cs:2453).
+#[inline]
+pub fn plot_tile_line_vector2_vector2_f32_tile_action_attempt<'a>(
+    g: &'a Gen,
+    mut start: Vector2,
+    mut end: Vector2,
+    mut width: f32,
+    mut plot: Fun<dyn for<'x> Fn(&'x Gen, i32, i32) -> bool>,
+) -> bool {
+    return utils::plot_tile_line_vector2_d_vector2_d_f64_tile_action_attempt(
+        g,
+        utils::to_vector2_d_vector2(g, start),
+        utils::to_vector2_d_vector2(g, end),
+        (width as f64),
+        plot.clone(),
+    );
+}
+
 /// `Utils.PoofOfSmoke` (Utils.cs:1113).
+#[inline]
 pub fn poof_of_smoke<'a>(g: &'a Gen, mut position: Vector2) {
     let mut num: i32 = g.rand().next_i32_i32(3i32, 7i32);
     {
         let mut i: i32 = 0i32;
         while (i < num) {
-            let mut num2: i32 = {
-                let n2_: Vector2 = position;
-                let n3_: Vector2 = Vector2::op_multiply_vector2_f32(
+            let mut num2: i32 = crate::effects::new_gore(
+                g,
+                gore::new_gore,
+                position,
+                Vector2::op_multiply_vector2_f32(
                     Vector2::op_multiply_vector2_vector2(
                         utils::to_rotation_vector2(g, (utils::next_float_unified_random(g, g.rand().clone()) * 6.2831855f32)),
                         Vector2::new_f32_f32(2.0f32, 0.7f32),
                     ),
                     0.7f32,
-                );
-                let n4_: i32 = g.rand().next_i32_i32(11i32, 14i32);
-                let n5_: f32 = 1.0f32;
-                crate::given::note(g, "Gore.NewGore", &[n2_.x as f64, n2_.y as f64, n3_.x as f64, n3_.y as f64, n4_ as f64, n5_ as f64]);
-                600i32
-            };
+                ),
+                g.rand().next_i32_i32(11i32, 14i32),
+                1.0f32,
+            );
+            unsafe { g.main.gore.r() }.at((num2) as usize).get().scale.set(0.7f32);
+            unsafe { g.main.gore.r() }
+                .at((num2) as usize)
+                .get()
+                .velocity
+                .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.gore.r() }.at((num2) as usize).get().velocity.get(), 0.5f32));
             i += 1;
         }
     }
     {
         let mut j: i32 = 0i32;
         while (j < 10i32) {
-            let mut obj: Cut = {
-                let _ = {
-                    let n7_: Vector2 = position;
-                    let n8_: i32 = 14i32;
-                    let n9_: i32 = 14i32;
-                    let n10_: i32 = 16i32;
-                    let n11_: f32 = 0.0f32;
-                    let n12_: f32 = 0.0f32;
-                    let n13_: i32 = 100i32;
-                    let n14_: f32 = 1.5f32;
-                    crate::given::note(
-                        g,
-                        "Dust.NewDust",
-                        &[n7_.x as f64, n7_.y as f64, n8_ as f64, n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64],
-                    );
-                    6000i32
-                };
-                Cut
-            };
-            let _ = Vector2::new_f32(5.0f32);
-            let _ = Vector2::op_multiply_vector2_f32(
+            let mut obj: Ref<dust::Object> = g
+                .main
+                .dust
+                .get()
+                .at((crate::effects::new_dust(g, dust::new_dust, position, 14i32, 14i32, 16i32, 0.0f32, 0.0f32, 100i32, Default::default(), 1.5f32)) as usize)
+                .get();
+            obj.position.set(Vector2::op_addition(obj.position.get(), Vector2::new_f32(5.0f32)));
+            obj.velocity.set(Vector2::op_multiply_vector2_f32(
                 Vector2::op_multiply_vector2_f32(
                     Vector2::op_multiply_vector2_vector2(
                         utils::to_rotation_vector2(g, (utils::next_float_unified_random(g, g.rand().clone()) * 6.2831855f32)),
@@ -553,10 +1213,16 @@ pub fn poof_of_smoke<'a>(g: &'a Gen, mut position: Vector2) {
                     0.7f32,
                 ),
                 (0.5f32 + (0.5f32 * utils::next_float_unified_random(g, g.rand().clone()))),
-            );
+            ));
             j += 1;
         }
     }
+}
+
+/// `Utils.RandomVector2` (Utils.cs:2599).
+#[inline]
+pub fn random_vector2<'a>(g: &'a Gen, mut random: Ref<Rand>, mut min: f32, mut max: f32) -> Vector2 {
+    return Vector2::new_f32_f32((((max - min) * (random.next_double() as f32)) + min), (((max - min) * (random.next_double() as f32)) + min));
 }
 
 /// `Utils.ReadRGB` (Utils.cs:1432).
@@ -571,6 +1237,38 @@ pub fn read_vector2<'a>(g: &'a Gen, mut bb: Stream) -> Vector2 {
     return Vector2::new_f32_f32(bb.read_single(), bb.read_single());
 }
 
+/// `Utils.RectangleLineCollision` (Utils.cs:2012).
+#[inline]
+pub fn rectangle_line_collision<'a>(
+    g: &'a Gen,
+    mut rect_top_left: Vector2,
+    mut rect_bottom_right: Vector2,
+    mut line_start: Vector2,
+    mut line_end: Vector2,
+) -> bool {
+    if (utils::between(g, line_start, rect_top_left, rect_bottom_right) || utils::between(g, line_end, rect_top_left, rect_bottom_right)) {
+        return true;
+    }
+    let mut p: Vector2 = Vector2::new_f32_f32(rect_bottom_right.x, rect_top_left.y);
+    let mut vector: Vector2 = Vector2::new_f32_f32(rect_top_left.x, rect_bottom_right.y);
+    let mut array: Arr<Vector2> = Arr::<Vector2>::from_vec(vec![
+        utils::closest_point_on_line_vector2_vector2_vector2(g, rect_top_left, line_start, line_end),
+        utils::closest_point_on_line_vector2_vector2_vector2(g, p, line_start, line_end),
+        utils::closest_point_on_line_vector2_vector2_vector2(g, vector, line_start, line_end),
+        utils::closest_point_on_line_vector2_vector2_vector2(g, rect_bottom_right, line_start, line_end),
+    ]);
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            if utils::between(g, array.at((0i32) as usize).get(), rect_top_left, vector) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
 /// `Utils.Remap` (Utils.cs:345).
 #[inline]
 pub fn remap_f32_f32_f32_f32_f32_bool<'a>(
@@ -583,6 +1281,23 @@ pub fn remap_f32_f32_f32_f32_f32_bool<'a>(
     mut clamped: bool,
 ) -> f32 {
     return math_helper::lerp(to_min, to_max, utils::get_lerp_value_f32_f32_f32_bool(g, from_min, from_max, from_value, clamped));
+}
+
+/// `Utils.rotateTowards` (Utils.cs:2052).
+#[inline]
+pub fn rotate_towards<'a>(
+    g: &'a Gen,
+    mut current_position: Vector2,
+    mut current_velocity: Vector2,
+    mut target_position: Vector2,
+    mut max_change: f32,
+) -> Vector2 {
+    let mut num: f32 = current_velocity.length();
+    let mut target_angle: f32 = utils::angle_to(g, current_position, target_position);
+    return Vector2::op_multiply_vector2_f32(
+        utils::to_rotation_vector2(g, utils::angle_towards(g, utils::to_rotation_vector2_(g, current_velocity), target_angle, max_change)),
+        num,
+    );
 }
 
 /// `Utils.RotatedByRandom` (Utils.cs:1785).
@@ -615,6 +1330,18 @@ pub fn safe_normalize_vector2_vector2<'a>(g: &'a Gen, mut v: Vector2, mut defaul
         return default_value;
     }
     return Vector2::normalize_vector2(v);
+}
+
+/// `Utils.Size` (Utils.cs:1551).
+#[inline]
+pub fn size_rectangle<'a>(g: &'a Gen, mut r: Rectangle) -> Vector2 {
+    return Vector2::new_f32_f32((r.width as f32), (r.height as f32));
+}
+
+/// `Utils.SmoothStep` (Utils.cs:126).
+#[inline]
+pub fn smooth_step_f32_f32_f32<'a>(g: &'a Gen, mut min: f32, mut max: f32, mut x: f32) -> f32 {
+    return math_helper::clamp(((x - min) / (max - min)), 0.0f32, 1.0f32);
 }
 
 /// `Utils.SolveQuadratic` (Utils.cs:721).
@@ -675,6 +1402,12 @@ pub fn to_rotation_vector2_<'a>(g: &'a Gen, mut v: Vector2) -> f32 {
     return (math::atan2((v.y as f64), (v.x as f64)) as f32);
 }
 
+/// `Utils.ToTileCoordinates16` (Utils.cs:1887).
+#[inline]
+pub fn to_tile_coordinates16_vector2<'a>(g: &'a Gen, mut vec: Vector2) -> point16::Struct {
+    return point16::new_i32_i32(g, i32_f64((vec.x as f64)).wrapping_shr(4i32 as u32), i32_f64((vec.y as f64)).wrapping_shr(4i32 as u32));
+}
+
 /// `Utils.ToTileCoordinates` (Utils.cs:1899).
 #[inline]
 pub fn to_tile_coordinates_vector2<'a>(g: &'a Gen, mut vec: Vector2) -> Point {
@@ -723,24 +1456,43 @@ pub fn top_left<'a>(g: &'a Gen, mut r: Rectangle) -> Vector2 {
     return Vector2::new_f32_f32((r.x as f32), (r.y as f32));
 }
 
-/// `Utils.Write7BitEncodedInt` (Utils.cs:1451).
+/// `Utils.TopRight` (Utils.cs:1507).
 #[inline]
-pub fn write7_bit_encoded_int<'a>(g: &'a Gen, mut writer: Stream, mut value: i32) {
-    let mut num: u32 = Default::default();
-    {
-        num = (value as u32);
-        while (num > 127u32) {
-            writer.write_u8(((num | 4294967168u32) as u8));
-            num = num.wrapping_shr(7i32 as u32);
-        }
-    }
-    writer.write_u8((num as u8));
+pub fn top_right<'a>(g: &'a Gen, mut r: Rectangle) -> Vector2 {
+    return Vector2::new_f32_f32(((r.x + r.width) as f32), (r.y as f32));
 }
 
-/// `Utils.WritePackedVector2` (Utils.cs:1427).
+/// `Utils.Turn01ToCyclic010` (Utils.cs:241).
 #[inline]
-pub fn write_packed_vector2<'a>(g: &'a Gen, mut bb: Stream, mut v: Vector2) {
-    bb.write_u32(cut::<u32>("Microsoft.Xna.Framework.Graphics.PackedVector.HalfVector2.PackedValue"));
+pub fn turn01_to_cyclic010<'a>(g: &'a Gen, mut value: f32) -> f32 {
+    return (1.0f32 - (((math::cos(((value * 6.2831855f32) as f64)) as f32) * 0.5f32) + 0.5f32));
+}
+
+/// `Utils.Vector2FromElipse` (Utils.cs:980).
+#[inline]
+pub fn vector2_from_elipse<'a>(g: &'a Gen, mut angle_vector: Vector2, mut elipse_sizes: Vector2) -> Vector2 {
+    if Vector2::op_equality(elipse_sizes, Vector2::zero()) {
+        return Vector2::zero();
+    }
+    if Vector2::op_equality(angle_vector, Vector2::zero()) {
+        return Vector2::zero();
+    }
+    angle_vector.normalize();
+    let mut vector: Vector2 = Vector2::normalize_vector2(elipse_sizes);
+    vector = Vector2::op_division_vector2_vector2(Vector2::one(), vector);
+    angle_vector = Vector2::op_multiply_vector2_vector2(angle_vector, vector);
+    angle_vector.normalize();
+    return Vector2::op_division_vector2_f32(Vector2::op_multiply_vector2_vector2(angle_vector, elipse_sizes), 2.0f32);
+}
+
+/// `Utils.WrappedLerp` (Utils.cs:305).
+#[inline]
+pub fn wrapped_lerp<'a>(g: &'a Gen, mut value1: f32, mut value2: f32, mut percent: f32) -> f32 {
+    let mut num: f32 = (percent * 2.0f32);
+    if (num > 1.0f32) {
+        num = (2.0f32 - num);
+    }
+    return math_helper::lerp(value1, value2, num);
 }
 
 /// `Utils.WriteVector2` (Utils.cs:1421).
@@ -748,4 +1500,28 @@ pub fn write_packed_vector2<'a>(g: &'a Gen, mut bb: Stream, mut v: Vector2) {
 pub fn write_vector2<'a>(g: &'a Gen, mut bb: Stream, mut v: Vector2) {
     bb.write_f32(v.x);
     bb.write_f32(v.y);
+}
+
+/// `Utils.XY` (Utils.cs:2091).
+#[inline]
+pub fn xy<'a>(g: &'a Gen, mut vec: Vector4) -> Vector2 {
+    return Vector2::new_f32_f32(vec.x, vec.y);
+}
+
+/// `Utils.XZW` (Utils.cs:2101).
+#[inline]
+pub fn xzw<'a>(g: &'a Gen, mut vec: Vector4) -> Vector3 {
+    return Vector3::new_f32_f32_f32(vec.x, vec.z, vec.w);
+}
+
+/// `Utils.YZW` (Utils.cs:2106).
+#[inline]
+pub fn yzw<'a>(g: &'a Gen, mut vec: Vector4) -> Vector3 {
+    return Vector3::new_f32_f32_f32(vec.y, vec.z, vec.w);
+}
+
+/// `Utils.ZW` (Utils.cs:2096).
+#[inline]
+pub fn zw<'a>(g: &'a Gen, mut vec: Vector4) -> Vector2 {
+    return Vector2::new_f32_f32(vec.z, vec.w);
 }

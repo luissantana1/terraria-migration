@@ -4,7 +4,7 @@ use super::*;
 /// The static fields of `Terraria.GameContent.Golf.GolfHelper` the translated code uses.
 #[derive(Default)]
 pub struct Statics {
-    pub listener: Var<Ref<golf_helper_contact_listener::Object>>,
+    pub listener: Var<Ref<i_ball_contact_listener::Object>>,
     pub physics_properties: Var<Ref<physics_properties::Object>>,
     pub prediction_line: Var<Ref<fancy_golf_prediction_line::Object>>,
 }
@@ -16,11 +16,193 @@ impl Statics {
     }
 }
 
+/// `GameContent.Golf.GolfHelper.CalculateShotStrength` (GolfHelper.cs:318).
+#[inline]
+pub fn calculate_shot_strength_projectile_entity<'a>(
+    g: &'a Gen,
+    mut golf_helper: Ref<projectile::Object>,
+    mut golf_ball: Entity,
+) -> golf_helper_shot_strength::Struct {
+    let mut num: i32 = g.main.screen_width.get();
+    if (num > g.main.screen_height.get()) {
+        num = g.main.screen_height.get();
+    }
+    let mut num2: i32 = 150i32;
+    num = (num - num2);
+    num = (num / 2i32);
+    if (num < 200i32) {
+        num = 200i32;
+    }
+    let mut num3: f32 = (num as f32);
+    num3 = 300.0f32;
+    if (unsafe { golf_helper.ai.r() }.at((0i32) as usize).get() != 0.0f32) {
+        return Default::default();
+    }
+    let mut shot_vector: Vector2 = Vector2::op_division_vector2_f32(
+        Vector2::op_subtraction(projectile::entity_get_center(g, &golf_helper), any_entity::entity_get_center(g, &golf_ball)),
+        num3,
+    );
+    let mut club_properties_from_golf_helper: golf_helper_club_properties::Struct = golf_helper::get_club_properties_from_golf_helper(g, golf_helper.clone());
+    return golf_helper::calculate_shot_strength_vector2_club_properties(g, shot_vector, club_properties_from_golf_helper);
+}
+
+/// `GameContent.Golf.GolfHelper.CalculateShotStrength` (GolfHelper.cs:293).
+#[inline]
+pub fn calculate_shot_strength_vector2_club_properties<'a>(
+    g: &'a Gen,
+    mut shot_vector: Vector2,
+    mut club_properties: golf_helper_club_properties::Struct,
+) -> golf_helper_shot_strength::Struct {
+    Vector2::normalize_vector2(shot_vector);
+    let mut value: f32 = shot_vector.length();
+    let mut num: f32 = golf_helper::find_vector_on_oval(g, shot_vector, club_properties.maximum_strength).length();
+    let mut num2: f32 = golf_helper::find_vector_on_oval(g, shot_vector, club_properties.minimum_strength).length();
+    let mut num3: f32 = math_helper::clamp(value, num2, num);
+    let mut relative_strength: f32 = math::max_f32(((num3 - num2) / (num - num2)), 0.001f32);
+    return golf_helper_shot_strength::new(g, (num3 * 32.0f32), relative_strength, club_properties.rough_land_resistance);
+}
+
 /// What `Terraria.GameContent.Golf.GolfHelper` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.Golf.GolfHelper") {
         return;
     }
     g.starting("Terraria.GameContent.Golf.GolfHelper.PhysicsProperties", || g.golf_helper.physics_properties.set(physics_properties::new(g, 0.3f32, 0.99f32)));
-    g.starting("Terraria.GameContent.Golf.GolfHelper.Listener", || g.golf_helper.listener.set(Ref::new(golf_helper_contact_listener::Object::default())));
+    g.starting("Terraria.GameContent.Golf.GolfHelper.Listener", || {
+        g.golf_helper.listener.set({
+            let o_ = Ref::new(i_ball_contact_listener::Object::default());
+            o_.kind.set(i_ball_contact_listener::KIND_GOLF_HELPER_CONTACT_LISTENER);
+            o_
+        })
+    });
+}
+
+/// `GameContent.Golf.GolfHelper.FindVectorOnOval` (GolfHelper.cs:284).
+#[inline]
+pub fn find_vector_on_oval<'a>(g: &'a Gen, mut vector: Vector2, mut radius: Vector2) -> Vector2 {
+    if ((math::abs_f32(radius.x) < 0.0001f32) || (math::abs_f32(radius.y) < 0.0001f32)) {
+        return Vector2::zero();
+    }
+    return Vector2::op_multiply_vector2_vector2(Vector2::normalize_vector2(Vector2::op_division_vector2_vector2(vector, radius)), radius);
+}
+
+/// `GameContent.Golf.GolfHelper.GetClubProperties` (GolfHelper.cs:348).
+#[inline]
+pub fn get_club_properties<'a>(g: &'a Gen, mut item_id: i16) -> golf_helper_club_properties::Struct {
+    let mut vector: Vector2 = Vector2::new_f32_f32(0.25f32, 0.25f32);
+    return (match item_id {
+        4039i16 => golf_helper_club_properties::new(g, vector, Vector2::one(), 0.0f32),
+        4092i16 => golf_helper_club_properties::new(g, Vector2::zero(), vector, 0.0f32),
+        4093i16 => golf_helper_club_properties::new(g, vector, Vector2::new_f32_f32(0.65f32, 1.5f32), 1.0f32),
+        4094i16 => golf_helper_club_properties::new(g, vector, Vector2::new_f32_f32(1.5f32, 0.65f32), 0.0f32),
+        4587i16 => golf_helper_club_properties::new(g, vector, Vector2::one(), 0.0f32),
+        4588i16 => golf_helper_club_properties::new(g, Vector2::zero(), vector, 0.0f32),
+        4589i16 => golf_helper_club_properties::new(g, vector, Vector2::new_f32_f32(0.65f32, 1.5f32), 1.0f32),
+        4590i16 => golf_helper_club_properties::new(g, vector, Vector2::new_f32_f32(1.5f32, 0.65f32), 0.0f32),
+        4591i16 => golf_helper_club_properties::new(g, vector, Vector2::one(), 0.0f32),
+        4592i16 => golf_helper_club_properties::new(g, Vector2::zero(), vector, 0.0f32),
+        4593i16 => golf_helper_club_properties::new(g, vector, Vector2::new_f32_f32(0.65f32, 1.5f32), 1.0f32),
+        4594i16 => golf_helper_club_properties::new(g, vector, Vector2::new_f32_f32(1.5f32, 0.65f32), 0.0f32),
+        4595i16 => golf_helper_club_properties::new(g, vector, Vector2::one(), 0.0f32),
+        4596i16 => golf_helper_club_properties::new(g, Vector2::zero(), vector, 0.0f32),
+        4597i16 => golf_helper_club_properties::new(g, vector, Vector2::new_f32_f32(0.65f32, 1.5f32), 1.0f32),
+        4598i16 => golf_helper_club_properties::new(g, vector, Vector2::new_f32_f32(1.5f32, 0.65f32), 0.0f32),
+        _ => Default::default(),
+    });
+}
+
+/// `GameContent.Golf.GolfHelper.GetClubPropertiesFromGolfHelper` (GolfHelper.cs:343).
+#[inline]
+pub fn get_club_properties_from_golf_helper<'a>(g: &'a Gen, mut golf_helper: Ref<projectile::Object>) -> golf_helper_club_properties::Struct {
+    return golf_helper::get_club_properties(
+        g,
+        (player::get_held_item(g, &unsafe { g.main.player.r() }.at((golf_helper.owner.get()) as usize).get()).type_.get() as i16),
+    );
+}
+
+/// `GameContent.Golf.GolfHelper.HitGolfBall` (GolfHelper.cs:451).
+pub fn hit_golf_ball<'a>(g: &'a Gen, mut entity: Entity, mut velocity: Vector2, mut rough_land_resistance: f32) {
+    let mut bottom: Vector2 = any_entity::entity_get_bottom(g, &entity);
+    bottom.y += 1.0;
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, bottom);
+    let mut tile: TileRef<'a> = g.grid.at(point.x, point.y);
+    if (!tile.is_null() && tile::active(g, tile)) {
+        let mut by_tile_id: Ref<tile_material::Object> = tile_materials::get_by_tile_id(g, tile.type_.get());
+        velocity = Vector2::lerp_vector2_vector2_f32(
+            Vector2::op_multiply_vector2_f32(velocity, by_tile_id.golf_physics.get().club_impact_dampening.get()),
+            velocity,
+            (by_tile_id.golf_physics.get().impact_dampening_resistance_efficiency.get() * rough_land_resistance),
+        );
+    }
+    entity.velocity().set(velocity);
+    let mut projectile: Ref<projectile::Object> = Default::default();
+    if {
+        let p1_ = entity.clone();
+        {
+            let p1_x = p1_.as_projectile();
+            !p1_x.is_null() && {
+                projectile = p1_x.clone();
+                true
+            }
+        }
+    } {
+        projectile.time_left.set(18000i32);
+        if (unsafe { projectile.ai.r() }.at((1i32) as usize).get() < 0.0f32) {
+            unsafe { projectile.ai.r() }.at((1i32) as usize).set(0.0f32);
+        }
+        {
+            let v_ = &unsafe { projectile.ai.r() }.at((1i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1.0;
+            v_.set(t_);
+        }
+        unsafe { projectile.local_ai.r() }.at((1i32) as usize).set(1.0f32);
+        golf_state::record_swing(g, &g.main.local_golf_state.get(), projectile.clone());
+    }
+}
+
+/// `GameContent.Golf.GolfHelper.IsPlayerHoldingClub` (GolfHelper.cs:304).
+#[inline]
+pub fn is_player_holding_club<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> bool {
+    if (player.is_null() || player::get_held_item(g, &player).is_null()) {
+        return false;
+    }
+    let mut type_: i32 = player::get_held_item(g, &player).type_.get();
+    if (((type_ == 4039i32) || (((type_ - 4092i32) as u32) <= 2u32)) || (((type_ - 4587i32) as u32) <= 11u32)) {
+        return true;
+    }
+    return false;
+}
+
+/// `GameContent.Golf.GolfHelper.StepGolfBall` (GolfHelper.cs:279).
+#[inline]
+pub fn step_golf_ball<'a>(g: &'a Gen, mut entity: Entity, angular_velocity: &mut f32) -> ball_step_result::Struct {
+    return ball_collision::step(g, g.golf_helper.physics_properties.get(), entity.clone(), &mut (*angular_velocity), g.golf_helper.listener.get());
+}
+
+/// `GameContent.Golf.GolfHelper.ValidateShot` (GolfHelper.cs:423).
+#[inline]
+pub fn validate_shot<'a>(g: &'a Gen, mut golf_ball: Entity, mut player: Ref<player::Object>, shot_vector: &mut Vector2) -> bool {
+    let mut vector: Vector2 = Vector2::op_subtraction(any_entity::entity_get_center(g, &golf_ball), player::entity_get_bottom(g, &player));
+    if (player.direction.get() == (-1i32)) {
+        vector.x = (vector.x * (-1.0f32));
+        (*shot_vector).x = ((*shot_vector).x * (-1.0f32));
+    }
+    let mut num: f32 = utils::to_rotation_vector2_(g, (*shot_vector));
+    if (num > 0.0f32) {
+        (*shot_vector) =
+            Vector2::op_multiply_f32_vector2((*shot_vector).length(), Vector2::new_f32_f32((math::cos(0.0f64) as f32), (math::sin(0.0f64) as f32)));
+    } else if (num < (-1.5207964f32)) {
+        (*shot_vector) = Vector2::op_multiply_f32_vector2(
+            (*shot_vector).length(),
+            Vector2::new_f32_f32((math::cos((-1.5207964181900024f64)) as f32), (math::sin((-1.5207964181900024f64)) as f32)),
+        );
+    }
+    if (player.direction.get() == (-1i32)) {
+        (*shot_vector).x = ((*shot_vector).x * (-1.0f32));
+    }
+    if (((vector.x >= (-16.0f32)) && (vector.x <= 32.0f32)) && (vector.y <= 16.0f32)) {
+        return (vector.y >= (-16.0f32));
+    }
+    return false;
 }

@@ -9,3 +9,70 @@ pub struct Struct {
     pub ai_state: i32,
 }
 trs_worldgen::struct_val!(Struct { display_frame = "DisplayFrame", frame_counter = "_frameCounter", ai_state = "_aiState" });
+
+/// `Player+RabbitOrderFrameHelper.ChangeToAIState` (Player.cs:185).
+#[inline]
+pub fn change_to_ai_state<'a>(g: &'a Gen, this: &mut player_rabbit_order_frame_helper::Struct, mut ai_state: i32) {
+    this.ai_state = ai_state;
+    this.frame_counter = 0i32;
+    player_rabbit_order_frame_helper::update(g, this);
+}
+
+/// `Player+RabbitOrderFrameHelper.Reset` (Player.cs:180).
+#[inline]
+pub fn reset<'a>(g: &'a Gen, this: &mut player_rabbit_order_frame_helper::Struct) {
+    player_rabbit_order_frame_helper::change_to_ai_state(g, this, 0i32);
+}
+
+/// `Player+RabbitOrderFrameHelper.Update` (Player.cs:154).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &mut player_rabbit_order_frame_helper::Struct) {
+    match this.ai_state {
+        0i32 => {
+            player_rabbit_order_frame_helper::update_frame(g, this, 0i32, 0i32, g.rand().next_i32_i32(1i32, 4i32), g.rand().next_i32_i32(180i32, 3600i32));
+        }
+        1i32 => {
+            player_rabbit_order_frame_helper::update_frame(g, this, 7i32, 9i32, 0i32, 20i32);
+        }
+        2i32 => {
+            let mut game_frames_per_display_frame: i32 = 8i32;
+            if (this.display_frame == 13i32) {
+                game_frames_per_display_frame = 120i32;
+            }
+            player_rabbit_order_frame_helper::update_frame(g, this, 10i32, 16i32, 0i32, game_frames_per_display_frame);
+        }
+        3i32 => {
+            player_rabbit_order_frame_helper::update_frame(g, this, 17i32, 26i32, 0i32, 4i32);
+        }
+        _ => {}
+    }
+}
+
+/// `Player+RabbitOrderFrameHelper.UpdateFrame` (Player.cs:192).
+#[inline]
+pub fn update_frame<'a>(
+    g: &'a Gen,
+    this: &mut player_rabbit_order_frame_helper::Struct,
+    mut display_frame_min: i32,
+    mut display_frame_max: i32,
+    mut exit_ai_state: i32,
+    mut game_frames_per_display_frame: i32,
+) {
+    this.display_frame = math::clamp(this.display_frame, display_frame_min, display_frame_max);
+    if ({
+        let o_ = this.frame_counter;
+        this.frame_counter = o_ + 1;
+        o_
+    } >= game_frames_per_display_frame)
+    {
+        this.frame_counter = 0i32;
+        if ({
+            let o_ = this.display_frame;
+            this.display_frame = o_ + 1;
+            o_
+        } >= display_frame_max)
+        {
+            player_rabbit_order_frame_helper::change_to_ai_state(g, this, exit_ai_state);
+        }
+    }
+}

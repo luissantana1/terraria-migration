@@ -49,6 +49,16 @@ pub fn class_start<'a>(g: &'a Gen) {
     }
 }
 
+/// `Minecart.ConvertOffsetYToTrackConnectionValue` (Minecart.cs:1620).
+#[inline]
+pub fn convert_offset_y_to_track_connection_value<'a>(g: &'a Gen, mut offset_y: i32) -> i32 {
+    return (match offset_y {
+        -1i32 => 0i32,
+        1i32 => 2i32,
+        _ => 1i32,
+    });
+}
+
 /// `Minecart.FlipSwitchTrack` (Minecart.cs:1313).
 #[inline]
 pub fn flip_switch_track<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
@@ -302,6 +312,42 @@ pub fn front_track_tile_i16<'a>(g: &'a Gen, mut tile_track: TileRef<'a>, mut tra
     tile_track.frame_x.set(track_id);
 }
 
+/// `Minecart.GetAreExpectationsForSidesMet` (Minecart.cs:1551).
+#[inline]
+pub fn get_are_expectations_for_sides_met<'a>(
+    g: &'a Gen,
+    mut tile_coords: Point,
+    mut expected_y_offset_for_left: Option<i32>,
+    mut expected_y_offset_for_right: Option<i32>,
+) -> bool {
+    let mut tile_track: TileRef<'a> = g.grid.at(tile_coords.x, tile_coords.y);
+    if expected_y_offset_for_left.is_some() {
+        let mut num: i16 = minecart::front_track_tile(g, tile_track);
+        let mut num2: i32 = minecart::convert_offset_y_to_track_connection_value(g, expected_y_offset_for_left.expect("InvalidOperationException"));
+        if (unsafe { g.minecart.left_side_connection.r() }.at((num as i32) as usize).get() != num2) {
+            return false;
+        }
+    }
+    if expected_y_offset_for_right.is_some() {
+        let mut num3: i16 = minecart::front_track_tile(g, tile_track);
+        let mut num4: i32 = minecart::convert_offset_y_to_track_connection_value(g, expected_y_offset_for_right.expect("InvalidOperationException"));
+        if (unsafe { g.minecart.right_side_connection.r() }.at((num3 as i32) as usize).get() != num4) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// `Minecart.GetMagnetPosition` (Minecart.cs:1307).
+#[inline]
+pub fn get_magnet_position<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut height: i32, mut settings: minecart_customization::Struct) -> Vector2 {
+    Vector2::new_f32_f32((((width / 2i32) as f32) - (settings.minecart_texture_width / 2.0f32)), ((height / 2i32) as f32));
+    return Vector2::op_addition(
+        Vector2::op_addition(position, Vector2::new_f32_f32((((width / 2i32) as f32) - (settings.minecart_texture_width / 2.0f32)), ((height / 2i32) as f32))),
+        settings.magnet_offset,
+    );
+}
+
 /// `Minecart.GetNearbyTilesSetLookupIndex` (Minecart.cs:1185).
 #[inline]
 pub fn get_nearby_tiles_set_lookup_index<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> i32 {
@@ -327,6 +373,60 @@ pub fn get_nearby_tiles_set_lookup_index<'a>(g: &'a Gen, mut i: i32, mut j: i32)
     return num;
 }
 
+/// `Minecart.GetOnTrack` (Minecart.cs:1215).
+pub fn get_on_track<'a>(
+    g: &'a Gen,
+    mut tile_x: i32,
+    mut tile_y: i32,
+    position: &mut Vector2,
+    mut width: i32,
+    mut height: i32,
+    mut settings: minecart_customization::Struct,
+) -> bool {
+    let mut tile: TileRef<'a> = g.grid.at(tile_x, tile_y);
+    if ((tile.type_.get() as i32) != 314i32) {
+        return false;
+    }
+    let mut vector: Vector2 = Vector2::new_f32_f32((((width / 2i32) as f32) - (settings.minecart_texture_width / 2.0f32)), ((height / 2i32) as f32));
+    let mut vector2: Vector2 = Vector2::op_addition(Vector2::op_addition((*position), vector), settings.magnet_offset);
+    let mut num: i32 = ((i32_f64((vector2.x as f64)) % 16i32) / 2i32);
+    let mut num2: i32 = (-1i32);
+    let mut num3: i32 = 0i32;
+    {
+        let mut i: i32 = num;
+        'l1: while (i < 8i32) {
+            num3 = unsafe { unsafe { g.minecart.tile_height.r() }.at((tile.frame_x.get() as i32) as usize).r() }.at((i) as usize).get();
+            if (num3 >= 0i32) {
+                num2 = i;
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    if (num2 == (-1i32)) {
+        {
+            let mut num4: i32 = (num - 1i32);
+            'l2: while (num4 >= 0i32) {
+                num3 = unsafe { unsafe { g.minecart.tile_height.r() }.at((tile.frame_x.get() as i32) as usize).r() }.at((num4) as usize).get();
+                if (num3 >= 0i32) {
+                    num2 = num4;
+                    break 'l2;
+                }
+                num4 -= 1;
+            }
+        }
+    }
+    if (num2 == (-1i32)) {
+        return false;
+    }
+    vector2.x = (((tile_x * 16i32) + (num2 * 2i32)) as f32);
+    vector2.y = (((tile_y * 16i32) + num3) as f32);
+    vector2 = Vector2::op_subtraction(vector2, settings.magnet_offset);
+    vector2 = Vector2::op_subtraction(vector2, vector);
+    (*position) = vector2;
+    return true;
+}
+
 /// `Minecart.GetTrackItem` (Minecart.cs:1525).
 #[inline]
 pub fn get_track_item<'a>(g: &'a Gen, mut track_cache: TileRef<'a>) -> i32 {
@@ -336,6 +436,68 @@ pub fn get_track_item<'a>(g: &'a Gen, mut track_cache: TileRef<'a>) -> i32 {
         2i32 => 2739i32,
         _ => 0i32,
     });
+}
+
+/// `Minecart.GetWheelsPositions` (Minecart.cs:1284).
+#[inline]
+pub fn get_wheels_positions<'a>(
+    g: &'a Gen,
+    mut player: Ref<player::Object>,
+    mut position: Vector2,
+    mut width: i32,
+    mut height: i32,
+    mut follow_down: bool,
+    mut follow_up: bool,
+    mut delegates_data: Ref<mount_mount_delegates_data::Object>,
+    left_wheel: &mut Vector2,
+    right_wheel: &mut Vector2,
+) {
+    (*left_wheel) = position;
+    (*right_wheel) = position;
+    let mut last_boost: Vector2 = Vector2::zero();
+    let mut minecart_settings: minecart_customization::Struct = player.minecart_settings.get();
+    let mut velocity: Vector2 = Vector2::op_multiply_vector2_vector2(minecart_settings.wheel_offset, Vector2::new_f32_f32((-1.0f32), 1.0f32));
+    minecart::track_collision(
+        g,
+        player.clone(),
+        &mut (*left_wheel),
+        &mut velocity,
+        &mut last_boost,
+        width,
+        height,
+        follow_down,
+        follow_up,
+        0i32,
+        true,
+        delegates_data.clone(),
+    );
+    (*left_wheel) = Vector2::op_addition((*left_wheel), velocity);
+    velocity = minecart_settings.wheel_offset;
+    minecart::track_collision(
+        g,
+        player.clone(),
+        &mut (*right_wheel),
+        &mut velocity,
+        &mut last_boost,
+        width,
+        height,
+        follow_down,
+        follow_up,
+        0i32,
+        true,
+        delegates_data.clone(),
+    );
+    (*right_wheel) = Vector2::op_addition((*right_wheel), velocity);
+}
+
+/// `Minecart.HitTrackSwitch` (Minecart.cs:1298).
+#[inline]
+pub fn hit_track_switch<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut height: i32, mut settings: minecart_customization::Struct) {
+    let mut magnet_position: Vector2 = minecart::get_magnet_position(g, position, width, height, settings);
+    let mut num: i32 = i32_f64(((magnet_position.x / 16.0f32) as f64));
+    let mut num2: i32 = i32_f64(((magnet_position.y / 16.0f32) as f64));
+    wiring::hit_switch(g, num, num2);
+    crate::sync::send_data(g, 59i32, (-1i32), (-1i32), Default::default(), num, (num2 as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
 }
 
 /// `Minecart.Initialize` (Minecart.cs:103).
@@ -871,6 +1033,21 @@ pub fn initialize<'a>(g: &'a Gen) {
     }
 }
 
+/// `Minecart.OnTrack` (Minecart.cs:1260).
+#[inline]
+pub fn on_track<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut height: i32, mut settings: minecart_customization::Struct) -> bool {
+    let mut vector: Vector2 = Vector2::op_addition(
+        Vector2::op_addition(position, Vector2::new_f32_f32((((width / 2i32) as f32) - (settings.minecart_texture_width / 2.0f32)), ((height / 2i32) as f32))),
+        settings.magnet_offset,
+    );
+    let mut num: i32 = i32_f64(((vector.x / 16.0f32) as f64));
+    let mut num2: i32 = i32_f64(((vector.y / 16.0f32) as f64));
+    if g.grid.at(num, num2).is_null() {
+        return false;
+    }
+    return ((g.grid.at(num, num2).type_.get() as i32) == 314i32);
+}
+
 /// `Minecart.PlaceTrack` (Minecart.cs:1503).
 #[inline]
 pub fn place_track<'a>(g: &'a Gen, mut track_cache: TileRef<'a>, mut style: i32) {
@@ -891,5 +1068,472 @@ pub fn place_track<'a>(g: &'a Gen, mut track_cache: TileRef<'a>, mut style: i32)
             track_cache.frame_x.set(g.minecart.first_right_boost_frame.get());
         }
         _ => {}
+    }
+}
+
+/// `Minecart.TrackCollision` (Minecart.cs:562).
+pub fn track_collision<'a>(
+    g: &'a Gen,
+    mut player: Ref<player::Object>,
+    position: &mut Vector2,
+    velocity: &mut Vector2,
+    last_boost: &mut Vector2,
+    mut width: i32,
+    mut height: i32,
+    mut follow_down: bool,
+    mut follow_up: bool,
+    mut fall_start: i32,
+    mut track_only: bool,
+    mut delegates_data: Ref<mount_mount_delegates_data::Object>,
+) -> bits_byte::Struct {
+    if (follow_down & follow_up) {
+        follow_down = false;
+        follow_up = false;
+    }
+    let mut minecart_settings: minecart_customization::Struct = player.minecart_settings.get();
+    let mut vector: Vector2 = Vector2::new_f32_f32((((width / 2i32) as f32) - (minecart_settings.minecart_texture_width / 2.0f32)), ((height / 2i32) as f32));
+    let mut vector2: Vector2 = Vector2::op_addition(
+        Vector2::op_addition(
+            (*position),
+            Vector2::new_f32_f32((((width / 2i32) as f32) - (minecart_settings.minecart_texture_width / 2.0f32)), ((height / 2i32) as f32)),
+        ),
+        minecart_settings.magnet_offset,
+    );
+    let mut vector3: Vector2 = (*velocity);
+    let mut num: f32 = vector3.length();
+    vector3.normalize();
+    let mut vector4: Vector2 = vector2;
+    let mut tile: TileRef<'a> = Default::default();
+    let mut flag: bool = false;
+    let mut flag2: bool = true;
+    let mut num2: i32 = (-1i32);
+    let mut num3: i32 = (-1i32);
+    let mut num4: i32 = (-1i32);
+    let mut track_state: i32 = (-1i32);
+    let mut flag3: bool = false;
+    let mut flag4: bool = false;
+    let mut flag5: bool = false;
+    let mut flag6: bool = false;
+    let mut vector5: Vector2 = Vector2::zero();
+    let mut vector6: Vector2 = Vector2::zero();
+    let mut result: bits_byte::Struct = Default::default();
+    'l1: loop {
+        let mut num5: i32 = i32_f64(((vector4.x / 16.0f32) as f64));
+        let mut num6: i32 = i32_f64(((vector4.y / 16.0f32) as f64));
+        let mut num7: i32 = ((i32_f64((vector4.x as f64)) % 16i32) / 2i32);
+        if flag2 {
+            num4 = num7;
+        }
+        let mut flag7: bool = (num7 != num4);
+        if ((((track_state == 6i32) || (track_state == 1i32)) || (track_state == 5i32)) && (num5 != num2)) {
+            let mut num8: i32 = ((if (track_state != 6i32) { minecart::front_track_tile(g, tile) } else { minecart::back_track_tile(g, tile) }) as i32);
+            match (if !(vector3.x < 0.0f32) {
+                unsafe { g.minecart.right_side_connection.r() }.at((num8) as usize).get()
+            } else {
+                unsafe { g.minecart.left_side_connection.r() }.at((num8) as usize).get()
+            }) {
+                0i32 => {
+                    num6 -= 1;
+                    vector4.y = (vector4.y - 2.0f32);
+                }
+                2i32 => {
+                    num6 += 1;
+                    vector4.y = (vector4.y + 2.0f32);
+                }
+                _ => {}
+            }
+        }
+        let mut track_state2: i32 = (-1i32);
+        let mut flag8: bool = false;
+        if ((num5 != num2) || (num6 != num3)) {
+            if flag2 {
+                flag2 = false;
+            } else {
+                flag8 = true;
+            }
+            tile = g.grid.at(num5, num6);
+            if tile.is_null() {
+                tile = g.loose.add();
+                g.grid.at(num5, num6).set_data(tile.data());
+            }
+            flag = (if (tile::nactive(g, tile) && ((tile.type_.get() as i32) == 314i32)) { true } else { false });
+        }
+        if flag {
+            let mut track_state3: i32 = (-1i32);
+            let mut num9: i32 = (minecart::front_track_tile(g, tile) as i32);
+            let mut num10: i32 = (minecart::back_track_tile(g, tile) as i32);
+            let mut num11: i32 = unsafe { unsafe { g.minecart.tile_height.r() }.at((num9) as usize).r() }.at((num7) as usize).get();
+            's4: {
+                match num11 {
+                    (-4i32) => {
+                        if (track_state == 5i32) {
+                            if track_only {
+                                vector4 = Vector2::op_subtraction(vector4, vector6);
+                                num = 0.0f32;
+                                track_state2 = 5i32;
+                                flag6 = true;
+                            } else {
+                                track_state2 = (-1i32);
+                                flag5 = true;
+                            }
+                        }
+                    }
+                    (-1i32) => {
+                        if (track_state == 5i32) {
+                            vector4 = Vector2::op_subtraction(vector4, vector6);
+                            num = 0.0f32;
+                            track_state2 = 5i32;
+                            flag6 = true;
+                        }
+                    }
+                    (-2i32) => {
+                        if (track_state != 5i32) {
+                            break 's4;
+                        }
+                        if track_only {
+                            vector4 = Vector2::op_subtraction(vector4, vector6);
+                            num = 0.0f32;
+                            track_state2 = 5i32;
+                            flag6 = true;
+                            break 's4;
+                        }
+                        if (vector3.x < 0.0f32) {
+                            let mut num14: f32 = ((((num5 * 16i32) + ((num7 + 1i32) * 2i32)) as f32) - vector4.x);
+                            vector4.x = (vector4.x + num14);
+                            num = (num + (num14 / vector3.x));
+                        }
+                        vector3.x = (-vector3.x);
+                        bits_byte::set_item(g, &mut result, 1i32, true);
+                        track_state2 = 5i32;
+                    }
+                    (-3i32) => {
+                        if (track_state == 5i32) {
+                            track_state = (-1i32);
+                            vector5 = {
+                                let t_: Turn = (if ((*velocity).x > 0.0f32) {
+                                    (if (unsafe { g.minecart.left_side_connection.r() }.at((num9) as usize).get() != 2i32) {
+                                        Turn(0.7853982f32)
+                                    } else {
+                                        Turn((-0.7853982f32))
+                                    })
+                                } else {
+                                    (if (unsafe { g.minecart.right_side_connection.r() }.at((num9) as usize).get() != 2i32) {
+                                        Turn((-0.7853982f32))
+                                    } else {
+                                        Turn(0.7853982f32)
+                                    })
+                                });
+                                t_.turn(Vector2::new_f32_f32((*velocity).x, 0.0f32))
+                            };
+                            vector5.x = (*velocity).x;
+                            flag4 = true;
+                            num = 0.0f32;
+                        }
+                    }
+                    _ => {
+                        let mut num12: f32 = (((num6 * 16i32) + num11) as f32);
+                        if ((((num5 != num2) && (track_state == (-1i32))) && (vector4.y > num12)) && ((vector4.y - num12) < 2.0f32)) {
+                            flag8 = false;
+                            track_state = 3i32;
+                        }
+                        let mut track_state4: i32 = (if !(vector4.y < num12) { (if !(vector4.y > num12) { 1i32 } else { 2i32 }) } else { 0i32 });
+                        if (num10 != (-1i32)) {
+                            let mut num13: f32 =
+                                (((num6 * 16i32) + unsafe { unsafe { g.minecart.tile_height.r() }.at((num10) as usize).r() }.at((num7) as usize).get()) as f32);
+                            track_state3 = (if !(vector4.y < num13) { (if !(vector4.y > num13) { 1i32 } else { 2i32 }) } else { 0i32 });
+                        }
+                        match track_state4 {
+                            1i32 => {
+                                track_state2 = (if (track_state3 == 1i32) { 1i32 } else { 5i32 });
+                            }
+                            0i32 => {
+                                track_state2 = (match track_state3 {
+                                    1i32 => 6i32,
+                                    2i32 => 3i32,
+                                    0i32 => 0i32,
+                                    _ => 3i32,
+                                });
+                            }
+                            2i32 => {
+                                track_state2 = (match track_state3 {
+                                    1i32 => 6i32,
+                                    0i32 => 4i32,
+                                    2i32 => 2i32,
+                                    _ => 2i32,
+                                });
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        if !flag8 {
+            if (track_state != track_state2) {
+                let mut flag9: bool = false;
+                if (flag7 || (vector3.y > 0.0f32)) {
+                    match track_state {
+                        0i32 => match track_state2 {
+                            3i32 => {
+                                track_state2 = 6i32;
+                            }
+                            4i32 => {
+                                track_state2 = 5i32;
+                            }
+                            0i32 => {
+                                track_state2 = 1i32;
+                            }
+                            _ => {}
+                        },
+                        3i32 => {
+                            if (track_state2 == 2i32) {
+                                track_state2 = 5i32;
+                            }
+                        }
+                        4i32 => {
+                            if (track_state2 == 2i32) {
+                                track_state2 = 6i32;
+                            }
+                        }
+                        5i32 => {
+                            track_state2 = 5i32;
+                            flag9 = true;
+                        }
+                        6i32 => {
+                            track_state2 = 6i32;
+                            flag9 = true;
+                        }
+                        1i32 => {
+                            let mut num15: i32 =
+                                unsafe { g.minecart.tile_height.get().at((minecart::front_track_tile(g, tile) as i32) as usize).r() }.at((num7) as usize).get();
+                            let mut num16: i32 =
+                                unsafe { g.minecart.tile_height.get().at((minecart::back_track_tile(g, tile) as i32) as usize).r() }.at((num7) as usize).get();
+                            if follow_down {
+                                track_state2 = (if (num15 >= num16) { 5i32 } else { 6i32 });
+                            } else if follow_up {
+                                track_state2 = (if (num15 >= num16) { 6i32 } else { 5i32 });
+                            } else {
+                                track_state2 = 5i32;
+                            }
+                            flag9 = true;
+                        }
+                        _ => {}
+                    }
+                    let mut num17: i32 = (-1i32);
+                    match track_state2 {
+                        1i32 | 5i32 => {
+                            num17 = (minecart::front_track_tile(g, tile) as i32);
+                        }
+                        6i32 => {
+                            num17 = (minecart::back_track_tile(g, tile) as i32);
+                        }
+                        _ => {}
+                    }
+                    if (num17 != (-1i32)) {
+                        if (!flag9 && ((*velocity).y > g.player.default_gravity.get())) {
+                            let mut num18: i32 = i32_f64((((*position).y / 16.0f32) as f64));
+                            if (fall_start < (num18 - 1i32)) {
+                                delegates_data.minecart_landing_sound.get().f()(g, player.clone(), (*position), width, height);
+                                minecart::wheel_sparks(g, delegates_data.minecart_dust.get(), (*position), width, height, 10i32, minecart_settings);
+                            }
+                        }
+                        if ((track_state == 3i32) && (unsafe { g.minecart.track_type.r() }.at((num17) as usize).get() == 1i32)) {
+                            flag3 = true;
+                        }
+                        vector3.y = 0.0f32;
+                        vector4.y =
+                            (((num6 * 16i32) + unsafe { unsafe { g.minecart.tile_height.r() }.at((num17) as usize).r() }.at((num7) as usize).get()) as f32);
+                    }
+                }
+            }
+        } else if (((track_state2 == 5i32) || (track_state2 == 6i32)) || (track_state2 == 1i32)) {
+            if (flag && (g.minecart.track_type.get().at((minecart::front_track_tile(g, tile) as i32) as usize).get() == 1i32)) {
+                flag3 = true;
+            }
+            vector3.y = 0.0f32;
+        }
+        if (track_state2 == 5i32) {
+            let mut num19: i32 = (minecart::front_track_tile(g, tile) as i32);
+            if (((unsafe { g.minecart.track_type.r() }.at((num19) as usize).get() == 2i32) && ((*last_boost).x == 0.0f32)) && ((*last_boost).y == 0.0f32)) {
+                (*last_boost) = Vector2::new_f32_f32((num5 as f32), (num6 as f32));
+                if unsafe { g.minecart.boost_left.r() }.at((num19) as usize).get() {
+                    bits_byte::set_item(g, &mut result, 4i32, true);
+                } else {
+                    bits_byte::set_item(g, &mut result, 5i32, true);
+                }
+            }
+        }
+        num4 = num7;
+        track_state = track_state2;
+        num2 = num5;
+        num3 = num6;
+        if (num > 0.0f32) {
+            let mut num20: f32 = (vector4.x % 2.0f32);
+            let mut num21: f32 = (vector4.y % 2.0f32);
+            let mut num22: f32 = 3.0f32;
+            let mut num23: f32 = 3.0f32;
+            if (vector3.x < 0.0f32) {
+                num22 = (num20 + 0.125f32);
+            } else if (vector3.x > 0.0f32) {
+                num22 = (2.0f32 - num20);
+            }
+            if (vector3.y < 0.0f32) {
+                num23 = (num21 + 0.125f32);
+            } else if (vector3.y > 0.0f32) {
+                num23 = (2.0f32 - num21);
+            }
+            if ((num22 == 3.0f32) && (num23 == 3.0f32)) {
+                break 'l1;
+            }
+            let mut num24: f32 = math::abs_f32((num22 / vector3.x));
+            let mut num25: f32 = math::abs_f32((num23 / vector3.y));
+            let mut num26: f32 = (if (num24 < num25) { num24 } else { num25 });
+            if (num26 > num) {
+                vector6 = Vector2::op_multiply_vector2_f32(vector3, num);
+                num = 0.0f32;
+            } else {
+                vector6 = Vector2::op_multiply_vector2_f32(vector3, num26);
+                num = (num - num26);
+            }
+            vector4 = Vector2::op_addition(vector4, vector6);
+            continue 'l1;
+        }
+        if (((*last_boost).x != (num2 as f32)) || ((*last_boost).y != (num3 as f32))) {
+            (*last_boost) = Vector2::zero();
+        }
+        break 'l1;
+    }
+    if flag3 {
+        bits_byte::set_item(g, &mut result, 3i32, true);
+    }
+    if flag5 {
+        (*velocity).x = (vector4.x - vector2.x);
+        (*velocity).y = g.player.default_gravity.get();
+    } else if flag4 {
+        bits_byte::set_item(g, &mut result, 2i32, true);
+        (*velocity) = vector5;
+    } else if bits_byte::get_item(g, &mut result, 1i32) {
+        (*velocity).x = (-(*velocity).x);
+        (*position).x = (((vector4.x - minecart_settings.magnet_offset.x) - vector.x) - (*velocity).x);
+        if (vector3.y == 0.0f32) {
+            (*velocity).y = 0.0f32;
+        }
+    } else {
+        if flag6 {
+            (*velocity).x = (vector4.x - vector2.x);
+        }
+        if (vector3.y == 0.0f32) {
+            (*velocity).y = 0.0f32;
+        }
+    }
+    (*position).y = ((*position).y + ((vector4.y - vector2.y) - (*velocity).y));
+    (*position).y = (math::round_2(((*position).y as f64), 2i32) as f32);
+    if ((track_state == 1i32) || (((track_state - 5i32) as u32) <= 1u32)) {
+        bits_byte::set_item(g, &mut result, 0i32, true);
+    }
+    return result;
+}
+
+/// `Minecart.TrackRotation` (Minecart.cs:1272).
+#[inline]
+pub fn track_rotation<'a>(
+    g: &'a Gen,
+    mut player: Ref<player::Object>,
+    rotation: &mut f32,
+    mut position: Vector2,
+    mut width: i32,
+    mut height: i32,
+    mut follow_down: bool,
+    mut follow_up: bool,
+    mut delegates_data: Ref<mount_mount_delegates_data::Object>,
+) -> f32 {
+    let mut left_wheel: Vector2 = Default::default();
+    let mut right_wheel: Vector2 = Default::default();
+    minecart::get_wheels_positions(
+        g,
+        player.clone(),
+        position,
+        width,
+        height,
+        follow_down,
+        follow_up,
+        delegates_data.clone(),
+        &mut left_wheel,
+        &mut right_wheel,
+    );
+    let mut num: f32 = (right_wheel.y - left_wheel.y);
+    let mut num2: f32 = (right_wheel.x - left_wheel.x);
+    let mut num3: f32 = (num / num2);
+    let mut num4: f32 = (left_wheel.y + ((position.x - left_wheel.x) * num3));
+    let mut num5: f32 = ((position.x - (i32_f64((position.x as f64)) as f32)) * num3);
+    (*rotation) = (math::atan2((num as f64), (num2 as f64)) as f32);
+    return ((num4 - position.y) + num5);
+}
+
+/// `Minecart.TryFittingTileOrientation` (Minecart.cs:1575).
+pub fn try_fitting_tile_orientation<'a>(
+    g: &'a Gen,
+    mut tile_coords: Point,
+    mut expected_y_offset_for_left: Option<i32>,
+    mut expected_y_offset_for_right: Option<i32>,
+) {
+    let mut nearby_tiles_set_lookup_index: i32 = minecart::get_nearby_tiles_set_lookup_index(g, tile_coords.x, tile_coords.y);
+    let mut array: Arr<i32> = unsafe { g.minecart.track_switch_options.r() }.at((nearby_tiles_set_lookup_index) as usize).get();
+    if array.is_null() {
+        return;
+    }
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_point(g, tile_coords);
+    let mut num: i32 = g.minecart.track_type.get().at((minecart::front_track_tile(g, tile_safely) as i32) as usize).get();
+    let mut num2: Option<i32> = Default::default();
+    {
+        let s1_ = array.clone();
+        'l1: for i1_ in 0..s1_.len() {
+            let mut num3: i32 = s1_.at(i1_ as usize).get();
+            let _ = unsafe { g.minecart.left_side_connection.r() }.at((num3) as usize).get();
+            let _ = unsafe { g.minecart.right_side_connection.r() }.at((num3) as usize).get();
+            let _ = unsafe { g.minecart.track_type.r() }.at((num3) as usize).get();
+            if expected_y_offset_for_left.is_some() {
+                let mut num4: i32 = minecart::convert_offset_y_to_track_connection_value(g, expected_y_offset_for_left.expect("InvalidOperationException"));
+                if (unsafe { g.minecart.left_side_connection.r() }.at((num3) as usize).get() != num4) {
+                    continue 'l1;
+                }
+            }
+            if expected_y_offset_for_right.is_some() {
+                let mut num5: i32 = minecart::convert_offset_y_to_track_connection_value(g, expected_y_offset_for_right.expect("InvalidOperationException"));
+                if (unsafe { g.minecart.right_side_connection.r() }.at((num3) as usize).get() != num5) {
+                    continue 'l1;
+                }
+            }
+            if (unsafe { g.minecart.track_type.r() }.at((num3) as usize).get() == num) {
+                num2 = Some(num3);
+                break 'l1;
+            }
+        }
+    }
+    if num2.is_some() {
+        minecart::front_track_tile_i16(g, tile_safely, (num2.expect("InvalidOperationException") as i16));
+        net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), tile_coords.x, tile_coords.y, 0u8);
+    }
+}
+
+/// `Minecart.WheelSparks` (Minecart.cs:1640).
+#[inline]
+pub fn wheel_sparks<'a>(
+    g: &'a Gen,
+    mut dust_action: Fun<dyn for<'x> Fn(&'x Gen, Vector2)>,
+    mut position: Vector2,
+    mut width: i32,
+    mut height: i32,
+    mut spark_count: i32,
+    mut settings: minecart_customization::Struct,
+) {
+    let mut vector: Vector2 = Vector2::new_f32_f32((((width / 2i32) as f32) - (settings.minecart_texture_width / 2.0f32)), ((height / 2i32) as f32));
+    let mut obj: Vector2 = Vector2::op_addition(Vector2::op_addition(position, vector), settings.magnet_offset);
+    {
+        let mut i: i32 = 0i32;
+        while (i < spark_count) {
+            dust_action.f()(g, obj);
+            i += 1;
+        }
     }
 }

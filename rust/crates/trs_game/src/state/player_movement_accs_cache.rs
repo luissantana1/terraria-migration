@@ -19,3 +19,45 @@ pub struct Struct {
     pub jump_again_unicorn: bool,
 }
 trs_worldgen::struct_val!(Struct { ready_to_paste = "_readyToPaste", mount_prevented_flight = "_mountPreventedFlight", mount_prevented_extra_jumps = "_mountPreventedExtraJumps", rocket_time = "rocketTime", wing_time = "wingTime", rocket_delay = "rocketDelay", rocket_delay2 = "rocketDelay2", jump_again_cloud = "jumpAgainCloud", jump_again_sandstorm = "jumpAgainSandstorm", jump_again_blizzard = "jumpAgainBlizzard", jump_again_fart = "jumpAgainFart", jump_again_sail = "jumpAgainSail", jump_again_unicorn = "jumpAgainUnicorn" });
+
+/// `DataStructures.PlayerMovementAccsCache.CopyFrom` (PlayerMovementAccsCache.cs:31).
+#[inline]
+pub fn copy_from<'a>(g: &'a Gen, this: &mut player_movement_accs_cache::Struct, mut player: Ref<player::Object>) {
+    if !this.ready_to_paste {
+        this.ready_to_paste = true;
+        this.mount_prevented_flight = !mount::get_can_use_wings(g, &player.mount.get());
+        this.mount_prevented_extra_jumps = mount::get_block_extra_jumps(g, &player.mount.get());
+        this.rocket_time = player.rocket_time.get();
+        this.rocket_delay = player.rocket_delay.get();
+        this.rocket_delay2 = player.rocket_delay2.get();
+        this.wing_time = player.wing_time.get();
+        this.jump_again_cloud = player.can_jump_again_cloud.get();
+        this.jump_again_sandstorm = player.can_jump_again_sandstorm.get();
+        this.jump_again_blizzard = player.can_jump_again_blizzard.get();
+        this.jump_again_fart = player.can_jump_again_fart.get();
+        this.jump_again_sail = player.can_jump_again_sail.get();
+        this.jump_again_unicorn = player.can_jump_again_unicorn.get();
+    }
+}
+
+/// `DataStructures.PlayerMovementAccsCache.PasteInto` (PlayerMovementAccsCache.cs:51).
+#[inline]
+pub fn paste_into<'a>(g: &'a Gen, this: &mut player_movement_accs_cache::Struct, mut player: Ref<player::Object>) {
+    if this.ready_to_paste {
+        this.ready_to_paste = false;
+        if this.mount_prevented_flight {
+            player.rocket_time.set(this.rocket_time);
+            player.rocket_delay.set(this.rocket_delay);
+            player.rocket_delay2.set(this.rocket_delay2);
+            player.wing_time.set(this.wing_time);
+        }
+        if this.mount_prevented_extra_jumps {
+            player.can_jump_again_cloud.set(this.jump_again_cloud);
+            player.can_jump_again_sandstorm.set(this.jump_again_sandstorm);
+            player.can_jump_again_blizzard.set(this.jump_again_blizzard);
+            player.can_jump_again_fart.set(this.jump_again_fart);
+            player.can_jump_again_sail.set(this.jump_again_sail);
+            player.can_jump_again_unicorn.set(this.jump_again_unicorn);
+        }
+    }
+}

@@ -6,6 +6,8 @@ pub fn start(g: &Gen) {
     achievement::class_start(g);
     achievement_manager::class_start(g);
     animation::class_start(g);
+    legacy_sound_style::class_start(g);
+    sound_style::class_start(g);
     bits_byte::class_start(g);
     chat_colors::class_start(g);
     chest::class_start(g);
@@ -31,6 +33,7 @@ pub fn start(g: &Gen) {
     wing_stats::class_start(g);
     delegate_methods::class_start(g);
     delegate_methods_minecart::class_start(g);
+    dust::class_start(g);
     focus_helper::class_start(g);
     framing::class_start(g);
     achievements_helper::class_start(g);
@@ -138,10 +141,16 @@ pub fn start(g: &Gen) {
     town_room_manager::class_start(g);
     tree_paint_system_data::class_start(g);
     tree_tops_info_area_id::class_start(g);
+    emote_bubble::class_start(g);
+    emote_id::class_start(g);
     wires_ui_settings::class_start(g);
     unbreakable_wall_scan::class_start(g);
     vanilla_content_validator::class_start(g);
+    player_input::class_start(g);
+    player_input_misc_settings_temp::class_start(g);
+    player_input_settings_for_ui::class_start(g);
     get_item_settings::class_start(g);
+    gore::class_start(g);
     hit_tile::class_start(g);
     ammo_id::class_start(g);
     ammo_id_sets::class_start(g);
@@ -218,6 +227,7 @@ pub fn start(g: &Gen) {
     projectile_id_sets::class_start(g);
     projectile_source_id::class_start(g);
     recipe_groups::class_start(g);
+    sound_id::class_start(g);
     status_id::class_start(g);
     surface_background_id::class_start(g);
     surface_background_id_sets::class_start(g);
@@ -265,9 +275,11 @@ pub fn start(g: &Gen) {
     test_high_fps_issues::class_start(g);
     world_update_stepper::class_start(g);
     tile_object::class_start(g);
+    item_slot_options::class_start(g);
     unified_random::class_start(g);
     utils::class_start(g);
     wiring::class_start(g);
+    gen_search::class_start(g);
     mod_shapes_inner_outline::class_start(g);
     mod_shapes_outer_outline::class_start(g);
     modifiers_is_touching::class_start(g);

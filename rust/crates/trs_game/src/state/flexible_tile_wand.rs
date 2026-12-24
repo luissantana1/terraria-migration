@@ -929,6 +929,42 @@ pub fn exposed_gem<'a>(g: &'a Gen, mut item_id: i32, mut style: i32) -> Ref<flex
     );
 }
 
+/// `GameContent.FlexibleTileWand.TryGetPlacementOption` (FlexibleTileWand.cs:176).
+#[inline]
+pub fn try_get_placement_option<'a>(
+    g: &'a Gen,
+    this: &Ref<flexible_tile_wand::Object>,
+    mut player: Ref<player::Object>,
+    mut random_seed: i32,
+    mut select_cycle_offset: i32,
+    option: &mut Ref<flexible_tile_wand_placement_option::Object>,
+    item_to_consume: &mut Ref<item::Object>,
+) -> bool {
+    (*option) = Default::default();
+    (*item_to_consume) = Default::default();
+    let mut inventory: Arr<Ref<item::Object>> = player.inventory.get();
+    let mut num: i32 = 1i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < (58i32 + num)) {
+            if ((i < 50i32) || (i >= 54i32)) {
+                let mut item: Ref<item::Object> = inventory.at((i) as usize).get();
+                let mut value: Ref<flexible_tile_wand_option_bucket::Object> = Default::default();
+                if ((!item::get_is_air(g, &item) && (this.can_consume_favorites.get() || !item.favorited.get()))
+                    && this.options.get().try_get_value(&item.type_.get(), &mut value))
+                {
+                    this.random.get().set_seed(random_seed);
+                    (*option) = flexible_tile_wand_option_bucket::get_option_with_cycling(g, &value, select_cycle_offset);
+                    (*item_to_consume) = item.clone();
+                    return true;
+                }
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
 /// `GameContent.FlexibleTileWand.WithoutAmmoConsumption` (FlexibleTileWand.cs:121).
 #[inline]
 pub fn without_ammo_consumption<'a>(g: &'a Gen, this: &Ref<flexible_tile_wand::Object>) -> Ref<flexible_tile_wand::Object> {

@@ -4,11 +4,13 @@ use super::*;
 /// `Terraria.GameContent.DoorOpeningHelper`: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
+    pub handler_by_tile_type: Var<Map<i32, Ref<door_opening_helper_door_auto_handler::Object>>>,
     pub ongoing_open_doors: Var<List<door_opening_helper_door_open_close_toggling_info::Struct>>,
     pub time_we_can_open_doors_using_velocity_alone: Var<i32>,
 }
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        f("_handlerByTileType", &self.handler_by_tile_type);
         f("_ongoingOpenDoors", &self.ongoing_open_doors);
         f("_timeWeCanOpenDoorsUsingVelocityAlone", &self.time_we_can_open_doors_using_velocity_alone);
     }
@@ -25,10 +27,177 @@ impl Statics {
     }
 }
 
+/// `GameContent.DoorOpeningHelper.AllowOpeningDoorsByVelocityAloneForATime` (DoorOpeningHelper.cs:234).
+#[inline]
+pub fn allow_opening_doors_by_velocity_alone_for_a_time<'a>(g: &'a Gen, this: &Ref<door_opening_helper::Object>, mut time_in_frames_to_allow: i32) {
+    this.time_we_can_open_doors_using_velocity_alone.set(time_in_frames_to_allow);
+}
+
 /// What `Terraria.GameContent.DoorOpeningHelper` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.DoorOpeningHelper") {
         return;
     }
     g.starting("Terraria.GameContent.DoorOpeningHelper.PreferenceSettings", || g.door_opening_helper.preference_settings.set(2i32));
+}
+
+/// `GameContent.DoorOpeningHelper.GetPlayerInfoForClosingDoor` (DoorOpeningHelper.cs:291).
+#[inline]
+pub fn get_player_info_for_closing_door<'a>(
+    g: &'a Gen,
+    this: &Ref<door_opening_helper::Object>,
+    mut player: Ref<player::Object>,
+) -> door_opening_helper_player_info_for_closing_doors::Struct {
+    return {
+        let mut o_ = door_opening_helper_player_info_for_closing_doors::Struct::default();
+        o_.hitbox_to_not_close_door = player::entity_get_hitbox(g, &player);
+        o_
+    };
+}
+
+/// `GameContent.DoorOpeningHelper.GetPlayerInfoForOpeningDoor` (DoorOpeningHelper.cs:318).
+pub fn get_player_info_for_opening_door<'a>(
+    g: &'a Gen,
+    this: &Ref<door_opening_helper::Object>,
+    mut player: Ref<player::Object>,
+) -> door_opening_helper_player_info_for_opening_doors::Struct {
+    let mut num: i32 = (utils::to_int(g, player.control_right.get()) - utils::to_int(g, player.control_left.get()));
+    let mut player_gravity_direction: i32 = i32_f64((player.grav_dir.get() as f64));
+    let mut hitbox: Rectangle = player::entity_get_hitbox(g, &player);
+    hitbox.y = (hitbox.y - (-1i32));
+    hitbox.height = (hitbox.height + (-2i32));
+    let mut num2: f32 = player::get_auto_door_velocity_contribution(g, &player);
+    if ((num == 0i32) && (this.time_we_can_open_doors_using_velocity_alone.get() == 0i32)) {
+        num2 = 0.0f32;
+    }
+    let mut value: f32 = ((num as f32) + num2);
+    let mut num3: i32 = (math::sign_f32(value) * i32_f64(math::ceiling((math::abs_f32(value) as f64))));
+    hitbox.x = (hitbox.x + num3);
+    if (num == 0i32) {
+        num = math::sign_f32(value);
+    }
+    let mut hitbox2: Rectangle = Default::default();
+    let mut value2: Rectangle = {
+        let x_ = player::entity_get_hitbox(g, &player);
+        hitbox2 = x_;
+        x_
+    };
+    hitbox2.x = (hitbox2.x + num3);
+    let mut r: Rectangle = Rectangle::union_rectangle_rectangle(value2, hitbox2);
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, utils::top_left(g, r));
+    let mut point2: Point = utils::to_tile_coordinates_vector2(g, utils::bottom_right(g, r));
+    let mut tile_coord_space_for_checking_for_doors: Rectangle = Rectangle::new(point.x, point.y, (point2.x - point.x), (point2.y - point.y));
+    return {
+        let mut o_ = door_opening_helper_player_info_for_opening_doors::Struct::default();
+        o_.hitbox_to_open_door = hitbox;
+        o_.intended_opening_direction = num;
+        o_.player_gravity_direction = player_gravity_direction;
+        o_.tile_coord_space_for_checking_for_doors = tile_coord_space_for_checking_for_doors;
+        o_
+    };
+}
+
+/// `GameContent.DoorOpeningHelper.LookForDoorsToClose` (DoorOpeningHelper.cs:278).
+#[inline]
+pub fn look_for_doors_to_close<'a>(g: &'a Gen, this: &Ref<door_opening_helper::Object>, mut player: Ref<player::Object>) {
+    let mut player_info_for_closing_door: door_opening_helper_player_info_for_closing_doors::Struct =
+        door_opening_helper::get_player_info_for_closing_door(g, this, player.clone());
+    {
+        let mut num: i32 = (unsafe { this.ongoing_open_doors.r() }.count() - 1i32);
+        while (num >= 0i32) {
+            let mut info: door_opening_helper_door_open_close_toggling_info::Struct = unsafe { this.ongoing_open_doors.r() }.get(num);
+            if (door_opening_helper_door_auto_handler::v_try_close_door(g, &info.handler, info.clone(), player_info_for_closing_door) != 0i32) {
+                this.ongoing_open_doors.get().remove_at(num);
+            }
+            num -= 1;
+        }
+    }
+}
+
+/// `GameContent.DoorOpeningHelper.LookForDoorsToOpen` (DoorOpeningHelper.cs:299).
+#[inline]
+pub fn look_for_doors_to_open<'a>(g: &'a Gen, this: &Ref<door_opening_helper::Object>, mut player: Ref<player::Object>) {
+    let mut player_info_for_opening_door: door_opening_helper_player_info_for_opening_doors::Struct =
+        door_opening_helper::get_player_info_for_opening_door(g, this, player.clone());
+    if ((player_info_for_opening_door.intended_opening_direction == 0i32) && (player.velocity.get().x == 0.0f32)) {
+        return;
+    }
+    let mut tile_coords: Point = Default::default();
+    {
+        let mut i: i32 = player_info_for_opening_door.tile_coord_space_for_checking_for_doors.left();
+        while (i <= player_info_for_opening_door.tile_coord_space_for_checking_for_doors.right()) {
+            {
+                let mut j: i32 = player_info_for_opening_door.tile_coord_space_for_checking_for_doors.top();
+                while (j <= player_info_for_opening_door.tile_coord_space_for_checking_for_doors.bottom()) {
+                    tile_coords.x = i;
+                    tile_coords.y = j;
+                    door_opening_helper::try_auto_opening_door(g, this, tile_coords, player_info_for_opening_door);
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.DoorOpeningHelper.ShouldTryOpeningDoors` (DoorOpeningHelper.cs:252).
+#[inline]
+pub fn should_try_opening_doors<'a>(g: &'a Gen, this: &Ref<door_opening_helper::Object>) -> bool {
+    return (match g.door_opening_helper.preference_settings.get() {
+        2i32 => true,
+        1i32 => player_input::get_using_gamepad(g),
+        _ => false,
+    });
+}
+
+/// `GameContent.DoorOpeningHelper.TryAutoOpeningDoor` (DoorOpeningHelper.cs:353).
+#[inline]
+pub fn try_auto_opening_door<'a>(
+    g: &'a Gen,
+    this: &Ref<door_opening_helper::Object>,
+    mut tile_coords: Point,
+    mut player_info: door_opening_helper_player_info_for_opening_doors::Struct,
+) {
+    let mut info_provider: Ref<door_opening_helper_door_auto_handler::Object> = Default::default();
+    if door_opening_helper::try_get_handler(g, this, tile_coords, &mut info_provider) {
+        let mut door_open_close_toggling_info: door_opening_helper_door_open_close_toggling_info::Struct =
+            door_opening_helper_door_auto_handler::v_provide_info(g, &info_provider, tile_coords);
+        if door_opening_helper_door_auto_handler::v_try_open_door(g, &info_provider, door_open_close_toggling_info.clone(), player_info) {
+            this.ongoing_open_doors.get().add(door_open_close_toggling_info.clone());
+        }
+    }
+}
+
+/// `GameContent.DoorOpeningHelper.TryGetHandler` (DoorOpeningHelper.cs:365).
+#[inline]
+pub fn try_get_handler<'a>(
+    g: &'a Gen,
+    this: &Ref<door_opening_helper::Object>,
+    mut tile_coords: Point,
+    info_provider: &mut Ref<door_opening_helper_door_auto_handler::Object>,
+) -> bool {
+    (*info_provider) = Default::default();
+    if !world_gen::in_world_i32_i32_i32(g, tile_coords.x, tile_coords.y, 3i32) {
+        return false;
+    }
+    let mut tile: TileRef<'a> = g.grid.at(tile_coords.x, tile_coords.y);
+    if tile.is_null() {
+        return false;
+    }
+    if !this.handler_by_tile_type.get().try_get_value(&(tile.type_.get() as i32), &mut (*info_provider)) {
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.DoorOpeningHelper.Update` (DoorOpeningHelper.cs:239).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &Ref<door_opening_helper::Object>, mut player: Ref<player::Object>) {
+    door_opening_helper::look_for_doors_to_close(g, this, player.clone());
+    if door_opening_helper::should_try_opening_doors(g, this) {
+        door_opening_helper::look_for_doors_to_open(g, this, player.clone());
+    }
+    if (this.time_we_can_open_doors_using_velocity_alone.get() > 0i32) {
+        this.time_we_can_open_doors_using_velocity_alone.set(this.time_we_can_open_doors_using_velocity_alone.get() - 1);
+    }
 }

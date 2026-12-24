@@ -833,8 +833,8 @@ pub fn add_new_entity_leashed_entity_point16_i32<'a>(g: &'a Gen, mut e: Ref<leas
     if section.active.get() {
         leashed_entity::v_spawn(g, &e, true);
     }
-    {
-        leashed_entity_net_module::sync(g, e.clone(), true, (-1i32));
+    if (g.main.net_mode.get() == 2i32) {
+        ();
     }
 }
 
@@ -882,6 +882,10 @@ pub fn clear<'a>(g: &'a Gen, mut keep_active_sections: bool) {
     }
 }
 
+/// `GameContent.LeashedEntity.Despawn` (LeashedEntity.cs:543).
+#[inline]
+pub fn despawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {}
+
 /// `GameContent.LeashedEntity.get_Center` (LeashedEntity.cs:305).
 #[inline]
 pub fn get_center<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
@@ -923,16 +927,209 @@ pub fn nearby_sections_missing<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object
     }
 }
 
-/// `GameContent.LeashedEntity.NetSend` (LeashedEntity.cs:555).
-#[inline]
-pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Stream, mut full: bool) {}
-
 /// `GameContent.LeashedEntity.NewInstance` (LeashedEntity.cs:532).
-#[inline]
 pub fn new_instance<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Ref<leashed_entity::Object> {
-    let mut leashed_entity: Ref<leashed_entity::Object> = cut("not translated: LeashedEntity.cs:534 `(LeashedEntity)Activator.CreateInstance(GetType(), nonPublic: true)`: a conversion from object to Terraria.GameContent.LeashedEntity (Conversion)");
+    let mut leashed_entity: Ref<leashed_entity::Object> = match this.kind.get() {
+        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_BIRD_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_BIRD_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_CRAWLER_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_FAIRY_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_FIREFLY_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_FISH_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_FISH_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_FLYER_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_FLYER_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_JUMPER_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_LEASHED_ENTITY => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_LEASHED_ENTITY);
+            o_
+        }
+        leashed_entity::KIND_LEASHED_KITE => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_LEASHED_KITE);
+            o_.leashed_kite_sprite_direction.set(1i32);
+            o_.leashed_kite_kite_distance.set(250.0f32);
+            o_
+        }
+        leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_RUNNER_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_SNAIL_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_SNAIL_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_TURTLE_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_WALKER_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_WALKER_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER);
+            o_.leashed_critter_scale.set(1.0f32);
+            o_.leashed_critter_draw_bubble.set(true);
+            o_
+        }
+        _ => throw("no such kind"),
+    };
     leashed_entity.type_.set(this.type_.get());
     return leashed_entity.clone();
+}
+
+/// `GameContent.LeashedEntity.RecheckActiveSections` (LeashedEntity.cs:453).
+#[inline]
+pub fn recheck_active_sections<'a>(g: &'a Gen) {
+    let mut num: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.leashed_entity.active_section_list.r() }.count()) {
+            let mut section_entity_list: Ref<leashed_entity_section_entity_list::Object> = unsafe { g.leashed_entity.active_section_list.r() }.get(i);
+            ();
+            leashed_entity_section_entity_list::compact_if_necesary(g, &section_entity_list);
+            if !active_sections::is_section_active(g, section_entity_list.coordinates.get()) {
+                leashed_entity_section_entity_list::deactivate(g, &section_entity_list);
+            } else {
+                g.leashed_entity.active_section_list.get().set(
+                    {
+                        let o_ = num;
+                        num = o_ + 1;
+                        o_
+                    },
+                    section_entity_list.clone(),
+                );
+            }
+            i += 1;
+        }
+    }
+    g.leashed_entity.active_section_list.get().remove_range(num, (unsafe { g.leashed_entity.active_section_list.r() }.count() - num));
+}
+
+/// `GameContent.LeashedEntity.Remove` (LeashedEntity.cs:419).
+#[inline]
+pub fn remove<'a>(g: &'a Gen, mut e: Ref<leashed_entity::Object>) {
+    e.active.set(false);
+    g.leashed_entity.by_who_am_i.get().set(e.who_am_i.get(), Default::default());
+    while ((unsafe { g.leashed_entity.by_who_am_i.r() }.count() > 0i32)
+        && unsafe { g.leashed_entity.by_who_am_i.r() }.get((unsafe { g.leashed_entity.by_who_am_i.r() }.count() - 1i32)).is_null())
+    {
+        g.leashed_entity.by_who_am_i.get().remove_at((unsafe { g.leashed_entity.by_who_am_i.r() }.count() - 1i32));
+    }
+    leashed_entity_section_entity_list::remove(g, &leashed_entity::get_section(g, leashed_entity::get_section_coordinates(g, &e)), e.clone());
+    if (g.main.net_mode.get() == 2i32) {
+        ();
+    }
 }
 
 /// `GameContent.LeashedEntity.set_Center` (LeashedEntity.cs:309).
@@ -963,32 +1160,84 @@ pub fn static_new<'a>(g: &'a Gen) {
     g.leashed_entity.by_who_am_i.set(List::<Ref<leashed_entity::Object>>::new());
 }
 
-/// The virtual `GameContent.LeashedEntity.NetSend`.
-pub fn v_net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, writer: Stream, full: bool) {
+/// `GameContent.LeashedEntity.StreamNetUpdates` (LeashedEntity.cs:498).
+#[inline]
+pub fn stream_net_updates<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    if ((g.main.net_mode.get() == 2i32) && ((((main::get_game_update_count2(g) as i64) + (this.who_am_i.get() as i64)) & 1023i64) == 0i64)) {
+        ();
+    }
+}
+
+/// `GameContent.LeashedEntity.Update` (LeashedEntity.cs:547).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {}
+
+/// `GameContent.LeashedEntity.UpdateEntities` (LeashedEntity.cs:445).
+#[inline]
+pub fn update_entities<'a>(g: &'a Gen) {
+    let mut from_timestamp: Cut = {
+        crate::given::note(g, "TimeLogger.Start", &[]);
+        Cut
+    };
+    leashed_entity::recheck_active_sections(g);
+    leashed_entity::update_entities_inner(g);
+    ();
+}
+
+/// `GameContent.LeashedEntity._UpdateEntities` (LeashedEntity.cs:473).
+pub fn update_entities_inner<'a>(g: &'a Gen) {
+    {
+        let s1_ = g.leashed_entity.active_section_list.get();
+        for i1_ in 0..s1_.count() {
+            let mut active_section: Ref<leashed_entity_section_entity_list::Object> = s1_.get(i1_);
+            let mut list: Arr<Ref<leashed_entity::Object>> = active_section.list.get();
+            let mut count: i32 = active_section.count.get();
+            {
+                let mut i: i32 = 0i32;
+                while (i < count) {
+                    let mut leashed_entity: Ref<leashed_entity::Object> = list.at((i) as usize).get();
+                    if !leashed_entity.is_null() {
+                        if leashed_entity.active.get() {
+                            leashed_entity::v_update(g, &leashed_entity);
+                            leashed_entity::stream_net_updates(g, &leashed_entity);
+                        }
+                        if !leashed_entity.active.get() {
+                            leashed_entity::remove(g, leashed_entity.clone());
+                        }
+                    }
+                    i += 1;
+                }
+            }
+        }
+    }
+}
+
+/// The virtual `GameContent.LeashedEntity.Despawn`.
+pub fn v_despawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     match this.kind.get() {
-        leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER => shimmer_fly_leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_BIRD_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_FISH_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_LEASHED_KITE => leashed_kite::net_send(g, this, writer, full),
-        leashed_entity::KIND_WALKER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_SNAIL_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_FLYER_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => normal_butterfly_leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => leashed_critter::net_send(g, this, writer, full),
-        leashed_entity::KIND_LEASHED_ENTITY => leashed_entity::net_send(g, this, writer, full),
-        _ => cut("LeashedEntity.NetSend of a class the generator does not make"),
+        leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_BIRD_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_FISH_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_LEASHED_KITE => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_WALKER_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_SNAIL_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_FLYER_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => leashed_entity::despawn(g, this),
+        leashed_entity::KIND_LEASHED_ENTITY => leashed_entity::despawn(g, this),
+        _ => cut("LeashedEntity.Despawn of a class the generator does not make"),
     }
 }
 
@@ -1047,5 +1296,34 @@ pub fn v_spawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, newly_added: 
         leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => flyer_leashed_critter::spawn(g, this, newly_added),
         leashed_entity::KIND_LEASHED_ENTITY => leashed_entity::spawn(g, this, newly_added),
         _ => cut("LeashedEntity.Spawn of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.LeashedEntity.Update`.
+pub fn v_update<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    match this.kind.get() {
+        leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_BIRD_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_FISH_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => jumper_leashed_critter::update(g, this),
+        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => jumper_leashed_critter::update(g, this),
+        leashed_entity::KIND_LEASHED_KITE => leashed_kite::update(g, this),
+        leashed_entity::KIND_WALKER_LEASHED_CRITTER => walker_leashed_critter::update(g, this),
+        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => walker_leashed_critter::update(g, this),
+        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => walker_leashed_critter::update(g, this),
+        leashed_entity::KIND_SNAIL_LEASHED_CRITTER => walker_leashed_critter::update(g, this),
+        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => walker_leashed_critter::update(g, this),
+        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => walker_leashed_critter::update(g, this),
+        leashed_entity::KIND_FLYER_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => flyer_leashed_critter::update(g, this),
+        leashed_entity::KIND_LEASHED_ENTITY => leashed_entity::update(g, this),
+        _ => cut("LeashedEntity.Update of a class the generator does not make"),
     }
 }

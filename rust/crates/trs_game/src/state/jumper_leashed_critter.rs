@@ -37,6 +37,114 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.LeashedEntities.JumperLeashedCritter.buoyancy", || g.jumper_leashed_critter.buoyancy.set(0.4f32));
 }
 
+/// `GameContent.LeashedEntities.JumperLeashedCritter.CopyToDummy` (JumperLeashedCritter.cs:286).
+#[inline]
+pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::copy_to_dummy(g, this);
+    if ((this.leashed_critter_state.get() as i32) == 1i32) {
+        npc::set_opacity(g, &g.leashed_critter.dummy.get(), ((this.leashed_critter_wait_time.get() as f32) / 20.0f32));
+    }
+}
+
+/// `GameContent.LeashedEntities.JumperLeashedCritter.Move` (JumperLeashedCritter.cs:130).
+pub fn move_<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, hit_something: &mut bool) {
+    (*hit_something) = false;
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, leashed_entity::get_center(g, this));
+    let mut num: i32 = math::sign_i32(i32_f64((this.velocity.get().x as f64)));
+    if (num != 0i32) {
+        this.direction.set(num);
+    }
+    let mut num2: i32 = math::sign_i32(i32_f64((this.velocity.get().y as f64)));
+    let mut vector: Vector2 = Vector2::op_multiply_vector2_f32(
+        Vector2::op_multiply_vector2_vector2(Vector2::new_f32_f32((num as f32), (num2 as f32)), leashed_entity::get_size(g, this)),
+        0.5f32,
+    );
+    let mut vec: Vector2 = Vector2::op_addition(Vector2::op_addition(leashed_entity::get_center(g, this), vector), this.velocity.get());
+    let mut point2: Point = utils::to_tile_coordinates_vector2(g, vec);
+    if world_gen::any_liquid_at_point_i32(g, point, 0i32) {
+        {
+            let v_ = &this.velocity;
+            let n_ = (v_.get().y - g.jumper_leashed_critter.buoyancy.get());
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        if ((this.leashed_critter_state.get() as i32) != 1i32) {
+            this.leashed_critter_wait_time.set((this.jumper_leashed_critter_min_wait_time.get() as i16));
+        }
+    }
+    if !world_gen::solid_tile_allow_platform_top_frame(g, point2.x, point2.y) {
+        jumper_leashed_critter::move_no_obstruction(g, this, point, vec.y);
+        return;
+    }
+    (*hit_something) = true;
+    let mut flag: bool = false;
+    if (num2 != 0i32) {
+        let mut point3: Point = point;
+        point3.y = (point3.y + num2);
+        flag = world_gen::solid_tile_allow_platform_top_frame(g, point3.x, point3.y);
+    }
+    let mut flag2: bool = false;
+    if (num != 0i32) {
+        let mut point4: Point = point;
+        point4.x = (point4.x + num);
+        flag2 = world_gen::solid_tile_no_platforms_i32_i32(g, point4.x, point4.y);
+    }
+    if flag {
+        {
+            let v_ = &this.velocity;
+            let w_ = 0.0f32;
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+    }
+    if flag2 {
+        {
+            let v_ = &this.velocity;
+            let w_ = 0.0f32;
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+    }
+    if (!flag && !flag2) {
+        this.velocity.set(Vector2::zero());
+    }
+}
+
+/// `GameContent.LeashedEntities.JumperLeashedCritter.Move_NoObstruction` (JumperLeashedCritter.cs:185).
+#[inline]
+pub fn move_no_obstruction<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut current_tile: Point, mut next_y: f32) {
+    if ((this.velocity.get().y >= 0.0f32) && ((next_y % 16.0f32) >= 8.0f32)) {
+        let mut tile: Point = current_tile;
+        tile.y += 1;
+        if jumper_leashed_critter::can_stand_on_tile(g, this, tile) {
+            leashed_entity::set_center(g, this, utils::to_world_coordinates_point_f32_f32(g, current_tile, 8.0f32, 8.0f32));
+            this.velocity.set(Vector2::zero());
+            return;
+        }
+    }
+    leashed_entity::set_center(g, this, Vector2::op_addition(leashed_entity::get_center(g, this), this.velocity.get()));
+    {
+        let v_ = &this.velocity;
+        let w_ = math_helper::clamp(
+            (this.velocity.get().y + g.leashed_critter.gravity.get()),
+            (-g.leashed_critter.max_fall_speed.get()),
+            g.leashed_critter.max_fall_speed.get(),
+        );
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    if (((this.leashed_critter_state.get() as i32) != 1i32)
+        && (math::abs_i32((current_tile.y - (this.anchor_position.get().y as i32))) > this.leashed_critter_straying_range_in_blocks_y.get()))
+    {
+        this.leashed_critter_state.set(1u8);
+        this.leashed_critter_wait_time.set(20i16);
+    }
+}
+
 /// `GameContent.LeashedEntities.JumperLeashedCritter..ctor` (JumperLeashedCritter.cs:33).
 pub fn init<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     this.leashed_critter_straying_range_in_blocks_x.set({
@@ -183,4 +291,91 @@ pub fn try_get_reachable_tile<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>
         }
     }
     return false;
+}
+
+/// `GameContent.LeashedEntities.JumperLeashedCritter.TryStartJump` (JumperLeashedCritter.cs:104).
+pub fn try_start_jump<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> bool {
+    let mut vector: Vector2 = Vector2::op_subtraction(
+        utils::to_world_coordinates_point16_f32_f32(g, this.leashed_critter_target_position.get(), 8.0f32, 8.0f32),
+        leashed_entity::get_center(g, this),
+    );
+    if ((vector.y * (-1.0f32)) > this.jumper_leashed_critter_max_jump_height.get()) {
+        return false;
+    }
+    let mut num: f32 = math::min_f32(math::abs_f32(vector.x), this.jumper_leashed_critter_max_jump_width.get());
+    if (num <= this.jumper_leashed_critter_min_jump_width.get()) {
+        return false;
+    }
+    let mut num2: f32 = (num / this.jumper_leashed_critter_max_jump_width.get());
+    let mut num3: f32 = (this.jumper_leashed_critter_max_jump_duration.get() * num2);
+    let mut num4: f32 = (((vector.y * num2) / num3) - ((0.5f32 * g.leashed_critter.gravity.get()) * num3));
+    if !(num4 < (g.leashed_critter.gravity.get() * (-1.0f32))) {
+        return false;
+    }
+    this.direction.set(math::sign_f32(vector.x));
+    {
+        let v_ = &this.velocity;
+        let w_ = ((num / num3) * (this.direction.get() as f32));
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.velocity;
+        let w_ = num4;
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    this.leashed_critter_wait_time.set((i32_f64(((num3 + (this.jumper_leashed_critter_jump_cooldown.get() as f32)) as f64)) as i16));
+    return true;
+}
+
+/// `GameContent.LeashedEntities.JumperLeashedCritter.Update` (JumperLeashedCritter.cs:53).
+pub fn update<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::update(g, this);
+    this.leashed_critter_wait_time.set(this.leashed_critter_wait_time.get() - 1);
+    if ((this.leashed_critter_wait_time.get() as i32) <= 0i32) {
+        match this.leashed_critter_state.get() {
+            0u8 => {
+                if !jumper_leashed_critter::try_start_jump(g, this) {
+                    jumper_leashed_critter::pick_new_target(g, this);
+                    jumper_leashed_critter::set_jump_cooldown(g, this);
+                }
+            }
+            1u8 => {
+                leashed_critter::recall(g, this);
+                jumper_leashed_critter::pick_new_target(g, this);
+                jumper_leashed_critter::set_jump_cooldown(g, this);
+                this.leashed_critter_state.set(0u8);
+            }
+            _ => {}
+        }
+    }
+    let mut hit_something: bool = Default::default();
+    jumper_leashed_critter::move_(g, this, &mut hit_something);
+    if (hit_something && ((this.leashed_critter_state.get() as i32) != 1i32)) {
+        jumper_leashed_critter::pick_new_target(g, this);
+        jumper_leashed_critter::set_jump_cooldown(g, this);
+    }
+    if ((Vector2::op_subtraction(
+        utils::to_world_coordinates_point16_f32_f32(g, this.leashed_critter_target_position.get(), 8.0f32, 8.0f32),
+        leashed_entity::get_center(g, this),
+    )
+    .length()
+        < 8.0f32)
+        && jumper_leashed_critter::can_stand_on_tile(g, this, point16::op_implicit(g, this.leashed_critter_target_position.get())))
+    {
+        leashed_entity::set_center(g, this, utils::to_world_coordinates_point16_f32_f32(g, this.leashed_critter_target_position.get(), 8.0f32, 8.0f32));
+        this.velocity.set(Vector2::zero());
+        jumper_leashed_critter::pick_new_target(g, this);
+        jumper_leashed_critter::set_jump_cooldown(g, this);
+    }
+    this.leashed_critter_sprite_direction.set(this.direction.get());
+    if (g.main.net_mode.get() != 2i32) {
+        leashed_critter::v_visual_effects(g, this);
+    }
+    leashed_critter::v_copy_to_dummy(g, this);
+    npc::find_frame(g, &g.leashed_critter.dummy.get());
+    leashed_critter::copy_from_dummy(g, this);
 }

@@ -14,6 +14,13 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `DataStructures.DroneCameraTracker.Track` (DroneCameraTracker.cs:11).
+#[inline]
+pub fn track<'a>(g: &'a Gen, this: &Ref<drone_camera_tracker::Object>, mut proj: Ref<projectile::Object>) {
+    this.tracked_projectile.set(proj.clone());
+    this.last_tracked_type.set(proj.type_.get());
+}
+
 /// `DataStructures.DroneCameraTracker.TryTracking` (DroneCameraTracker.cs:23).
 #[inline]
 pub fn try_tracking<'a>(g: &'a Gen, this: &Ref<drone_camera_tracker::Object>, camera_position: &mut Vector2) -> bool {

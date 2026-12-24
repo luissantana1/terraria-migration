@@ -12,6 +12,45 @@ impl Statics {
     }
 }
 
+/// `GameContent.LeashedEntities.WalkerLeashedCritter.AdvanceTargetPosition` (WalkerLeashedCritter.cs:29).
+pub fn advance_target_position<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> bool {
+    if (math::abs_i32(((this.leashed_critter_target_position.get().x as i32) - (this.anchor_position.get().x as i32)))
+        >= this.leashed_critter_straying_range_in_blocks_x.get())
+    {
+        this.direction.set(math::sign_i32(((this.anchor_position.get().x as i32) - (this.leashed_critter_target_position.get().x as i32))));
+    }
+    if !world_gen::in_world_i32_i32_i32(
+        g,
+        ((this.leashed_critter_target_position.get().x as i32) + this.direction.get()),
+        (this.leashed_critter_target_position.get().y as i32),
+        0i32,
+    ) {
+        this.direction.set((this.direction.get() * (-1i32)));
+    }
+    this.leashed_critter_sprite_direction.set(this.direction.get());
+    let mut num: i32 = ((this.leashed_critter_target_position.get().x as i32) + this.direction.get());
+    let mut y: i16 = this.leashed_critter_target_position.get().y;
+    let mut flag: bool = !world_gen::solid_tile_allow_top_slope(g, num, ((y as i32) - 1i32));
+    let mut flag2: bool = !world_gen::solid_tile_no_platforms_i32_i32(g, num, (y as i32));
+    let mut flag3: bool = !world_gen::solid_tile_allow_bottom_slope(g, num, ((y as i32) + 1i32));
+    let mut flag4: bool = world_gen::any_liquid_at_i32_i32_i32(g, num, ((y as i32) + 1i32), (-1i32));
+    let mut flag5: bool = !world_gen::solid_tile_allow_bottom_slope(g, num, ((y as i32) + 2i32));
+    let mut flag6: bool = (flag && !flag2);
+    let mut flag7: bool = (((flag2 & flag3) && !flag4) && !flag5);
+    let mut flag8: bool = (flag2 && !flag3);
+    if flag6 {
+        this.leashed_critter_target_position.set(point16::new_i32_i32(g, num, ((y as i32) - 1i32)));
+    } else if flag7 {
+        this.leashed_critter_target_position.set(point16::new_i32_i32(g, num, ((y as i32) + 1i32)));
+    } else {
+        if !flag8 {
+            return false;
+        }
+        this.leashed_critter_target_position.set(point16::new_i32_i32(g, num, (y as i32)));
+    }
+    return true;
+}
+
 /// What `Terraria.GameContent.LeashedEntities.WalkerLeashedCritter` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.LeashedEntities.WalkerLeashedCritter") {
@@ -20,6 +59,115 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.LeashedEntities.WalkerLeashedCritter.Prototype", || {
         g.walker_leashed_critter.prototype.set(walker_leashed_critter::new(g))
     });
+}
+
+/// `GameContent.LeashedEntities.WalkerLeashedCritter.CopyToDummy` (WalkerLeashedCritter.cs:166).
+#[inline]
+pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::copy_to_dummy(g, this);
+    if ((this.leashed_critter_state.get() as i32) == 4i32) {
+        npc::set_opacity(g, &g.leashed_critter.dummy.get(), ((this.leashed_critter_wait_time.get() as f32) / 20.0f32));
+    }
+}
+
+/// `GameContent.LeashedEntities.WalkerLeashedCritter.HandleFalling` (WalkerLeashedCritter.cs:107).
+pub fn handle_falling<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut tile_position: point16::Struct) {
+    if world_gen::solid_tile_allow_platform_top_frame(g, (tile_position.x as i32), ((tile_position.y as i32) + 1i32)) {
+        {
+            let v_ = &this.velocity;
+            let w_ = 0.0f32;
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        if (((this.leashed_critter_state.get() as i32) == 3i32) || ((this.leashed_critter_state.get() as i32) == 4i32)) {
+            leashed_entity::set_center(g, this, utils::to_world_coordinates_point16_f32_f32(g, this.leashed_critter_target_position.get(), 8.0f32, 8.0f32));
+        }
+        if ((this.leashed_critter_state.get() as i32) == 3i32) {
+            this.leashed_critter_state.set(0u8);
+            this.leashed_critter_wait_time.set(0i16);
+        }
+        return;
+    }
+    {
+        let v_ = &this.velocity;
+        let n_ = (v_.get().y + g.leashed_critter.gravity.get());
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    if (this.velocity.get().y > g.leashed_critter.max_fall_speed.get()) {
+        {
+            let v_ = &this.velocity;
+            let w_ = g.leashed_critter.max_fall_speed.get();
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+    }
+    {
+        let v_ = &this.leashed_critter_target_position;
+        let w_ = tile_position.x;
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.leashed_critter_target_position;
+        let w_ = (math::min_i32(((tile_position.y as i32) + 1i32), (g.main.max_tiles_y.get() - 1i32)) as i16);
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    if ((this.leashed_critter_state.get() as i32) != 4i32) {
+        if (((this.leashed_critter_target_position.get().y as i32) - (this.anchor_position.get().y as i32))
+            > this.leashed_critter_straying_range_in_blocks_y.get())
+        {
+            this.leashed_critter_state.set(4u8);
+            this.leashed_critter_wait_time.set(20i16);
+        } else {
+            this.leashed_critter_state.set(3u8);
+        }
+    }
+}
+
+/// `GameContent.LeashedEntities.WalkerLeashedCritter.HandleWalking` (WalkerLeashedCritter.cs:144).
+pub fn handle_walking<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    if (((this.leashed_critter_state.get() as i32) == 3i32) || ((this.leashed_critter_state.get() as i32) == 4i32)) {
+        return;
+    }
+    {
+        let v_ = &this.velocity;
+        let w_ = (this.walker_leashed_critter_walking_pace.get() * (this.direction.get() as f32));
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    if (((this.leashed_critter_state.get() as i32) != 0i32)
+        && !(utils::distance_vector2_vector2(
+            g,
+            leashed_entity::get_center(g, this),
+            utils::to_world_coordinates_point16_f32_f32(g, this.leashed_critter_target_position.get(), 8.0f32, 8.0f32),
+        ) >= 1.0f32))
+    {
+        if ((this.leashed_critter_state.get() as i32) == 1i32) {
+            this.direction.set(
+                (({
+                    let v_ = &this.leashed_critter_rand;
+                    let mut t_ = v_.get();
+                    let r_ = lcg32_random::next_i32(g, &mut t_, 2i32);
+                    v_.set(t_);
+                    r_
+                } * 2i32)
+                    - 1i32),
+            );
+            this.leashed_critter_state.set(2u8);
+        }
+        if !walker_leashed_critter::advance_target_position(g, this) {
+            this.leashed_critter_wait_time.set(30i16);
+            this.leashed_critter_state.set(0u8);
+        }
+    }
 }
 
 /// `GameContent.LeashedEntities.WalkerLeashedCritter..ctor` (WalkerLeashedCritter.cs:23).
@@ -44,4 +192,59 @@ pub fn new<'a>(g: &'a Gen) -> Ref<leashed_entity::Object> {
     };
     init(g, &o_);
     o_
+}
+
+/// `GameContent.LeashedEntities.WalkerLeashedCritter.Update` (WalkerLeashedCritter.cs:69).
+pub fn update<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::update(g, this);
+    let mut tile_position: point16::Struct = utils::to_tile_coordinates16_vector2(g, leashed_entity::get_center(g, this));
+    walker_leashed_critter::handle_falling(g, this, tile_position);
+    this.leashed_critter_wait_time.set(this.leashed_critter_wait_time.get() - 1);
+    if ((this.leashed_critter_wait_time.get() as i32) <= 0i32) {
+        if ((this.leashed_critter_state.get() as i32) == 4i32) {
+            leashed_critter::recall(g, this);
+        }
+        this.leashed_critter_wait_time.set(
+            ({
+                let v_ = &this.leashed_critter_rand;
+                let mut t_ = v_.get();
+                let r_ = lcg32_random::next_i32_i32(g, &mut t_, 60i32, 61i32);
+                v_.set(t_);
+                r_
+            } as i16),
+        );
+        this.leashed_critter_state.set(
+            ({
+                let v_ = &this.leashed_critter_rand;
+                let mut t_ = v_.get();
+                let r_ = lcg32_random::next_i32(g, &mut t_, 2i32);
+                v_.set(t_);
+                r_
+            } as u8),
+        );
+    }
+    walker_leashed_critter::handle_walking(g, this);
+    let mut value: i32 = ((this.leashed_critter_target_position.get().x as i32) - (tile_position.x as i32));
+    let mut num: i32 = ((this.leashed_critter_target_position.get().y as i32) - (tile_position.y as i32));
+    if ((math::abs_i32(value) == 1i32) && (math::abs_i32(num) == 1i32)) {
+        {
+            let v_ = &this.velocity;
+            let w_ = ((num * 2i32) as f32);
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+    }
+    let mut max_amount_allowed_to_move: f32 = this.velocity.get().length();
+    let mut vector: Vector2 = utils::to_world_coordinates_point16_f32_f32(g, this.leashed_critter_target_position.get(), 8.0f32, 8.0f32);
+    leashed_entity::set_center(g, this, utils::move_towards_vector2_vector2_f32(g, leashed_entity::get_center(g, this), vector, max_amount_allowed_to_move));
+    if (Vector2::op_equality(leashed_entity::get_center(g, this), vector) && ((this.leashed_critter_state.get() as i32) == 0i32)) {
+        this.velocity.set(Vector2::zero());
+    }
+    if (g.main.net_mode.get() != 2i32) {
+        leashed_critter::v_visual_effects(g, this);
+    }
+    leashed_critter::v_copy_to_dummy(g, this);
+    npc::find_frame(g, &g.leashed_critter.dummy.get());
+    leashed_critter::copy_from_dummy(g, this);
 }

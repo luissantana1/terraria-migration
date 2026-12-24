@@ -18,6 +18,27 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Creative.CreativeUI.get_Blocked` (CreativeUI.cs:49).
+#[inline]
+pub fn get_blocked<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>) -> bool {
+    if (main::get_local_player(g).talk_npc.get() != (-1i32)) {
+        return true;
+    }
+    if false {
+        return false;
+    }
+    if (main::get_local_player(g).chest.get() == (-1i32)) {
+        return {
+            let v_ = &main::get_local_player(g).tile_entity_anchor;
+            let mut t_ = v_.get();
+            let r_ = player_interaction_anchor::is_in_valid_use_tile_entity(g, &mut t_);
+            v_.set(t_);
+            r_
+        };
+    }
+    return true;
+}
+
 /// `GameContent.Creative.CreativeUI.GetItemByIndex` (CreativeUI.cs:129).
 #[inline]
 pub fn get_item_by_index<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>, mut item_slot_context: i32) -> Ref<item::Object> {
@@ -67,5 +88,42 @@ pub fn reset<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>) {
 pub fn set_itemby_index<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>, mut item: Ref<item::Object>, mut item_slot_context: i32) {
     if (item_slot_context == 0i32) {
         unsafe { this.item_slots_for_ui.r() }.at((item_slot_context) as usize).set(item.clone());
+    }
+}
+
+/// `GameContent.Creative.CreativeUI.ToggleMenu` (CreativeUI.cs:198).
+pub fn toggle_menu<'a>(g: &'a Gen, this: &Ref<creative_ui::Object>) {
+    this.enabled.set(!this.enabled.get());
+    ();
+    {
+        crate::given::note(g, "GameContent.UI.Elements.UISliderBase.EscapeElements", &[]);
+    };
+    crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+    if this.enabled.get() {
+        {
+            let n1_: bool = true;
+            let n2_: bool = true;
+            crate::given::note(g, "GameContent.UI.NewCraftingUI.Close", &[n1_ as u8 as f64, n2_ as u8 as f64]);
+        };
+        main::get_local_player(g).chest.set((-1i32));
+        {
+            let v_ = &main::get_local_player(g).tile_entity_anchor;
+            let mut t_ = v_.get();
+            player_interaction_anchor::clear(g, &mut t_);
+            v_.set(t_);
+        };
+        {
+            let n3_: i32 = 10000i32;
+            crate::given::note(g, "UI.Gamepad.UILinkPointNavigator.ChangePoint", &[n3_ as f64]);
+        };
+    } else if (unsafe { this.item_slots_for_ui.r() }.at((0i32) as usize).get().stack.get() > 0i32) {
+        player::get_or_drop_item(
+            g,
+            &main::get_local_player(g),
+            unsafe { this.item_slots_for_ui.r() }.at((0i32) as usize).get(),
+            g.get_item_settings.return_item_from_slot.get(),
+        );
+        this.item_slots_for_ui.get().at((0i32) as usize).set(item::new(g));
+        ();
     }
 }

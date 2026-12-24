@@ -27,6 +27,9 @@ pub fn class_start<'a>(g: &'a Gen) {
 pub fn is_available_for_player<'a>(g: &'a Gen, mut power: Ref<i_creative_power::Object>, mut player_index: i32) -> bool {
     match i_creative_power::v_get_current_permission_level(g, &power) {
         1i32 => {
+            if (g.main.net_mode.get() == 0i32) {
+                return true;
+            }
             return unsafe { g.main.counts_as_host_for_gameplay.r() }.at((player_index) as usize).get();
         }
         2i32 => {

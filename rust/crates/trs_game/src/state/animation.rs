@@ -70,7 +70,7 @@ pub fn new_temporary_animation<'a>(g: &'a Gen, mut type_: i32, mut tile_type: u1
         animation.coordinates.set(coordinates);
         animation.temporary.set(true);
         g.animation.awaiting_addition.get().add(animation.clone());
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_temporary_animation(g, (-1i32), type_, (tile_type as i32), x, y);
         }
     }

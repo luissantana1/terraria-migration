@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::ops::Deref;
 use trs_worldgen::check::{Checker, Loader};
 use trs_worldgen::dump::State;
+use trs_worldgen::rt::{Arr, Ref, Var};
 use trs_worldgen::tile::Grid;
 
 pub struct Game {
@@ -28,6 +29,12 @@ pub struct Game {
     pub lava_line: std::cell::Cell<i32>,
     /// `PlayerFileData._timer` of the active character: since when it runs.
     pub play_timer: std::cell::Cell<Option<std::time::Instant>>,
+    /// The game's texts. Without them a text is its key (given.rs).
+    pub language: RefCell<Option<trs_lang::data::Localization>>,
+    /// `Main.instance.ChumBucketProjectileHelper`, `shop` and `Main.Achievements`.
+    pub chum: Var<Ref<crate::state::chum_bucket_projectile_helper::Object>>,
+    pub shop: Var<Arr<Ref<crate::state::chest::Object>>>,
+    pub achievements: Var<Ref<crate::state::achievement_manager::Object>>,
     /// `WorldFile.LastThrownLoadException` as text.
     pub load_error: RefCell<Option<String>>,
     /// The classes that have started (their C# names).
@@ -51,7 +58,7 @@ impl Game {
 
     /// An empty world; every static field is zero or null.
     pub fn new(width: i32, height: i32) -> Game {
-        Game { grid: Grid::new(width, height), statics: Statics::default(), sync: Default::default(), effects: Default::default(), loose: Default::default(), save_path: String::new(), manifest: Default::default(), water_line: Default::default(), lava_line: Default::default(), play_timer: Default::default(), load_error: Default::default(), started: Default::default(), unstarted: Default::default() }
+        Game { grid: Grid::new(width, height), statics: Statics::default(), sync: Default::default(), effects: Default::default(), loose: Default::default(), save_path: String::new(), manifest: Default::default(), water_line: Default::default(), lava_line: Default::default(), play_timer: Default::default(), language: Default::default(), chum: Var::new(Ref::new(Default::default())), shop: Var::new(Arr::new(100)), achievements: Var::new(Ref::new(Default::default())), load_error: Default::default(), started: Default::default(), unstarted: Default::default() }
     }
 
     /// The game without a world: every class has started (plan 75, 15b-2a).
@@ -117,6 +124,14 @@ impl Game {
         T::default()
     }
 
+    /// Every static field, and the fields of `Main.instance` that are part of the state.
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        self.statics.visit(f);
+        f("Terraria.Main.instance.ChumBucketProjectileHelper", &self.chum);
+        f("Terraria.Main.instance.shop", &self.shop);
+        f("Terraria.Main.instance._achievements", &self.achievements);
+    }
+
     /// The state the C# host wrote.
     pub fn load(s: &State) -> Game {
         let g = Game::new(s.width, s.height);
@@ -126,7 +141,7 @@ impl Game {
         }
         let mut l = Loader::new(s);
         l.find = Some(crate::state::delegates::find);
-        g.statics.visit(&mut |name, field| {
+        g.visit(&mut |name, field| {
             if let Some(v) = s.static_field(name) {
                 field.load(&v, &mut l);
             }
@@ -153,8 +168,10 @@ impl Game {
     pub fn compare(&self, s: &State) -> (Vec<String>, Vec<String>) {
         let mut c = Checker::new(s);
         c.find = Some(crate::state::delegates::find);
-        self.statics.visit(&mut |name, field| match s.static_field(name) {
+        self.visit(&mut |name, field| match s.static_field(name) {
             Some(v) => field.check(&v, &mut c, name),
+            // Without an instance of `Main`.
+            None if name.starts_with("Terraria.Main.instance.") => {}
             None => c.differ(name, "a field", "not in the state file"),
         });
         let left: std::collections::HashSet<&str> = LEFT_OUT.lines().filter_map(|l| l.split('\t').next()).collect();

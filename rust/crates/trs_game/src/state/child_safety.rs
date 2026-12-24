@@ -67,3 +67,15 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
     g.starting("Terraria.GameContent.ChildSafety.Disabled", || g.child_safety.disabled.set(true));
 }
+
+/// `GameContent.ChildSafety.DangerousDust` (ChildSafety.cs:22).
+#[inline]
+pub fn dangerous_dust<'a>(g: &'a Gen, mut id: i32) -> bool {
+    return !unsafe { g.child_safety.safe_dust.r() }.at((id) as usize).get();
+}
+
+/// `GameContent.ChildSafety.DangerousGore` (ChildSafety.cs:17).
+#[inline]
+pub fn dangerous_gore<'a>(g: &'a Gen, mut id: i32) -> bool {
+    return !unsafe { g.child_safety.safe_gore.r() }.at((id) as usize).get();
+}

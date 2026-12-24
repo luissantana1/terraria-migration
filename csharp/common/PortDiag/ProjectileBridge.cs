@@ -4740,7 +4740,7 @@ internal static unsafe partial class ProjectileBridge
 	}
 	internal static void ReferenceHelperItemReturn(Projectile projectile,Vector2 position,int item,int stack,NewItemOwnership ownership)
 	{
-		Item.RequestNewItem(projectile.GetItemSource_DropAsItem(),position,item,stack,0,ownership,Vector2.Zero);if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().HelperItemReturns.Add(new HelperItemReturnTapeEntry{Item=item,Stack=stack,Ownership=(int)ownership,Owner=projectile.owner,X=position.X,Y=position.Y});
+		Item.RequestNewItem(projectile.GetItemSource_DropAsItem(),position,item,stack,0,ownership,item is 859 or 4743?Vector2.Zero:(Vector2?)null);if(_killTapeStack!=null&&_killTapeStack.Count!=0)_killTapeStack.Peek().HelperItemReturns.Add(new HelperItemReturnTapeEntry{Item=item,Stack=stack,Ownership=(int)ownership,Owner=projectile.owner,X=position.X,Y=position.Y});
 	}
 
 	internal static void ReferenceAchievement()

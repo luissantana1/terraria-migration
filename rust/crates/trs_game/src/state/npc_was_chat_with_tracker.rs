@@ -12,6 +12,12 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Bestiary.NPCWasChatWithTracker.GetWasChatWith` (NPCWasChatWithTracker.cs:49).
+#[inline]
+pub fn get_was_chat_with_string<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut persistent_id: Str) -> bool {
+    return this.chatted_with_player.get().contains(&persistent_id.clone());
+}
+
 /// `GameContent.Bestiary.NPCWasChatWithTracker.Load` (NPCWasChatWithTracker.cs:66).
 #[inline]
 pub fn load<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
@@ -37,6 +43,17 @@ pub fn new<'a>(g: &'a Gen) -> Ref<npc_was_chat_with_tracker::Object> {
     this_.clone()
 }
 
+/// `GameContent.Bestiary.NPCWasChatWithTracker.RegisterChatStartWith` (NPCWasChatWithTracker.cs:21).
+#[inline]
+pub fn register_chat_start_with<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut npc: Ref<npc::Object>) {
+    let mut bestiary_credit_id: Str = npc::get_bestiary_credit_id(g, &npc);
+    let mut flag: bool = !this.chatted_with_player.get().contains(&bestiary_credit_id.clone());
+    npc_was_chat_with_tracker::set_was_chat_with_directly(g, this, bestiary_credit_id.clone());
+    if ((g.main.net_mode.get() == 2i32) & flag) {
+        ();
+    }
+}
+
 /// `GameContent.Bestiary.NPCWasChatWithTracker.Reset` (NPCWasChatWithTracker.cs:85).
 #[inline]
 pub fn reset<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>) {
@@ -54,6 +71,16 @@ pub fn save<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut w
                 let mut item: Str = s1_.get(i1_);
                 writer.write_str(item.clone());
             }
+        }
+    }
+}
+
+/// `GameContent.Bestiary.NPCWasChatWithTracker.SetWasChatWithDirectly` (NPCWasChatWithTracker.cs:32).
+#[inline]
+pub fn set_was_chat_with_directly<'a>(g: &'a Gen, this: &Ref<npc_was_chat_with_tracker::Object>, mut persistent_id: Str) {
+    {
+        if this.chatted_with_player.get().add(persistent_id.clone()) {
+            achievements_helper::try_granting_bestiary100_percent_achievement(g);
         }
     }
 }

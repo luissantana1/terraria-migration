@@ -27,12 +27,84 @@ impl Statics {
     }
 }
 
+/// `GameContent.Items.TagEffectStack.CanProcOnNPC` (TagEffectStack.cs:70).
+#[inline]
+pub fn can_proc_on_npc<'a>(g: &'a Gen, this: &Ref<tag_effect_stack::Object>, mut tag_type: i32, mut npc_index: i32) -> bool {
+    let mut num: i32 = tag_effect_stack::index_of(g, this, tag_type);
+    if (num < 0i32) {
+        return false;
+    }
+    return tag_effect_state::can_proc_on_npc(g, &unsafe { this.effect_states.r() }.at((num) as usize).get(), npc_index);
+}
+
 /// What `Terraria.GameContent.Items.TagEffectStack` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.Items.TagEffectStack") {
         return;
     }
     g.starting("Terraria.GameContent.Items.TagEffectStack.MaxEffects", || g.tag_effect_stack.max_effects.set(5i32));
+}
+
+/// `GameContent.Items.TagEffectStack.IndexOf` (TagEffectStack.cs:21).
+#[inline]
+pub fn index_of<'a>(g: &'a Gen, this: &Ref<tag_effect_stack::Object>, mut tag_type: i32) -> i32 {
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.active_effect_count.get()) {
+            if (unsafe { this.effect_states.r() }.at((i) as usize).get().type_.get() == tag_type) {
+                return i;
+            }
+            i += 1;
+        }
+    }
+    return (-1i32);
+}
+
+/// `GameContent.Items.TagEffectStack.LimitActiveEffects` (TagEffectStack.cs:33).
+#[inline]
+pub fn limit_active_effects<'a>(g: &'a Gen, this: &Ref<tag_effect_stack::Object>, mut limit: i32) {
+    limit = math::min_i32(limit, g.tag_effect_stack.max_effects.get());
+    while (this.active_effect_count.get() > limit) {
+        tag_effect_state::deactivate(
+            g,
+            &this
+                .effect_states
+                .get()
+                .at(({
+                    let v_ = &this.active_effect_count;
+                    let mut t_ = v_.get();
+                    let o_ = t_;
+                    t_ = o_ - 1;
+                    v_.set(t_);
+                    o_ - 1
+                }) as usize)
+                .get(),
+        );
+    }
+}
+
+/// `GameContent.Items.TagEffectStack.ModifyHit` (TagEffectStack.cs:107).
+#[inline]
+pub fn modify_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<tag_effect_stack::Object>,
+    mut optional_projectile: Ref<projectile::Object>,
+    mut npc_hit: Ref<npc::Object>,
+    changes: &mut tag_damage_changes::Struct,
+) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.active_effect_count.get()) {
+            tag_effect_state::modify_hit(
+                g,
+                &unsafe { this.effect_states.r() }.at((i) as usize).get(),
+                optional_projectile.clone(),
+                npc_hit.clone(),
+                &mut (*changes),
+            );
+            i += 1;
+        }
+    }
 }
 
 /// `GameContent.Items.TagEffectStack..ctor` (TagEffectStack.cs:16).
@@ -50,6 +122,33 @@ pub fn new<'a>(g: &'a Gen, mut owner: Ref<player::Object>) -> Ref<tag_effect_sta
     this_.clone()
 }
 
+/// `GameContent.Items.TagEffectStack.OnHit` (TagEffectStack.cs:115).
+#[inline]
+pub fn on_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<tag_effect_stack::Object>,
+    mut optional_projectile: Ref<projectile::Object>,
+    mut npc_hit: Ref<npc::Object>,
+    mut calc_damage: i32,
+) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.active_effect_count.get()) {
+            tag_effect_state::on_hit(g, &unsafe { this.effect_states.r() }.at((i) as usize).get(), optional_projectile.clone(), npc_hit.clone(), calc_damage);
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Items.TagEffectStack.RemoveAllProcs` (TagEffectStack.cs:98).
+#[inline]
+pub fn remove_all_procs<'a>(g: &'a Gen, this: &Ref<tag_effect_stack::Object>, mut tag_type: i32) {
+    let mut num: i32 = tag_effect_stack::index_of(g, this, tag_type);
+    if (num >= 0i32) {
+        tag_effect_state::remove_all_procs(g, &unsafe { this.effect_states.r() }.at((num) as usize).get());
+    }
+}
+
 /// `GameContent.Items.TagEffectStack.ResetNPCSlotData` (TagEffectStack.cs:123).
 #[inline]
 pub fn reset_npc_slot_data<'a>(g: &'a Gen, this: &Ref<tag_effect_stack::Object>, mut npc_index: i32) {
@@ -57,6 +156,80 @@ pub fn reset_npc_slot_data<'a>(g: &'a Gen, this: &Ref<tag_effect_stack::Object>,
         let mut i: i32 = 0i32;
         while (i < this.active_effect_count.get()) {
             tag_effect_state::reset_npc_slot_data(g, &unsafe { this.effect_states.r() }.at((i) as usize).get(), npc_index);
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Items.TagEffectStack.TryApplyTagToNPC` (TagEffectStack.cs:80).
+#[inline]
+pub fn try_apply_tag_to_npc<'a>(g: &'a Gen, this: &Ref<tag_effect_stack::Object>, mut tag_type: i32, mut npc: Ref<npc::Object>) {
+    if unique_tag_effect::v_can_apply_tag_to_npc(g, &unsafe { g.item_id_sets.unique_tag_effects.r() }.at((tag_type) as usize).get(), npc.type_.get()) {
+        tag_effect_stack::try_set_active_effect(g, this, tag_type);
+        tag_effect_state::apply_tag_to_npc(g, &unsafe { this.effect_states.r() }.at((0i32) as usize).get(), npc.clone());
+    }
+}
+
+/// `GameContent.Items.TagEffectStack.TryEnableProcOnNPC` (TagEffectStack.cs:89).
+#[inline]
+pub fn try_enable_proc_on_npc<'a>(g: &'a Gen, this: &Ref<tag_effect_stack::Object>, mut tag_type: i32, mut npc: Ref<npc::Object>) {
+    let mut num: i32 = tag_effect_stack::index_of(g, this, tag_type);
+    if (num >= 0i32) {
+        tag_effect_state::enable_proc_on_npc(g, &unsafe { this.effect_states.r() }.at((num) as usize).get(), npc.clone());
+    }
+}
+
+/// `GameContent.Items.TagEffectStack.TrySetActiveEffect` (TagEffectStack.cs:42).
+pub fn try_set_active_effect<'a>(g: &'a Gen, this: &Ref<tag_effect_stack::Object>, mut tag_type: i32) {
+    let mut num: i32 = tag_effect_stack::index_of(g, this, tag_type);
+    if (num < 0i32) {
+        tag_effect_stack::limit_active_effects(g, this, (this.owner.get().max_tag_effects.get() - 1i32));
+        num = this.active_effect_count.get();
+        let mut tag_effect_state: Ref<tag_effect_state::Object> = {
+            let c_ = unsafe { this.effect_states.r() }.at((num) as usize).get();
+            if c_.is_null() {
+                tag_effect_state::new(g, this.owner.get())
+            } else {
+                c_
+            }
+        };
+        unsafe { this.effect_states.r() }.at((num) as usize).set(tag_effect_state.clone());
+        this.active_effect_count.set(this.active_effect_count.get() + 1);
+        tag_effect_state::activate(g, &tag_effect_state, tag_type);
+    }
+    while (num > 0i32) {
+        {
+            let s_ = unsafe { this.effect_states.r() }.at((num) as usize).get();
+            let w_ = this
+                .effect_states
+                .get()
+                .at(({
+                    let o_ = num;
+                    num = o_ - 1;
+                    o_ - 1
+                }) as usize)
+                .get();
+            unsafe { this.effect_states.r() }.at((num) as usize).set(w_);
+            this.effect_states
+                .get()
+                .at(({
+                    let o_ = num;
+                    num = o_ - 1;
+                    o_ - 1
+                }) as usize)
+                .set(s_);
+        };
+    }
+}
+
+/// `GameContent.Items.TagEffectStack.Update` (TagEffectStack.cs:131).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &Ref<tag_effect_stack::Object>) {
+    tag_effect_stack::limit_active_effects(g, this, this.owner.get().max_tag_effects.get());
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.active_effect_count.get()) {
+            tag_effect_state::update(g, &unsafe { this.effect_states.r() }.at((i) as usize).get());
             i += 1;
         }
     }

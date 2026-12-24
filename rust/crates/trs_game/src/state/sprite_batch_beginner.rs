@@ -2,8 +2,9 @@
 use super::*;
 
 /// `Terraria.DataStructures.SpriteBatchBeginner`.
-#[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub struct Struct {
     pub sort_mode: i32,
+    pub transform_matrix: Turn,
 }
-trs_worldgen::struct_val!(Struct { sort_mode = "sortMode" });
+trs_worldgen::struct_val!(Struct { sort_mode = "sortMode", transform_matrix = "transformMatrix" });

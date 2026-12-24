@@ -92,7 +92,7 @@ impl Deref for TileRef<'_> {
 }
 
 /// A tile in a field of an object. Objects have no lifetime, so it is given back only together with the generator that owns the tile.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub struct HeldTile(Option<std::ptr::NonNull<Tile>>);
 
 impl HeldTile {

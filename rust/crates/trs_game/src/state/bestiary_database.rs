@@ -65,6 +65,12 @@ pub fn find_entry_by_npcid<'a>(g: &'a Gen, this: &Ref<bestiary_database::Object>
     return this.trash_entry.get();
 }
 
+/// `GameContent.Bestiary.BestiaryDatabase.get_Entries` (BestiaryDatabase.cs:21).
+#[inline]
+pub fn get_entries2<'a>(g: &'a Gen, this: &Ref<bestiary_database::Object>) -> List<Ref<bestiary_entry::Object>> {
+    return this.entries.get();
+}
+
 /// `GameContent.Bestiary.BestiaryDatabase.Merge` (BestiaryDatabase.cs:62).
 #[inline]
 pub fn merge<'a>(g: &'a Gen, this: &Ref<bestiary_database::Object>, mut drops_database: Ref<item_drop_database::Object>) {

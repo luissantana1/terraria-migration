@@ -7,7 +7,7 @@ pub fn drop_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     {
         item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
             g,
-            Source("EntitySource_TileBreak"),
+            entity_source_tile_break::new(g, (this.position.get().x as i32), (this.position.get().y as i32)),
             ((this.position.get().x as i32) * 16i32),
             ((this.position.get().y as i32) * 16i32),
             32i32,
@@ -22,6 +22,12 @@ pub fn drop_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
         );
     }
     this.te_item_frame_item.set(item::new(g));
+}
+
+/// `GameContent.Tile_Entities.TEItemFrame.FitsItemFrame` (TEItemFrame.cs:117).
+#[inline]
+pub fn fits_item_frame<'a>(g: &'a Gen, mut i: Ref<item::Object>) -> bool {
+    return (i.stack.get() > 0i32);
 }
 
 /// `GameContent.Tile_Entities.TEItemFrame.FixLoadedData` (TEItemFrame.cs:172).
@@ -64,6 +70,79 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     o_
 }
 
+/// `GameContent.Tile_Entities.TEItemFrame.OnPlayerInteraction` (TEItemFrame.cs:88).
+#[inline]
+pub fn on_player_interaction<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut click_x: i32, mut click_y: i32) {
+    if (te_item_frame::fits_item_frame(g, player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get())
+        && !player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().favorited.get())
+    {
+        player::gamepad_enable_grapple_cooldown(g, &player);
+        te_item_frame::place_item_in_frame(g, player.clone(), click_x, click_y);
+        return;
+    }
+    let mut num: i32 = click_x;
+    let mut num2: i32 = click_y;
+    if (((g.grid.at(num, num2).frame_x.get() as i32) % 36i32) != 0i32) {
+        num -= 1;
+    }
+    if (((g.grid.at(num, num2).frame_y.get() as i32) % 36i32) != 0i32) {
+        num2 -= 1;
+    }
+    let mut result: Ref<tile_entity::Object> = Default::default();
+    if (crate::given::tile_entity_at(g, num, num2, &mut result, te_item_frame::is) && (result.te_item_frame_item.get().stack.get() > 0i32)) {
+        player::gamepad_enable_grapple_cooldown(g, &player);
+        world_gen::kill_tile(g, click_x, click_y, true, false, false);
+    }
+}
+
+/// `GameContent.Tile_Entities.TEItemFrame.PlaceItemInFrame` (TEItemFrame.cs:122).
+pub fn place_item_in_frame<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut x: i32, mut y: i32) {
+    if !player::get_item_time_is_zero(g, &player) {
+        return;
+    }
+    if (((g.grid.at(x, y).frame_x.get() as i32) % 36i32) != 0i32) {
+        x -= 1;
+    }
+    if (((g.grid.at(x, y).frame_y.get() as i32) % 36i32) != 0i32) {
+        y -= 1;
+    }
+    let mut result: Ref<tile_entity::Object> = Default::default();
+    if !crate::given::tile_entity_at(g, x, y, &mut result, te_item_frame::is) {
+        return;
+    }
+    if (result.te_item_frame_item.get().stack.get() > 0i32) {
+        world_gen::kill_tile(g, x, y, true, false, false);
+    }
+    {
+        te_item_frame::try_placing(
+            g,
+            x,
+            y,
+            player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().type_.get(),
+            (player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().prefix.get() as i32),
+            1i32,
+        );
+    }
+    {
+        let hv_ = player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get();
+        let v_ = &hv_.stack;
+        let mut t_ = v_.get();
+        t_ -= 1;
+        v_.set(t_);
+    }
+    if (player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().stack.get() <= 0i32) {
+        crate::given::item_set_defaults(g, &player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get(), 0i32, Default::default());
+        crate::given::item_set_defaults(g, &g.main.mouse_item.get(), 0i32, Default::default());
+    }
+    if (player::get_selected_item(g, &player) == 58i32) {
+        g.main.mouse_item.set(player.inventory.get().at((player::get_selected_item(g, &player)) as usize).get().copy());
+    }
+    player.release_use_item.set(false);
+    player.mouse_interface.set(true);
+    player::play_dropped_item_animation(g, &player, 20i32);
+    world_gen::range_frame(g, x, y, (x + 2i32), (y + 2i32));
+}
+
 /// `GameContent.Tile_Entities.TEItemFrame.ReadExtraData` (TEItemFrame.cs:47).
 #[inline]
 pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut reader: Stream, mut game_version: i32, mut network_send: bool) {
@@ -71,6 +150,39 @@ pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut read
     item::net_defaults(g, &this.te_item_frame_item.get(), (reader.read_int16() as i32));
     crate::given::item_prefix_i32(g, &this.te_item_frame_item.get(), (reader.read_byte() as i32));
     this.te_item_frame_item.get().stack.set((reader.read_int16() as i32));
+}
+
+/// `GameContent.Tile_Entities.TEItemFrame.TryPlacing` (TEItemFrame.cs:69).
+#[inline]
+pub fn try_placing<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut prefix: i32, mut stack: i32) {
+    world_gen::range_frame(g, x, y, (x + 2i32), (y + 2i32));
+    let mut result: Ref<tile_entity::Object> = Default::default();
+    if !crate::given::tile_entity_at(g, x, y, &mut result, te_item_frame::is) {
+        item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+            g,
+            entity_source_tile_break::new(g, x, y),
+            (x * 16i32),
+            (y * 16i32),
+            16i32,
+            16i32,
+            type_,
+            stack,
+            false,
+            prefix,
+            0i32,
+            Default::default(),
+            Default::default(),
+        );
+        return;
+    }
+    if (result.te_item_frame_item.get().stack.get() > 0i32) {
+        te_item_frame::drop_item(g, &result);
+    }
+    result.te_item_frame_item.set(item::new(g));
+    crate::given::item_set_defaults(g, &result.te_item_frame_item.get(), type_, Default::default());
+    crate::given::item_prefix_i32(g, &result.te_item_frame_item.get(), prefix);
+    result.te_item_frame_item.get().stack.set(stack);
+    crate::sync::send_data(g, 86i32, (-1i32), (-1i32), Default::default(), result.id.get(), (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
 }
 
 /// `GameContent.Tile_Entities.TEItemFrame.ValidTile` (TEItemFrame.cs:31).

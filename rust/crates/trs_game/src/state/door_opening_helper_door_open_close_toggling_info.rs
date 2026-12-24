@@ -2,8 +2,9 @@
 use super::*;
 
 /// `Terraria.GameContent.DoorOpeningHelper+DoorOpenCloseTogglingInfo`.
-#[derive(Clone, Default, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Default, Debug, PartialEq)]
 pub struct Struct {
     pub tile_coords_for_toggling: Point,
+    pub handler: Ref<door_opening_helper_door_auto_handler::Object>,
 }
-trs_worldgen::struct_val!(Struct { tile_coords_for_toggling = "tileCoordsForToggling" });
+trs_worldgen::struct_val!(Struct { tile_coords_for_toggling = "tileCoordsForToggling", handler = "handler" });

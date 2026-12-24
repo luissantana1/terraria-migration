@@ -20,11 +20,53 @@ impl Statics {
     }
 }
 
+/// `GameContent.Events.BirthdayParty.CanNPCParty` (BirthdayParty.cs:60).
+#[inline]
+pub fn can_npc_party<'a>(g: &'a Gen, mut n: Ref<npc::Object>) -> bool {
+    if (((((!n.active.get() || !n.town_npc.get()) || (n.ai_style.get() == 0i32)) || (n.type_.get() == 37i32)) || (n.type_.get() == 453i32))
+        || (n.type_.get() == 441i32))
+    {
+        return false;
+    }
+    if unsafe { g.npcid_sets.is_town_pet.r() }.at((n.type_.get()) as usize).get() {
+        return false;
+    }
+    return true;
+}
+
 /// `GameContent.Events.BirthdayParty.CheckForAchievement` (BirthdayParty.cs:166).
 #[inline]
 pub fn check_for_achievement<'a>(g: &'a Gen) {
     if birthday_party::get_party_is_up(g) {
         achievements_helper::notify_progression_event(g, 25i32);
+    }
+}
+
+/// `GameContent.Events.BirthdayParty.CheckMorning` (BirthdayParty.cs:35).
+#[inline]
+pub fn check_morning<'a>(g: &'a Gen) {
+    birthday_party::natural_attempt(g);
+}
+
+/// `GameContent.Events.BirthdayParty.CheckNight` (BirthdayParty.cs:40).
+#[inline]
+pub fn check_night<'a>(g: &'a Gen) {
+    let mut flag: bool = false;
+    if g.birthday_party.genuine_party.get() {
+        flag = true;
+        g.birthday_party.genuine_party.set(false);
+        g.birthday_party.celebrating_np_cs.get().clear();
+    }
+    if g.birthday_party.manual_party.get() {
+        flag = true;
+        g.birthday_party.manual_party.set(false);
+    }
+    if flag {
+        {
+            let a1_0 = Color::new_i32_i32_i32(255i32, 0i32, 160i32);
+            let a1_1 = crate::given::text(g, &crate::given::lang_key("misc", 99i32), &[]);
+            world_gen::broadcast_text_network_text_color(g, a1_1, a1_0)
+        };
     }
 }
 
@@ -45,6 +87,149 @@ pub fn get_party_is_up<'a>(g: &'a Gen) -> bool {
     return true;
 }
 
+/// `GameContent.Events.BirthdayParty.NaturalAttempt` (BirthdayParty.cs:73).
+pub fn natural_attempt<'a>(g: &'a Gen) {
+    if !npc::any_np_cs(g, 208i32) {
+        return;
+    }
+    if (g.birthday_party.party_days_on_cooldown.get() > 0i32) {
+        g.birthday_party.party_days_on_cooldown.set(g.birthday_party.party_days_on_cooldown.get() - 1);
+        return;
+    }
+    let mut max_value: i32 = 10i32;
+    if g.main.tenth_anniversary_world.get() {
+        max_value = 7i32;
+    }
+    if (g.rand().next_i32(max_value) != 0i32) {
+        return;
+    }
+    let mut list: List<Ref<npc::Object>> = List::<Ref<npc::Object>>::new();
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            if birthday_party::can_npc_party(g, n_pc.clone()) {
+                list.add(n_pc.clone());
+            }
+            i += 1;
+        }
+    }
+    if (list.count() >= 5i32) {
+        g.birthday_party.genuine_party.set(true);
+        g.birthday_party.party_days_on_cooldown.set(g.rand().next_i32_i32(5i32, 11i32));
+        g.npc.free_cake.set(true);
+        g.birthday_party.celebrating_np_cs.get().clear();
+        let mut list2: List<i32> = List::<i32>::new();
+        let mut num: i32 = 1i32;
+        if ((g.rand().next_i32(5i32) == 0i32) && (list.count() > 12i32)) {
+            num = 3i32;
+        } else if (g.rand().next_i32(3i32) == 0i32) {
+            num = 2i32;
+        }
+        list = {
+            let q2_ = list.clone();
+            let f2_: Fun<dyn for<'x> Fn(&'x Gen, Ref<npc::Object>) -> i32> = {
+                Fun::Known(Rc::new(move |g: &Gen, mut n_pc2: Ref<npc::Object>| -> i32 {
+                    return g.rand().next();
+                }))
+            };
+            q2_.order_by_int(|x_| f2_.f()(g, x_))
+        }
+        .copy();
+        {
+            let mut num2: i32 = 0i32;
+            while (num2 < num) {
+                list2.add(num2);
+                num2 += 1;
+            }
+        }
+        {
+            let mut num3: i32 = 0i32;
+            while (num3 < list2.count()) {
+                g.birthday_party.celebrating_np_cs.get().add(list.get(list2.get(num3)).who_am_i.get());
+                num3 += 1;
+            }
+        }
+        let mut color: Color = Color::new_i32_i32_i32(255i32, 0i32, 160i32);
+        if (unsafe { g.birthday_party.celebrating_np_cs.r() }.count() == 3i32) {
+            world_gen::broadcast_text_network_text_color(
+                g,
+                crate::given::text(
+                    g,
+                    &Str::new("Game.BirthdayParty_3"),
+                    &[
+                        (
+                            "",
+                            npc::get_given_or_type_net_name(
+                                g,
+                                &unsafe { g.main.npc.r() }.at((unsafe { g.birthday_party.celebrating_np_cs.r() }.get(0i32)) as usize).get(),
+                            ),
+                        ),
+                        (
+                            "",
+                            npc::get_given_or_type_net_name(
+                                g,
+                                &unsafe { g.main.npc.r() }.at((unsafe { g.birthday_party.celebrating_np_cs.r() }.get(1i32)) as usize).get(),
+                            ),
+                        ),
+                        (
+                            "",
+                            npc::get_given_or_type_net_name(
+                                g,
+                                &unsafe { g.main.npc.r() }.at((unsafe { g.birthday_party.celebrating_np_cs.r() }.get(2i32)) as usize).get(),
+                            ),
+                        ),
+                    ],
+                ),
+                color,
+            );
+        } else if (unsafe { g.birthday_party.celebrating_np_cs.r() }.count() == 2i32) {
+            world_gen::broadcast_text_network_text_color(
+                g,
+                crate::given::text(
+                    g,
+                    &Str::new("Game.BirthdayParty_2"),
+                    &[
+                        (
+                            "",
+                            npc::get_given_or_type_net_name(
+                                g,
+                                &unsafe { g.main.npc.r() }.at((unsafe { g.birthday_party.celebrating_np_cs.r() }.get(0i32)) as usize).get(),
+                            ),
+                        ),
+                        (
+                            "",
+                            npc::get_given_or_type_net_name(
+                                g,
+                                &unsafe { g.main.npc.r() }.at((unsafe { g.birthday_party.celebrating_np_cs.r() }.get(1i32)) as usize).get(),
+                            ),
+                        ),
+                    ],
+                ),
+                color,
+            );
+        } else {
+            world_gen::broadcast_text_network_text_color(
+                g,
+                crate::given::text(
+                    g,
+                    &Str::new("Game.BirthdayParty_1"),
+                    &[(
+                        "",
+                        npc::get_given_or_type_net_name(
+                            g,
+                            &unsafe { g.main.npc.r() }.at((unsafe { g.birthday_party.celebrating_np_cs.r() }.get(0i32)) as usize).get(),
+                        ),
+                    )],
+                ),
+                color,
+            );
+        }
+        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        birthday_party::check_for_achievement(g);
+    }
+}
+
 /// `GameContent.Events.BirthdayParty.ToggleManualParty` (BirthdayParty.cs:145).
 #[inline]
 pub fn toggle_manual_party<'a>(g: &'a Gen) {
@@ -53,11 +238,49 @@ pub fn toggle_manual_party<'a>(g: &'a Gen) {
         g.birthday_party.manual_party.set(!g.birthday_party.manual_party.get());
     }
     if (party_is_up != birthday_party::get_party_is_up(g)) {
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
         birthday_party::check_for_achievement(g);
     }
+}
+
+/// `GameContent.Events.BirthdayParty.UpdateTime` (BirthdayParty.cs:183).
+pub fn update_time<'a>(g: &'a Gen) {
+    if (g.birthday_party.was_celebrating.get() != birthday_party::get_party_is_up(g)) {
+        if (g.main.net_mode.get() != 2i32) {
+            if birthday_party::get_party_is_up(g) {
+                Cut;
+            } else {
+            }
+        }
+        if (unsafe { g.birthday_party.celebrating_np_cs.r() }.count() > 0i32) {
+            {
+                let mut i: i32 = 0i32;
+                while (i < unsafe { g.birthday_party.celebrating_np_cs.r() }.count()) {
+                    if !birthday_party::can_npc_party(
+                        g,
+                        unsafe { g.main.npc.r() }.at((unsafe { g.birthday_party.celebrating_np_cs.r() }.get(i)) as usize).get(),
+                    ) {
+                        g.birthday_party.celebrating_np_cs.get().remove_at(i);
+                    }
+                    i += 1;
+                }
+            }
+            if (unsafe { g.birthday_party.celebrating_np_cs.r() }.count() == 0i32) {
+                g.birthday_party.genuine_party.set(false);
+                if !g.birthday_party.manual_party.get() {
+                    {
+                        let a2_0 = Color::new_i32_i32_i32(255i32, 0i32, 160i32);
+                        let a2_1 = crate::given::text(g, &crate::given::lang_key("misc", 99i32), &[]);
+                        world_gen::broadcast_text_network_text_color(g, a2_1, a2_0)
+                    };
+                    crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                }
+            }
+        }
+    }
+    g.birthday_party.was_celebrating.set(birthday_party::get_party_is_up(g));
 }
 
 /// `GameContent.Events.BirthdayParty.WorldClear` (BirthdayParty.cs:174).

@@ -37,3 +37,35 @@ pub fn create<'a>(
 ) -> Ref<armor_set_bonus_builder::Object> {
     return armor_set_bonus_builder::new(g, effect.clone(), text_key.clone(), primary_part);
 }
+
+/// `DataStructures.ArmorSetBonus.QueryCount` (ArmorSetBonus.cs:180).
+#[inline]
+pub fn query_count<'a>(
+    g: &'a Gen,
+    this: &Ref<armor_set_bonus::Object>,
+    mut context: armor_set_bonus_query_context::Struct,
+) -> armor_set_bonus_query_result::Struct {
+    let mut result: armor_set_bonus_query_result::Struct = Default::default();
+    armor_set_bonus::try_counting(g, this, context.head_item, this.head.get(), &mut result.items_found, &mut result.items_needed);
+    armor_set_bonus::try_counting(g, this, context.body_item, this.body.get(), &mut result.items_found, &mut result.items_needed);
+    armor_set_bonus::try_counting(g, this, context.leg_item, this.legs.get(), &mut result.items_found, &mut result.items_needed);
+    return result;
+}
+
+/// `DataStructures.ArmorSetBonus.TryCounting` (ArmorSetBonus.cs:189).
+#[inline]
+pub fn try_counting<'a>(
+    g: &'a Gen,
+    this: &Ref<armor_set_bonus::Object>,
+    mut tested_item: i32,
+    mut needed_item: i32,
+    found_item_count: &mut i32,
+    needed_item_count: &mut i32,
+) {
+    if (needed_item != 0i32) {
+        (*needed_item_count) += 1;
+        if (tested_item == needed_item) {
+            (*found_item_count) += 1;
+        }
+    }
+}

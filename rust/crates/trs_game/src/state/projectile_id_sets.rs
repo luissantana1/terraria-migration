@@ -19,6 +19,7 @@ pub struct Statics {
     pub dont_cancel_channel_on_kill: Var<Arr<bool>>,
     pub draw_screen_check_fluff: Var<Arr<i32>>,
     pub extended_can_hit_check_range: Var<Arr<f32>>,
+    pub extended_can_hit_check_search: Var<Arr<Ref<gen_search::Object>>>,
     pub factory: Var<Ref<set_factory::Object>>,
     pub falling_block_does_not_fall_through_platforms: Var<Arr<bool>>,
     pub fixed_self_damage_for_players: Var<Arr<Option<i32>>>,
@@ -73,6 +74,7 @@ impl Statics {
         f("Terraria.ID.ProjectileID+Sets.DontCancelChannelOnKill", &self.dont_cancel_channel_on_kill);
         f("Terraria.ID.ProjectileID+Sets.DrawScreenCheckFluff", &self.draw_screen_check_fluff);
         f("Terraria.ID.ProjectileID+Sets.ExtendedCanHitCheckRange", &self.extended_can_hit_check_range);
+        f("Terraria.ID.ProjectileID+Sets.ExtendedCanHitCheckSearch", &self.extended_can_hit_check_search);
         f("Terraria.ID.ProjectileID+Sets.Factory", &self.factory);
         f("Terraria.ID.ProjectileID+Sets.FallingBlockDoesNotFallThroughPlatforms", &self.falling_block_does_not_fall_through_platforms);
         f("Terraria.ID.ProjectileID+Sets.FixedSelfDamageForPlayers", &self.fixed_self_damage_for_players);
@@ -1943,6 +1945,17 @@ pub fn class_start<'a>(g: &'a Gen) {
                 759i32, 831i32, 970i32, 864i32, 946i32, 951i32, 963i32, 1022i32, 1093i32, 1112i32, 1094i32, 1113i32, 1118i32, 1119i32, 625i32, 626i32, 627i32,
                 628i32,
             ]),
+        ))
+    });
+    g.starting("Terraria.ID.ProjectileID+Sets.ExtendedCanHitCheckSearch", || {
+        g.projectile_id_sets.extended_can_hit_check_search.set(crate::given::custom_set(
+            &g.projectile_id_sets.factory.get(),
+            Default::default(),
+            vec![
+                ((833i16) as usize, searches_up::new(g, 3i32)),
+                ((834i16) as usize, searches_up::new(g, 3i32)),
+                ((835i16) as usize, searches_up::new(g, 3i32)),
+            ],
         ))
     });
     g.starting("Terraria.ID.ProjectileID+Sets.ExtendedCanHitCheckRange", || {

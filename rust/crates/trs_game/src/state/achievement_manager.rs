@@ -20,6 +20,13 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `Achievements.AchievementManager.AchievementCompleted` (AchievementManager.cs:202).
+#[inline]
+pub fn achievement_completed<'a>(g: &'a Gen, this: &Ref<achievement_manager::Object>, mut achievement: Ref<achievement::Object>) {
+    ();
+    crate::achievements::on_achievement_completed(g, &achievement);
+}
+
 /// What `Terraria.Achievements.AchievementManager` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.Achievements.AchievementManager") {
@@ -40,4 +47,26 @@ pub fn get_condition_string_string<'a>(
         return achievement::get_condition(g, &value, condition_name.clone());
     }
     return Default::default();
+}
+
+/// `Achievements.AchievementManager.Register` (AchievementManager.cs:211).
+#[inline]
+pub fn register<'a>(g: &'a Gen, this: &Ref<achievement_manager::Object>, mut achievement: Ref<achievement::Object>) {
+    this.achievements.get().add(achievement.name.get(), achievement.clone());
+}
+
+/// `Achievements.AchievementManager.RegisterAchievementCategory` (AchievementManager.cs:222).
+#[inline]
+pub fn register_achievement_category<'a>(g: &'a Gen, this: &Ref<achievement_manager::Object>, mut achievement_name: Str, mut category: i32) {
+    {
+        let n1_: bool = this.achievements.get().contains_key(&achievement_name.clone());
+        crate::given::note(g, "Testing.Invariant.Assert", &[n1_ as u8 as f64]);
+    };
+    achievement::set_category(g, &this.achievements.get().get(&achievement_name.clone()), category);
+}
+
+/// `Achievements.AchievementManager.RegisterIconIndex` (AchievementManager.cs:217).
+#[inline]
+pub fn register_icon_index<'a>(g: &'a Gen, this: &Ref<achievement_manager::Object>, mut achievement_name: Str, mut icon_index: i32) {
+    this.achievement_icon_indexes.get().add(achievement_name.clone(), icon_index);
 }

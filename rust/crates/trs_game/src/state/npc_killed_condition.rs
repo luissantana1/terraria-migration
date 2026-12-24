@@ -23,3 +23,103 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.npc_killed_condition.listeners.set(Map::<i16, List<Ref<achievement_condition::Object>>>::new())
     });
 }
+
+/// `GameContent.Achievements.NPCKilledCondition.Create` (NPCKilledCondition.cs:64).
+#[inline]
+pub fn create_i16<'a>(g: &'a Gen, mut npc_id: i16) -> Ref<achievement_condition::Object> {
+    return npc_killed_condition::new_i16(g, npc_id);
+}
+
+/// `GameContent.Achievements.NPCKilledCondition.Create` (NPCKilledCondition.cs:59).
+#[inline]
+pub fn create_i16s<'a>(g: &'a Gen, mut npc_ids: Arr<i16>) -> Ref<achievement_condition::Object> {
+    return npc_killed_condition::new_i16s(g, npc_ids.clone());
+}
+
+/// `GameContent.Achievements.NPCKilledCondition.CreateMany` (NPCKilledCondition.cs:69).
+#[inline]
+pub fn create_many<'a>(g: &'a Gen, mut npcs: Arr<i16>) -> Arr<Ref<achievement_condition::Object>> {
+    let mut array: Arr<Ref<achievement_condition::Object>> = Arr::<Ref<achievement_condition::Object>>::new(npcs.len());
+    {
+        let mut i: i32 = 0i32;
+        while (i < npcs.len()) {
+            array.at((i) as usize).set(npc_killed_condition::new_i16(g, npcs.at((i) as usize).get()));
+            i += 1;
+        }
+    }
+    return array.clone();
+}
+
+/// `GameContent.Achievements.NPCKilledCondition.ListenForPickup` (NPCKilledCondition.cs:30).
+#[inline]
+pub fn listen_for_pickup<'a>(g: &'a Gen, mut condition: Ref<achievement_condition::Object>) {
+    if !g.npc_killed_condition.is_listener_hooked.get() {
+        g.npc_killed_condition.is_listener_hooked.set(true);
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { condition.npc_killed_condition_npc_ids.r() }.len()) {
+            if !g.npc_killed_condition.listeners.get().contains_key(&unsafe { condition.npc_killed_condition_npc_ids.r() }.at((i) as usize).get()) {
+                g.npc_killed_condition
+                    .listeners
+                    .get()
+                    .set(unsafe { condition.npc_killed_condition_npc_ids.r() }.at((i) as usize).get(), List::<Ref<achievement_condition::Object>>::new());
+            }
+            g.npc_killed_condition.listeners.get().get(&unsafe { condition.npc_killed_condition_npc_ids.r() }.at((i) as usize).get()).add(condition.clone());
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Achievements.NPCKilledCondition..ctor` (NPCKilledCondition.cs:16).
+pub fn init_i16<'a>(g: &'a Gen, this: &Ref<achievement_condition::Object>, mut npc_id: i16) {
+    achievement_condition::init(g, this, crate::given::join(&[&Str::new("NPC_KILLED_"), &Str::new(&(npc_id).to_string())]));
+    this.npc_killed_condition_npc_ids.set(Arr::<i16>::from_vec(vec![npc_id]));
+    npc_killed_condition::listen_for_pickup(g, this.clone());
+}
+
+/// `GameContent.Achievements.NPCKilledCondition..ctor` (NPCKilledCondition.cs:16).
+#[inline]
+pub fn new_i16<'a>(g: &'a Gen, mut npc_id: i16) -> Ref<achievement_condition::Object> {
+    let o_ = {
+        let o_ = Ref::new(achievement_condition::Object::default());
+        o_.kind.set(achievement_condition::KIND_NPC_KILLED_CONDITION);
+        o_
+    };
+    init_i16(g, &o_, npc_id);
+    o_
+}
+
+/// `GameContent.Achievements.NPCKilledCondition..ctor` (NPCKilledCondition.cs:23).
+pub fn init_i16s<'a>(g: &'a Gen, this: &Ref<achievement_condition::Object>, mut npc_ids: Arr<i16>) {
+    achievement_condition::init(g, this, crate::given::join(&[&Str::new("NPC_KILLED_"), &Str::new(&(npc_ids.at((0i32) as usize).get()).to_string())]));
+    this.npc_killed_condition_npc_ids.set(npc_ids.clone());
+    npc_killed_condition::listen_for_pickup(g, this.clone());
+}
+
+/// `GameContent.Achievements.NPCKilledCondition..ctor` (NPCKilledCondition.cs:23).
+#[inline]
+pub fn new_i16s<'a>(g: &'a Gen, mut npc_ids: Arr<i16>) -> Ref<achievement_condition::Object> {
+    let o_ = {
+        let o_ = Ref::new(achievement_condition::Object::default());
+        o_.kind.set(achievement_condition::KIND_NPC_KILLED_CONDITION);
+        o_
+    };
+    init_i16s(g, &o_, npc_ids);
+    o_
+}
+
+/// `GameContent.Achievements.NPCKilledCondition.NPCKilledListener` (NPCKilledCondition.cs:47).
+#[inline]
+pub fn npc_killed_listener<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut npc_id: i16) {
+    if ((player.who_am_i.get() != g.main.my_player.get()) || !g.npc_killed_condition.listeners.get().contains_key(&npc_id)) {
+        return;
+    }
+    {
+        let s1_ = g.npc_killed_condition.listeners.get().get(&npc_id);
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<achievement_condition::Object> = s1_.get(i1_);
+            achievement_condition::v_complete(g, &item);
+        }
+    }
+}

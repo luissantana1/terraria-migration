@@ -11,6 +11,85 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { is_sleeping = "isSleeping", sleeping_index = "sleepingIndex", time_sleeping = "timeSleeping", visual_offset_of_bed_base = "visualOffsetOfBedBase" });
 
+/// `GameContent.PlayerSleepingHelper.DoesPlayerHaveReasonToActUpInBed` (PlayerSleepingHelper.cs:45).
+#[inline]
+pub fn does_player_have_reason_to_act_up_in_bed<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct, mut player: Ref<player::Object>) -> bool {
+    if npc::any_danger(g, true, false, false) {
+        return true;
+    }
+    if (g.main.blood_moon.get() && !g.main.day_time.get()) {
+        return true;
+    }
+    if (g.main.eclipse.get() && g.main.day_time.get()) {
+        return true;
+    }
+    if (player.item_animation.get() > 0i32) {
+        return true;
+    }
+    return false;
+}
+
+/// `GameContent.PlayerSleepingHelper.get_FullyFallenAsleep` (PlayerSleepingHelper.cs:23).
+#[inline]
+pub fn get_fully_fallen_asleep<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct) -> bool {
+    if this.is_sleeping {
+        return (this.time_sleeping >= 120i32);
+    }
+    return false;
+}
+
+/// `GameContent.PlayerSleepingHelper.GetSleepingOffsetInfo` (PlayerSleepingHelper.cs:33).
+#[inline]
+pub fn get_sleeping_offset_info<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct, mut player: Ref<player::Object>, pos_offset: &mut Vector2) {
+    if this.is_sleeping {
+        (*pos_offset) = Vector2::op_addition(
+            Vector2::op_multiply_vector2_vector2(this.visual_offset_of_bed_base, player::get_directions(g, &player)),
+            Vector2::new_f32_f32(0.0f32, (((this.sleeping_index as f32) * player.grav_dir.get()) * (-4.0f32))),
+        );
+    } else {
+        (*pos_offset) = Vector2::zero();
+    }
+}
+
+/// `GameContent.PlayerSleepingHelper.GetSleepingTargetInfo` (PlayerSleepingHelper.cs:193).
+pub fn get_sleeping_target_info<'a>(
+    g: &'a Gen,
+    mut x: i32,
+    mut y: i32,
+    target_direction: &mut i32,
+    anchor_position: &mut Vector2,
+    visualoffset: &mut Vector2,
+) -> bool {
+    let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, x, y);
+    if (!unsafe { g.tile_id_sets.can_be_slept_in.r() }.at((tile_safely.type_.get() as i32) as usize).get() || !tile::active(g, tile_safely)) {
+        (*target_direction) = 1i32;
+        (*anchor_position) = Default::default();
+        (*visualoffset) = Default::default();
+        return false;
+    }
+    let mut num: i32 = y;
+    let mut num2: i32 = (x - (((tile_safely.frame_x.get() as i32) % 72i32) / 18i32));
+    if (((tile_safely.frame_y.get() as i32) % 36i32) != 0i32) {
+        num -= 1;
+    }
+    (*target_direction) = 1i32;
+    let mut num3: i32 = ((tile_safely.frame_x.get() as i32) / 72i32);
+    let mut num4: i32 = num2;
+    match num3 {
+        0i32 => {
+            (*target_direction) = (-1i32);
+            num4 += 1;
+        }
+        1i32 => {
+            num4 = (num4 + 2i32);
+        }
+        _ => {}
+    }
+    (*anchor_position) = utils::to_world_coordinates_point_f32_f32(g, Point::new(num4, (num + 1i32)), 8.0f32, 16.0f32);
+    (*visualoffset) = player_sleeping_helper::set_offsetby_bed(g, ((tile_safely.frame_y.get() as i32) / 36i32));
+    return true;
+}
+
 /// `GameContent.PlayerSleepingHelper.SetIsSleepingAndAdjustPlayerRotation` (PlayerSleepingHelper.cs:66).
 #[inline]
 pub fn set_is_sleeping_and_adjust_player_rotation<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct, mut player: Ref<player::Object>, mut state: bool) {
@@ -27,6 +106,122 @@ pub fn set_is_sleeping_and_adjust_player_rotation<'a>(g: &'a Gen, this: &mut pla
     }
 }
 
+/// `GameContent.PlayerSleepingHelper.SetOffsetbyBed` (PlayerSleepingHelper.cs:227).
+pub fn set_offsetby_bed<'a>(g: &'a Gen, mut bed_style: i32) -> Vector2 {
+    match bed_style {
+        8i32 => {
+            return Vector2::new_f32_f32((-11.0f32), 1.0f32);
+        }
+        10i32 => {
+            return Vector2::new_f32_f32((-9.0f32), (-1.0f32));
+        }
+        11i32 => {
+            return Vector2::new_f32_f32((-11.0f32), 1.0f32);
+        }
+        13i32 => {
+            return Vector2::new_f32_f32((-11.0f32), (-3.0f32));
+        }
+        15i32 | 16i32 | 17i32 => {
+            return Vector2::new_f32_f32((-7.0f32), (-3.0f32));
+        }
+        18i32 => {
+            return Vector2::new_f32_f32((-9.0f32), (-3.0f32));
+        }
+        19i32 => {
+            return Vector2::new_f32_f32((-3.0f32), (-1.0f32));
+        }
+        20i32 => {
+            return Vector2::new_f32_f32((-9.0f32), (-5.0f32));
+        }
+        21i32 => {
+            return Vector2::new_f32_f32((-9.0f32), 5.0f32);
+        }
+        22i32 => {
+            return Vector2::new_f32_f32((-7.0f32), 1.0f32);
+        }
+        23i32 => {
+            return Vector2::new_f32_f32((-5.0f32), (-1.0f32));
+        }
+        24i32 | 25i32 => {
+            return Vector2::new_f32_f32((-7.0f32), 1.0f32);
+        }
+        27i32 => {
+            return Vector2::new_f32_f32((-9.0f32), 3.0f32);
+        }
+        28i32 => {
+            return Vector2::new_f32_f32((-9.0f32), 5.0f32);
+        }
+        29i32 => {
+            return Vector2::new_f32_f32((-11.0f32), (-1.0f32));
+        }
+        30i32 => {
+            return Vector2::new_f32_f32((-9.0f32), 3.0f32);
+        }
+        31i32 => {
+            return Vector2::new_f32_f32((-7.0f32), 5.0f32);
+        }
+        32i32 => {
+            return Vector2::new_f32_f32((-7.0f32), (-1.0f32));
+        }
+        34i32 | 35i32 | 36i32 | 37i32 => {
+            return Vector2::new_f32_f32((-13.0f32), 1.0f32);
+        }
+        38i32 => {
+            return Vector2::new_f32_f32((-11.0f32), (-3.0f32));
+        }
+        _ => {
+            return Vector2::new_f32_f32((-9.0f32), 1.0f32);
+        }
+    }
+}
+
+/// `GameContent.PlayerSleepingHelper.StartSleeping` (PlayerSleepingHelper.cs:155).
+pub fn start_sleeping<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct, mut player: Ref<player::Object>, mut x: i32, mut y: i32) {
+    let mut target_direction: i32 = Default::default();
+    let mut anchor_position: Vector2 = Default::default();
+    let mut visualoffset: Vector2 = Default::default();
+    player_sleeping_helper::get_sleeping_target_info(g, x, y, &mut target_direction, &mut anchor_position, &mut visualoffset);
+    let mut offset: Vector2 = Vector2::op_subtraction(anchor_position, player::entity_get_bottom(g, &player));
+    let mut flag: bool = player::can_snap_to_position(g, &player, offset);
+    if flag {
+        flag = (flag
+            & (anchored_entities_collection::get_next_player_stack_index_in_coords(
+                g,
+                &g.main.sleeping_manager.get(),
+                utils::to_tile_coordinates_vector2(g, Vector2::op_addition(anchor_position, Vector2::new_f32_f32(0.0f32, (-2.0f32)))),
+            ) < 2i32));
+    }
+    if !flag {
+        return;
+    }
+    if (this.is_sleeping && Vector2::op_equality(player::entity_get_bottom(g, &player), anchor_position)) {
+        player_sleeping_helper::stop_sleeping(g, this, player.clone(), true);
+        return;
+    }
+    player::stop_vanity_actions(g, &player, true);
+    player::remove_all_grappling_hooks(g, &player);
+    player::remove_all_fishing_bobbers(g, &player);
+    if mount::get_active2(g, &player.mount.get()) {
+        mount::try_dismount(g, &player.mount.get(), player.clone());
+    }
+    player::entity_set_bottom(g, &player, anchor_position);
+    player::change_dir(g, &player, target_direction);
+    anchored_entities_collection::add_player_and_get_its_stacked_index_in_coords(
+        g,
+        &g.main.sleeping_manager.get(),
+        player.who_am_i.get(),
+        Point::new(x, y),
+        &mut this.sleeping_index,
+    );
+    player.velocity.set(Vector2::zero());
+    player.grav_dir.set(1.0f32);
+    player_sleeping_helper::set_is_sleeping_and_adjust_player_rotation(g, this, player.clone(), true);
+    this.visual_offset_of_bed_base = visualoffset;
+    if (g.main.my_player.get() == player.who_am_i.get()) {
+        crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
 /// `GameContent.PlayerSleepingHelper.StopSleeping` (PlayerSleepingHelper.cs:140).
 #[inline]
 pub fn stop_sleeping<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct, mut player: Ref<player::Object>, mut multiplayer_broadcast: bool) {
@@ -38,5 +233,63 @@ pub fn stop_sleeping<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct, 
         if (multiplayer_broadcast && (g.main.my_player.get() == player.who_am_i.get())) {
             crate::sync::send_data(g, 13i32, (-1i32), (-1i32), Default::default(), player.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         }
+    }
+}
+
+/// `GameContent.PlayerSleepingHelper.UpdateState` (PlayerSleepingHelper.cs:85).
+pub fn update_state<'a>(g: &'a Gen, this: &mut player_sleeping_helper::Struct, mut player: Ref<player::Object>) {
+    if !this.is_sleeping {
+        this.time_sleeping = 0i32;
+        return;
+    }
+    this.time_sleeping += 1;
+    if player_sleeping_helper::does_player_have_reason_to_act_up_in_bed(g, this, player.clone()) {
+        this.time_sleeping = 0i32;
+    }
+    let mut coords: Point =
+        utils::to_tile_coordinates_vector2(g, Vector2::op_addition(player::entity_get_bottom(g, &player), Vector2::new_f32_f32(0.0f32, (-2.0f32))));
+    let mut target_direction: i32 = Default::default();
+    let mut visualoffset: Vector2 = Default::default();
+    if !player_sleeping_helper::get_sleeping_target_info(g, coords.x, coords.y, &mut target_direction, &mut Default::default(), &mut visualoffset) {
+        player_sleeping_helper::stop_sleeping(g, this, player.clone(), true);
+        return;
+    }
+    if (((((((player.control_left.get() || player.control_right.get()) || player.control_up.get()) || player.control_down.get())
+        || player.control_jump.get())
+        || player.pulley.get())
+        || mount::get_active2(g, &player.mount.get()))
+        || (target_direction != player.direction.get()))
+    {
+        player_sleeping_helper::stop_sleeping(g, this, player.clone(), true);
+    }
+    let mut flag: bool = false;
+    if (player.item_animation.get() > 0i32) {
+        let mut held_item: Ref<item::Object> = player::get_held_item(g, &player);
+        if ((held_item.damage.get() > 0i32) && !held_item.no_melee.get()) {
+            flag = true;
+        }
+        if (held_item.fishing_pole.get() > 0i32) {
+            flag = true;
+        }
+        let mut flag2: Option<bool> = unsafe { g.item_id_sets.forces_breaks_sleeping.r() }.at((held_item.type_.get()) as usize).get();
+        if flag2.is_some() {
+            flag = flag2.expect("InvalidOperationException");
+        }
+    }
+    if flag {
+        player_sleeping_helper::stop_sleeping(g, this, player.clone(), true);
+    }
+    if (anchored_entities_collection::get_next_player_stack_index_in_coords(g, &g.main.sleeping_manager.get(), coords) >= 2i32) {
+        player_sleeping_helper::stop_sleeping(g, this, player.clone(), true);
+    }
+    if this.is_sleeping {
+        this.visual_offset_of_bed_base = visualoffset;
+        anchored_entities_collection::add_player_and_get_its_stacked_index_in_coords(
+            g,
+            &g.main.sleeping_manager.get(),
+            player.who_am_i.get(),
+            coords,
+            &mut this.sleeping_index,
+        );
     }
 }

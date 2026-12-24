@@ -2,7 +2,8 @@
 //! on; nothing is packed or sent here. In single player the list is dropped after every tick. Step 13 delivers it, in its own protocol.
 
 use std::cell::RefCell;
-use trs_worldgen::rt::Cut;
+use trs_worldgen::rt::Str;
+use trs_worldgen::vals::Color;
 
 /// One call of `NetMessage.SendData`, with vanilla's message number. The numbers name things (a slot, a tile, a value); whoever delivers the event
 /// reads the thing itself from the state.
@@ -33,10 +34,10 @@ impl SyncEvents {
     }
 }
 
-/// `NetMessage.SendData` in the translated code. The text is not kept yet: chat comes with the events (plan 75, 15b-7). What vanilla's server changes in
+/// `NetMessage.SendData` in the translated code. What vanilla's server changes in
 /// the thing it sends is changed here; what it notes for each player who listens (`playerNetSyncState`) is for whoever delivers the event.
 #[allow(clippy::too_many_arguments)]
-pub fn send_data(g: &crate::game::Game, message: i32, to: i32, except: i32, _: Cut, number: i32, n2: f32, n3: f32, n4: f32, n5: i32, n6: i32, n7: i32) {
+pub fn send_data(g: &crate::game::Game, message: i32, to: i32, except: i32, text: Str, number: i32, n2: f32, n3: f32, n4: f32, n5: i32, n6: i32, n7: i32) {
     if g.main.net_mode.get() == 0 {
         return;
     }
@@ -52,7 +53,7 @@ pub fn send_data(g: &crate::game::Game, message: i32, to: i32, except: i32, _: C
                 message = 151;
             }
         }
-        28 if g.main.npc.get().at(slot).get().spawn_needs_syncing.get() => send_data(g, 23, -1, -1, Cut, number, 0.0, 0.0, 0.0, 0, 0, 0),
+        28 if g.main.npc.get().at(slot).get().spawn_needs_syncing.get() => send_data(g, 23, -1, -1, Str::default(), number, 0.0, 0.0, 0.0, 0, 0, 0),
         _ => {}
     }
     match message {
@@ -92,4 +93,37 @@ pub fn liquids(g: &crate::game::Game) {
 /// `Netplay.Clients[to].TileSections[x, y] = false`: that player needs the section again (message 10 asks for it).
 pub fn forget_section(g: &crate::game::Game, to: i32, x: i32, y: i32) {
     g.sync.push(SyncEvent { message: 10, to, except: -1, number: x, numbers: [y as f32, 0.0, 0.0], ..Default::default() });
+}
+
+/// Chat lines: what `ChatHelper` sends. In single player everybody is the player of this game, so the lines are kept there too.
+fn say(g: &crate::game::Game, text: Str, c: Color, to: i32, except: i32, from: i32) {
+    let text = text.0.as_deref().map(str::to_string);
+    g.sync.push(SyncEvent { message: MODULE, to, except, number: 1, numbers: [c.r() as f32, c.g() as f32, c.b() as f32], more: [from, 0, 0], text });
+}
+pub fn broadcast_chat_message(g: &crate::game::Game, text: Str, c: Color, except: i32) {
+    say(g, text, c, -1, except, 255);
+}
+pub fn send_chat_message_to_client(g: &crate::game::Game, text: Str, c: Color, to: i32) {
+    say(g, text, c, to, -1, 255);
+}
+pub fn display_message(g: &crate::game::Game, text: Str, c: Color, from: u8) {
+    say(g, text, c, g.main.my_player.get(), -1, from as i32);
+}
+/// `Main.NewText`.
+pub fn new_text(g: &crate::game::Game, text: Str, r: u8, green: u8, b: u8) {
+    display_message(g, text, Color::new_i32_i32_i32(r as i32, green as i32, b as i32), 255);
+}
+/// `Main.NewText(text, color)`.
+pub fn new_text_in(g: &crate::game::Game, text: Str, c: Color) {
+    display_message(g, text, c, 255);
+}
+/// `ActiveSections.SectionActivated`: its one listener, `LeashedEntity`.
+pub fn section_activated(g: &crate::game::Game, section: trs_worldgen::vals::Point) {
+    use crate::state::{leashed_entity, leashed_entity_section_entity_list};
+    leashed_entity_section_entity_list::activate(g, &leashed_entity::get_section(g, section));
+}
+/// `RemoteClient.CheckSection`: a server's player is near these parts of the world. What each player has been sent is the net code's (step 13).
+pub fn check_section(g: &crate::game::Game, player: i32, position: trs_worldgen::vals::Vector2, fluff: i32) {
+    crate::state::active_sections::check_section(g, position, fluff);
+    crate::given::note(g, "sections near a player", &[player as f64, position.x as f64, position.y as f64, fluff as f64]);
 }

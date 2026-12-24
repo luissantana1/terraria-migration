@@ -20,11 +20,118 @@ impl Statics {
     }
 }
 
+/// `GameContent.Events.LanternNight.BossIsActive` (LanternNight.cs:67).
+#[inline]
+pub fn boss_is_active<'a>(g: &'a Gen) -> bool {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            if (n_pc.active.get() && (n_pc.boss.get() || ((n_pc.type_.get() >= 13i32) && (n_pc.type_.get() <= 15i32)))) {
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `GameContent.Events.LanternNight.CheckMorning` (LanternNight.cs:29).
+#[inline]
+pub fn check_morning<'a>(g: &'a Gen) {
+    let mut flag: bool = false;
+    if g.lantern_night.genuine_lanterns.get() {
+        flag = true;
+        g.lantern_night.genuine_lanterns.set(false);
+    }
+    if g.lantern_night.manual_lanterns.get() {
+        flag = true;
+        g.lantern_night.manual_lanterns.set(false);
+    }
+}
+
+/// `GameContent.Events.LanternNight.CheckNight` (LanternNight.cs:44).
+#[inline]
+pub fn check_night<'a>(g: &'a Gen) {
+    lantern_night::natural_attempt(g);
+}
+
 /// What `Terraria.GameContent.Events.LanternNight` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.Events.LanternNight") {
         return;
     }
+}
+
+/// `GameContent.Events.LanternNight.get_LanternsUp` (LanternNight.cs:19).
+#[inline]
+pub fn get_lanterns_up<'a>(g: &'a Gen) -> bool {
+    if !g.lantern_night.genuine_lanterns.get() {
+        return g.lantern_night.manual_lanterns.get();
+    }
+    return true;
+}
+
+/// `GameContent.Events.LanternNight.LanternsCanPersist` (LanternNight.cs:49).
+#[inline]
+pub fn lanterns_can_persist<'a>(g: &'a Gen) -> bool {
+    if !g.main.day_time.get() {
+        return lantern_night::lanterns_can_start(g);
+    }
+    return false;
+}
+
+/// `GameContent.Events.LanternNight.LanternsCanStart` (LanternNight.cs:58).
+#[inline]
+pub fn lanterns_can_start<'a>(g: &'a Gen) -> bool {
+    if (((((!g.world_gen.spawn_meteor.get() && !g.main.blood_moon.get()) && !g.main.pumpkin_moon.get()) && !g.main.snow_moon.get())
+        && (g.main.invasion_type.get() == 0i32))
+        && (g.npc.moon_lord_countdown.get() == 0i32))
+    {
+        return !lantern_night::boss_is_active(g);
+    }
+    return false;
+}
+
+/// `GameContent.Events.LanternNight.NaturalAttempt` (LanternNight.cs:80).
+#[inline]
+pub fn natural_attempt<'a>(g: &'a Gen) {
+    if lantern_night::lanterns_can_start(g) {
+        let mut flag: bool = false;
+        if (g.lantern_night.lantern_nights_on_cooldown.get() > 0i32) {
+            g.lantern_night.lantern_nights_on_cooldown.set(g.lantern_night.lantern_nights_on_cooldown.get() - 1);
+        }
+        if (((g.lantern_night.lantern_nights_on_cooldown.get() == 0i32) && g.npc.downed_moonlord.get()) && (g.rand().next_i32(14i32) == 0i32)) {
+            flag = true;
+        }
+        if (!flag && g.lantern_night.next_night_is_lantern_night.get()) {
+            g.lantern_night.next_night_is_lantern_night.set(false);
+            flag = true;
+        }
+        if flag {
+            g.lantern_night.genuine_lanterns.set(true);
+            g.lantern_night.lantern_nights_on_cooldown.set(g.rand().next_i32_i32(5i32, 11i32));
+        }
+    }
+}
+
+/// `GameContent.Events.LanternNight.UpdateTime` (LanternNight.cs:127).
+#[inline]
+pub fn update_time<'a>(g: &'a Gen) {
+    if (g.lantern_night.genuine_lanterns.get() && !lantern_night::lanterns_can_persist(g)) {
+        g.lantern_night.genuine_lanterns.set(false);
+    }
+    if (g.lantern_night.was_lantern_night.get() != lantern_night::get_lanterns_up(g)) {
+        if (g.main.net_mode.get() != 2i32) {
+            if lantern_night::get_lanterns_up(g) {
+                Cut;
+            } else {
+            }
+        } else {
+            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
+    g.lantern_night.was_lantern_night.set(lantern_night::get_lanterns_up(g));
 }
 
 /// `GameContent.Events.LanternNight.WorldClear` (LanternNight.cs:119).

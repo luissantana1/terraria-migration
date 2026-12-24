@@ -20,9 +20,160 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Items.TagEffectState.Activate` (TagEffectState.cs:49).
+#[inline]
+pub fn activate<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>, mut tag_type: i32) {
+    this.type_.set(tag_type);
+    this.effect.set(unsafe { g.item_id_sets.unique_tag_effects.r() }.at((tag_type) as usize).get());
+    unique_tag_effect::v_on_set_to_player(g, &this.effect.get(), this.owner.get());
+}
+
+/// `GameContent.Items.TagEffectState.ApplyTagToNPC` (TagEffectState.cs:62).
+#[inline]
+pub fn apply_tag_to_npc<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>, mut npc: Ref<npc::Object>) {
+    unsafe { this.time_left_on_npc.r() }
+        .at((npc.who_am_i.get()) as usize)
+        .set(i32_f64((((this.effect.get().tag_duration.get() as f32) * this.owner.get().tag_effect_duration.get()) as f64)));
+    unique_tag_effect::v_on_tag_applied_to_npc(g, &this.effect.get(), this.owner.get(), npc.clone());
+}
+
+/// `GameContent.Items.TagEffectState.CanProcOnNPC` (TagEffectState.cs:28).
+#[inline]
+pub fn can_proc_on_npc<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>, mut npc_index: i32) -> bool {
+    return (unsafe { this.proc_time_left_on_npc.r() }.at((npc_index) as usize).get() > 0i32);
+}
+
+/// `GameContent.Items.TagEffectState.Clear` (TagEffectState.cs:91).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>) {
+    this.time_left_on_npc.get().clear_range(0i32, unsafe { this.time_left_on_npc.r() }.len());
+    this.proc_time_left_on_npc.get().clear_range(0i32, unsafe { this.proc_time_left_on_npc.r() }.len());
+}
+
+/// `GameContent.Items.TagEffectState.ClearProcOnNPC` (TagEffectState.cs:33).
+#[inline]
+pub fn clear_proc_on_npc<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>, mut npc_index: i32) {
+    unsafe { this.proc_time_left_on_npc.r() }.at((npc_index) as usize).set(0i32);
+}
+
+/// `GameContent.Items.TagEffectState.Deactivate` (TagEffectState.cs:56).
+#[inline]
+pub fn deactivate<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>) {
+    unique_tag_effect::v_on_removed_from_player(g, &this.effect.get(), this.owner.get());
+    tag_effect_state::clear(g, this);
+}
+
+/// `GameContent.Items.TagEffectState.EnableProcOnNPC` (TagEffectState.cs:68).
+#[inline]
+pub fn enable_proc_on_npc<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>, mut npc: Ref<npc::Object>) {
+    unsafe { this.proc_time_left_on_npc.r() }
+        .at((npc.who_am_i.get()) as usize)
+        .set(i32_f64((((this.effect.get().tag_duration.get() as f32) * this.owner.get().tag_effect_duration.get()) as f64)));
+}
+
+/// `GameContent.Items.TagEffectState.IsNPCTagged` (TagEffectState.cs:23).
+#[inline]
+pub fn is_npc_tagged<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>, mut npc_index: i32) -> bool {
+    return (unsafe { this.time_left_on_npc.r() }.at((npc_index) as usize).get() > 0i32);
+}
+
+/// `GameContent.Items.TagEffectState.ModifyHit` (TagEffectState.cs:97).
+#[inline]
+pub fn modify_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<tag_effect_state::Object>,
+    mut optional_projectile: Ref<projectile::Object>,
+    mut npc_hit: Ref<npc::Object>,
+    changes: &mut tag_damage_changes::Struct,
+) {
+    if (tag_effect_state::is_npc_tagged(g, this, npc_hit.who_am_i.get())
+        && unique_tag_effect::v_can_run_hit_effects(g, &this.effect.get(), this.owner.get(), optional_projectile.clone(), npc_hit.clone()))
+    {
+        unique_tag_effect::v_modify_tagged_hit(g, &this.effect.get(), this.owner.get(), optional_projectile.clone(), npc_hit.clone(), &mut (*changes));
+        if tag_effect_state::can_proc_on_npc(g, this, npc_hit.who_am_i.get()) {
+            unique_tag_effect::v_modify_proc_hit(g, &this.effect.get(), this.owner.get(), optional_projectile.clone(), npc_hit.clone(), &mut (*changes));
+        }
+    }
+}
+
+/// `GameContent.Items.TagEffectState..ctor` (TagEffectState.cs:18).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut owner: Ref<player::Object>) -> Ref<tag_effect_state::Object> {
+    let this_ = {
+        let o_ = Ref::new(tag_effect_state::Object::default());
+        o_.time_left_on_npc.set(Arr::<i32>::new(g.main.max_np_cs.get()));
+        o_.proc_time_left_on_npc.set(Arr::<i32>::new(g.main.max_np_cs.get()));
+        o_
+    };
+    let this = &this_;
+
+    this.owner.set(owner.clone());
+
+    this_.clone()
+}
+
+/// `GameContent.Items.TagEffectState.OnHit` (TagEffectState.cs:109).
+#[inline]
+pub fn on_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<tag_effect_state::Object>,
+    mut optional_projectile: Ref<projectile::Object>,
+    mut npc_hit: Ref<npc::Object>,
+    mut calc_damage: i32,
+) {
+    if (tag_effect_state::is_npc_tagged(g, this, npc_hit.who_am_i.get())
+        && unique_tag_effect::v_can_run_hit_effects(g, &this.effect.get(), this.owner.get(), optional_projectile.clone(), npc_hit.clone()))
+    {
+        unique_tag_effect::v_on_tagged_hit(g, &this.effect.get(), this.owner.get(), optional_projectile.clone(), npc_hit.clone(), calc_damage);
+        if (tag_effect_state::can_proc_on_npc(g, this, npc_hit.who_am_i.get())
+            && unique_tag_effect::v_on_proc_hit(g, &this.effect.get(), this.owner.get(), optional_projectile.clone(), npc_hit.clone(), calc_damage))
+        {
+            tag_effect_state::clear_proc_on_npc(g, this, npc_hit.who_am_i.get());
+        }
+    }
+}
+
+/// `GameContent.Items.TagEffectState.RemoveAllProcs` (TagEffectState.cs:38).
+#[inline]
+pub fn remove_all_procs<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>) {
+    this.proc_time_left_on_npc.get().clear_range(0i32, unsafe { this.proc_time_left_on_npc.r() }.len());
+}
+
 /// `GameContent.Items.TagEffectState.ResetNPCSlotData` (TagEffectState.cs:43).
 #[inline]
 pub fn reset_npc_slot_data<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>, mut npc_index: i32) {
     unsafe { this.time_left_on_npc.r() }.at((npc_index) as usize).set(0i32);
     unsafe { this.proc_time_left_on_npc.r() }.at((npc_index) as usize).set(0i32);
+}
+
+/// `GameContent.Items.TagEffectState.Update` (TagEffectState.cs:73).
+pub fn update<'a>(g: &'a Gen, this: &Ref<tag_effect_state::Object>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.time_left_on_npc.r() }.len()) {
+            if (unsafe { this.time_left_on_npc.r() }.at((i) as usize).get() > 0i32) {
+                {
+                    let v_ = &unsafe { this.time_left_on_npc.r() }.at((i) as usize);
+                    let mut t_ = v_.get();
+                    t_ -= 1;
+                    v_.set(t_);
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { this.proc_time_left_on_npc.r() }.len()) {
+            if (unsafe { this.proc_time_left_on_npc.r() }.at((j) as usize).get() > 0i32) {
+                {
+                    let v_ = &unsafe { this.proc_time_left_on_npc.r() }.at((j) as usize);
+                    let mut t_ = v_.get();
+                    t_ -= 1;
+                    v_.set(t_);
+                }
+            }
+            j += 1;
+        }
+    }
 }

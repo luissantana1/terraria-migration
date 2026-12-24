@@ -12,3 +12,14 @@ pub struct Struct {
     pub body_frame_index: i32,
 }
 trs_worldgen::struct_val!(Struct { position = "Position", rotation = "Rotation", origin = "Origin", direction = "Direction", gravity_direction = "GravityDirection", body_frame_index = "BodyFrameIndex" });
+
+/// `DataStructures.EntityShadowInfo.CopyPlayer` (EntityShadowInfo.cs:21).
+#[inline]
+pub fn copy_player<'a>(g: &'a Gen, this: &mut entity_shadow_info::Struct, mut player: Ref<player::Object>) {
+    this.position = player.position.get();
+    this.rotation = player.full_rotation.get();
+    this.origin = player.full_rotation_origin.get();
+    this.direction = player.direction.get();
+    this.gravity_direction = i32_f64((player.grav_dir.get() as f64));
+    this.body_frame_index = (player.body_frame.get().y / player.body_frame.get().height);
+}

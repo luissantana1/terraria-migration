@@ -60,6 +60,17 @@ pub fn can_np_cs_live_with_each_other_npc_npc<'a>(
     return (npc1.housing_category.get() != npc2.housing_category.get());
 }
 
+/// `GameContent.TownRoomManager.CanNPCsLiveWithEachOther_ShopHelper` (TownRoomManager.cs:158).
+#[inline]
+pub fn can_np_cs_live_with_each_other_shop_helper<'a>(
+    g: &'a Gen,
+    this: &Ref<town_room_manager::Object>,
+    mut npc1: Ref<npc::Object>,
+    mut npc2: Ref<npc::Object>,
+) -> bool {
+    return town_room_manager::can_np_cs_live_with_each_other_npc_npc(g, this, npc1.clone(), npc2.clone());
+}
+
 /// What `Terraria.GameContent.TownRoomManager` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.TownRoomManager") {
@@ -78,6 +89,18 @@ pub fn clear<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>) {
             i += 1;
         }
     }
+}
+
+/// `GameContent.TownRoomManager.GetHouseholdStatus` (TownRoomManager.cs:130).
+#[inline]
+pub fn get_household_status<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut n: Ref<npc::Object>) -> u8 {
+    let mut result: u8 = 0u8;
+    if n.homeless.get() {
+        result = 1u8;
+    } else if town_room_manager::has_room_quick(g, this, n.type_.get()) {
+        result = 2u8;
+    }
+    return result;
 }
 
 /// `GameContent.TownRoomManager.HasRoom` (TownRoomManager.cs:38).

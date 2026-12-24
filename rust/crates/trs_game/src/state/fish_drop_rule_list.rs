@@ -19,6 +19,54 @@ pub fn add<'a>(g: &'a Gen, this: &Ref<fish_drop_rule_list::Object>, mut rule: Re
     this.rules.get().add(rule.clone());
 }
 
+/// `GameContent.FishDropRules.FishDropRuleList.GetDisplayableDrops` (FishDropRuleList.cs:23).
+#[inline]
+pub fn get_displayable_drops<'a>(
+    g: &'a Gen,
+    this: &Ref<fish_drop_rule_list::Object>,
+    mut context: Ref<fishing_context::Object>,
+    mut result_types: List<fish_possibility_entry::Struct>,
+) {
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < unsafe { this.rules.r() }.count()) {
+            let mut fish_drop_rule: Ref<fish_drop_rule::Object> = unsafe { this.rules.r() }.get(i);
+            if fish_drop_rule::meets_conditions(g, &fish_drop_rule, context.clone(), true) {
+                let mut item_type: i32 = 0i32;
+                if (unsafe { fish_drop_rule.possible_items.r() }.len() != 0i32) {
+                    item_type = context.random.get().next_from_list(&fish_drop_rule.possible_items.get());
+                }
+                result_types.add({
+                    let mut o_ = fish_possibility_entry::Struct::default();
+                    o_.item_type = item_type;
+                    o_.frequency = fish_drop_rule.rarity.get().frequency_of_appearance_for_visuals.get();
+                    o_
+                });
+                if fish_drop_rule::get_is_stopper(g, &fish_drop_rule) {
+                    break 'l1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.FishDropRules.FishDropRuleList.TryGetItemDropType` (FishDropRuleList.cs:10).
+#[inline]
+pub fn try_get_item_drop_type<'a>(g: &'a Gen, this: &Ref<fish_drop_rule_list::Object>, mut context: Ref<fishing_context::Object>) -> i32 {
+    let mut result_item_type: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.rules.r() }.count()) {
+            if fish_drop_rule::attempt(g, &unsafe { this.rules.r() }.get(i), context.clone(), &mut result_item_type) {
+                return result_item_type;
+            }
+            i += 1;
+        }
+    }
+    return 0i32;
+}
+
 /// `GameContent.FishDropRules.FishDropRuleList.Validate` (FishDropRuleList.cs:54).
 #[inline]
 pub fn validate<'a>(g: &'a Gen, this: &Ref<fish_drop_rule_list::Object>, mut rule: Ref<fish_drop_rule::Object>) {

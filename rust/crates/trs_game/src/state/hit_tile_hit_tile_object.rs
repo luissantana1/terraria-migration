@@ -15,6 +15,16 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { x = "X", y = "Y", damage = "damage", type_ = "type", time_to_live = "timeToLive", crack_style = "crackStyle", animation_time_elapsed = "animationTimeElapsed", animation_direction = "animationDirection" });
 
+/// `HitTile+HitTileObject.AddDamage` (HitTile.cs:59).
+#[inline]
+pub fn add_damage<'a>(g: &'a Gen, this: &mut hit_tile_hit_tile_object::Struct, mut damage_amount: i32) {
+    this.damage = (this.damage + damage_amount);
+    this.time_to_live = 60i32;
+    this.animation_time_elapsed = 0i32;
+    this.animation_direction =
+        Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, (utils::next_float_unified_random(g, g.rand().clone()) * 6.2831855f32)), 2.0f32);
+}
+
 /// `HitTile+HitTileObject.Clear` (HitTile.cs:29).
 #[inline]
 pub fn clear<'a>(g: &'a Gen, this: &mut hit_tile_hit_tile_object::Struct) {
@@ -33,4 +43,19 @@ pub fn clear<'a>(g: &'a Gen, this: &mut hit_tile_hit_tile_object::Struct) {
         }
     }
     g.hit_tile.last_crack.set(this.crack_style);
+}
+
+/// `HitTile+HitTileObject.Prepare` (HitTile.cs:46).
+#[inline]
+pub fn prepare<'a>(g: &'a Gen, this: &mut hit_tile_hit_tile_object::Struct, mut x: i32, mut y: i32, mut hit_type: i32) {
+    this.x = x;
+    this.y = y;
+    this.type_ = hit_type;
+}
+
+/// `HitTile+HitTileObject.SetPosition` (HitTile.cs:53).
+#[inline]
+pub fn set_position<'a>(g: &'a Gen, this: &mut hit_tile_hit_tile_object::Struct, mut x: i32, mut y: i32) {
+    this.x = x;
+    this.y = y;
 }

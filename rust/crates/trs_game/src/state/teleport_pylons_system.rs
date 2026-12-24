@@ -18,6 +18,42 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.TeleportPylonsSystem.DoesPositionHaveEnoughNPCs` (TeleportPylonsSystem.cs:224).
+#[inline]
+pub fn does_position_have_enough_np_cs<'a>(g: &'a Gen, mut necessary_npc_count: i32, mut center_point: point16::Struct) -> bool {
+    let mut rectangle: Rectangle = utils::centered_rectangle_point_point(g, point16::op_implicit(g, center_point), g.scene_metrics.zone_scan_size.get());
+    let mut num: i32 = necessary_npc_count;
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            'c1: {
+                let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+                if (((!n_pc.active.get() || !npc::get_is_like_a_town_npc(g, &n_pc)) || n_pc.homeless.get())
+                    || !rectangle.contains_i32_i32(n_pc.home_tile_x.get(), n_pc.home_tile_y.get()))
+                {
+                    break 'c1;
+                }
+                let mut value: Vector2 = Vector2::new_f32_f32((n_pc.home_tile_x.get() as f32), (n_pc.home_tile_y.get() as f32));
+                let mut value2: Vector2 = Vector2::new_f32_f32((npc::entity_get_center(g, &n_pc).x / 16.0f32), (npc::entity_get_center(g, &n_pc).y / 16.0f32));
+                if (Vector2::distance_vector2_vector2(value, value2) < 100.0f32) {
+                    num -= 1;
+                    if (num == 0i32) {
+                        return true;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `GameContent.TeleportPylonsSystem.get_Pylons` (TeleportPylonsSystem.cs:25).
+#[inline]
+pub fn get_pylons2<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>) -> List<teleport_pylon_info::Struct> {
+    return this.pylons.get();
+}
+
 /// `GameContent.TeleportPylonsSystem.HasPylonOfType` (TeleportPylonsSystem.cs:41).
 #[inline]
 pub fn has_pylon_of_type<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>, mut pylon_type: u8) -> bool {
@@ -112,23 +148,45 @@ pub fn spawn_in_world_dust<'a>(g: &'a Gen, mut tile_style: i32, mut dust_box: Re
         }
         _ => {}
     }
-    let mut num: i32 = {
-        let n3_: Vector2 = utils::top_left(g, dust_box);
-        let n4_: i32 = dust_box.width;
-        let n5_: i32 = dust_box.height;
-        let n6_: i32 = 43i32;
-        let n7_: f32 = 0.0f32;
-        let n8_: f32 = 0.0f32;
-        let n9_: i32 = 254i32;
-        let _ = Color::new_f32_f32_f32_f32(r, g_, b, 1.0f32);
-        let n10_: f32 = 0.5f32;
-        crate::given::note(
-            g,
-            "Dust.NewDust",
-            &[n3_.x as f64, n3_.y as f64, n4_ as f64, n5_ as f64, n6_ as f64, n7_ as f64, n8_ as f64, n9_ as f64, n10_ as f64],
-        );
-        6000i32
-    };
+    let mut num: i32 = crate::effects::new_dust(
+        g,
+        dust::new_dust,
+        utils::top_left(g, dust_box),
+        dust_box.width,
+        dust_box.height,
+        43i32,
+        0.0f32,
+        0.0f32,
+        254i32,
+        Color::new_f32_f32_f32_f32(r, g_, b, 1.0f32),
+        0.5f32,
+    );
+    unsafe { g.main.dust.r() }
+        .at((num) as usize)
+        .get()
+        .velocity
+        .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.get(), 0.1f32));
+    {
+        let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+        let v_ = &hv_.velocity;
+        let n_ = (v_.get().y - 0.2f32);
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+}
+
+/// `GameContent.TeleportPylonsSystem.Update` (TeleportPylonsSystem.cs:27).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>) {
+    {
+        if (this.cooldown_for_updating_pylons_list.get() > 0i32) {
+            this.cooldown_for_updating_pylons_list.set(this.cooldown_for_updating_pylons_list.get() - 1);
+            return;
+        }
+        this.cooldown_for_updating_pylons_list.set(2147483647i32);
+        teleport_pylons_system::update_pylons_list_and_broadcast_changes(g, this);
+    }
 }
 
 /// `GameContent.TeleportPylonsSystem.UpdatePylonsListAndBroadcastChanges` (TeleportPylonsSystem.cs:60).
@@ -163,14 +221,19 @@ pub fn update_pylons_list_and_broadcast_changes<'a>(g: &'a Gen, this: &Ref<telep
             }
         }
     }
-    let mut enumerable: List<teleport_pylon_info::Struct> =
-        cut("not translated: TeleportPylonsSystem.cs:76 `_pylonsOld.Except(_pylons)`: the query Except/v (Invocation)");
-    cut::<()>("not translated: TeleportPylonsSystem.cs:77 `_pylons.Except(_pylonsOld)`: the query Except/v (Invocation)");
+    let mut enumerable: List<teleport_pylon_info::Struct> = this.pylons_old.get().except(&this.pylons.get());
+    {
+        let s3_ = this.pylons.get().except(&this.pylons_old.get());
+        for i3_ in 0..s3_.count() {
+            let mut item2: teleport_pylon_info::Struct = s3_.get(i3_);
+            ();
+        }
+    }
     {
         let s4_ = enumerable.clone();
         for i4_ in 0..s4_.count() {
             let mut item3: teleport_pylon_info::Struct = s4_.get(i4_);
-            cut::<()>("Net.NetManager.BroadcastOrLoopback");
+            ();
         }
     }
 }

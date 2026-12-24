@@ -178,6 +178,31 @@ pub fn assign_new_id<'a>(g: &'a Gen) -> i32 {
     };
 }
 
+/// `DataStructures.TileEntity.BasicOpenCloseInteraction` (TileEntity.cs:250).
+#[inline]
+pub fn basic_open_close_interaction<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut x: i32, mut y: i32, mut id: i32) {
+    player::close_sign(g, &player, false);
+    let mut interacting_player: i32 = Default::default();
+    {
+        g.main.stack_split.set(600i32);
+        player::gamepad_enable_grapple_cooldown(g, &player);
+        if tile_entity::is_occupied(g, id, &mut interacting_player) {
+            if (interacting_player == player.who_am_i.get()) {
+                crate::effects::sound_of_near(g, 11i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+                {
+                    let v_ = &player.tile_entity_anchor;
+                    let mut t_ = v_.get();
+                    player_interaction_anchor::clear(g, &mut t_);
+                    v_.set(t_);
+                };
+            }
+        } else {
+            tile_entity::set_interaction_anchor(g, player.clone(), x, y, id);
+        }
+        return;
+    }
+}
+
 /// What `Terraria.DataStructures.TileEntity` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.DataStructures.TileEntity") {
@@ -233,6 +258,24 @@ pub fn is(o: &Ref<tile_entity::Object>) -> bool {
         )
 }
 
+/// `DataStructures.TileEntity.IsOccupied` (TileEntity.cs:221).
+#[inline]
+pub fn is_occupied<'a>(g: &'a Gen, mut id: i32, interacting_player: &mut i32) -> bool {
+    (*interacting_player) = (-1i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((i) as usize).get();
+            if ((player.active.get() && !player.dead.get()) && (player.tile_entity_anchor.get().interact_entity_id == id)) {
+                (*interacting_player) = i;
+                return true;
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
 /// `DataStructures.TileEntity.Kill` (TileEntity.cs:110).
 #[inline]
 pub fn kill<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) {
@@ -245,6 +288,10 @@ pub fn kill<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) {
 /// `DataStructures.TileEntity.OnPlaced` (TileEntity.cs:91).
 #[inline]
 pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
+
+/// `DataStructures.TileEntity.OnPlayerUpdate` (TileEntity.cs:217).
+#[inline]
+pub fn on_player_update<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut player: Ref<player::Object>) {}
 
 /// `DataStructures.TileEntity.OnRemoved` (TileEntity.cs:95).
 #[inline]
@@ -321,6 +368,35 @@ pub fn remove<'a>(g: &'a Gen, mut entity: Ref<tile_entity::Object>, mut ignore_p
         }
     }
     tile_entity::v_on_removed(g, &entity);
+}
+
+/// `DataStructures.TileEntity.SetInteractionAnchor` (TileEntity.cs:289).
+pub fn set_interaction_anchor<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut x: i32, mut y: i32, mut id: i32) {
+    player.chest.set((-1i32));
+    player::set_talk_npc(g, &player, (-1i32));
+    if (player.who_am_i.get() == g.main.my_player.get()) {
+        let mut flag: bool = (player.tile_entity_anchor.get().interact_entity_id == (-1i32));
+        {
+            let n1_: bool = true;
+            crate::given::note(g, "UI.IngameUIWindows.CloseAll", &[n1_ as u8 as f64]);
+        };
+        g.main.player_inventory.set(true);
+        g.main.pips_use_grid.set(false);
+        if g.player_input.grapple_and_interact_are_shared.get() {
+            triggers_set::set_grapple(g, &g.player_input.triggers.get().just_pressed.get(), false);
+        }
+        if !flag {
+            crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+        } else {
+            crate::effects::sound_of_near(g, 10i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+        }
+    }
+    {
+        let v_ = &player.tile_entity_anchor;
+        let mut t_ = v_.get();
+        player_interaction_anchor::set(g, &mut t_, id, x, y);
+        v_.set(t_);
+    };
 }
 
 /// `DataStructures.TileEntity.Update` (TileEntity.cs:169).
@@ -403,6 +479,24 @@ pub fn v_on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
         tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::on_placed(g, this),
         tile_entity::KIND_TE_LOGIC_SENSOR => te_logic_sensor::on_placed(g, this),
         _ => cut("TileEntity.OnPlaced of a class the generator does not make"),
+    }
+}
+
+/// The virtual `DataStructures.TileEntity.OnPlayerUpdate`.
+pub fn v_on_player_update<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, player: Ref<player::Object>) {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => tile_entity::on_player_update(g, this, player),
+        tile_entity::KIND_TE_TRAINING_DUMMY => tile_entity::on_player_update(g, this, player),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => tile_entity::on_player_update(g, this, player),
+        tile_entity::KIND_TE_KITE_ANCHOR => tile_entity::on_player_update(g, this, player),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => tile_entity::on_player_update(g, this, player),
+        tile_entity::KIND_TE_FOOD_PLATTER => tile_entity::on_player_update(g, this, player),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => tile_entity::on_player_update(g, this, player),
+        tile_entity::KIND_TE_DISPLAY_DOLL => te_display_doll::on_player_update(g, this, player),
+        tile_entity::KIND_TE_HAT_RACK => te_hat_rack::on_player_update(g, this, player),
+        tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::on_player_update(g, this, player),
+        tile_entity::KIND_TE_LOGIC_SENSOR => tile_entity::on_player_update(g, this, player),
+        _ => cut("TileEntity.OnPlayerUpdate of a class the generator does not make"),
     }
 }
 

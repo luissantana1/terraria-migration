@@ -14,6 +14,32 @@ impl Statics {
     }
 }
 
+/// `DataStructures.ActiveSections.CheckSection` (ActiveSections.cs:15).
+#[inline]
+pub fn check_section<'a>(g: &'a Gen, mut position: Vector2, mut fluff: i32) {
+    let mut section_x: i32 = (i32_f64(((position.x / 16.0f32) as f64)) / 200i32);
+    let mut section_y: i32 = (i32_f64(((position.y / 16.0f32) as f64)) / 150i32);
+    {
+        let mut i: i32 = (section_x - fluff);
+        while (i < ((section_x + fluff) + 1i32)) {
+            {
+                let mut j: i32 = (section_y - fluff);
+                while (j < ((section_y + fluff) + 1i32)) {
+                    if ((((i >= 0i32) && (i < g.main.max_sections_x.get())) && (j >= 0i32)) && (j < g.main.max_sections_y.get())) {
+                        let mut flag: bool = active_sections::is_section_active(g, Point::new(i, j));
+                        g.active_sections.last_active_time.get().at((i) as i32, (j) as i32).set(main::get_game_update_count2(g));
+                        if !flag {
+                            crate::sync::section_activated(g, Point::new(i, j));
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
 /// `DataStructures.ActiveSections.ClampSectionCoords` (ActiveSections.cs:53).
 #[inline]
 pub fn clamp_section_coords<'a>(g: &'a Gen, mut point: Point) -> Point {

@@ -44,3 +44,44 @@ pub fn new<'a>(g: &'a Gen) -> Ref<leashed_entity::Object> {
     init(g, &o_);
     o_
 }
+
+/// `GameContent.LeashedEntities.FairyLeashedCritter.VisualEffects` (FairyLeashedCritter.cs:19).
+#[inline]
+pub fn visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::visual_effects(g, this);
+    let mut value: Color = Color::hot_pink();
+    let mut value2: Color = Color::light_pink();
+    let mut num: i32 = 4i32;
+    if (this.leashed_critter_npc_type.get() == 584i32) {
+        value = Color::lime_green();
+        value2 = Color::light_sea_green();
+    }
+    if (this.leashed_critter_npc_type.get() == 585i32) {
+        value = Color::royal_blue();
+        value2 = Color::light_blue();
+    }
+    if (((i32_f64(g.main.time_for_visual_effects.get()) % 4i32) == 0i32) && (g.rand().next_i32(4i32) != 0i32)) {
+        this.position.set(Vector2::op_addition(this.position.get(), this.leashed_critter_net_offset.get()));
+        let mut dust: Ref<dust::Object> = dust::new_dust_direct(
+            g,
+            Vector2::op_addition(
+                Vector2::op_subtraction(leashed_entity::get_center(g, this), Vector2::new_f32(4.0f32)),
+                utils::next_vector2_circular(g, g.rand().clone(), 2.0f32, 2.0f32),
+            ),
+            num,
+            num,
+            278i32,
+            0.0f32,
+            0.0f32,
+            200i32,
+            Color::lerp(value, value2, utils::next_float_unified_random(g, g.rand().clone())),
+            0.65f32,
+        );
+        dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 0.0f32));
+        dust.velocity.set(Vector2::op_addition(dust.velocity.get(), Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.3f32)));
+        dust.no_gravity.set(true);
+        dust.no_light.set(true);
+        this.position.set(Vector2::op_subtraction(this.position.get(), this.leashed_critter_net_offset.get()));
+    }
+    ();
+}

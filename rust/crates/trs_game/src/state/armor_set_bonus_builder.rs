@@ -28,10 +28,7 @@ pub fn add<'a>(g: &'a Gen, this: &Ref<armor_set_bonus_builder::Object>) {
             g.armor_set_bonuses.all.get().add({
                 let mut o_ = Ref::new(armor_set_bonus::Object::default());
                 o_.effect.set(this.effect.get());
-                let _ = {
-                    crate::given::note(g, "Localization.Language.GetText", &[]);
-                    Cut
-                };
+                let _ = crate::given::text(g, &this.text_key.get(), &[]);
                 o_.head.set(set.head);
                 o_.body.set(set.body);
                 o_.legs.set(set.legs);

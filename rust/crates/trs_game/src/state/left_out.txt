@@ -1,5 +1,3 @@
-Terraria.Achievements.Achievement.Description	outside: Terraria.Localization.LocalizedText	client
-Terraria.Achievements.Achievement.FriendlyName	outside: Terraria.Localization.LocalizedText	client
 Terraria.Achievements.Achievement.OnCompleted	an event	15b-7
 Terraria.Achievements.Achievement._tracker	the type Terraria.Achievements.IAchievementTracker	15b-7
 Terraria.Achievements.AchievementCondition.OnComplete	an event	15b-7
@@ -20,7 +18,6 @@ Terraria.DataStructures.SpriteBatchBeginner.depthStencilState	outside: Microsoft
 Terraria.DataStructures.SpriteBatchBeginner.effect	outside: Microsoft.Xna.Framework.Graphics.Effect	client
 Terraria.DataStructures.SpriteBatchBeginner.rasterizerState	outside: Microsoft.Xna.Framework.Graphics.RasterizerState	client
 Terraria.DataStructures.SpriteBatchBeginner.samplerState	outside: Microsoft.Xna.Framework.Graphics.SamplerState	client
-Terraria.DataStructures.SpriteBatchBeginner.transformMatrix	the type Microsoft.Xna.Framework.Matrix	client
 Terraria.DataStructures.SpriteDrawBuffer.graphicsDevice	outside: Microsoft.Xna.Framework.Graphics.GraphicsDevice	client
 Terraria.DataStructures.SpriteDrawBuffer.indexBuffer	outside: Microsoft.Xna.Framework.Graphics.IndexBuffer	client
 Terraria.DataStructures.SpriteDrawBuffer.preBindIndexBuffer	outside: Microsoft.Xna.Framework.Graphics.IndexBuffer	client
@@ -33,6 +30,7 @@ Terraria.DataStructures.TileEntity.EntityCreationLock	outside: object	never: a l
 Terraria.DataStructures.TileEntity._UpdateEnd	an event	15b-7
 Terraria.DataStructures.TileEntity._UpdateStart	an event	15b-7
 Terraria.DataStructures.TitleLinkButton.Image	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
+Terraria.Dust.shader	outside: Terraria.Graphics.Shaders.ArmorShaderData	client
 Terraria.GameContent.Achievements.AchievementsHelper.OnItemCraft	an event	15b-7
 Terraria.GameContent.Achievements.AchievementsHelper.OnItemPickup	an event	15b-7
 Terraria.GameContent.Achievements.AchievementsHelper.OnNPCKilled	an event	15b-7
@@ -80,14 +78,11 @@ Terraria.GameContent.Creative.CreativeUI._buttonBorderTexture	outside: ReLogic.C
 Terraria.GameContent.Creative.CreativeUI._buttonTexture	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
 Terraria.GameContent.Creative.CreativeUI._powersUI	outside: Terraria.UI.UserInterface	client
 Terraria.GameContent.Creative.CreativeUI._uiState	outside: Terraria.GameContent.UI.States.UICreativePowersMenu	client
-Terraria.GameContent.DoorOpeningHelper+DoorOpenCloseTogglingInfo.handler	the type Terraria.GameContent.DoorOpeningHelper.DoorAutoHandler	15b-5
-Terraria.GameContent.DoorOpeningHelper._handlerByTileType	the type Terraria.GameContent.DoorOpeningHelper.DoorAutoHandler	15b-5
 Terraria.GameContent.Dyes.TeamArmorShaderData.dustShaderData	outside: Terraria.Graphics.Shaders.ArmorShaderData[]	client
 Terraria.GameContent.EmergencyStacking+Group.Conditions	a delegate	done: given.rs, stack_group_has
 Terraria.GameContent.Events.MoonlordDeathDrama+MoonlordExplosion._texture	outside: Microsoft.Xna.Framework.Graphics.Texture2D	client
 Terraria.GameContent.Events.MoonlordDeathDrama+MoonlordPiece._texture	outside: Microsoft.Xna.Framework.Graphics.Texture2D	client
 Terraria.GameContent.Golf.FancyGolfPredictionLine._drawer	outside: ReLogic.Graphics.BasicDebugDrawer	client
-Terraria.GameContent.Golf.FancyGolfPredictionLine._entity	an entity of any kind	client
 Terraria.GameContent.InvasionDamageTracker._name	outside: Terraria.Localization.LocalizedText	15b-6
 Terraria.GameContent.Items.ItemVariant.Description	outside: Terraria.Localization.NetworkText	client
 Terraria.GameContent.Items.ItemVariantCondition.Description	outside: Terraria.Localization.NetworkText	client
@@ -95,9 +90,6 @@ Terraria.GameContent.Items.ItemVariantCondition.IsMet	a delegate	done: given.rs,
 Terraria.GameContent.Liquid.LiquidRenderer.WaveFilters	an event	client
 Terraria.GameContent.Liquid.LiquidRenderer._liquidTextures	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>[]	client
 Terraria.GameContent.NPCDamageTracker+CustomDefinition.Name	outside: Terraria.Localization.LocalizedText	15b-6
-Terraria.GameContent.ObjectInteractions.SmartInteractSystem._blockProviders	the type Terraria.GameContent.ObjectInteractions.ISmartInteractBlockReasonProvider	15b-5
-Terraria.GameContent.ObjectInteractions.SmartInteractSystem._candidateProvidersByOrderOfPriority	the type Terraria.GameContent.ObjectInteractions.ISmartInteractCandidateProvider	15b-5
-Terraria.GameContent.ObjectInteractions.SmartInteractSystem._candidates	the type Terraria.GameContent.ObjectInteractions.ISmartInteractCandidate	15b-5
 Terraria.GameContent.OneTimeDialogue.ChatText	outside: Terraria.Localization.LocalizedText	15b-6
 Terraria.GameContent.PressurePlateHelper.EntityCreationLock	outside: object	never: a lock between threads
 Terraria.GameContent.Profiles+LegacyNPCProfile._defaultNoAlt	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
@@ -108,22 +100,17 @@ Terraria.GameContent.Profiles+TransformableNPCProfile._defaultTransformed	outsid
 Terraria.GameContent.Profiles+VariantNPCProfile._variantTextures	outside: System.Collections.Generic.Dictionary<string, ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>>	client
 Terraria.GameContent.Tile_Entities.TEDisplayDoll._playerRenderer	outside: Terraria.Graphics.Renderers.LegacyPlayerRenderer	client
 Terraria.GameContent.TownRoomManager.EntityCreationLock	outside: object	never: a lock between threads
-Terraria.GetItemSettings.GiftRecieved	a delegate	15b-5
-Terraria.GetItemSettings.ItemCreatedFromItemUsage	a delegate	15b-5
-Terraria.GetItemSettings.LootAllFromBank	a delegate	15b-5
-Terraria.GetItemSettings.LootAllFromChest	a delegate	15b-5
-Terraria.GetItemSettings.PickupItemFromWorld	a delegate	15b-5
-Terraria.GetItemSettings.QuickTransferFromSlot	a delegate	15b-5
-Terraria.GetItemSettings.RefundConsumedItem	a delegate	15b-5
-Terraria.GetItemSettings.ReturnItemFromSlot	a delegate	15b-5
-Terraria.GetItemSettings.ReturnItemShowAsNew	a delegate	15b-5
-Terraria.GetItemSettings.ReturnItemShowAsNewNoCoinMerge	a delegate	15b-5
+Terraria.GameContent.UI.EmoteID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
+Terraria.GameInput.PlayerInput.MouseInfo	outside: Microsoft.Xna.Framework.Input.MouseState	client
+Terraria.GameInput.PlayerInput.MouseInfoOld	outside: Microsoft.Xna.Framework.Input.MouseState	client
+Terraria.GameInput.PlayerInput.OnActionableInput	an event	client
+Terraria.GameInput.PlayerInput.OnBindingChange	an event	client
+Terraria.GameInput.PlayerInputProfile.InputModes	outside: System.Collections.Generic.Dictionary<Terraria.GameInput.InputMode, Terraria.GameInput.KeyConfiguration>	client
 Terraria.ID.BuffID+Sets.BuffTextHandlers	the type Terraria.DataStructures.IBuffTextHandler	client
 Terraria.ID.BuffID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
 Terraria.ID.ItemID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
 Terraria.ID.NPCID+Sets.NPCPortraits	the type Terraria.ID.NPCID.Sets.NPCPortraitProvider	client
 Terraria.ID.NPCID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
-Terraria.ID.ProjectileID+Sets.ExtendedCanHitCheckSearch	outside: Terraria.WorldBuilding.GenSearch[]	15b-6
 Terraria.ID.ProjectileID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
 Terraria.ID.SetFactory._queueLock	outside: object	never: a lock between threads
 Terraria.ID.StatusID.Search	outside: ReLogic.Reflection.IdDictionary	done: names by id, not state
@@ -145,7 +132,6 @@ Terraria.IO.WorldFileData.LoadException	the type System.Exception	done: files.rs
 Terraria.IO.WorldFileData._worldSizeName	outside: Terraria.Localization.LocalizedText	done: files.rs (settings: trs_client config_file.rs)
 Terraria.IO.WorldFileData.seedOptionsInOrder	outside: System.Collections.Generic.List<Terraria.WorldBuilding.AWorldGenerationOption>	done: files.rs (settings: trs_client config_file.rs)
 Terraria.Item.ToolTip	outside: Terraria.UI.ItemTooltip	client
-Terraria.Item.UseSound	outside: Terraria.Audio.LegacySoundStyle	client
 Terraria.Lang._buffDescriptionCache	outside: Terraria.Localization.LocalizedText[]	client
 Terraria.Lang._buffNameCache	outside: Terraria.Localization.LocalizedText[]	client
 Terraria.Lang._emojiNameCache	outside: Terraria.Localization.LocalizedText[]	client
@@ -170,7 +156,6 @@ Terraria.Lang.tip	outside: Terraria.Localization.LocalizedText[]	client
 Terraria.Lighting.LegacyEngine	outside: Terraria.Graphics.Light.LegacyLighting	client
 Terraria.Lighting.NewEngine	outside: Terraria.Graphics.Light.LightingEngine	client
 Terraria.Lighting._activeEngine	outside: Terraria.Graphics.Light.ILightingEngine	client
-Terraria.Main+CurrentFrameFlags+Hacks.CurrentBackgroundMatrixForCreditsRoll	the type Microsoft.Xna.Framework.Matrix	client
 Terraria.Main.AchievementsMenu	outside: Terraria.GameContent.UI.States.UIAchievementsMenu	client
 Terraria.Main.ActiveClosePlayersTeamOverlay	outside: Terraria.GameContent.UI.IMultiplayerClosePlayersOverlay	client
 Terraria.Main.Assets	outside: ReLogic.Content.IAssetRepository	client
@@ -183,7 +168,6 @@ Terraria.Main.Camera	outside: Terraria.Graphics.Camera	client
 Terraria.Main.Chroma	outside: ReLogic.Peripherals.RGB.ChromaEngine	client
 Terraria.Main.ChromaPainter	outside: Terraria.GameContent.ChromaHotkeyPainter	client
 Terraria.Main.ContentThatNeedsRenderTargets	the type Terraria.GameContent.INeedRenderTargetContent	client
-Terraria.Main.CurrentDrawnEntity	an entity of any kind	client
 Terraria.Main.CurrentInputTextTakerOverride	outside: object	client
 Terraria.Main.DebugDrawer	outside: ReLogic.Graphics.BasicDebugDrawer	client
 Terraria.Main.DelayedProcesses	the type System.Collections.IEnumerator	15b-9
@@ -234,7 +218,6 @@ Terraria.Main._multiplyBlendState	outside: Microsoft.Xna.Framework.Graphics.Blen
 Terraria.Main._netplayStatusTextSnippets	outside: Terraria.UI.Chat.TextSnippet[]	client
 Terraria.Main._pendingCharacterSelect	a delegate	client
 Terraria.Main._stardewAnimation	outside: Terraria.GameContent.Animations.StardewValleyAnimation	client
-Terraria.Main._uiScaleMatrix	the type Microsoft.Xna.Framework.Matrix	client
 Terraria.Main._windowMover	outside: Terraria.Graphics.WindowStateController	client
 Terraria.Main._worldSelectMenu	outside: Terraria.GameContent.UI.States.UIWorldSelect	client
 Terraria.Main.audioSystem	outside: Terraria.Audio.IAudioSystem	client
@@ -245,11 +228,9 @@ Terraria.Main.bannerUI	outside: Terraria.UI.BannerClaimingUI	client
 Terraria.Main.chatMonitor	outside: Terraria.GameContent.UI.Chat.IChatMonitor	client
 Terraria.Main.combatText	outside: Terraria.CombatText[]	client
 Terraria.Main.craftingUI	outside: Terraria.UI.CraftingUI	client
-Terraria.Main.dust	outside: Terraria.Dust[]	client
 Terraria.Main.fpsTimer	the type System.Diagnostics.Stopwatch	client
 Terraria.Main.gameTimeCache	the type Microsoft.Xna.Framework.GameTime	client
 Terraria.Main.gameTips	outside: Terraria.GameContent.UI.GameTipsDisplay	client
-Terraria.Main.gore	outside: Terraria.Gore[]	client
 Terraria.Main.graphics	the type Microsoft.Xna.Framework.GraphicsDeviceManager	client
 Terraria.Main.inputText	outside: Microsoft.Xna.Framework.Input.KeyboardState	client
 Terraria.Main.instance	the class Terraria.Main has the base class Microsoft.Xna.Framework.Game	never: the window's base class
@@ -281,24 +262,14 @@ Terraria.Mount+MountData.frontTexture	outside: ReLogic.Content.Asset<Microsoft.X
 Terraria.Mount+MountData.frontTextureExtra	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
 Terraria.Mount+MountData.frontTextureExtraGlow	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
 Terraria.Mount+MountData.frontTextureGlow	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>	client
-Terraria.Mount._mountSpecificData	outside: object	15b-5
-Terraria.NPC.DeathSound	outside: Terraria.Audio.LegacySoundStyle	client
-Terraria.NPC.HitSound	outside: Terraria.Audio.LegacySoundStyle	client
-Terraria.NPC.MoonLordAttacksArray	an array with 3 dimensions	15b-6
 Terraria.Player+Hooks.OnEnterWorld	an event	15b-5
 Terraria.Player+OverheadMessage.snippets	outside: Terraria.UI.Chat.TextSnippet[]	client
 Terraria.Player.IOLock	outside: object	never: a lock between threads
-Terraria.Player._sizzleAudioHandle	outside: ReLogic.Utilities.SlotId	client
 Terraria.Player._visualCloneReader	outside: System.IO.BinaryReader	client
 Terraria.Player._visualCloneStream	outside: System.IO.MemoryStream	client
 Terraria.Player._visualCloneWriter	outside: System.IO.BinaryWriter	client
-Terraria.Projectile._cachedConditions_notNull	outside: Terraria.WorldBuilding.Conditions.NotNull	15b-6
-Terraria.Projectile._cachedConditions_solid	outside: Terraria.WorldBuilding.Conditions.IsSolid	15b-6
-Terraria.Projectile.customHitbox	outside: object	15b-6
 Terraria.RecipeGroup.DefaultCombineFormat	outside: Terraria.Localization.LocalizedText	client
 Terraria.RecipeGroup.GetText	a delegate	client
-Terraria.SceneState._insideBlizzardSound	outside: ReLogic.Utilities.SlotId	client
-Terraria.SceneState._strongBlizzardSound	outside: ReLogic.Utilities.SlotId	client
 Terraria.Server.Game.Activated	an event	never: the window's events
 Terraria.Server.Game.Deactivated	an event	never: the window's events
 Terraria.Server.Game.Disposed	an event	never: the window's events
@@ -308,10 +279,8 @@ Terraria.Utils.charLengths	outside: System.Collections.Generic.Dictionary<ReLogi
 Terraria.WorldBuilding.Actions+Custom._perUnit	a delegate	never: hard mode does not use these shapes
 Terraria.WorldBuilding.Actions+DebugDraw._spriteBatch	outside: Microsoft.Xna.Framework.Graphics.SpriteBatch	never: hard mode does not use these shapes
 Terraria.WorldBuilding.Actions+UpdateBounds._bounds	outside: Terraria.GameContent.Generation.Dungeon.DungeonBounds	never: hard mode does not use these shapes
-Terraria.WorldBuilding.Modifiers+Conditions._conditions	outside: Terraria.WorldBuilding.GenCondition[]	never: hard mode does not use these shapes
 Terraria.WorldGen+Hooks.OnWorldGenConfigProcess	an event	never: for other programs
 Terraria.WorldGen+Hooks.OnWorldLoad	an event	15b-7
-Terraria.WorldGen+SecretSeed._sound	outside: Terraria.Audio.LegacySoundStyle	client
 Terraria.WorldGen.Manifest	outside: Terraria.WorldBuilding.WorldManifest	done: game.rs, manifest
 Terraria.WorldGen._generator	outside: Terraria.WorldBuilding.WorldGenerator	done: trs_worldgen
 Terraria.WorldGen.bitStrip	outside: Terraria.Utilities.Vertical64BitStrips	client: scratch memory for drawing the walls and tiles again (RefreshStrip)

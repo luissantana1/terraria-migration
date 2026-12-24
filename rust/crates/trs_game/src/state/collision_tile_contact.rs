@@ -12,3 +12,18 @@ pub struct Struct {
     pub type_: i32,
 }
 trs_worldgen::struct_val!(Struct { side = "Side", overlap = "Overlap", x = "X", y = "Y", slope = "Slope", type_ = "Type" });
+
+/// `Collision+TileContact..ctor` (Collision.cs:21).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut side: i32, mut x: i32, mut y: i32, mut type_: i32, mut slope: i32, mut overlap: i32) -> collision_tile_contact::Struct {
+    let mut this = Struct::default();
+
+    this.side = side;
+    this.overlap = overlap;
+    this.x = x;
+    this.y = y;
+    this.slope = slope;
+    this.type_ = type_;
+
+    this
+}

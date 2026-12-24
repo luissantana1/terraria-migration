@@ -12,6 +12,26 @@ impl Statics {
     }
 }
 
+/// `GameContent.LeashedEntities.FireflyLeashedCritter.AddLight` (FireflyLeashedCritter.cs:27).
+#[inline]
+pub fn add_light<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    let mut i: i32 = (i32_f64((leashed_entity::get_center(g, this).x as f64)) / 16i32);
+    let mut j: i32 = (i32_f64((leashed_entity::get_center(g, this).y as f64)) / 16i32);
+    let mut num: f32 = g.leashed_critter.dummy.get().scale.get();
+    match this.leashed_critter_npc_type.get() {
+        355i32 => {
+            ();
+        }
+        358i32 => {
+            ();
+        }
+        654i32 => {
+            ();
+        }
+        _ => {}
+    }
+}
+
 /// What `Terraria.GameContent.LeashedEntities.FireflyLeashedCritter` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.LeashedEntities.FireflyLeashedCritter") {
@@ -30,4 +50,46 @@ pub fn class_start<'a>(g: &'a Gen) {
             n_
         })
     });
+}
+
+/// `GameContent.LeashedEntities.FireflyLeashedCritter.CopyToDummy` (FireflyLeashedCritter.cs:11).
+#[inline]
+pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    flyer_leashed_critter::copy_to_dummy(g, this);
+    unsafe { g.leashed_critter.dummy.get().local_ai.r() }
+        .at((2i32) as usize)
+        .set(((if this.firefly_leashed_critter_light_on.get() { 1i32 } else { 0i32 }) as f32));
+}
+
+/// `GameContent.LeashedEntities.FireflyLeashedCritter.UpdateTimer` (FireflyLeashedCritter.cs:46).
+#[inline]
+pub fn update_timer<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    if ({
+        let v_ = &this.firefly_leashed_critter_timer;
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ - 1;
+        v_.set(t_);
+        o_ - 1
+    } <= 0i32)
+    {
+        this.firefly_leashed_critter_timer.set(0i32);
+        if ((this.firefly_leashed_critter_light_on.get() || !g.main.day_time.get())
+            || !(((this.position.get().y / 16.0f32) as f64) < (g.main.world_surface.get() + 10.0f64)))
+        {
+            this.firefly_leashed_critter_light_on.set(!this.firefly_leashed_critter_light_on.get());
+            this.firefly_leashed_critter_timer
+                .set((if this.firefly_leashed_critter_light_on.get() { g.rand().next_i32_i32(10i32, 30i32) } else { g.rand().next_i32_i32(30i32, 180i32) }));
+        }
+    }
+}
+
+/// `GameContent.LeashedEntities.FireflyLeashedCritter.VisualEffects` (FireflyLeashedCritter.cs:17).
+#[inline]
+pub fn visual_effects<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    leashed_critter::visual_effects(g, this);
+    firefly_leashed_critter::update_timer(g, this);
+    if (this.firefly_leashed_critter_light_on.get() && (this.firefly_leashed_critter_timer.get() > 3i32)) {
+        firefly_leashed_critter::add_light(g, this);
+    }
 }

@@ -128,3 +128,261 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// `GameContent.Items.UniqueTagEffect.ModifyProcHit` (UniqueTagEffect.cs:33).
+#[inline]
+pub fn modify_proc_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<unique_tag_effect::Object>,
+    mut owner: Ref<player::Object>,
+    mut optional_projectile: Ref<projectile::Object>,
+    mut npc_hit: Ref<npc::Object>,
+    changes: &mut tag_damage_changes::Struct,
+) {
+}
+
+/// `GameContent.Items.UniqueTagEffect.OnProcHit` (UniqueTagEffect.cs:41).
+#[inline]
+pub fn on_proc_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<unique_tag_effect::Object>,
+    mut owner: Ref<player::Object>,
+    mut optional_projectile: Ref<projectile::Object>,
+    mut npc_hit: Ref<npc::Object>,
+    mut calc_damage: i32,
+) -> bool {
+    return false;
+}
+
+/// `GameContent.Items.UniqueTagEffect.OnSetToPlayer` (UniqueTagEffect.cs:16).
+#[inline]
+pub fn on_set_to_player<'a>(g: &'a Gen, this: &Ref<unique_tag_effect::Object>, mut owner: Ref<player::Object>) {}
+
+/// `GameContent.Items.UniqueTagEffect.OnTaggedHit` (UniqueTagEffect.cs:37).
+#[inline]
+pub fn on_tagged_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<unique_tag_effect::Object>,
+    mut owner: Ref<player::Object>,
+    mut optional_projectile: Ref<projectile::Object>,
+    mut npc_hit: Ref<npc::Object>,
+    mut calc_damage: i32,
+) {
+}
+
+/// The virtual `GameContent.Items.UniqueTagEffect.CanApplyTagToNPC`.
+pub fn v_can_apply_tag_to_npc<'a>(g: &'a Gen, this: &Ref<unique_tag_effect::Object>, npc_type: i32) -> bool {
+    match this.kind.get() {
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_ELECTRIC_EEL => whip_tag_effect::can_apply_tag_to_npc(g, this, npc_type),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_CONSTELLATION => whip_tag_effect::can_apply_tag_to_npc(g, this, npc_type),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT => whip_tag_effect::can_apply_tag_to_npc(g, this, npc_type),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_KALEIDOSCOPE => whip_tag_effect::can_apply_tag_to_npc(g, this, npc_type),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_POSSESSION => whip_tag_effect::can_apply_tag_to_npc(g, this, npc_type),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_VIOLENT_DISPLAY_OF_FLOWER => whip_tag_effect::can_apply_tag_to_npc(g, this, npc_type),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_STARCRASH => whip_tag_effect::can_apply_tag_to_npc(g, this, npc_type),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_DARK_HARVEST => whip_tag_effect::can_apply_tag_to_npc(g, this, npc_type),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_FIRECRACKER => whip_tag_effect::can_apply_tag_to_npc(g, this, npc_type),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_SWORD_WHIP => whip_tag_effect::can_apply_tag_to_npc(g, this, npc_type),
+        _ => cut("UniqueTagEffect.CanApplyTagToNPC of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.Items.UniqueTagEffect.CanRunHitEffects`.
+pub fn v_can_run_hit_effects<'a>(
+    g: &'a Gen,
+    this: &Ref<unique_tag_effect::Object>,
+    owner: Ref<player::Object>,
+    optional_projectile: Ref<projectile::Object>,
+    npc_hit: Ref<npc::Object>,
+) -> bool {
+    match this.kind.get() {
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_ELECTRIC_EEL => whip_tag_effect::can_run_hit_effects(g, this, owner, optional_projectile, npc_hit),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_CONSTELLATION => whip_tag_effect::can_run_hit_effects(g, this, owner, optional_projectile, npc_hit),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT => whip_tag_effect::can_run_hit_effects(g, this, owner, optional_projectile, npc_hit),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_KALEIDOSCOPE => whip_tag_effect::can_run_hit_effects(g, this, owner, optional_projectile, npc_hit),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_POSSESSION => whip_tag_effect::can_run_hit_effects(g, this, owner, optional_projectile, npc_hit),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_VIOLENT_DISPLAY_OF_FLOWER => whip_tag_effect::can_run_hit_effects(g, this, owner, optional_projectile, npc_hit),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_STARCRASH => whip_tag_effect::can_run_hit_effects(g, this, owner, optional_projectile, npc_hit),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_DARK_HARVEST => whip_tag_effect::can_run_hit_effects(g, this, owner, optional_projectile, npc_hit),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_FIRECRACKER => whip_tag_effect::can_run_hit_effects(g, this, owner, optional_projectile, npc_hit),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_SWORD_WHIP => whip_tag_effect::can_run_hit_effects(g, this, owner, optional_projectile, npc_hit),
+        _ => cut("UniqueTagEffect.CanRunHitEffects of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.Items.UniqueTagEffect.ModifyProcHit`.
+pub fn v_modify_proc_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<unique_tag_effect::Object>,
+    owner: Ref<player::Object>,
+    optional_projectile: Ref<projectile::Object>,
+    npc_hit: Ref<npc::Object>,
+    changes: &mut tag_damage_changes::Struct,
+) {
+    match this.kind.get() {
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_ELECTRIC_EEL => {
+            whip_tag_effect_electric_eel::modify_proc_hit(g, this, owner, optional_projectile, npc_hit, changes)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_CONSTELLATION => unique_tag_effect::modify_proc_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT => unique_tag_effect::modify_proc_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_KALEIDOSCOPE => unique_tag_effect::modify_proc_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_POSSESSION => unique_tag_effect::modify_proc_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_VIOLENT_DISPLAY_OF_FLOWER => {
+            unique_tag_effect::modify_proc_hit(g, this, owner, optional_projectile, npc_hit, changes)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_STARCRASH => unique_tag_effect::modify_proc_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_DARK_HARVEST => unique_tag_effect::modify_proc_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_FIRECRACKER => {
+            whip_tag_effect_firecracker::modify_proc_hit(g, this, owner, optional_projectile, npc_hit, changes)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_SWORD_WHIP => {
+            whip_tag_effect_sword_whip::modify_proc_hit(g, this, owner, optional_projectile, npc_hit, changes)
+        }
+        _ => cut("UniqueTagEffect.ModifyProcHit of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.Items.UniqueTagEffect.ModifyTaggedHit`.
+pub fn v_modify_tagged_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<unique_tag_effect::Object>,
+    owner: Ref<player::Object>,
+    optional_projectile: Ref<projectile::Object>,
+    npc_hit: Ref<npc::Object>,
+    changes: &mut tag_damage_changes::Struct,
+) {
+    match this.kind.get() {
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_ELECTRIC_EEL => whip_tag_effect::modify_tagged_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_CONSTELLATION => whip_tag_effect::modify_tagged_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT => whip_tag_effect::modify_tagged_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_KALEIDOSCOPE => whip_tag_effect::modify_tagged_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_POSSESSION => whip_tag_effect::modify_tagged_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_VIOLENT_DISPLAY_OF_FLOWER => {
+            whip_tag_effect::modify_tagged_hit(g, this, owner, optional_projectile, npc_hit, changes)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_STARCRASH => whip_tag_effect::modify_tagged_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_DARK_HARVEST => whip_tag_effect::modify_tagged_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_FIRECRACKER => whip_tag_effect::modify_tagged_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_SWORD_WHIP => whip_tag_effect::modify_tagged_hit(g, this, owner, optional_projectile, npc_hit, changes),
+        _ => cut("UniqueTagEffect.ModifyTaggedHit of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.Items.UniqueTagEffect.OnProcHit`.
+pub fn v_on_proc_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<unique_tag_effect::Object>,
+    owner: Ref<player::Object>,
+    optional_projectile: Ref<projectile::Object>,
+    npc_hit: Ref<npc::Object>,
+    calc_damage: i32,
+) -> bool {
+    match this.kind.get() {
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_ELECTRIC_EEL => {
+            whip_tag_effect_electric_eel::on_proc_hit(g, this, owner, optional_projectile, npc_hit, calc_damage)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_CONSTELLATION => {
+            whip_tag_effect_constellation::on_proc_hit(g, this, owner, optional_projectile, npc_hit, calc_damage)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT => unique_tag_effect::on_proc_hit(g, this, owner, optional_projectile, npc_hit, calc_damage),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_KALEIDOSCOPE => unique_tag_effect::on_proc_hit(g, this, owner, optional_projectile, npc_hit, calc_damage),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_POSSESSION => {
+            whip_tag_effect_possession::on_proc_hit(g, this, owner, optional_projectile, npc_hit, calc_damage)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_VIOLENT_DISPLAY_OF_FLOWER => {
+            whip_tag_effect_violent_display_of_flower::on_proc_hit(g, this, owner, optional_projectile, npc_hit, calc_damage)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_STARCRASH => whip_tag_effect_starcrash::on_proc_hit(g, this, owner, optional_projectile, npc_hit, calc_damage),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_DARK_HARVEST => unique_tag_effect::on_proc_hit(g, this, owner, optional_projectile, npc_hit, calc_damage),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_FIRECRACKER => {
+            whip_tag_effect_firecracker::on_proc_hit(g, this, owner, optional_projectile, npc_hit, calc_damage)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_SWORD_WHIP => {
+            whip_tag_effect_sword_whip::on_proc_hit(g, this, owner, optional_projectile, npc_hit, calc_damage)
+        }
+        _ => cut("UniqueTagEffect.OnProcHit of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.Items.UniqueTagEffect.OnRemovedFromPlayer`.
+pub fn v_on_removed_from_player<'a>(g: &'a Gen, this: &Ref<unique_tag_effect::Object>, owner: Ref<player::Object>) {
+    match this.kind.get() {
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_ELECTRIC_EEL => whip_tag_effect::on_removed_from_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_CONSTELLATION => whip_tag_effect::on_removed_from_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT => whip_tag_effect::on_removed_from_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_KALEIDOSCOPE => whip_tag_effect::on_removed_from_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_POSSESSION => whip_tag_effect::on_removed_from_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_VIOLENT_DISPLAY_OF_FLOWER => whip_tag_effect::on_removed_from_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_STARCRASH => whip_tag_effect::on_removed_from_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_DARK_HARVEST => whip_tag_effect::on_removed_from_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_FIRECRACKER => whip_tag_effect::on_removed_from_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_SWORD_WHIP => whip_tag_effect::on_removed_from_player(g, this, owner),
+        _ => cut("UniqueTagEffect.OnRemovedFromPlayer of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.Items.UniqueTagEffect.OnSetToPlayer`.
+pub fn v_on_set_to_player<'a>(g: &'a Gen, this: &Ref<unique_tag_effect::Object>, owner: Ref<player::Object>) {
+    match this.kind.get() {
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_ELECTRIC_EEL => unique_tag_effect::on_set_to_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_CONSTELLATION => unique_tag_effect::on_set_to_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT => unique_tag_effect::on_set_to_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_KALEIDOSCOPE => unique_tag_effect::on_set_to_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_POSSESSION => unique_tag_effect::on_set_to_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_VIOLENT_DISPLAY_OF_FLOWER => unique_tag_effect::on_set_to_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_STARCRASH => unique_tag_effect::on_set_to_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_DARK_HARVEST => unique_tag_effect::on_set_to_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_FIRECRACKER => unique_tag_effect::on_set_to_player(g, this, owner),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_SWORD_WHIP => unique_tag_effect::on_set_to_player(g, this, owner),
+        _ => cut("UniqueTagEffect.OnSetToPlayer of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.Items.UniqueTagEffect.OnTagAppliedToNPC`.
+pub fn v_on_tag_applied_to_npc<'a>(g: &'a Gen, this: &Ref<unique_tag_effect::Object>, owner: Ref<player::Object>, npc: Ref<npc::Object>) {
+    match this.kind.get() {
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_ELECTRIC_EEL => whip_tag_effect::on_tag_applied_to_npc(g, this, owner, npc),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_CONSTELLATION => whip_tag_effect::on_tag_applied_to_npc(g, this, owner, npc),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT => whip_tag_effect::on_tag_applied_to_npc(g, this, owner, npc),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_KALEIDOSCOPE => whip_tag_effect::on_tag_applied_to_npc(g, this, owner, npc),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_POSSESSION => whip_tag_effect::on_tag_applied_to_npc(g, this, owner, npc),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_VIOLENT_DISPLAY_OF_FLOWER => whip_tag_effect::on_tag_applied_to_npc(g, this, owner, npc),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_STARCRASH => whip_tag_effect::on_tag_applied_to_npc(g, this, owner, npc),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_DARK_HARVEST => whip_tag_effect::on_tag_applied_to_npc(g, this, owner, npc),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_FIRECRACKER => whip_tag_effect::on_tag_applied_to_npc(g, this, owner, npc),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_SWORD_WHIP => whip_tag_effect::on_tag_applied_to_npc(g, this, owner, npc),
+        _ => cut("UniqueTagEffect.OnTagAppliedToNPC of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.Items.UniqueTagEffect.OnTaggedHit`.
+pub fn v_on_tagged_hit<'a>(
+    g: &'a Gen,
+    this: &Ref<unique_tag_effect::Object>,
+    owner: Ref<player::Object>,
+    optional_projectile: Ref<projectile::Object>,
+    npc_hit: Ref<npc::Object>,
+    calc_damage: i32,
+) {
+    match this.kind.get() {
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_ELECTRIC_EEL => unique_tag_effect::on_tagged_hit(g, this, owner, optional_projectile, npc_hit, calc_damage),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_CONSTELLATION => {
+            whip_tag_effect_constellation::on_tagged_hit(g, this, owner, optional_projectile, npc_hit, calc_damage)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT => unique_tag_effect::on_tagged_hit(g, this, owner, optional_projectile, npc_hit, calc_damage),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_KALEIDOSCOPE => {
+            whip_tag_effect_kaleidoscope::on_tagged_hit(g, this, owner, optional_projectile, npc_hit, calc_damage)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_POSSESSION => unique_tag_effect::on_tagged_hit(g, this, owner, optional_projectile, npc_hit, calc_damage),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_VIOLENT_DISPLAY_OF_FLOWER => {
+            unique_tag_effect::on_tagged_hit(g, this, owner, optional_projectile, npc_hit, calc_damage)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_STARCRASH => unique_tag_effect::on_tagged_hit(g, this, owner, optional_projectile, npc_hit, calc_damage),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_DARK_HARVEST => {
+            whip_tag_effect_dark_harvest::on_tagged_hit(g, this, owner, optional_projectile, npc_hit, calc_damage)
+        }
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_FIRECRACKER => unique_tag_effect::on_tagged_hit(g, this, owner, optional_projectile, npc_hit, calc_damage),
+        unique_tag_effect::KIND_WHIP_TAG_EFFECT_SWORD_WHIP => unique_tag_effect::on_tagged_hit(g, this, owner, optional_projectile, npc_hit, calc_damage),
+        _ => cut("UniqueTagEffect.OnTaggedHit of a class the generator does not make"),
+    }
+}

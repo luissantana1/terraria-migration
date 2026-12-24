@@ -26,6 +26,63 @@ impl Statics {
     }
 }
 
+/// `DelegateMethods.CastLight` (DelegateMethods.cs:715).
+#[inline]
+pub fn cast_light<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if ((((x < 0i32) || (x >= g.main.max_tiles_x.get())) || (y < 0i32)) || (y >= g.main.max_tiles_y.get())) {
+        return false;
+    }
+    if g.grid.at(x, y).is_null() {
+        return false;
+    }
+    ();
+    return true;
+}
+
+/// `DelegateMethods.CastLightOpen` (DelegateMethods.cs:729).
+#[inline]
+pub fn cast_light_open<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if ((((x < 0i32) || (x >= g.main.max_tiles_x.get())) || (y < 0i32)) || (y >= g.main.max_tiles_y.get())) {
+        return false;
+    }
+    if g.grid.at(x, y).is_null() {
+        return false;
+    }
+    if (((!tile::active(g, g.grid.at(x, y)) || tile::in_active(g, g.grid.at(x, y)))
+        || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get())
+        || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get())
+    {
+        ();
+    }
+    return true;
+}
+
+/// `DelegateMethods.CastLightOpen_StopForSolids_ScaleWithDistance` (DelegateMethods.cs:764).
+#[inline]
+pub fn cast_light_open_stop_for_solids_scale_with_distance<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if ((((x < 0i32) || (x >= g.main.max_tiles_x.get())) || (y < 0i32)) || (y >= g.main.max_tiles_y.get())) {
+        return false;
+    }
+    if g.grid.at(x, y).is_null() {
+        return false;
+    }
+    if (((!tile::active(g, g.grid.at(x, y)) || tile::in_active(g, g.grid.at(x, y)))
+        || unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get())
+        || !unsafe { g.main.tile_solid.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get())
+    {
+        let mut vector: Vector3 = g.delegate_methods.v3_1.get();
+        let mut num: f32 = {
+            let a1_0 = Vector2::new_f32_f32((x as f32), (y as f32));
+            let a1_1 = g.delegate_methods.v2_1.get();
+            Vector2::distance_vector2_vector2(a1_1, a1_0)
+        };
+        vector = Vector3::op_multiply_vector3_f32(vector, math_helper::lerp(0.65f32, 1.0f32, (num / g.delegate_methods.f_1.get())));
+        ();
+        return true;
+    }
+    return false;
+}
+
 /// `DelegateMethods.CheckStopForSolids` (DelegateMethods.cs:746).
 #[inline]
 pub fn check_stop_for_solids<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
@@ -56,4 +113,410 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.DelegateMethods.c_1", || g.delegate_methods.c_1.set(Color::transparent()));
     g.starting("Terraria.DelegateMethods.tilecut_0", || g.delegate_methods.tilecut_0.set(0i32));
     g.starting("Terraria.DelegateMethods.tileCutIgnore", || g.delegate_methods.tile_cut_ignore.set(Default::default()));
+}
+
+/// `DelegateMethods.CutTiles` (DelegateMethods.cs:871).
+#[inline]
+pub fn cut_tiles<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if !world_gen::in_world_i32_i32_i32(g, x, y, 1i32) {
+        return false;
+    }
+    if g.grid.at(x, y).is_null() {
+        return false;
+    }
+    if !unsafe { g.main.tile_cut.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get() {
+        return true;
+    }
+    if unsafe { g.delegate_methods.tile_cut_ignore.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get() {
+        return true;
+    }
+    if world_gen::can_cut_tile(g, x, y, g.delegate_methods.tilecut_0.get()) {
+        world_gen::kill_tile(g, x, y, false, false, false);
+        if (g.main.net_mode.get() != 0i32) {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
+    return true;
+}
+
+/// `DelegateMethods.NotDoorStand` (DelegateMethods.cs:858).
+#[inline]
+pub fn not_door_stand<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if ((!g.grid.at(x, y).is_null() && tile::active(g, g.grid.at(x, y))) && ((g.grid.at(x, y).type_.get() as i32) == 11i32)) {
+        if ((g.grid.at(x, y).frame_x.get() as i32) >= 18i32) {
+            return ((g.grid.at(x, y).frame_x.get() as i32) < 54i32);
+        }
+        return false;
+    }
+    return true;
+}
+
+/// `DelegateMethods.NotSolidOrPlatforms` (DelegateMethods.cs:840).
+#[inline]
+pub fn not_solid_or_platforms<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if tile.is_null() {
+        return false;
+    }
+    if !tile::active(g, tile) {
+        return true;
+    }
+    if (unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get()
+        || unsafe { g.tile_id_sets.platforms.r() }.at((tile.type_.get() as i32) as usize).get())
+    {
+        return false;
+    }
+    return true;
+}
+
+/// `DelegateMethods.SearchAvoidedByNPCs` (DelegateMethods.cs:900).
+#[inline]
+pub fn search_avoided_by_np_cs<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if !world_gen::in_world_i32_i32_i32(g, x, y, 1i32) {
+        return false;
+    }
+    if g.grid.at(x, y).is_null() {
+        return false;
+    }
+    if (!tile::active(g, g.grid.at(x, y)) || !unsafe { g.tile_id_sets.avoided_by_np_cs.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get()) {
+        return true;
+    }
+    return false;
+}
+
+/// `DelegateMethods.SpreadDirt` (DelegateMethods.cs:464).
+#[inline]
+pub fn spread_dirt<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    return delegate_methods::spread_tile(g, x, y, 0i32, 0i32, false, (-1i32));
+}
+
+/// `DelegateMethods.SpreadDry` (DelegateMethods.cs:670).
+#[inline]
+pub fn spread_dry<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (Vector2::distance_vector2_vector2(g.delegate_methods.v2_1.get(), Vector2::new_f32_f32((x as f32), (y as f32))) > g.delegate_methods.f_1.get()) {
+        return false;
+    }
+    if world_gen::empty_liquid(g, x, y) {
+        let mut position: Vector2 = Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32));
+        let mut type_: i32 = 31i32;
+        {
+            let mut i: i32 = 0i32;
+            while (i < 3i32) {
+                let mut dust: Ref<dust::Object> = dust::new_dust_direct(g, position, 16i32, 16i32, type_, 0.0f32, 0.0f32, 100i32, Color::transparent(), 1.2f32);
+                dust.no_gravity.set(true);
+                dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 7.0f32));
+                {
+                    let v_ = &dust::new_dust_direct(g, position, 16i32, 16i32, type_, 0.0f32, 0.0f32, 100i32, Color::transparent(), 0.8f32).velocity;
+                    let n_ = Vector2::op_multiply_vector2_f32(v_.get(), 4.0f32);
+                    v_.set(n_);
+                }
+                i += 1;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `DelegateMethods.SpreadHoney` (DelegateMethods.cs:626).
+pub fn spread_honey<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (Vector2::distance_vector2_vector2(g.delegate_methods.v2_1.get(), Vector2::new_f32_f32((x as f32), (y as f32))) > g.delegate_methods.f_1.get()) {
+        return false;
+    }
+    if world_gen::place_liquid(g, x, y, 2u8, 255u8) {
+        let mut position: Vector2 = Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32));
+        let mut type_: i32 = 152i32;
+        {
+            let mut i: i32 = 0i32;
+            while (i < 3i32) {
+                let mut dust: Ref<dust::Object> = dust::new_dust_direct(g, position, 16i32, 16i32, type_, 0.0f32, 0.0f32, 100i32, Color::transparent(), 2.2f32);
+                {
+                    let v_ = &dust.velocity;
+                    let n_ = (v_.get().y - 1.2f32);
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 7.0f32));
+                let mut dust2: Ref<dust::Object> =
+                    dust::new_dust_direct(g, position, 16i32, 16i32, type_, 0.0f32, 0.0f32, 100i32, Color::transparent(), 1.3f32);
+                {
+                    let v_ = &dust2.velocity;
+                    let n_ = (v_.get().y - 1.2f32);
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                dust2.velocity.set(Vector2::op_multiply_vector2_f32(dust2.velocity.get(), 4.0f32));
+                i += 1;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `DelegateMethods.SpreadIceBlocksOverWater` (DelegateMethods.cs:459).
+#[inline]
+pub fn spread_ice_blocks_over_water<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    return delegate_methods::spread_tile(g, x, y, 161i32, 80i32, false, 0i32);
+}
+
+/// `DelegateMethods.SpreadLava` (DelegateMethods.cs:650).
+pub fn spread_lava<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (Vector2::distance_vector2_vector2(g.delegate_methods.v2_1.get(), Vector2::new_f32_f32((x as f32), (y as f32))) > g.delegate_methods.f_1.get()) {
+        return false;
+    }
+    if world_gen::place_liquid(g, x, y, 1u8, 255u8) {
+        let mut position: Vector2 = Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32));
+        let mut type_: i32 = 35i32;
+        {
+            let mut i: i32 = 0i32;
+            while (i < 3i32) {
+                {
+                    let v_ = &dust::new_dust_direct(g, position, 16i32, 16i32, type_, 0.0f32, 0.0f32, 100i32, Color::transparent(), 1.2f32).velocity;
+                    let n_ = Vector2::op_multiply_vector2_f32(v_.get(), 7.0f32);
+                    v_.set(n_);
+                }
+                {
+                    let v_ = &dust::new_dust_direct(g, position, 16i32, 16i32, type_, 0.0f32, 0.0f32, 100i32, Color::transparent(), 0.8f32).velocity;
+                    let n_ = Vector2::op_multiply_vector2_f32(v_.get(), 4.0f32);
+                    v_.set(n_);
+                }
+                i += 1;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `DelegateMethods.SpreadLightOpen_StopForSolids` (DelegateMethods.cs:805).
+#[inline]
+pub fn spread_light_open_stop_for_solids<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (Vector2::distance_vector2_vector2(g.delegate_methods.v2_1.get(), Vector2::new_f32_f32((x as f32), (y as f32))) > g.delegate_methods.f_1.get()) {
+        return false;
+    }
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if ((((tile.is_null() || tile::active(g, tile)) || tile::in_active(g, tile))
+        || unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get())
+        || !unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+    {
+        let mut vector: Vector3 = g.delegate_methods.v3_1.get();
+        Vector2::new_f32_f32((x as f32), (y as f32));
+        ();
+        return true;
+    }
+    return false;
+}
+
+/// `DelegateMethods.SpreadPoopPyramid` (DelegateMethods.cs:469).
+#[inline]
+pub fn spread_poop_pyramid<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    return delegate_methods::spread_tile(g, x, y, 666i32, 322i32, true, (-1i32));
+}
+
+/// `DelegateMethods.SpreadTile` (DelegateMethods.cs:474).
+pub fn spread_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut tile_type: i32, mut dust_type: i32, mut pyramid_shape: bool, mut over_liquid_type: i32) -> bool {
+    let mut num: f32 = math::max_f32(0.1f32, g.delegate_methods.f_1.get());
+    if pyramid_shape {
+        let mut num2: f32 = num;
+        let mut num3: f32 = (g.delegate_methods.v2_1.get().y + (num / 2.0f32));
+        let mut num4: f32 = (math::abs_f32(((y as f32) - num3)) / num);
+        num2 = (num2 * (1.0f32 - num4));
+        if ((math::abs_f32(((x as f32) - g.delegate_methods.v2_1.get().x)) > num2) || (math::abs_f32(((y as f32) - g.delegate_methods.v2_1.get().y)) > num)) {
+            return false;
+        }
+    } else if (Vector2::distance_vector2_vector2(g.delegate_methods.v2_1.get(), Vector2::new_f32_f32((x as f32), (y as f32))) > num) {
+        return false;
+    }
+    if ((over_liquid_type >= 0i32) && (((g.grid.at(x, y).liquid.get() as i32) == 0i32) || ((tile::liquid_type(g, g.grid.at(x, y)) as i32) != over_liquid_type)))
+    {
+        if (world_gen::solid_tile_i32_i32_bool(g, x, y, false) && ((g.grid.at(x, y).type_.get() as i32) != tile_type)) {
+            return false;
+        }
+        return true;
+    }
+    world_gen::try_killing_replaceable_tile(g, x, y, tile_type);
+    if world_gen::place_tile(g, x, y, tile_type, false, false, (-1i32), 0i32) {
+        if (over_liquid_type >= 0i32) {
+            tile::clear(g, g.grid.at(x, y), 16i32);
+            world_gen::square_tile_frame(g, x, y, false);
+            if (g.main.net_mode.get() != 0i32) {
+                {
+                    let n1_: i32 = x;
+                    let n2_: i32 = y;
+                    crate::given::note(g, "NetMessage.sendWater", &[n1_ as f64, n2_ as f64]);
+                };
+            } else {
+                liquid::add_water(g, x, y);
+            }
+        }
+        if (g.main.net_mode.get() != 0i32) {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 1i32, (x as f32), (y as f32), (tile_type as f32), 0i32, 0i32, 0i32);
+        }
+        let mut position: Vector2 = Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32));
+        {
+            let mut i: i32 = 0i32;
+            while (i < 3i32) {
+                let mut dust: Ref<dust::Object> =
+                    dust::new_dust_direct(g, position, 16i32, 16i32, dust_type, 0.0f32, 0.0f32, 100i32, Color::transparent(), 2.2f32);
+                dust.no_gravity.set(true);
+                {
+                    let v_ = &dust.velocity;
+                    let n_ = (v_.get().y - 1.2f32);
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 4.0f32));
+                let mut dust2: Ref<dust::Object> =
+                    dust::new_dust_direct(g, position, 16i32, 16i32, dust_type, 0.0f32, 0.0f32, 100i32, Color::transparent(), 1.3f32);
+                {
+                    let v_ = &dust2.velocity;
+                    let n_ = (v_.get().y - 1.2f32);
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                dust2.velocity.set(Vector2::op_multiply_vector2_f32(dust2.velocity.get(), 2.0f32));
+                i += 1;
+            }
+        }
+        let mut num5: i32 = (y + 1i32);
+        if ((!g.grid.at(x, num5).is_null() && !unsafe { g.tile_id_sets.platforms.r() }.at((g.grid.at(x, num5).type_.get() as i32) as usize).get())
+            && (tile::top_slope(g, g.grid.at(x, num5)) || tile::half_brick(g, g.grid.at(x, num5))))
+        {
+            world_gen::slope_tile(g, x, num5, 0i32, false, true);
+            if (g.main.net_mode.get() != 0i32) {
+                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (num5 as f32), 0.0f32, 0i32, 0i32, 0i32);
+            }
+        }
+        num5 = (y - 1i32);
+        if ((!g.grid.at(x, num5).is_null() && !unsafe { g.tile_id_sets.platforms.r() }.at((g.grid.at(x, num5).type_.get() as i32) as usize).get())
+            && tile::bottom_slope(g, g.grid.at(x, num5)))
+        {
+            world_gen::slope_tile(g, x, num5, 0i32, false, true);
+            if (g.main.net_mode.get() != 0i32) {
+                crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (num5 as f32), 0.0f32, 0i32, 0i32, 0i32);
+            }
+        }
+        {
+            let mut j: i32 = (x - 1i32);
+            while (j <= (x + 1i32)) {
+                {
+                    let mut k: i32 = (y - 1i32);
+                    while (k <= (y + 1i32)) {
+                        'c5: {
+                            let mut tile: TileRef<'a> = g.grid.at(j, k);
+                            if ((!tile::active(g, tile) || (tile_type == (tile.type_.get() as i32)))
+                                || (((((((((tile.type_.get() as i32) != 2i32) && ((tile.type_.get() as i32) != 23i32))
+                                    && ((tile.type_.get() as i32) != 60i32))
+                                    && ((tile.type_.get() as i32) != 70i32))
+                                    && ((tile.type_.get() as i32) != 109i32))
+                                    && ((tile.type_.get() as i32) != 199i32))
+                                    && ((tile.type_.get() as i32) != 477i32))
+                                    && ((tile.type_.get() as i32) != 492i32)))
+                            {
+                                break 'c5;
+                            }
+                            let mut flag: bool = true;
+                            {
+                                let mut l: i32 = (j - 1i32);
+                                while (l <= (j + 1i32)) {
+                                    {
+                                        let mut m: i32 = (k - 1i32);
+                                        while (m <= (k + 1i32)) {
+                                            if !world_gen::solid_tile_i32_i32_bool(g, l, m, false) {
+                                                flag = false;
+                                            }
+                                            m += 1;
+                                        }
+                                    }
+                                    l += 1;
+                                }
+                            }
+                            if flag {
+                                world_gen::kill_tile(g, j, k, true, false, false);
+                                if (g.main.net_mode.get() != 0i32) {
+                                    crate::sync::send_data(
+                                        g,
+                                        17i32,
+                                        (-1i32),
+                                        (-1i32),
+                                        Default::default(),
+                                        0i32,
+                                        (j as f32),
+                                        (k as f32),
+                                        1.0f32,
+                                        0i32,
+                                        0i32,
+                                        0i32,
+                                    );
+                                }
+                            }
+                        }
+                        k += 1;
+                    }
+                }
+                j += 1;
+            }
+        }
+        return true;
+    }
+    if ((over_liquid_type >= 0i32) && !collision::empty_tile(g, x, y, true)) {
+        return true;
+    }
+    let mut tile2: TileRef<'a> = g.grid.at(x, y);
+    if tile2.is_null() {
+        return false;
+    }
+    if (((tile2.type_.get() as i32) < 0i32) || ((tile2.type_.get() as i32) >= (g.tile_id.count.get() as i32))) {
+        return false;
+    }
+    if (unsafe { g.main.tile_solid.r() }.at((tile2.type_.get() as i32) as usize).get()
+        && !unsafe { g.tile_id_sets.platforms.r() }.at((tile2.type_.get() as i32) as usize).get())
+    {
+        return ((tile2.type_.get() as i32) == 380i32);
+    }
+    return true;
+}
+
+/// `DelegateMethods.SpreadWater` (DelegateMethods.cs:601).
+pub fn spread_water<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if (Vector2::distance_vector2_vector2(g.delegate_methods.v2_1.get(), Vector2::new_f32_f32((x as f32), (y as f32))) > g.delegate_methods.f_1.get()) {
+        return false;
+    }
+    if world_gen::place_liquid(g, x, y, 0u8, 255u8) {
+        let mut position: Vector2 = Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32));
+        let mut type_: i32 = dust::dust_water(g);
+        {
+            let mut i: i32 = 0i32;
+            while (i < 3i32) {
+                let mut dust: Ref<dust::Object> = dust::new_dust_direct(g, position, 16i32, 16i32, type_, 0.0f32, 0.0f32, 100i32, Color::transparent(), 2.2f32);
+                dust.no_gravity.set(true);
+                {
+                    let v_ = &dust.velocity;
+                    let n_ = (v_.get().y - 1.2f32);
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                dust.velocity.set(Vector2::op_multiply_vector2_f32(dust.velocity.get(), 7.0f32));
+                let mut dust2: Ref<dust::Object> =
+                    dust::new_dust_direct(g, position, 16i32, 16i32, type_, 0.0f32, 0.0f32, 100i32, Color::transparent(), 1.3f32);
+                {
+                    let v_ = &dust2.velocity;
+                    let n_ = (v_.get().y - 1.2f32);
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+                dust2.velocity.set(Vector2::op_multiply_vector2_f32(dust2.velocity.get(), 4.0f32));
+                i += 1;
+            }
+        }
+        return true;
+    }
+    return false;
 }

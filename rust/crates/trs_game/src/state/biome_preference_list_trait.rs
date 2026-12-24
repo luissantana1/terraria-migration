@@ -12,6 +12,60 @@ pub fn add_affection_level_a_shopping_biome<'a>(
     this.biome_preference_list_trait_preferences.get().add(biome_preference_list_trait_biome_preference::new(g, level, biome.clone()));
 }
 
+/// `GameContent.Personalities.BiomePreferenceListTrait.ApplyPreference` (BiomePreferenceListTrait.cs:55).
+#[inline]
+pub fn apply_preference<'a>(
+    g: &'a Gen,
+    this: &Ref<i_shop_personality_trait::Object>,
+    mut preference: Ref<biome_preference_list_trait_biome_preference::Object>,
+    mut info: helper_info::Struct,
+    mut shop_helper_instance: Ref<shop_helper::Object>,
+) {
+    let mut name_key: Str = preference.biome.get().name_key.get();
+    match preference.affection.get() {
+        100i32 => {
+            shop_helper::love_biome(g, &shop_helper_instance, name_key.clone());
+        }
+        50i32 => {
+            shop_helper::like_biome(g, &shop_helper_instance, name_key.clone());
+        }
+        (-50i32) => {
+            shop_helper::dislike_biome(g, &shop_helper_instance, name_key.clone());
+        }
+        (-100i32) => {
+            shop_helper::hate_biome(g, &shop_helper_instance, name_key.clone());
+        }
+        _ => {}
+    }
+}
+
+/// `GameContent.Personalities.BiomePreferenceListTrait.ModifyShopPrice` (BiomePreferenceListTrait.cs:38).
+#[inline]
+pub fn modify_shop_price<'a>(
+    g: &'a Gen,
+    this: &Ref<i_shop_personality_trait::Object>,
+    mut info: helper_info::Struct,
+    mut shop_helper_instance: Ref<shop_helper::Object>,
+) {
+    let mut biome_preference: Ref<biome_preference_list_trait_biome_preference::Object> = Default::default();
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.biome_preference_list_trait_preferences.r() }.count()) {
+            let mut biome_preference2: Ref<biome_preference_list_trait_biome_preference::Object> =
+                unsafe { this.biome_preference_list_trait_preferences.r() }.get(i);
+            if (a_shopping_biome::v_is_in_biome(g, &biome_preference2.biome.get(), info.player.clone())
+                && (biome_preference.is_null() || (biome_preference.affection.get() < biome_preference2.affection.get())))
+            {
+                biome_preference = biome_preference2.clone();
+            }
+            i += 1;
+        }
+    }
+    if !biome_preference.is_null() {
+        biome_preference_list_trait::apply_preference(g, this, biome_preference.clone(), info.clone(), shop_helper_instance.clone());
+    }
+}
+
 /// `GameContent.Personalities.BiomePreferenceListTrait..ctor` (BiomePreferenceListTrait.cs:23).
 pub fn init<'a>(g: &'a Gen, this: &Ref<i_shop_personality_trait::Object>) {
     this.biome_preference_list_trait_preferences.set(List::<Ref<biome_preference_list_trait_biome_preference::Object>>::new());

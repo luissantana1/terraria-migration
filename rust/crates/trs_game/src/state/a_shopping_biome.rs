@@ -51,3 +51,21 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// The virtual `GameContent.Personalities.AShoppingBiome.IsInBiome`.
+pub fn v_is_in_biome<'a>(g: &'a Gen, this: &Ref<a_shopping_biome::Object>, player: Ref<player::Object>) -> bool {
+    match this.kind.get() {
+        a_shopping_biome::KIND_OCEAN_BIOME => ocean_biome::is_in_biome(g, this, player),
+        a_shopping_biome::KIND_FOREST_BIOME => forest_biome::is_in_biome(g, this, player),
+        a_shopping_biome::KIND_SNOW_BIOME => snow_biome::is_in_biome(g, this, player),
+        a_shopping_biome::KIND_DESERT_BIOME => desert_biome::is_in_biome(g, this, player),
+        a_shopping_biome::KIND_JUNGLE_BIOME => jungle_biome::is_in_biome(g, this, player),
+        a_shopping_biome::KIND_UNDERGROUND_BIOME => underground_biome::is_in_biome(g, this, player),
+        a_shopping_biome::KIND_HALLOW_BIOME => hallow_biome::is_in_biome(g, this, player),
+        a_shopping_biome::KIND_MUSHROOM_BIOME => mushroom_biome::is_in_biome(g, this, player),
+        a_shopping_biome::KIND_DUNGEON_BIOME => dungeon_biome::is_in_biome(g, this, player),
+        a_shopping_biome::KIND_CORRUPTION_BIOME => corruption_biome::is_in_biome(g, this, player),
+        a_shopping_biome::KIND_CRIMSON_BIOME => crimson_biome::is_in_biome(g, this, player),
+        _ => cut("AShoppingBiome.IsInBiome of a class the generator does not make"),
+    }
+}

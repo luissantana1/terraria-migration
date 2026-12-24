@@ -9,3 +9,42 @@ pub struct Struct {
     pub other: Str,
 }
 trs_worldgen::struct_val!(Struct { item_type = "ItemType", proj_type = "ProjType", other = "Other" });
+
+/// `GameContent.PlayerNPCHitSource.Equals` (PlayerNPCHitSource.cs:53).
+#[inline]
+pub fn equals_player_npc_hit_source<'a>(g: &'a Gen, this: &mut player_npc_hit_source::Struct, mut other: player_npc_hit_source::Struct) -> bool {
+    if ((this.item_type == other.item_type) && (this.proj_type == other.proj_type)) {
+        return (this.other.clone() == other.other.clone());
+    }
+    return false;
+}
+
+/// `GameContent.PlayerNPCHitSource.FromItem` (PlayerNPCHitSource.cs:38).
+#[inline]
+pub fn from_item<'a>(g: &'a Gen, mut item_type: i32) -> player_npc_hit_source::Struct {
+    return player_npc_hit_source::new(g, item_type, 0i32, Default::default());
+}
+
+/// `GameContent.PlayerNPCHitSource.FromProjectile` (PlayerNPCHitSource.cs:43).
+#[inline]
+pub fn from_projectile<'a>(g: &'a Gen, mut proj_type: i32) -> player_npc_hit_source::Struct {
+    return player_npc_hit_source::new(g, 0i32, proj_type, Default::default());
+}
+
+/// `GameContent.PlayerNPCHitSource..ctor` (PlayerNPCHitSource.cs:6).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut item_type: i32, mut proj_type: i32, mut other: Str) -> player_npc_hit_source::Struct {
+    let mut this = Struct::default();
+
+    this.item_type = item_type;
+    this.proj_type = proj_type;
+    this.other = other.clone();
+
+    this
+}
+
+/// `GameContent.PlayerNPCHitSource.op_Equality` (PlayerNPCHitSource.cs:76).
+#[inline]
+pub fn op_equality<'a>(g: &'a Gen, mut left: player_npc_hit_source::Struct, mut right: player_npc_hit_source::Struct) -> bool {
+    return player_npc_hit_source::equals_player_npc_hit_source(g, &mut left, right.clone());
+}

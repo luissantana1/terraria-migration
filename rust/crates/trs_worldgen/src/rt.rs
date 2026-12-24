@@ -184,7 +184,7 @@ impl<T: Clone> Arr<T> {
             _ => false,
         }
     }
-    pub(crate) fn address(&self) -> usize {
+    pub fn address(&self) -> usize {
         self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
     }
 }
@@ -233,7 +233,7 @@ impl<T> Ref<T> {
             _ => false,
         }
     }
-    pub(crate) fn address(&self) -> usize {
+    pub fn address(&self) -> usize {
         self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
     }
 }
@@ -426,7 +426,7 @@ impl<T: Clone> List<T> {
     pub fn is_null(&self) -> bool {
         self.0.is_none()
     }
-    pub(crate) fn address(&self) -> usize {
+    pub fn address(&self) -> usize {
         self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
     }
 }
@@ -439,10 +439,32 @@ impl<T: Clone> List<T> {
     pub fn skip(&self, n: i32) -> Self {
         self.made(|v| v.into_iter().skip(n.max(0) as usize).collect())
     }
+    pub fn remove_range(&self, from: i32, n: i32) {
+        if from < 0 || n < 0 || from + n > self.count() {
+            throw("ArgumentException: RemoveRange");
+        }
+        (0..n).for_each(|_| self.remove_at(from));
+    }
     pub fn concat(&self, o: &Self) -> Self {
         self.made(|mut v| {
             v.extend(o.to_vec());
             v
+        })
+    }
+    /// `Except`: what the other list does not have, each only once.
+    pub fn except(&self, o: &Self) -> Self
+    where
+        T: PartialEq,
+    {
+        let gone = o.to_vec();
+        self.made(|v| {
+            let mut kept: Vec<T> = Vec::new();
+            v.into_iter().for_each(|x| {
+                if !gone.contains(&x) && !kept.contains(&x) {
+                    kept.push(x);
+                }
+            });
+            kept
         })
     }
     pub fn take_while(&self, mut f: impl FnMut(T) -> bool) -> Self {
@@ -651,6 +673,55 @@ impl<T: Clone + Default> Arr<T> {
     }
 }
 
+/// `T[,,]`: a shared reference, null by default.
+pub struct Arr3<T>(Arr<T>, [i32; 3]);
+
+impl<T> Clone for Arr3<T> {
+    fn clone(&self) -> Self {
+        Arr3(self.0.clone(), self.1)
+    }
+}
+impl<T> Default for Arr3<T> {
+    fn default() -> Self {
+        Arr3(Arr(None), [0; 3])
+    }
+}
+impl<T: Clone> Arr3<T> {
+    pub fn from_vec(size: [i32; 3], v: Vec<T>) -> Self {
+        assert_eq!(v.len(), size.iter().map(|n| *n as usize).product::<usize>());
+        Arr3(Arr::from_vec(v), size)
+    }
+    #[inline(always)]
+    pub fn at(&self, i: i32, j: i32, k: i32) -> &Var<T> {
+        if self.is_null() {
+            null()
+        }
+        for (x, n) in [i, j, k].into_iter().zip(self.1) {
+            if x as u32 >= n as u32 {
+                out_of_range(x as usize, n as usize)
+            }
+        }
+        self.0.at(((i * self.1[1] + j) * self.1[2] + k) as usize)
+    }
+    pub fn is_null(&self) -> bool {
+        self.0.is_null()
+    }
+    pub fn get_length(&self, dimension: i32) -> i32 {
+        self.1[dimension as usize]
+    }
+    pub fn size(&self) -> [i32; 3] {
+        self.1
+    }
+    pub(crate) fn flat(&self) -> &Arr<T> {
+        &self.0
+    }
+}
+impl<T: Clone + Default> Arr3<T> {
+    pub fn new(a: i32, b: i32, c: i32) -> Self {
+        Arr3(Arr::new(a * b * c), [a, b, c])
+    }
+}
+
 /// `Terraria.DataStructures.DoubleStack<T>`: a list that grows at both ends. Its `PopBack` and `PeekBack` give the empty place behind the last entry;
 /// nothing uses them.
 pub struct DoubleStack<T>(Queue<T>);
@@ -749,7 +820,7 @@ impl<T: Clone> Queue<T> {
     pub fn to_list(&self) -> List<T> {
         List::from_vec(self.to_vec())
     }
-    pub(crate) fn address(&self) -> usize {
+    pub fn address(&self) -> usize {
         self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
     }
 }
@@ -846,7 +917,7 @@ impl<K: Clone + Eq + std::hash::Hash, V: Clone + Default> Map<K, V> {
     pub fn to_vec(&self) -> Vec<(K, V)> {
         self.with(|m| m.slots.iter().flatten().cloned().collect())
     }
-    pub(crate) fn address(&self) -> usize {
+    pub fn address(&self) -> usize {
         self.0.as_ref().map_or(0, |a| Rc::as_ptr(a) as *const u8 as usize)
     }
 }
@@ -919,7 +990,7 @@ impl<T: Clone + Eq + std::hash::Hash> Set<T> {
     pub fn is_null(&self) -> bool {
         self.0.is_null()
     }
-    pub(crate) fn address(&self) -> usize {
+    pub fn address(&self) -> usize {
         self.0.address()
     }
 }
@@ -996,6 +1067,13 @@ pub struct Pair<A: Clone, B: Clone> {
     pub item1: Var<A>,
     pub item2: Var<B>,
 }
+/// `Tuple<A, B, C>`.
+#[derive(Default)]
+pub struct Triple<A: Clone, B: Clone, C: Clone> {
+    pub item1: Var<A>,
+    pub item2: Var<B>,
+    pub item3: Var<C>,
+}
 
 /// `List<T>.Enumerator`.
 pub struct Enumerator<T> {
@@ -1026,6 +1104,10 @@ impl Default for Rand {
 impl Rand {
     pub fn new(seed: i32) -> Self {
         Rand(UnsafeCell::new(terraria_rs::unified_random::UnifiedRandom::new(seed)))
+    }
+    /// `UnifiedRandom.SetSeed`.
+    pub fn set_seed(&self, seed: i32) {
+        self.with(|r| *r = terraria_rs::unified_random::UnifiedRandom::new(seed))
     }
     #[inline(always)]
     pub fn with<R>(&self, f: impl FnOnce(&mut terraria_rs::unified_random::UnifiedRandom) -> R) -> R {
@@ -1064,6 +1146,10 @@ impl Rand {
 pub struct Str(pub Option<Rc<str>>);
 
 impl Str {
+    /// Texts of the game (`NetworkText`) are compared as what they say.
+    pub fn same(&self, o: &Str) -> bool {
+        self == o
+    }
     pub fn new(s: &str) -> Self {
         Str(Some(s.into()))
     }

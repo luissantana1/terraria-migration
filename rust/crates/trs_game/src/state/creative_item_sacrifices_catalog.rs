@@ -36,3 +36,18 @@ pub fn class_start<'a>(g: &'a Gen) {
         })
     });
 }
+
+/// `GameContent.Creative.CreativeItemSacrificesCatalog.TryGetSacrificeCountCapToUnlockInfiniteItems` (CreativeItemSacrificesCatalog.cs:92).
+#[inline]
+pub fn try_get_sacrifice_count_cap_to_unlock_infinite_items<'a>(
+    g: &'a Gen,
+    this: &Ref<creative_item_sacrifices_catalog::Object>,
+    mut item_id: i32,
+    amount_needed: &mut i32,
+) -> bool {
+    let mut value: i32 = Default::default();
+    if g.content_samples.creative_research_item_persistent_id_override.get().try_get_value(&item_id, &mut value) {
+        item_id = value;
+    }
+    return this.sacrifice_count_needed_by_item_id.get().try_get_value(&item_id, &mut (*amount_needed));
+}

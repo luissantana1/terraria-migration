@@ -23,3 +23,89 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.item_pickup_condition.listeners.set(Map::<i16, List<Ref<achievement_condition::Object>>>::new())
     });
 }
+
+/// `GameContent.Achievements.ItemPickupCondition.Create` (ItemPickupCondition.cs:64).
+#[inline]
+pub fn create_i16<'a>(g: &'a Gen, mut item: i16) -> Ref<achievement_condition::Object> {
+    return item_pickup_condition::new_i16(g, item);
+}
+
+/// `GameContent.Achievements.ItemPickupCondition.Create` (ItemPickupCondition.cs:59).
+#[inline]
+pub fn create_i16s<'a>(g: &'a Gen, mut items: Arr<i16>) -> Ref<achievement_condition::Object> {
+    return item_pickup_condition::new_i16s(g, items.clone());
+}
+
+/// `GameContent.Achievements.ItemPickupCondition.ItemPickupListener` (ItemPickupCondition.cs:47).
+#[inline]
+pub fn item_pickup_listener<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut item_id: i16, mut count: i32) {
+    if ((player.who_am_i.get() != g.main.my_player.get()) || !g.item_pickup_condition.listeners.get().contains_key(&item_id)) {
+        return;
+    }
+    {
+        let s1_ = g.item_pickup_condition.listeners.get().get(&item_id);
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<achievement_condition::Object> = s1_.get(i1_);
+            achievement_condition::v_complete(g, &item);
+        }
+    }
+}
+
+/// `GameContent.Achievements.ItemPickupCondition.ListenForPickup` (ItemPickupCondition.cs:30).
+#[inline]
+pub fn listen_for_pickup<'a>(g: &'a Gen, mut condition: Ref<achievement_condition::Object>) {
+    if !g.item_pickup_condition.is_listener_hooked.get() {
+        g.item_pickup_condition.is_listener_hooked.set(true);
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { condition.item_pickup_condition_item_ids.r() }.len()) {
+            if !g.item_pickup_condition.listeners.get().contains_key(&unsafe { condition.item_pickup_condition_item_ids.r() }.at((i) as usize).get()) {
+                g.item_pickup_condition
+                    .listeners
+                    .get()
+                    .set(unsafe { condition.item_pickup_condition_item_ids.r() }.at((i) as usize).get(), List::<Ref<achievement_condition::Object>>::new());
+            }
+            g.item_pickup_condition.listeners.get().get(&unsafe { condition.item_pickup_condition_item_ids.r() }.at((i) as usize).get()).add(condition.clone());
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Achievements.ItemPickupCondition..ctor` (ItemPickupCondition.cs:16).
+pub fn init_i16<'a>(g: &'a Gen, this: &Ref<achievement_condition::Object>, mut item_id: i16) {
+    achievement_condition::init(g, this, crate::given::join(&[&Str::new("ITEM_PICKUP_"), &Str::new(&(item_id).to_string())]));
+    this.item_pickup_condition_item_ids.set(Arr::<i16>::from_vec(vec![item_id]));
+    item_pickup_condition::listen_for_pickup(g, this.clone());
+}
+
+/// `GameContent.Achievements.ItemPickupCondition..ctor` (ItemPickupCondition.cs:16).
+#[inline]
+pub fn new_i16<'a>(g: &'a Gen, mut item_id: i16) -> Ref<achievement_condition::Object> {
+    let o_ = {
+        let o_ = Ref::new(achievement_condition::Object::default());
+        o_.kind.set(achievement_condition::KIND_ITEM_PICKUP_CONDITION);
+        o_
+    };
+    init_i16(g, &o_, item_id);
+    o_
+}
+
+/// `GameContent.Achievements.ItemPickupCondition..ctor` (ItemPickupCondition.cs:23).
+pub fn init_i16s<'a>(g: &'a Gen, this: &Ref<achievement_condition::Object>, mut item_ids: Arr<i16>) {
+    achievement_condition::init(g, this, crate::given::join(&[&Str::new("ITEM_PICKUP_"), &Str::new(&(item_ids.at((0i32) as usize).get()).to_string())]));
+    this.item_pickup_condition_item_ids.set(item_ids.clone());
+    item_pickup_condition::listen_for_pickup(g, this.clone());
+}
+
+/// `GameContent.Achievements.ItemPickupCondition..ctor` (ItemPickupCondition.cs:23).
+#[inline]
+pub fn new_i16s<'a>(g: &'a Gen, mut item_ids: Arr<i16>) -> Ref<achievement_condition::Object> {
+    let o_ = {
+        let o_ = Ref::new(achievement_condition::Object::default());
+        o_.kind.set(achievement_condition::KIND_ITEM_PICKUP_CONDITION);
+        o_
+    };
+    init_i16s(g, &o_, item_ids);
+    o_
+}

@@ -75,17 +75,26 @@ impl Statics {
     }
 }
 
+/// `WorldItem.ApplyMovement` (WorldItem.cs:1082).
+#[inline]
+pub fn apply_movement<'a>(g: &'a Gen, this: &Ref<world_item::Object>, wet_velocity: &mut Vector2) {
+    if this.wet.get() {
+        this.position.set(Vector2::op_addition(this.position.get(), (*wet_velocity)));
+    } else {
+        this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+    }
+}
+
 /// `WorldItem.ApplySpawnOwnership` (WorldItem.cs:292).
+#[inline]
 pub fn apply_spawn_ownership<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut owner: i32, mut local_player_index: i32) {
     match owner {
         1i32 => {
-            if (local_player_index == 255i32) {
+            if ((g.main.net_mode.get() == 2i32) && (local_player_index == 255i32)) {
                 ();
-            } else {
-                {
-                    world_item::reserve_for(g, this, local_player_index, g.world_item.default_grab_delay.get());
-                    return;
-                }
+            } else if (g.main.net_mode.get() != 0i32) {
+                world_item::reserve_for(g, this, local_player_index, g.world_item.default_grab_delay.get());
+                return;
             }
         }
         2i32 => {
@@ -98,8 +107,58 @@ pub fn apply_spawn_ownership<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut
         }
         _ => {}
     }
-    {
+    if (g.main.net_mode.get() != 0i32) {
         world_item::find_owner(g, this, false);
+    }
+}
+
+/// `WorldItem.CanShimmerAtPosition` (WorldItem.cs:763).
+#[inline]
+pub fn can_shimmer_at_position<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> bool {
+    if !item::can_shimmer(g, &this.inner.get()) {
+        return false;
+    }
+    let mut num: i32 = i32_f64(((world_item::entity_get_center(g, this).x / 16.0f32) as f64));
+    let mut num2: i32 = i32_f64((((this.position.get().y / 16.0f32) - 1.0f32) as f64));
+    let mut tile: TileRef<'a> = g.grid.at(num, num2);
+    if ((world_gen::in_world_i32_i32_i32(g, num, num2, 0i32) && !tile.is_null()) && ((tile.liquid.get() as i32) != 0i32)) {
+        return tile::shimmer(g, tile);
+    }
+    return false;
+}
+
+/// `WorldItem.CheckInWorld` (WorldItem.cs:578).
+#[inline]
+pub fn check_in_world<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    if !world_gen::in_world_point_i32(g, utils::to_tile_coordinates_vector2(g, this.position.get()), 20i32) {
+        if g.item_id_sets.recoverable_important_item.get().at((world_item::get_type(g, this)) as usize).get() {
+            let mut p: Point = (if ((!this.instanced.get() && (g.main.net_mode.get() != 0i32)) || (main::get_local_player(g).spawn_x.get() < 0i32)) {
+                Point::new(g.main.spawn_tile_x.get(), g.main.spawn_tile_y.get())
+            } else {
+                Point::new(main::get_local_player(g).spawn_x.get(), main::get_local_player(g).spawn_y.get())
+            });
+            world_item::entity_set_center(g, this, utils::to_world_coordinates_point_f32_f32(g, p, 8.0f32, 8.0f32));
+            this.velocity.set(Vector2::zero());
+        } else {
+            world_item::turn_to_air(g, this);
+        }
+        world_item::sync_item(g, this);
+    }
+}
+
+/// `WorldItem.CheckLavaDeath` (WorldItem.cs:688).
+#[inline]
+pub fn check_lava_death<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    if ((this.player_index_the_item_is_reserved_for.get() != g.main.my_player.get()) || world_item::get_is_air(g, this)) {
+        return;
+    }
+    if (world_item::get_type(g, this) == 267i32) {
+        world_item::voodoo_doll_lava_death(g, this);
+        return;
+    }
+    let mut rare: i32 = this.inner.get().rare.get();
+    if (((rare == 0i32) || (rare == (-1i32))) && !g.item_id_sets.is_lava_immune_regardless_of_rarity.get().at((world_item::get_type(g, this)) as usize).get()) {
+        world_item::turn_to_air_and_sync(g, this);
     }
 }
 
@@ -128,6 +187,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     npcid::class_start(g);
     npcid_sets::class_start(g);
     player_item_slot_id::class_start(g);
+    sound_id::class_start(g);
     tile_id_sets::class_start(g);
     item::class_start(g);
     lang::class_start(g);
@@ -143,25 +203,200 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.WorldItem", || static_new(g));
 }
 
+/// `WorldItem.DespawnIfMeetingConditions` (WorldItem.cs:646).
+pub fn despawn_if_meeting_conditions<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    if (this.player_index_the_item_is_reserved_for.get() != g.main.my_player.get()) {
+        return;
+    }
+    if (((((world_item::get_type(g, this) == 75i32) && g.main.day_time.get()) && !g.main.remix_world.get()) && !this.shimmered.get())
+        && !this.being_grabbed.get())
+    {
+        {
+            let mut i: i32 = 0i32;
+            while (i < 10i32) {
+                crate::effects::new_dust(
+                    g,
+                    dust::new_dust,
+                    this.position.get(),
+                    this.width.get(),
+                    this.height.get(),
+                    15i32,
+                    this.velocity.get().x,
+                    this.velocity.get().y,
+                    150i32,
+                    Default::default(),
+                    1.2f32,
+                );
+                i += 1;
+            }
+        }
+        {
+            let mut j: i32 = 0i32;
+            while (j < 3i32) {
+                crate::effects::new_gore(
+                    g,
+                    gore::new_gore,
+                    this.position.get(),
+                    Vector2::new_f32_f32(this.velocity.get().x, this.velocity.get().y),
+                    g.rand().next_i32_i32(16i32, 18i32),
+                    1.0f32,
+                );
+                j += 1;
+            }
+        }
+        world_item::turn_to_air_and_sync(g, this);
+    }
+    if ((world_item::get_type(g, this) == 4143i32) && (this.time_since_item_spawned.get() > 300i32)) {
+        {
+            let mut k: i32 = 0i32;
+            while (k < 20i32) {
+                crate::effects::new_dust(
+                    g,
+                    dust::new_dust,
+                    this.position.get(),
+                    this.width.get(),
+                    this.height.get(),
+                    15i32,
+                    this.velocity.get().x,
+                    this.velocity.get().y,
+                    150i32,
+                    Color::lerp(Color::cornflower_blue(), Color::indigo(), utils::next_float_unified_random(g, g.rand().clone())),
+                    1.2f32,
+                );
+                k += 1;
+            }
+        }
+        world_item::turn_to_air_and_sync(g, this);
+    }
+    if ((world_item::get_type(g, this) == 3822i32) && !g.dd2_event.ongoing.get()) {
+        let mut num: i32 = g.rand().next_i32_i32(18i32, 24i32);
+        {
+            let mut l: i32 = 0i32;
+            while (l < num) {
+                let mut num2: i32 = crate::effects::new_dust(
+                    g,
+                    dust::new_dust,
+                    world_item::entity_get_center(g, this),
+                    0i32,
+                    0i32,
+                    61i32,
+                    0.0f32,
+                    0.0f32,
+                    0i32,
+                    Default::default(),
+                    1.7f32,
+                );
+                unsafe { g.main.dust.r() }
+                    .at((num2) as usize)
+                    .get()
+                    .velocity
+                    .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num2) as usize).get().velocity.get(), 8.0f32));
+                {
+                    let hv_ = unsafe { g.main.dust.r() }.at((num2) as usize).get();
+                    let v_ = &hv_.velocity;
+                    let mut t_ = v_.get();
+                    t_.y -= 1.0;
+                    v_.set(t_);
+                }
+                unsafe { g.main.dust.r() }.at((num2) as usize).get().position.set(Vector2::lerp_vector2_vector2_f32(
+                    unsafe { g.main.dust.r() }.at((num2) as usize).get().position.get(),
+                    world_item::entity_get_center(g, this),
+                    0.5f32,
+                ));
+                unsafe { g.main.dust.r() }.at((num2) as usize).get().no_gravity.set(true);
+                unsafe { g.main.dust.r() }.at((num2) as usize).get().no_light.set(true);
+                l += 1;
+            }
+        }
+        world_item::turn_to_air_and_sync(g, this);
+    }
+}
+
+/// `Entity.Distance` (Entity.cs:195).
+#[inline]
+pub fn entity_distance<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut other: Vector2) -> f32 {
+    return Vector2::distance_vector2_vector2(world_item::entity_get_center(g, this), other);
+}
+
+/// `Entity.get_Bottom` (Entity.cs:124).
+#[inline]
+pub fn entity_get_bottom<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.position().get().x + ((this.width().get() as f32) / 2.0f32)), (this.position().get().y + (this.height().get() as f32)));
+}
+
+/// `Entity.get_BottomLeft` (Entity.cs:136).
+#[inline]
+pub fn entity_get_bottom_left<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Vector2 {
+    return Vector2::new_f32_f32(this.position().get().x, (this.position().get().y + (this.height().get() as f32)));
+}
+
+/// `Entity.get_BottomRight` (Entity.cs:148).
+#[inline]
+pub fn entity_get_bottom_right<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.position().get().x + (this.width().get() as f32)), (this.position().get().y + (this.height().get() as f32)));
+}
+
 /// `Entity.get_Center` (Entity.cs:52).
 #[inline]
 pub fn entity_get_center<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Vector2 {
     return Vector2::new_f32_f32(
-        (this.position.get().x + ((this.width.get() as f32) / 2.0f32)),
-        (this.position.get().y + ((this.height.get() as f32) / 2.0f32)),
+        (this.position().get().x + ((this.width().get() as f32) / 2.0f32)),
+        (this.position().get().y + ((this.height().get() as f32) / 2.0f32)),
     );
 }
 
 /// `Entity.get_Hitbox` (Entity.cs:173).
 #[inline]
 pub fn entity_get_hitbox<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Rectangle {
-    return Rectangle::new(i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), this.width.get(), this.height.get());
+    return Rectangle::new(i32_f64((this.position().get().x as f64)), i32_f64((this.position().get().y as f64)), this.width().get(), this.height().get());
+}
+
+/// `Entity.get_Right` (Entity.cs:76).
+#[inline]
+pub fn entity_get_right<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.position().get().x + (this.width().get() as f32)), (this.position().get().y + ((this.height().get() as f32) / 2.0f32)));
+}
+
+/// `Entity.get_Size` (Entity.cs:160).
+#[inline]
+pub fn entity_get_size<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.width().get() as f32), (this.height().get() as f32));
+}
+
+/// `Entity.get_Top` (Entity.cs:88).
+#[inline]
+pub fn entity_get_top<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.position().get().x + ((this.width().get() as f32) / 2.0f32)), this.position().get().y);
+}
+
+/// `Entity.get_TopLeft` (Entity.cs:100).
+#[inline]
+pub fn entity_get_top_left<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Vector2 {
+    return this.position().get();
+}
+
+/// `Entity.get_TopRight` (Entity.cs:112).
+#[inline]
+pub fn entity_get_top_right<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.position().get().x + (this.width().get() as f32)), this.position().get().y);
+}
+
+/// `Entity.set_Bottom` (Entity.cs:128).
+#[inline]
+pub fn entity_set_bottom<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut value: Vector2) {
+    this.position().set(Vector2::new_f32_f32((value.x - ((this.width().get() as f32) / 2.0f32)), (value.y - (this.height().get() as f32))));
 }
 
 /// `Entity.set_Center` (Entity.cs:56).
 #[inline]
 pub fn entity_set_center<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut value: Vector2) {
-    this.position.set(Vector2::new_f32_f32((value.x - ((this.width.get() as f32) / 2.0f32)), (value.y - ((this.height.get() as f32) / 2.0f32))));
+    this.position().set(Vector2::new_f32_f32((value.x - ((this.width().get() as f32) / 2.0f32)), (value.y - ((this.height().get() as f32) / 2.0f32))));
+}
+
+/// `Entity.set_Right` (Entity.cs:80).
+#[inline]
+pub fn entity_set_right<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut value: Vector2) {
+    this.position().set(Vector2::new_f32_f32((value.x - (this.width().get() as f32)), (value.y - ((this.height().get() as f32) / 2.0f32))));
 }
 
 /// `WorldItem.FindOwner` (WorldItem.cs:188).
@@ -223,7 +458,7 @@ pub fn find_owner<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut force_assi
                 i += 1;
             }
         }
-        if (num2 != 255i32) {
+        if ((g.main.net_mode.get() != 0i32) && (num2 != 255i32)) {
             let mut obj: Ref<player::Object> = unsafe { g.main.player.r() }.at((num2) as usize).get();
             let mut item_grab_range: i32 = player::get_item_grab_range_world_item(g, &obj, this.clone());
             let mut hitbox: Rectangle = player::entity_get_hitbox(g, &obj);
@@ -253,6 +488,12 @@ pub fn get_active<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> bool {
     return (world_item::get_type(g, this) != 0i32);
 }
 
+/// `WorldItem.get_color` (WorldItem.cs:86).
+#[inline]
+pub fn get_color<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Color {
+    return this.inner.get().color.get();
+}
+
 /// `WorldItem.get_IsACoin` (WorldItem.cs:104).
 #[inline]
 pub fn get_is_a_coin<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> bool {
@@ -265,10 +506,361 @@ pub fn get_is_air<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> bool {
     return item::get_is_air(g, &this.inner.get());
 }
 
+/// `WorldItem.GetItemSource_Misc` (WorldItem.cs:1684).
+#[inline]
+pub fn get_item_source_misc<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut item_source_id: i32) -> Ref<i_entity_source::Object> {
+    return entity_source_by_item_source_id::new(g, Entity::from(this.clone()), item_source_id);
+}
+
 /// `WorldItem.get_maxStack` (WorldItem.cs:98).
 #[inline]
 pub fn get_max_stack<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> i32 {
     return this.inner.get().max_stack.get();
+}
+
+/// `WorldItem.GetNPCSource_FromThis` (WorldItem.cs:1679).
+#[inline]
+pub fn get_npc_source_from_this<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> Ref<i_entity_source::Object> {
+    return entity_source_parent::new(g, Entity::from(this.clone()));
+}
+
+/// `WorldItem.GetPickedUpByMonsters_Money` (WorldItem.cs:1126).
+pub fn get_picked_up_by_monsters_money<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    let mut rectangle: Rectangle =
+        Rectangle::new(i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), this.width.get(), this.height.get());
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            'c1: {
+                let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+                if ((((((!n_pc.active.get() || (n_pc.life_max.get() <= 5i32)) || n_pc.friendly.get()) || n_pc.immortal.get()) || n_pc.dont_take_damage.get())
+                    || n_pc.spawned_from_statue.get())
+                    || unsafe { g.npcid_sets.cant_take_lunch_money.r() }.at((n_pc.type_.get()) as usize).get())
+                {
+                    break 'c1;
+                }
+                let mut num: f32 = (world_item::get_stack(g, this) as f32);
+                let mut num2: f32 = 1.0f32;
+                if (world_item::get_type(g, this) == 72i32) {
+                    num2 = 100.0f32;
+                }
+                if (world_item::get_type(g, this) == 73i32) {
+                    num2 = 10000.0f32;
+                }
+                if (world_item::get_type(g, this) == 74i32) {
+                    num2 = 1000000.0f32;
+                }
+                num = (num * num2);
+                let mut num3: f32 = (n_pc.extra_value.get() as f32);
+                let mut num4: i32 = n_pc.real_life.get();
+                let mut n_pc2: Ref<npc::Object> = n_pc.clone();
+                if ((num4 >= 0i32) && unsafe { g.main.npc.r() }.at((num4) as usize).get().active.get()) {
+                    n_pc2 = unsafe { g.main.npc.r() }.at((num4) as usize).get();
+                    num3 = (n_pc2.extra_value.get() as f32);
+                } else {
+                    num4 = (-1i32);
+                }
+                if (!(num3 < num) || !((num3 + num) < 999000000.0f32)) {
+                    break 'c1;
+                }
+                let mut rectangle2: Rectangle =
+                    Rectangle::new(i32_f64((n_pc.position.get().x as f64)), i32_f64((n_pc.position.get().y as f64)), n_pc.width.get(), n_pc.height.get());
+                if rectangle.intersects_rectangle(rectangle2) {
+                    let mut num5: f32 = ((g.rand().next_i32_i32(50i32, 76i32) as f32) * 0.01f32);
+                    if (world_item::get_type(g, this) == 71i32) {
+                        num5 = (num5 + ((g.rand().next_i32(51i32) as f32) * 0.01f32));
+                    }
+                    if (world_item::get_type(g, this) == 72i32) {
+                        num5 = (num5 + ((g.rand().next_i32(26i32) as f32) * 0.01f32));
+                    }
+                    if (num5 > 1.0f32) {
+                        num5 = 1.0f32;
+                    }
+                    let mut num6: i32 = i32_f64((((world_item::get_stack(g, this) as f32) * num5) as f64));
+                    if (num6 < 1i32) {
+                        num6 = 1i32;
+                    }
+                    if (num6 > world_item::get_stack(g, this)) {
+                        num6 = world_item::get_stack(g, this);
+                    }
+                    world_item::set_stack(g, this, (world_item::get_stack(g, this) - num6));
+                    let mut num7: i32 = i32_f64((((num6 as f32) * num2) as f64));
+                    let mut number: i32 = i;
+                    if (num4 >= 0i32) {
+                        number = num4;
+                    }
+                    n_pc2.extra_value.set((n_pc2.extra_value.get() + num7));
+                    if (g.main.net_mode.get() == 0i32) {
+                        npc::money_ping(g, &n_pc2, this.position.get());
+                    } else {
+                        crate::sync::send_data(
+                            g,
+                            92i32,
+                            (-1i32),
+                            (-1i32),
+                            Default::default(),
+                            number,
+                            (num7 as f32),
+                            this.position.get().x,
+                            this.position.get().y,
+                            0i32,
+                            0i32,
+                            0i32,
+                        );
+                    }
+                    if (world_item::get_stack(g, this) <= 0i32) {
+                        world_item::turn_to_air(g, this);
+                    }
+                    world_item::sync_item(g, this);
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `WorldItem.GetPickedUpByMonsters_Special` (WorldItem.cs:1094).
+pub fn get_picked_up_by_monsters_special<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    let mut flag: bool = false;
+    let mut flag2: bool = false;
+    let mut num: i32 = world_item::get_type(g, this);
+    if (((num == 89i32) || (num == 3507i32)) && !g.npc.unlocked_slime_copper_spawn.get()) {
+        flag = true;
+        flag2 = true;
+    }
+    if !flag2 {
+        return;
+    }
+    let mut flag3: bool = false;
+    let mut hitbox: Rectangle = world_item::entity_get_hitbox(g, this);
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            if (((((n_pc.active.get() && flag) && (n_pc.type_.get() >= 0i32)) && (n_pc.type_.get() < (g.npcid.count.get() as i32)))
+                && unsafe { g.npcid_sets.can_convert_into_copper_slime_town_npc.r() }.at((n_pc.type_.get()) as usize).get())
+                && hitbox.intersects_rectangle(npc::entity_get_hitbox(g, &n_pc)))
+            {
+                flag3 = true;
+                npc::transform_copper_slime(g, i);
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+    if flag3 {
+        world_item::turn_to_air_and_sync(g, this);
+    }
+}
+
+/// `WorldItem.GetShimmered` (WorldItem.cs:1719).
+pub fn get_shimmered<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    let mut shimmer_equivalent_type: i32 = item::get_shimmer_equivalent_type(g, &this.inner.get(), false);
+    let mut decrafting_recipe_index: i32 = shimmer_transforms::get_decrafting_recipe_index(g, item::get_shimmer_equivalent_type(g, &this.inner.get(), true));
+    let mut transform_to_item: i32 = shimmer_transforms::get_transform_to_item(g, shimmer_equivalent_type);
+    let mut make_npc: i32 = (this.inner.get().make_npc.get() as i32);
+    if unsafe { g.item_id_sets.common_coin.r() }.at((shimmer_equivalent_type) as usize).get() {
+        match shimmer_equivalent_type {
+            72i32 => {
+                world_item::set_stack(g, this, (world_item::get_stack(g, this) * 100i32));
+            }
+            73i32 => {
+                world_item::set_stack(g, this, (world_item::get_stack(g, this) * 10000i32));
+            }
+            74i32 => {
+                if (world_item::get_stack(g, this) > 1i32) {
+                    world_item::set_stack(g, this, 1i32);
+                }
+                world_item::set_stack(g, this, (world_item::get_stack(g, this) * 1000000i32));
+            }
+            _ => {}
+        }
+        player::add_coin_luck(
+            g,
+            &unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get(),
+            world_item::entity_get_center(g, this),
+            world_item::get_stack(g, this),
+        );
+        crate::sync::send_data(
+            g,
+            146i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            1i32,
+            world_item::entity_get_center(g, this).x,
+            world_item::entity_get_center(g, this).y,
+            (world_item::get_stack(g, this) as f32),
+            0i32,
+            0i32,
+            0i32,
+        );
+        world_item::set_type(g, this, 0i32);
+        world_item::set_stack(g, this, 0i32);
+    } else if (transform_to_item > 0i32) {
+        let mut num: i32 = world_item::get_stack(g, this);
+        crate::given::item_set_defaults(g, &this.inner.get(), transform_to_item, Default::default());
+        world_item::set_stack(g, this, num);
+        this.shimmered.set(true);
+    } else if (world_item::get_type(g, this) == 4986i32) {
+        if g.npc.unlocked_slime_rainbow_spawn.get() {
+            return;
+        }
+        g.npc.unlocked_slime_rainbow_spawn.set(true);
+        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        let mut num2: i32 = npc::new_npc(
+            g,
+            world_item::get_npc_source_from_this(g, this),
+            (i32_f64((world_item::entity_get_center(g, this).x as f64)) + 4i32),
+            i32_f64((world_item::entity_get_center(g, this).y as f64)),
+            681i32,
+            0i32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            255i32,
+        );
+        if (num2 >= 0i32) {
+            let mut obj: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((num2) as usize).get();
+            obj.velocity.set(this.velocity.get());
+            obj.shimmer_transparency.set(1.0f32);
+        }
+        world_gen::check_achievement_real_estate_and_town_slimes(g);
+        world_item::set_stack(g, this, (world_item::get_stack(g, this) - 1));
+        if (world_item::get_stack(g, this) <= 0i32) {
+            world_item::set_type(g, this, 0i32);
+        }
+    } else if (world_item::get_type(g, this) == 560i32) {
+        if g.main.slime_rain.get() {
+            return;
+        }
+        main::start_slime_rain(g, true);
+        world_item::set_stack(g, this, (world_item::get_stack(g, this) - 1));
+        if (world_item::get_stack(g, this) <= 0i32) {
+            world_item::set_type(g, this, 0i32);
+        } else {
+            this.shimmered.set(true);
+        }
+    } else if (make_npc > 0i32) {
+        let mut num3: i32 = 50i32;
+        let mut max_np_cs: i32 = g.main.max_np_cs.get();
+        let mut num4: i32 = npc::get_available_amount_of_np_cs_to_spawn_up_to_slot(g, world_item::get_stack(g, this), max_np_cs);
+        while (((num3 > 0i32) && (num4 > 0i32)) && (world_item::get_stack(g, this) > 0i32)) {
+            num3 -= 1;
+            num4 -= 1;
+            world_item::set_stack(g, this, (world_item::get_stack(g, this) - 1));
+            let mut num5: i32 = (-1i32);
+            num5 = (if (unsafe { g.npcid_sets.shimmer_transform_to_npc.r() }.at((make_npc) as usize).get() < 0i32) {
+                npc::release_npc(
+                    g,
+                    i32_f64((world_item::entity_get_center(g, this).x as f64)),
+                    i32_f64((world_item::entity_get_bottom(g, this).y as f64)),
+                    make_npc,
+                    this.inner.get().place_style.get(),
+                    g.main.my_player.get(),
+                )
+            } else {
+                npc::release_npc(
+                    g,
+                    i32_f64((world_item::entity_get_center(g, this).x as f64)),
+                    i32_f64((world_item::entity_get_bottom(g, this).y as f64)),
+                    unsafe { g.npcid_sets.shimmer_transform_to_npc.r() }.at((make_npc) as usize).get(),
+                    0i32,
+                    g.main.my_player.get(),
+                )
+            });
+            if (num5 >= 0i32) {
+                unsafe { g.main.npc.r() }.at((num5) as usize).get().shimmer_transparency.set(1.0f32);
+            }
+        }
+        this.shimmered.set(true);
+        if (world_item::get_stack(g, this) <= 0i32) {
+            world_item::set_type(g, this, 0i32);
+        }
+    } else if (decrafting_recipe_index >= 0i32) {
+        let mut num6: i32 = item::find_decraft_amount(g, &this.inner.get());
+        let mut recipe: Ref<recipe::Object> = unsafe { g.main.recipe.r() }.at((decrafting_recipe_index) as usize).get();
+        let _ = unsafe { recipe.required_item.r() }.at((1i32) as usize).get().stack.get();
+        let mut enumerable: List<recipe_required_item_entry::Struct> = recipe.required_item_quick_lookup.get().to_list();
+        if !recipe.custom_shimmer_results.get().is_null() {
+            enumerable = {
+                let q4_ = recipe.custom_shimmer_results.get();
+                let f4_: Fun<dyn for<'x> Fn(&'x Gen, Ref<item::Object>) -> recipe_required_item_entry::Struct> = {
+                    Fun::Known(Rc::new(move |g: &Gen, mut item: Ref<item::Object>| -> recipe_required_item_entry::Struct {
+                        return {
+                            let mut o_ = recipe_required_item_entry::Struct::default();
+                            o_.item_id_or_recipe_group = item.type_.get();
+                            o_.stack = item.stack.get();
+                            o_
+                        };
+                    }))
+                };
+                q4_.select(|x_| f4_.f()(g, x_))
+            };
+        }
+        let mut num7: i32 = 0i32;
+        {
+            let s5_ = enumerable.clone();
+            'l5: for i5_ in 0..s5_.count() {
+                let mut item: recipe_required_item_entry::Struct = s5_.get(i5_);
+                if (item.item_id_or_recipe_group <= 0i32) {
+                    break 'l5;
+                }
+                let mut num8: i32 = (num6 * item.stack);
+                let mut key: i32 = (if recipe_required_item_entry::get_is_recipe_group(g, &mut item) {
+                    recipe_required_item_entry::get_recipe_group(g, &mut item).decraft_item_id.get()
+                } else {
+                    item.item_id_or_recipe_group
+                });
+                if recipe.alchemy.get() {
+                    {
+                        let mut num9: i32 = num8;
+                        while (num9 > 0i32) {
+                            if (g.rand().next_i32(3i32) == 0i32) {
+                                num8 -= 1;
+                            }
+                            num9 -= 1;
+                        }
+                    }
+                }
+                while (num8 > 0i32) {
+                    let mut num10: i32 = math::min_i32(num8, g.content_samples.items_by_type.get().get(&key).max_stack.get());
+                    num8 = (num8 - num10);
+                    world_item::spawn_shimmered_item_i32_i32_i32(
+                        g,
+                        this,
+                        {
+                            let o_ = num7;
+                            num7 = o_ + 1;
+                            o_
+                        },
+                        key,
+                        num10,
+                    );
+                }
+            }
+        }
+        world_item::set_stack(g, this, (world_item::get_stack(g, this) - (num6 * recipe.create_item.get().stack.get())));
+        if (world_item::get_stack(g, this) <= 0i32) {
+            world_item::set_stack(g, this, 0i32);
+            world_item::set_type(g, this, 0i32);
+        }
+    }
+    if (world_item::get_stack(g, this) > 0i32) {
+        this.shimmer_time.set(1.0f32);
+    } else {
+        this.shimmer_time.set(0.0f32);
+    }
+    this.shimmer_wet.set(true);
+    this.wet.set(true);
+    this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.1f32));
+    world_item::shimmer_effect(g, world_item::entity_get_center(g, this));
+    world_item::sync_item(g, this);
+    achievements_helper::notify_progression_event(g, 27i32);
+    if (world_item::get_stack(g, this) == 0i32) {
+        world_item::turn_to_air(g, this);
+    }
 }
 
 /// `WorldItem.get_stack` (WorldItem.cs:62).
@@ -287,6 +879,762 @@ pub fn get_type<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> i32 {
 #[inline]
 pub fn get_value<'a>(g: &'a Gen, this: &Ref<world_item::Object>) -> i32 {
     return this.inner.get().value.get();
+}
+
+/// `WorldItem.MakeInstanced` (WorldItem.cs:326).
+#[inline]
+pub fn make_instanced<'a>(
+    g: &'a Gen,
+    this: &Ref<world_item::Object>,
+    mut should_spawn_for_player: Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>) -> bool>,
+    mut default_lifetime_override: i32,
+) {
+    if (g.main.net_mode.get() != 2i32) {
+        return;
+    }
+    unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }
+        .at((this.who_am_i.get()) as usize)
+        .set((if (default_lifetime_override > 0i32) { default_lifetime_override } else { 54000i32 }));
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            if (unsafe { g.main.player.r() }.at((i) as usize).get().active.get()
+                && should_spawn_for_player.f()(g, unsafe { g.main.player.r() }.at((i) as usize).get()))
+            {
+                crate::sync::send_data(g, 90i32, i, (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            }
+            i += 1;
+        }
+    }
+    world_item::turn_to_air(g, this);
+}
+
+/// `WorldItem.MoveInWorld` (WorldItem.cs:779).
+pub fn move_in_world<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut gravity: f32, mut max_fall_speed: f32, wet_velocity: &mut Vector2) {
+    if (!this.shimmered.get() && g.item_id_sets.item_no_gravity.get().at((world_item::get_type(g, this)) as usize).get()) {
+        {
+            let v_ = &this.velocity;
+            let n_ = (v_.get().x * 0.95f32);
+            let mut t_ = v_.get();
+            t_.x = n_;
+            v_.set(t_);
+        }
+        if (((this.velocity.get().x as f64) < 0.1f64) && ((this.velocity.get().x as f64) > (-0.1f64))) {
+            {
+                let v_ = &this.velocity;
+                let w_ = 0.0f32;
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+        }
+        {
+            let v_ = &this.velocity;
+            let n_ = (v_.get().y * 0.95f32);
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        if (((this.velocity.get().y as f64) < 0.1f64) && ((this.velocity.get().y as f64) > (-0.1f64))) {
+            {
+                let v_ = &this.velocity;
+                let w_ = 0.0f32;
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+    } else {
+        let mut flag: bool = false;
+        if (this.shimmered.get() && world_item::get_active(g, this)) {
+            let mut num: i32 = 50i32;
+            {
+                let mut i: i32 = 0i32;
+                'l1: while (i < 400i32) {
+                    'c1: {
+                        if (((this.who_am_i.get() == i) || !world_item::get_active(g, &unsafe { g.main.item.r() }.at((i) as usize).get()))
+                            || !unsafe { g.main.item.r() }.at((i) as usize).get().shimmered.get())
+                        {
+                            break 'c1;
+                        }
+                        if ({
+                            let o_ = num;
+                            num = o_ - 1;
+                            o_
+                        } <= 0i32)
+                        {
+                            break 'l1;
+                        }
+                        let mut num2: f32 = (((this.width.get() + unsafe { g.main.item.r() }.at((i) as usize).get().width.get()) / 2i32) as f32);
+                        if (!(math::abs_f32(
+                            (world_item::entity_get_center(g, this).x - world_item::entity_get_center(g, &unsafe { g.main.item.r() }.at((i) as usize).get()).x),
+                        ) <= num2)
+                            || !(math::abs_f32(
+                                (world_item::entity_get_center(g, this).y
+                                    - world_item::entity_get_center(g, &unsafe { g.main.item.r() }.at((i) as usize).get()).y),
+                            ) <= num2))
+                        {
+                            break 'c1;
+                        }
+                        flag = true;
+                        let mut num3: f32 = Vector2::distance_vector2_vector2(
+                            world_item::entity_get_center(g, this),
+                            world_item::entity_get_center(g, &unsafe { g.main.item.r() }.at((i) as usize).get()),
+                        );
+                        num2 = (num2 / num3);
+                        if (num2 > 10.0f32) {
+                            num2 = 10.0f32;
+                        }
+                        if (world_item::entity_get_center(g, this).x < world_item::entity_get_center(g, &unsafe { g.main.item.r() }.at((i) as usize).get()).x) {
+                            if (this.velocity.get().x > ((-3.0f32) * num2)) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let n_ = (v_.get().x - (0.1f32 * num2));
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (unsafe { g.main.item.r() }.at((i) as usize).get().velocity.get().x < 3.0f32) {
+                                {
+                                    let hv_ = unsafe { g.main.item.r() }.at((i) as usize).get();
+                                    let v_ = &hv_.velocity;
+                                    let n_ = (v_.get().x + (0.1f32 * num2));
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else if (world_item::entity_get_center(g, this).x
+                            > world_item::entity_get_center(g, &unsafe { g.main.item.r() }.at((i) as usize).get()).x)
+                        {
+                            if (this.velocity.get().x < (3.0f32 * num2)) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let n_ = (v_.get().x + (0.1f32 * num2));
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (unsafe { g.main.item.r() }.at((i) as usize).get().velocity.get().x > (-3.0f32)) {
+                                {
+                                    let hv_ = unsafe { g.main.item.r() }.at((i) as usize).get();
+                                    let v_ = &hv_.velocity;
+                                    let n_ = (v_.get().x - (0.1f32 * num2));
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else if (this.who_am_i.get() < i) {
+                            if (this.velocity.get().x > ((-3.0f32) * num2)) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let n_ = (v_.get().x - (0.1f32 * num2));
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (unsafe { g.main.item.r() }.at((i) as usize).get().velocity.get().x < (3.0f32 * num2)) {
+                                {
+                                    let hv_ = unsafe { g.main.item.r() }.at((i) as usize).get();
+                                    let v_ = &hv_.velocity;
+                                    let n_ = (v_.get().x + (0.1f32 * num2));
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                            }
+                        }
+                    }
+                    i += 1;
+                }
+            }
+        }
+        {
+            let v_ = &this.velocity;
+            let n_ = (v_.get().y + gravity);
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        if (this.velocity.get().y > max_fall_speed) {
+            {
+                let v_ = &this.velocity;
+                let w_ = max_fall_speed;
+                let mut t_ = v_.get();
+                t_.y = w_;
+                v_.set(t_);
+            }
+        }
+        {
+            let v_ = &this.velocity;
+            let n_ = (v_.get().x * 0.95f32);
+            let mut t_ = v_.get();
+            t_.x = n_;
+            v_.set(t_);
+        }
+        if (((this.velocity.get().x as f64) < 0.1f64) && ((this.velocity.get().x as f64) > (-0.1f64))) {
+            {
+                let v_ = &this.velocity;
+                let w_ = 0.0f32;
+                let mut t_ = v_.get();
+                t_.x = w_;
+                v_.set(t_);
+            }
+        }
+        if flag {
+            {
+                let v_ = &this.velocity;
+                let n_ = (v_.get().x * 0.8f32);
+                let mut t_ = v_.get();
+                t_.x = n_;
+                v_.set(t_);
+            }
+        }
+    }
+    this.on_conveyor.set({
+        let f2_ = &this.velocity;
+        let mut m2_ = f2_.get();
+        let r_ = collision::apply_conveyor_belt_movement_to_velocity(g, this.clone(), &mut m2_);
+        f2_.set(m2_);
+        r_
+    });
+    let mut flag2: bool = collision::lava_collision(g, this.position.get(), this.width.get(), this.height.get());
+    if flag2 {
+        this.lava_wet.set(true);
+    }
+    let mut flag3: bool = collision::wet_collision(g, this.position.get(), this.width.get(), this.height.get());
+    if g.collision.honey.get() {
+        this.honey_wet.set(true);
+    }
+    if g.collision.shimmer.get() {
+        this.shimmer_wet.set(true);
+    }
+    if flag3 {
+        if !this.wet.get() {
+            if ((this.wet_count.get() as i32) == 0i32) {
+                this.wet_count.set(20u8);
+                if !flag2 {
+                    if this.shimmer_wet.get() {
+                        {
+                            let mut j: i32 = 0i32;
+                            while (j < 10i32) {
+                                let mut num4: i32 = crate::effects::new_dust(
+                                    g,
+                                    dust::new_dust,
+                                    Vector2::new_f32_f32(
+                                        (this.position.get().x - 6.0f32),
+                                        ((this.position.get().y + ((this.height.get() / 2i32) as f32)) - 8.0f32),
+                                    ),
+                                    (this.width.get() + 12i32),
+                                    24i32,
+                                    308i32,
+                                    0.0f32,
+                                    0.0f32,
+                                    0i32,
+                                    Default::default(),
+                                    1.0f32,
+                                );
+                                {
+                                    let hv_ = unsafe { g.main.dust.r() }.at((num4) as usize).get();
+                                    let v_ = &hv_.velocity;
+                                    let n_ = (v_.get().y - 4.0f32);
+                                    let mut t_ = v_.get();
+                                    t_.y = n_;
+                                    v_.set(t_);
+                                }
+                                {
+                                    let hv_ = unsafe { g.main.dust.r() }.at((num4) as usize).get();
+                                    let v_ = &hv_.velocity;
+                                    let n_ = (v_.get().x * 2.5f32);
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                                unsafe { g.main.dust.r() }.at((num4) as usize).get().scale.set(0.8f32);
+                                unsafe { g.main.dust.r() }.at((num4) as usize).get().no_gravity.set(true);
+                                match g.rand().next_i32(6i32) {
+                                    0i32 => {
+                                        unsafe { g.main.dust.r() }.at((num4) as usize).get().color.set(Color::new_i32_i32_i32(255i32, 255i32, 210i32));
+                                    }
+                                    1i32 => {
+                                        unsafe { g.main.dust.r() }.at((num4) as usize).get().color.set(Color::new_i32_i32_i32(190i32, 245i32, 255i32));
+                                    }
+                                    2i32 => {
+                                        unsafe { g.main.dust.r() }.at((num4) as usize).get().color.set(Color::new_i32_i32_i32(255i32, 150i32, 255i32));
+                                    }
+                                    _ => {
+                                        unsafe { g.main.dust.r() }.at((num4) as usize).get().color.set(Color::new_i32_i32_i32(190i32, 175i32, 255i32));
+                                    }
+                                }
+                                j += 1;
+                            }
+                        }
+                        crate::effects::sound_of_near(
+                            g,
+                            19i32,
+                            i32_f64((this.position.get().x as f64)),
+                            i32_f64((this.position.get().y as f64)),
+                            4i32,
+                            1.0f32,
+                            0.0f32,
+                        );
+                    } else if this.honey_wet.get() {
+                        {
+                            let mut k: i32 = 0i32;
+                            while (k < 5i32) {
+                                let mut num5: i32 = crate::effects::new_dust(
+                                    g,
+                                    dust::new_dust,
+                                    Vector2::new_f32_f32(
+                                        (this.position.get().x - 6.0f32),
+                                        ((this.position.get().y + ((this.height.get() / 2i32) as f32)) - 8.0f32),
+                                    ),
+                                    (this.width.get() + 12i32),
+                                    24i32,
+                                    152i32,
+                                    0.0f32,
+                                    0.0f32,
+                                    0i32,
+                                    Default::default(),
+                                    1.0f32,
+                                );
+                                {
+                                    let hv_ = unsafe { g.main.dust.r() }.at((num5) as usize).get();
+                                    let v_ = &hv_.velocity;
+                                    let mut t_ = v_.get();
+                                    t_.y -= 1.0;
+                                    v_.set(t_);
+                                }
+                                {
+                                    let hv_ = unsafe { g.main.dust.r() }.at((num5) as usize).get();
+                                    let v_ = &hv_.velocity;
+                                    let n_ = (v_.get().x * 2.5f32);
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                                unsafe { g.main.dust.r() }.at((num5) as usize).get().scale.set(1.3f32);
+                                unsafe { g.main.dust.r() }.at((num5) as usize).get().alpha.set(100i32);
+                                unsafe { g.main.dust.r() }.at((num5) as usize).get().no_gravity.set(true);
+                                k += 1;
+                            }
+                        }
+                        crate::effects::sound_of_near(
+                            g,
+                            19i32,
+                            i32_f64((this.position.get().x as f64)),
+                            i32_f64((this.position.get().y as f64)),
+                            1i32,
+                            1.0f32,
+                            0.0f32,
+                        );
+                    } else {
+                        {
+                            let mut l: i32 = 0i32;
+                            while (l < 10i32) {
+                                let mut num6: i32 = crate::effects::new_dust(
+                                    g,
+                                    dust::new_dust,
+                                    Vector2::new_f32_f32(
+                                        (this.position.get().x - 6.0f32),
+                                        ((this.position.get().y + ((this.height.get() / 2i32) as f32)) - 8.0f32),
+                                    ),
+                                    (this.width.get() + 12i32),
+                                    24i32,
+                                    dust::dust_water(g),
+                                    0.0f32,
+                                    0.0f32,
+                                    0i32,
+                                    Default::default(),
+                                    1.0f32,
+                                );
+                                {
+                                    let hv_ = unsafe { g.main.dust.r() }.at((num6) as usize).get();
+                                    let v_ = &hv_.velocity;
+                                    let n_ = (v_.get().y - 4.0f32);
+                                    let mut t_ = v_.get();
+                                    t_.y = n_;
+                                    v_.set(t_);
+                                }
+                                {
+                                    let hv_ = unsafe { g.main.dust.r() }.at((num6) as usize).get();
+                                    let v_ = &hv_.velocity;
+                                    let n_ = (v_.get().x * 2.5f32);
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                                unsafe { g.main.dust.r() }
+                                    .at((num6) as usize)
+                                    .get()
+                                    .scale
+                                    .set((unsafe { g.main.dust.r() }.at((num6) as usize).get().scale.get() * 0.8f32));
+                                unsafe { g.main.dust.r() }.at((num6) as usize).get().alpha.set(100i32);
+                                unsafe { g.main.dust.r() }.at((num6) as usize).get().no_gravity.set(true);
+                                l += 1;
+                            }
+                        }
+                        crate::effects::sound_of_near(
+                            g,
+                            19i32,
+                            i32_f64((this.position.get().x as f64)),
+                            i32_f64((this.position.get().y as f64)),
+                            1i32,
+                            1.0f32,
+                            0.0f32,
+                        );
+                    }
+                } else {
+                    {
+                        let mut m: i32 = 0i32;
+                        while (m < 5i32) {
+                            let mut num7: i32 = crate::effects::new_dust(
+                                g,
+                                dust::new_dust,
+                                Vector2::new_f32_f32(
+                                    (this.position.get().x - 6.0f32),
+                                    ((this.position.get().y + ((this.height.get() / 2i32) as f32)) - 8.0f32),
+                                ),
+                                (this.width.get() + 12i32),
+                                24i32,
+                                35i32,
+                                0.0f32,
+                                0.0f32,
+                                0i32,
+                                Default::default(),
+                                1.0f32,
+                            );
+                            {
+                                let hv_ = unsafe { g.main.dust.r() }.at((num7) as usize).get();
+                                let v_ = &hv_.velocity;
+                                let n_ = (v_.get().y - 1.5f32);
+                                let mut t_ = v_.get();
+                                t_.y = n_;
+                                v_.set(t_);
+                            }
+                            {
+                                let hv_ = unsafe { g.main.dust.r() }.at((num7) as usize).get();
+                                let v_ = &hv_.velocity;
+                                let n_ = (v_.get().x * 2.5f32);
+                                let mut t_ = v_.get();
+                                t_.x = n_;
+                                v_.set(t_);
+                            }
+                            unsafe { g.main.dust.r() }.at((num7) as usize).get().scale.set(1.3f32);
+                            unsafe { g.main.dust.r() }.at((num7) as usize).get().alpha.set(100i32);
+                            unsafe { g.main.dust.r() }.at((num7) as usize).get().no_gravity.set(true);
+                            m += 1;
+                        }
+                    }
+                    crate::effects::sound_of_near(
+                        g,
+                        19i32,
+                        i32_f64((this.position.get().x as f64)),
+                        i32_f64((this.position.get().y as f64)),
+                        1i32,
+                        1.0f32,
+                        0.0f32,
+                    );
+                }
+            }
+            this.wet.set(true);
+        }
+    } else if this.wet.get() {
+        this.wet.set(false);
+        if ((this.wet_count.get() as i32) == 0i32) {
+            this.wet_count.set(20u8);
+            if !this.lava_wet.get() {
+                if this.shimmer_wet.get() {
+                    {
+                        let mut n: i32 = 0i32;
+                        while (n < 10i32) {
+                            let mut num8: i32 = crate::effects::new_dust(
+                                g,
+                                dust::new_dust,
+                                Vector2::new_f32_f32(
+                                    (this.position.get().x - 6.0f32),
+                                    ((this.position.get().y + ((this.height.get() / 2i32) as f32)) - 8.0f32),
+                                ),
+                                (this.width.get() + 12i32),
+                                24i32,
+                                308i32,
+                                0.0f32,
+                                0.0f32,
+                                0i32,
+                                Default::default(),
+                                1.0f32,
+                            );
+                            {
+                                let hv_ = unsafe { g.main.dust.r() }.at((num8) as usize).get();
+                                let v_ = &hv_.velocity;
+                                let n_ = (v_.get().y - 4.0f32);
+                                let mut t_ = v_.get();
+                                t_.y = n_;
+                                v_.set(t_);
+                            }
+                            {
+                                let hv_ = unsafe { g.main.dust.r() }.at((num8) as usize).get();
+                                let v_ = &hv_.velocity;
+                                let n_ = (v_.get().x * 2.5f32);
+                                let mut t_ = v_.get();
+                                t_.x = n_;
+                                v_.set(t_);
+                            }
+                            unsafe { g.main.dust.r() }.at((num8) as usize).get().scale.set(0.8f32);
+                            unsafe { g.main.dust.r() }.at((num8) as usize).get().no_gravity.set(true);
+                            match g.rand().next_i32(6i32) {
+                                0i32 => {
+                                    unsafe { g.main.dust.r() }.at((num8) as usize).get().color.set(Color::new_i32_i32_i32(255i32, 255i32, 210i32));
+                                }
+                                1i32 => {
+                                    unsafe { g.main.dust.r() }.at((num8) as usize).get().color.set(Color::new_i32_i32_i32(190i32, 245i32, 255i32));
+                                }
+                                2i32 => {
+                                    unsafe { g.main.dust.r() }.at((num8) as usize).get().color.set(Color::new_i32_i32_i32(255i32, 150i32, 255i32));
+                                }
+                                _ => {
+                                    unsafe { g.main.dust.r() }.at((num8) as usize).get().color.set(Color::new_i32_i32_i32(190i32, 175i32, 255i32));
+                                }
+                            }
+                            n += 1;
+                        }
+                    }
+                    crate::effects::sound_of_near(
+                        g,
+                        19i32,
+                        i32_f64((this.position.get().x as f64)),
+                        i32_f64((this.position.get().y as f64)),
+                        5i32,
+                        1.0f32,
+                        0.0f32,
+                    );
+                } else if this.honey_wet.get() {
+                    {
+                        let mut num9: i32 = 0i32;
+                        while (num9 < 5i32) {
+                            let mut num10: i32 = crate::effects::new_dust(
+                                g,
+                                dust::new_dust,
+                                Vector2::new_f32_f32(
+                                    (this.position.get().x - 6.0f32),
+                                    ((this.position.get().y + ((this.height.get() / 2i32) as f32)) - 8.0f32),
+                                ),
+                                (this.width.get() + 12i32),
+                                24i32,
+                                152i32,
+                                0.0f32,
+                                0.0f32,
+                                0i32,
+                                Default::default(),
+                                1.0f32,
+                            );
+                            {
+                                let hv_ = unsafe { g.main.dust.r() }.at((num10) as usize).get();
+                                let v_ = &hv_.velocity;
+                                let mut t_ = v_.get();
+                                t_.y -= 1.0;
+                                v_.set(t_);
+                            }
+                            {
+                                let hv_ = unsafe { g.main.dust.r() }.at((num10) as usize).get();
+                                let v_ = &hv_.velocity;
+                                let n_ = (v_.get().x * 2.5f32);
+                                let mut t_ = v_.get();
+                                t_.x = n_;
+                                v_.set(t_);
+                            }
+                            unsafe { g.main.dust.r() }.at((num10) as usize).get().scale.set(1.3f32);
+                            unsafe { g.main.dust.r() }.at((num10) as usize).get().alpha.set(100i32);
+                            unsafe { g.main.dust.r() }.at((num10) as usize).get().no_gravity.set(true);
+                            num9 += 1;
+                        }
+                    }
+                    crate::effects::sound_of_near(
+                        g,
+                        19i32,
+                        i32_f64((this.position.get().x as f64)),
+                        i32_f64((this.position.get().y as f64)),
+                        1i32,
+                        1.0f32,
+                        0.0f32,
+                    );
+                } else {
+                    {
+                        let mut num11: i32 = 0i32;
+                        while (num11 < 10i32) {
+                            let mut num12: i32 = crate::effects::new_dust(
+                                g,
+                                dust::new_dust,
+                                Vector2::new_f32_f32((this.position.get().x - 6.0f32), (this.position.get().y + ((this.height.get() / 2i32) as f32))),
+                                (this.width.get() + 12i32),
+                                24i32,
+                                dust::dust_water(g),
+                                0.0f32,
+                                0.0f32,
+                                0i32,
+                                Default::default(),
+                                1.0f32,
+                            );
+                            {
+                                let hv_ = unsafe { g.main.dust.r() }.at((num12) as usize).get();
+                                let v_ = &hv_.velocity;
+                                let n_ = (v_.get().y - 4.0f32);
+                                let mut t_ = v_.get();
+                                t_.y = n_;
+                                v_.set(t_);
+                            }
+                            {
+                                let hv_ = unsafe { g.main.dust.r() }.at((num12) as usize).get();
+                                let v_ = &hv_.velocity;
+                                let n_ = (v_.get().x * 2.5f32);
+                                let mut t_ = v_.get();
+                                t_.x = n_;
+                                v_.set(t_);
+                            }
+                            unsafe { g.main.dust.r() }
+                                .at((num12) as usize)
+                                .get()
+                                .scale
+                                .set((unsafe { g.main.dust.r() }.at((num12) as usize).get().scale.get() * 0.8f32));
+                            unsafe { g.main.dust.r() }.at((num12) as usize).get().alpha.set(100i32);
+                            unsafe { g.main.dust.r() }.at((num12) as usize).get().no_gravity.set(true);
+                            num11 += 1;
+                        }
+                    }
+                    crate::effects::sound_of_near(
+                        g,
+                        19i32,
+                        i32_f64((this.position.get().x as f64)),
+                        i32_f64((this.position.get().y as f64)),
+                        1i32,
+                        1.0f32,
+                        0.0f32,
+                    );
+                }
+            } else {
+                {
+                    let mut num13: i32 = 0i32;
+                    while (num13 < 5i32) {
+                        let mut num14: i32 = crate::effects::new_dust(
+                            g,
+                            dust::new_dust,
+                            Vector2::new_f32_f32((this.position.get().x - 6.0f32), ((this.position.get().y + ((this.height.get() / 2i32) as f32)) - 8.0f32)),
+                            (this.width.get() + 12i32),
+                            24i32,
+                            35i32,
+                            0.0f32,
+                            0.0f32,
+                            0i32,
+                            Default::default(),
+                            1.0f32,
+                        );
+                        {
+                            let hv_ = unsafe { g.main.dust.r() }.at((num14) as usize).get();
+                            let v_ = &hv_.velocity;
+                            let n_ = (v_.get().y - 1.5f32);
+                            let mut t_ = v_.get();
+                            t_.y = n_;
+                            v_.set(t_);
+                        }
+                        {
+                            let hv_ = unsafe { g.main.dust.r() }.at((num14) as usize).get();
+                            let v_ = &hv_.velocity;
+                            let n_ = (v_.get().x * 2.5f32);
+                            let mut t_ = v_.get();
+                            t_.x = n_;
+                            v_.set(t_);
+                        }
+                        unsafe { g.main.dust.r() }.at((num14) as usize).get().scale.set(1.3f32);
+                        unsafe { g.main.dust.r() }.at((num14) as usize).get().alpha.set(100i32);
+                        unsafe { g.main.dust.r() }.at((num14) as usize).get().no_gravity.set(true);
+                        num13 += 1;
+                    }
+                }
+                crate::effects::sound_of_near(g, 19i32, i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), 1i32, 1.0f32, 0.0f32);
+            }
+        }
+    }
+    if !this.wet.get() {
+        this.lava_wet.set(false);
+        this.honey_wet.set(false);
+        this.shimmer_wet.set(false);
+    }
+    if ((this.wet_count.get() as i32) > 0i32) {
+        this.wet_count.set(this.wet_count.get() - 1);
+    }
+    if this.wet.get() {
+        if this.wet.get() {
+            let mut vector: Vector2 = this.velocity.get();
+            this.velocity.set(collision::tile_collision(
+                g,
+                this.position.get(),
+                this.velocity.get(),
+                this.width.get(),
+                this.height.get(),
+                false,
+                false,
+                1i32,
+                false,
+                true,
+                true,
+            ));
+            if (this.velocity.get().x != vector.x) {
+                (*wet_velocity).x = this.velocity.get().x;
+            }
+            if (this.velocity.get().y != vector.y) {
+                (*wet_velocity).y = this.velocity.get().y;
+            }
+        }
+    } else {
+        this.velocity.set(collision::tile_collision(
+            g,
+            this.position.get(),
+            this.velocity.get(),
+            this.width.get(),
+            this.height.get(),
+            false,
+            false,
+            1i32,
+            false,
+            true,
+            true,
+        ));
+    }
+    world_item::apply_movement(g, this, &mut (*wet_velocity));
+    let mut vector2: Vector4 =
+        collision::slope_collision(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get(), gravity, false, true);
+    {
+        let v_ = &this.position;
+        let w_ = vector2.x;
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.position;
+        let w_ = vector2.y;
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.velocity;
+        let w_ = vector2.z;
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.velocity;
+        let w_ = vector2.w;
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
 }
 
 /// `WorldItem..ctor` (WorldItem.cs:129).
@@ -330,6 +1678,16 @@ pub fn new_item<'a>(g: &'a Gen, mut item: Ref<item::Object>) -> Ref<world_item::
     o_
 }
 
+/// `WorldItem.ReplaceWith` (WorldItem.cs:119).
+#[inline]
+pub fn replace_with<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut item: Ref<item::Object>) {
+    if (item::get_is_air(g, &this.inner.get()) && !item::get_is_air(g, &item)) {
+        throw("Exception");
+    }
+    this.inner.set(item.clone());
+    this.inner.get().new_and_shiny.set(true);
+}
+
 /// `WorldItem.ReserveFor` (WorldItem.cs:278).
 #[inline]
 pub fn reserve_for<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut player: i32, mut time_to_keep_reservation: i32) {
@@ -359,10 +1717,89 @@ pub fn reserve_for<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut player: i
     );
 }
 
+/// `WorldItem.set_color` (WorldItem.cs:90).
+#[inline]
+pub fn set_color<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut value: Color) {
+    this.inner.get().color.set(value);
+}
+
 /// `WorldItem.set_stack` (WorldItem.cs:66).
 #[inline]
 pub fn set_stack<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut value: i32) {
     this.inner.get().stack.set(value);
+}
+
+/// `WorldItem.set_type` (WorldItem.cs:54).
+#[inline]
+pub fn set_type<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut value: i32) {
+    this.inner.get().type_.set(value);
+}
+
+/// `WorldItem.ShimmerEffect` (WorldItem.cs:1689).
+pub fn shimmer_effect<'a>(g: &'a Gen, mut shimmer_positon: Vector2) {
+    if (g.main.net_mode.get() == 2i32) {
+        crate::sync::send_data(g, 146i32, (-1i32), (-1i32), Default::default(), 0i32, shimmer_positon.x, shimmer_positon.y, 0.0f32, 0i32, 0i32, 0i32);
+        return;
+    }
+    crate::effects::sound_near(g, &g.sound_id.item176.get(), i32_f64((shimmer_positon.x as f64)), i32_f64((shimmer_positon.y as f64)), 0.0f32, 1.0f32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 20i32) {
+            let mut num: i32 =
+                crate::effects::new_dust(g, dust::new_dust, shimmer_positon, 1i32, 1i32, 309i32, 0.0f32, 0.0f32, 0i32, Default::default(), 1.0f32);
+            unsafe { g.main.dust.r() }.at((num) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() * 1.2f32));
+            match g.rand().next_i32(6i32) {
+                0i32 => {
+                    unsafe { g.main.dust.r() }.at((num) as usize).get().color.set(Color::new_i32_i32_i32(255i32, 255i32, 210i32));
+                }
+                1i32 => {
+                    unsafe { g.main.dust.r() }.at((num) as usize).get().color.set(Color::new_i32_i32_i32(190i32, 245i32, 255i32));
+                }
+                2i32 => {
+                    unsafe { g.main.dust.r() }.at((num) as usize).get().color.set(Color::new_i32_i32_i32(255i32, 150i32, 255i32));
+                }
+                _ => {
+                    unsafe { g.main.dust.r() }.at((num) as usize).get().color.set(Color::new_i32_i32_i32(190i32, 175i32, 255i32));
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `WorldItem.SpawnShimmeredItem` (WorldItem.cs:629).
+#[inline]
+pub fn spawn_shimmered_item_i32_i32_i32<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut item_number: i32, mut type_: i32, mut stack: i32) {
+    world_item::spawn_shimmered_item_i_entity_source_vector2_i32_i32_i32(
+        g,
+        world_item::get_item_source_misc(g, this, g.item_source_id.shimmer.get()),
+        world_item::entity_get_center(g, this),
+        item_number,
+        type_,
+        stack,
+    );
+}
+
+/// `WorldItem.SpawnShimmeredItem` (WorldItem.cs:634).
+#[inline]
+pub fn spawn_shimmered_item_i_entity_source_vector2_i32_i32_i32<'a>(
+    g: &'a Gen,
+    mut source: Ref<i_entity_source::Object>,
+    mut center: Vector2,
+    mut item_number: i32,
+    mut type_: i32,
+    mut stack: i32,
+) {
+    let mut vector: Vector2 = Vector2::new_f32_f32(((item_number * (((item_number % 2i32) * 2i32) - 1i32)) as f32), 0.0f32);
+    item::request_new_item(g, source.clone(), center, type_, stack, 0i32, 0i32, Some(vector), {
+        Fun::Known(Rc::new(move |g: &Gen, mut item: Ref<world_item::Object>| {
+            item.shimmer_time.set(1.0f32);
+            item.shimmered.set(true);
+            item.shimmer_wet.set(true);
+            item.wet.set(true);
+            return;
+        }))
+    });
 }
 
 /// `WorldItem..cctor` (WorldItem.cs:108).
@@ -377,8 +1814,816 @@ pub fn sync_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
     crate::sync::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), this.who_am_i.get(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
 }
 
+/// `WorldItem.TryCombiningIntoNearbyItems` (WorldItem.cs:157).
+pub fn try_combining_into_nearby_items<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    if ((((this.player_index_the_item_is_reserved_for.get() != g.main.my_player.get()) || (this.shimmer_time.get() > 0.0f32))
+        || !item::can_passively_stack_in_world(g, &this.inner.get()))
+        || (world_item::get_stack(g, this) >= world_item::get_max_stack(g, this)))
+    {
+        return;
+    }
+    let mut num: i32 = 30i32;
+    {
+        let mut i: i32 = (this.who_am_i.get() + 1i32);
+        while (i < 400i32) {
+            let mut world_item: Ref<world_item::Object> = unsafe { g.main.item.r() }.at((i) as usize).get();
+            if ((((!world_item::get_is_air(g, &world_item) && item::can_stack(g, this.inner.get(), world_item.inner.get()))
+                && (world_item.shimmered.get() == this.shimmered.get()))
+                && (world_item.player_index_the_item_is_reserved_for.get() == this.player_index_the_item_is_reserved_for.get()))
+                && !((math::abs_f32((this.position.get().x - world_item.position.get().x))
+                    + math::abs_f32((this.position.get().y - world_item.position.get().y)))
+                    > (num as f32)))
+            {
+                let mut num2: i32 = math::min_i32(world_item::get_stack(g, &world_item), (world_item::get_max_stack(g, this) - world_item::get_stack(g, this)));
+                world_item::set_stack(g, &world_item, (world_item::get_stack(g, &world_item) - num2));
+                world_item::set_stack(g, this, (world_item::get_stack(g, this) + num2));
+                let mut amount: f32 = ((num2 as f32) / (world_item::get_stack(g, this) as f32));
+                this.position.set(Vector2::lerp_vector2_vector2_f32(world_item.position.get(), this.position.get(), amount));
+                this.velocity.set(Vector2::lerp_vector2_vector2_f32(world_item.velocity.get(), this.velocity.get(), amount));
+                if (world_item::get_stack(g, &world_item) <= 0i32) {
+                    world_item::turn_to_air(g, &world_item);
+                }
+                if (g.main.net_mode.get() != 0i32) {
+                    world_item::sync_item(g, this);
+                    world_item::sync_item(g, &world_item);
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `WorldItem.TryFillBucket` (WorldItem.cs:553).
+#[inline]
+pub fn try_fill_bucket<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    if ((((this.player_index_the_item_is_reserved_for.get() != g.main.my_player.get()) || !g.main.raining.get())
+        || (!main::get_is_there_a_world_surface(g) && !g.main.remix_world.get()))
+        || !world_gen::is_surface_for_atmospherics(g, utils::to_tile_coordinates_vector2(g, this.position.get())))
+    {
+        return;
+    }
+    let mut num: i32 = (i32_f64((world_item::entity_get_center(g, this).x as f64)) / 16i32);
+    let mut num2: i32 = (i32_f64((world_item::entity_get_center(g, this).y as f64)) / 16i32);
+    if (world_gen::in_world_i32_i32_i32(g, num, num2, 0i32)
+        && unsafe { g.wall_id_sets.allows_wind.r() }.at((g.grid.at(num, num2).wall.get() as i32) as usize).get())
+    {
+        let mut num3: i32 = 600i32;
+        if ((g.main.day_rate.get() > 0i32) && (g.main.day_rate.get() < num3)) {
+            num3 = (num3 / g.main.day_rate.get());
+        }
+        if ((g.rand().next_i32(num3) == 0i32) && (utils::next_float_unified_random(g, g.rand().clone()) < g.main.max_raining.get())) {
+            let mut num4: i32 = world_item::get_stack(g, this);
+            crate::given::item_set_defaults(g, &this.inner.get(), 206i32, Default::default());
+            world_item::set_stack(g, this, num4);
+            world_item::sync_item(g, this);
+        }
+    }
+}
+
+/// `WorldItem.TryGrantingMakeAWishSet` (WorldItem.cs:596).
+pub fn try_granting_make_a_wish_set<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    if ((((((this.player_index_the_item_is_reserved_for.get() == g.main.my_player.get()) && this.wet.get()) && (world_item::get_stack(g, this) == 1i32))
+        && !this.shimmer_wet.get())
+        && (this.grab_delay_time.get() > 0i32))
+        && (this.grab_delay_player.get() != 255i32))
+    {
+        let mut b: u8 = player::find_closest(g, this.position.get(), this.width.get(), this.height.get());
+        if (((b as i32) != 255i32) && player::get_zone_desert(g, &unsafe { g.main.player.r() }.at((b as i32) as usize).get())) {
+            world_item::turn_to_air_and_sync(g, this);
+            let mut num: i32 = 0i32;
+            world_item::spawn_shimmered_item_i32_i32_i32(
+                g,
+                this,
+                {
+                    let o_ = num;
+                    num = o_ + 1;
+                    o_
+                },
+                5655i32,
+                1i32,
+            );
+            world_item::spawn_shimmered_item_i32_i32_i32(
+                g,
+                this,
+                {
+                    let o_ = num;
+                    num = o_ + 1;
+                    o_
+                },
+                5656i32,
+                1i32,
+            );
+            world_item::spawn_shimmered_item_i32_i32_i32(
+                g,
+                this,
+                {
+                    let o_ = num;
+                    num = o_ + 1;
+                    o_
+                },
+                5657i32,
+                1i32,
+            );
+            world_item::spawn_shimmered_item_i32_i32_i32(
+                g,
+                this,
+                {
+                    let o_ = num;
+                    num = o_ + 1;
+                    o_
+                },
+                5658i32,
+                1i32,
+            );
+            world_item::spawn_shimmered_item_i32_i32_i32(
+                g,
+                this,
+                {
+                    let o_ = num;
+                    num = o_ + 1;
+                    o_
+                },
+                5661i32,
+                1i32,
+            );
+            crate::effects::particles(
+                g,
+                false,
+                64u8,
+                {
+                    let mut o_ = particle_orchestra_settings::Struct::default();
+                    o_.position_in_world = world_item::entity_get_center(g, this);
+                    o_
+                },
+                None,
+            );
+        }
+    }
+}
+
 /// `WorldItem.TurnToAir` (WorldItem.cs:142).
 #[inline]
 pub fn turn_to_air<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
     item::turn_to_air(g, &this.inner.get());
+}
+
+/// `WorldItem.TurnToAirAndSync` (WorldItem.cs:623).
+#[inline]
+pub fn turn_to_air_and_sync<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    world_item::turn_to_air(g, this);
+    world_item::sync_item(g, this);
+}
+
+/// `WorldItem.UpdateItem` (WorldItem.cs:343).
+pub fn update_item<'a>(g: &'a Gen, this: &Ref<world_item::Object>, mut i: i32) {
+    this.who_am_i.set(i);
+    if (unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((i) as usize).get() > 0i32) {
+        if (g.main.net_mode.get() != 2i32) {
+            ();
+            return;
+        }
+        {
+            let v_ = &unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((i) as usize);
+            let mut t_ = v_.get();
+            t_ -= 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((i) as usize).get() == 0i32) {
+            crate::sync::send_data(g, 151i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
+    if !world_item::get_active(g, this) {
+        return;
+    }
+    if (this.instanced.get() && (g.main.net_mode.get() == 2i32)) {
+        ();
+        world_item::turn_to_air(g, this);
+        return;
+    }
+    let mut gravity: f32 = 0.1f32;
+    let mut max_fall_speed: f32 = 7.0f32;
+    let mut wet_velocity: Vector2 = Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.5f32);
+    if this.shimmer_wet.get() {
+        gravity = 0.065f32;
+        max_fall_speed = 4.0f32;
+        wet_velocity = Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.375f32);
+    } else if this.honey_wet.get() {
+        gravity = 0.05f32;
+        max_fall_speed = 3.0f32;
+        wet_velocity = Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.25f32);
+    } else if this.wet.get() {
+        gravity = 0.08f32;
+        max_fall_speed = 5.0f32;
+    }
+    if !this.being_grabbed.get() {
+        if (world_item::get_type(g, this) == 205i32) {
+            world_item::try_fill_bucket(g, this);
+        }
+        world_item::update_shimmer(g, this, &mut gravity);
+        world_item::try_combining_into_nearby_items(g, this);
+        if ((this.enemy_grab_delay_time.get() == 0i32) && (this.player_index_the_item_is_reserved_for.get() == g.main.my_player.get())) {
+            world_item::get_picked_up_by_monsters_special(g, this);
+            if (main::get_expert_mode(g) && world_item::get_is_a_coin(g, this)) {
+                world_item::get_picked_up_by_monsters_money(g, this);
+            }
+        }
+        world_item::move_in_world(g, this, gravity, max_fall_speed, &mut wet_velocity);
+        if (world_item::get_type(g, this) == 74i32) {
+            world_item::try_granting_make_a_wish_set(g, this);
+        }
+        if this.lava_wet.get() {
+            world_item::check_lava_death(g, this);
+        }
+        world_item::check_in_world(g, this);
+        world_item::despawn_if_meeting_conditions(g, this);
+    } else {
+        this.wet.set(false);
+        this.wet_count.set(0u8);
+        this.lava_wet.set(false);
+        this.honey_wet.set(false);
+        this.shimmer_wet.set(false);
+        this.being_grabbed.set(false);
+        this.on_conveyor.set(false);
+        world_item::apply_movement(g, this, &mut wet_velocity);
+    }
+    world_item::update_item_visual_effects(g, this);
+    if (this.time_since_item_spawned.get() < 2147483547i32) {
+        this.time_since_item_spawned.set(this.time_since_item_spawned.get() + 1);
+    }
+    if (this.grab_delay_time.get() > 0i32) {
+        this.grab_delay_time.set(this.grab_delay_time.get() - 1);
+    }
+    if (this.time_to_keep_reservation.get() > 0i32) {
+        this.time_to_keep_reservation.set(this.time_to_keep_reservation.get() - 1);
+    }
+    if (this.enemy_grab_delay_time.get() > 0i32) {
+        this.enemy_grab_delay_time.set(this.enemy_grab_delay_time.get() - 1);
+    }
+}
+
+/// `WorldItem.UpdateItem_VisualEffects` (WorldItem.cs:1217).
+pub fn update_item_visual_effects<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    if (world_item::get_type(g, this) == 5043i32) {
+        let mut num: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num = (num * ((g.main.ess_scale.get() + 0.5f32) / 2.0f32));
+        ();
+    } else if (world_item::get_type(g, this) == 116i32) {
+        let mut num2: f32 = ((g.rand().next_i32_i32(95i32, 106i32) as f32) * 0.01f32);
+        ();
+        if (g.rand().next_i32(250i32) == 0i32) {
+            let mut num3: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                this.position.get(),
+                this.width.get(),
+                this.height.get(),
+                6i32,
+                0.0f32,
+                0.0f32,
+                0i32,
+                Default::default(),
+                (g.rand().next_i32(3i32) as f32),
+            );
+            if (unsafe { g.main.dust.r() }.at((num3) as usize).get().scale.get() > 1.0f32) {
+                unsafe { g.main.dust.r() }.at((num3) as usize).get().no_gravity.set(true);
+            }
+        }
+    } else if (world_item::get_type(g, this) == 3191i32) {
+        let mut num4: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num4 = (num4 * ((g.main.ess_scale.get() + 0.5f32) / 2.0f32));
+        ();
+    } else if ((world_item::get_type(g, this) == 520i32) || (world_item::get_type(g, this) == 3454i32)) {
+        let mut num5: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num5 = (num5 * g.main.ess_scale.get());
+        ();
+    } else if ((world_item::get_type(g, this) == 521i32) || (world_item::get_type(g, this) == 3455i32)) {
+        let mut num6: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num6 = (num6 * g.main.ess_scale.get());
+        ();
+    } else if ((world_item::get_type(g, this) == 547i32) || (world_item::get_type(g, this) == 3453i32)) {
+        let mut num7: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num7 = (num7 * g.main.ess_scale.get());
+        ();
+    } else if (world_item::get_type(g, this) == 548i32) {
+        let mut num8: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num8 = (num8 * g.main.ess_scale.get());
+        ();
+    } else if (world_item::get_type(g, this) == 575i32) {
+        let mut num9: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num9 = (num9 * g.main.ess_scale.get());
+        ();
+    } else if (world_item::get_type(g, this) == 549i32) {
+        let mut num10: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num10 = (num10 * g.main.ess_scale.get());
+        ();
+    } else if (((world_item::get_type(g, this) == 58i32) || (world_item::get_type(g, this) == 1734i32)) || (world_item::get_type(g, this) == 1867i32)) {
+        let mut num11: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num11 = (num11 * (g.main.ess_scale.get() * 0.5f32));
+        ();
+    } else if ((((world_item::get_type(g, this) == 184i32) || (world_item::get_type(g, this) == 1735i32)) || (world_item::get_type(g, this) == 1868i32))
+        || (world_item::get_type(g, this) == 4143i32))
+    {
+        let mut num12: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num12 = (num12 * (g.main.ess_scale.get() * 0.5f32));
+        ();
+    } else if (world_item::get_type(g, this) == 522i32) {
+        let mut num13: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num13 = (num13 * (g.main.ess_scale.get() * 0.2f32));
+        ();
+    } else if (world_item::get_type(g, this) == 1332i32) {
+        let mut num14: f32 = ((g.rand().next_i32_i32(90i32, 111i32) as f32) * 0.01f32);
+        num14 = (num14 * (g.main.ess_scale.get() * 0.2f32));
+        ();
+    } else if (world_item::get_type(g, this) == 3456i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 3457i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 3458i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 3459i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 501i32) {
+        if (g.rand().next_i32(6i32) == 0i32) {
+            let mut num15: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                this.position.get(),
+                this.width.get(),
+                this.height.get(),
+                55i32,
+                0.0f32,
+                0.0f32,
+                200i32,
+                world_item::get_color(g, this),
+                1.0f32,
+            );
+            unsafe { g.main.dust.r() }
+                .at((num15) as usize)
+                .get()
+                .velocity
+                .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num15) as usize).get().velocity.get(), 0.3f32));
+            unsafe { g.main.dust.r() }.at((num15) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num15) as usize).get().scale.get() * 0.5f32));
+        }
+    } else if (world_item::get_type(g, this) == 3822i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 1970i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 1972i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 1971i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 1973i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 1974i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 1975i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 1976i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 2679i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 2687i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 2689i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 2683i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 2685i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 2681i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 2677i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 105i32) {
+        if !this.wet.get() {
+            ();
+        }
+    } else if (world_item::get_type(g, this) == 2701i32) {
+        ();
+    } else if (this.inner.get().create_tile.get() == 4i32) {
+        let mut place_style: i32 = this.inner.get().place_style.get();
+        if ((!this.wet.get() && g.item_id_sets.torches.get().at((world_item::get_type(g, this)) as usize).get())
+            || g.item_id_sets.water_torches.get().at((world_item::get_type(g, this)) as usize).get())
+        {
+            ();
+        }
+    } else if (world_item::get_type(g, this) == 3114i32) {
+        if !this.wet.get() {
+            ();
+        }
+    } else if (world_item::get_type(g, this) == 1245i32) {
+        if !this.wet.get() {
+            ();
+        }
+    } else if (world_item::get_type(g, this) == 433i32) {
+        if !this.wet.get() {
+            ();
+        }
+    } else if (world_item::get_type(g, this) == 523i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 974i32) {
+        if !this.wet.get() {
+            ();
+        }
+    } else if (world_item::get_type(g, this) == 1333i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 4383i32) {
+        if !this.wet.get() {
+            ();
+        }
+    } else if (world_item::get_type(g, this) == 5293i32) {
+        if !this.wet.get() {
+            ();
+        }
+    } else if (world_item::get_type(g, this) == 5353i32) {
+        if !this.wet.get() {
+            ();
+        }
+    } else if (world_item::get_type(g, this) == 4384i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 3045i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 3004i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 2274i32) {
+        let mut r: f32 = 0.75f32;
+        let mut g_: f32 = 1.3499999f32;
+        let mut b: f32 = 1.5f32;
+        if !this.wet.get() {
+            ();
+        }
+    } else if ((world_item::get_type(g, this) >= 427i32) && (world_item::get_type(g, this) <= 432i32)) {
+        if !this.wet.get() {
+            let mut r2: f32 = 0.0f32;
+            let mut g2: f32 = 0.0f32;
+            let mut b2: f32 = 0.0f32;
+            let mut num16: i32 = (world_item::get_type(g, this) - 426i32);
+            if (num16 == 1i32) {
+                r2 = 0.1f32;
+                g2 = 0.2f32;
+                b2 = 1.1f32;
+            }
+            if (num16 == 2i32) {
+                r2 = 1.0f32;
+                g2 = 0.1f32;
+                b2 = 0.1f32;
+            }
+            if (num16 == 3i32) {
+                r2 = 0.0f32;
+                g2 = 1.0f32;
+                b2 = 0.1f32;
+            }
+            if (num16 == 4i32) {
+                r2 = 0.9f32;
+                g2 = 0.0f32;
+                b2 = 0.9f32;
+            }
+            if (num16 == 5i32) {
+                r2 = 1.3f32;
+                g2 = 1.3f32;
+                b2 = 1.3f32;
+            }
+            if (num16 == 6i32) {
+                r2 = 0.9f32;
+                g2 = 0.9f32;
+                b2 = 0.0f32;
+            }
+            ();
+        }
+    } else if (((((((((world_item::get_type(g, this) == 2777i32) || (world_item::get_type(g, this) == 2778i32))
+        || (world_item::get_type(g, this) == 2779i32))
+        || (world_item::get_type(g, this) == 2780i32))
+        || (world_item::get_type(g, this) == 2781i32))
+        || (world_item::get_type(g, this) == 2760i32))
+        || (world_item::get_type(g, this) == 2761i32))
+        || (world_item::get_type(g, this) == 2762i32))
+        || (world_item::get_type(g, this) == 3524i32))
+    {
+        ();
+    } else if (((((((((world_item::get_type(g, this) == 2772i32) || (world_item::get_type(g, this) == 2773i32))
+        || (world_item::get_type(g, this) == 2774i32))
+        || (world_item::get_type(g, this) == 2775i32))
+        || (world_item::get_type(g, this) == 2776i32))
+        || (world_item::get_type(g, this) == 2757i32))
+        || (world_item::get_type(g, this) == 2758i32))
+        || (world_item::get_type(g, this) == 2759i32))
+        || (world_item::get_type(g, this) == 3523i32))
+    {
+        ();
+    } else if (((((((((world_item::get_type(g, this) == 2782i32) || (world_item::get_type(g, this) == 2783i32))
+        || (world_item::get_type(g, this) == 2784i32))
+        || (world_item::get_type(g, this) == 2785i32))
+        || (world_item::get_type(g, this) == 2786i32))
+        || (world_item::get_type(g, this) == 2763i32))
+        || (world_item::get_type(g, this) == 2764i32))
+        || (world_item::get_type(g, this) == 2765i32))
+        || (world_item::get_type(g, this) == 3522i32))
+    {
+        ();
+    } else if (((((((((world_item::get_type(g, this) == 3462i32) || (world_item::get_type(g, this) == 3463i32))
+        || (world_item::get_type(g, this) == 3464i32))
+        || (world_item::get_type(g, this) == 3465i32))
+        || (world_item::get_type(g, this) == 3466i32))
+        || (world_item::get_type(g, this) == 3381i32))
+        || (world_item::get_type(g, this) == 3382i32))
+        || (world_item::get_type(g, this) == 3383i32))
+        || (world_item::get_type(g, this) == 3525i32))
+    {
+        ();
+    } else if (world_item::get_type(g, this) == 41i32) {
+        if !this.wet.get() {
+            ();
+        }
+    } else if (world_item::get_type(g, this) == 988i32) {
+        if !this.wet.get() {
+            ();
+        }
+    } else if (world_item::get_type(g, this) == 1326i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 5335i32) {
+        ();
+    } else if ((world_item::get_type(g, this) >= 5140i32) && (world_item::get_type(g, this) <= 5146i32)) {
+        let mut num17: f32 = 1.0f32;
+        let mut num18: f32 = 1.0f32;
+        let mut num19: f32 = 1.0f32;
+        match world_item::get_type(g, this) {
+            5140i32 => {
+                num17 = (num17 * 0.9f32);
+                num18 = (num18 * 0.8f32);
+                num19 = (num19 * 0.1f32);
+            }
+            5141i32 => {
+                num17 = (num17 * 0.25f32);
+                num18 = (num18 * 0.1f32);
+                num19 = (num19 * 0.0f32);
+            }
+            5142i32 => {
+                num17 = (num17 * 0.0f32);
+                num18 = (num18 * 0.25f32);
+                num19 = (num19 * 0.0f32);
+            }
+            5143i32 => {
+                num17 = (num17 * 0.0f32);
+                num18 = (num18 * 0.16f32);
+                num19 = (num19 * 0.34f32);
+            }
+            5144i32 => {
+                num17 = (num17 * 0.3f32);
+                num18 = (num18 * 0.0f32);
+                num19 = (num19 * 0.17f32);
+            }
+            5145i32 => {
+                num17 = (num17 * 0.3f32);
+                num18 = (num18 * 0.0f32);
+                num19 = (num19 * 0.35f32);
+            }
+            5146i32 => {
+                num17 = (num17 * ((g.main.disco_r.get() as f32) / 255.0f32));
+                num18 = (num18 * ((g.main.disco_g.get() as f32) / 255.0f32));
+                num19 = (num19 * ((g.main.disco_b.get() as f32) / 255.0f32));
+            }
+            _ => {}
+        }
+        ();
+    } else if (world_item::get_type(g, this) == 282i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 286i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 3112i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 4776i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 3002i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 5643i32) {
+        let mut r3: f32 = ((g.main.disco_r.get() as f32) / 255.0f32);
+        let mut g3: f32 = ((g.main.disco_g.get() as f32) / 255.0f32);
+        let mut b3: f32 = ((g.main.disco_b.get() as f32) / 255.0f32);
+        ();
+    } else if (world_item::get_type(g, this) == 331i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 183i32) {
+        ();
+    } else if (world_item::get_type(g, this) == 75i32) {
+        ();
+        if ((this.time_since_item_spawned.get() % 12i32) == 0i32) {
+            let mut dust: Ref<dust::Object> = dust::new_dust_perfect(
+                g,
+                Vector2::op_addition(
+                    Vector2::op_addition(world_item::entity_get_center(g, this), Vector2::new_f32_f32(0.0f32, ((this.height.get() as f32) * 0.2f32))),
+                    Vector2::op_multiply_vector2_f32(
+                        utils::next_vector2_circular_edge(g, g.rand().clone(), (this.width.get() as f32), ((this.height.get() as f32) * 0.6f32)),
+                        (0.3f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.5f32)),
+                    ),
+                ),
+                228i32,
+                Some(Vector2::new_f32_f32(0.0f32, (((-utils::next_float_unified_random(g, g.rand().clone())) * 0.3f32) - 1.5f32))),
+                127i32,
+                Default::default(),
+                1.0f32,
+            );
+            dust.scale.set(0.5f32);
+            dust.fade_in.set(1.1f32);
+            dust.no_gravity.set(true);
+            dust.no_light.set(true);
+        }
+    } else if g.item_id_sets.boss_bag.get().at((world_item::get_type(g, this)) as usize).get() {
+        ();
+        if ((this.time_since_item_spawned.get() % 12i32) == 0i32) {
+            let mut dust2: Ref<dust::Object> = dust::new_dust_perfect(
+                g,
+                Vector2::op_addition(
+                    Vector2::op_addition(world_item::entity_get_center(g, this), Vector2::new_f32_f32(0.0f32, ((this.height.get() as f32) * (-0.1f32)))),
+                    Vector2::op_multiply_vector2_f32(
+                        utils::next_vector2_circular_edge(g, g.rand().clone(), ((this.width.get() as f32) * 0.6f32), ((this.height.get() as f32) * 0.6f32)),
+                        (0.3f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.5f32)),
+                    ),
+                ),
+                279i32,
+                Some(Vector2::new_f32_f32(0.0f32, (((-utils::next_float_unified_random(g, g.rand().clone())) * 0.3f32) - 1.5f32))),
+                127i32,
+                Default::default(),
+                1.0f32,
+            );
+            dust2.scale.set(0.5f32);
+            dust2.fade_in.set(1.1f32);
+            dust2.no_gravity.set(true);
+            dust2.no_light.set(true);
+            dust2.alpha.set(0i32);
+        }
+    }
+}
+
+/// `WorldItem.UpdateShimmer` (WorldItem.cs:460).
+pub fn update_shimmer<'a>(g: &'a Gen, this: &Ref<world_item::Object>, gravity: &mut f32) {
+    if this.shimmered.get() {
+        if (g.rand().next_i32(30i32) == 0i32) {
+            let mut num: i32 = crate::effects::new_dust(
+                g,
+                dust::new_dust,
+                this.position.get(),
+                this.width.get(),
+                this.height.get(),
+                309i32,
+                0.0f32,
+                0.0f32,
+                0i32,
+                Default::default(),
+                1.0f32,
+            );
+            {
+                let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+                let v_ = &hv_.position;
+                let n_ = (v_.get().x + (g.rand().next_i32_i32((-8i32), 5i32) as f32));
+                let mut t_ = v_.get();
+                t_.x = n_;
+                v_.set(t_);
+            }
+            {
+                let hv_ = unsafe { g.main.dust.r() }.at((num) as usize).get();
+                let v_ = &hv_.position;
+                let n_ = (v_.get().y + (g.rand().next_i32_i32((-8i32), 5i32) as f32));
+                let mut t_ = v_.get();
+                t_.y = n_;
+                v_.set(t_);
+            }
+            unsafe { g.main.dust.r() }.at((num) as usize).get().scale.set((unsafe { g.main.dust.r() }.at((num) as usize).get().scale.get() * 1.1f32));
+            unsafe { g.main.dust.r() }
+                .at((num) as usize)
+                .get()
+                .velocity
+                .set(Vector2::op_multiply_vector2_f32(unsafe { g.main.dust.r() }.at((num) as usize).get().velocity.get(), 0.3f32));
+            match g.rand().next_i32(6i32) {
+                0i32 => {
+                    unsafe { g.main.dust.r() }.at((num) as usize).get().color.set(Color::new_i32_i32_i32(255i32, 255i32, 210i32));
+                }
+                1i32 => {
+                    unsafe { g.main.dust.r() }.at((num) as usize).get().color.set(Color::new_i32_i32_i32(190i32, 245i32, 255i32));
+                }
+                2i32 => {
+                    unsafe { g.main.dust.r() }.at((num) as usize).get().color.set(Color::new_i32_i32_i32(255i32, 150i32, 255i32));
+                }
+                _ => {
+                    unsafe { g.main.dust.r() }.at((num) as usize).get().color.set(Color::new_i32_i32_i32(190i32, 175i32, 255i32));
+                }
+            }
+        }
+        ();
+        (*gravity) = 0.0f32;
+        if this.shimmer_wet.get() {
+            if (this.velocity.get().y > (-4.0f32)) {
+                {
+                    let v_ = &this.velocity;
+                    let n_ = (v_.get().y - 0.05f32);
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+            }
+        } else {
+            let mut num2: i32 = 2i32;
+            let mut num3: i32 = i32_f64(((world_item::entity_get_center(g, this).x / 16.0f32) as f64));
+            let mut num4: i32 = i32_f64(((world_item::entity_get_center(g, this).y / 16.0f32) as f64));
+            let mut flag: bool = false;
+            {
+                let mut i: i32 = num4;
+                'l3: while (i < (num4 + num2)) {
+                    if (((world_gen::in_world_i32_i32_i32(g, num3, i, 0i32) && !g.grid.at(num3, i).is_null()) && tile::shimmer(g, g.grid.at(num3, i)))
+                        && ((g.grid.at(num3, i).liquid.get() as i32) > 0i32))
+                    {
+                        flag = true;
+                        break 'l3;
+                    }
+                    i += 1;
+                }
+            }
+            if flag {
+                if (this.velocity.get().y > (-4.0f32)) {
+                    {
+                        let v_ = &this.velocity;
+                        let n_ = (v_.get().y - 0.05f32);
+                        let mut t_ = v_.get();
+                        t_.y = n_;
+                        v_.set(t_);
+                    }
+                }
+            } else {
+                {
+                    let v_ = &this.velocity;
+                    let n_ = (v_.get().y * 0.9f32);
+                    let mut t_ = v_.get();
+                    t_.y = n_;
+                    v_.set(t_);
+                }
+            }
+        }
+    }
+    if ((this.shimmer_wet.get() && !this.shimmered.get()) && world_item::can_shimmer_at_position(g, this)) {
+        this.shimmer_time.set((this.shimmer_time.get() + 0.01f32));
+        if (this.shimmer_time.get() > 1.0f32) {
+            this.shimmer_time.set(1.0f32);
+        }
+        if (this.player_index_the_item_is_reserved_for.get() == g.main.my_player.get()) {
+            if (this.shimmer_time.get() > 0.9f32) {
+                this.shimmer_time.set(0.9f32);
+                world_item::get_shimmered(g, this);
+            }
+        }
+    } else if (this.shimmer_time.get() > 0.0f32) {
+        this.shimmer_time.set((this.shimmer_time.get() - 0.01f32));
+        if (this.shimmer_time.get() < 0.0f32) {
+            this.shimmer_time.set(0.0f32);
+        }
+    }
+}
+
+/// `WorldItem.VoodooDollLavaDeath` (WorldItem.cs:706).
+pub fn voodoo_doll_lava_death<'a>(g: &'a Gen, this: &Ref<world_item::Object>) {
+    let mut num: i32 = world_item::get_stack(g, this);
+    world_item::turn_to_air_and_sync(g, this);
+    let mut flag: bool = false;
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            if (unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() && (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 22i32)) {
+                let mut num2: i32 = (-unsafe { g.main.npc.r() }.at((i) as usize).get().direction.get());
+                if npc::is_npc_valid_for_bestiary_kill_credit(g, &unsafe { g.main.npc.r() }.at((i) as usize).get()) {
+                    npc_kills_tracker::register_kill(g, &g.main.bestiary_tracker.get().kills.get(), unsafe { g.main.npc.r() }.at((i) as usize).get());
+                }
+                npc::strike_npc_no_interaction(g, &unsafe { g.main.npc.r() }.at((i) as usize).get(), 9999i32, 10.0f32, (-num2));
+                num -= 1;
+                flag = true;
+                npc::spawn_wof(g, this.position.get());
+            }
+            i += 1;
+        }
+    }
+    if !flag {
+        return;
+    }
+    let mut list: List<i32> = List::<i32>::new();
+    {
+        let mut j: i32 = 0i32;
+        'l2: while (j < g.main.max_np_cs.get()) {
+            if (num <= 0i32) {
+                break 'l2;
+            }
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((j) as usize).get();
+            if (n_pc.active.get() && npc::get_is_like_a_town_npc(g, &n_pc)) {
+                list.add(j);
+            }
+            j += 1;
+        }
+    }
+    while ((num > 0i32) && (list.count() > 0i32)) {
+        let mut index: i32 = g.rand().next_i32(list.count());
+        let mut num3: i32 = list.get(index);
+        list.remove_at(index);
+        let mut num4: i32 = (-unsafe { g.main.npc.r() }.at((num3) as usize).get().direction.get());
+        if npc::is_npc_valid_for_bestiary_kill_credit(g, &unsafe { g.main.npc.r() }.at((num3) as usize).get()) {
+            npc_kills_tracker::register_kill(g, &g.main.bestiary_tracker.get().kills.get(), unsafe { g.main.npc.r() }.at((num3) as usize).get());
+        }
+        npc::strike_npc_no_interaction(g, &unsafe { g.main.npc.r() }.at((num3) as usize).get(), 9999i32, 10.0f32, (-num4));
+        num -= 1;
+    }
 }

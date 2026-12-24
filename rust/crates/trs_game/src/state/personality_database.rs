@@ -14,6 +14,16 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Personalities.PersonalityDatabase.GetByNPCID` (PersonalityDatabase.cs:33).
+#[inline]
+pub fn get_by_npcid<'a>(g: &'a Gen, this: &Ref<personality_database::Object>, mut npc_id: i32) -> Ref<personality_profile::Object> {
+    let mut value: Ref<personality_profile::Object> = Default::default();
+    if this.personality_profiles.get().try_get_value(&npc_id, &mut value) {
+        return value.clone();
+    }
+    return this.trash_entry.get();
+}
+
 /// `GameContent.Personalities.PersonalityDatabase..ctor` (PersonalityDatabase.cs:11).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<personality_database::Object> {

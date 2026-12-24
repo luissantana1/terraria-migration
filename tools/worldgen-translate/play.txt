@@ -16,11 +16,6 @@ root Terraria.NPC.set_GivenName
 root Terraria.ObjectData.TileObjectData.get_SubTiles
 
 # Native modules of terraria_rs that work on plain records; 15b-8 connects them.
-later Terraria.Projectile.Kill
-later Terraria.Projectile.Damage*
-later Terraria.Player.Hurt
-later Terraria.Player.KillMe*
-later Terraria.NPC.StrikeNPC*
 
 # 15b-2: the start of the program, stage by stage.
 root Terraria.Main.Initialize
@@ -40,13 +35,7 @@ later Terraria.Main.FindAnnouncementBoxStatus
 skip Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.RegisterSortSteps
 skip Terraria.GameContent.Bestiary.BestiaryDatabaseNPCsPopulator.RegisterFilters
 # 15b-5: what armour sets and mounts do to a player; the tables hold the methods' names.
-later Terraria.DataStructures.ArmorSetBonuses.Benefits
-later Terraria.DelegateMethods.Minecart
-later Terraria.DelegateMethods.Mount
-later Terraria.Mount.Meowcart*
 # 15b-7: what the shops hold depends on the running world.
-later Terraria.Chest.SetupTravelShop
-later Terraria.Chest.SetupShop
 
 # 15b-3: the world's file, section by section. Files, backups and errors: trs_game's files.rs.
 root Terraria.IO.WorldFile.LoadWorld_Version2
@@ -112,3 +101,54 @@ root Terraria.WorldGen.PlacePot
 root Terraria.WorldGen.GeneratePlanteraBulbOnAllMechsDefeated
 root Terraria.WorldGen.SpawnPlanteraThorns
 root Terraria.Liquid.UpdateLiquid
+
+# 15b-5: players and items, the rest.
+root Terraria.Player.Update
+root Terraria.WorldItem.UpdateItem
+root Terraria.Item.NewItem
+
+# What only draws or writes settings.
+skip Terraria.Main.SaveSettings
+skip Terraria.Main.InputTextSign
+skip Terraria.Main.InputTextChest
+skip Terraria.Main.DoScrollingInInventory
+skip Terraria.Main.RefreshSettingsButtonStatus
+skip Terraria.Main.ReleaseHostAndPlayProcess
+skip Terraria.GameContent.Creative.CreativeUI.StopPlayingSacrificeAnimations
+skip Terraria.UI.UserInterface.EscapeElements
+skip Terraria.GameContent.UI.BigProgressBar.BigProgressBarSystem.TryTracking
+
+# The whole tick: NPCs and projectiles are 15b-6, the events 15b-7, the order of it all 15b-9. A player's update reaches nearly all of it.
+root Terraria.NPC.UpdateNPC
+root Terraria.Projectile.Update
+root Terraria.Main.DoUpdateInWorld
+# What only a window or another player needs.
+skip Terraria.Lighting.Clear
+skip Terraria.Lighting.AddLight
+skip Terraria.Gore.Update
+skip Terraria.GameContent.Events.MoonlordDeathDrama.ThrowPieces
+skip Terraria.GameContent.Shaders.WaterShaderData.QueueRipple
+skip Terraria.Main.UpdateParticleSystems_World
+skip Terraria.GameContent.Drawing.TileDrawing.Update
+skip Terraria.GameContent.Drawing.WallDrawing.Update
+skip Terraria.GameContent.AmbientWindSystem.Update
+skip Terraria.GameContent.LeashedEntity.NetModule.Sync
+skip Terraria.GameContent.LeashedEntity.NetModule.Remove
+skip Terraria.GameContent.UnbreakableWallScan.NetModule.BroadcastChange
+skip Terraria.IO.PlayerFileData.StartPlayTimer
+skip Terraria.IO.PlayerFileData.StopPlayTimer
+
+# Achievements (15b-5): the tick completes their conditions. The file is read and written by files/achievements.rs (15b-7).
+root Terraria.Initializers.AchievementInitializer.Load
+root Terraria.Initializers.AchievementInitializer.OnAchievementCompleted
+root Terraria.Achievements.Achievement.OnConditionComplete
+root Terraria.Achievements.Achievement.ClearProgress
+root Terraria.Achievements.AchievementManager.AchievementCompleted
+skip Terraria.Achievements.AchievementManager.Save
+skip Terraria.Achievements.AchievementManager.Load
+skip Terraria.Achievements.Achievement.UseTrackerFromCondition
+skip Terraria.Achievements.Achievement.UseConditionsCompletedTracker
+
+# A part of the world somebody comes near.
+root Terraria.GameContent.LeashedEntity.GetSection
+root Terraria.GameContent.LeashedEntity+SectionEntityList.Activate

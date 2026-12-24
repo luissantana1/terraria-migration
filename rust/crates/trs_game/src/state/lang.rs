@@ -7,3 +7,204 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
 }
+
+/// `Lang.CreateDeathMessage` (Lang.cs:1043).
+pub fn create_death_message<'a>(
+    g: &'a Gen,
+    mut dead_player_name: Str,
+    mut plr: i32,
+    mut npc: i32,
+    mut proj: i32,
+    mut other: i32,
+    mut proj_type: i32,
+    mut plr_item_type: i32,
+) -> Str {
+    let mut network_text: Str = Str::new("");
+    let mut network_text2: Str = Str::new("");
+    let mut network_text3: Str = Str::new("");
+    let mut network_text4: Str = Str::new("");
+    if (proj >= 0i32) {
+        network_text = crate::given::projectile_name(g, proj_type);
+    }
+    if (npc >= 0i32) {
+        network_text2 = npc::get_given_or_type_net_name(g, &unsafe { g.main.npc.r() }.at((npc) as usize).get());
+    }
+    if ((plr >= 0i32) && (plr < 255i32)) {
+        network_text3 = unsafe { g.main.player.r() }.at((plr) as usize).get().name.get();
+    }
+    if (plr_item_type >= 0i32) {
+        network_text4 = crate::given::item_name(g, plr_item_type);
+    }
+    let mut flag: bool = !network_text.same(&Str::new(""));
+    let mut flag2: bool = ((plr >= 0i32) && (plr < 255i32));
+    let mut flag3: bool = !network_text2.same(&Str::new(""));
+    let mut result: Str = Str::new("");
+    let mut empty: Str = Str::new("");
+    empty = crate::given::random_from(g, Str::new("DeathTextGeneric"), &[("", dead_player_name.clone()), ("", g.main.world_name.get())]);
+    if flag2 {
+        result = crate::given::text(
+            g,
+            &Str::new("DeathSource.Player"),
+            &[("", empty.clone()), ("", network_text3.clone()), ("", (if flag { network_text.clone() } else { network_text4.clone() }))],
+        );
+    } else if flag3 {
+        result = crate::given::text(g, &Str::new("DeathSource.NPC"), &[("", empty.clone()), ("", network_text2.clone())]);
+    } else if flag {
+        result = crate::given::text(g, &Str::new("DeathSource.Projectile"), &[("", empty.clone()), ("", network_text.clone())]);
+    } else {
+        match other {
+            0i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.Fell_"), &Str::new(&(g.rand().next_i32(9i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone())],
+                );
+            }
+            1i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.Drowned_"), &Str::new(&(g.rand().next_i32(7i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone())],
+                );
+            }
+            2i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.Lava_"), &Str::new(&(g.rand().next_i32(5i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone())],
+                );
+            }
+            3i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.Default"), &[("", empty.clone())]);
+            }
+            4i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.Slain"), &[("", dead_player_name.clone())]);
+            }
+            5i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.Petrified_"), &Str::new(&(g.rand().next_i32(4i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone())],
+                );
+            }
+            6i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.Stabbed"), &[("", dead_player_name.clone())]);
+            }
+            7i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.Suffocated_"), &Str::new(&(g.rand().next_i32(2i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone())],
+                );
+            }
+            8i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.Burned_"), &Str::new(&(g.rand().next_i32(4i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone())],
+                );
+            }
+            9i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.Poisoned"), &[("", dead_player_name.clone())]);
+            }
+            10i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.Electrocuted_"), &Str::new(&(g.rand().next_i32(4i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone())],
+                );
+            }
+            11i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.TriedToEscape"), &[("", dead_player_name.clone())]);
+            }
+            12i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.WasLicked_"), &Str::new(&(g.rand().next_i32(2i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone())],
+                );
+            }
+            13i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.Teleport_1"), &[("", dead_player_name.clone())]);
+            }
+            14i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.Teleport_2_Male"), &[("", dead_player_name.clone())]);
+            }
+            15i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.Teleport_2_Female"), &[("", dead_player_name.clone())]);
+            }
+            16i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.Inferno"), &[("", dead_player_name.clone())]);
+            }
+            17i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.DiedInTheDark"), &[("", dead_player_name.clone())]);
+            }
+            18i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.Starved_"), &Str::new(&(g.rand().next_i32(3i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone())],
+                );
+            }
+            19i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.Space_"), &Str::new(&(g.rand().next_i32(5i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone()), ("", g.main.world_name.get())],
+                );
+            }
+            20i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.TeamTank"), &[("", dead_player_name.clone())]);
+            }
+            21i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.Underground_"), &Str::new(&(g.rand().next_i32(5i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone()), ("", g.main.world_name.get())],
+                );
+            }
+            22i32 => {
+                result = crate::given::text(
+                    g,
+                    &crate::given::join(&[&Str::new("DeathText.VampireBurningInDaylight_"), &Str::new(&(g.rand().next_i32(6i32) + 1i32).to_string())]),
+                    &[("", dead_player_name.clone()), ("", g.main.world_name.get())],
+                );
+            }
+            23i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.Spored"), &[("", dead_player_name.clone())]);
+            }
+            255i32 => {
+                result = crate::given::text(g, &Str::new("DeathText.Slain"), &[("", dead_player_name.clone())]);
+            }
+            _ => {}
+        }
+    }
+    return result.clone();
+}
+
+/// `Lang.GetInvasionWaveText` (Lang.cs:1167).
+#[inline]
+pub fn get_invasion_wave_text<'a>(g: &'a Gen, mut wave: i32, mut npc_ids: Arr<i16>) -> Str {
+    let mut array: Arr<Str> = Arr::<Str>::new((npc_ids.len() + 1i32));
+    {
+        let mut i: i32 = 0i32;
+        while (i < npc_ids.len()) {
+            array.at((i + 1i32) as usize).set(crate::given::npc_name(g, (npc_ids.at((i) as usize).get() as i32)));
+            i += 1;
+        }
+    }
+    match wave {
+        (-1i32) => {
+            array.at((0i32) as usize).set(crate::given::text(g, &Str::new("Game.FinalWave"), &[]));
+        }
+        1i32 => {
+            array.at((0i32) as usize).set(crate::given::text(g, &Str::new("Game.FirstWave"), &[]));
+        }
+        _ => {
+            array.at((0i32) as usize).set(crate::given::text(g, &Str::new("Game.Wave"), &[("", Str::new(&(wave).to_string()))]));
+        }
+    }
+    let mut key: Str = crate::given::join(&[&Str::new("Game.InvasionWave_Type"), &Str::new(&(npc_ids.len()).to_string())]);
+    let mut substitutions: Arr<Str> = array.clone();
+    return crate::given::text_of(g, &key.clone(), substitutions.clone());
+}

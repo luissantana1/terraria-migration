@@ -57,6 +57,66 @@ impl Statics {
     }
 }
 
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker.CalculateExpirationTime` (CoinLossRevengeSystem.cs:161).
+#[inline]
+pub fn calculate_expiration_time<'a>(
+    g: &'a Gen,
+    this: &Ref<coin_loss_revenge_system_revenge_marker::Object>,
+    mut game_cache_time: i32,
+    mut coin_value: i32,
+) -> i32 {
+    let mut num: i32 = 0i32;
+    if (coin_value < g.coin_loss_revenge_system_revenge_marker.expiration_comp_silver.get()) {
+        num = i32_f64(
+            (math_helper::lerp(
+                0.0f32,
+                3600.0f32,
+                utils::get_lerp_value_f32_f32_f32_bool(
+                    g,
+                    (g.coin_loss_revenge_system_revenge_marker.expiration_comp_copper.get() as f32),
+                    (g.coin_loss_revenge_system_revenge_marker.expiration_comp_silver.get() as f32),
+                    (coin_value as f32),
+                    false,
+                ),
+            ) as f64),
+        );
+    } else if (coin_value < g.coin_loss_revenge_system_revenge_marker.expiration_comp_gold.get()) {
+        num = i32_f64(
+            (math_helper::lerp(
+                36000.0f32,
+                108000.0f32,
+                utils::get_lerp_value_f32_f32_f32_bool(
+                    g,
+                    (g.coin_loss_revenge_system_revenge_marker.expiration_comp_silver.get() as f32),
+                    (g.coin_loss_revenge_system_revenge_marker.expiration_comp_gold.get() as f32),
+                    (coin_value as f32),
+                    false,
+                ),
+            ) as f64),
+        );
+    } else {
+        num = (if (coin_value >= g.coin_loss_revenge_system_revenge_marker.expiration_comp_plat.get()) {
+            432000i32
+        } else {
+            i32_f64(
+                (math_helper::lerp(
+                    108000.0f32,
+                    216000.0f32,
+                    utils::get_lerp_value_f32_f32_f32_bool(
+                        g,
+                        (g.coin_loss_revenge_system_revenge_marker.expiration_comp_silver.get() as f32),
+                        (g.coin_loss_revenge_system_revenge_marker.expiration_comp_gold.get() as f32),
+                        (coin_value as f32),
+                        false,
+                    ),
+                ) as f64),
+            )
+        });
+    }
+    num = (num + 18000i32);
+    return (game_cache_time + num);
+}
+
 /// What `Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker") {
@@ -84,4 +144,231 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.CoinLossRevengeSystem+RevengeMarker.EnemyBoxSize", || {
         g.coin_loss_revenge_system_revenge_marker.enemy_box_size.set(Vector2::new_f32_f32(2160.0f32, 1440.0f32))
     });
+}
+
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker.get_RespawnAttemptLocked` (CoinLossRevengeSystem.cs:62).
+#[inline]
+pub fn get_respawn_attempt_locked<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system_revenge_marker::Object>) -> bool {
+    return this.attempted_respawn.get();
+}
+
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker.get_UniqueID` (CoinLossRevengeSystem.cs:64).
+#[inline]
+pub fn get_unique_id2<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system_revenge_marker::Object>) -> i32 {
+    return this.unique_id.get();
+}
+
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker.Intersects` (CoinLossRevengeSystem.cs:180).
+#[inline]
+pub fn intersects<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system_revenge_marker::Object>, mut rect_inner: Rectangle, mut rect_outer: Rectangle) -> bool {
+    return rect_outer.intersects_rectangle(this.hitbox.get());
+}
+
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker.IsExpired` (CoinLossRevengeSystem.cs:152).
+#[inline]
+pub fn is_expired<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system_revenge_marker::Object>, mut game_time: i32) -> bool {
+    if !this.force_expire.get() {
+        return (this.expiration_time.get() <= game_time);
+    }
+    return true;
+}
+
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker.IsInvalid` (CoinLossRevengeSystem.cs:98).
+pub fn is_invalid<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system_revenge_marker::Object>) -> bool {
+    let mut n_pc_invasion_group: i32 = npc::get_npc_invasion_group(g, this.npc_type_against_discouragement.get());
+    match n_pc_invasion_group {
+        1i32 | 2i32 | 3i32 | 4i32 => {
+            return (n_pc_invasion_group != g.main.invasion_type.get());
+        }
+        (-3i32) => {
+            return !g.dd2_event.ongoing.get();
+        }
+        (-2i32) => {
+            if g.main.pumpkin_moon.get() {
+                return g.main.day_time.get();
+            }
+            return true;
+        }
+        (-1i32) => {
+            if g.main.snow_moon.get() {
+                return g.main.day_time.get();
+            }
+            return true;
+        }
+        _ => {
+            match this.npc_type_against_discouragement.get() {
+                158i32 | 159i32 | 162i32 | 166i32 | 251i32 | 253i32 | 460i32 | 461i32 | 462i32 | 463i32 | 466i32 | 467i32 | 468i32 | 469i32 | 477i32
+                | 478i32 | 479i32 => {
+                    if (!g.main.eclipse.get() || !g.main.day_time.get()) {
+                        return true;
+                    }
+                }
+                _ => {}
+            }
+            return false;
+        }
+    }
+}
+
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker..ctor` (CoinLossRevengeSystem.cs:76).
+pub fn new<'a>(
+    g: &'a Gen,
+    mut coords: Vector2,
+    mut npc_net_id: i32,
+    mut npc_hp_percent: f32,
+    mut npc_type: i32,
+    mut npc_ai_style: i32,
+    mut coin_value: i32,
+    mut base_value: f32,
+    mut spawned_from_statue: bool,
+    mut game_time: i32,
+    mut unique_id: i32,
+) -> Ref<coin_loss_revenge_system_revenge_marker::Object> {
+    let this_ = Ref::new(coin_loss_revenge_system_revenge_marker::Object::default());
+    let this = &this_;
+
+    this.location.set(coords);
+    this.npc_net_id.set(npc_net_id);
+    this.npc_hp_percent.set(npc_hp_percent);
+    this.npc_type_against_discouragement.set(npc_type);
+    this.npc_ai_style_against_discouragement.set(npc_ai_style);
+    this.coins_value.set(coin_value);
+    this.base_value.set(base_value);
+    this.spawned_from_statue.set(spawned_from_statue);
+    this.hitbox.set(utils::centered_rectangle_vector2_vector2(g, this.location.get(), g.coin_loss_revenge_system_revenge_marker.enemy_box_size.get()));
+    this.expiration_time.set(coin_loss_revenge_system_revenge_marker::calculate_expiration_time(g, this, game_time, coin_value));
+    if (unique_id == (-1i32)) {
+        this.unique_id.set({
+            let v_ = &g.coin_loss_revenge_system_revenge_marker.unique_id_counter;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_
+        });
+    } else {
+        this.unique_id.set(unique_id);
+    }
+
+    this_.clone()
+}
+
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker.SetRespawnAttemptLock` (CoinLossRevengeSystem.cs:71).
+#[inline]
+pub fn set_respawn_attempt_lock<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system_revenge_marker::Object>, mut state: bool) {
+    this.attempted_respawn.set(state);
+}
+
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker.SetToExpire` (CoinLossRevengeSystem.cs:66).
+#[inline]
+pub fn set_to_expire<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system_revenge_marker::Object>) {
+    this.force_expire.set(true);
+}
+
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker.SpawnEnemy` (CoinLossRevengeSystem.cs:185).
+pub fn spawn_enemy<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system_revenge_marker::Object>) {
+    let mut num: i32 = npc::new_npc(
+        g,
+        {
+            let o_ = Ref::new(i_entity_source::Object::default());
+            o_.kind.set(i_entity_source::KIND_ENTITY_SOURCE_REVENGE_SYSTEM);
+            o_
+        },
+        i32_f64((this.location.get().x as f64)),
+        i32_f64((this.location.get().y as f64)),
+        this.npc_net_id.get(),
+        0i32,
+        0.0f32,
+        0.0f32,
+        0.0f32,
+        0.0f32,
+        255i32,
+    );
+    let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((num) as usize).get();
+    npc::entity_set_center(g, &n_pc, this.location.get());
+    if (this.npc_net_id.get() < 0i32) {
+        npc::set_defaults(g, &n_pc, this.npc_net_id.get(), Default::default());
+    }
+    let mut value: i32 = Default::default();
+    if (g.npcid_sets.special_spawning_rules.get().try_get_value(&this.npc_net_id.get(), &mut value) && (value == 0i32)) {
+        let mut point: Point = utils::to_tile_coordinates_vector2(g, n_pc.position.get());
+        unsafe { n_pc.ai.r() }.at((0i32) as usize).set((point.x as f32));
+        unsafe { n_pc.ai.r() }.at((1i32) as usize).set((point.y as f32));
+        n_pc.net_update.set(true);
+    }
+    n_pc.time_left.set((n_pc.time_left.get() + 3600i32));
+    n_pc.extra_value.set(this.coins_value.get());
+    n_pc.value.set(this.base_value.get());
+    n_pc.spawned_from_statue.set(this.spawned_from_statue.get());
+    let mut num2: f32 = math::max_f32(0.5f32, this.npc_hp_percent.get());
+    n_pc.life.set(i32_f64((((n_pc.life_max.get() as f32) * num2) as f64)));
+    if (num < g.main.max_np_cs.get()) {
+        if (g.main.net_mode.get() == 0i32) {
+            npc::money_ping(g, &n_pc, this.location.get());
+        } else {
+            crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+            crate::sync::send_data(
+                g,
+                92i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                num,
+                (this.coins_value.get() as f32),
+                this.location.get().x,
+                this.location.get().y,
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
+    }
+    if g.coin_loss_revenge_system.display_caching.get() {
+        crate::sync::new_text(g, crate::given::join(&[&Str::new("Spawned "), &npc::get_given_or_type_name(g, &n_pc)]), 255u8, 255u8, 255u8);
+    }
+}
+
+/// `GameContent.CoinLossRevengeSystem+RevengeMarker.WouldNPCBeDiscouraged` (CoinLossRevengeSystem.cs:225).
+pub fn would_npc_be_discouraged<'a>(g: &'a Gen, this: &Ref<coin_loss_revenge_system_revenge_marker::Object>, mut player_target: Ref<player::Object>) -> bool {
+    match this.npc_ai_style_against_discouragement.get() {
+        2i32 => {
+            return npc::despawn_encouragement_ai_style2_floating_eye_is_discouraged(
+                g,
+                this.npc_type_against_discouragement.get(),
+                player_target.position.get(),
+                255i32,
+            );
+        }
+        3i32 => {
+            return !npc::despawn_encouragement_ai_style3_fighters_not_discouraged(
+                g,
+                this.npc_type_against_discouragement.get(),
+                player_target.position.get(),
+                Default::default(),
+            );
+        }
+        6i32 => {
+            let mut flag: bool = false;
+            match this.npc_type_against_discouragement.get() {
+                513i32 => {
+                    flag = !player::get_zone_underground_desert(g, &player_target);
+                }
+                10i32 | 39i32 | 95i32 | 117i32 | 510i32 => {
+                    flag = true;
+                }
+                _ => {}
+            }
+            if flag {
+                return ((player_target.position.get().y as f64) < (g.main.world_surface.get() * 16.0f64));
+            }
+            return false;
+        }
+        _ => {
+            return (match this.npc_net_id.get() {
+                253i32 => !g.main.eclipse.get(),
+                490i32 => g.main.day_time.get(),
+                _ => false,
+            });
+        }
+    }
 }

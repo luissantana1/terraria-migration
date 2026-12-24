@@ -9,3 +9,15 @@ pub struct Struct {
     pub rotation: f32,
 }
 trs_worldgen::struct_val!(Struct { enabled = "enabled", stretch = "stretch", rotation = "rotation" });
+
+/// `Player+CompositeArmData..ctor` (Player.cs:214).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut enabled: bool, mut intended_strech: i32, mut rotation: f32) -> player_composite_arm_data::Struct {
+    let mut this = Struct::default();
+
+    this.enabled = enabled;
+    this.stretch = intended_strech;
+    this.rotation = rotation;
+
+    this
+}

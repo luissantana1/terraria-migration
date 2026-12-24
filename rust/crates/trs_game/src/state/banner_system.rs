@@ -20,6 +20,76 @@ impl Statics {
     }
 }
 
+/// `GameContent.BannerSystem.AddClaimableBanner` (BannerSystem.cs:260).
+#[inline]
+pub fn add_claimable_banner<'a>(g: &'a Gen, mut banner: i32) {
+    {
+        let v_ = &unsafe { g.banner_system.new_banner.r() }.at((banner) as usize);
+        let n_ = (v_.get() | ((unsafe { g.banner_system.claimable_banners.r() }.at((banner) as usize).get() as i32) == 0i32));
+        v_.set(n_);
+    }
+    g.banner_system
+        .any_new_claimable_banners
+        .set((g.banner_system.any_new_claimable_banners.get() | unsafe { g.banner_system.new_banner.r() }.at((banner) as usize).get()));
+    {
+        let v_ = &unsafe { g.banner_system.claimable_banners.r() }.at((banner) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (g.main.net_mode.get() == 2i32) {
+        ();
+    }
+}
+
+/// `GameContent.BannerSystem.AddKill` (BannerSystem.cs:271).
+#[inline]
+pub fn add_kill<'a>(g: &'a Gen, mut banner: i32) {
+    {
+        let v_ = &unsafe { g.banner_system.kill_count.r() }.at((banner) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (g.main.net_mode.get() == 2i32) {
+        ();
+    }
+}
+
+/// `GameContent.BannerSystem.AddNPCKillBy` (BannerSystem.cs:231).
+#[inline]
+pub fn add_npc_kill_by<'a>(g: &'a Gen, mut npc_type: i32, mut plr: i32) {
+    let mut num: i32 = banner_system::np_cto_banner(g, npc_type);
+    if (num <= 0i32) {
+        return;
+    }
+    banner_system::add_kill(g, num);
+    let mut num2: i32 = g.item_id_sets.kills_to_banner.get().at((banner_system::banner_to_item(g, num)) as usize).get();
+    if ((unsafe { g.banner_system.kill_count.r() }.at((num) as usize).get() % num2) == 0i32) {
+        if ((unsafe { g.banner_system.claimable_banners.r() }.at((num) as usize).get() as i32) < g.item.common_max_stack.get()) {
+            banner_system::add_claimable_banner(g, num);
+        }
+        let mut net_id: i32 = banner_system::banner_to_npc(g, num);
+        let mut text: Str = crate::given::text(
+            g,
+            &Str::new("Game.EnemiesDefeatedAnnouncement"),
+            &[("", Str::new(&(unsafe { g.banner_system.kill_count.r() }.at((num) as usize).get()).to_string())), ("", crate::given::npc_name(g, net_id))],
+        );
+        if ((plr >= 0i32) && (plr < 255i32)) {
+            text = crate::given::text(
+                g,
+                &Str::new("Game.EnemiesDefeatedByAnnouncement"),
+                &[
+                    ("", unsafe { g.main.player.r() }.at((plr) as usize).get().name.get()),
+                    ("", Str::new(&(unsafe { g.banner_system.kill_count.r() }.at((num) as usize).get()).to_string())),
+                    ("", crate::given::npc_name(g, net_id)),
+                ],
+            );
+        }
+        crate::sync::broadcast_chat_message(g, text.clone(), Color::new_i32_i32_i32(250i32, 250i32, 0i32), (-1i32));
+    }
+}
+
 /// `GameContent.BannerSystem.BannerToItem` (BannerSystem.cs:341).
 pub fn banner_to_item<'a>(g: &'a Gen, mut banner: i32) -> i32 {
     let mut num: i32 = 0i32;
@@ -66,6 +136,300 @@ pub fn banner_to_item<'a>(g: &'a Gen, mut banner: i32) -> i32 {
         return ((2897i32 + banner) - 88i32);
     }
     return ((1615i32 + banner) - 1i32);
+}
+
+/// `GameContent.BannerSystem.BannerToNPC` (BannerSystem.cs:1156).
+pub fn banner_to_npc<'a>(g: &'a Gen, mut i: i32) -> i32 {
+    return (match i {
+        1i32 => 102i32,
+        2i32 => 250i32,
+        3i32 => 257i32,
+        4i32 => 69i32,
+        5i32 => 157i32,
+        6i32 => 77i32,
+        7i32 => 49i32,
+        8i32 => 74i32,
+        9i32 => 163i32,
+        10i32 => 241i32,
+        11i32 => 242i32,
+        12i32 => 239i32,
+        13i32 => 39i32,
+        14i32 => 46i32,
+        15i32 => 120i32,
+        16i32 => 85i32,
+        17i32 => 109i32,
+        18i32 => 47i32,
+        19i32 => 57i32,
+        20i32 => 67i32,
+        21i32 => 173i32,
+        22i32 => 179i32,
+        23i32 => 83i32,
+        24i32 => 62i32,
+        25i32 => 2i32,
+        26i32 => 177i32,
+        27i32 => 6i32,
+        28i32 => 84i32,
+        29i32 => 161i32,
+        30i32 => 181i32,
+        31i32 => 182i32,
+        32i32 => 224i32,
+        33i32 => 226i32,
+        34i32 => 162i32,
+        35i32 => 259i32,
+        36i32 => 256i32,
+        37i32 => 122i32,
+        38i32 => 27i32,
+        39i32 => 29i32,
+        40i32 => 26i32,
+        41i32 => 73i32,
+        42i32 => 28i32,
+        43i32 => 55i32,
+        44i32 => 48i32,
+        45i32 => 60i32,
+        46i32 => 174i32,
+        47i32 => 42i32,
+        48i32 => 169i32,
+        49i32 => 206i32,
+        50i32 => 24i32,
+        51i32 => 63i32,
+        52i32 => 236i32,
+        53i32 => 199i32,
+        54i32 => 43i32,
+        55i32 => 23i32,
+        56i32 => 205i32,
+        57i32 => 78i32,
+        58i32 => 258i32,
+        59i32 => 252i32,
+        60i32 => 170i32,
+        61i32 => 58i32,
+        62i32 => 212i32,
+        63i32 => 75i32,
+        64i32 => 223i32,
+        65i32 => 253i32,
+        66i32 => 65i32,
+        67i32 => 21i32,
+        68i32 => 32i32,
+        69i32 => 1i32,
+        70i32 => 185i32,
+        71i32 => 164i32,
+        72i32 => 254i32,
+        73i32 => 166i32,
+        74i32 => 153i32,
+        75i32 => 141i32,
+        76i32 => 225i32,
+        77i32 => 86i32,
+        78i32 => 158i32,
+        79i32 => 61i32,
+        80i32 => 196i32,
+        81i32 => 104i32,
+        82i32 => 155i32,
+        83i32 => 98i32,
+        84i32 => 10i32,
+        85i32 => 82i32,
+        86i32 => 87i32,
+        87i32 => 3i32,
+        88i32 => 175i32,
+        89i32 => 197i32,
+        91i32 => 273i32,
+        92i32 => 379i32,
+        93i32 => 438i32,
+        95i32 => 287i32,
+        96i32 => 101i32,
+        97i32 => 217i32,
+        98i32 => 168i32,
+        99i32 => 81i32,
+        100i32 => 94i32,
+        101i32 => 183i32,
+        102i32 => 34i32,
+        103i32 => 218i32,
+        104i32 => 7i32,
+        105i32 => 285i32,
+        106i32 => 52i32,
+        107i32 => 71i32,
+        108i32 => 288i32,
+        109i32 => 350i32,
+        110i32 => 347i32,
+        111i32 => 251i32,
+        112i32 => 352i32,
+        113i32 => 316i32,
+        114i32 => 93i32,
+        115i32 => 289i32,
+        116i32 => 152i32,
+        117i32 => 342i32,
+        118i32 => 111i32,
+        120i32 => 315i32,
+        121i32 => 277i32,
+        122i32 => 329i32,
+        123i32 => 304i32,
+        124i32 => 150i32,
+        125i32 => 243i32,
+        126i32 => 147i32,
+        127i32 => 268i32,
+        128i32 => 137i32,
+        129i32 => 138i32,
+        130i32 => 51i32,
+        132i32 => 351i32,
+        133i32 => 219i32,
+        134i32 => 151i32,
+        135i32 => 59i32,
+        136i32 => 381i32,
+        137i32 => 388i32,
+        138i32 => 386i32,
+        139i32 => 389i32,
+        140i32 => 385i32,
+        141i32 => 383i32,
+        142i32 => 382i32,
+        143i32 => 390i32,
+        144i32 => 387i32,
+        145i32 => 144i32,
+        146i32 => 16i32,
+        147i32 => 283i32,
+        148i32 => 348i32,
+        149i32 => 290i32,
+        150i32 => 148i32,
+        151i32 => (-4i32),
+        152i32 => 330i32,
+        153i32 => 140i32,
+        154i32 => 341i32,
+        156i32 => 281i32,
+        157i32 => 244i32,
+        158i32 => 301i32,
+        160i32 => 172i32,
+        161i32 => 269i32,
+        162i32 => 305i32,
+        163i32 => 391i32,
+        164i32 => 110i32,
+        165i32 => 293i32,
+        166i32 => 291i32,
+        167i32 => 121i32,
+        168i32 => 56i32,
+        169i32 => 145i32,
+        170i32 => 143i32,
+        171i32 => 184i32,
+        172i32 => 204i32,
+        173i32 => 326i32,
+        174i32 => 221i32,
+        175i32 => 292i32,
+        176i32 => 53i32,
+        177i32 => 45i32,
+        178i32 => 44i32,
+        179i32 => 167i32,
+        180i32 => 380i32,
+        184i32 => 343i32,
+        185i32 => 338i32,
+        90i32 => (-6i32),
+        119i32 => (-3i32),
+        131i32 => (-10i32),
+        155i32 => (-7i32),
+        159i32 => (-8i32),
+        183i32 => (-9i32),
+        186i32 => 471i32,
+        187i32 => 498i32,
+        188i32 => 496i32,
+        189i32 => 494i32,
+        190i32 => 462i32,
+        191i32 => 461i32,
+        192i32 => 468i32,
+        193i32 => 477i32,
+        195i32 => 469i32,
+        196i32 => 460i32,
+        197i32 => 466i32,
+        198i32 => 467i32,
+        199i32 => 463i32,
+        201i32 => 480i32,
+        202i32 => 481i32,
+        203i32 => 483i32,
+        204i32 => 482i32,
+        205i32 => 489i32,
+        206i32 => 490i32,
+        207i32 => 513i32,
+        208i32 => 510i32,
+        209i32 => 581i32,
+        210i32 => 580i32,
+        211i32 => 524i32,
+        212i32 => 529i32,
+        213i32 => 533i32,
+        214i32 => 532i32,
+        215i32 => 530i32,
+        216i32 => 411i32,
+        217i32 => 402i32,
+        218i32 => 407i32,
+        219i32 => 409i32,
+        220i32 => 406i32,
+        221i32 => 405i32,
+        222i32 => 418i32,
+        223i32 => 417i32,
+        224i32 => 412i32,
+        225i32 => 416i32,
+        226i32 => 415i32,
+        227i32 => 419i32,
+        228i32 => 424i32,
+        229i32 => 421i32,
+        230i32 => 420i32,
+        231i32 => 423i32,
+        232i32 => 428i32,
+        233i32 => 426i32,
+        234i32 => 427i32,
+        235i32 => 429i32,
+        236i32 => 425i32,
+        237i32 => 216i32,
+        238i32 => 214i32,
+        239i32 => 213i32,
+        240i32 => 215i32,
+        241i32 => 520i32,
+        242i32 => 156i32,
+        243i32 => 64i32,
+        244i32 => 103i32,
+        245i32 => 79i32,
+        246i32 => 80i32,
+        247i32 => 31i32,
+        248i32 => 154i32,
+        249i32 => 537i32,
+        250i32 => 220i32,
+        251i32 => 541i32,
+        252i32 => 542i32,
+        253i32 => 543i32,
+        254i32 => 544i32,
+        255i32 => 545i32,
+        256i32 => 546i32,
+        257i32 => 555i32,
+        258i32 => 552i32,
+        259i32 => 566i32,
+        260i32 => 570i32,
+        261i32 => 574i32,
+        262i32 => 572i32,
+        263i32 => 568i32,
+        264i32 => 558i32,
+        265i32 => 561i32,
+        266i32 => 578i32,
+        267i32 => 536i32,
+        268i32 => 586i32,
+        269i32 => 587i32,
+        270i32 => 619i32,
+        271i32 => 621i32,
+        272i32 => 620i32,
+        273i32 => 618i32,
+        274i32 => 628i32,
+        275i32 => 624i32,
+        276i32 => 631i32,
+        277i32 => 630i32,
+        278i32 => 635i32,
+        279i32 => 634i32,
+        280i32 => 582i32,
+        281i32 => 464i32,
+        282i32 => 465i32,
+        283i32 => 470i32,
+        284i32 => 473i32,
+        285i32 => 474i32,
+        286i32 => 475i32,
+        287i32 => 176i32,
+        288i32 => 133i32,
+        289i32 => 676i32,
+        290i32 => 692i32,
+        291i32 => 693i32,
+        292i32 => 694i32,
+        _ => 0i32,
+    });
 }
 
 /// What `Terraria.GameContent.BannerSystem` does when it is first used.

@@ -42,3 +42,192 @@ pub fn by_custom_reason<'a>(g: &'a Gen, mut reason_in_english: Str) -> Ref<playe
         o_
     };
 }
+
+/// `DataStructures.PlayerDeathReason.ByNPC` (PlayerDeathReason.cs:79).
+#[inline]
+pub fn by_npc<'a>(g: &'a Gen, mut index: i32) -> Ref<player_death_reason::Object> {
+    return {
+        let mut o_ = {
+            let o_ = Ref::new(player_death_reason::Object::default());
+            o_.source_player_index.set((-1i32));
+            o_.source_npc_index.set((-1i32));
+            o_.source_projectile_local_index.set((-1i32));
+            o_.source_other_index.set((-1i32));
+            o_
+        };
+        o_.source_npc_index.set(index);
+        o_
+    };
+}
+
+/// `DataStructures.PlayerDeathReason.ByOther` (PlayerDeathReason.cs:105).
+#[inline]
+pub fn by_other<'a>(g: &'a Gen, mut type_: i32) -> Ref<player_death_reason::Object> {
+    return {
+        let mut o_ = {
+            let o_ = Ref::new(player_death_reason::Object::default());
+            o_.source_player_index.set((-1i32));
+            o_.source_npc_index.set((-1i32));
+            o_.source_projectile_local_index.set((-1i32));
+            o_.source_other_index.set((-1i32));
+            o_
+        };
+        o_.source_other_index.set(type_);
+        o_
+    };
+}
+
+/// `DataStructures.PlayerDeathReason.ByPlayer` (PlayerDeathReason.cs:95).
+#[inline]
+pub fn by_player<'a>(g: &'a Gen, mut index: i32) -> Ref<player_death_reason::Object> {
+    return {
+        let mut o_ = {
+            let o_ = Ref::new(player_death_reason::Object::default());
+            o_.source_player_index.set((-1i32));
+            o_.source_npc_index.set((-1i32));
+            o_.source_projectile_local_index.set((-1i32));
+            o_.source_other_index.set((-1i32));
+            o_
+        };
+        o_.source_player_index.set(index);
+        o_.source_item_type.set(
+            unsafe { g.main.player.r() }
+                .at((index) as usize)
+                .get()
+                .inventory
+                .get()
+                .at((player::get_selected_item(g, &unsafe { g.main.player.r() }.at((index) as usize).get())) as usize)
+                .get()
+                .type_
+                .get(),
+        );
+        o_.source_item_prefix.set(
+            (unsafe { g.main.player.r() }
+                .at((index) as usize)
+                .get()
+                .inventory
+                .get()
+                .at((player::get_selected_item(g, &unsafe { g.main.player.r() }.at((index) as usize).get())) as usize)
+                .get()
+                .prefix
+                .get() as i32),
+        );
+        o_
+    };
+}
+
+/// `DataStructures.PlayerDeathReason.ByProjectile` (PlayerDeathReason.cs:113).
+#[inline]
+pub fn by_projectile<'a>(g: &'a Gen, mut player_index: i32, mut projectile_index: i32) -> Ref<player_death_reason::Object> {
+    let mut player_death_reason: Ref<player_death_reason::Object> = {
+        let mut o_ = {
+            let o_ = Ref::new(player_death_reason::Object::default());
+            o_.source_player_index.set((-1i32));
+            o_.source_npc_index.set((-1i32));
+            o_.source_projectile_local_index.set((-1i32));
+            o_.source_other_index.set((-1i32));
+            o_
+        };
+        o_.source_player_index.set(player_index);
+        o_.source_projectile_local_index.set(projectile_index);
+        o_.source_projectile_type.set(unsafe { g.main.projectile.r() }.at((projectile_index) as usize).get().type_.get());
+        o_
+    };
+    if ((player_index >= 0i32) && (player_index <= 255i32)) {
+        player_death_reason.source_item_type.set(
+            unsafe { g.main.player.r() }
+                .at((player_index) as usize)
+                .get()
+                .inventory
+                .get()
+                .at((player::get_selected_item(g, &unsafe { g.main.player.r() }.at((player_index) as usize).get())) as usize)
+                .get()
+                .type_
+                .get(),
+        );
+        player_death_reason.source_item_prefix.set(
+            (unsafe { g.main.player.r() }
+                .at((player_index) as usize)
+                .get()
+                .inventory
+                .get()
+                .at((player::get_selected_item(g, &unsafe { g.main.player.r() }.at((player_index) as usize).get())) as usize)
+                .get()
+                .prefix
+                .get() as i32),
+        );
+    }
+    return player_death_reason.clone();
+}
+
+/// `DataStructures.PlayerDeathReason.GetDeathText` (PlayerDeathReason.cs:129).
+#[inline]
+pub fn get_death_text<'a>(g: &'a Gen, this: &Ref<player_death_reason::Object>, mut dead_player_name: Str) -> Str {
+    if !this.source_custom_reason.get().is_null() {
+        return this.source_custom_reason.get();
+    }
+    return lang::create_death_message(
+        g,
+        dead_player_name.clone(),
+        this.source_player_index.get(),
+        this.source_npc_index.get(),
+        this.source_projectile_local_index.get(),
+        this.source_other_index.get(),
+        this.source_projectile_type.get(),
+        this.source_item_type.get(),
+    );
+}
+
+/// `DataStructures.PlayerDeathReason.get_SourceProjectileType` (PlayerDeathReason.cs:38).
+#[inline]
+pub fn get_source_projectile_type2<'a>(g: &'a Gen, this: &Ref<player_death_reason::Object>) -> Option<i32> {
+    if (this.source_projectile_local_index.get() >= 0i32) {
+        return Some(this.source_projectile_type.get());
+    }
+    return Default::default();
+}
+
+/// `DataStructures.PlayerDeathReason.LegacyDefault` (PlayerDeathReason.cs:71).
+#[inline]
+pub fn legacy_default<'a>(g: &'a Gen) -> Ref<player_death_reason::Object> {
+    return {
+        let mut o_ = {
+            let o_ = Ref::new(player_death_reason::Object::default());
+            o_.source_player_index.set((-1i32));
+            o_.source_npc_index.set((-1i32));
+            o_.source_projectile_local_index.set((-1i32));
+            o_.source_other_index.set((-1i32));
+            o_
+        };
+        o_.source_other_index.set(255i32);
+        o_
+    };
+}
+
+/// `DataStructures.PlayerDeathReason.TryGetCausingEntity` (PlayerDeathReason.cs:50).
+#[inline]
+pub fn try_get_causing_entity<'a>(g: &'a Gen, this: &Ref<player_death_reason::Object>, entity: &mut Entity) -> bool {
+    (*entity) = Default::default();
+    if {
+        let k_ = this.source_npc_index.get();
+        k_ >= 0 && k_ < g.main.npc.get().len()
+    } {
+        (*entity) = Entity::from(unsafe { g.main.npc.r() }.at((this.source_npc_index.get()) as usize).get());
+        return true;
+    }
+    if {
+        let k_ = this.source_projectile_local_index.get();
+        k_ >= 0 && k_ < g.main.projectile.get().len()
+    } {
+        (*entity) = Entity::from(unsafe { g.main.projectile.r() }.at((this.source_projectile_local_index.get()) as usize).get());
+        return true;
+    }
+    if {
+        let k_ = this.source_player_index.get();
+        k_ >= 0 && k_ < g.main.player.get().len()
+    } {
+        (*entity) = Entity::from(unsafe { g.main.player.r() }.at((this.source_player_index.get()) as usize).get());
+        return true;
+    }
+    return false;
+}

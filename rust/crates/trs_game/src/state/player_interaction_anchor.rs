@@ -17,3 +17,33 @@ pub fn clear<'a>(g: &'a Gen, this: &mut player_interaction_anchor::Struct) {
     this.x = (-1i32);
     this.y = (-1i32);
 }
+
+/// `DataStructures.PlayerInteractionAnchor.get_InUse` (PlayerInteractionAnchor.cs:11).
+#[inline]
+pub fn get_in_use<'a>(g: &'a Gen, this: &mut player_interaction_anchor::Struct) -> bool {
+    return (this.interact_entity_id != (-1i32));
+}
+
+/// `DataStructures.PlayerInteractionAnchor.GetTileEntity` (PlayerInteractionAnchor.cs:32).
+#[inline]
+pub fn get_tile_entity<'a>(g: &'a Gen, this: &mut player_interaction_anchor::Struct) -> Ref<tile_entity::Object> {
+    let mut result: Ref<tile_entity::Object> = Default::default();
+    if player_interaction_anchor::get_in_use(g, this) {
+        crate::given::tile_entity_by_id(g, this.interact_entity_id, &mut result, tile_entity::is);
+    }
+    return result.clone();
+}
+
+/// `DataStructures.PlayerInteractionAnchor.IsInValidUseTileEntity` (PlayerInteractionAnchor.cs:27).
+#[inline]
+pub fn is_in_valid_use_tile_entity<'a>(g: &'a Gen, this: &mut player_interaction_anchor::Struct) -> bool {
+    return !player_interaction_anchor::get_tile_entity(g, this).is_null();
+}
+
+/// `DataStructures.PlayerInteractionAnchor.Set` (PlayerInteractionAnchor.cs:20).
+#[inline]
+pub fn set<'a>(g: &'a Gen, this: &mut player_interaction_anchor::Struct, mut entity_id: i32, mut x: i32, mut y: i32) {
+    this.interact_entity_id = entity_id;
+    this.x = x;
+    this.y = y;
+}

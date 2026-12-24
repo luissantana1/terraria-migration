@@ -66,6 +66,32 @@ pub fn create<'a>(
     return armor_set_bonus::create(g, effect.clone(), text_key.clone(), primary_part);
 }
 
+/// `DataStructures.ArmorSetBonuses.GetCompleteSet` (ArmorSetBonuses.cs:512).
+#[inline]
+pub fn get_complete_set<'a>(g: &'a Gen, mut context: armor_set_bonus_query_context::Struct) -> Ref<armor_set_bonus::Object> {
+    let mut array: Arr<Ref<armor_set_bonus::Object>> = unsafe { g.armor_set_bonuses.sets_containing.r() }.at((context.head_item) as usize).get();
+    {
+        let s1_ = array.clone();
+        for i1_ in 0..s1_.len() {
+            let mut armor_set_bonus: Ref<armor_set_bonus::Object> = s1_.at(i1_ as usize).get();
+            if armor_set_bonus_query_result::get_complete(g, &mut { armor_set_bonus::query_count(g, &armor_set_bonus, context) }) {
+                return armor_set_bonus.clone();
+            }
+        }
+    }
+    array = unsafe { g.armor_set_bonuses.sets_containing.r() }.at((context.body_item) as usize).get();
+    {
+        let s2_ = array.clone();
+        for i2_ in 0..s2_.len() {
+            let mut armor_set_bonus2: Ref<armor_set_bonus::Object> = s2_.at(i2_ as usize).get();
+            if armor_set_bonus_query_result::get_complete(g, &mut { armor_set_bonus::query_count(g, &armor_set_bonus2, context) }) {
+                return armor_set_bonus2.clone();
+            }
+        }
+    }
+    return Default::default();
+}
+
 /// `DataStructures.ArmorSetBonuses.Initialize` (ArmorSetBonuses.cs:392).
 pub fn initialize<'a>(g: &'a Gen) {
     armor_set_bonus_builder::add(
@@ -76,7 +102,12 @@ pub fn initialize<'a>(g: &'a Gen) {
                 g,
                 &armor_set_bonus_builder::set_i32_i32_i32(
                     g,
-                    &armor_set_bonuses::create(g, Fun::Cut("Benefits.Shroomite"), Str::new("ArmorSetBonus.Shroomite"), 0i32),
+                    &armor_set_bonuses::create(
+                        g,
+                        Fun::Method("armor_set_bonuses_benefits::shroomite", Rc::new(armor_set_bonuses_benefits::shroomite)),
+                        Str::new("ArmorSetBonus.Shroomite"),
+                        0i32,
+                    ),
                     1548i32,
                     1549i32,
                     1550i32,
@@ -106,7 +137,12 @@ pub fn initialize<'a>(g: &'a Gen) {
                                 g,
                                 &armor_set_bonus_builder::set_i32_i32_i32(
                                     g,
-                                    &armor_set_bonuses::create(g, Fun::Cut("Benefits.Wood"), Str::new("ArmorSetBonus.Wood"), 0i32),
+                                    &armor_set_bonuses::create(
+                                        g,
+                                        Fun::Method("armor_set_bonuses_benefits::wood", Rc::new(armor_set_bonuses_benefits::wood)),
+                                        Str::new("ArmorSetBonus.Wood"),
+                                        0i32,
+                                    ),
                                     727i32,
                                     728i32,
                                     729i32,
@@ -136,7 +172,14 @@ pub fn initialize<'a>(g: &'a Gen) {
             2514i32,
         ),
     );
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.AshWood"), Str::new("ArmorSetBonus.AshWood"), 5279i32, 5280i32, 5281i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::ash_wood", Rc::new(armor_set_bonuses_benefits::ash_wood)),
+        Str::new("ArmorSetBonus.AshWood"),
+        5279i32,
+        5280i32,
+        5281i32,
+    );
     armor_set_bonus_builder::add(
         g,
         &armor_set_bonus_builder::set_i32_i32_i32(
@@ -147,7 +190,12 @@ pub fn initialize<'a>(g: &'a Gen) {
                     g,
                     &armor_set_bonus_builder::set_i32_i32_i32(
                         g,
-                        &armor_set_bonuses::create(g, Fun::Cut("Benefits.MetalTier1"), Str::new("ArmorSetBonus.MetalTier1"), 0i32),
+                        &armor_set_bonuses::create(
+                            g,
+                            Fun::Method("armor_set_bonuses_benefits::metal_tier1", Rc::new(armor_set_bonuses_benefits::metal_tier1)),
+                            Str::new("ArmorSetBonus.MetalTier1"),
+                            0i32,
+                        ),
                         89i32,
                         80i32,
                         76i32,
@@ -177,7 +225,12 @@ pub fn initialize<'a>(g: &'a Gen) {
                         g,
                         &armor_set_bonus_builder::set_i32_i32_i32(
                             g,
-                            &armor_set_bonuses::create(g, Fun::Cut("Benefits.MetalTier2"), Str::new("ArmorSetBonus.MetalTier2"), 0i32),
+                            &armor_set_bonuses::create(
+                                g,
+                                Fun::Method("armor_set_bonuses_benefits::metal_tier2", Rc::new(armor_set_bonuses_benefits::metal_tier2)),
+                                Str::new("ArmorSetBonus.MetalTier2"),
+                                0i32,
+                            ),
                             91i32,
                             82i32,
                             78i32,
@@ -199,25 +252,58 @@ pub fn initialize<'a>(g: &'a Gen) {
             695i32,
         ),
     );
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Platinum"), Str::new("ArmorSetBonus.Platinum"), 696i32, 697i32, 698i32);
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Pumpkin"), Str::new("ArmorSetBonus.Pumpkin"), 1731i32, 1732i32, 1733i32);
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.Gladiator"),
+        Fun::Method("armor_set_bonuses_benefits::platinum", Rc::new(armor_set_bonuses_benefits::platinum)),
+        Str::new("ArmorSetBonus.Platinum"),
+        696i32,
+        697i32,
+        698i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::pumpkin", Rc::new(armor_set_bonuses_benefits::pumpkin)),
+        Str::new("ArmorSetBonus.Pumpkin"),
+        1731i32,
+        1732i32,
+        1733i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::gladiator", Rc::new(armor_set_bonuses_benefits::gladiator)),
         Str::new("ArmorSetBonus.Gladiator"),
         3187i32,
         3188i32,
         3189i32,
     );
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Ninja"), Str::new("ArmorSetBonus.Ninja"), 256i32, 257i32, 258i32);
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Fossil"), Str::new("ArmorSetBonus.Fossil"), 3374i32, 3375i32, 3376i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::ninja", Rc::new(armor_set_bonuses_benefits::ninja)),
+        Str::new("ArmorSetBonus.Ninja"),
+        256i32,
+        257i32,
+        258i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::fossil", Rc::new(armor_set_bonuses_benefits::fossil)),
+        Str::new("ArmorSetBonus.Fossil"),
+        3374i32,
+        3375i32,
+        3376i32,
+    );
     armor_set_bonus_builder::add(
         g,
         &armor_set_bonus_builder::set_i32_i32_i32(
             g,
             &armor_set_bonus_builder::set_i32_i32_i32(
                 g,
-                &armor_set_bonuses::create(g, Fun::Cut("Benefits.Necro"), Str::new("ArmorSetBonus.Bone"), 0i32),
+                &armor_set_bonuses::create(
+                    g,
+                    Fun::Method("armor_set_bonuses_benefits::necro", Rc::new(armor_set_bonuses_benefits::necro)),
+                    Str::new("ArmorSetBonus.Bone"),
+                    0i32,
+                ),
                 151i32,
                 152i32,
                 153i32,
@@ -229,7 +315,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.BeetleDamage"),
+        Fun::Method("armor_set_bonuses_benefits::beetle_damage", Rc::new(armor_set_bonuses_benefits::beetle_damage)),
         Str::new("ArmorSetBonus.BeetleDamage"),
         2i32,
         2199i32,
@@ -238,7 +324,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.BeetleDefense"),
+        Fun::Method("armor_set_bonuses_benefits::beetle_defense", Rc::new(armor_set_bonuses_benefits::beetle_defense)),
         Str::new("ArmorSetBonus.BeetleDefense"),
         2i32,
         2199i32,
@@ -263,7 +349,12 @@ pub fn initialize<'a>(g: &'a Gen) {
                                     g,
                                     &armor_set_bonus_builder::set_i32_i32_i32(
                                         g,
-                                        &armor_set_bonuses::create(g, Fun::Cut("Benefits.Wizard"), Str::new("ArmorSetBonus.Wizard"), 1i32),
+                                        &armor_set_bonuses::create(
+                                            g,
+                                            Fun::Method("armor_set_bonuses_benefits::wizard", Rc::new(armor_set_bonuses_benefits::wizard)),
+                                            Str::new("ArmorSetBonus.Wizard"),
+                                            1i32,
+                                        ),
                                         238i32,
                                         1282i32,
                                         0i32,
@@ -315,7 +406,12 @@ pub fn initialize<'a>(g: &'a Gen) {
                                     g,
                                     &armor_set_bonus_builder::set_i32_i32_i32(
                                         g,
-                                        &armor_set_bonuses::create(g, Fun::Cut("Benefits.MagicHat"), Str::new("ArmorSetBonus.MagicHat"), 1i32),
+                                        &armor_set_bonuses::create(
+                                            g,
+                                            Fun::Method("armor_set_bonuses_benefits::magic_hat", Rc::new(armor_set_bonuses_benefits::magic_hat)),
+                                            Str::new("ArmorSetBonus.MagicHat"),
+                                            1i32,
+                                        ),
                                         2275i32,
                                         1282i32,
                                         0i32,
@@ -353,16 +449,28 @@ pub fn initialize<'a>(g: &'a Gen) {
         g,
         &armor_set_bonus_builder::set_i32s_i32s_i32s(
             g,
-            &armor_set_bonuses::create(g, Fun::Cut("Benefits.ShadowScale"), Str::new("ArmorSetBonus.ShadowScale"), 0i32),
+            &armor_set_bonuses::create(
+                g,
+                Fun::Method("armor_set_bonuses_benefits::shadow_scale", Rc::new(armor_set_bonuses_benefits::shadow_scale)),
+                Str::new("ArmorSetBonus.ShadowScale"),
+                0i32,
+            ),
             Arr::<i32>::from_vec(vec![102i32, 956i32]),
             Arr::<i32>::from_vec(vec![101i32, 957i32]),
             Arr::<i32>::from_vec(vec![100i32, 958i32]),
         ),
     );
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Crimson"), Str::new("ArmorSetBonus.Crimson"), 792i32, 793i32, 794i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::crimson", Rc::new(armor_set_bonuses_benefits::crimson)),
+        Str::new("ArmorSetBonus.Crimson"),
+        792i32,
+        793i32,
+        794i32,
+    );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.SpectreHealing"),
+        Fun::Method("armor_set_bonuses_benefits::spectre_healing", Rc::new(armor_set_bonuses_benefits::spectre_healing)),
         Str::new("ArmorSetBonus.SpectreHealing"),
         1i32,
         1503i32,
@@ -371,31 +479,62 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.SpectreDamage"),
+        Fun::Method("armor_set_bonuses_benefits::spectre_damage", Rc::new(armor_set_bonuses_benefits::spectre_damage)),
         Str::new("ArmorSetBonus.SpectreDamage"),
         1i32,
         2189i32,
         1504i32,
         1505i32,
     );
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Meteor"), Str::new("ArmorSetBonus.Meteor"), 123i32, 124i32, 125i32);
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Frost"), Str::new("ArmorSetBonus.Frost"), 684i32, 685i32, 686i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::meteor", Rc::new(armor_set_bonuses_benefits::meteor)),
+        Str::new("ArmorSetBonus.Meteor"),
+        123i32,
+        124i32,
+        125i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::frost", Rc::new(armor_set_bonuses_benefits::frost)),
+        Str::new("ArmorSetBonus.Frost"),
+        684i32,
+        685i32,
+        686i32,
+    );
     armor_set_bonus_builder::add(
         g,
         &armor_set_bonus_builder::set_i32s_i32s_i32s(
             g,
-            &armor_set_bonuses::create(g, Fun::Cut("Benefits.Jungle"), Str::new("ArmorSetBonus.Jungle"), 0i32),
+            &armor_set_bonuses::create(
+                g,
+                Fun::Method("armor_set_bonuses_benefits::jungle", Rc::new(armor_set_bonuses_benefits::jungle)),
+                Str::new("ArmorSetBonus.Jungle"),
+                0i32,
+            ),
             Arr::<i32>::from_vec(vec![228i32, 960i32]),
             Arr::<i32>::from_vec(vec![229i32, 961i32]),
             Arr::<i32>::from_vec(vec![230i32, 962i32]),
         ),
     );
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Molten"), Str::new("ArmorSetBonus.Molten"), 231i32, 232i32, 233i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::molten", Rc::new(armor_set_bonuses_benefits::molten)),
+        Str::new("ArmorSetBonus.Molten"),
+        231i32,
+        232i32,
+        233i32,
+    );
     armor_set_bonus_builder::add(
         g,
         &armor_set_bonus_builder::set_i32s_i32s_i32s(
             g,
-            &armor_set_bonuses::create(g, Fun::Cut("Benefits.Snow"), Str::new("ArmorSetBonus.Snow"), 0i32),
+            &armor_set_bonuses::create(
+                g,
+                Fun::Method("armor_set_bonuses_benefits::snow", Rc::new(armor_set_bonuses_benefits::snow)),
+                Str::new("ArmorSetBonus.Snow"),
+                0i32,
+            ),
             Arr::<i32>::from_vec(vec![803i32, 978i32]),
             Arr::<i32>::from_vec(vec![804i32, 979i32]),
             Arr::<i32>::from_vec(vec![805i32, 980i32]),
@@ -405,7 +544,12 @@ pub fn initialize<'a>(g: &'a Gen) {
         g,
         &armor_set_bonus_builder::set_i32s_i32s_i32s(
             g,
-            &armor_set_bonuses::create(g, Fun::Cut("Benefits.Mining"), Str::new("ArmorSetBonus.Mining"), 0i32),
+            &armor_set_bonuses::create(
+                g,
+                Fun::Method("armor_set_bonuses_benefits::mining", Rc::new(armor_set_bonuses_benefits::mining)),
+                Str::new("ArmorSetBonus.Mining"),
+                0i32,
+            ),
             Arr::<i32>::from_vec(vec![88i32, 5588i32, 4008i32]),
             Arr::<i32>::from_vec(vec![410i32, 5589i32]),
             Arr::<i32>::from_vec(vec![411i32, 5590i32]),
@@ -413,7 +557,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.ChlorophyteMelee"),
+        Fun::Method("armor_set_bonuses_benefits::chlorophyte_melee", Rc::new(armor_set_bonuses_benefits::chlorophyte_melee)),
         Str::new("ArmorSetBonus.ChlorophyteMelee"),
         1i32,
         1001i32,
@@ -422,7 +566,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.ChlorophyteSummon"),
+        Fun::Method("armor_set_bonuses_benefits::chlorophyte_summon", Rc::new(armor_set_bonuses_benefits::chlorophyte_summon)),
         Str::new("ArmorSetBonus.ChlorophyteSummon"),
         1i32,
         5524i32,
@@ -435,7 +579,12 @@ pub fn initialize<'a>(g: &'a Gen) {
             g,
             &armor_set_bonus_builder::set_i32_i32_i32(
                 g,
-                &armor_set_bonuses::create(g, Fun::Cut("Benefits.Chlorophyte"), Str::new("ArmorSetBonus.Chlorophyte"), 1i32),
+                &armor_set_bonuses::create(
+                    g,
+                    Fun::Method("armor_set_bonuses_benefits::chlorophyte", Rc::new(armor_set_bonuses_benefits::chlorophyte)),
+                    Str::new("ArmorSetBonus.Chlorophyte"),
+                    1i32,
+                ),
                 1003i32,
                 1004i32,
                 1005i32,
@@ -449,17 +598,36 @@ pub fn initialize<'a>(g: &'a Gen) {
         g,
         &armor_set_bonus_builder::set_i32s_i32s_i32s(
             g,
-            &armor_set_bonuses::create(g, Fun::Cut("Benefits.Angler"), Str::new("ArmorSetBonus.Angler"), 0i32),
+            &armor_set_bonuses::create(
+                g,
+                Fun::Method("armor_set_bonuses_benefits::angler", Rc::new(armor_set_bonuses_benefits::angler)),
+                Str::new("ArmorSetBonus.Angler"),
+                0i32,
+            ),
             Arr::<i32>::from_vec(vec![2367i32, 5591i32]),
             Arr::<i32>::from_vec(vec![2368i32, 5592i32]),
             Arr::<i32>::from_vec(vec![2369i32, 5593i32]),
         ),
     );
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Cactus"), Str::new("ArmorSetBonus.Cactus"), 894i32, 895i32, 896i32);
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Turtle"), Str::new("ArmorSetBonus.Turtle"), 1316i32, 1317i32, 1318i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::cactus", Rc::new(armor_set_bonuses_benefits::cactus)),
+        Str::new("ArmorSetBonus.Cactus"),
+        894i32,
+        895i32,
+        896i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::turtle", Rc::new(armor_set_bonuses_benefits::turtle)),
+        Str::new("ArmorSetBonus.Turtle"),
+        1316i32,
+        1317i32,
+        1318i32,
+    );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.CobaltCaster"),
+        Fun::Method("armor_set_bonuses_benefits::cobalt_caster", Rc::new(armor_set_bonuses_benefits::cobalt_caster)),
         Str::new("ArmorSetBonus.CobaltCaster"),
         1i32,
         371i32,
@@ -468,7 +636,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.CobaltMelee"),
+        Fun::Method("armor_set_bonuses_benefits::cobalt_melee", Rc::new(armor_set_bonuses_benefits::cobalt_melee)),
         Str::new("ArmorSetBonus.CobaltMelee"),
         1i32,
         372i32,
@@ -477,7 +645,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.CobaltRanged"),
+        Fun::Method("armor_set_bonuses_benefits::cobalt_ranged", Rc::new(armor_set_bonuses_benefits::cobalt_ranged)),
         Str::new("ArmorSetBonus.CobaltRanged"),
         1i32,
         373i32,
@@ -486,7 +654,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.MythrilCaster"),
+        Fun::Method("armor_set_bonuses_benefits::mythril_caster", Rc::new(armor_set_bonuses_benefits::mythril_caster)),
         Str::new("ArmorSetBonus.MythrilCaster"),
         1i32,
         376i32,
@@ -495,7 +663,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.MythrilMelee"),
+        Fun::Method("armor_set_bonuses_benefits::mythril_melee", Rc::new(armor_set_bonuses_benefits::mythril_melee)),
         Str::new("ArmorSetBonus.MythrilMelee"),
         1i32,
         377i32,
@@ -504,7 +672,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.MythrilRanged"),
+        Fun::Method("armor_set_bonuses_benefits::mythril_ranged", Rc::new(armor_set_bonuses_benefits::mythril_ranged)),
         Str::new("ArmorSetBonus.MythrilRanged"),
         1i32,
         378i32,
@@ -513,7 +681,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.AdamantiteCaster"),
+        Fun::Method("armor_set_bonuses_benefits::adamantite_caster", Rc::new(armor_set_bonuses_benefits::adamantite_caster)),
         Str::new("ArmorSetBonus.AdamantiteCaster"),
         1i32,
         400i32,
@@ -522,7 +690,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.AdamantiteMelee"),
+        Fun::Method("armor_set_bonuses_benefits::adamantite_melee", Rc::new(armor_set_bonuses_benefits::adamantite_melee)),
         Str::new("ArmorSetBonus.AdamantiteMelee"),
         1i32,
         401i32,
@@ -531,7 +699,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.AdamantiteRanged"),
+        Fun::Method("armor_set_bonuses_benefits::adamantite_ranged", Rc::new(armor_set_bonuses_benefits::adamantite_ranged)),
         Str::new("ArmorSetBonus.AdamantiteRanged"),
         1i32,
         402i32,
@@ -546,7 +714,12 @@ pub fn initialize<'a>(g: &'a Gen) {
                 g,
                 &armor_set_bonus_builder::set_i32_i32_i32(
                     g,
-                    &armor_set_bonuses::create(g, Fun::Cut("Benefits.Palladium"), Str::new("ArmorSetBonus.Palladium"), 0i32),
+                    &armor_set_bonuses::create(
+                        g,
+                        Fun::Method("armor_set_bonuses_benefits::palladium", Rc::new(armor_set_bonuses_benefits::palladium)),
+                        Str::new("ArmorSetBonus.Palladium"),
+                        0i32,
+                    ),
                     1205i32,
                     1208i32,
                     1209i32,
@@ -568,7 +741,12 @@ pub fn initialize<'a>(g: &'a Gen) {
                 g,
                 &armor_set_bonus_builder::set_i32_i32_i32(
                     g,
-                    &armor_set_bonuses::create(g, Fun::Cut("Benefits.Orichalcum"), Str::new("ArmorSetBonus.Orichalcum"), 0i32),
+                    &armor_set_bonuses::create(
+                        g,
+                        Fun::Method("armor_set_bonuses_benefits::orichalcum", Rc::new(armor_set_bonuses_benefits::orichalcum)),
+                        Str::new("ArmorSetBonus.Orichalcum"),
+                        0i32,
+                    ),
                     1210i32,
                     1213i32,
                     1214i32,
@@ -590,7 +768,12 @@ pub fn initialize<'a>(g: &'a Gen) {
                 g,
                 &armor_set_bonus_builder::set_i32_i32_i32(
                     g,
-                    &armor_set_bonuses::create(g, Fun::Cut("Benefits.Titanium"), Str::new("ArmorSetBonus.Titanium"), 0i32),
+                    &armor_set_bonuses::create(
+                        g,
+                        Fun::Method("armor_set_bonuses_benefits::titanium", Rc::new(armor_set_bonuses_benefits::titanium)),
+                        Str::new("ArmorSetBonus.Titanium"),
+                        0i32,
+                    ),
                     1215i32,
                     1218i32,
                     1219i32,
@@ -608,7 +791,12 @@ pub fn initialize<'a>(g: &'a Gen) {
         g,
         &armor_set_bonus_builder::set_i32s_i32s_i32s(
             g,
-            &armor_set_bonuses::create(g, Fun::Cut("Benefits.HallowedSummoner"), Str::new("ArmorSetBonus.HallowedSummoner"), 1i32),
+            &armor_set_bonuses::create(
+                g,
+                Fun::Method("armor_set_bonuses_benefits::hallowed_summoner", Rc::new(armor_set_bonuses_benefits::hallowed_summoner)),
+                Str::new("ArmorSetBonus.HallowedSummoner"),
+                1i32,
+            ),
             Arr::<i32>::from_vec(vec![4873i32, 4899i32]),
             Arr::<i32>::from_vec(vec![551i32, 4900i32]),
             Arr::<i32>::from_vec(vec![552i32, 4901i32]),
@@ -618,7 +806,12 @@ pub fn initialize<'a>(g: &'a Gen) {
         g,
         &armor_set_bonus_builder::set_i32s_i32s_i32s(
             g,
-            &armor_set_bonuses::create(g, Fun::Cut("Benefits.Hallowed"), Str::new("ArmorSetBonus.Hallowed"), 1i32),
+            &armor_set_bonuses::create(
+                g,
+                Fun::Method("armor_set_bonuses_benefits::hallowed", Rc::new(armor_set_bonuses_benefits::hallowed)),
+                Str::new("ArmorSetBonus.Hallowed"),
+                1i32,
+            ),
             Arr::<i32>::from_vec(vec![558i32, 553i32, 559i32, 4898i32, 4897i32, 4896i32]),
             Arr::<i32>::from_vec(vec![551i32, 4900i32]),
             Arr::<i32>::from_vec(vec![552i32, 4901i32]),
@@ -626,23 +819,79 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.CrystalAssassin"),
+        Fun::Method("armor_set_bonuses_benefits::crystal_assassin", Rc::new(armor_set_bonuses_benefits::crystal_assassin)),
         Str::new("ArmorSetBonus.CrystalNinja"),
         4982i32,
         4983i32,
         4984i32,
     );
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Tiki"), Str::new("ArmorSetBonus.Tiki"), 1159i32, 1160i32, 1161i32);
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Spooky"), Str::new("ArmorSetBonus.Spooky"), 1832i32, 1833i32, 1834i32);
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Bee"), Str::new("ArmorSetBonus.Bee"), 2361i32, 2362i32, 2363i32);
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Spider"), Str::new("ArmorSetBonus.Spider"), 2370i32, 2371i32, 2372i32);
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Solar"), Str::new("ArmorSetBonus.Solar"), 2763i32, 2764i32, 2765i32);
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Vortex"), Str::new("ArmorSetBonus.Vortex"), 2757i32, 2758i32, 2759i32);
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Nebula"), Str::new("ArmorSetBonus.Nebula"), 2760i32, 2761i32, 2762i32);
-    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Stardust"), Str::new("ArmorSetBonus.Stardust"), 3381i32, 3382i32, 3383i32);
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.Forbidden"),
+        Fun::Method("armor_set_bonuses_benefits::tiki", Rc::new(armor_set_bonuses_benefits::tiki)),
+        Str::new("ArmorSetBonus.Tiki"),
+        1159i32,
+        1160i32,
+        1161i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::spooky", Rc::new(armor_set_bonuses_benefits::spooky)),
+        Str::new("ArmorSetBonus.Spooky"),
+        1832i32,
+        1833i32,
+        1834i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::bee", Rc::new(armor_set_bonuses_benefits::bee)),
+        Str::new("ArmorSetBonus.Bee"),
+        2361i32,
+        2362i32,
+        2363i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::spider", Rc::new(armor_set_bonuses_benefits::spider)),
+        Str::new("ArmorSetBonus.Spider"),
+        2370i32,
+        2371i32,
+        2372i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::solar", Rc::new(armor_set_bonuses_benefits::solar)),
+        Str::new("ArmorSetBonus.Solar"),
+        2763i32,
+        2764i32,
+        2765i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::vortex", Rc::new(armor_set_bonuses_benefits::vortex)),
+        Str::new("ArmorSetBonus.Vortex"),
+        2757i32,
+        2758i32,
+        2759i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::nebula", Rc::new(armor_set_bonuses_benefits::nebula)),
+        Str::new("ArmorSetBonus.Nebula"),
+        2760i32,
+        2761i32,
+        2762i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::stardust", Rc::new(armor_set_bonuses_benefits::stardust)),
+        Str::new("ArmorSetBonus.Stardust"),
+        3381i32,
+        3382i32,
+        3383i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Method("armor_set_bonuses_benefits::forbidden", Rc::new(armor_set_bonuses_benefits::forbidden)),
         Str::new("ArmorSetBonus.Forbidden"),
         3776i32,
         3777i32,
@@ -650,7 +899,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.SquireTier2"),
+        Fun::Method("armor_set_bonuses_benefits::squire_tier2", Rc::new(armor_set_bonuses_benefits::squire_tier2)),
         Str::new("ArmorSetBonus.SquireTier2"),
         3800i32,
         3801i32,
@@ -658,7 +907,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.ApprenticeTier2"),
+        Fun::Method("armor_set_bonuses_benefits::apprentice_tier2", Rc::new(armor_set_bonuses_benefits::apprentice_tier2)),
         Str::new("ArmorSetBonus.ApprenticeTier2"),
         3797i32,
         3798i32,
@@ -666,7 +915,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.HuntressTier2"),
+        Fun::Method("armor_set_bonuses_benefits::huntress_tier2", Rc::new(armor_set_bonuses_benefits::huntress_tier2)),
         Str::new("ArmorSetBonus.HuntressTier2"),
         3803i32,
         3804i32,
@@ -674,7 +923,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.MonkTier2"),
+        Fun::Method("armor_set_bonuses_benefits::monk_tier2", Rc::new(armor_set_bonuses_benefits::monk_tier2)),
         Str::new("ArmorSetBonus.MonkTier2"),
         3806i32,
         3807i32,
@@ -682,7 +931,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.SquireTier3"),
+        Fun::Method("armor_set_bonuses_benefits::squire_tier3", Rc::new(armor_set_bonuses_benefits::squire_tier3)),
         Str::new("ArmorSetBonus.SquireTier3"),
         3871i32,
         3872i32,
@@ -690,7 +939,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.ApprenticeTier3"),
+        Fun::Method("armor_set_bonuses_benefits::apprentice_tier3", Rc::new(armor_set_bonuses_benefits::apprentice_tier3)),
         Str::new("ArmorSetBonus.ApprenticeTier3"),
         3874i32,
         3875i32,
@@ -698,7 +947,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.HuntressTier3"),
+        Fun::Method("armor_set_bonuses_benefits::huntress_tier3", Rc::new(armor_set_bonuses_benefits::huntress_tier3)),
         Str::new("ArmorSetBonus.HuntressTier3"),
         3877i32,
         3878i32,
@@ -706,7 +955,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.MonkTier3"),
+        Fun::Method("armor_set_bonuses_benefits::monk_tier3", Rc::new(armor_set_bonuses_benefits::monk_tier3)),
         Str::new("ArmorSetBonus.MonkTier3"),
         3880i32,
         3881i32,
@@ -714,7 +963,7 @@ pub fn initialize<'a>(g: &'a Gen) {
     );
     armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
         g,
-        Fun::Cut("Benefits.ObsidianOutlaw"),
+        Fun::Method("armor_set_bonuses_benefits::obsidian_outlaw", Rc::new(armor_set_bonuses_benefits::obsidian_outlaw)),
         Str::new("ArmorSetBonus.ObsidianOutlaw"),
         3266i32,
         3267i32,

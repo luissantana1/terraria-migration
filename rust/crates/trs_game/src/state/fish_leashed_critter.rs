@@ -20,6 +20,13 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.LeashedEntities.FishLeashedCritter.Prototype", || g.fish_leashed_critter.prototype.set(fish_leashed_critter::new(g)));
 }
 
+/// `GameContent.LeashedEntities.FishLeashedCritter.CopyToDummy` (FishLeashedCritter.cs:20).
+#[inline]
+pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    flyer_leashed_critter::copy_to_dummy(g, this);
+    g.leashed_critter.dummy.get().wet.set(true);
+}
+
 /// `GameContent.LeashedEntities.FishLeashedCritter..ctor` (FishLeashedCritter.cs:9).
 pub fn init<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     flyer_leashed_critter::init(g, this);

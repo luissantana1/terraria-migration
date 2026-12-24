@@ -12,6 +12,26 @@ impl Statics {
     }
 }
 
+/// `GameContent.ItemDropRules.Conditions+MechdusaKill.CanDrop` (Conditions.cs:583).
+#[inline]
+pub fn can_drop<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule_condition::Object>, mut info: drop_attempt_info::Struct) -> bool {
+    if !special_seed_features::get_mechdusa(g) {
+        return false;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.conditions_mechdusa_kill.target_list.r() }.len()) {
+            if ((unsafe { g.conditions_mechdusa_kill.target_list.r() }.at((i) as usize).get() != info.npc.type_.get())
+                && npc::any_np_cs(g, unsafe { g.conditions_mechdusa_kill.target_list.r() }.at((i) as usize).get()))
+            {
+                return false;
+            }
+            i += 1;
+        }
+    }
+    return true;
+}
+
 /// What `Terraria.GameContent.ItemDropRules.Conditions+MechdusaKill` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.ItemDropRules.Conditions+MechdusaKill") {

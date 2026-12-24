@@ -41,21 +41,18 @@ out Terraria.Utilities.
 in Terraria.Utilities.UnifiedRandom
 in Terraria.Utilities.FastRandom
 in Terraria.Utilities.Terraria.Utilities.FloatRange
-out Terraria.DataStructures.IEntitySource
 out Microsoft.Xna.Framework.Graphics.
 out Microsoft.Xna.Framework.Input.
 out Microsoft.Xna.Framework.Audio.
 out ReLogic.
 in ReLogic.Utilities.Vector2D
+in ReLogic.Utilities.SlotId
 out System.Threading.
 out System.IO.
 out System.Random
 out object
-out Terraria.ID.SoundID
 out Terraria.ID.Colors
 # Things only a client shows. What makes them in the game's code is a recorded effect.
-out Terraria.Dust
-out Terraria.Gore
 out Terraria.Rain
 out Terraria.CombatText
 out Terraria.PopupText
@@ -97,3 +94,25 @@ in Terraria.WorldBuilding.GenBase
 in Terraria.WorldBuilding.ModShapes
 in Terraria.WorldBuilding.Modifiers
 in Terraria.WorldBuilding.Actions
+# 15b-5: what the player's update asks of the input (LinkedLocal.cs puts the client's keys in the same place), of the gamepad's settings, and of the
+# windows a client may have open. A server has none open.
+in Terraria.GameInput.PlayerInput
+in Terraria.GameInput.TriggersSet
+in Terraria.GameInput.TriggersPack
+in Terraria.GameInput.PlayerInputProfile
+in Terraria.GameInput.SmartSelectGamepadPointer
+in Terraria.UI.ItemSlot.Options
+in Terraria.GameContent.Drawing.ParticleOrchestraSettings
+in Terraria.Utilities.NPCUtils
+in Terraria.WorldBuilding.GenSearch
+in Terraria.WorldBuilding.Searches
+in Terraria.WorldBuilding.GenCondition
+in Terraria.WorldBuilding.Conditions
+# What a sound is; playing it is the client's.
+in Terraria.Audio.SoundStyle
+in Terraria.Audio.LegacySoundStyle
+in Terraria.GameContent.Drawing.ParticleOrchestraType
+# Emotes: the server draws which one it is.
+in Terraria.GameContent.UI.EmoteBubble
+in Terraria.GameContent.UI.WorldUIAnchor
+in Terraria.GameContent.UI.EmoteID

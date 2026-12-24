@@ -7,3 +7,14 @@ pub struct Object {}
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {}
 }
+
+/// `Projectile+NPCDistanceByIndexComparator.Compare` (Projectile.cs:194).
+#[inline]
+pub fn compare<'a>(
+    g: &'a Gen,
+    this: &Ref<projectile_npc_distance_by_index_comparator::Object>,
+    mut npc_index1: Ref<Pair<i32, f32>>,
+    mut npc_index2: Ref<Pair<i32, f32>>,
+) -> i32 {
+    return crate::given::compare_f32(npc_index1.item2.get(), npc_index2.item2.get());
+}

@@ -8,3 +8,12 @@ pub struct Struct {
     pub back_cape: i8,
 }
 trs_worldgen::struct_val!(Struct { front_cape = "frontCape", back_cape = "backCape" });
+
+/// `ID.ArmorIDs+Body+Sets+IncludeCapeFrontAndBackInfo.get_Invalid` (ArmorIDs.cs:634).
+#[inline]
+pub fn get_invalid<'a>(g: &'a Gen, this: &mut armor_i_ds_body_sets_include_cape_front_and_back_info::Struct) -> bool {
+    if ((this.front_cape as i32) == (-1i32)) {
+        return ((this.back_cape as i32) == (-1i32));
+    }
+    return false;
+}

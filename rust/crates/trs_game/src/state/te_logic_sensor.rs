@@ -26,7 +26,7 @@ pub fn change_state<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut on_stat
     if ((on_state == this.te_logic_sensor_on.get()) || te_logic_sensor::sanity_check(g, (this.position.get().x as i32), (this.position.get().y as i32))) {
         g.grid.at((this.position.get().x as i32), (this.position.get().y as i32)).frame_x.set(((if on_state { 18i32 } else { 0i32 }) as i16));
         this.te_logic_sensor_on.set(on_state);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_tile_change_type(g, (-1i32), (this.position.get().x as i32), (this.position.get().y as i32), 0u8);
         }
         if trip_wire {
@@ -367,7 +367,7 @@ pub fn update_end_internal<'a>(g: &'a Gen) {
             let mut trip_point: Ref<Pair<point16::Struct, bool>> = s1_.get(i1_);
             g.wiring.block_player_teleportation_for_one_iteration.set(trip_point.item2.get());
             wiring::hit_switch(g, (trip_point.item1.get().x as i32), (trip_point.item1.get().y as i32));
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 crate::sync::send_data(
                     g,
                     59i32,

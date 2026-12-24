@@ -12,6 +12,14 @@ impl Statics {
     }
 }
 
+/// `GameContent.InvasionDamageTracker.CheckActive` (InvasionDamageTracker.cs:37).
+#[inline]
+pub fn check_active<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>) {
+    if !invasion_damage_tracker::is_active(g, this) {
+        npc_damage_tracker::stop(g, this);
+    }
+}
+
 /// What `Terraria.GameContent.InvasionDamageTracker` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.InvasionDamageTracker") {
@@ -29,4 +37,45 @@ pub fn class_start<'a>(g: &'a Gen) {
             o_
         })
     });
+}
+
+/// `GameContent.InvasionDamageTracker.IncludeDamageFor` (InvasionDamageTracker.cs:32).
+#[inline]
+pub fn include_damage_for<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>, mut npc: Ref<npc::Object>) -> bool {
+    return (npc::get_npc_invasion_group(g, npc.type_.get()) == this.invasion_damage_tracker_invasion_group.get());
+}
+
+/// `GameContent.InvasionDamageTracker.IsActive` (InvasionDamageTracker.cs:45).
+#[inline]
+pub fn is_active<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>) -> bool {
+    if (this.invasion_damage_tracker_invasion_group.get() == (-2i32)) {
+        return g.main.pumpkin_moon.get();
+    }
+    if (this.invasion_damage_tracker_invasion_group.get() == (-1i32)) {
+        return g.main.snow_moon.get();
+    }
+    return (g.main.invasion_type.get() == this.invasion_damage_tracker_invasion_group.get());
+}
+
+/// `GameContent.InvasionDamageTracker..ctor` (InvasionDamageTracker.cs:26).
+pub fn init<'a>(g: &'a Gen, this: &Ref<npc_damage_tracker::Object>, mut invasion_group: i32, mut name: Str) {
+    this.invasion_damage_tracker_invasion_group.set(invasion_group);
+    let _ = (if !name.is_null() {
+        name.clone()
+    } else {
+        crate::given::text(g, &g.invasion_damage_tracker.vanilla_invasion_name_keys.get().get(&invasion_group), &[])
+    });
+}
+
+/// `GameContent.InvasionDamageTracker..ctor` (InvasionDamageTracker.cs:26).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut invasion_group: i32, mut name: Str) -> Ref<npc_damage_tracker::Object> {
+    let o_ = {
+        let o_ = Ref::new(npc_damage_tracker::Object::default());
+        o_.kind.set(npc_damage_tracker::KIND_INVASION_DAMAGE_TRACKER);
+        o_.list.set(List::<Ref<npc_damage_tracker_credit_entry::Object>>::new());
+        o_
+    };
+    init(g, &o_, invasion_group, name);
+    o_
 }

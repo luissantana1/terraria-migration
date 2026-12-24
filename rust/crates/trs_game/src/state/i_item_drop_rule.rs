@@ -326,6 +326,34 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// The virtual `GameContent.ItemDropRules.IItemDropRule.CanDrop`.
+pub fn v_can_drop<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule::Object>, info: drop_attempt_info::Struct) -> bool {
+    match this.kind.get() {
+        i_item_drop_rule::KIND_COMMON_DROP => common_drop::can_drop(g, this, info),
+        i_item_drop_rule::KIND_COMMON_DROP_NOT_SCALING_WITH_LUCK => common_drop::can_drop(g, this, info),
+        i_item_drop_rule::KIND_COMMON_DROP_SCALING_WITH_ONLY_BAD_LUCK => common_drop::can_drop(g, this, info),
+        i_item_drop_rule::KIND_DROP_LOCAL_PER_CLIENT_AND_RESETS_NPC_MONEY_TO0 => drop_local_per_client_and_resets_npc_money_to0::can_drop(g, this, info),
+        i_item_drop_rule::KIND_DROP_PER_PLAYER_ON_THE_PLAYER => drop_per_player_on_the_player::can_drop(g, this, info),
+        i_item_drop_rule::KIND_COMMON_DROP_WITH_REROLLS => common_drop::can_drop(g, this, info),
+        i_item_drop_rule::KIND_DROP_NOTHING => drop_nothing::can_drop(g, this, info),
+        i_item_drop_rule::KIND_DROP_BASED_ON_EXTRA_GEL => drop_based_on_extra_gel::can_drop(g, this, info),
+        i_item_drop_rule::KIND_DROP_BASED_ON_EXPERT_MODE => drop_based_on_expert_mode::can_drop(g, this, info),
+        i_item_drop_rule::KIND_DROP_BASED_ON_MASTER_MODE => drop_based_on_master_mode::can_drop(g, this, info),
+        i_item_drop_rule::KIND_DROP_BASED_ON_MASTER_AND_EXPERT_MODE => drop_based_on_master_and_expert_mode::can_drop(g, this, info),
+        i_item_drop_rule::KIND_MECH_BOSS_SPAWNERS_DROP_RULE => mech_boss_spawners_drop_rule::can_drop(g, this, info),
+        i_item_drop_rule::KIND_STATUE_MIMIC_ITEM_DROP_RULE => statue_mimic_item_drop_rule::can_drop(g, this, info),
+        i_item_drop_rule::KIND_SLIME_BODY_ITEM_DROP_RULE => slime_body_item_drop_rule::can_drop(g, this, info),
+        i_item_drop_rule::KIND_ITEM_DROP_WITH_CONDITION_RULE => item_drop_with_condition_rule::can_drop(g, this, info),
+        i_item_drop_rule::KIND_LEADING_CONDITION_RULE => leading_condition_rule::can_drop(g, this, info),
+        i_item_drop_rule::KIND_DROP_ONE_BY_ONE => drop_one_by_one::can_drop(g, this, info),
+        i_item_drop_rule::KIND_ONE_FROM_OPTIONS_NOT_SCALED_WITH_LUCK_DROP_RULE => one_from_options_not_scaled_with_luck_drop_rule::can_drop(g, this, info),
+        i_item_drop_rule::KIND_ONE_FROM_OPTIONS_DROP_RULE => one_from_options_drop_rule::can_drop(g, this, info),
+        i_item_drop_rule::KIND_FROM_OPTIONS_WITHOUT_REPEATS_DROP_RULE => from_options_without_repeats_drop_rule::can_drop(g, this, info),
+        i_item_drop_rule::KIND_ONE_FROM_RULES_RULE => one_from_rules_rule::can_drop(g, this, info),
+        _ => cut("IItemDropRule.CanDrop of a class the generator does not make"),
+    }
+}
+
 /// The virtual `GameContent.ItemDropRules.IItemDropRule.get_ChainedRules`.
 pub fn v_get_chained_rules<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule::Object>) -> List<Ref<i_item_drop_rule_chain_attempt::Object>> {
     match this.kind.get() {
@@ -386,5 +414,37 @@ pub fn v_report_droprates<'a>(
         i_item_drop_rule::KIND_FROM_OPTIONS_WITHOUT_REPEATS_DROP_RULE => from_options_without_repeats_drop_rule::report_droprates(g, this, drops, rates_info),
         i_item_drop_rule::KIND_ONE_FROM_RULES_RULE => one_from_rules_rule::report_droprates(g, this, drops, rates_info),
         _ => cut("IItemDropRule.ReportDroprates of a class the generator does not make"),
+    }
+}
+
+/// The virtual `GameContent.ItemDropRules.IItemDropRule.TryDroppingItem`.
+pub fn v_try_dropping_item<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule::Object>, info: drop_attempt_info::Struct) -> item_drop_attempt_result::Struct {
+    match this.kind.get() {
+        i_item_drop_rule::KIND_COMMON_DROP => common_drop::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_COMMON_DROP_NOT_SCALING_WITH_LUCK => common_drop_not_scaling_with_luck::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_COMMON_DROP_SCALING_WITH_ONLY_BAD_LUCK => common_drop_scaling_with_only_bad_luck::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_DROP_LOCAL_PER_CLIENT_AND_RESETS_NPC_MONEY_TO0 => {
+            drop_local_per_client_and_resets_npc_money_to0::try_dropping_item(g, this, info)
+        }
+        i_item_drop_rule::KIND_DROP_PER_PLAYER_ON_THE_PLAYER => drop_per_player_on_the_player::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_COMMON_DROP_WITH_REROLLS => common_drop_with_rerolls::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_DROP_NOTHING => drop_nothing::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_DROP_BASED_ON_EXTRA_GEL => drop_based_on_extra_gel::try_dropping_item_drop_attempt_info(g, this, info),
+        i_item_drop_rule::KIND_DROP_BASED_ON_EXPERT_MODE => drop_based_on_expert_mode::try_dropping_item_drop_attempt_info(g, this, info),
+        i_item_drop_rule::KIND_DROP_BASED_ON_MASTER_MODE => drop_based_on_master_mode::try_dropping_item_drop_attempt_info(g, this, info),
+        i_item_drop_rule::KIND_DROP_BASED_ON_MASTER_AND_EXPERT_MODE => drop_based_on_master_and_expert_mode::try_dropping_item_drop_attempt_info(g, this, info),
+        i_item_drop_rule::KIND_MECH_BOSS_SPAWNERS_DROP_RULE => mech_boss_spawners_drop_rule::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_STATUE_MIMIC_ITEM_DROP_RULE => statue_mimic_item_drop_rule::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_SLIME_BODY_ITEM_DROP_RULE => slime_body_item_drop_rule::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_ITEM_DROP_WITH_CONDITION_RULE => common_drop::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_LEADING_CONDITION_RULE => leading_condition_rule::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_DROP_ONE_BY_ONE => drop_one_by_one::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_ONE_FROM_OPTIONS_NOT_SCALED_WITH_LUCK_DROP_RULE => {
+            one_from_options_not_scaled_with_luck_drop_rule::try_dropping_item(g, this, info)
+        }
+        i_item_drop_rule::KIND_ONE_FROM_OPTIONS_DROP_RULE => one_from_options_drop_rule::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_FROM_OPTIONS_WITHOUT_REPEATS_DROP_RULE => from_options_without_repeats_drop_rule::try_dropping_item(g, this, info),
+        i_item_drop_rule::KIND_ONE_FROM_RULES_RULE => one_from_rules_rule::try_dropping_item_drop_attempt_info(g, this, info),
+        _ => cut("IItemDropRule.TryDroppingItem of a class the generator does not make"),
     }
 }

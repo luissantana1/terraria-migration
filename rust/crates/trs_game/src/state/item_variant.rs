@@ -10,7 +10,7 @@ impl trs_worldgen::check::Fields for Object {
 
 /// `GameContent.Items.ItemVariant..ctor` (ItemVariant.cs:9).
 #[inline]
-pub fn new<'a>(g: &'a Gen, mut description: Cut) -> Ref<item_variant::Object> {
+pub fn new<'a>(g: &'a Gen, mut description: Str) -> Ref<item_variant::Object> {
     let this_ = Ref::new(item_variant::Object::default());
     let this = &this_;
 

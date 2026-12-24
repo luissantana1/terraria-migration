@@ -109,6 +109,7 @@ pub struct Object {
     pub unique_stack: Var<bool>,
     pub use_ammo: Var<i32>,
     pub use_animation: Var<i32>,
+    pub use_sound: Var<Ref<sound_style::Object>>,
     pub use_sound_pitch: Var<f32>,
     pub use_style: Var<i32>,
     pub use_time: Var<i32>,
@@ -230,6 +231,7 @@ impl Object {
             unique_stack: Var::new(self.unique_stack.get()),
             use_ammo: Var::new(self.use_ammo.get()),
             use_animation: Var::new(self.use_animation.get()),
+            use_sound: Var::new(self.use_sound.get()),
             use_sound_pitch: Var::new(self.use_sound_pitch.get()),
             use_style: Var::new(self.use_style.get()),
             use_time: Var::new(self.use_time.get()),
@@ -352,6 +354,7 @@ impl trs_worldgen::check::Fields for Object {
         f("uniqueStack", &self.unique_stack);
         f("useAmmo", &self.use_ammo);
         f("useAnimation", &self.use_animation);
+        f("UseSound", &self.use_sound);
         f("useSoundPitch", &self.use_sound_pitch);
         f("useStyle", &self.use_style);
         f("useTime", &self.use_time);
@@ -673,6 +676,29 @@ pub fn can_fill_empty_ammo_slot<'a>(g: &'a Gen, this: &Ref<item::Object>) -> boo
     return false;
 }
 
+/// `Item.CanPassivelyStackInWorld` (Item.cs:49585).
+#[inline]
+pub fn can_passively_stack_in_world<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
+    if (this.max_stack.get() == 1i32) {
+        return false;
+    }
+    let mut flag: Option<bool> = unsafe { g.item_id_sets.can_passively_stack_in_world_override.r() }.at((this.type_.get()) as usize).get();
+    if flag.is_some() {
+        return flag.expect("InvalidOperationException");
+    }
+    if item::only_need_one_in_inventory(g, this) {
+        return false;
+    }
+    if ((((((this.create_tile.get() < 0i32) && (this.create_wall.get() <= 0i32)) && ((this.ammo.get() <= 0i32) || this.not_ammo.get()))
+        && !this.consumable.get())
+        && ((this.dye.get() as i32) <= 0i32))
+        && !item::get_paint_or_coating(g, this))
+    {
+        return this.material.get();
+    }
+    return true;
+}
+
 /// `Item.CanRollPrefix` (Item.cs:621).
 #[inline]
 pub fn can_roll_prefix<'a>(g: &'a Gen, this: &Ref<item::Object>, mut prefix: i32) -> bool {
@@ -692,6 +718,26 @@ pub fn can_roll_prefix<'a>(g: &'a Gen, this: &Ref<item::Object>, mut prefix: i32
     return false;
 }
 
+/// `Item.CanShimmer` (Item.cs:49459).
+#[inline]
+pub fn can_shimmer<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
+    let mut shimmer_equivalent_type: i32 = item::get_shimmer_equivalent_type(g, this, false);
+    if shimmer_transforms::is_item_transform_locked(g, shimmer_equivalent_type) {
+        return false;
+    }
+    if ((shimmer_equivalent_type == 560i32) && g.main.slime_rain.get()) {
+        return false;
+    }
+    if (((((shimmer_equivalent_type != 4986i32) || g.npc.unlocked_slime_rainbow_spawn.get())
+        && (shimmer_transforms::get_transform_to_item(g, shimmer_equivalent_type) <= 0i32))
+        && !shimmer_transforms::is_item_decraftable_and_is_decraft_unlocked(g, this.clone()))
+        && !unsafe { g.item_id_sets.common_coin.r() }.at((shimmer_equivalent_type) as usize).get())
+    {
+        return ((this.make_npc.get() as i32) > 0i32);
+    }
+    return true;
+}
+
 /// `Item.CanStack` (Item.cs:49877).
 #[inline]
 pub fn can_stack<'a>(g: &'a Gen, mut item1: Ref<item::Object>, mut item2: Ref<item::Object>) -> bool {
@@ -699,6 +745,18 @@ pub fn can_stack<'a>(g: &'a Gen, mut item1: Ref<item::Object>, mut item2: Ref<it
         return ((item1.prefix.get() as i32) == (item2.prefix.get() as i32));
     }
     return false;
+}
+
+/// `Item.ChangeItemType` (Item.cs:47841).
+#[inline]
+pub fn change_item_type<'a>(g: &'a Gen, this: &Ref<item::Object>, mut to: i32) {
+    let mut flag: bool = this.favorited.get();
+    let mut prefix_we_want: u8 = this.prefix.get();
+    let mut num: i32 = this.stack.get();
+    crate::given::item_set_defaults(g, this, to, Default::default());
+    crate::given::item_prefix_i32(g, this, (prefix_we_want as i32));
+    this.favorited.set(flag);
+    this.stack.set(num);
 }
 
 /// What `Terraria.Item` does when it is first used.
@@ -752,7 +810,7 @@ pub fn deserialize_from<'a>(g: &'a Gen, this: &Ref<item::Object>, mut reader: St
 
 /// `Item.DropCache` (Item.cs:457).
 #[inline]
-pub fn drop_cache<'a>(g: &'a Gen, mut reason: Source, mut pos: Vector2, mut spread: Vector2, mut t: i32, mut stop_caching: bool) {
+pub fn drop_cache<'a>(g: &'a Gen, mut reason: Ref<i_entity_source::Object>, mut pos: Vector2, mut spread: Vector2, mut t: i32, mut stop_caching: bool) {
     if (unsafe { g.item.cached_item_spawns_by_type.r() }.at((t) as usize).get() == (-1i32)) {
         return;
     }
@@ -784,6 +842,29 @@ pub fn drop_cache<'a>(g: &'a Gen, mut reason: Source, mut pos: Vector2, mut spre
     }
 }
 
+/// `Item.FindDecraftAmount` (Item.cs:49477).
+#[inline]
+pub fn find_decraft_amount<'a>(g: &'a Gen, this: &Ref<item::Object>) -> i32 {
+    let mut decrafting_recipe_index: i32 = shimmer_transforms::get_decrafting_recipe_index(g, item::get_shimmer_equivalent_type(g, this, true));
+    if (decrafting_recipe_index < 0i32) {
+        return (-1i32);
+    }
+    return (this.stack.get() / unsafe { g.main.recipe.r() }.at((decrafting_recipe_index) as usize).get().create_item.get().stack.get());
+}
+
+/// `Item.FitsAmmoSlot` (Item.cs:1370).
+#[inline]
+pub fn fits_ammo_slot<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
+    if (((((((this.type_.get() != 0i32) && (this.ammo.get() <= 0i32)) && (this.bait.get() <= 0i32)) && (this.type_.get() != 530i32))
+        && (this.type_.get() != 849i32))
+        && !item::get_paint_or_coating(g, this))
+        || this.not_ammo.get())
+    {
+        return (this.type_.get() == 353i32);
+    }
+    return true;
+}
+
 /// `Item.FixAgainstExploit` (Item.cs:49500).
 #[inline]
 pub fn fix_against_exploit<'a>(g: &'a Gen, this: &Ref<item::Object>) {
@@ -797,6 +878,50 @@ pub fn fix_against_exploit<'a>(g: &'a Gen, this: &Ref<item::Object>) {
     if (((this.prefix.get() as i32) != 0i32) && !item::can_roll_prefix(g, this, (this.prefix.get() as i32))) {
         item::reset_prefix(g, this);
     }
+}
+
+/// `Item.GetDrawHitbox` (Item.cs:49607).
+#[inline]
+pub fn get_draw_hitbox<'a>(g: &'a Gen, mut type_: i32, mut user: Ref<player::Object>) -> Rectangle {
+    {
+        return Rectangle::empty();
+    }
+}
+
+/// `Item.GetFlexibleTileWand` (Item.cs:49517).
+pub fn get_flexible_tile_wand<'a>(g: &'a Gen, this: &Ref<item::Object>) -> Ref<flexible_tile_wand::Object> {
+    return (match this.type_.get() {
+        5324i32 => g.flexible_tile_wand.rubble_placement_small.get(),
+        5329i32 => g.flexible_tile_wand.rubble_placement_medium.get(),
+        5330i32 => g.flexible_tile_wand.rubble_placement_large.get(),
+        5464i32 => g.flexible_tile_wand.mitey_titey.get(),
+        4460i32 => g.flexible_tile_wand.sand_castle_bucket.get(),
+        4609i32 => g.flexible_tile_wand.garden_gnome.get(),
+        4420i32 => g.flexible_tile_wand.lawn_flamingo.get(),
+        275i32 => g.flexible_tile_wand.coral.get(),
+        2625i32 => g.flexible_tile_wand.seashell.get(),
+        2626i32 => g.flexible_tile_wand.starfish.get(),
+        4072i32 => g.flexible_tile_wand.lightning_whelk_shell.get(),
+        4073i32 => g.flexible_tile_wand.tulip_shell.get(),
+        4071i32 => g.flexible_tile_wand.junonia_shell.get(),
+        1813i32 => g.flexible_tile_wand.jacko_lantern.get(),
+        1417i32 => g.flexible_tile_wand.catacomb.get(),
+        1869i32 => g.flexible_tile_wand.present.get(),
+        3749i32 => g.flexible_tile_wand.party_present.get(),
+        149i32 => g.flexible_tile_wand.book.get(),
+        5481i32 => g.flexible_tile_wand.portable_kiln.get(),
+        5472i32 => g.flexible_tile_wand.dead_cells_display_jar.get(),
+        181i32 => g.flexible_tile_wand.amethyst.get(),
+        180i32 => g.flexible_tile_wand.topaz.get(),
+        177i32 => g.flexible_tile_wand.sapphire.get(),
+        179i32 => g.flexible_tile_wand.emerald.get(),
+        178i32 => g.flexible_tile_wand.ruby.get(),
+        182i32 => g.flexible_tile_wand.diamond.get(),
+        999i32 => g.flexible_tile_wand.amber.get(),
+        580i32 => g.flexible_tile_wand.explosives.get(),
+        6147i32 => g.flexible_tile_wand.giant_tiki.get(),
+        _ => Default::default(),
+    });
 }
 
 /// `Item.get_IsACoin` (Item.cs:375).
@@ -937,6 +1062,27 @@ pub fn get_phase_color_direct<'a>(g: &'a Gen, mut projectile_type: i32) -> Color
     return Color::new_f32_f32_f32(num, num2, num3);
 }
 
+/// `Item.GetRandomVoiceItem` (Item.cs:49438).
+#[inline]
+pub fn get_random_voice_item<'a>(g: &'a Gen) -> i32 {
+    return (match g.rand().next_i32(14i32) {
+        1i32 => 5500i32,
+        2i32 => 5501i32,
+        3i32 => 5502i32,
+        4i32 => 5503i32,
+        5i32 => 5504i32,
+        6i32 => 5505i32,
+        7i32 => 5506i32,
+        8i32 => 5507i32,
+        9i32 => 5508i32,
+        10i32 => 5509i32,
+        11i32 => 5484i32,
+        12i32 => 5485i32,
+        13i32 => 5534i32,
+        _ => 5499i32,
+    });
+}
+
 /// `Item.GetRollablePrefixes` (Item.cs:1102).
 pub fn get_rollable_prefixes<'a>(g: &'a Gen, this: &Ref<item::Object>) -> Arr<i32> {
     let _ = this.type_.get();
@@ -967,6 +1113,18 @@ pub fn get_rollable_prefixes<'a>(g: &'a Gen, this: &Ref<item::Object>) -> Arr<i3
     return Default::default();
 }
 
+/// `Item.GetShimmerEquivalentType` (Item.cs:49487).
+#[inline]
+pub fn get_shimmer_equivalent_type<'a>(g: &'a Gen, this: &Ref<item::Object>, mut for_decrafting: bool) -> i32 {
+    if (for_decrafting && (unsafe { g.item_id_sets.shimmer_counts_as_item_for_decraft.r() }.at((this.type_.get()) as usize).get() != (-1i32))) {
+        return unsafe { g.item_id_sets.shimmer_counts_as_item_for_decraft.r() }.at((this.type_.get()) as usize).get();
+    }
+    if (unsafe { g.item_id_sets.shimmer_counts_as_item.r() }.at((this.type_.get()) as usize).get() != (-1i32)) {
+        return unsafe { g.item_id_sets.shimmer_counts_as_item.r() }.at((this.type_.get()) as usize).get();
+    }
+    return this.type_.get();
+}
+
 /// `Item.IsAPrefixableAccessory` (Item.cs:1151).
 #[inline]
 pub fn is_a_prefixable_accessory<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
@@ -974,6 +1132,15 @@ pub fn is_a_prefixable_accessory<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bo
         return unsafe { g.item_id_sets.can_get_prefixes.r() }.at((this.type_.get()) as usize).get();
     }
     return false;
+}
+
+/// `Item.IsNotTheSameAs` (Item.cs:49859).
+#[inline]
+pub fn is_not_the_same_as<'a>(g: &'a Gen, this: &Ref<item::Object>, mut compare_item: Ref<item::Object>) -> bool {
+    if ((this.type_.get() == compare_item.type_.get()) && (this.stack.get() == compare_item.stack.get())) {
+        return ((this.prefix.get() as i32) != (compare_item.prefix.get() as i32));
+    }
+    return true;
 }
 
 /// `Item.MechSpawn` (Item.cs:49396).
@@ -1210,7 +1377,7 @@ pub fn new<'a>(g: &'a Gen) -> Ref<item::Object> {
 #[inline]
 pub fn new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier<'a>(
     g: &'a Gen,
-    mut source: Source,
+    mut source: Ref<i_entity_source::Object>,
     mut x: i32,
     mut y: i32,
     mut width: i32,
@@ -1240,7 +1407,7 @@ pub fn new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_owners
 /// `Item.NewItem` (Item.cs:49666).
 pub fn new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_vector2_new_item_modifier_bool<'a>(
     g: &'a Gen,
-    mut source: Source,
+    mut source: Ref<i_entity_source::Object>,
     mut center: Vector2,
     mut type_: i32,
     mut stack: i32,
@@ -1297,7 +1464,7 @@ pub fn new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_
         return 400i32;
     }
     let mut num: i32 = item::pick_an_item_slot_to_spawn_item_on(g);
-    if (world_item::get_active(g, &unsafe { g.main.item.r() }.at((num) as usize).get()) && (num != 400i32)) {
+    if ((world_item::get_active(g, &unsafe { g.main.item.r() }.at((num) as usize).get()) && (num != 400i32)) && (g.main.net_mode.get() == 2i32)) {
         crate::sync::send_data(g, 151i32, (-1i32), (-1i32), Default::default(), num, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
     }
     unsafe { g.main.time_item_slot_cannot_be_reused_for.r() }.at((num) as usize).set(0i32);
@@ -1360,7 +1527,17 @@ pub fn new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_
             a1_.f()(g, world_item.clone());
         }
     };
-    if !no_broadcast {
+    if (g.main.net_mode.get() == 0i32) {
+        world_item::apply_spawn_ownership(
+            g,
+            &world_item,
+            ownership,
+            (match g.item.default_assign_items_to_new_player.get() {
+                Some(c_) => c_,
+                None => g.main.my_player.get(),
+            }),
+        );
+    } else if ((g.main.net_mode.get() == 2i32) && !no_broadcast) {
         crate::sync::send_data(g, 21i32, (-1i32), (-1i32), Default::default(), num, (ownership as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
         world_item::apply_spawn_ownership(
             g,
@@ -1414,7 +1591,7 @@ pub fn pick_an_item_slot_to_spawn_item_on<'a>(g: &'a Gen) -> i32 {
         }
     }
     let mut num4: i32 = 400i32;
-    {
+    if (g.main.net_mode.get() == 2i32) {
         num4 = (num4 - g.item.slots_remaining_before_emergency_stacking_in_multiplayer.get());
     }
     if (num >= num4) {
@@ -1481,7 +1658,7 @@ pub fn refresh<'a>(g: &'a Gen, this: &Ref<item::Object>, mut only_if_variant_cha
 #[inline]
 pub fn request_new_item<'a>(
     g: &'a Gen,
-    mut source: Source,
+    mut source: Ref<i_entity_source::Object>,
     mut center: Vector2,
     mut type_: i32,
     mut stack: i32,
@@ -1536,6 +1713,388 @@ pub fn start_caching_type<'a>(g: &'a Gen, mut t: i32) {
     if (unsafe { g.item.cached_item_spawns_by_type.r() }.at((t) as usize).get() == (-1i32)) {
         unsafe { g.item.cached_item_spawns_by_type.r() }.at((t) as usize).set(0i32);
     }
+}
+
+/// `Item.TryGetPrefixStatMultipliersForItem` (Item.cs:710).
+pub fn try_get_prefix_stat_multipliers_for_item<'a>(
+    g: &'a Gen,
+    this: &Ref<item::Object>,
+    mut rolled_prefix: i32,
+    dmg: &mut f32,
+    kb: &mut f32,
+    spd: &mut f32,
+    size: &mut f32,
+    shtspd: &mut f32,
+    mcst: &mut f32,
+    crt: &mut i32,
+    tagdmg: &mut i32,
+    arpen: &mut i32,
+    value: &mut f32,
+) -> bool {
+    (*dmg) = 1.0f32;
+    (*kb) = 1.0f32;
+    (*spd) = 1.0f32;
+    (*size) = 1.0f32;
+    (*shtspd) = 1.0f32;
+    (*mcst) = 1.0f32;
+    (*crt) = 0i32;
+    (*tagdmg) = 0i32;
+    (*arpen) = 0i32;
+    match rolled_prefix {
+        1i32 => {
+            (*size) = 1.12f32;
+        }
+        2i32 => {
+            (*size) = 1.18f32;
+        }
+        3i32 => {
+            (*dmg) = 1.05f32;
+            (*crt) = 2i32;
+            (*size) = 1.05f32;
+        }
+        4i32 => {
+            (*dmg) = 1.1f32;
+            (*size) = 1.1f32;
+            (*kb) = 1.1f32;
+        }
+        5i32 => {
+            (*dmg) = 1.15f32;
+        }
+        6i32 => {
+            (*dmg) = 1.1f32;
+        }
+        81i32 => {
+            (*kb) = 1.15f32;
+            (*dmg) = 1.15f32;
+            (*crt) = 5i32;
+            (*spd) = 0.9f32;
+            (*size) = 1.1f32;
+        }
+        7i32 => {
+            (*size) = 0.82f32;
+        }
+        8i32 => {
+            (*kb) = 0.85f32;
+            (*dmg) = 0.85f32;
+            (*size) = 0.87f32;
+        }
+        9i32 => {
+            (*size) = 0.9f32;
+        }
+        10i32 => {
+            (*dmg) = 0.85f32;
+        }
+        11i32 => {
+            (*spd) = 1.1f32;
+            (*kb) = 0.9f32;
+            (*size) = 0.9f32;
+        }
+        12i32 => {
+            (*kb) = 1.1f32;
+            (*dmg) = 1.05f32;
+            (*size) = 1.1f32;
+            (*spd) = 1.15f32;
+        }
+        13i32 => {
+            (*kb) = 0.8f32;
+            (*dmg) = 0.9f32;
+            (*size) = 1.1f32;
+        }
+        14i32 => {
+            (*kb) = 1.15f32;
+            (*spd) = 1.1f32;
+        }
+        15i32 => {
+            (*kb) = 0.9f32;
+            (*spd) = 0.85f32;
+        }
+        16i32 => {
+            (*dmg) = 1.1f32;
+            (*crt) = 3i32;
+        }
+        17i32 => {
+            (*spd) = 0.85f32;
+            (*shtspd) = 1.1f32;
+        }
+        18i32 => {
+            (*spd) = 0.9f32;
+            (*shtspd) = 1.15f32;
+        }
+        19i32 => {
+            (*kb) = 1.15f32;
+            (*shtspd) = 1.05f32;
+        }
+        20i32 => {
+            (*kb) = 1.05f32;
+            (*shtspd) = 1.05f32;
+            (*dmg) = 1.1f32;
+            (*spd) = 0.95f32;
+            (*crt) = 2i32;
+        }
+        21i32 => {
+            (*kb) = 1.15f32;
+            (*dmg) = 1.1f32;
+        }
+        82i32 => {
+            (*kb) = 1.15f32;
+            (*dmg) = 1.15f32;
+            (*crt) = 5i32;
+            (*spd) = 0.9f32;
+            (*shtspd) = 1.1f32;
+        }
+        22i32 => {
+            (*kb) = 0.9f32;
+            (*shtspd) = 0.9f32;
+            (*dmg) = 0.85f32;
+        }
+        23i32 => {
+            (*spd) = 1.15f32;
+            (*shtspd) = 0.9f32;
+        }
+        24i32 => {
+            (*spd) = 1.1f32;
+            (*kb) = 0.8f32;
+        }
+        25i32 => {
+            (*spd) = 1.1f32;
+            (*dmg) = 1.15f32;
+            (*crt) = 1i32;
+        }
+        58i32 => {
+            (*spd) = 0.85f32;
+            (*dmg) = 0.85f32;
+        }
+        26i32 => {
+            (*mcst) = 0.85f32;
+            (*dmg) = 1.1f32;
+        }
+        27i32 => {
+            (*mcst) = 0.85f32;
+        }
+        28i32 => {
+            (*mcst) = 0.85f32;
+            (*dmg) = 1.15f32;
+            (*kb) = 1.05f32;
+        }
+        83i32 => {
+            (*kb) = 1.15f32;
+            (*dmg) = 1.15f32;
+            (*crt) = 5i32;
+            (*spd) = 0.9f32;
+            (*mcst) = 0.9f32;
+        }
+        29i32 => {
+            (*mcst) = 1.1f32;
+        }
+        30i32 => {
+            (*mcst) = 1.2f32;
+            (*dmg) = 0.9f32;
+        }
+        31i32 => {
+            (*kb) = 0.9f32;
+            (*dmg) = 0.9f32;
+        }
+        32i32 => {
+            (*mcst) = 1.15f32;
+            (*dmg) = 1.1f32;
+        }
+        33i32 => {
+            (*mcst) = 1.1f32;
+            (*kb) = 1.1f32;
+            (*spd) = 0.9f32;
+        }
+        34i32 => {
+            (*mcst) = 0.9f32;
+            (*kb) = 1.1f32;
+            (*spd) = 1.1f32;
+            (*dmg) = 1.1f32;
+        }
+        35i32 => {
+            (*mcst) = 1.2f32;
+            (*dmg) = 1.15f32;
+            (*kb) = 1.15f32;
+        }
+        52i32 => {
+            (*mcst) = 0.9f32;
+            (*dmg) = 0.9f32;
+            (*spd) = 0.9f32;
+        }
+        85i32 => {
+            (*dmg) = 1.15f32;
+            (*kb) = 1.15f32;
+            (*arpen) = 10i32;
+            (*tagdmg) = 3i32;
+        }
+        86i32 => {
+            (*dmg) = 1.1f32;
+            (*kb) = 1.05f32;
+            (*arpen) = 5i32;
+            (*tagdmg) = 3i32;
+        }
+        87i32 => {
+            (*dmg) = 1.15f32;
+            (*arpen) = 8i32;
+        }
+        88i32 => {
+            (*dmg) = 1.1f32;
+            (*tagdmg) = 3i32;
+        }
+        89i32 => {
+            (*dmg) = 0.95f32;
+            (*tagdmg) = 3i32;
+        }
+        90i32 => {
+            (*dmg) = 1.1f32;
+            (*kb) = 0.9f32;
+        }
+        91i32 => {
+            (*dmg) = 0.95f32;
+            (*arpen) = 10i32;
+        }
+        92i32 => {
+            (*dmg) = 0.7f32;
+        }
+        93i32 => {
+            (*kb) = 0.75f32;
+        }
+        94i32 => {
+            (*dmg) = 0.85f32;
+            (*kb) = 0.9f32;
+        }
+        95i32 => {
+            (*arpen) = 25i32;
+        }
+        96i32 => {
+            (*tagdmg) = 5i32;
+        }
+        97i32 => {
+            (*kb) = 1.25f32;
+        }
+        84i32 => {
+            (*kb) = 1.17f32;
+            (*dmg) = 1.17f32;
+            (*crt) = 8i32;
+        }
+        36i32 => {
+            (*crt) = 3i32;
+        }
+        37i32 => {
+            (*dmg) = 1.1f32;
+            (*crt) = 3i32;
+            (*kb) = 1.1f32;
+        }
+        38i32 => {
+            (*kb) = 1.15f32;
+        }
+        53i32 => {
+            (*dmg) = 1.1f32;
+        }
+        54i32 => {
+            (*kb) = 1.15f32;
+        }
+        55i32 => {
+            (*kb) = 1.15f32;
+            (*dmg) = 1.05f32;
+        }
+        59i32 => {
+            (*kb) = 1.15f32;
+            (*dmg) = 1.15f32;
+            (*crt) = 5i32;
+        }
+        60i32 => {
+            (*dmg) = 1.15f32;
+            (*crt) = 5i32;
+        }
+        61i32 => {
+            (*crt) = 5i32;
+        }
+        39i32 => {
+            (*dmg) = 0.7f32;
+            (*kb) = 0.8f32;
+        }
+        40i32 => {
+            (*dmg) = 0.85f32;
+        }
+        56i32 => {
+            (*kb) = 0.8f32;
+        }
+        41i32 => {
+            (*kb) = 0.85f32;
+            (*dmg) = 0.9f32;
+        }
+        57i32 => {
+            (*kb) = 0.9f32;
+            (*dmg) = 1.18f32;
+        }
+        42i32 => {
+            (*spd) = 0.9f32;
+        }
+        43i32 => {
+            (*dmg) = 1.1f32;
+            (*spd) = 0.9f32;
+        }
+        44i32 => {
+            (*spd) = 0.9f32;
+            (*crt) = 3i32;
+        }
+        45i32 => {
+            (*spd) = 0.95f32;
+        }
+        46i32 => {
+            (*crt) = 3i32;
+            (*spd) = 0.94f32;
+            (*dmg) = 1.07f32;
+        }
+        47i32 => {
+            (*spd) = 1.15f32;
+        }
+        48i32 => {
+            (*spd) = 1.2f32;
+        }
+        49i32 => {
+            (*spd) = 1.08f32;
+        }
+        50i32 => {
+            (*dmg) = 0.8f32;
+            (*spd) = 1.15f32;
+        }
+        51i32 => {
+            (*kb) = 0.9f32;
+            (*spd) = 0.9f32;
+            (*dmg) = 1.05f32;
+            (*crt) = 2i32;
+        }
+        _ => {}
+    }
+    (*value) = (((((((((1.0f32 * (*dmg)) * (2.0f32 - (*spd))) * (2.0f32 - (*mcst))) * (*size)) * (*kb)) * (*shtspd))
+        * (1.0f32 + (((*crt) as f32) * 0.02f32)))
+        * (1.0f32 + (((*arpen) as f32) * 0.015f32)))
+        * (1.0f32 + (((*tagdmg) as f32) * 0.03f32)));
+    if ((((rolled_prefix == 62i32) || (rolled_prefix == 69i32)) || (rolled_prefix == 73i32)) || (rolled_prefix == 77i32)) {
+        (*value) = ((*value) * 1.05f32);
+    }
+    if (((((rolled_prefix == 63i32) || (rolled_prefix == 70i32)) || (rolled_prefix == 74i32)) || (rolled_prefix == 78i32)) || (rolled_prefix == 67i32)) {
+        (*value) = ((*value) * 1.1f32);
+    }
+    if (((((rolled_prefix == 64i32) || (rolled_prefix == 71i32)) || (rolled_prefix == 75i32)) || (rolled_prefix == 79i32)) || (rolled_prefix == 66i32)) {
+        (*value) = ((*value) * 1.15f32);
+    }
+    if (((((rolled_prefix == 65i32) || (rolled_prefix == 72i32)) || (rolled_prefix == 76i32)) || (rolled_prefix == 80i32)) || (rolled_prefix == 68i32)) {
+        (*value) = ((*value) * 1.2f32);
+    }
+    if (((*dmg) != 1.0f32) && (math::round((((this.damage.get() as f32) * (*dmg)) as f64)) == (this.damage.get() as f64))) {
+        return false;
+    }
+    if (((*spd) != 1.0f32) && (math::round((((this.use_animation.get() as f32) * (*spd)) as f64)) == (this.use_animation.get() as f64))) {
+        return false;
+    }
+    if (((*mcst) != 1.0f32) && (math::round((((this.mana.get() as f32) * (*mcst)) as f64)) == (this.mana.get() as f64))) {
+        return false;
+    }
+    if (((*kb) != 1.0f32) && (this.knock_back.get() == 0.0f32)) {
+        return false;
+    }
+    return true;
 }
 
 /// `Item.TurnToAir` (Item.cs:49896).

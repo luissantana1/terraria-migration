@@ -16,6 +16,12 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.Bestiary.NPCWasNearPlayerTracker.GetWasNearbyBefore` (NPCWasNearPlayerTracker.cs:60).
+#[inline]
+pub fn get_was_nearby_before_string<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut persistent_identifier: Str) -> bool {
+    return this.was_near_player.get().contains(&persistent_identifier.clone());
+}
+
 /// `GameContent.Bestiary.NPCWasNearPlayerTracker.Load` (NPCWasNearPlayerTracker.cs:77).
 #[inline]
 pub fn load<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut reader: Stream, mut game_version_save_was_made_on: i32) {
@@ -43,6 +49,17 @@ pub fn new<'a>(g: &'a Gen) -> Ref<npc_was_near_player_tracker::Object> {
     this_.clone()
 }
 
+/// `GameContent.Bestiary.NPCWasNearPlayerTracker.RegisterWasNearby` (NPCWasNearPlayerTracker.cs:32).
+#[inline]
+pub fn register_was_nearby<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut npc: Ref<npc::Object>) {
+    let mut bestiary_credit_id: Str = npc::get_bestiary_credit_id(g, &npc);
+    let mut flag: bool = !this.was_near_player.get().contains(&bestiary_credit_id.clone());
+    npc_was_near_player_tracker::set_was_seen_directly(g, this, bestiary_credit_id.clone());
+    if ((g.main.net_mode.get() == 2i32) & flag) {
+        ();
+    }
+}
+
 /// `GameContent.Bestiary.NPCWasNearPlayerTracker.Reset` (NPCWasNearPlayerTracker.cs:96).
 #[inline]
 pub fn reset<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>) {
@@ -62,6 +79,55 @@ pub fn save<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut
                 let mut item: Str = s1_.get(i1_);
                 writer.write_str(item.clone());
             }
+        }
+    }
+}
+
+/// `GameContent.Bestiary.NPCWasNearPlayerTracker.ScanWorldForFinds` (NPCWasNearPlayerTracker.cs:103).
+pub fn scan_world_for_finds<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>) {
+    this.player_hitboxes_for_bestiary.get().clear();
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((i) as usize).get();
+            if player.active.get() {
+                this.player_hitboxes_for_bestiary.get().add(player::get_hitbox_for_bestiary_nearby_check(g, &player));
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < g.main.max_np_cs.get()) {
+            'c2: {
+                let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((j) as usize).get();
+                if ((!n_pc.active.get() || !npc::get_counts_as_a_critter(g, &n_pc)) || this.was_seen_near_player_by_net_id.get().contains(&n_pc.net_id.get())) {
+                    break 'c2;
+                }
+                let mut hitbox: Rectangle = npc::entity_get_hitbox(g, &n_pc);
+                {
+                    let mut k: i32 = 0i32;
+                    while (k < unsafe { this.player_hitboxes_for_bestiary.r() }.count()) {
+                        let mut value: Rectangle = unsafe { this.player_hitboxes_for_bestiary.r() }.get(k);
+                        if hitbox.intersects_rectangle(value) {
+                            this.was_seen_near_player_by_net_id.get().add(n_pc.net_id.get());
+                            npc_was_near_player_tracker::register_was_nearby(g, this, n_pc.clone());
+                        }
+                        k += 1;
+                    }
+                }
+            }
+            j += 1;
+        }
+    }
+}
+
+/// `GameContent.Bestiary.NPCWasNearPlayerTracker.SetWasSeenDirectly` (NPCWasNearPlayerTracker.cs:43).
+#[inline]
+pub fn set_was_seen_directly<'a>(g: &'a Gen, this: &Ref<npc_was_near_player_tracker::Object>, mut persistent_id: Str) {
+    {
+        if this.was_near_player.get().add(persistent_id.clone()) {
+            achievements_helper::try_granting_bestiary100_percent_achievement(g);
         }
     }
 }

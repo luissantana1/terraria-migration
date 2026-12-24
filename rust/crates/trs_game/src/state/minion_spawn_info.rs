@@ -27,3 +27,11 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// The virtual `DataStructures.MinionSpawnInfo.TryRespawn`.
+pub fn v_try_respawn<'a>(g: &'a Gen, this: &Ref<minion_spawn_info::Object>, player: Ref<player::Object>) {
+    match this.kind.get() {
+        minion_spawn_info::KIND_MINION_SPAWN_FROM_INVENTORY_ITEM => minion_spawn_from_inventory_item::try_respawn(g, this, player),
+        _ => cut("MinionSpawnInfo.TryRespawn of a class the generator does not make"),
+    }
+}

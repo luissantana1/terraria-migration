@@ -8,6 +8,12 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { arr = "_arr" });
 
+/// `ID.ImmunityCooldownID+Sets+BoolSet.get_Item` (ImmunityCooldownID.cs:13).
+#[inline]
+pub fn get_item<'a>(g: &'a Gen, this: &mut immunity_cooldown_id_sets_bool_set::Struct, mut idx: i32) -> bool {
+    return this.arr.at((idx + 1i32) as usize).get();
+}
+
 /// `ID.ImmunityCooldownID+Sets+BoolSet..ctor` (ImmunityCooldownID.cs:23).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut count: i32) -> immunity_cooldown_id_sets_bool_set::Struct {

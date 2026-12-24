@@ -11,3 +11,34 @@ impl trs_worldgen::check::Fields for Object {
         f("_hitLocations", &self.hit_locations);
     }
 }
+
+/// `GameContent.Golf.GolfBallTrackRecord.GetAccumulatedScore` (GolfBallTrackRecord.cs:15).
+#[inline]
+pub fn get_accumulated_score<'a>(g: &'a Gen, this: &Ref<golf_ball_track_record::Object>) -> i32 {
+    let mut total_distance_passed: f64 = Default::default();
+    let mut hits_made: i32 = Default::default();
+    golf_ball_track_record::get_track_info(g, this, &mut total_distance_passed, &mut hits_made);
+    let mut num: i32 = i32_f64((total_distance_passed / 16.0f64));
+    let mut num2: i32 = (hits_made + 2i32);
+    return (num / num2);
+}
+
+/// `GameContent.Golf.GolfBallTrackRecord.GetTrackInfo` (GolfBallTrackRecord.cs:23).
+#[inline]
+pub fn get_track_info<'a>(g: &'a Gen, this: &Ref<golf_ball_track_record::Object>, total_distance_passed: &mut f64, hits_made: &mut i32) {
+    (*hits_made) = 0i32;
+    (*total_distance_passed) = 0.0f64;
+    let mut num: i32 = 0i32;
+    while (num < (unsafe { this.hit_locations.r() }.count() - 1i32)) {
+        (*total_distance_passed) = ((*total_distance_passed)
+            + (Vector2::distance_vector2_vector2(unsafe { this.hit_locations.r() }.get(num), unsafe { this.hit_locations.r() }.get((num + 1i32))) as f64));
+        num += 1;
+        (*hits_made) += 1;
+    }
+}
+
+/// `GameContent.Golf.GolfBallTrackRecord.RecordHit` (GolfBallTrackRecord.cs:10).
+#[inline]
+pub fn record_hit<'a>(g: &'a Gen, this: &Ref<golf_ball_track_record::Object>, mut position: Vector2) {
+    this.hit_locations.get().add(position);
+}

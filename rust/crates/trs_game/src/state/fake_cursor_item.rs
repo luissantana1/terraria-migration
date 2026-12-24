@@ -27,3 +27,19 @@ pub fn class_start<'a>(g: &'a Gen) {
     item::class_start(g);
     g.starting("Terraria.GameContent.FakeCursorItem._item", || g.fake_cursor_item.item.set(item::new(g)));
 }
+
+/// `GameContent.FakeCursorItem.get_Item` (FakeCursorItem.cs:15).
+#[inline]
+pub fn get_item2<'a>(g: &'a Gen) -> Ref<item::Object> {
+    let mut num: i32 = (if !item::get_is_air(g, &g.main.mouse_item.get()) { g.main.mouse_item.get().stack.get() } else { 0i32 });
+    if (g.fake_cursor_item.type_.get() != g.fake_cursor_item.item.get().type_.get()) {
+        crate::given::item_set_defaults(g, &g.fake_cursor_item.item.get(), g.fake_cursor_item.type_.get(), Default::default());
+    } else {
+        item::refresh(g, &g.fake_cursor_item.item.get(), true);
+    }
+    if (g.fake_cursor_item.prefix.get() != (g.fake_cursor_item.item.get().prefix.get() as i32)) {
+        crate::given::item_prefix_i32(g, &g.fake_cursor_item.item.get(), g.fake_cursor_item.prefix.get());
+    }
+    g.fake_cursor_item.item.get().stack.set((g.fake_cursor_item.stack.get() + num));
+    return g.fake_cursor_item.item.get();
+}

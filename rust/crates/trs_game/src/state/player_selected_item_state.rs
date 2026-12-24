@@ -12,6 +12,45 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { player = "player", selected = "selected", hotbar = "hotbar", buffered = "buffered", overridden = "overridden" });
 
+/// `Player+SelectedItemState.get_CanChangeSelectedItemImmediately` (Player.cs:413).
+#[inline]
+pub fn get_can_change_selected_item_immediately<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> bool {
+    if !player::get_using_or_reusing_item(g, &this.player) {
+        return player::get_item_time_is_zero(g, &this.player);
+    }
+    return false;
+}
+
+/// `Player+SelectedItemState.get_HasActiveOverride` (Player.cs:427).
+#[inline]
+pub fn get_has_active_override<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> bool {
+    return (this.overridden >= 0i32);
+}
+
+/// `Player+SelectedItemState.get_HasBufferedChange` (Player.cs:429).
+#[inline]
+pub fn get_has_buffered_change<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> bool {
+    return (this.buffered >= 0i32);
+}
+
+/// `Player+SelectedItemState.get_Hotbar` (Player.cs:425).
+#[inline]
+pub fn get_hotbar2<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> i32 {
+    return this.hotbar;
+}
+
+/// `Player+SelectedItemState.get_LastNonOverridenSelection` (Player.cs:433).
+#[inline]
+pub fn get_last_non_overriden_selection<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> i32 {
+    if !player_selected_item_state::get_has_buffered_change(g, this) {
+        if player_selected_item_state::get_has_active_override(g, this) {
+            return (-1i32);
+        }
+        return this.selected;
+    }
+    return this.buffered;
+}
+
 /// `Player+SelectedItemState.get_Selected` (Player.cs:423).
 #[inline]
 pub fn get_selected2<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) -> i32 {
@@ -30,4 +69,99 @@ pub fn new<'a>(g: &'a Gen, mut player: Ref<player::Object>) -> player_selected_i
     this.overridden = (-1i32);
 
     this
+}
+
+/// `Player+SelectedItemState.OnSelectionChanged` (Player.cs:534).
+#[inline]
+pub fn on_selection_changed<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct, mut continue_auto_reuse_with_new_item: bool) {
+    this.player.item_time.set({
+        let x_ = 0i32;
+        this.player.item_time_max.set(x_);
+        x_
+    });
+    this.player.last_item_use_attempt_success.set(true);
+    if this.player.control_use_item.get() {
+        if continue_auto_reuse_with_new_item {
+            this.player.release_use_item.set(true);
+        } else if !this.player.release_use_item.get() {
+            g.main.block_mouse.set(true);
+            this.player.control_use_item.set(false);
+        }
+    }
+}
+
+/// `Player+SelectedItemState.OverrideSelection` (Player.cs:447).
+#[inline]
+pub fn override_selection<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct, mut item: i32) {
+    {
+        let n1_: bool = this.player.same(&main::get_local_player(g));
+        crate::given::note(g, "Testing.Invariant.Assert", &[n1_ as u8 as f64]);
+    };
+    if !player_selected_item_state::get_can_change_selected_item_immediately(g, this) {
+        return;
+    }
+    ();
+    if (item != this.selected) {
+        if (this.overridden == (-1i32)) {
+            this.overridden = this.selected;
+        }
+        if (item == this.overridden) {
+            this.overridden = (-1i32);
+        }
+        this.selected = item;
+    }
+}
+
+/// `Player+SelectedItemState.Select` (Player.cs:469).
+#[inline]
+pub fn select<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct, mut item: i32) {
+    if (item < 10i32) {
+        this.hotbar = item;
+    }
+    if !this.player.same(&main::get_local_player(g)) {
+        this.selected = item;
+    } else {
+        if ((item >= 10i32) && item::get_is_air(g, &unsafe { this.player.inventory.r() }.at((item) as usize).get())) {
+            return;
+        }
+        if (this.selected != item) {
+            if ((item != this.overridden) && (item != this.buffered)) {
+                crate::effects::sound_of_near(g, 12i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+            }
+            this.buffered = item;
+        } else {
+            this.buffered = (-1i32);
+            this.overridden = (-1i32);
+        }
+        this.player.afk_counter.set(0i32);
+        this.player.afk_counter_for_kiting.set(0i32);
+    }
+}
+
+/// `Player+SelectedItemState.Update` (Player.cs:503).
+pub fn update<'a>(g: &'a Gen, this: &mut player_selected_item_state::Struct) {
+    if (player_selected_item_state::get_can_change_selected_item_immediately(g, this) && this.player.same(&main::get_local_player(g))) {
+        let mut num: i32 = this.selected;
+        let mut has_buffered_change: bool = player_selected_item_state::get_has_buffered_change(g, this);
+        if player_selected_item_state::get_has_buffered_change(g, this) {
+            this.selected = this.buffered;
+        } else if player_selected_item_state::get_has_active_override(g, this) {
+            this.selected = this.overridden;
+        }
+        this.buffered = (-1i32);
+        this.overridden = (-1i32);
+        if ((this.selected >= 10i32) && item::get_is_air(g, &player::get_held_item(g, &this.player))) {
+            this.selected = this.hotbar;
+        }
+        let mut selected_slot: i32 = Default::default();
+        if player::pick_item_selection_override(g, &this.player, &mut selected_slot) {
+            player_selected_item_state::override_selection(g, this, selected_slot);
+        }
+        if (this.selected != num) {
+            {
+                let s1_0 = (has_buffered_change && !player_selected_item_state::get_has_active_override(g, this));
+                player_selected_item_state::on_selection_changed(g, this, s1_0)
+            };
+        }
+    }
 }

@@ -152,7 +152,13 @@ pub fn get_portal_color_i32<'a>(g: &'a Gen, mut color_index: i32) -> Color {
 #[inline]
 pub fn get_portal_color_i32_i32<'a>(g: &'a Gen, mut player: i32, mut portal: i32) -> Color {
     let mut white: Color = Color::white();
-    {
+    if (g.main.net_mode.get() == 0i32) {
+        white = (if (portal != 0i32) {
+            main::hsl_to_rgb_f32_f32_f32_u8(g, 0.52f32, 1.0f32, 0.6f32, 255u8)
+        } else {
+            main::hsl_to_rgb_f32_f32_f32_u8(g, 0.12f32, 1.0f32, 0.5f32, 255u8)
+        });
+    } else {
         let mut num: f32 = 0.08f32;
         white = main::hsl_to_rgb_f32_f32_f32_u8(g, (((0.5f32 + ((player as f32) * (num * 2.0f32))) + ((portal as f32) * num)) % 1.0f32), 1.0f32, 0.5f32, 255u8);
     }
@@ -170,6 +176,51 @@ pub fn get_portal_edges<'a>(g: &'a Gen, mut position: Vector2, mut angle: f32, s
     let mut vector: Vector2 = utils::to_rotation_vector2(g, angle);
     (*start) = Vector2::op_addition(position, Vector2::op_multiply_vector2_f32(vector, (-22.0f32)));
     (*end) = Vector2::op_addition(position, Vector2::op_multiply_vector2_f32(vector, 22.0f32));
+}
+
+/// `GameContent.PortalHelper.GetPortalOutingPoint` (PortalHelper.cs:403).
+pub fn get_portal_outing_point<'a>(
+    g: &'a Gen,
+    mut object_size: Vector2,
+    mut portal_position: Vector2,
+    mut portal_angle: f32,
+    bonus_x: &mut i32,
+    bonus_y: &mut i32,
+) -> Vector2 {
+    let mut num: i32 = i32_f64(math::round(((math_helper::wrap_angle(portal_angle) / 0.7853982f32) as f64)));
+    match num {
+        (-2i32) | 2i32 => {
+            (*bonus_x) = (if (num != 2i32) { 1i32 } else { (-1i32) });
+            (*bonus_y) = 0i32;
+            return Vector2::op_addition(
+                portal_position,
+                Vector2::new_f32_f32((if (num == 2i32) { (-object_size.x) } else { 0.0f32 }), ((-object_size.y) / 2.0f32)),
+            );
+        }
+        0i32 | 4i32 => {
+            (*bonus_x) = 0i32;
+            (*bonus_y) = (if (num == 0i32) { 1i32 } else { (-1i32) });
+            return Vector2::op_addition(
+                portal_position,
+                Vector2::new_f32_f32(((-object_size.x) / 2.0f32), (if (num == 0i32) { 0.0f32 } else { (-object_size.y) })),
+            );
+        }
+        (-3i32) | 3i32 => {
+            (*bonus_x) = (if (num == (-3i32)) { 1i32 } else { (-1i32) });
+            (*bonus_y) = (-1i32);
+            return Vector2::op_addition(portal_position, Vector2::new_f32_f32((if (num == (-3i32)) { 0.0f32 } else { (-object_size.x) }), (-object_size.y)));
+        }
+        (-1i32) | 1i32 => {
+            (*bonus_x) = (if (num == (-1i32)) { 1i32 } else { (-1i32) });
+            (*bonus_y) = 1i32;
+            return Vector2::op_addition(portal_position, Vector2::new_f32_f32((if (num == (-1i32)) { 0.0f32 } else { (-object_size.x) }), 0.0f32));
+        }
+        _ => {
+            (*bonus_x) = 0i32;
+            (*bonus_y) = 0i32;
+            return portal_position;
+        }
+    }
 }
 
 /// `GameContent.PortalHelper.IsValidLine` (PortalHelper.cs:270).
@@ -194,7 +245,6 @@ pub fn is_valid_line<'a>(g: &'a Gen, mut position: Point, mut x_offset: i32, mut
 }
 
 /// `GameContent.PortalHelper.RemoveIntersectingPortals` (PortalHelper.cs:353).
-#[inline]
 pub fn remove_intersecting_portals<'a>(g: &'a Gen, mut position: Vector2, mut angle: f32) {
     let mut start: Vector2 = Default::default();
     let mut end: Vector2 = Default::default();
@@ -217,6 +267,22 @@ pub fn remove_intersecting_portals<'a>(g: &'a Gen, mut position: Vector2, mut an
                     &mut end2,
                 );
                 if (collision::check_linev_line(g, start, end, start2, end2).len() != 0i32) {
+                    if ((projectile.owner.get() != g.main.my_player.get()) && (g.main.net_mode.get() != 2i32)) {
+                        crate::sync::send_data(
+                            g,
+                            95i32,
+                            (-1i32),
+                            (-1i32),
+                            Default::default(),
+                            projectile.owner.get(),
+                            (i32_f64((unsafe { projectile.ai.r() }.at((1i32) as usize).get() as f64)) as f32),
+                            0.0f32,
+                            0.0f32,
+                            0i32,
+                            0i32,
+                            0i32,
+                        );
+                    }
                     projectile::kill(g, &projectile);
                 }
             }
@@ -408,6 +474,267 @@ pub fn supported_tiles_are_fine<'a>(g: &'a Gen, mut portal_center: Vector2, mut 
         return true;
     }
     return true;
+}
+
+/// `GameContent.PortalHelper.SyncPortalSections` (PortalHelper.cs:461).
+#[inline]
+pub fn sync_portal_sections<'a>(g: &'a Gen, mut portal_position: Vector2, mut fluff: i32) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            if unsafe { g.main.player.r() }.at((i) as usize).get().active.get() {
+                crate::sync::check_section(g, i, portal_position, fluff);
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.PortalHelper.TryGoingThroughPortals` (PortalHelper.cs:105).
+pub fn try_going_through_portals<'a>(g: &'a Gen, mut ent: Entity) {
+    if !g.portal_helper.any_portal_at_all.get() {
+        return;
+    }
+    let mut collision_point: f32 = 0.0f32;
+    let _ = ent.velocity().get();
+    let mut width: i32 = ent.width().get();
+    let mut height: i32 = ent.height().get();
+    let mut num: i32 = 1i32;
+    if (!ent.clone().as_player().is_null()) {
+        num = i32_f64((ent.clone().as_player().grav_dir.get() as f64));
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.portal_helper.found_portals.r() }.get_length(0i32)) {
+            'c1: {
+                if ((((unsafe { g.portal_helper.found_portals.r() }.at((i) as i32, (0i32) as i32).get() == (-1i32))
+                    || (unsafe { g.portal_helper.found_portals.r() }.at((i) as i32, (1i32) as i32).get() == (-1i32)))
+                    || ((!ent.clone().as_player().is_null())
+                        && ((i >= unsafe { g.portal_helper.portal_cooldown_for_players.r() }.len())
+                            || (unsafe { g.portal_helper.portal_cooldown_for_players.r() }.at((i) as usize).get() > 0i32))))
+                    || ((!ent.clone().as_npc().is_null())
+                        && ((i >= unsafe { g.portal_helper.portal_cooldown_for_np_cs.r() }.len())
+                            || (unsafe { g.portal_helper.portal_cooldown_for_np_cs.r() }.at((i) as usize).get() > 0i32))))
+                {
+                    break 'c1;
+                }
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < 2i32) {
+                        'c2: {
+                            let mut projectile: Ref<projectile::Object> = unsafe { g.main.projectile.r() }
+                                .at((unsafe { g.portal_helper.found_portals.r() }.at((i) as i32, (j) as i32).get()) as usize)
+                                .get();
+                            let mut start: Vector2 = Default::default();
+                            let mut end: Vector2 = Default::default();
+                            portal_helper::get_portal_edges(
+                                g,
+                                projectile::entity_get_center(g, &projectile),
+                                unsafe { projectile.ai.r() }.at((0i32) as usize).get(),
+                                &mut start,
+                                &mut end,
+                            );
+                            if !collision::check_aab_bv_line_collision_vector2_vector2_vector2_vector2_f32_ref_f32(
+                                g,
+                                Vector2::op_addition(ent.position().get(), ent.velocity().get()),
+                                any_entity::entity_get_size(g, &ent),
+                                start,
+                                end,
+                                2.0f32,
+                                &mut collision_point,
+                            ) {
+                                break 'c2;
+                            }
+                            let mut projectile2: Ref<projectile::Object> = unsafe { g.main.projectile.r() }
+                                .at((unsafe { g.portal_helper.found_portals.r() }.at((i) as i32, (1i32 - j) as i32).get()) as usize)
+                                .get();
+                            let mut num2: f32 =
+                                utils::distance_rectangle_vector2(g, any_entity::entity_get_hitbox(g, &ent), projectile::entity_get_center(g, &projectile));
+                            let mut bonus_x: i32 = Default::default();
+                            let mut bonus_y: i32 = Default::default();
+                            let mut vector: Vector2 = Vector2::op_addition(
+                                portal_helper::get_portal_outing_point(
+                                    g,
+                                    any_entity::entity_get_size(g, &ent),
+                                    projectile::entity_get_center(g, &projectile2),
+                                    unsafe { projectile2.ai.r() }.at((0i32) as usize).get(),
+                                    &mut bonus_x,
+                                    &mut bonus_y,
+                                ),
+                                Vector2::op_multiply_vector2_f32(Vector2::normalize_vector2(Vector2::new_f32_f32((bonus_x as f32), (bonus_y as f32))), num2),
+                            );
+                            let mut vector2: Vector2 = Vector2::op_multiply_vector2_f32(Vector2::unit_x(), 16.0f32);
+                            if Vector2::op_inequality(
+                                collision::tile_collision(
+                                    g,
+                                    Vector2::op_subtraction(vector, vector2),
+                                    vector2,
+                                    width,
+                                    height,
+                                    true,
+                                    true,
+                                    num,
+                                    false,
+                                    false,
+                                    true,
+                                ),
+                                vector2,
+                            ) {
+                                break 'c2;
+                            }
+                            vector2 = Vector2::op_multiply_vector2_f32(Vector2::op_unary_negation(Vector2::unit_x()), 16.0f32);
+                            if Vector2::op_inequality(
+                                collision::tile_collision(
+                                    g,
+                                    Vector2::op_subtraction(vector, vector2),
+                                    vector2,
+                                    width,
+                                    height,
+                                    true,
+                                    true,
+                                    num,
+                                    false,
+                                    false,
+                                    true,
+                                ),
+                                vector2,
+                            ) {
+                                break 'c2;
+                            }
+                            vector2 = Vector2::op_multiply_vector2_f32(Vector2::unit_y(), 16.0f32);
+                            if Vector2::op_inequality(
+                                collision::tile_collision(
+                                    g,
+                                    Vector2::op_subtraction(vector, vector2),
+                                    vector2,
+                                    width,
+                                    height,
+                                    true,
+                                    true,
+                                    num,
+                                    false,
+                                    false,
+                                    true,
+                                ),
+                                vector2,
+                            ) {
+                                break 'c2;
+                            }
+                            vector2 = Vector2::op_multiply_vector2_f32(Vector2::op_unary_negation(Vector2::unit_y()), 16.0f32);
+                            if Vector2::op_inequality(
+                                collision::tile_collision(
+                                    g,
+                                    Vector2::op_subtraction(vector, vector2),
+                                    vector2,
+                                    width,
+                                    height,
+                                    true,
+                                    true,
+                                    num,
+                                    false,
+                                    false,
+                                    true,
+                                ),
+                                vector2,
+                            ) {
+                                break 'c2;
+                            }
+                            let mut num3: f32 = 0.1f32;
+                            if (bonus_y == (-num)) {
+                                num3 = 0.1f32;
+                            }
+                            if Vector2::op_equality(ent.velocity().get(), Vector2::zero()) {
+                                ent.velocity().set(Vector2::op_multiply_vector2_f32(
+                                    utils::to_rotation_vector2(g, (unsafe { projectile.ai.r() }.at((0i32) as usize).get() - 1.5707964f32)),
+                                    num3,
+                                ));
+                            }
+                            if (ent.velocity().get().length() < num3) {
+                                {
+                                    let v_ = &ent.velocity();
+                                    let mut t_ = v_.get();
+                                    t_.normalize();
+                                    v_.set(t_);
+                                };
+                                ent.velocity().set(Vector2::op_multiply_vector2_f32(ent.velocity().get(), num3));
+                            }
+                            let mut vector3: Vector2 = Vector2::normalize_vector2(Vector2::new_f32_f32((bonus_x as f32), (bonus_y as f32)));
+                            if (utils::has_na_ns(g, vector3) || Vector2::op_equality(vector3, Vector2::zero())) {
+                                vector3 = Vector2::op_multiply_vector2_f32(Vector2::unit_x(), (ent.direction().get() as f32));
+                            }
+                            ent.velocity().set(Vector2::op_multiply_vector2_f32(vector3, ent.velocity().get().length()));
+                            if (((bonus_y == (-num)) && (math::sign_f32(ent.velocity().get().y) != (-num))) || (math::abs_f32(ent.velocity().get().y) < 0.1f32))
+                            {
+                                {
+                                    let v_ = &ent.velocity();
+                                    let w_ = (((-num) as f32) * 0.1f32);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            let mut num4: i32 =
+                                i32_f64(((((projectile2.owner.get() * 2i32) as f32) + unsafe { projectile2.ai.r() }.at((1i32) as usize).get()) as f64));
+                            let mut last_portal_color_index: i32 = (num4 + (if ((num4 % 2i32) == 0i32) { 1i32 } else { (-1i32) }));
+                            if (!ent.clone().as_player().is_null()) {
+                                let mut player: Ref<player::Object> = ent.clone().as_player();
+                                player.last_portal_color_index.set(last_portal_color_index);
+                                player::teleport(g, &player, vector, 4i32, num4);
+                                unsafe { g.portal_helper.portal_cooldown_for_players.r() }.at((i) as usize).set(10i32);
+                            } else if (!ent.clone().as_npc().is_null()) {
+                                let mut n_pc: Ref<npc::Object> = ent.clone().as_npc();
+                                n_pc.last_portal_color_index.set(last_portal_color_index);
+                                npc::teleport(g, &n_pc, vector, 4i32, num4);
+                                if (g.main.net_mode.get() == 2i32) {
+                                    crate::sync::send_data(
+                                        g,
+                                        100i32,
+                                        (-1i32),
+                                        (-1i32),
+                                        Default::default(),
+                                        n_pc.who_am_i.get(),
+                                        vector.x,
+                                        vector.y,
+                                        (num4 as f32),
+                                        0i32,
+                                        0i32,
+                                        0i32,
+                                    );
+                                    crate::sync::send_data(
+                                        g,
+                                        23i32,
+                                        (-1i32),
+                                        (-1i32),
+                                        Default::default(),
+                                        n_pc.who_am_i.get(),
+                                        0.0f32,
+                                        0.0f32,
+                                        0.0f32,
+                                        0i32,
+                                        0i32,
+                                        0i32,
+                                    );
+                                }
+                                unsafe { g.portal_helper.portal_cooldown_for_players.r() }.at((i) as usize).set(10i32);
+                                if ((bonus_y == (-1i32)) && (ent.velocity().get().y > (-3.0f32))) {
+                                    {
+                                        let v_ = &ent.velocity();
+                                        let w_ = (-3.0f32);
+                                        let mut t_ = v_.get();
+                                        t_.y = w_;
+                                        v_.set(t_);
+                                    }
+                                }
+                            }
+                            return;
+                        }
+                        j += 1;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
 }
 
 /// `GameContent.PortalHelper.TryPlacingPortal` (PortalHelper.cs:216).

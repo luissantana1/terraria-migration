@@ -9,6 +9,18 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { projectile_type_expected = "ProjectileTypeExpected", projectile_index_expected = "ProjectileIndexExpected" });
 
+/// `Player+ChannelCancelKey.Matches` (Player.cs:116).
+#[inline]
+pub fn matches<'a>(g: &'a Gen, this: &mut player_channel_cancel_key::Struct, mut projectile: Ref<projectile::Object>) -> bool {
+    if ((projectile.ai_style.get() == 99i32) && (unsafe { projectile.ai.r() }.at((0i32) as usize).get() == (-3.0f32))) {
+        return true;
+    }
+    if (this.projectile_type_expected == projectile.type_.get()) {
+        return (this.projectile_index_expected == projectile.who_am_i.get());
+    }
+    return false;
+}
+
 /// `Player+ChannelCancelKey.TryTracking` (Player.cs:129).
 #[inline]
 pub fn try_tracking<'a>(g: &'a Gen, this: &mut player_channel_cancel_key::Struct, mut projectile: Ref<projectile::Object>) {

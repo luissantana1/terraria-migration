@@ -13,3 +13,25 @@ impl trs_worldgen::check::Fields for Object {
         f("Entries", &self.entries);
     }
 }
+
+/// `DataStructures.PlayerGetItemLogger.Add` (PlayerGetItemLogger.cs:27).
+#[inline]
+pub fn add<'a>(
+    g: &'a Gen,
+    this: &Ref<player_get_item_logger::Object>,
+    mut array: Arr<Ref<item::Object>>,
+    mut slot: i32,
+    mut item_slot_context: i32,
+    mut stack: i32,
+) {
+    if this.enabled.get() {
+        this.entries.get().add({
+            let mut o_ = player_get_item_logger_get_item_logger_entry::Struct::default();
+            o_.target_array = array.clone();
+            o_.target_slot = slot;
+            o_.target_item_slot_context = item_slot_context;
+            o_.stack = stack;
+            o_
+        });
+    }
+}

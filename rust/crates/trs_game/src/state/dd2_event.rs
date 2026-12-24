@@ -54,6 +54,160 @@ impl Statics {
     }
 }
 
+/// `GameContent.Events.DD2Event.AnnounceGoblinDeath` (DD2Event.cs:694).
+#[inline]
+pub fn announce_goblin_death<'a>(g: &'a Gen, mut n: Ref<npc::Object>) {
+    g.dd2_event.dead_goblin_spots.get().add(npc::entity_get_bottom(g, &n));
+}
+
+/// `GameContent.Events.DD2Event.AttemptToSkipWaitTime` (DD2Event.cs:1796).
+#[inline]
+pub fn attempt_to_skip_wait_time<'a>(g: &'a Gen) {
+    if (dd2_event::get_time_left_between_waves(g) > 60i32) {
+        dd2_event::set_enemy_spawning_on_hold(g, 60i32);
+    }
+}
+
+/// `GameContent.Events.DD2Event.CanRaiseGoblinsHere` (DD2Event.cs:699).
+#[inline]
+pub fn can_raise_goblins_here<'a>(g: &'a Gen, mut spot: Vector2) -> bool {
+    let mut num: i32 = 0i32;
+    {
+        let s1_ = g.dd2_event.dead_goblin_spots.get();
+        for i1_ in 0..s1_.count() {
+            let mut dead_goblin_spot: Vector2 = s1_.get(i1_);
+            if (Vector2::distance_squared_vector2_vector2(dead_goblin_spot, spot) <= 640000.0f32) {
+                num += 1;
+                if (num >= 3i32) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+/// `GameContent.Events.DD2Event.CheckProgress` (DD2Event.cs:362).
+pub fn check_progress<'a>(g: &'a Gen, mut slain_monster_id: i32) {
+    if (((!g.dd2_event.ongoing.get() || g.dd2_event.lost_this_run.get()) || g.dd2_event.won_this_run.get()) || dd2_event::get_enemy_spawning_is_on_hold(g)) {
+        return;
+    }
+    let mut current_wave: i32 = Default::default();
+    let mut required_kill_count: i32 = Default::default();
+    let mut current_kill_count: i32 = Default::default();
+    dd2_event::get_invasion_status(g, &mut current_wave, &mut required_kill_count, &mut current_kill_count, false);
+    let mut num: f32 = (dd2_event::get_monster_points_worth(g, slain_monster_id) as f32);
+    let mut wave_kills: f32 = g.npc.wave_kills.get();
+    g.npc.wave_kills.set((g.npc.wave_kills.get() + num));
+    g.npc.total_invasion_points.set((g.npc.total_invasion_points.get() + num));
+    current_kill_count = (current_kill_count + i32_f64((num as f64)));
+    let mut flag: bool = false;
+    let mut num2: i32 = current_wave;
+    if ((g.npc.wave_kills.get() >= (required_kill_count as f32)) && (required_kill_count != 0i32)) {
+        g.npc.wave_kills.set(0.0f32);
+        g.npc.wave_number.set(g.npc.wave_number.get() + 1);
+        flag = true;
+        dd2_event::get_invasion_status(g, &mut current_wave, &mut required_kill_count, &mut current_kill_count, true);
+        if g.dd2_event.won_this_run.get() {
+            if (((current_kill_count as f32) != wave_kills) && (num != 0.0f32)) {
+                {
+                    main::report_invasion_progress(g, current_kill_count, required_kill_count, 3i32, current_wave);
+                }
+                if (g.main.net_mode.get() == 2i32) {
+                    crate::sync::send_data(
+                        g,
+                        78i32,
+                        (-1i32),
+                        (-1i32),
+                        Default::default(),
+                        g.main.invasion_progress.get(),
+                        (g.main.invasion_progress_max.get() as f32),
+                        3.0f32,
+                        (current_wave as f32),
+                        0i32,
+                        0i32,
+                        0i32,
+                    );
+                }
+            }
+            return;
+        }
+        let mut num3: i32 = current_wave;
+        let mut key: Str = Str::new("DungeonDefenders2.WaveComplete");
+        if (num3 == 2i32) {
+            key = Str::new("DungeonDefenders2.WaveCompleteFirst");
+        }
+        world_gen::broadcast_text_network_text_color(g, crate::given::text(g, &key.clone(), &[]), g.dd2_event.info_new_wave_color.get());
+        dd2_event::set_enemy_spawning_on_hold(g, 1800i32);
+        if (g.dd2_event.ongoing_difficulty.get() == 1i32) {
+            if (num3 == 5i32) {
+                dd2_event::drop_medals(g, 1i32);
+            }
+            if (num3 == 4i32) {
+                dd2_event::drop_medals(g, 1i32);
+            }
+        }
+        if (g.dd2_event.ongoing_difficulty.get() == 2i32) {
+            if (num3 == 7i32) {
+                dd2_event::drop_medals(g, 6i32);
+            }
+            if (num3 == 6i32) {
+                dd2_event::drop_medals(g, 3i32);
+            }
+            if (num3 == 5i32) {
+                dd2_event::drop_medals(g, 1i32);
+            }
+        }
+        if (g.dd2_event.ongoing_difficulty.get() == 3i32) {
+            if (num3 == 7i32) {
+                dd2_event::drop_medals(g, 25i32);
+            }
+            if (num3 == 6i32) {
+                dd2_event::drop_medals(g, 11i32);
+            }
+            if (num3 == 5i32) {
+                dd2_event::drop_medals(g, 3i32);
+            }
+            if (num3 == 4i32) {
+                dd2_event::drop_medals(g, 1i32);
+            }
+        }
+    }
+    if ((current_kill_count as f32) == wave_kills) {
+        return;
+    }
+    if flag {
+        let mut num4: i32 = 1i32;
+        let mut num5: i32 = 1i32;
+        {
+            main::report_invasion_progress(g, num4, num5, 3i32, num2);
+        }
+        if (g.main.net_mode.get() == 2i32) {
+            crate::sync::send_data(g, 78i32, (-1i32), (-1i32), Default::default(), num4, (num5 as f32), 3.0f32, (num2 as f32), 0i32, 0i32, 0i32);
+        }
+    } else {
+        {
+            main::report_invasion_progress(g, current_kill_count, required_kill_count, 3i32, current_wave);
+        }
+        if (g.main.net_mode.get() == 2i32) {
+            crate::sync::send_data(
+                g,
+                78i32,
+                (-1i32),
+                (-1i32),
+                Default::default(),
+                g.main.invasion_progress.get(),
+                (g.main.invasion_progress_max.get() as f32),
+                3.0f32,
+                (current_wave as f32),
+                0i32,
+                0i32,
+                0i32,
+            );
+        }
+    }
+}
+
 /// What `Terraria.GameContent.Events.DD2Event` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.Events.DD2Event") {
@@ -71,6 +225,1100 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.Events.DD2Event._deadGoblinSpots", || g.dd2_event.dead_goblin_spots.set(List::<Vector2>::new()));
 }
 
+/// `GameContent.Events.DD2Event.ClearAllDD2EnergyCrystalsInChests` (DD2Event.cs:666).
+pub fn clear_all_dd2_energy_crystals_in_chests<'a>(g: &'a Gen) {
+    let mut currently_open_chests: List<i32> = chest::get_currently_open_chests(g);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 8000i32) {
+            'c1: {
+                let mut chest: Ref<chest::Object> = unsafe { g.main.chest.r() }.at((i) as usize).get();
+                if (chest.is_null() || !currently_open_chests.contains(&i)) {
+                    break 'c1;
+                }
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < chest.max_items.get()) {
+                        if ((unsafe { chest.item.r() }.at((j) as usize).get().type_.get() == 3822i32)
+                            && (unsafe { chest.item.r() }.at((j) as usize).get().stack.get() > 0i32))
+                        {
+                            item::turn_to_air(g, &unsafe { chest.item.r() }.at((j) as usize).get());
+                            if (g.main.net_mode.get() != 0i32) {
+                                crate::sync::send_data(g, 32i32, (-1i32), (-1i32), Default::default(), i, (j as f32), 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                            }
+                        }
+                        j += 1;
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.ClearAllDD2HostilesInGame` (DD2Event.cs:651).
+#[inline]
+pub fn clear_all_dd2_hostiles_in_game<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            if (unsafe { g.main.npc.r() }.at((i) as usize).get().active.get()
+                && unsafe { g.npcid_sets.belongs_to_invasion_old_ones_army.r() }
+                    .at((unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get()) as usize)
+                    .get())
+            {
+                unsafe { g.main.npc.r() }.at((i) as usize).get().active.set(false);
+                if (g.main.net_mode.get() == 2i32) {
+                    crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), i, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.ClearAllTowersInGame` (DD2Event.cs:640).
+#[inline]
+pub fn clear_all_towers_in_game<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < 1000i32) {
+            if (unsafe { g.main.projectile.r() }.at((i) as usize).get().active.get()
+                && unsafe { g.projectile_id_sets.is_add2_turret.r() }.at((unsafe { g.main.projectile.r() }.at((i) as usize).get().type_.get()) as usize).get())
+            {
+                projectile::kill(g, &unsafe { g.main.projectile.r() }.at((i) as usize).get());
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_1_GetEnemiesForWave` (DD2Event.cs:954).
+pub fn difficulty_1_get_enemies_for_wave<'a>(g: &'a Gen, mut wave: i32) -> Arr<i16> {
+    g.dd2_event.lane_spawn_rate.set(60i32);
+    match wave {
+        1i32 => {
+            g.dd2_event.lane_spawn_rate.set(90i32);
+            return Arr::<i16>::from_vec(vec![552i16]);
+        }
+        2i32 => {
+            return Arr::<i16>::from_vec(vec![552i16, 555i16]);
+        }
+        3i32 => {
+            g.dd2_event.lane_spawn_rate.set(55i32);
+            return Arr::<i16>::from_vec(vec![552i16, 555i16, 561i16]);
+        }
+        4i32 => {
+            g.dd2_event.lane_spawn_rate.set(50i32);
+            return Arr::<i16>::from_vec(vec![552i16, 555i16, 561i16, 558i16]);
+        }
+        5i32 => {
+            g.dd2_event.lane_spawn_rate.set(40i32);
+            return Arr::<i16>::from_vec(vec![552i16, 555i16, 561i16, 558i16, 564i16]);
+        }
+        _ => {
+            return Arr::<i16>::from_vec(vec![552i16]);
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_1_GetMonsterPointsWorth` (DD2Event.cs:1107).
+#[inline]
+pub fn difficulty_1_get_monster_points_worth<'a>(g: &'a Gen, mut slain_monster_id: i32) -> i32 {
+    if ((g.npc.wave_number.get() == 5i32) && (g.npc.wave_kills.get() >= 139.0f32)) {
+        if ((slain_monster_id == 564i32) || (slain_monster_id == 565i32)) {
+            g.dd2_event.downed_dark_mage_t1.set(true);
+            return 1i32;
+        }
+        return 0i32;
+    }
+    if ((((slain_monster_id - 551i32) as u32) <= 14u32) || (((slain_monster_id - 568i32) as u32) <= 10u32)) {
+        if ((g.npc.wave_number.get() == 5i32) && (g.npc.wave_kills.get() == 138.0f32)) {
+            return 1i32;
+        }
+        if !main::get_expert_mode(g) {
+            return 1i32;
+        }
+        return 2i32;
+    }
+    return 0i32;
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_1_GetRequiredWaveKills` (DD2Event.cs:978).
+pub fn difficulty_1_get_required_wave_kills<'a>(g: &'a Gen, wave_number: &mut i32, current_kill_count: &mut i32, mut currently_in_check_progress: bool) -> i32 {
+    match (*wave_number) {
+        (-1i32) => {
+            return 0i32;
+        }
+        1i32 => {
+            return 60i32;
+        }
+        2i32 => {
+            return 80i32;
+        }
+        3i32 => {
+            return 100i32;
+        }
+        4i32 => {
+            g.dd2_event.dead_goblin_spots.get().clear();
+            return 120i32;
+        }
+        5i32 => {
+            if (!g.dd2_event.downed_dark_mage_t1.get() && ((*current_kill_count) > 139i32)) {
+                (*current_kill_count) = 139i32;
+            }
+            return 140i32;
+        }
+        6i32 => {
+            (*wave_number) = 5i32;
+            (*current_kill_count) = 1i32;
+            if currently_in_check_progress {
+                dd2_event::start_victory_scene(g);
+            }
+            return 1i32;
+        }
+        _ => {
+            return 10i32;
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_1_SpawnMonsterFromGate` (DD2Event.cs:1012).
+pub fn difficulty_1_spawn_monster_from_gate<'a>(g: &'a Gen, mut gate_bottom: Vector2, mut left_gate: bool) {
+    let mut x: i32 = i32_f64((gate_bottom.x as f64));
+    let mut y: i32 = i32_f64((gate_bottom.y as f64));
+    let mut num: i32 = 50i32;
+    let mut num2: i32 = 6i32;
+    if (g.npc.wave_number.get() > 4i32) {
+        num2 = 12i32;
+    } else if (g.npc.wave_number.get() > 3i32) {
+        num2 = 8i32;
+    }
+    let mut num3: i32 = 6i32;
+    if (g.npc.wave_number.get() > 4i32) {
+        num3 = 8i32;
+    }
+    {
+        let mut i: i32 = 1i32;
+        while (i < g.main_current_frame_flags.active_players_count.get()) {
+            num = i32_f64(((num as f64) * 1.3f64));
+            num2 = i32_f64(((num2 as f64) * 1.3f64));
+            num3 = i32_f64(((num3 as f64) * 1.3f64));
+            i += 1;
+        }
+    }
+    let mut num4: i32 = g.main.max_np_cs.get();
+    match g.npc.wave_number.get() {
+        1i32 => {
+            if ((npc::count_npcs(g, 552i32) + npc::count_npcs(g, 555i32)) < num) {
+                num4 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 552i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        2i32 => {
+            if ((npc::count_npcs(g, 552i32) + npc::count_npcs(g, 555i32)) < num) {
+                num4 = (if (g.rand().next_i32(7i32) != 0i32) {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 552i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                } else {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 555i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                });
+            }
+        }
+        3i32 => {
+            if ((g.rand().next_i32(6i32) == 0i32) && (npc::count_npcs(g, 561i32) < num2)) {
+                num4 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 561i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((npc::count_npcs(g, 552i32) + npc::count_npcs(g, 555i32)) < num) {
+                num4 = (if (g.rand().next_i32(5i32) != 0i32) {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 552i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                } else {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 555i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                });
+            }
+        }
+        4i32 => {
+            if ((g.rand().next_i32(12i32) == 0i32) && (npc::count_npcs(g, 558i32) < num3)) {
+                num4 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 558i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(5i32) == 0i32) && (npc::count_npcs(g, 561i32) < num2)) {
+                num4 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 561i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((npc::count_npcs(g, 552i32) + npc::count_npcs(g, 555i32)) < num) {
+                num4 = (if (g.rand().next_i32(5i32) != 0i32) {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 552i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                } else {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 555i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                });
+            }
+        }
+        5i32 => {
+            let mut required_kill_count: i32 = Default::default();
+            let mut current_kill_count: i32 = Default::default();
+            dd2_event::get_invasion_status(g, &mut Default::default(), &mut required_kill_count, &mut current_kill_count, false);
+            if (((!left_gate || (g.rand().next_i32(2i32) == 0i32)) && ((current_kill_count as f32) > ((required_kill_count as f32) * 0.5f32)))
+                && !npc::any_np_cs(g, 564i32))
+            {
+                num4 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 564i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+            if ((g.rand().next_i32(10i32) == 0i32) && (npc::count_npcs(g, 558i32) < num3)) {
+                num4 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 558i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(4i32) == 0i32) && (npc::count_npcs(g, 561i32) < num2)) {
+                num4 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 561i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((npc::count_npcs(g, 552i32) + npc::count_npcs(g, 555i32)) < num) {
+                num4 = (if (g.rand().next_i32(4i32) != 0i32) {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 552i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                } else {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 555i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                });
+            }
+        }
+        _ => {
+            num4 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 552i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+        }
+    }
+    if ((g.main.net_mode.get() == 2i32) && (num4 < g.main.max_np_cs.get())) {
+        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num4, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_2_GetEnemiesForWave` (DD2Event.cs:1133).
+pub fn difficulty_2_get_enemies_for_wave<'a>(g: &'a Gen, mut wave: i32) -> Arr<i16> {
+    g.dd2_event.lane_spawn_rate.set(60i32);
+    match wave {
+        1i32 => {
+            g.dd2_event.lane_spawn_rate.set(90i32);
+            return Arr::<i16>::from_vec(vec![553i16, 562i16]);
+        }
+        2i32 => {
+            g.dd2_event.lane_spawn_rate.set(70i32);
+            return Arr::<i16>::from_vec(vec![553i16, 562i16, 572i16]);
+        }
+        3i32 => {
+            return Arr::<i16>::from_vec(vec![553i16, 556i16, 562i16, 559i16, 572i16]);
+        }
+        4i32 => {
+            g.dd2_event.lane_spawn_rate.set(55i32);
+            return Arr::<i16>::from_vec(vec![553i16, 559i16, 570i16, 572i16, 562i16]);
+        }
+        5i32 => {
+            g.dd2_event.lane_spawn_rate.set(50i32);
+            return Arr::<i16>::from_vec(vec![553i16, 556i16, 559i16, 572i16, 574i16, 570i16]);
+        }
+        6i32 => {
+            g.dd2_event.lane_spawn_rate.set(45i32);
+            return Arr::<i16>::from_vec(vec![553i16, 556i16, 562i16, 559i16, 568i16, 570i16, 572i16, 574i16]);
+        }
+        7i32 => {
+            g.dd2_event.lane_spawn_rate.set(42i32);
+            return Arr::<i16>::from_vec(vec![553i16, 556i16, 572i16, 559i16, 568i16, 574i16, 570i16, 576i16]);
+        }
+        _ => {
+            return Arr::<i16>::from_vec(vec![553i16]);
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_2_GetMonsterPointsWorth` (DD2Event.cs:1200).
+#[inline]
+pub fn difficulty_2_get_monster_points_worth<'a>(g: &'a Gen, mut slain_monster_id: i32) -> i32 {
+    if ((g.npc.wave_number.get() == 7i32) && (g.npc.wave_kills.get() >= 219.0f32)) {
+        if ((slain_monster_id == 576i32) || (slain_monster_id == 577i32)) {
+            g.dd2_event.downed_ogre_t2.set(true);
+            return 1i32;
+        }
+        return 0i32;
+    }
+    if ((((slain_monster_id - 551i32) as u32) <= 14u32) || (((slain_monster_id - 568i32) as u32) <= 10u32)) {
+        if ((g.npc.wave_number.get() == 7i32) && (g.npc.wave_kills.get() == 218.0f32)) {
+            return 1i32;
+        }
+        if !main::get_expert_mode(g) {
+            return 1i32;
+        }
+        return 2i32;
+    }
+    return 0i32;
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_2_GetRequiredWaveKills` (DD2Event.cs:1163).
+pub fn difficulty_2_get_required_wave_kills<'a>(g: &'a Gen, wave_number: &mut i32, current_kill_count: &mut i32, mut currently_in_check_progress: bool) -> i32 {
+    match (*wave_number) {
+        (-1i32) => {
+            return 0i32;
+        }
+        1i32 => {
+            return 60i32;
+        }
+        2i32 => {
+            return 80i32;
+        }
+        3i32 => {
+            return 100i32;
+        }
+        4i32 => {
+            return 120i32;
+        }
+        5i32 => {
+            return 140i32;
+        }
+        6i32 => {
+            return 180i32;
+        }
+        7i32 => {
+            if (!g.dd2_event.downed_ogre_t2.get() && ((*current_kill_count) > 219i32)) {
+                (*current_kill_count) = 219i32;
+            }
+            return 220i32;
+        }
+        8i32 => {
+            (*wave_number) = 7i32;
+            (*current_kill_count) = 1i32;
+            if currently_in_check_progress {
+                dd2_event::start_victory_scene(g);
+            }
+            return 1i32;
+        }
+        _ => {
+            return 10i32;
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_2_SpawnMonsterFromGate` (DD2Event.cs:1226).
+pub fn difficulty_2_spawn_monster_from_gate<'a>(g: &'a Gen, mut gate_bottom: Vector2, mut left_gate: bool) {
+    let mut x: i32 = i32_f64((gate_bottom.x as f64));
+    let mut y: i32 = i32_f64((gate_bottom.y as f64));
+    let mut num: i32 = 50i32;
+    let mut num2: i32 = 5i32;
+    if (g.npc.wave_number.get() > 1i32) {
+        num2 = 8i32;
+    }
+    if (g.npc.wave_number.get() > 3i32) {
+        num2 = 10i32;
+    }
+    if (g.npc.wave_number.get() > 5i32) {
+        num2 = 12i32;
+    }
+    let mut num3: i32 = 5i32;
+    if (g.npc.wave_number.get() > 4i32) {
+        num3 = 7i32;
+    }
+    let mut num4: i32 = 2i32;
+    let mut num5: i32 = 8i32;
+    if (g.npc.wave_number.get() > 3i32) {
+        num5 = 12i32;
+    }
+    let mut num6: i32 = 3i32;
+    if (g.npc.wave_number.get() > 5i32) {
+        num6 = 5i32;
+    }
+    {
+        let mut i: i32 = 1i32;
+        while (i < g.main_current_frame_flags.active_players_count.get()) {
+            num = i32_f64(((num as f64) * 1.3f64));
+            num2 = i32_f64(((num2 as f64) * 1.3f64));
+            num5 = i32_f64(((num as f64) * 1.3f64));
+            num6 = i32_f64(((num as f64) * 1.35f64));
+            i += 1;
+        }
+    }
+    let mut num7: i32 = g.main.max_np_cs.get();
+    let mut num8: i32 = g.main.max_np_cs.get();
+    match g.npc.wave_number.get() {
+        1i32 => {
+            if ((g.rand().next_i32(20i32) == 0i32) && (npc::count_npcs(g, 562i32) < num2)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 562i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if (npc::count_npcs(g, 553i32) < num) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 553i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        2i32 => {
+            if ((g.rand().next_i32(3i32) == 0i32) && (npc::count_npcs(g, 572i32) < num5)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 572i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(8i32) == 0i32) && (npc::count_npcs(g, 562i32) < num2)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 562i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if (npc::count_npcs(g, 553i32) < num) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 553i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        3i32 => {
+            if ((g.rand().next_i32(7i32) == 0i32) && (npc::count_npcs(g, 572i32) < num5)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 572i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(10i32) == 0i32) && (npc::count_npcs(g, 559i32) < num3)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 559i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(8i32) == 0i32) && (npc::count_npcs(g, 562i32) < num2)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 562i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((npc::count_npcs(g, 553i32) + npc::count_npcs(g, 556i32)) < num) {
+                if (g.rand().next_i32(4i32) == 0i32) {
+                    num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 556i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                }
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 553i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        4i32 => {
+            if ((g.rand().next_i32(10i32) == 0i32) && (npc::count_npcs(g, 570i32) < num6)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 570i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(12i32) == 0i32) && (npc::count_npcs(g, 559i32) < num3)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 559i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(6i32) == 0i32) && (npc::count_npcs(g, 562i32) < num2)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 562i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(3i32) == 0i32) && (npc::count_npcs(g, 572i32) < num5)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 572i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if (npc::count_npcs(g, 553i32) < num) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 553i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        5i32 => {
+            if ((g.rand().next_i32(7i32) == 0i32) && (npc::count_npcs(g, 570i32) < num6)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 570i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(10i32) == 0i32) && (npc::count_npcs(g, 559i32) < num3)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 559i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(4i32) == 0i32) && ((npc::count_npcs(g, 572i32) + npc::count_npcs(g, 574i32)) < num5)) {
+                num7 = (if (g.rand().next_i32(2i32) != 0i32) {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 574i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                } else {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 572i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                });
+            } else if ((npc::count_npcs(g, 553i32) + npc::count_npcs(g, 556i32)) < num) {
+                if (g.rand().next_i32(3i32) == 0i32) {
+                    num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 556i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                }
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 553i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        6i32 => {
+            if ((g.rand().next_i32(7i32) == 0i32) && (npc::count_npcs(g, 570i32) < num6)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 570i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(17i32) == 0i32) && (npc::count_npcs(g, 568i32) < num4)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 568i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(5i32) == 0i32) && ((npc::count_npcs(g, 572i32) + npc::count_npcs(g, 574i32)) < num5)) {
+                num7 = (if (g.rand().next_i32(2i32) == 0i32) {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 574i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                } else {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 572i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                });
+            } else if ((g.rand().next_i32(9i32) == 0i32) && (npc::count_npcs(g, 559i32) < num3)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 559i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(3i32) == 0i32) && (npc::count_npcs(g, 562i32) < num2)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 562i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((npc::count_npcs(g, 553i32) + npc::count_npcs(g, 556i32)) < num) {
+                if (g.rand().next_i32(3i32) != 0i32) {
+                    num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 556i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                }
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 553i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        7i32 => {
+            let mut required_kill_count: i32 = Default::default();
+            let mut current_kill_count: i32 = Default::default();
+            dd2_event::get_invasion_status(g, &mut Default::default(), &mut required_kill_count, &mut current_kill_count, false);
+            if (((!left_gate || (g.rand().next_i32(2i32) == 0i32)) && ((current_kill_count as f32) > ((required_kill_count as f32) * 0.1f32)))
+                && !npc::any_np_cs(g, 576i32))
+            {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 576i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(7i32) == 0i32) && (npc::count_npcs(g, 570i32) < num6)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 570i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(17i32) == 0i32) && (npc::count_npcs(g, 568i32) < num4)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 568i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(7i32) == 0i32) && ((npc::count_npcs(g, 572i32) + npc::count_npcs(g, 574i32)) < num5)) {
+                num7 = (if (g.rand().next_i32(3i32) == 0i32) {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 574i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                } else {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 572i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                });
+            } else if ((g.rand().next_i32(11i32) == 0i32) && (npc::count_npcs(g, 559i32) < num3)) {
+                num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 559i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((npc::count_npcs(g, 553i32) + npc::count_npcs(g, 556i32)) < num) {
+                if (g.rand().next_i32(2i32) == 0i32) {
+                    num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 556i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                }
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 553i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        _ => {
+            num7 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 553i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+        }
+    }
+    if ((g.main.net_mode.get() == 2i32) && (num7 < g.main.max_np_cs.get())) {
+        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num7, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if ((g.main.net_mode.get() == 2i32) && (num8 < g.main.max_np_cs.get())) {
+        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num8, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_3_GetEnemiesForWave` (DD2Event.cs:1438).
+pub fn difficulty_3_get_enemies_for_wave<'a>(g: &'a Gen, mut wave: i32) -> Arr<i16> {
+    g.dd2_event.lane_spawn_rate.set(60i32);
+    match wave {
+        1i32 => {
+            g.dd2_event.lane_spawn_rate.set(85i32);
+            return Arr::<i16>::from_vec(vec![554i16, 557i16, 563i16]);
+        }
+        2i32 => {
+            g.dd2_event.lane_spawn_rate.set(75i32);
+            return Arr::<i16>::from_vec(vec![554i16, 557i16, 563i16, 573i16, 578i16]);
+        }
+        3i32 => {
+            g.dd2_event.lane_spawn_rate.set(60i32);
+            return Arr::<i16>::from_vec(vec![554i16, 563i16, 560i16, 573i16, 571i16]);
+        }
+        4i32 => {
+            g.dd2_event.lane_spawn_rate.set(60i32);
+            return Arr::<i16>::from_vec(vec![554i16, 560i16, 571i16, 573i16, 563i16, 575i16, 565i16]);
+        }
+        5i32 => {
+            g.dd2_event.lane_spawn_rate.set(55i32);
+            return Arr::<i16>::from_vec(vec![554i16, 557i16, 573i16, 575i16, 571i16, 569i16, 577i16]);
+        }
+        6i32 => {
+            g.dd2_event.lane_spawn_rate.set(60i32);
+            return Arr::<i16>::from_vec(vec![554i16, 557i16, 563i16, 578i16, 569i16, 571i16, 577i16, 565i16]);
+        }
+        7i32 => {
+            g.dd2_event.lane_spawn_rate.set(90i32);
+            return Arr::<i16>::from_vec(vec![554i16, 557i16, 563i16, 569i16, 571i16, 551i16]);
+        }
+        _ => {
+            return Arr::<i16>::from_vec(vec![554i16]);
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_3_GetMonsterPointsWorth` (DD2Event.cs:1510).
+#[inline]
+pub fn difficulty_3_get_monster_points_worth<'a>(g: &'a Gen, mut slain_monster_id: i32) -> i32 {
+    if (g.npc.wave_number.get() == 7i32) {
+        if (slain_monster_id == 551i32) {
+            return 1i32;
+        }
+        return 0i32;
+    }
+    if ((((slain_monster_id - 551i32) as u32) <= 14u32) || (((slain_monster_id - 568i32) as u32) <= 10u32)) {
+        if !main::get_expert_mode(g) {
+            return 1i32;
+        }
+        return 2i32;
+    }
+    return 0i32;
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_3_GetRequiredWaveKills` (DD2Event.cs:1469).
+pub fn difficulty_3_get_required_wave_kills<'a>(g: &'a Gen, wave_number: &mut i32, current_kill_count: &mut i32, mut currently_in_check_progress: bool) -> i32 {
+    match (*wave_number) {
+        (-1i32) => {
+            return 0i32;
+        }
+        1i32 => {
+            return 60i32;
+        }
+        2i32 => {
+            return 80i32;
+        }
+        3i32 => {
+            return 100i32;
+        }
+        4i32 => {
+            return 120i32;
+        }
+        5i32 => {
+            return 140i32;
+        }
+        6i32 => {
+            return 180i32;
+        }
+        7i32 => {
+            let mut num: i32 = npc::find_first_npc(g, 551i32);
+            if (num == (-1i32)) {
+                return 1i32;
+            }
+            (*current_kill_count) = (100i32
+                - i32_f64(
+                    ((((unsafe { g.main.npc.r() }.at((num) as usize).get().life.get() as f32)
+                        / (unsafe { g.main.npc.r() }.at((num) as usize).get().life_max.get() as f32))
+                        * 100.0f32) as f64),
+                ));
+            return 100i32;
+        }
+        8i32 => {
+            (*wave_number) = 7i32;
+            (*current_kill_count) = 1i32;
+            if currently_in_check_progress {
+                dd2_event::start_victory_scene(g);
+            }
+            return 1i32;
+        }
+        _ => {
+            return 10i32;
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.Difficulty_3_SpawnMonsterFromGate` (DD2Event.cs:1531).
+pub fn difficulty_3_spawn_monster_from_gate<'a>(g: &'a Gen, mut gate_bottom: Vector2, mut left_gate: bool) {
+    let mut x: i32 = i32_f64((gate_bottom.x as f64));
+    let mut y: i32 = i32_f64((gate_bottom.y as f64));
+    let mut num: i32 = 60i32;
+    let mut num2: i32 = 7i32;
+    if (g.npc.wave_number.get() > 1i32) {
+        num2 = 9i32;
+    }
+    if (g.npc.wave_number.get() > 3i32) {
+        num2 = 12i32;
+    }
+    if (g.npc.wave_number.get() > 5i32) {
+        num2 = 15i32;
+    }
+    let mut num3: i32 = 7i32;
+    if (g.npc.wave_number.get() > 4i32) {
+        num3 = 10i32;
+    }
+    let mut num4: i32 = 2i32;
+    if (g.npc.wave_number.get() > 5i32) {
+        num4 = 3i32;
+    }
+    let mut num5: i32 = 12i32;
+    if (g.npc.wave_number.get() > 3i32) {
+        num5 = 18i32;
+    }
+    let mut num6: i32 = 4i32;
+    if (g.npc.wave_number.get() > 5i32) {
+        num6 = 6i32;
+    }
+    let mut num7: i32 = 4i32;
+    {
+        let mut i: i32 = 1i32;
+        while (i < g.main_current_frame_flags.active_players_count.get()) {
+            num = i32_f64(((num as f64) * 1.3f64));
+            num2 = i32_f64(((num2 as f64) * 1.3f64));
+            num5 = i32_f64(((num as f64) * 1.3f64));
+            num6 = i32_f64(((num as f64) * 1.35f64));
+            num7 = i32_f64(((num7 as f64) * 1.3f64));
+            i += 1;
+        }
+    }
+    let mut num8: i32 = g.main.max_np_cs.get();
+    let mut num9: i32 = g.main.max_np_cs.get();
+    match g.npc.wave_number.get() {
+        1i32 => {
+            if ((g.rand().next_i32(18i32) == 0i32) && (npc::count_npcs(g, 563i32) < num2)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 563i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if (npc::count_npcs(g, 554i32) < num) {
+                if (g.rand().next_i32(7i32) == 0i32) {
+                    num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 557i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                }
+                num9 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 554i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        2i32 => {
+            if ((g.rand().next_i32(3i32) == 0i32) && (npc::count_npcs(g, 578i32) < num7)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 578i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(7i32) == 0i32) && (npc::count_npcs(g, 563i32) < num2)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 563i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(3i32) == 0i32) && (npc::count_npcs(g, 573i32) < num5)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 573i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if (npc::count_npcs(g, 554i32) < num) {
+                if (g.rand().next_i32(4i32) == 0i32) {
+                    num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 557i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                }
+                num9 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 554i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        3i32 => {
+            if ((g.rand().next_i32(13i32) == 0i32) && (npc::count_npcs(g, 571i32) < num6)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 571i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(7i32) == 0i32) && (npc::count_npcs(g, 573i32) < num5)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 573i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(10i32) == 0i32) && (npc::count_npcs(g, 560i32) < num3)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 560i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(8i32) == 0i32) && (npc::count_npcs(g, 563i32) < num2)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 563i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((npc::count_npcs(g, 554i32) + npc::count_npcs(g, 557i32)) < num) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 554i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        4i32 => {
+            if ((g.rand().next_i32(24i32) == 0i32) && !npc::any_np_cs(g, 565i32)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 565i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(12i32) == 0i32) && (npc::count_npcs(g, 571i32) < num6)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 571i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(15i32) == 0i32) && (npc::count_npcs(g, 560i32) < num3)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 560i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(7i32) == 0i32) && (npc::count_npcs(g, 563i32) < num2)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 563i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(5i32) == 0i32) && ((npc::count_npcs(g, 573i32) + npc::count_npcs(g, 575i32)) < num5)) {
+                num8 = (if (g.rand().next_i32(3i32) == 0i32) {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 575i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                } else {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 573i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                });
+            } else if (npc::count_npcs(g, 554i32) < num) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 554i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        5i32 => {
+            if ((g.rand().next_i32(20i32) == 0i32) && !npc::any_np_cs(g, 577i32)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 577i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(17i32) == 0i32) && (npc::count_npcs(g, 569i32) < num4)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 569i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(8i32) == 0i32) && (npc::count_npcs(g, 571i32) < num6)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 571i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(7i32) == 0i32) && ((npc::count_npcs(g, 573i32) + npc::count_npcs(g, 575i32)) < num5)) {
+                num8 = (if (g.rand().next_i32(4i32) == 0i32) {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 575i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                } else {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 573i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                });
+            } else if ((npc::count_npcs(g, 554i32) + npc::count_npcs(g, 557i32)) < num) {
+                if (g.rand().next_i32(3i32) == 0i32) {
+                    num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 557i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                }
+                num9 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 554i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        6i32 => {
+            if ((g.rand().next_i32(20i32) == 0i32) && !npc::any_np_cs(g, 577i32)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 577i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(20i32) == 0i32) && !npc::any_np_cs(g, 565i32)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 565i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(12i32) == 0i32) && (npc::count_npcs(g, 571i32) < num6)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 571i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(25i32) == 0i32) && (npc::count_npcs(g, 569i32) < num4)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 569i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+            if ((g.rand().next_i32(7i32) == 0i32) && (npc::count_npcs(g, 578i32) < num7)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 578i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(7i32) == 0i32) && ((npc::count_npcs(g, 573i32) + npc::count_npcs(g, 575i32)) < num5)) {
+                num8 = (if (g.rand().next_i32(3i32) == 0i32) {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 575i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                } else {
+                    npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 573i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32)
+                });
+            } else if ((g.rand().next_i32(5i32) == 0i32) && (npc::count_npcs(g, 563i32) < num2)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 563i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((npc::count_npcs(g, 554i32) + npc::count_npcs(g, 557i32)) < num) {
+                if (g.rand().next_i32(3i32) == 0i32) {
+                    num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 557i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                }
+                num9 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 554i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        7i32 => {
+            if ((g.rand().next_i32(20i32) == 0i32) && (npc::count_npcs(g, 571i32) < num6)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 571i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(17i32) == 0i32) && (npc::count_npcs(g, 569i32) < num4)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 569i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((g.rand().next_i32(10i32) == 0i32) && (npc::count_npcs(g, 563i32) < num2)) {
+                num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 563i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            } else if ((npc::count_npcs(g, 554i32) + npc::count_npcs(g, 557i32)) < num) {
+                if (g.rand().next_i32(5i32) == 0i32) {
+                    num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 557i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                }
+                num9 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 554i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+            }
+        }
+        _ => {
+            num8 = npc::new_npc(g, dd2_event::get_spawn_source_old_ones_army(g), x, y, 554i32, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+        }
+    }
+    if ((g.main.net_mode.get() == 2i32) && (num8 < g.main.max_np_cs.get())) {
+        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num8, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+    if ((g.main.net_mode.get() == 2i32) && (num9 < g.main.max_np_cs.get())) {
+        crate::sync::send_data(g, 23i32, (-1i32), (-1i32), Default::default(), num9, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `GameContent.Events.DD2Event.DropMedals` (DD2Event.cs:803).
+#[inline]
+pub fn drop_medals<'a>(g: &'a Gen, mut number_of_medals: i32) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            if (n_pc.active.get() && (n_pc.type_.get() == 548i32)) {
+                let mut num: i32 = item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
+                    g,
+                    npc::get_item_source_loot(g, &n_pc),
+                    i32_f64((n_pc.position.get().x as f64)),
+                    i32_f64((n_pc.position.get().y as f64)),
+                    i32_f64((npc::entity_get_size(g, &n_pc).x as f64)),
+                    i32_f64((npc::entity_get_size(g, &n_pc).y as f64)),
+                    3817i32,
+                    number_of_medals,
+                    true,
+                    0i32,
+                    0i32,
+                    Default::default(),
+                    Default::default(),
+                );
+                world_item::make_instanced(
+                    g,
+                    &unsafe { g.main.item.r() }.at((num) as usize).get(),
+                    {
+                        Fun::Known(Rc::new(move |g: &Gen, mut p: Ref<player::Object>| -> bool {
+                            return true;
+                        }))
+                    },
+                    0i32,
+                );
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.DropStarterCrystals` (DD2Event.cs:930).
+#[inline]
+pub fn drop_starter_crystals<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < g.main.max_np_cs.get()) {
+            if (unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() && (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 548i32)) {
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < 5i32) {
+                        item::new_item_i_entity_source_vector2_i32_i32_i32_new_item_ownership_nullable_vector2_new_item_modifier_bool(
+                            g,
+                            {
+                                let o_ = Ref::new(i_entity_source::Object::default());
+                                o_.kind.set(i_entity_source::KIND_ENTITY_SOURCE_WORLD_EVENT);
+                                o_
+                            },
+                            npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((i) as usize).get()),
+                            3822i32,
+                            2i32,
+                            0i32,
+                            0i32,
+                            Default::default(),
+                            Default::default(),
+                            false,
+                        );
+                        j += 1;
+                    }
+                }
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.FailureMessage` (DD2Event.cs:615).
+#[inline]
+pub fn failure_message<'a>(g: &'a Gen, mut client: i32) {
+    let mut text: Str = crate::given::text(g, &Str::new("DungeonDefenders2.BartenderWarning"), &[]);
+    let mut color: Color = Color::new_i32_i32_i32(255i32, 255i32, 0i32);
+    if (g.main.net_mode.get() == 2i32) {
+        crate::sync::send_chat_message_to_client(g, text.clone(), color, client);
+    } else {
+        crate::sync::new_text(g, text.clone(), color.r(), color.g_(), color.b());
+    }
+}
+
+/// `GameContent.Events.DD2Event.FindArenaHitbox` (DD2Event.cs:753).
+pub fn find_arena_hitbox<'a>(g: &'a Gen) {
+    if (g.dd2_event.arena_hitboxing_cooldown.get() > 0i32) {
+        g.dd2_event.arena_hitboxing_cooldown.set(g.dd2_event.arena_hitboxing_cooldown.get() - 1);
+        return;
+    }
+    g.dd2_event.arena_hitboxing_cooldown.set(60i32);
+    let mut vector: Vector2 = Vector2::new_f32_f32(3.4028235e38f32, 3.4028235e38f32);
+    let mut vector2: Vector2 = Vector2::new_f32_f32(0.0f32, 0.0f32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            if (n_pc.active.get() && ((n_pc.type_.get() == 549i32) || (n_pc.type_.get() == 548i32))) {
+                let mut top_left: Vector2 = npc::entity_get_top_left(g, &n_pc);
+                if (vector.x > top_left.x) {
+                    vector.x = top_left.x;
+                }
+                if (vector.y > top_left.y) {
+                    vector.y = top_left.y;
+                }
+                top_left = npc::entity_get_bottom_right(g, &n_pc);
+                if (vector2.x < top_left.x) {
+                    vector2.x = top_left.x;
+                }
+                if (vector2.y < top_left.y) {
+                    vector2.y = top_left.y;
+                }
+            }
+            i += 1;
+        }
+    }
+    let mut vector3: Vector2 = Vector2::op_multiply_vector2_f32(Vector2::new_f32_f32(16.0f32, 16.0f32), 50.0f32);
+    vector = Vector2::op_subtraction(vector, vector3);
+    vector2 = Vector2::op_addition(vector2, vector3);
+    let mut vector4: Vector2 = Vector2::op_subtraction(vector2, vector);
+    {
+        let v_ = &g.dd2_event.arena_hitbox;
+        let w_ = i32_f64((vector.x as f64));
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &g.dd2_event.arena_hitbox;
+        let w_ = i32_f64((vector.y as f64));
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &g.dd2_event.arena_hitbox;
+        let w_ = i32_f64((vector4.x as f64));
+        let mut t_ = v_.get();
+        t_.width = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &g.dd2_event.arena_hitbox;
+        let w_ = i32_f64((vector4.y as f64));
+        let mut t_ = v_.get();
+        t_.height = w_;
+        v_.set(t_);
+    }
+}
+
+/// `GameContent.Events.DD2Event.FindProperDifficulty` (DD2Event.cs:349).
+#[inline]
+pub fn find_proper_difficulty<'a>(g: &'a Gen) {
+    g.dd2_event.ongoing_difficulty.set(1i32);
+    if dd2_event::get_ready_for_tier2(g) {
+        g.dd2_event.ongoing_difficulty.set(2i32);
+    }
+    if dd2_event::get_ready_for_tier3(g) {
+        g.dd2_event.ongoing_difficulty.set(3i32);
+    }
+}
+
+/// `GameContent.Events.DD2Event.get_DownedInvasionAnyDifficulty` (DD2Event.cs:91).
+#[inline]
+pub fn get_downed_invasion_any_difficulty<'a>(g: &'a Gen) -> bool {
+    if (!g.dd2_event.downed_invasion_t1.get() && !g.dd2_event.downed_invasion_t2.get()) {
+        return g.dd2_event.downed_invasion_t3.get();
+    }
+    return true;
+}
+
+/// `GameContent.Events.DD2Event.GetEnemiesForWave` (DD2Event.cs:536).
+#[inline]
+pub fn get_enemies_for_wave<'a>(g: &'a Gen, mut wave: i32) -> Arr<i16> {
+    return (match g.dd2_event.ongoing_difficulty.get() {
+        3i32 => dd2_event::difficulty_3_get_enemies_for_wave(g, wave),
+        2i32 => dd2_event::difficulty_2_get_enemies_for_wave(g, wave),
+        _ => dd2_event::difficulty_1_get_enemies_for_wave(g, wave),
+    });
+}
+
+/// `GameContent.Events.DD2Event.get_EnemiesShouldChasePlayers` (DD2Event.cs:117).
+#[inline]
+pub fn get_enemies_should_chase_players<'a>(g: &'a Gen) -> bool {
+    if !g.dd2_event.ongoing.get() {
+        return true;
+    }
+    return true;
+}
+
+/// `GameContent.Events.DD2Event.get_EnemySpawningIsOnHold` (DD2Event.cs:113).
+#[inline]
+pub fn get_enemy_spawning_is_on_hold<'a>(g: &'a Gen) -> bool {
+    return (g.dd2_event.time_left_until_spawning_begins.get() != 0i32);
+}
+
+/// `GameContent.Events.DD2Event.GetInvasionStatus` (DD2Event.cs:517).
+#[inline]
+pub fn get_invasion_status<'a>(
+    g: &'a Gen,
+    current_wave: &mut i32,
+    required_kill_count: &mut i32,
+    current_kill_count: &mut i32,
+    mut currently_in_check_progress: bool,
+) {
+    (*current_wave) = g.npc.wave_number.get();
+    (*required_kill_count) = 10i32;
+    (*current_kill_count) = i32_f64((g.npc.wave_kills.get() as f64));
+    match g.dd2_event.ongoing_difficulty.get() {
+        3i32 => {
+            (*required_kill_count) =
+                dd2_event::difficulty_3_get_required_wave_kills(g, &mut (*current_wave), &mut (*current_kill_count), currently_in_check_progress);
+        }
+        2i32 => {
+            (*required_kill_count) =
+                dd2_event::difficulty_2_get_required_wave_kills(g, &mut (*current_wave), &mut (*current_kill_count), currently_in_check_progress);
+        }
+        _ => {
+            (*required_kill_count) =
+                dd2_event::difficulty_1_get_required_wave_kills(g, &mut (*current_wave), &mut (*current_kill_count), currently_in_check_progress);
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.GetMonsterPointsWorth` (DD2Event.cs:546).
+#[inline]
+pub fn get_monster_points_worth<'a>(g: &'a Gen, mut slain_monster_id: i32) -> i32 {
+    return (match g.dd2_event.ongoing_difficulty.get() {
+        3i32 => dd2_event::difficulty_3_get_monster_points_worth(g, slain_monster_id),
+        2i32 => dd2_event::difficulty_2_get_monster_points_worth(g, slain_monster_id),
+        _ => dd2_event::difficulty_1_get_monster_points_worth(g, slain_monster_id),
+    });
+}
+
+/// `GameContent.Events.DD2Event.get_ReadyForTier2` (DD2Event.cs:129).
+#[inline]
+pub fn get_ready_for_tier2<'a>(g: &'a Gen) -> bool {
+    if g.main.hard_mode.get() {
+        return g.npc.downed_mech_boss_any.get();
+    }
+    return false;
+}
+
+/// `GameContent.Events.DD2Event.get_ReadyForTier3` (DD2Event.cs:141).
+#[inline]
+pub fn get_ready_for_tier3<'a>(g: &'a Gen) -> bool {
+    if g.main.hard_mode.get() {
+        return g.npc.downed_golem_boss.get();
+    }
+    return false;
+}
+
+/// `GameContent.Events.DD2Event.get_ReadyToFindBartender` (DD2Event.cs:87).
+#[inline]
+pub fn get_ready_to_find_bartender<'a>(g: &'a Gen) -> bool {
+    return g.npc.downed_boss2.get();
+}
+
+/// `GameContent.Events.DD2Event.GetSpawnSource_OldOnesArmy` (DD2Event.cs:1804).
+#[inline]
+pub fn get_spawn_source_old_ones_army<'a>(g: &'a Gen) -> Ref<i_entity_source::Object> {
+    return {
+        let o_ = Ref::new(i_entity_source::Object::default());
+        o_.kind.set(i_entity_source::KIND_ENTITY_SOURCE_OLD_ONES_ARMY);
+        o_
+    };
+}
+
+/// `GameContent.Events.DD2Event.get_TimeLeftBetweenWaves` (DD2Event.cs:103).
+#[inline]
+pub fn get_time_left_between_waves<'a>(g: &'a Gen) -> i32 {
+    return g.dd2_event.time_left_until_spawning_begins.get();
+}
+
+/// `GameContent.Events.DD2Event.IsStandActive` (DD2Event.cs:1766).
+#[inline]
+pub fn is_stand_active<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    let mut target: Vector2 = Vector2::new_f32_f32((((x * 16i32) + 8i32) as f32), (((y * 16i32) + 8i32) as f32));
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            if ((!n_pc.is_null() && n_pc.active.get()) && (n_pc.type_.get() == 548i32)) {
+                return (utils::distance_vector2_vector2(g, npc::entity_get_bottom(g, &n_pc), target) < 36.0f32);
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
 /// `GameContent.Events.DD2Event.Load` (DD2Event.cs:158).
 #[inline]
 pub fn load<'a>(g: &'a Gen, mut reader: Stream, mut game_version_number: i32) {
@@ -83,6 +1331,123 @@ pub fn load<'a>(g: &'a Gen, mut reader: Stream, mut game_version_number: i32) {
     g.dd2_event.downed_invasion_t1.set(reader.read_boolean());
     g.dd2_event.downed_invasion_t2.set(reader.read_boolean());
     g.dd2_event.downed_invasion_t3.set(reader.read_boolean());
+}
+
+/// `GameContent.Events.DD2Event.LoseInvasionMessage` (DD2Event.cs:344).
+#[inline]
+pub fn lose_invasion_message<'a>(g: &'a Gen) {
+    world_gen::broadcast_text_network_text_color(
+        g,
+        crate::given::text(g, &Str::new("DungeonDefenders2.InvasionLose"), &[]),
+        g.dd2_event.info_failure_invasion_color.get(),
+    );
+}
+
+/// `GameContent.Events.DD2Event.RaiseGoblins` (DD2Event.cs:716).
+pub fn raise_goblins<'a>(g: &'a Gen, mut caller: Ref<npc::Object>, mut spot: Vector2) {
+    let mut list: List<Vector2> = List::<Vector2>::new();
+    {
+        let s1_ = g.dd2_event.dead_goblin_spots.get();
+        for i1_ in 0..s1_.count() {
+            let mut dead_goblin_spot: Vector2 = s1_.get(i1_);
+            if (Vector2::distance_squared_vector2_vector2(dead_goblin_spot, spot) <= 722500.0f32) {
+                list.add(dead_goblin_spot);
+            }
+        }
+    }
+    {
+        let s2_ = list.clone();
+        for i2_ in 0..s2_.count() {
+            let mut item: Vector2 = s2_.get(i2_);
+            g.dd2_event.dead_goblin_spots.get().remove(&item);
+        }
+    }
+    let mut num: i32 = 0i32;
+    {
+        let s3_ = list.clone();
+        'l3: for i3_ in 0..s3_.count() {
+            let mut item2: Vector2 = s3_.get(i3_);
+            let mut origin: Point = utils::to_tile_coordinates_vector2(g, item2);
+            origin.x = (origin.x + g.rand().next_i32_i32((-15i32), 16i32));
+            let mut result: Point = Default::default();
+            if world_utils::find(
+                g,
+                origin,
+                searches::chain(
+                    g,
+                    searches_down::new(g, 50i32),
+                    Arr::<Ref<gen_condition::Object>>::from_vec(vec![{
+                        let o_ = Ref::new(gen_condition::Object::default());
+                        o_.kind.set(gen_condition::KIND_CONDITIONS_IS_SOLID);
+                        o_.area_type.set(2i32);
+                        o_
+                    }]),
+                ),
+                &mut result,
+            ) {
+                if (g.dd2_event.ongoing_difficulty.get() == 3i32) {
+                    npc::new_npc(
+                        g,
+                        npc::get_spawn_source_for_npc_from_npcai(g, &caller),
+                        ((result.x * 16i32) + 8i32),
+                        (result.y * 16i32),
+                        567i32,
+                        0i32,
+                        0.0f32,
+                        0.0f32,
+                        0.0f32,
+                        0.0f32,
+                        255i32,
+                    );
+                } else {
+                    npc::new_npc(
+                        g,
+                        npc::get_spawn_source_for_npc_from_npcai(g, &caller),
+                        ((result.x * 16i32) + 8i32),
+                        (result.y * 16i32),
+                        566i32,
+                        0i32,
+                        0.0f32,
+                        0.0f32,
+                        0.0f32,
+                        0.0f32,
+                        255i32,
+                    );
+                }
+                if ({
+                    let o_ = num;
+                    num = o_ + 1;
+                    o_ + 1
+                } >= 8i32)
+                {
+                    break 'l3;
+                }
+            }
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.ReportLoss` (DD2Event.cs:507).
+#[inline]
+pub fn report_loss<'a>(g: &'a Gen) {
+    if !g.dd2_event.damage_tracker.get().is_null() {
+        dd2_event_damage_tracker::stop(g, &g.dd2_event.damage_tracker.get(), false);
+    }
+    g.dd2_event.lost_this_run.set(true);
+    dd2_event::set_enemy_spawning_on_hold(g, 30i32);
+}
+
+/// `GameContent.Events.DD2Event.RequestToSkipWaitTime` (DD2Event.cs:1780).
+#[inline]
+pub fn request_to_skip_wait_time<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
+    if ((dd2_event::get_time_left_between_waves(g) > 60i32) && dd2_event::is_stand_active(g, x, y)) {
+        crate::effects::sound_near(g, &g.sound_id.npc_death7.get(), ((x * 16i32) + 8i32), ((y * 16i32) + 8i32), 0.0f32, 1.0f32);
+        if (g.main.net_mode.get() == 0i32) {
+            dd2_event::attempt_to_skip_wait_time(g);
+        } else if (g.main.net_mode.get() != 2i32) {
+            crate::sync::send_data(g, 143i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
 }
 
 /// `GameContent.Events.DD2Event.ResetProgressEntirely` (DD2Event.cs:172).
@@ -110,4 +1475,403 @@ pub fn save<'a>(g: &'a Gen, mut writer: Stream) {
     writer.write_bool(g.dd2_event.downed_invasion_t1.get());
     writer.write_bool(g.dd2_event.downed_invasion_t2.get());
     writer.write_bool(g.dd2_event.downed_invasion_t3.get());
+}
+
+/// `GameContent.Events.DD2Event.SetEnemySpawningOnHold` (DD2Event.cs:945).
+#[inline]
+pub fn set_enemy_spawning_on_hold<'a>(g: &'a Gen, mut for_how_long: i32) {
+    g.dd2_event.time_left_until_spawning_begins.set(for_how_long);
+    if (g.main.net_mode.get() == 2i32) {
+        crate::sync::send_data(
+            g,
+            116i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            g.dd2_event.time_left_until_spawning_begins.get(),
+            0.0f32,
+            0.0f32,
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+}
+
+/// `GameContent.Events.DD2Event.ShouldBlockBuilding` (DD2Event.cs:798).
+#[inline]
+pub fn should_block_building<'a>(g: &'a Gen, mut world_position: Vector2) -> bool {
+    return g.dd2_event.arena_hitbox.get().contains_point(utils::to_point_vector2(g, world_position));
+}
+
+/// `GameContent.Events.DD2Event.ShouldDropCrystals` (DD2Event.cs:816).
+pub fn should_drop_crystals<'a>(g: &'a Gen) -> bool {
+    let mut current_wave: i32 = Default::default();
+    let mut required_kill_count: i32 = Default::default();
+    let mut current_kill_count: i32 = Default::default();
+    dd2_event::get_invasion_status(g, &mut current_wave, &mut required_kill_count, &mut current_kill_count, false);
+    if (g.dd2_event.crystals_dropping_last_wave.get() < current_wave) {
+        g.dd2_event.crystals_dropping_last_wave.set(g.dd2_event.crystals_dropping_last_wave.get() + 1);
+        if (g.dd2_event.crystals_dropping_already_dropped.get() > 0i32) {
+            g.dd2_event
+                .crystals_dropping_already_dropped
+                .set((g.dd2_event.crystals_dropping_already_dropped.get() - g.dd2_event.crystals_dropping_to_drop.get()));
+        }
+        if (g.dd2_event.ongoing_difficulty.get() == 1i32) {
+            match current_wave {
+                1i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(20i32);
+                }
+                2i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(20i32);
+                }
+                3i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(30i32);
+                }
+                4i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(30i32);
+                }
+                5i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(40i32);
+                }
+                _ => {}
+            }
+        } else if (g.dd2_event.ongoing_difficulty.get() == 2i32) {
+            match current_wave {
+                1i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(20i32);
+                }
+                2i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(20i32);
+                }
+                3i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(20i32);
+                }
+                4i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(20i32);
+                }
+                5i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(20i32);
+                }
+                6i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(30i32);
+                }
+                7i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(30i32);
+                }
+                _ => {}
+            }
+        } else if (g.dd2_event.ongoing_difficulty.get() == 3i32) {
+            match current_wave {
+                1i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(20i32);
+                }
+                2i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(20i32);
+                }
+                3i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(20i32);
+                }
+                4i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(20i32);
+                }
+                5i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(30i32);
+                }
+                6i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(30i32);
+                }
+                7i32 => {
+                    g.dd2_event.crystals_dropping_to_drop.set(30i32);
+                }
+                _ => {}
+            }
+        }
+    }
+    if ((g.main.net_mode.get() != 0i32) && main::get_expert_mode(g)) {
+        g.dd2_event.crystals_dropping_to_drop.set(i32_f64((((g.dd2_event.crystals_dropping_to_drop.get() as f32) * npc::get_balance(g)) as f64)));
+    }
+    let mut num: f32 = ((current_kill_count as f32) / (required_kill_count as f32));
+    if ((g.dd2_event.crystals_dropping_already_dropped.get() as f32) < ((g.dd2_event.crystals_dropping_to_drop.get() as f32) * num)) {
+        g.dd2_event.crystals_dropping_already_dropped.set(g.dd2_event.crystals_dropping_already_dropped.get() + 1);
+        return true;
+    }
+    return false;
+}
+
+/// `GameContent.Events.DD2Event.SpawnMonsterFromGate` (DD2Event.cs:556).
+#[inline]
+pub fn spawn_monster_from_gate<'a>(g: &'a Gen, mut gate_bottom: Vector2, mut left_gate: bool) {
+    match g.dd2_event.ongoing_difficulty.get() {
+        3i32 => {
+            dd2_event::difficulty_3_spawn_monster_from_gate(g, gate_bottom, left_gate);
+        }
+        2i32 => {
+            dd2_event::difficulty_2_spawn_monster_from_gate(g, gate_bottom, left_gate);
+        }
+        _ => {
+            dd2_event::difficulty_1_spawn_monster_from_gate(g, gate_bottom, left_gate);
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.StartInvasion` (DD2Event.cs:253).
+pub fn start_invasion<'a>(g: &'a Gen, mut difficulty_override: i32) {
+    {
+        g.dd2_event.crystals_dropping_to_drop.set(0i32);
+        g.dd2_event.crystals_dropping_already_dropped.set(0i32);
+        g.dd2_event.crystals_dropping_last_wave.set(0i32);
+        g.dd2_event.time_left_until_spawning_begins.set(0i32);
+        g.dd2_event.ongoing.set(true);
+        dd2_event::find_proper_difficulty(g);
+        if (difficulty_override != (-1i32)) {
+            g.dd2_event.ongoing_difficulty.set(difficulty_override);
+        }
+        g.dd2_event.dead_goblin_spots.get().clear();
+        g.dd2_event.downed_dark_mage_t1.set(false);
+        g.dd2_event.downed_ogre_t2.set(false);
+        g.dd2_event.spawned_betsy_t3.set(false);
+        g.dd2_event.lost_this_run.set(false);
+        g.dd2_event.won_this_run.set(false);
+        g.npc.total_invasion_points.set(0.0f32);
+        g.npc.wave_kills.set(0.0f32);
+        g.npc.wave_number.set(1i32);
+        dd2_event::clear_all_towers_in_game(g);
+        npc_damage_tracker::start(g, {
+            let x_ = {
+                let o_ = Ref::new(npc_damage_tracker::Object::default());
+                o_.kind.set(npc_damage_tracker::KIND_DD2_EVENT_DAMAGE_TRACKER);
+                o_.list.set(List::<Ref<npc_damage_tracker_credit_entry::Object>>::new());
+                o_
+            };
+            g.dd2_event.damage_tracker.set(x_.clone());
+            x_
+        });
+        world_gen::broadcast_text_network_text_color(
+            g,
+            crate::given::text(g, &Str::new("DungeonDefenders2.InvasionStart"), &[]),
+            g.dd2_event.info_start_invasion_color.get(),
+        );
+        crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        {
+            main::report_invasion_progress(g, 0i32, 1i32, 3i32, 1i32);
+        }
+        if (g.main.net_mode.get() == 2i32) {
+            crate::sync::send_data(g, 78i32, (-1i32), (-1i32), Default::default(), 0i32, 1.0f32, 3.0f32, 1.0f32, 0i32, 0i32, 0i32);
+        }
+        dd2_event::set_enemy_spawning_on_hold(g, 300i32);
+        dd2_event::wipe_entities(g);
+    }
+}
+
+/// `GameContent.Events.DD2Event.StartVictoryScene` (DD2Event.cs:481).
+#[inline]
+pub fn start_victory_scene<'a>(g: &'a Gen) {
+    g.dd2_event.won_this_run.set(true);
+    if !g.dd2_event.damage_tracker.get().is_null() {
+        dd2_event_damage_tracker::stop(g, &g.dd2_event.damage_tracker.get(), true);
+    }
+    let mut num: i32 = npc::find_first_npc(g, 548i32);
+    if (num == (-1i32)) {
+        return;
+    }
+    unsafe { unsafe { g.main.npc.r() }.at((num) as usize).get().ai.r() }.at((1i32) as usize).set(2.0f32);
+    unsafe { unsafe { g.main.npc.r() }.at((num) as usize).get().ai.r() }.at((0i32) as usize).set(2.0f32);
+    unsafe { g.main.npc.r() }.at((num) as usize).get().net_update.set(true);
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            if ((!unsafe { g.main.npc.r() }.at((i) as usize).get().is_null() && unsafe { g.main.npc.r() }.at((i) as usize).get().active.get())
+                && (unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() == 549i32))
+            {
+                unsafe { unsafe { g.main.npc.r() }.at((i) as usize).get().ai.r() }.at((0i32) as usize).set(0.0f32);
+                unsafe { unsafe { g.main.npc.r() }.at((i) as usize).get().ai.r() }.at((1i32) as usize).set(1.0f32);
+                unsafe { g.main.npc.r() }.at((i) as usize).get().net_update.set(true);
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.StopInvasion` (DD2Event.cs:293).
+#[inline]
+pub fn stop_invasion<'a>(g: &'a Gen, mut win: bool) {
+    if g.dd2_event.ongoing.get() {
+        if win {
+            dd2_event::win_invasion_internal(g);
+        }
+        g.dd2_event.ongoing.set(false);
+        g.dd2_event.dead_goblin_spots.get().clear();
+        {
+            g.npc.total_invasion_points.set(0.0f32);
+            g.npc.wave_kills.set(0.0f32);
+            g.npc.wave_number.set(0i32);
+            dd2_event::wipe_entities(g);
+            crate::sync::send_data(g, 7i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.SummonBetsy` (DD2Event.cs:915).
+#[inline]
+pub fn summon_betsy<'a>(g: &'a Gen) {
+    if (!g.dd2_event.spawned_betsy_t3.get() && !npc::any_np_cs(g, 551i32)) {
+        let mut position: Vector2 = Vector2::new_f32_f32(1.0f32, 1.0f32);
+        let mut num: i32 = npc::find_first_npc(g, 548i32);
+        if (num != (-1i32)) {
+            position = npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num) as usize).get());
+        }
+        npc::spawn_on_player(g, (player::find_closest(g, position, 1i32, 1i32) as i32), 551i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        g.dd2_event.spawned_betsy_t3.set(true);
+    }
+}
+
+/// `GameContent.Events.DD2Event.SummonCrystal` (DD2Event.cs:572).
+#[inline]
+pub fn summon_crystal<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut who_asks: i32) {
+    {
+        dd2_event::summon_crystal_direct(g, x, y, who_asks);
+    }
+}
+
+/// `GameContent.Events.DD2Event.SummonCrystalDirect` (DD2Event.cs:584).
+#[inline]
+pub fn summon_crystal_direct<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut who_asks: i32) {
+    if !npc::any_np_cs(g, 548i32) {
+        let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, x, y);
+        if (tile::active(g, tile_safely) && ((tile_safely.type_.get() as i32) == 466i32)) {
+            let mut point: Point = Point::new((x * 16i32), (y * 16i32));
+            point.x = (point.x - (((tile_safely.frame_x.get() as i32) / 18i32) * 16i32));
+            point.y = (point.y - (((tile_safely.frame_y.get() as i32) / 18i32) * 16i32));
+            point.x = (point.x + 40i32);
+            point.y = (point.y + 64i32);
+            dd2_event::start_invasion(g, (-1i32));
+            npc::new_npc(
+                g,
+                player::get_npc_source_tile_interaction(g, &unsafe { g.main.player.r() }.at((who_asks) as usize).get(), x, y),
+                point.x,
+                point.y,
+                548i32,
+                0i32,
+                0.0f32,
+                0.0f32,
+                0.0f32,
+                0.0f32,
+                255i32,
+            );
+            dd2_event::drop_starter_crystals(g);
+        }
+    }
+}
+
+/// `GameContent.Events.DD2Event.UpdateTime` (DD2Event.cs:194).
+pub fn update_time<'a>(g: &'a Gen) {
+    if !npc::any_np_cs(g, 548i32) {
+        dd2_event::stop_invasion(g, false);
+    }
+    if (g.dd2_event.time_left_until_spawning_begins.get() > 0i32) {
+        g.dd2_event.time_left_until_spawning_begins.set(g.dd2_event.time_left_until_spawning_begins.get() - 1);
+        if (g.dd2_event.time_left_until_spawning_begins.get() == 0i32) {
+            let mut current_wave: i32 = Default::default();
+            let mut required_kill_count: i32 = Default::default();
+            let mut current_kill_count: i32 = Default::default();
+            dd2_event::get_invasion_status(g, &mut current_wave, &mut required_kill_count, &mut current_kill_count, false);
+            if !g.dd2_event.lost_this_run.get() {
+                world_gen::broadcast_text_network_text_color(
+                    g,
+                    lang::get_invasion_wave_text(g, current_wave, dd2_event::get_enemies_for_wave(g, current_wave)),
+                    g.dd2_event.info_new_wave_color.get(),
+                );
+                if ((current_wave == 7i32) && (g.dd2_event.ongoing_difficulty.get() == 3i32)) {
+                    dd2_event::summon_betsy(g);
+                }
+            } else {
+                dd2_event::lose_invasion_message(g);
+            }
+            {
+                main::report_invasion_progress(g, current_kill_count, required_kill_count, 3i32, current_wave);
+            }
+            if (g.main.net_mode.get() == 2i32) {
+                crate::sync::send_data(
+                    g,
+                    78i32,
+                    (-1i32),
+                    (-1i32),
+                    Default::default(),
+                    g.main.invasion_progress.get(),
+                    (g.main.invasion_progress_max.get() as f32),
+                    3.0f32,
+                    (current_wave as f32),
+                    0i32,
+                    0i32,
+                    0i32,
+                );
+            }
+        }
+    }
+    if (g.dd2_event.time_left_until_spawning_begins.get() < 0i32) {
+        g.dd2_event.time_left_until_spawning_begins.set(0i32);
+    }
+}
+
+/// `GameContent.Events.DD2Event.WinInvasionInternal` (DD2Event.cs:314).
+#[inline]
+pub fn win_invasion_internal<'a>(g: &'a Gen) {
+    if (g.dd2_event.ongoing_difficulty.get() >= 1i32) {
+        g.dd2_event.downed_invasion_t1.set(true);
+    }
+    if (g.dd2_event.ongoing_difficulty.get() >= 2i32) {
+        g.dd2_event.downed_invasion_t2.set(true);
+    }
+    if (g.dd2_event.ongoing_difficulty.get() >= 3i32) {
+        g.dd2_event.downed_invasion_t3.set(true);
+    }
+    if (g.dd2_event.ongoing_difficulty.get() == 1i32) {
+        dd2_event::drop_medals(g, 3i32);
+    }
+    if (g.dd2_event.ongoing_difficulty.get() == 2i32) {
+        dd2_event::drop_medals(g, 15i32);
+    }
+    if (g.dd2_event.ongoing_difficulty.get() == 3i32) {
+        achievements_helper::notify_progression_event(g, 23i32);
+        dd2_event::drop_medals(g, 60i32);
+    }
+    world_gen::broadcast_text_network_text_color(
+        g,
+        crate::given::text(g, &Str::new("DungeonDefenders2.InvasionWin"), &[]),
+        g.dd2_event.info_start_invasion_color.get(),
+    );
+}
+
+/// `GameContent.Events.DD2Event.WipeEntities` (DD2Event.cs:629).
+#[inline]
+pub fn wipe_entities<'a>(g: &'a Gen) {
+    dd2_event::clear_all_towers_in_game(g);
+    dd2_event::clear_all_dd2_hostiles_in_game(g);
+    dd2_event::clear_all_dd2_energy_crystals_in_chests(g);
+    if (g.main.net_mode.get() == 2i32) {
+        crate::sync::send_data(g, 114i32, (-1i32), (-1i32), Default::default(), 0i32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0i32, 0i32);
+    }
+}
+
+/// `GameContent.Events.DD2Event.WouldFailSpawningHere` (DD2Event.cs:603).
+#[inline]
+pub fn would_fail_spawning_here<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    let mut x_left_end: Point = Default::default();
+    let mut x_right_end: Point = Default::default();
+    stray_methods::check_arena_score(
+        g,
+        utils::to_world_coordinates_point_f32_f32(g, Point::new(x, y), 8.0f32, 8.0f32),
+        &mut x_left_end,
+        &mut x_right_end,
+        5i32,
+        10i32,
+    );
+    let mut num: i32 = (x_right_end.x - x);
+    let mut num2: i32 = (x - x_left_end.x);
+    if ((num < 60i32) || (num2 < 60i32)) {
+        return true;
+    }
+    return false;
 }

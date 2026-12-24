@@ -21,6 +21,8 @@ namespace Terraria.PortDiag;
 internal static class StateScene
 {
 	internal static readonly string Name = Environment.GetEnvironmentVariable("STATE_SCENE");
+	/// The scenes that start in a loaded world, and need no states from before.
+	internal static bool Loaded => Name is "living" or "playing";
 	private const int Left = 400, Top = 60, Cell = 9, Columns = 110;
 	private static readonly FieldInfo Inext = Field("inext"), Seeds = Field("SeedArray");
 	private static readonly Action<int, int, int, int> Trip = (Action<int, int, int, int>)Delegate.CreateDelegate(typeof(Action<int, int, int, int>), typeof(Wiring).GetMethod("TripWire", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static));

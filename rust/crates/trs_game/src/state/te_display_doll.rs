@@ -14,6 +14,15 @@ impl Statics {
     }
 }
 
+/// `GameContent.Tile_Entities.TEDisplayDoll.ChangePose` (TEDisplayDoll.cs:928).
+#[inline]
+pub fn change_pose<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    this.te_display_doll_pose.set(this.te_display_doll_pose.get() + 1);
+    if !te_display_doll::is_valid_pose(g, this, (this.te_display_doll_pose.get() as i32)) {
+        this.te_display_doll_pose.set(0u8);
+    }
+}
+
 /// What `Terraria.GameContent.Tile_Entities.TEDisplayDoll` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.Tile_Entities.TEDisplayDoll") {
@@ -125,7 +134,7 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     if (((g.grid.at(call_x, call_y).frame_x.get() as i32) / 72i32) != 1i32) {
         item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
             g,
-            Source("EntitySource_TileBreak"),
+            entity_source_tile_break::new(g, num, num2),
             (num * 16i32),
             (num2 * 16i32),
             32i32,
@@ -141,7 +150,7 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     } else {
         item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
             g,
-            Source("EntitySource_TileBreak"),
+            entity_source_tile_break::new(g, num, num2),
             (num * 16i32),
             (num2 * 16i32),
             32i32,
@@ -212,6 +221,32 @@ pub fn is_tile_valid_for_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>,
     return true;
 }
 
+/// `GameContent.Tile_Entities.TEDisplayDoll.IsValidPose` (TEDisplayDoll.cs:135).
+#[inline]
+pub fn is_valid_pose<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut tested_pose: i32) -> bool {
+    let mut flag: bool = false;
+    if ((tested_pose as u32) <= 3u32) {
+        flag = true;
+    }
+    let mut item: Ref<item::Object> = unsafe { this.te_display_doll_misc.r() }.at((0i32) as usize).get();
+    let mut value: List<te_display_doll_display_doll_pose::Struct> = Default::default();
+    if (((!flag && !item.is_null()) && !item::get_is_air(g, &item))
+        && g.te_display_doll.supported_use_style_poses.get().try_get_value(&item.use_style.get(), &mut value))
+    {
+        {
+            let s1_ = value.clone();
+            'l1: for i1_ in 0..s1_.count() {
+                let mut item2: te_display_doll_display_doll_pose::Struct = s1_.get(i1_);
+                if ((this.te_display_doll_pose.get() as i32) == item2.pose) {
+                    flag = true;
+                    break 'l1;
+                }
+            }
+        }
+    }
+    return flag;
+}
+
 /// `GameContent.Tile_Entities.TEDisplayDoll..ctor` (TEDisplayDoll.cs:101).
 pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     this.te_display_doll_equip.set(Arr::<Ref<item::Object>>::new(9i32));
@@ -254,6 +289,48 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     };
     init(g, &o_);
     o_
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.OnPlayerInteraction` (TEDisplayDoll.cs:513).
+#[inline]
+pub fn on_player_interaction<'a>(g: &'a Gen, mut player: Ref<player::Object>, mut click_x: i32, mut click_y: i32) {
+    let mut num: i32 = click_x;
+    let mut num2: i32 = click_y;
+    if (((g.grid.at(num, num2).frame_x.get() as i32) % 36i32) != 0i32) {
+        num -= 1;
+    }
+    num2 = (num2 - ((g.grid.at(num, num2).frame_y.get() as i32) / 18i32));
+    let mut num3: i32 = crate::given::find_tile_entity(g, num, num2, te_display_doll::is);
+    if (num3 != (-1i32)) {
+        num2 += 1;
+        tile_entity::basic_open_close_interaction(g, player.clone(), num, num2, num3);
+    }
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.OnPlayerUpdate` (TEDisplayDoll.cs:501).
+#[inline]
+pub fn on_player_update<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut player: Ref<player::Object>) {
+    if ((!player::in_tile_entity_interaction_range(
+        g,
+        &player,
+        player.tile_entity_anchor.get().x,
+        player.tile_entity_anchor.get().y,
+        2i32,
+        3i32,
+        g.tile_reach_check_settings.simple.get(),
+    ) || (player.chest.get() != (-1i32)))
+        || (player.talk_npc.get() != (-1i32)))
+    {
+        if ((player.chest.get() == (-1i32)) && (player.talk_npc.get() == (-1i32))) {
+            crate::effects::sound_of_near(g, 11i32, (-1i32), (-1i32), 1i32, 1.0f32, 0.0f32);
+        }
+        {
+            let v_ = &player.tile_entity_anchor;
+            let mut t_ = v_.get();
+            player_interaction_anchor::clear(g, &mut t_);
+            v_.set(t_);
+        };
+    }
 }
 
 /// `GameContent.Tile_Entities.TEDisplayDoll.ReadExtraData` (TEDisplayDoll.cs:217).
@@ -428,6 +505,23 @@ pub fn static_new<'a>(g: &'a Gen) {
     te_display_doll::register_use_pose(g, 13i32, 8i32, 0.5f32, Some(1.5707964f32));
     te_display_doll::register_use_pose(g, 14i32, 4i32, 0.5f32, Default::default());
     te_display_doll::register_use_pose(g, 15i32, 4i32, 0.5f32, Default::default());
+}
+
+/// `GameContent.Tile_Entities.TEDisplayDoll.TryChangePose` (TEDisplayDoll.cs:907).
+#[inline]
+pub fn try_change_pose<'a>(g: &'a Gen, mut click_x: i32, mut click_y: i32) -> bool {
+    let mut num: i32 = click_x;
+    let mut num2: i32 = click_y;
+    if (((g.grid.at(num, num2).frame_x.get() as i32) % 36i32) != 0i32) {
+        num -= 1;
+    }
+    num2 = (num2 - ((g.grid.at(num, num2).frame_y.get() as i32) / 18i32));
+    let mut result: Ref<tile_entity::Object> = Default::default();
+    if crate::given::tile_entity_at(g, num, num2, &mut result, te_display_doll::is) {
+        te_display_doll::change_pose(g, &result);
+        return true;
+    }
+    return false;
 }
 
 /// `GameContent.Tile_Entities.TEDisplayDoll.WriteExtraData` (TEDisplayDoll.cs:157).

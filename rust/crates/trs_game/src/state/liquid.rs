@@ -103,7 +103,7 @@ pub fn add_water<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
         v_.set(t_);
     }
     g.liquid.num_liquid.set(g.liquid.num_liquid.get() + 1);
-    {
+    if (g.main.net_mode.get() == 2i32) {
         liquid::net_send_liquid(g, x, y);
     }
     if (!tile::active(g, tile) || g.world_gen.is_generating_or_loading_world.get()) {
@@ -119,7 +119,7 @@ pub fn add_water<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     }
     if flag {
         world_gen::kill_tile(g, x, y, false, false, false);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), (y as f32), 0.0f32, 0i32, 0i32, 0i32);
         }
     }
@@ -275,7 +275,7 @@ pub fn create_liquid_merge_tile<'a>(
         }
         world_gen::square_tile_frame(g, x, y, true);
         unsafe { g.main.tile_solid.r() }.at((546i32) as usize).set(t);
-        {
+        if (g.main.net_mode.get() == 2i32) {
             net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), (x - 1i32), (y - 1i32), 3i32, liquid_change_type);
         }
     }
@@ -372,7 +372,7 @@ pub fn del_water<'a>(g: &'a Gen, mut l: i32) {
                                 {
                                     tile5.type_.set(0u16);
                                     world_gen::square_tile_frame(g, i, j, true);
-                                    {
+                                    if (g.main.net_mode.get() == 2i32) {
                                         net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), num, num2, 3i32, 0u8);
                                     }
                                 } else if (((((tile5.type_.get() as i32) == 60i32) || ((tile5.type_.get() as i32) == 70i32))
@@ -381,7 +381,7 @@ pub fn del_water<'a>(g: &'a Gen, mut l: i32) {
                                 {
                                     tile5.type_.set(59u16);
                                     world_gen::square_tile_frame(g, i, j, true);
-                                    {
+                                    if (g.main.net_mode.get() == 2i32) {
                                         net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), num, num2, 3i32, 0u8);
                                     }
                                 }
@@ -398,7 +398,7 @@ pub fn del_water<'a>(g: &'a Gen, mut l: i32) {
             liquid::shimmer_check(g, num, num2);
         }
     }
-    {
+    if (g.main.net_mode.get() == 2i32) {
         liquid::net_send_liquid(g, num, num2);
     }
     g.liquid.num_liquid.set(g.liquid.num_liquid.get() - 1);
@@ -589,7 +589,7 @@ pub fn liquid_check<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut this_liquid_type
         }
         if ((this_liquid_type != 0i32) && unsafe { g.main.tile_cut.r() }.at((tile4.type_.get() as i32) as usize).get()) {
             world_gen::kill_tile(g, x, (y + 1i32), false, false, false);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 0i32, (x as f32), ((y + 1i32) as f32), 0.0f32, 0i32, 0i32, 0i32);
             }
         }
@@ -599,7 +599,7 @@ pub fn liquid_check<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut this_liquid_type
         if ((tile5.liquid.get() as i32) < 24i32) {
             tile5.liquid.set(0u8);
             tile::liquid_type_i32(g, tile5, 0i32);
-            {
+            if (g.main.net_mode.get() == 2i32) {
                 net_message::send_tile_square_i32_i32_i32_i32_tile_change_type(g, (-1i32), (x - 1i32), y, 3i32, 0u8);
             }
             return;
@@ -1301,7 +1301,7 @@ pub fn update<'a>(g: &'a Gen, this: &mut liquid::Struct) {
 pub fn update_liquid<'a>(g: &'a Gen) {
     let mut num: i32 = 8i32;
     liquid::tiles_ignore_water(g, true);
-    if !g.world_gen.is_generating_or_loading_world.get() {
+    if ((g.main.net_mode.get() == 2i32) && !g.world_gen.is_generating_or_loading_world.get()) {
         let mut num2: i32 = 0i32;
         {
             let mut i: i32 = 0i32;
@@ -1342,6 +1342,9 @@ pub fn update_liquid<'a>(g: &'a Gen) {
                 g.liquid.panic_counter.set(0i32);
                 g.liquid.panic_mode.set(false);
                 world_gen::water_check(g);
+                if (g.main.net_mode.get() != 2i32) {
+                    continue 'l2;
+                }
                 {
                     let mut j: i32 = 0i32;
                     while (j < 255i32) {
@@ -1383,7 +1386,7 @@ pub fn update_liquid<'a>(g: &'a Gen) {
     }
     if (num6 > g.liquid.num_liquid.get()) {
         num6 = g.liquid.num_liquid.get();
-        let _ = 2i32;
+        let _ = g.main.net_mode.get();
         g.liquid.wet_counter.set(g.liquid.cycles.get());
     }
     if g.liquid.quick_fall.get() {
@@ -1501,7 +1504,7 @@ pub fn update_liquid<'a>(g: &'a Gen) {
             g.liquid.stuck_amount.set(g.liquid.num_liquid.get());
         }
     }
-    if (!g.world_gen.is_generating_or_loading_world.get() && (unsafe { g.liquid.net_change_set.r() }.count() > 0i32)) {
+    if ((!g.world_gen.is_generating_or_loading_world.get() && (g.main.net_mode.get() == 2i32)) && (unsafe { g.liquid.net_change_set.r() }.count() > 0i32)) {
         {
             let s_ = g.liquid.net_change_set.get();
             let w_ = g.liquid.swap_net_change_set.get();

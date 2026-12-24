@@ -18,6 +18,31 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `Player+SelectionRadial.ChangeSelection` (Player.cs:689).
+#[inline]
+pub fn change_selection<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>, mut to: i32) {
+    if (this.selected_binding.get() == to) {
+        this.selected_binding.set((-1i32));
+    } else {
+        this.selected_binding.set(to);
+    }
+}
+
+/// `Player+SelectionRadial.get_SelectedBinding` (Player.cs:570).
+#[inline]
+pub fn get_selected_binding2<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>) -> i32 {
+    return this.selected_binding.get();
+}
+
+/// `Player+SelectionRadial.get_SelectedItem` (Player.cs:574).
+#[inline]
+pub fn get_selected_item<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>) -> i32 {
+    if (this.selected_binding.get() == (-1i32)) {
+        return (-1i32);
+    }
+    return unsafe { this.bindings.r() }.at((this.selected_binding.get()) as usize).get();
+}
+
 /// `Player+SelectionRadial..ctor` (Player.cs:584).
 pub fn new<'a>(g: &'a Gen, mut mode: i32) -> Ref<player_selection_radial::Object> {
     let this_ = {
@@ -52,4 +77,69 @@ pub fn new<'a>(g: &'a Gen, mut mode: i32) -> Ref<player_selection_radial::Object
     }
 
     this_.clone()
+}
+
+/// `Player+SelectionRadial.Update` (Player.cs:608).
+pub fn update<'a>(g: &'a Gen, this: &Ref<player_selection_radial::Object>) {
+    's1: {
+        match this.mode.get() {
+            0i32 => {
+                if triggers_set::get_dpad_radial1(g, &g.player_input.triggers.get().just_pressed.get()) {
+                    player_selection_radial::change_selection(g, this, 0i32);
+                }
+                if triggers_set::get_dpad_radial2(g, &g.player_input.triggers.get().just_pressed.get()) {
+                    player_selection_radial::change_selection(g, this, 1i32);
+                }
+                if triggers_set::get_dpad_radial3(g, &g.player_input.triggers.get().just_pressed.get()) {
+                    player_selection_radial::change_selection(g, this, 2i32);
+                }
+                if triggers_set::get_dpad_radial4(g, &g.player_input.triggers.get().just_pressed.get()) {
+                    player_selection_radial::change_selection(g, this, 3i32);
+                }
+            }
+            1i32 | 2i32 => {
+                {
+                    let mut i: i32 = 0i32;
+                    while (i < this.radial_count.get()) {
+                        unsafe { this.bindings.r() }.at((i) as usize).set(i);
+                        i += 1;
+                    }
+                }
+                if (((this.mode.get() != 1i32) || !triggers_set::get_radial_hotbar(g, &g.player_input.triggers.get().current.get()))
+                    && ((this.mode.get() != 2i32) || !triggers_set::get_radial_quickbar(g, &g.player_input.triggers.get().current.get())))
+                {
+                    break 's1;
+                }
+                let mut flag: bool = (this.mode.get() == 1i32);
+                let mut num: f32 = ((6.2831855f32 / (this.radial_count.get() as f32)) / 2.0f32);
+                let mut vector: Vector2 = utils::rotated_by_vector2_f64_vector2(
+                    g,
+                    g.player_input.gamepad_thumbstick_right.get(),
+                    (((-1.5707964f32) + num) as f64),
+                    Default::default(),
+                );
+                if (vector.length() == 0.0f32) {
+                    vector = utils::rotated_by_vector2_f64_vector2(
+                        g,
+                        g.player_input.gamepad_thumbstick_left.get(),
+                        (((-1.5707964f32) + num) as f64),
+                        Default::default(),
+                    );
+                }
+                let mut num2: i32 = (-1i32);
+                if (vector.length() > 0.3f32) {
+                    num2 = i32_f64((((utils::to_rotation_vector2_(g, vector) + 3.1415927f32) / (6.2831855f32 / (this.radial_count.get() as f32))) as f64));
+                    if (num2 >= this.radial_count.get()) {
+                        num2 = (num2 - this.radial_count.get());
+                    }
+                }
+                if ((((num2 != (-1i32)) || !flag) && (this.selected_binding.get() != num2))
+                    && ((num2 != (-1i32)) || !Vector2::op_inequality(vector, Vector2::zero())))
+                {
+                    player_selection_radial::change_selection(g, this, num2);
+                }
+            }
+            _ => {}
+        }
+    }
 }

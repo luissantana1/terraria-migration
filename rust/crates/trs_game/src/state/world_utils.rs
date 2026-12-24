@@ -11,6 +11,12 @@ pub fn clamp_to_world<'a>(g: &'a Gen, mut tile_rectangle: Rectangle, mut fluff: 
     return Rectangle::new(num, num2, (num3 - num), (num4 - num2));
 }
 
+/// `WorldBuilding.WorldUtils.ClampToWorldBorders` (WorldUtils.cs:26).
+#[inline]
+pub fn clamp_to_world_borders<'a>(g: &'a Gen, mut world_rect: Rectangle) -> Rectangle {
+    return utils::clamp_rectangle_rectangle(g, world_rect, world_utils::get_world_play_area(g));
+}
+
 /// `WorldBuilding.WorldUtils.ClearTile` (WorldUtils.cs:55).
 #[inline]
 pub fn clear_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut frame_neighbors: bool) {
@@ -35,10 +41,29 @@ pub fn clear_wall<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut frame_neighbors: b
     }
 }
 
+/// `WorldBuilding.WorldUtils.Find` (WorldUtils.cs:45).
+#[inline]
+pub fn find<'a>(g: &'a Gen, mut origin: Point, mut search: Ref<gen_search::Object>, result: &mut Point) -> bool {
+    (*result) = gen_search::v_find(g, &search, origin);
+    if Point::op_equality((*result), g.gen_search.not_found.get()) {
+        return false;
+    }
+    return true;
+}
+
 /// `WorldBuilding.WorldUtils.Gen` (WorldUtils.cs:35).
 #[inline]
 pub fn gen_point_gen_shape_gen_action<'a>(g: &'a Gen, mut origin: Point, mut shape: Ref<gen_shape::Object>, mut action: Ref<gen_action::Object>) -> bool {
     return gen_shape::v_perform(g, &shape, origin, action.clone());
+}
+
+/// `WorldBuilding.WorldUtils.GetWorldPlayArea` (WorldUtils.cs:18).
+#[inline]
+pub fn get_world_play_area<'a>(g: &'a Gen) -> Rectangle {
+    let mut num: i32 = 640i32;
+    let mut point: Point = Point::new((i32_f64((g.main.left_world.get() as f64)) + num), (i32_f64((g.main.top_world.get() as f64)) + num));
+    let mut point2: Point = Point::new((i32_f64((g.main.right_world.get() as f64)) - num), (i32_f64((g.main.bottom_world.get() as f64)) - num));
+    return Rectangle::new(point.x, point.y, (point2.x - point.x), (point2.y - point.y));
 }
 
 /// `WorldBuilding.WorldUtils.TileFrame` (WorldUtils.cs:79).

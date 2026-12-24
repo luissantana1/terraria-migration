@@ -64,3 +64,35 @@ pub fn report_droprates<'a>(
     ));
     chains::report_droprates(g, this.common_drop_chained_rules.get(), num4, drops.clone(), rates_info.clone());
 }
+
+/// `GameContent.ItemDropRules.CommonDropWithRerolls.TryDroppingItem` (CommonDropWithRerolls.cs:15).
+#[inline]
+pub fn try_dropping_item<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule::Object>, mut info: drop_attempt_info::Struct) -> item_drop_attempt_result::Struct {
+    let mut flag: bool = false;
+    {
+        let mut i: i32 = 0i32;
+        while (i < this.common_drop_with_rerolls_times_to_roll.get()) {
+            flag = (flag || (player::roll_luck(g, &info.player, this.common_drop_chance_denominator.get()) < this.common_drop_chance_numerator.get()));
+            i += 1;
+        }
+    }
+    if flag {
+        common_code::drop_item_from_npc(
+            g,
+            info.npc.clone(),
+            this.common_drop_item_id.get(),
+            info.rng.next_i32_i32(this.common_drop_amount_dropped_minimum.get(), (this.common_drop_amount_dropped_maximum.get() + 1i32)),
+            false,
+        );
+        return {
+            let mut o_ = item_drop_attempt_result::Struct::default();
+            o_.state = 2i32;
+            o_
+        };
+    }
+    return {
+        let mut o_ = item_drop_attempt_result::Struct::default();
+        o_.state = 1i32;
+        o_
+    };
+}

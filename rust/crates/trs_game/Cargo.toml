@@ -16,3 +16,5 @@ trs_world = { path = "../trs_world" }
 # Newtonsoft's JSON.
 trs_input = { path = "../trs_input" }
 trs_saveguard = { path = "../trs_saveguard" }
+# The texts.
+trs_lang = { path = "../trs_lang" }

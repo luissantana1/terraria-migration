@@ -4,7 +4,7 @@ use super::*;
 /// `Terraria.Mount+MountDelegatesData`: the fields the translated code uses.
 #[derive(Default)]
 pub struct Object {
-    pub dash_dust: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, i32, Cut) -> Cut>>,
+    pub dash_dust: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, i32, Ref<dust::Object>) -> Ref<dust::Object>>>,
     pub hand_position: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool>>,
     pub minecart_bumper_sound: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>>,
     pub minecart_dust: Var<Fun<dyn for<'x> Fn(&'x Gen, Vector2)>>,
@@ -32,10 +32,10 @@ pub fn new<'a>(g: &'a Gen) -> Ref<mount_mount_delegates_data::Object> {
     let this_ = Ref::new(mount_mount_delegates_data::Object::default());
     let this = &this_;
 
-    this.minecart_dust.set(Fun::Cut("Minecart.Sparks"));
-    this.minecart_jumping_sound.set(Fun::Cut("Minecart.JumpingSound"));
-    this.minecart_landing_sound.set(Fun::Cut("Minecart.LandingSound"));
-    this.minecart_bumper_sound.set(Fun::Cut("Minecart.BumperSound"));
+    this.minecart_dust.set(Fun::Method("delegate_methods_minecart::sparks", Rc::new(delegate_methods_minecart::sparks)));
+    this.minecart_jumping_sound.set(Fun::Method("delegate_methods_minecart::jumping_sound", Rc::new(delegate_methods_minecart::jumping_sound)));
+    this.minecart_landing_sound.set(Fun::Method("delegate_methods_minecart::landing_sound", Rc::new(delegate_methods_minecart::landing_sound)));
+    this.minecart_bumper_sound.set(Fun::Method("delegate_methods_minecart::bumper_sound", Rc::new(delegate_methods_minecart::bumper_sound)));
 
     this_.clone()
 }

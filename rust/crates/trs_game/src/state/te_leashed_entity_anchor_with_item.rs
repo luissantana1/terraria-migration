@@ -8,7 +8,7 @@ pub fn drop_item_for_tile_break<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>)
         {
             item::new_item_i_entity_source_i32_i32_i32_i32_i32_i32_bool_i32_new_item_ownership_nullable_vector2_new_item_modifier(
                 g,
-                Source("EntitySource_TileBreak"),
+                entity_source_tile_break::new(g, (this.position.get().x as i32), (this.position.get().y as i32)),
                 ((this.position.get().x as i32) * 16i32),
                 ((this.position.get().y as i32) * 16i32),
                 16i32,

@@ -18,3 +18,9 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
 }
+
+/// `FocusHelper.get_AllowDontStarveDarknessDamage` (FocusHelper.cs:127).
+#[inline]
+pub fn get_allow_dont_starve_darkness_damage<'a>(g: &'a Gen) -> bool {
+    return g.focus_helper.is_selected_application.get();
+}

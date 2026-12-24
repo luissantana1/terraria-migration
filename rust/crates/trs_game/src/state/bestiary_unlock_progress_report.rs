@@ -8,3 +8,12 @@ pub struct Struct {
     pub completion_amount_total: f32,
 }
 trs_worldgen::struct_val!(Struct { entries_total = "EntriesTotal", completion_amount_total = "CompletionAmountTotal" });
+
+/// `GameContent.Bestiary.BestiaryUnlockProgressReport.get_CompletionPercent` (BestiaryUnlockProgressReport.cs:11).
+#[inline]
+pub fn get_completion_percent<'a>(g: &'a Gen, this: &mut bestiary_unlock_progress_report::Struct) -> f32 {
+    if (this.entries_total == 0i32) {
+        return 1.0f32;
+    }
+    return (this.completion_amount_total / (this.entries_total as f32));
+}

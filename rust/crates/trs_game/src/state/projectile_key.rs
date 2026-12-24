@@ -21,6 +21,18 @@ pub fn get_spawner<'a>(g: &'a Gen, this: &mut projectile_key::Struct) -> i32 {
     return ((this.bits & 255u32) as i32);
 }
 
+/// `DataStructures.ProjectileKey..ctor` (ProjectileKey.cs:40).
+#[inline]
+pub fn new_f32<'a>(g: &'a Gen, mut bits: f32) -> projectile_key::Struct {
+    let mut this = Struct::default();
+
+    this = Default::default();
+    this.float_bits = bits;
+    this.bits = this.float_bits.to_bits() as u32;
+
+    this
+}
+
 /// `DataStructures.ProjectileKey..ctor` (ProjectileKey.cs:46).
 #[inline]
 pub fn new_i32_i32_i32<'a>(g: &'a Gen, mut spawner: i32, mut index: i32, mut generation: i32) -> projectile_key::Struct {
@@ -42,9 +54,21 @@ pub fn new_u32<'a>(g: &'a Gen, mut bits: u32) -> projectile_key::Struct {
     this
 }
 
+/// `DataStructures.ProjectileKey.op_Explicit` (ProjectileKey.cs:76).
+#[inline]
+pub fn op_explicit_f32<'a>(g: &'a Gen, mut f: f32) -> projectile_key::Struct {
+    return projectile_key::new_f32(g, f);
+}
+
+/// `DataStructures.ProjectileKey.op_Implicit` (ProjectileKey.cs:61).
+#[inline]
+pub fn op_implicit_to_f32_projectile_key<'a>(g: &'a Gen, mut p: projectile_key::Struct) -> f32 {
+    return p.float_bits;
+}
+
 /// `DataStructures.ProjectileKey.op_Implicit` (ProjectileKey.cs:56).
 #[inline]
-pub fn op_implicit_projectile_key<'a>(g: &'a Gen, mut p: projectile_key::Struct) -> i32 {
+pub fn op_implicit_to_i32_projectile_key<'a>(g: &'a Gen, mut p: projectile_key::Struct) -> i32 {
     return (p.bits as i32);
 }
 
@@ -54,4 +78,52 @@ pub fn pack<'a>(g: &'a Gen, mut spawner: i32, mut index: i32, mut generation: i3
     ();
     ();
     return ((((spawner & 255i32) | (index & 1023i32).wrapping_shl(8i32 as u32)) | (generation & 16383i32).wrapping_shl(18i32 as u32)) as u32);
+}
+
+/// `DataStructures.ProjectileKey.TryGet` (ProjectileKey.cs:86).
+#[inline]
+pub fn try_get<'a>(g: &'a Gen, this: &mut projectile_key::Struct, proj: &mut Ref<projectile::Object>) -> bool {
+    return projectile::try_lookup(g, (*this), &mut (*proj));
+}
+
+/// `DataStructures.ProjectileKey.TryGetActive` (ProjectileKey.cs:110).
+#[inline]
+pub fn try_get_active_bools_ref_projectile<'a>(
+    g: &'a Gen,
+    this: &mut projectile_key::Struct,
+    mut expected_types: Arr<bool>,
+    proj: &mut Ref<projectile::Object>,
+) -> bool {
+    if !projectile_key::try_get_active_ref_projectile(g, this, &mut (*proj)) {
+        return false;
+    }
+    ();
+    if ((*proj).type_.get() >= 0i32) {
+        return expected_types.at(((*proj).type_.get()) as usize).get();
+    }
+    return false;
+}
+
+/// `DataStructures.ProjectileKey.TryGetActive` (ProjectileKey.cs:100).
+#[inline]
+pub fn try_get_active_i32_ref_projectile<'a>(
+    g: &'a Gen,
+    this: &mut projectile_key::Struct,
+    mut expected_type: i32,
+    proj: &mut Ref<projectile::Object>,
+) -> bool {
+    if !projectile_key::try_get_active_ref_projectile(g, this, &mut (*proj)) {
+        return false;
+    }
+    ();
+    return ((*proj).type_.get() == expected_type);
+}
+
+/// `DataStructures.ProjectileKey.TryGetActive` (ProjectileKey.cs:91).
+#[inline]
+pub fn try_get_active_ref_projectile<'a>(g: &'a Gen, this: &mut projectile_key::Struct, proj: &mut Ref<projectile::Object>) -> bool {
+    if projectile::try_lookup(g, (*this), &mut (*proj)) {
+        return (*proj).active.get();
+    }
+    return false;
 }

@@ -21,3 +21,15 @@ pub fn class_start<'a>(g: &'a Gen) {
     }
     g.starting("Terraria.GameContent.UI.WiresUI+Settings.ToolMode", || g.wires_ui_settings.tool_mode.set(1i32));
 }
+
+/// `GameContent.UI.WiresUI+Settings.get_DrawToolModeUI` (WiresUI.cs:61).
+#[inline]
+pub fn get_draw_tool_mode_ui<'a>(g: &'a Gen) -> bool {
+    if !item::get_is_air(g, &player::get_held_item(g, &main::get_local_player(g))) {
+        if (player::get_held_item(g, &main::get_local_player(g)).type_.get() != 3611i32) {
+            return (player::get_held_item(g, &main::get_local_player(g)).type_.get() == 3625i32);
+        }
+        return true;
+    }
+    return false;
+}

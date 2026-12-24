@@ -244,3 +244,88 @@ impl trs_worldgen::check::Fields for Object {
         });
     }
 }
+
+/// The virtual `GameContent.ItemDropRules.IItemDropRuleCondition.CanDrop`.
+pub fn v_can_drop<'a>(g: &'a Gen, this: &Ref<i_item_drop_rule_condition::Object>, info: drop_attempt_info::Struct) -> bool {
+    match this.kind.get() {
+        i_item_drop_rule_condition::KIND_CONDITIONS_NEVER_TRUE => conditions_never_true::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_IS_USING_SPECIFIC_AI_VALUES => conditions_is_using_specific_ai_values::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_FROST_MOON_DROP_GATING_CHANCE => conditions_frost_moon_drop_gating_chance::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_PUMPKIN_MOON_DROP_GATING_CHANCE => conditions_pumpkin_moon_drop_gating_chance::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_FROST_MOON_DROP_GATE_FOR_TROPHIES => conditions_frost_moon_drop_gate_for_trophies::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_PUMPKIN_MOON_DROP_GATE_FOR_TROPHIES => {
+            conditions_pumpkin_moon_drop_gate_for_trophies::can_drop(g, this, info)
+        }
+        i_item_drop_rule_condition::KIND_CONDITIONS_IS_PUMPKIN_MOON => conditions_is_pumpkin_moon::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_FROM_CERTAIN_WAVE_AND_ABOVE => conditions_from_certain_wave_and_above::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_IS_BLOOD_MOON_AND_NOT_FROM_STATUE => conditions_is_blood_moon_and_not_from_statue::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_DOWNED_ALL_MECH_BOSSES => conditions_downed_all_mech_bosses::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_DOWNED_PLANTERA => conditions_downed_plantera::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_IS_HARDMODE => conditions_is_hardmode::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_FIRST_TIME_KILLING_PLANTERA => conditions_first_time_killing_plantera::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_MECHANICAL_BOSSES_DUMMY_CONDITION => conditions_mechanical_bosses_dummy_condition::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_PIRATE_MAP => conditions_pirate_map::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_IS_CHRISTMAS => conditions_is_christmas::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_NOT_EXPERT => conditions_not_expert::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_DROP_EXTRA_GEL => conditions_drop_extra_gel::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_NOT_DROP_EXTRA_GEL => conditions_not_drop_extra_gel::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_NOT_MASTER_MODE => conditions_not_master_mode::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_MISSING_TWIN => conditions_missing_twin::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_EMPRESS_OF_LIGHT_IS_GENUINELY_ENRAGED => {
+            conditions_empress_of_light_is_genuinely_enraged::can_drop(g, this, info)
+        }
+        i_item_drop_rule_condition::KIND_CONDITIONS_RED_HAT_SKELETRON => conditions_red_hat_skeletron::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_PLAYER_NEEDS_HEALING => conditions_player_needs_healing::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_MECHDUSA_KILL => conditions_mechdusa_kill::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_LEGACY_HACK_IS_BOSS_AND_EXPERT => conditions_legacy_hack_is_boss_and_expert::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_LEGACY_HACK_IS_BOSS_AND_NOT_EXPERT => {
+            conditions_legacy_hack_is_boss_and_not_expert::can_drop(g, this, info)
+        }
+        i_item_drop_rule_condition::KIND_CONDITIONS_LEGACY_HACK_IS_A_BOSS => conditions_legacy_hack_is_a_boss::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_IS_EXPERT => conditions_is_expert::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_IS_MASTER_MODE => conditions_is_master_mode::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_IS_CRIMSON => conditions_is_crimson::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_IS_CORRUPTION => conditions_is_corruption::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_IS_CRIMSON_AND_NOT_EXPERT => conditions_is_crimson_and_not_expert::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_IS_CORRUPTION_AND_NOT_EXPERT => conditions_is_corruption_and_not_expert::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_HALLOWEEN_WEAPONS => conditions_halloween_weapons::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_SOUL_OF_NIGHT => conditions_soul_of_night::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_SOUL_OF_LIGHT => conditions_soul_of_light::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_NOT_FROM_STATUE => conditions_not_from_statue::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_HALLOWEEN_GOODIE_BAG_DROP => conditions_halloween_goodie_bag_drop::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_XMAS_PRESENT_DROP => conditions_xmas_present_drop::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_LIVING_FLAMES => conditions_living_flames::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_NAMED_NPC => conditions_named_npc::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_HALLOW_KEY_CONDITION => conditions_hallow_key_condition::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_JUNGLE_KEY_CONDITION => conditions_jungle_key_condition::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_CORRUPT_KEY_CONDITION => conditions_corrupt_key_condition::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_CRIMSON_KEY_CONDITION => conditions_crimson_key_condition::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_FROZEN_KEY_CONDITION => conditions_frozen_key_condition::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_DESERT_KEY_CONDITION => conditions_desert_key_condition::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_BEAT_ANY_MECH_BOSS => conditions_beat_any_mech_boss::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_YOYO_CASCADE => conditions_yoyo_cascade::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_YOYOS_AMAROK => conditions_yoyos_amarok::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_YOYOS_YELETS => conditions_yoyos_yelets::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_YOYOS_KRAKEN => conditions_yoyos_kraken::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_YOYOS_HEL_FIRE => conditions_yoyos_hel_fire::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_WINDY_ENOUGH_FOR_KITE_DROPS => conditions_windy_enough_for_kite_drops::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_EASYMODE => conditions_easymode::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED => conditions_remix_seed::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_NOT_REMIX_SEED => conditions_not_remix_seed::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED_EASYMODE => conditions_remix_seed_easymode::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_REMIX_SEED_HARDMODE => conditions_remix_seed_hardmode::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_NOT_REMIX_SEED_EASYMODE => conditions_not_remix_seed_easymode::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_NOT_REMIX_SEED_HARDMODE => conditions_not_remix_seed_hardmode::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_EYE_OF_CTHULHU_DEFEATED_AND_NO_ALTARS_IN_WORLD => {
+            conditions_eye_of_cthulhu_defeated_and_no_altars_in_world::can_drop(g, this, info)
+        }
+        i_item_drop_rule_condition::KIND_CONDITIONS_TENTH_ANNIVERSARY_IS_UP => conditions_tenth_anniversary_is_up::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_TENTH_ANNIVERSARY_IS_NOT_UP => conditions_tenth_anniversary_is_not_up::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_UP => conditions_dont_starve_is_up::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_DONT_STARVE_IS_NOT_UP => conditions_dont_starve_is_not_up::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_SKYBLOCK_IS_UP => conditions_skyblock_is_up::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_SKYBLOCK_IS_NOT_UP => conditions_skyblock_is_not_up::can_drop(g, this, info),
+        i_item_drop_rule_condition::KIND_CONDITIONS_SKYBLOCK_IS_UP_NO_SICKLE => conditions_skyblock_is_up_no_sickle::can_drop(g, this, info),
+        _ => cut("IItemDropRuleCondition.CanDrop of a class the generator does not make"),
+    }
+}
