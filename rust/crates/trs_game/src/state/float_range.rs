@@ -9,6 +9,21 @@ pub struct Struct {
 }
 trs_worldgen::struct_val!(Struct { minimum = "Minimum", maximum = "Maximum" });
 
+/// `Utilities.Utilities.FloatRange.Contains` (FloatRange.cs:14).
+#[inline]
+pub fn contains<'a>(g: &'a Gen, this: &mut float_range::Struct, mut f: f32) -> bool {
+    if (this.minimum <= f) {
+        return (f <= this.maximum);
+    }
+    return false;
+}
+
+/// `Utilities.Utilities.FloatRange.Lerp` (FloatRange.cs:23).
+#[inline]
+pub fn lerp<'a>(g: &'a Gen, this: &mut float_range::Struct, mut amount: f32) -> f32 {
+    return math_helper::lerp(this.minimum, this.maximum, amount);
+}
+
 /// `Utilities.Utilities.FloatRange..ctor` (FloatRange.cs:6).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut minimum: f32, mut maximum: f32) -> float_range::Struct {

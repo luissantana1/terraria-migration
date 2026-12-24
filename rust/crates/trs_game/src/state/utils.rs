@@ -332,6 +332,12 @@ pub fn next_float_unified_random<'a>(g: &'a Gen, mut r: Ref<Rand>) -> f32 {
     return (r.next_double() as f32);
 }
 
+/// `Utils.NextFromRectangle` (Utils.cs:1281).
+#[inline]
+pub fn next_from_rectangle<'a>(g: &'a Gen, mut r: Ref<Rand>, mut rect: Rectangle) -> Point {
+    return Point::new(r.next_i32_i32(rect.left(), rect.right()), r.next_i32_i32(rect.top(), rect.bottom()));
+}
+
 /// `Utils.NextVector2Circular` (Utils.cs:1301).
 #[inline]
 pub fn next_vector2_circular<'a>(g: &'a Gen, mut r: Ref<Rand>, mut circle_half_width: f32, mut circle_half_height: f32) -> Vector2 {
@@ -445,6 +451,51 @@ pub fn plot_line_point_point_tile_action_attempt_bool<'a>(
     mut jump: bool,
 ) -> bool {
     return utils::plot_line_i32_i32_i32_i32_tile_action_attempt_bool(g, p0.x, p0.y, p1.x, p1.y, plot.clone(), jump);
+}
+
+/// `Utils.PlotTileLine` (Utils.cs:2460).
+#[inline]
+pub fn plot_tile_line_vector2_d_vector2_d_f64_tile_action_attempt<'a>(
+    g: &'a Gen,
+    mut start: Vector2D,
+    mut end: Vector2D,
+    mut width: f64,
+    mut plot: Fun<dyn for<'x> Fn(&'x Gen, i32, i32) -> bool>,
+) -> bool {
+    let mut num: f64 = (width / 2.0f64);
+    let mut val: Vector2D = Vector2D::op_subtraction(end, start);
+    let mut val2: Vector2D = Vector2D::op_division_vector2_d_f64(val, val.length());
+    let mut val3: Vector2D = Vector2D::op_multiply_vector2_d_f64(Vector2D::new_f64_f64((-val2.y), val2.x), num);
+    let mut point: Point = utils::to_tile_coordinates_vector2_d(g, Vector2D::op_subtraction(start, val3));
+    let mut point2: Point = utils::to_tile_coordinates_vector2_d(g, Vector2D::op_addition(start, val3));
+    let mut point3: Point = utils::to_tile_coordinates_vector2_d(g, start);
+    let mut point4: Point = utils::to_tile_coordinates_vector2_d(g, end);
+    let mut line_min_offset: Point = Point::new((point.x - point3.x), (point.y - point3.y));
+    let mut line_max_offset: Point = Point::new((point2.x - point3.x), (point2.y - point3.y));
+    return utils::plot_line_i32_i32_i32_i32_tile_action_attempt_bool(
+        g,
+        point3.x,
+        point3.y,
+        point4.x,
+        point4.y,
+        {
+            let line_min_offset = line_min_offset.clone();
+            let line_max_offset = line_max_offset.clone();
+            let plot = plot.clone();
+            Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> bool {
+                return utils::plot_line_i32_i32_i32_i32_tile_action_attempt_bool(
+                    g,
+                    (x + line_min_offset.x),
+                    (y + line_min_offset.y),
+                    (x + line_max_offset.x),
+                    (y + line_max_offset.y),
+                    plot.clone(),
+                    false,
+                );
+            }))
+        },
+        true,
+    );
 }
 
 /// `Utils.PoofOfSmoke` (Utils.cs:1113).
@@ -628,6 +679,18 @@ pub fn to_rotation_vector2_<'a>(g: &'a Gen, mut v: Vector2) -> f32 {
 #[inline]
 pub fn to_tile_coordinates_vector2<'a>(g: &'a Gen, mut vec: Vector2) -> Point {
     return Point::new(i32_f64((vec.x as f64)).wrapping_shr(4i32 as u32), i32_f64((vec.y as f64)).wrapping_shr(4i32 as u32));
+}
+
+/// `Utils.ToTileCoordinates` (Utils.cs:1904).
+#[inline]
+pub fn to_tile_coordinates_vector2_d<'a>(g: &'a Gen, mut vec: Vector2D) -> Point {
+    return Point::new(i32_f64(vec.x).wrapping_shr(4i32 as u32), i32_f64(vec.y).wrapping_shr(4i32 as u32));
+}
+
+/// `Utils.ToVector2D` (Utils.cs:1930).
+#[inline]
+pub fn to_vector2_d_vector2<'a>(g: &'a Gen, mut v: Vector2) -> Vector2D {
+    return Vector2D::new_f64_f64((v.x as f64), (v.y as f64));
 }
 
 /// `Utils.ToVector2` (Utils.cs:1825).

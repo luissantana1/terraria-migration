@@ -92,6 +92,8 @@ pub struct Statics {
     pub door_opening_helper: door_opening_helper::Statics,
     pub dragonfly_leashed_critter: dragonfly_leashed_critter::Statics,
     pub draw_data: draw_data::Statics,
+    pub dual_dungeon_unbreakable_wall_tiers: dual_dungeon_unbreakable_wall_tiers::Statics,
+    pub dungeon_generation_styles: dungeon_generation_styles::Statics,
     pub dust_id: dust_id::Statics,
     pub emergency_stacking: emergency_stacking::Statics,
     pub emergency_stacking_group: emergency_stacking_group::Statics,
@@ -150,6 +152,11 @@ pub struct Statics {
     pub message_id: message_id::Statics,
     pub minecart: minecart::Statics,
     pub minecart_digger_helper: minecart_digger_helper::Statics,
+    pub mod_shapes_inner_outline: mod_shapes_inner_outline::Statics,
+    pub mod_shapes_outer_outline: mod_shapes_outer_outline::Statics,
+    pub modifiers_is_touching: modifiers_is_touching::Statics,
+    pub modifiers_is_touching_air: modifiers_is_touching_air::Statics,
+    pub modifiers_not_touching: modifiers_not_touching::Statics,
     pub moonlord_death_drama: moonlord_death_drama::Statics,
     pub mount: mount::Statics,
     pub mount_id: mount_id::Statics,
@@ -261,6 +268,7 @@ pub struct Statics {
     pub world_file: world_file::Statics,
     pub world_file_data: world_file_data::Statics,
     pub world_gen: world_gen::Statics,
+    pub world_gen_grow_tree_settings_profiles: world_gen_grow_tree_settings_profiles::Statics,
     pub world_gen_saved_ore_tiers: world_gen_saved_ore_tiers::Statics,
     pub world_gen_secret_seed: world_gen_secret_seed::Statics,
     pub world_gen_skyblock: world_gen_skyblock::Statics,
@@ -358,6 +366,8 @@ impl Statics {
         self.door_opening_helper.visit(f);
         self.dragonfly_leashed_critter.visit(f);
         self.draw_data.visit(f);
+        self.dual_dungeon_unbreakable_wall_tiers.visit(f);
+        self.dungeon_generation_styles.visit(f);
         self.dust_id.visit(f);
         self.emergency_stacking.visit(f);
         self.emergency_stacking_group.visit(f);
@@ -416,6 +426,11 @@ impl Statics {
         self.message_id.visit(f);
         self.minecart.visit(f);
         self.minecart_digger_helper.visit(f);
+        self.mod_shapes_inner_outline.visit(f);
+        self.mod_shapes_outer_outline.visit(f);
+        self.modifiers_is_touching.visit(f);
+        self.modifiers_is_touching_air.visit(f);
+        self.modifiers_not_touching.visit(f);
         self.moonlord_death_drama.visit(f);
         self.mount.visit(f);
         self.mount_id.visit(f);
@@ -527,6 +542,7 @@ impl Statics {
         self.world_file.visit(f);
         self.world_file_data.visit(f);
         self.world_gen.visit(f);
+        self.world_gen_grow_tree_settings_profiles.visit(f);
         self.world_gen_saved_ore_tiers.visit(f);
         self.world_gen_secret_seed.visit(f);
         self.world_gen_skyblock.visit(f);

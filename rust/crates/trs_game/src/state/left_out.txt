@@ -83,7 +83,7 @@ Terraria.GameContent.Creative.CreativeUI._uiState	outside: Terraria.GameContent.
 Terraria.GameContent.DoorOpeningHelper+DoorOpenCloseTogglingInfo.handler	the type Terraria.GameContent.DoorOpeningHelper.DoorAutoHandler	15b-5
 Terraria.GameContent.DoorOpeningHelper._handlerByTileType	the type Terraria.GameContent.DoorOpeningHelper.DoorAutoHandler	15b-5
 Terraria.GameContent.Dyes.TeamArmorShaderData.dustShaderData	outside: Terraria.Graphics.Shaders.ArmorShaderData[]	client
-Terraria.GameContent.EmergencyStacking+Group.Conditions	a delegate	15b-5
+Terraria.GameContent.EmergencyStacking+Group.Conditions	a delegate	done: given.rs, stack_group_has
 Terraria.GameContent.Events.MoonlordDeathDrama+MoonlordExplosion._texture	outside: Microsoft.Xna.Framework.Graphics.Texture2D	client
 Terraria.GameContent.Events.MoonlordDeathDrama+MoonlordPiece._texture	outside: Microsoft.Xna.Framework.Graphics.Texture2D	client
 Terraria.GameContent.Golf.FancyGolfPredictionLine._drawer	outside: ReLogic.Graphics.BasicDebugDrawer	client
@@ -92,27 +92,6 @@ Terraria.GameContent.InvasionDamageTracker._name	outside: Terraria.Localization.
 Terraria.GameContent.Items.ItemVariant.Description	outside: Terraria.Localization.NetworkText	client
 Terraria.GameContent.Items.ItemVariantCondition.Description	outside: Terraria.Localization.NetworkText	client
 Terraria.GameContent.Items.ItemVariantCondition.IsMet	a delegate	done: given.rs, variant_wanted
-Terraria.GameContent.LeashedEntities.AquaticWalkerLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.BirdLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.CrawlerLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.CrawlingFlyLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.DragonflyLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.EmpressButterflyLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.FairyLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.FireflyLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.FishLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.FlyerLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.HellButterflyLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.JumperLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.LeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.NormalButterflyLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.RunnerLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.ShimmerFlyLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.SnailLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.TurtleLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.WalkerLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.WaterStriderLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
-Terraria.GameContent.LeashedEntities.WaterfowlLeashedCritter.rand	outside: Terraria.Utilities.LCG32Random	15b-7
 Terraria.GameContent.Liquid.LiquidRenderer.WaveFilters	an event	client
 Terraria.GameContent.Liquid.LiquidRenderer._liquidTextures	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>[]	client
 Terraria.GameContent.NPCDamageTracker+CustomDefinition.Name	outside: Terraria.Localization.LocalizedText	15b-6
@@ -326,20 +305,13 @@ Terraria.Server.Game.Disposed	an event	never: the window's events
 Terraria.Server.Game.Exiting	an event	never: the window's events
 Terraria.Utils._substitutionRegex	the type System.Text.RegularExpressions.Regex	15b-7
 Terraria.Utils.charLengths	outside: System.Collections.Generic.Dictionary<ReLogic.Graphics.DynamicSpriteFont, float[]>	client
-Terraria.WorldGen+CheckTreeSettings.IsGroundValid	a delegate	15b-4
-Terraria.WorldGen+GrowTreeSettings+Profiles.GemTree_Amber	a delegate	15b-4
-Terraria.WorldGen+GrowTreeSettings+Profiles.GemTree_Amethyst	a delegate	15b-4
-Terraria.WorldGen+GrowTreeSettings+Profiles.GemTree_Diamond	a delegate	15b-4
-Terraria.WorldGen+GrowTreeSettings+Profiles.GemTree_Emerald	a delegate	15b-4
-Terraria.WorldGen+GrowTreeSettings+Profiles.GemTree_Ruby	a delegate	15b-4
-Terraria.WorldGen+GrowTreeSettings+Profiles.GemTree_Sapphire	a delegate	15b-4
-Terraria.WorldGen+GrowTreeSettings+Profiles.GemTree_Topaz	a delegate	15b-4
-Terraria.WorldGen+GrowTreeSettings+Profiles.Tree_Ash	a delegate	15b-4
-Terraria.WorldGen+GrowTreeSettings+Profiles.VanityTree_Sakura	a delegate	15b-4
-Terraria.WorldGen+GrowTreeSettings+Profiles.VanityTree_Willow	a delegate	15b-4
+Terraria.WorldBuilding.Actions+Custom._perUnit	a delegate	never: hard mode does not use these shapes
+Terraria.WorldBuilding.Actions+DebugDraw._spriteBatch	outside: Microsoft.Xna.Framework.Graphics.SpriteBatch	never: hard mode does not use these shapes
+Terraria.WorldBuilding.Actions+UpdateBounds._bounds	outside: Terraria.GameContent.Generation.Dungeon.DungeonBounds	never: hard mode does not use these shapes
+Terraria.WorldBuilding.Modifiers+Conditions._conditions	outside: Terraria.WorldBuilding.GenCondition[]	never: hard mode does not use these shapes
 Terraria.WorldGen+Hooks.OnWorldGenConfigProcess	an event	never: for other programs
 Terraria.WorldGen+Hooks.OnWorldLoad	an event	15b-7
 Terraria.WorldGen+SecretSeed._sound	outside: Terraria.Audio.LegacySoundStyle	client
 Terraria.WorldGen.Manifest	outside: Terraria.WorldBuilding.WorldManifest	done: game.rs, manifest
 Terraria.WorldGen._generator	outside: Terraria.WorldBuilding.WorldGenerator	done: trs_worldgen
-Terraria.WorldGen.bitStrip	outside: Terraria.Utilities.Vertical64BitStrips	15b-4
+Terraria.WorldGen.bitStrip	outside: Terraria.Utilities.Vertical64BitStrips	client: scratch memory for drawing the walls and tiles again (RefreshStrip)

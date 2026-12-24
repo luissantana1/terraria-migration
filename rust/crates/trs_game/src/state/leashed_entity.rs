@@ -81,6 +81,7 @@ pub struct Object {
     pub leashed_critter_is_aquatic: Var<bool>,
     pub leashed_critter_net_offset: Var<Vector2>,
     pub leashed_critter_npc_type: Var<i32>,
+    pub leashed_critter_rand: Var<lcg32_random::Struct>,
     pub leashed_critter_scale: Var<f32>,
     pub leashed_critter_sprite_direction: Var<i32>,
     pub leashed_critter_state: Var<u8>,
@@ -506,6 +507,31 @@ impl trs_worldgen::check::Fields for Object {
                 | KIND_WATER_STRIDER_LEASHED_CRITTER
                 | KIND_WATERFOWL_LEASHED_CRITTER
         ) {
+            f("rand", &self.leashed_critter_rand);
+        }
+        if matches!(
+            self.kind.get(),
+            KIND_AQUATIC_WALKER_LEASHED_CRITTER
+                | KIND_BIRD_LEASHED_CRITTER
+                | KIND_CRAWLER_LEASHED_CRITTER
+                | KIND_CRAWLING_FLY_LEASHED_CRITTER
+                | KIND_DRAGONFLY_LEASHED_CRITTER
+                | KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER
+                | KIND_FAIRY_LEASHED_CRITTER
+                | KIND_FIREFLY_LEASHED_CRITTER
+                | KIND_FISH_LEASHED_CRITTER
+                | KIND_FLYER_LEASHED_CRITTER
+                | KIND_HELL_BUTTERFLY_LEASHED_CRITTER
+                | KIND_JUMPER_LEASHED_CRITTER
+                | KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER
+                | KIND_RUNNER_LEASHED_CRITTER
+                | KIND_SHIMMER_FLY_LEASHED_CRITTER
+                | KIND_SNAIL_LEASHED_CRITTER
+                | KIND_TURTLE_LEASHED_CRITTER
+                | KIND_WALKER_LEASHED_CRITTER
+                | KIND_WATER_STRIDER_LEASHED_CRITTER
+                | KIND_WATERFOWL_LEASHED_CRITTER
+        ) {
             f("scale", &self.leashed_critter_scale);
         }
         if matches!(
@@ -880,7 +906,7 @@ pub fn get_section<'a>(g: &'a Gen, mut section_coordinates: Point) -> Ref<leashe
 /// `GameContent.LeashedEntity.get_SectionCoordinates` (LeashedEntity.cs:301).
 #[inline]
 pub fn get_section_coordinates<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Point {
-    return Point::new(cut::<i32>("Netplay.GetSectionX"), cut::<i32>("Netplay.GetSectionY"));
+    return Point::new(((this.anchor_position.get().x as i32) / 200i32), ((this.anchor_position.get().y as i32) / 150i32));
 }
 
 /// `GameContent.LeashedEntity.get_Size` (LeashedEntity.cs:317).

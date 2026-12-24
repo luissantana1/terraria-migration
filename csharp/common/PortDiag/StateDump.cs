@@ -82,7 +82,7 @@ internal static class StateDump
 			foreach (Type t in Roots().Select(f => f.DeclaringType).Distinct())
 				try { RuntimeHelpers.RunClassConstructor(t.TypeHandle); }
 				catch (Exception e) { Console.WriteLine("[STATE] " + t.FullName + " does not start: " + (e.InnerException ?? e).Message); }
-			Write();
+			if (StateScene.Name != "living") Write();
 			if (until == "start")
 			{
 				typeof(Main).GetMethod("Initialize_Entities", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(new Main(), null);
@@ -95,7 +95,7 @@ internal static class StateDump
 			Main.rand = new Utilities.UnifiedRandom(12345);
 			Main.showSplash = false;
 			typeof(Main).GetMethod("Initialize", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(main, null);
-			Write();
+			if (StateScene.Name != "living") Write();
 			if (until == "load") Load();
 		}
 		catch (Exception e) { Console.Error.WriteLine("[STATE] FAILED: " + e); code = 3; }
@@ -108,13 +108,14 @@ internal static class StateDump
 	{
 		IO.PlayerFileData player = Player.GetFileData(Environment.GetEnvironmentVariable("STATE_PLAYER"), cloudSave: false);
 		player.SetAsActive();
-		Write();
+		if (StateScene.Name != "living") Write();
 		Main.rand = new Utilities.UnifiedRandom(777);
 		Main.ActiveWorldFileData = IO.WorldFile.GetAllMetadata(Environment.GetEnvironmentVariable("STATE_WORLD"), cloudSave: false);
 		var time = System.Diagnostics.Stopwatch.StartNew();
 		IO.WorldFile.LoadWorld();
 		Console.WriteLine($"[STATE] load: {time.ElapsedMilliseconds} ms, failed: {WorldGen.loadFailed} {IO.WorldFile.LastThrownLoadException}");
 		_noTiles = false;
+		if (StateScene.Name == "living") { StateLife.Play(Dir, player.Player, Write); return; }
 		Write();
 		// Without the achievements and the map, which a server does not have.
 		typeof(Player).GetMethod("InternalSavePlayerFile", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { player });
@@ -202,7 +203,7 @@ internal static class StateDump
 		if (v is Delegate d) { w.Write((byte)13); Str(w, (d.Method.DeclaringType?.Name ?? "") + "." + d.Method.Name); return; }
 		// A player slot nobody plays in holds nothing but fresh objects, a thousand items each (the start states have the first and the last of them);
 		// the tiles have their own place.
-		bool closed = Outside(t) || v is Player { active: false } p && !(_noTiles && p.whoAmI is 0 or 255) || v is Tile || v is Tile[,] || v is Pointer;
+		bool closed = Outside(t) || v is Player { active: false } p && p.whoAmI is >= 0 and < 256 && ReferenceEquals(Main.player[p.whoAmI], p) && !(_noTiles && p.whoAmI is 0 or 255) || v is Tile || v is Tile[,] || v is Pointer;
 		if (!closed && t.IsValueType && !(v is IntPtr) && !(v is UIntPtr)) { w.Write((byte)15); Str(w, t.FullName); Fields(w, v, t); return; }
 		if (!closed && (t.IsArray || Collection(t) != 0 || t.Assembly == typeof(Main).Assembly))
 		{

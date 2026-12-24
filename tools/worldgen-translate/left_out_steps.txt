@@ -25,11 +25,12 @@ Terraria.WorldGen+Hooks.OnWorldLoad	15b-7
 
 # The world
 Terraria.WorldGen+SecretSeed._sound	client
-Terraria.WorldGen*	15b-4
+Terraria.WorldBuilding.*	never: hard mode does not use these shapes
+Terraria.WorldGen*	client: scratch memory for drawing the walls and tiles again (RefreshStrip)
 
 # Players and items
 Terraria.GetItemSettings.*	15b-5
-Terraria.GameContent.EmergencyStacking*	15b-5
+Terraria.GameContent.EmergencyStacking*	done: given.rs, stack_group_has
 Terraria.GameContent.DoorOpeningHelper*	15b-5
 Terraria.GameContent.ObjectInteractions.*	15b-5
 Terraria.Player+Hooks.OnEnterWorld	15b-5
@@ -48,7 +49,6 @@ Terraria.Achievements.Achievement.FriendlyName	client
 Terraria.Achievements.*	15b-7
 Terraria.GameContent.Achievements.*	15b-7
 Terraria.GameContent.Ambience.AmbienceServer.*	15b-7
-Terraria.GameContent.LeashedEntities.*	15b-7
 Terraria.DataStructures.ActiveSections.*	15b-7
 Terraria.DataStructures.TileEntity.*	15b-7
 Terraria.Lang._globalSubstitutions	15b-7

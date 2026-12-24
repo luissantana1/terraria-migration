@@ -254,6 +254,20 @@ pub fn on_removed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
 #[inline]
 pub fn on_world_loaded<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
 
+/// `DataStructures.TileEntity.PerformUpdates` (TileEntity.cs:52).
+#[inline]
+pub fn perform_updates<'a>(g: &'a Gen) {
+    tile_entity::update_start(g);
+    {
+        let s1_ = g.tile_entity.update_entities.get();
+        for i1_ in 0..s1_.count() {
+            let mut update_entity: Ref<tile_entity::Object> = s1_.get(i1_);
+            tile_entity::v_update(g, &update_entity);
+        }
+    }
+    tile_entity::update_end(g);
+}
+
 /// `DataStructures.TileEntity.Place` (TileEntity.cs:99).
 #[inline]
 pub fn place<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) -> i32 {
@@ -308,6 +322,10 @@ pub fn remove<'a>(g: &'a Gen, mut entity: Ref<tile_entity::Object>, mut ignore_p
     }
     tile_entity::v_on_removed(g, &entity);
 }
+
+/// `DataStructures.TileEntity.Update` (TileEntity.cs:169).
+#[inline]
+pub fn update<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {}
 
 /// `DataStructures.TileEntity.UpdateEnd` (TileEntity.cs:70).
 #[inline]
@@ -457,6 +475,24 @@ pub fn v_register_tile_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>
         tile_entity::KIND_TE_WEAPONS_RACK => (),
         tile_entity::KIND_TE_LOGIC_SENSOR => te_logic_sensor::register_tile_entity_id(g, this, assigned_id),
         _ => cut("TileEntity.RegisterTileEntityID of a class the generator does not make"),
+    }
+}
+
+/// The virtual `DataStructures.TileEntity.Update`.
+pub fn v_update<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => tile_entity::update(g, this),
+        tile_entity::KIND_TE_TRAINING_DUMMY => te_training_dummy::update(g, this),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => tile_entity::update(g, this),
+        tile_entity::KIND_TE_KITE_ANCHOR => tile_entity::update(g, this),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => tile_entity::update(g, this),
+        tile_entity::KIND_TE_FOOD_PLATTER => tile_entity::update(g, this),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => tile_entity::update(g, this),
+        tile_entity::KIND_TE_DISPLAY_DOLL => tile_entity::update(g, this),
+        tile_entity::KIND_TE_HAT_RACK => tile_entity::update(g, this),
+        tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::update(g, this),
+        tile_entity::KIND_TE_LOGIC_SENSOR => te_logic_sensor::update(g, this),
+        _ => cut("TileEntity.Update of a class the generator does not make"),
     }
 }
 

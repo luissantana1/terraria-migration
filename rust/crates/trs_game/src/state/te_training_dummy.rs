@@ -16,6 +16,48 @@ impl Statics {
     }
 }
 
+/// `GameContent.Tile_Entities.TETrainingDummy.Activate` (TETrainingDummy.cs:129).
+#[inline]
+pub fn activate<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    let mut num: i32 = npc::new_npc(
+        g,
+        Source("EntitySource_TileEntity"),
+        (((this.position.get().x as i32) * 16i32) + 16i32),
+        (((this.position.get().y as i32) * 16i32) + 48i32),
+        488i32,
+        100i32,
+        0.0f32,
+        0.0f32,
+        0.0f32,
+        0.0f32,
+        255i32,
+    );
+    if (num == g.main.max_np_cs.get()) {
+        g.te_training_dummy.npc_slots_full.set(true);
+        return;
+    }
+    unsafe { unsafe { g.main.npc.r() }.at((num) as usize).get().ai.r() }.at((0i32) as usize).set((this.position.get().x as f32));
+    unsafe { unsafe { g.main.npc.r() }.at((num) as usize).get().ai.r() }.at((1i32) as usize).set((this.position.get().y as f32));
+    unsafe { g.main.npc.r() }.at((num) as usize).get().net_update.set(true);
+    this.te_training_dummy_npc.set(num);
+    {
+        crate::sync::send_data(
+            g,
+            86i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            this.id.get(),
+            (this.position.get().x as f32),
+            (this.position.get().y as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+}
+
 /// What `Terraria.GameContent.Tile_Entities.TETrainingDummy` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.Tile_Entities.TETrainingDummy") {
@@ -30,6 +72,49 @@ pub fn clear_boxes<'a>(g: &'a Gen) {
     g.te_training_dummy.player_boxes.get().clear();
     g.te_training_dummy.player_box_filled.set(false);
     g.te_training_dummy.npc_slots_full.set(false);
+}
+
+/// `GameContent.Tile_Entities.TETrainingDummy.Deactivate` (TETrainingDummy.cs:147).
+#[inline]
+pub fn deactivate<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    if (this.te_training_dummy_npc.get() != (-1i32)) {
+        unsafe { g.main.npc.r() }.at((this.te_training_dummy_npc.get()) as usize).get().active.set(false);
+    }
+    this.te_training_dummy_npc.set((-1i32));
+    {
+        crate::sync::send_data(
+            g,
+            86i32,
+            (-1i32),
+            (-1i32),
+            Default::default(),
+            this.id.get(),
+            (this.position.get().x as f32),
+            (this.position.get().y as f32),
+            0.0f32,
+            0i32,
+            0i32,
+            0i32,
+        );
+    }
+}
+
+/// `GameContent.Tile_Entities.TETrainingDummy.FillPlayerHitboxes` (TETrainingDummy.cs:77).
+#[inline]
+pub fn fill_player_hitboxes<'a>(g: &'a Gen) {
+    if g.te_training_dummy.player_box_filled.get() {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < 255i32) {
+            if unsafe { g.main.player.r() }.at((i) as usize).get().active.get() {
+                g.te_training_dummy.player_boxes.get().add(player::get_rect(g, &unsafe { g.main.player.r() }.at((i) as usize).get()));
+            }
+            i += 1;
+        }
+    }
+    g.te_training_dummy.player_box_filled.set(true);
 }
 
 /// `GameContent.Tile_Entities.TETrainingDummy.Hook_AfterPlacement` (TETrainingDummy.cs:108).
@@ -72,6 +157,42 @@ pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut read
 #[inline]
 pub fn register_tile_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut assigned_id: i32) {
     ();
+}
+
+/// `GameContent.Tile_Entities.TETrainingDummy.Update` (TETrainingDummy.cs:43).
+pub fn update<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    if (this.te_training_dummy_npc.get() != (-1i32)) {
+        if (((!unsafe { g.main.npc.r() }.at((this.te_training_dummy_npc.get()) as usize).get().active.get()
+            || (unsafe { g.main.npc.r() }.at((this.te_training_dummy_npc.get()) as usize).get().type_.get() != 488i32))
+            || (unsafe { unsafe { g.main.npc.r() }.at((this.te_training_dummy_npc.get()) as usize).get().ai.r() }.at((0i32) as usize).get()
+                != (this.position.get().x as f32)))
+            || (unsafe { unsafe { g.main.npc.r() }.at((this.te_training_dummy_npc.get()) as usize).get().ai.r() }.at((1i32) as usize).get()
+                != (this.position.get().y as f32)))
+        {
+            te_training_dummy::deactivate(g, this);
+        }
+    } else {
+        if g.te_training_dummy.npc_slots_full.get() {
+            return;
+        }
+        te_training_dummy::fill_player_hitboxes(g);
+        let mut value: Rectangle = Rectangle::new(((this.position.get().x as i32) * 16i32), ((this.position.get().y as i32) * 16i32), 32i32, 48i32);
+        value.inflate(1600i32, 1600i32);
+        let mut flag: bool = false;
+        {
+            let s1_ = g.te_training_dummy.player_boxes.get();
+            'l1: for i1_ in 0..s1_.count() {
+                let mut player_box: Rectangle = s1_.get(i1_);
+                if player_box.intersects_rectangle(value) {
+                    flag = true;
+                    break 'l1;
+                }
+            }
+        }
+        if flag {
+            te_training_dummy::activate(g, this);
+        }
+    }
 }
 
 /// `GameContent.Tile_Entities.TETrainingDummy.ValidTile` (TETrainingDummy.cs:93).

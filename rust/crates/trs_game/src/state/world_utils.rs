@@ -10,3 +10,57 @@ pub fn clamp_to_world<'a>(g: &'a Gen, mut tile_rectangle: Rectangle, mut fluff: 
     let mut num4: i32 = math::max_i32(fluff, math::min_i32(tile_rectangle.bottom(), (g.main.max_tiles_y.get() - fluff)));
     return Rectangle::new(num, num2, (num3 - num), (num4 - num2));
 }
+
+/// `WorldBuilding.WorldUtils.ClearTile` (WorldUtils.cs:55).
+#[inline]
+pub fn clear_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut frame_neighbors: bool) {
+    tile::clear_tile(g, g.grid.at(x, y));
+    if frame_neighbors {
+        world_gen::tile_frame(g, (x + 1i32), y, false, false);
+        world_gen::tile_frame(g, (x - 1i32), y, false, false);
+        world_gen::tile_frame(g, x, (y + 1i32), false, false);
+        world_gen::tile_frame(g, x, (y - 1i32), false, false);
+    }
+}
+
+/// `WorldBuilding.WorldUtils.ClearWall` (WorldUtils.cs:67).
+#[inline]
+pub fn clear_wall<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut frame_neighbors: bool) {
+    g.grid.at(x, y).wall.set(0u16);
+    if frame_neighbors {
+        world_gen::square_wall_frame(g, (x + 1i32), y, true);
+        world_gen::square_wall_frame(g, (x - 1i32), y, true);
+        world_gen::square_wall_frame(g, x, (y + 1i32), true);
+        world_gen::square_wall_frame(g, x, (y - 1i32), true);
+    }
+}
+
+/// `WorldBuilding.WorldUtils.Gen` (WorldUtils.cs:35).
+#[inline]
+pub fn gen_point_gen_shape_gen_action<'a>(g: &'a Gen, mut origin: Point, mut shape: Ref<gen_shape::Object>, mut action: Ref<gen_action::Object>) -> bool {
+    return gen_shape::v_perform(g, &shape, origin, action.clone());
+}
+
+/// `WorldBuilding.WorldUtils.TileFrame` (WorldUtils.cs:79).
+#[inline]
+pub fn tile_frame<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut frame_neighbors: bool) {
+    world_gen::tile_frame(g, x, y, true, false);
+    if frame_neighbors {
+        world_gen::tile_frame(g, (x + 1i32), y, true, false);
+        world_gen::tile_frame(g, (x - 1i32), y, true, false);
+        world_gen::tile_frame(g, x, (y + 1i32), true, false);
+        world_gen::tile_frame(g, x, (y - 1i32), true, false);
+    }
+}
+
+/// `WorldBuilding.WorldUtils.WallFrame` (WorldUtils.cs:91).
+#[inline]
+pub fn wall_frame<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut frame_neighbors: bool) {
+    framing::wall_frame(g, x, y, true);
+    if frame_neighbors {
+        framing::wall_frame(g, (x + 1i32), y, true);
+        framing::wall_frame(g, (x - 1i32), y, true);
+        framing::wall_frame(g, x, (y + 1i32), true);
+        framing::wall_frame(g, x, (y - 1i32), true);
+    }
+}

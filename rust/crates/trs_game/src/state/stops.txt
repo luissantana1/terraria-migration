@@ -11,14 +11,7 @@ Terraria.GameContent.Creative.CreativePowers.APerPlayerTogglePower.RequestUse 12
 Terraria.GameContent.Creative.CreativePowers.APerPlayerTogglePower.RequestUse 126	outside: Net.NetPacket.Writer
 Terraria.GameContent.Creative.CreativePowers.APerPlayerTogglePower.RequestUse 127	outside: Net.NetPacket.Writer
 Terraria.GameContent.Creative.CreativePowers.APerPlayerTogglePower.RequestUse 128	outside: Terraria.Net.NetManager.SendToServerOrLoopback(Terraria.Net.NetPacket)
-Terraria.GameContent.EmergencyStacking.Group.Contains 67	EmergencyStacking.cs:67 `Conditions`: a field the state leaves out (a delegate)
 Terraria.GameContent.Golf.GolfState.TryGetCameraTrackingPosition 60	GolfState.cs:60 `Main.gameTimeCache.TotalGameTime.TotalSeconds`: the property System.TimeSpan.TotalSeconds (PropertyReference)
-Terraria.GameContent.LeashedEntities.FlyerLeashedCritter.PickNewTarget 54	outside: Terraria.Utilities.LCG32Random.Next(int)
-Terraria.GameContent.LeashedEntities.FlyerLeashedCritter.PickNewTarget 55	outside: Terraria.Utilities.LCG32Random.Next(int, int)
-Terraria.GameContent.LeashedEntities.JumperLeashedCritter.PickNewTarget 217	outside: Terraria.Utilities.LCG32Random.Next(int)
-Terraria.GameContent.LeashedEntities.JumperLeashedCritter.PickNewTarget 219	outside: Terraria.Utilities.LCG32Random.Next(int, int)
-Terraria.GameContent.LeashedEntities.JumperLeashedCritter.SetJumpCooldown 101	outside: Terraria.Utilities.LCG32Random.Next(int, int)
-Terraria.GameContent.LeashedEntities.LeashedCritter.NetSend 72	outside: Utilities.LCG32Random.state
 Terraria.GameContent.LeashedEntities.LeashedKite.MoveKite 230	LeashedKite.cs:230 `Utils.Shift(oldPos, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)
 Terraria.GameContent.LeashedEntities.LeashedKite.MoveKite 231	LeashedKite.cs:231 `Utils.Shift(oldRot, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)
 Terraria.GameContent.LeashedEntities.LeashedKite.MoveKite 232	LeashedKite.cs:232 `Utils.Shift(oldSpriteDirection, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)
@@ -31,11 +24,6 @@ Terraria.GameContent.LeashedEntity.NetModule.Sync 67	outside: Net.NetPacket.Writ
 Terraria.GameContent.LeashedEntity.NetModule.Sync 70	outside: Terraria.Net.NetManager.SendToClient(Terraria.Net.NetPacket, int)
 Terraria.GameContent.LeashedEntity.NetModule.Sync 73	outside: Terraria.Net.NetManager.Broadcast(Terraria.Net.NetPacket, Terraria.Net.NetManager.BroadcastCondition, int)
 Terraria.GameContent.LeashedEntity.NewInstance 534	LeashedEntity.cs:534 `(LeashedEntity)Activator.CreateInstance(GetType(), nonPublic: true)`: a conversion from object to Terraria.GameContent.LeashedEntity (Conversion)
-Terraria.GameContent.LeashedEntity.get_SectionCoordinates 301	outside: Terraria.Netplay.GetSectionY(int)
-Terraria.GameContent.NetModules.NetLiquidModule.DistributeChangesIntoChunks 139	outside: Terraria.Netplay.GetSectionX(int)
-Terraria.GameContent.NetModules.NetLiquidModule.DistributeChangesIntoChunks 140	outside: Terraria.Netplay.GetSectionY(int)
-Terraria.GameContent.NetModules.NetLiquidModule.PrepareAndSendToEachPlayerSeparately 103	outside: Terraria.RemoteClient.IsConnected()
-Terraria.GameContent.NetModules.NetLiquidModule.PrepareAndSendToEachPlayerSeparately 105	outside: Terraria.Net.NetManager.SendToClient(Terraria.Net.NetPacket, int)
 Terraria.GameContent.PortalHelper.SupportedTilesAreFine 501	PortalHelper.cs:501 `"Broken portal! (over4s = " + num + " , " + portalAngle`: a sum of strings (Binary)
 Terraria.GameContent.TeleportPylonsSystem.UpdatePylonsListAndBroadcastChanges 76	TeleportPylonsSystem.cs:76 `_pylonsOld.Except(_pylons)`: the query Except/v (Invocation)
 Terraria.GameContent.TeleportPylonsSystem.UpdatePylonsListAndBroadcastChanges 77	TeleportPylonsSystem.cs:77 `_pylons.Except(_pylonsOld)`: the query Except/v (Invocation)
@@ -46,9 +34,7 @@ Terraria.GameContent.UnbreakableWallScan.NetModule.BroadcastChange 24	outside: N
 Terraria.GameContent.UnbreakableWallScan.NetModule.BroadcastChange 25	outside: Net.NetPacket.Writer
 Terraria.GameContent.UnbreakableWallScan.NetModule.BroadcastChange 26	outside: Terraria.Net.NetManager.Broadcast(Terraria.Net.NetPacket, int)
 Terraria.IO.FavoritesFile.Load	later
-Terraria.Lang.GetNPCNameValue 177	outside: Localization.LocalizedText.Value
 Terraria.Lighting.Clear 181	outside: Terraria.Graphics.Light.ILightingEngine.Clear()
-Terraria.Liquid.UpdateLiquid 1057	outside: Netplay.Clients[j].TileSections[k, l]
 Terraria.Main.FindAnnouncementBoxStatus	later
 Terraria.Main.GetAreaToLight 65310	outside: Graphics.Camera.ScaledPosition
 Terraria.Main.GetAreaToLight 65311	outside: Graphics.Camera.ScaledSize
@@ -61,10 +47,6 @@ Terraria.Main.TeleportEffect 13591	outside: Dust.dustIndex
 Terraria.Main.UpdateSceneMetrics 63892	outside: Graphics.Capture.CaptureManager.IsCapturing
 Terraria.Main.get_Achievements 2815	Main.cs:2815 `instance._achievements`: a field of the window
 Terraria.Main.get_BlackFadeDist 3127	outside: Microsoft.Xna.Framework.Vector2.Length()
-Terraria.NPCSpawningFlagsForDualDungeons.ScanZonesFor 160	outside: Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyleData.WallIsInStyle(int, bool, bool)
-Terraria.NPCSpawningFlagsForDualDungeons.ScanZonesFor 169	outside: GameContent.Generation.Dungeon.DungeonGenerationStyleData.BrickWallType
-Terraria.NPCSpawningFlagsForDualDungeons.ScanZonesFor 94	outside: Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyleData.WallIsInStyle(int, bool, bool)
-Terraria.Player.CanDoWireStuffHere 47426	outside: Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyleData.WallIsInStyle(int, bool, bool)
 Terraria.Projectile.ApplyStatsFromSource 11124	outside: later: what an EntitySource_ItemUse says
 Terraria.Projectile.ApplyStatsFromSource 11132	Projectile.cs:11132 `entitySource_ItemUse.Entity`: the type Terraria.IEntitySourceTarget
 Terraria.Projectile.ApplyStatsFromSource 11134	Projectile.cs:11134 `entitySource_ItemUse.Entity`: the type Terraria.IEntitySourceTarget
@@ -88,7 +70,11 @@ Terraria.Projectile.RainbowBoulder_PerformSmartBounce 20245	Projectile.cs:20245 
 Terraria.Projectile.TrackMinionSpawnSource 11149	outside: later: what an EntitySource_ItemUse says
 Terraria.Projectile.TrackMinionSpawnSource 11151	outside: DataStructures.EntitySource_ItemUse.Item
 Terraria.Utils.WritePackedVector2 1429	outside: Microsoft.Xna.Framework.Graphics.PackedVector.HalfVector2.PackedValue
-Terraria.WorldGen.TileFrameImportant 87495	WorldGen.cs:87497 `IsGroundValid = GemTreeGroundTest`: a field the state leaves out (a delegate)
-Terraria.WorldGen.TileFrameImportant 87501	WorldGen.cs:87503 `IsGroundValid = VanityTreeGroundTest`: a field the state leaves out (a delegate)
-Terraria.WorldGen.TileFrameImportant 87507	WorldGen.cs:87509 `IsGroundValid = VanityTreeGroundTest`: a field the state leaves out (a delegate)
-Terraria.WorldGen.TileFrameImportant 87513	WorldGen.cs:87515 `IsGroundValid = AshTreeGroundTest`: a field the state leaves out (a delegate)
+Terraria.WorldBuilding.Actions.Custom.Apply 133	Actions.cs:133 `_perUnit`: a field the state leaves out (a delegate)
+Terraria.WorldBuilding.Actions.DebugDraw.Apply 339	outside: Microsoft.Xna.Framework.Graphics.SpriteBatch.Draw(Microsoft.Xna.Framework.Graphics.Texture2D, Microsoft.Xna.Framework.Rectangle, Microsoft.Xna.Framework.Color)
+Terraria.WorldBuilding.Actions.UpdateBounds.Apply 320	outside: Terraria.GameContent.Generation.Dungeon.DungeonBounds.UpdateBounds(int, int)
+Terraria.WorldBuilding.Modifiers.Conditions.Apply 204	outside: System.Array.Length
+Terraria.WorldBuilding.Modifiers.Conditions.Apply 206	outside: Terraria.WorldBuilding.GenCondition.IsValid(int, int)
+Terraria.WorldGen.CanBeClearedDuringGeneration 81694	outside: Terraria.GameContent.Generation.Dungeon.DungeonUtils.InAnyPotentialDungeonBounds(int, int, int, bool)
+Terraria.WorldGen.Convert 56823	outside: GameContent.Generation.Dungeon.DungeonGenVars.brickTileType
+Terraria.WorldGen.Convert 56824	outside: GameContent.Generation.Dungeon.DungeonGenVars.brickWallType

@@ -60,19 +60,39 @@ pub const PHASES: [Phase; 28] = [
     done("Ping.Update();", nothing),
 ];
 
+/// `Main.RandomSwap`: puts the stream before back.
+pub struct Swapped<'a> {
+    g: &'a Game,
+    before: Ref<Rand>,
+}
+
+impl Drop for Swapped<'_> {
+    fn drop(&mut self) {
+        self.g.main.rand.set(self.before.clone());
+    }
+}
+
 impl Game {
     /// `using (SwapRandom(key))`: `Main.rand` is the stream of that name while `f` runs; a new one starts from the world's seed.
     pub fn swap_random(&self, key: &str, f: impl FnOnce()) {
+        let _swapped = self.swapped(&Str::new(key));
+        f();
+    }
+
+    /// The same until the guard goes out of scope.
+    pub fn swapped(&self, key: &Str) -> Swapped<'_> {
         let streams = self.main.rngs.get();
-        let key = Str::new(key);
         if !streams.contains_key(&key) {
             let seed = self.main.active_world_file_data.get().world_file_data_seed.get();
             streams.set(key.clone(), Ref::new(Rand::new(seed)));
         }
+        self.swapped_for(streams.get(key))
+    }
+
+    pub fn swapped_for(&self, stream: Ref<Rand>) -> Swapped<'_> {
         let before = self.main.rand.get();
-        self.main.rand.set(streams.get(&key));
-        f();
-        self.main.rand.set(before);
+        self.main.rand.set(stream);
+        Swapped { g: self, before }
     }
 
     /// One update of the world. `each` is told every phase before it runs.

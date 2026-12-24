@@ -88,3 +88,27 @@ root Terraria.IO.FileMetadata.FromCurrentSettings
 root Terraria.IO.FileMetadata.Read
 root Terraria.IO.FileMetadata.Write
 root Terraria.GameContent.Creative.CreativePowerManager.ResetDataForNewPlayer
+
+# 15b-4: the living world.
+root Terraria.WorldGen.UpdateWorld
+root Terraria.WorldGen.StartHardmode
+root Terraria.WorldGen.dropMeteor
+root Terraria.WorldGen.SmashAltar
+root Terraria.WorldGen.Convert
+root Terraria.WorldGen.KillTile
+root Terraria.WorldGen.KillWall
+root Terraria.WorldGen.PlaceTile
+root Terraria.WorldGen.PlaceWall
+root Terraria.WorldGen.PlaceObject
+root Terraria.WorldGen.PlaceLiquid
+root Terraria.WorldGen.ReplaceTile
+root Terraria.WorldGen.ReplaceWall
+root Terraria.WorldGen.SquareTileFrame
+root Terraria.WorldGen.TileFrame
+root Terraria.WorldGen.PoundTile
+root Terraria.WorldGen.SlopeTile
+root Terraria.WorldGen.AttemptToGrowTreeFromSapling
+root Terraria.WorldGen.PlacePot
+root Terraria.WorldGen.GeneratePlanteraBulbOnAllMechsDefeated
+root Terraria.WorldGen.SpawnPlanteraThorns
+root Terraria.Liquid.UpdateLiquid

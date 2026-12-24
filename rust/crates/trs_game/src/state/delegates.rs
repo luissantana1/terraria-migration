@@ -72,10 +72,22 @@ pub fn find(name: &str) -> Option<Box<dyn std::any::Any>> {
         >::Method(
             "tile_object_data::get_style_stalactite", Rc::new(tile_object_data::get_style_stalactite)
         )),
+        "WorldGen.AshTreeGroundTest" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32) -> bool>::Method("world_gen::ash_tree_ground_test", Rc::new(world_gen::ash_tree_ground_test)))
+        }
         "WorldGen.CanPlaceProjectilePressurePad" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>::Method(
             "world_gen::can_place_projectile_pressure_pad",
             Rc::new(world_gen::can_place_projectile_pressure_pad),
         )),
+        "WorldGen.DefaultTreeWallTest" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32) -> bool>::Method("world_gen::default_tree_wall_test", Rc::new(world_gen::default_tree_wall_test)))
+        }
+        "WorldGen.GemTreeGroundTest" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32) -> bool>::Method("world_gen::gem_tree_ground_test", Rc::new(world_gen::gem_tree_ground_test)))
+        }
+        "WorldGen.GemTreeWallTest" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32) -> bool>::Method("world_gen::gem_tree_wall_test", Rc::new(world_gen::gem_tree_wall_test)))
+        }
         "WorldGen.PlaceXmasTree_Direct" => Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32, i32, i32, i32, i32, i32) -> i32>::Method(
             "world_gen::place_xmas_tree_direct",
             Rc::new(world_gen::place_xmas_tree_direct),
@@ -84,6 +96,9 @@ pub fn find(name: &str) -> Option<Box<dyn std::any::Any>> {
             "world_gen::plant_check_can_place_hook",
             Rc::new(world_gen::plant_check_can_place_hook),
         )),
+        "WorldGen.VanityTreeGroundTest" => {
+            Box::new(Fun::<dyn for<'x> Fn(&'x Gen, i32) -> bool>::Method("world_gen::vanity_tree_ground_test", Rc::new(world_gen::vanity_tree_ground_test)))
+        }
         _ => return None,
     })
 }

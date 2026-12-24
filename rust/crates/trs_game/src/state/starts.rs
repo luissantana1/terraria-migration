@@ -77,6 +77,8 @@ pub fn start(g: &Gen) {
     a_fish_drop_rule_populator_rarity::class_start(g);
     fix_exploit_man_eaters::class_start(g);
     flexible_tile_wand::class_start(g);
+    dual_dungeon_unbreakable_wall_tiers::class_start(g);
+    dungeon_generation_styles::class_start(g);
     golf_helper::class_start(g);
     invasion_damage_tracker::class_start(g);
     conditions_mechdusa_kill::class_start(g);
@@ -266,6 +268,11 @@ pub fn start(g: &Gen) {
     unified_random::class_start(g);
     utils::class_start(g);
     wiring::class_start(g);
+    mod_shapes_inner_outline::class_start(g);
+    mod_shapes_outer_outline::class_start(g);
+    modifiers_is_touching::class_start(g);
+    modifiers_is_touching_air::class_start(g);
+    modifiers_not_touching::class_start(g);
     world_gen::class_start(g);
     world_gen_grow_tree_settings_profiles::class_start(g);
     world_gen_saved_ore_tiers::class_start(g);

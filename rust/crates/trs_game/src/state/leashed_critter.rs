@@ -69,7 +69,7 @@ pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: 
         Vector2::op_subtraction(this.position.get(), utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32)),
     );
     writer.write_bool((this.direction.get() > 0i32));
-    writer.write_u32(cut::<u32>("Utilities.LCG32Random.state"));
+    writer.write_u32(this.leashed_critter_rand.get().state);
     writer.write_i16(this.leashed_critter_wait_time.get());
     writer.write_u8(this.leashed_critter_state.get());
     writer.write_i8((((this.leashed_critter_target_position.get().x as i32) - (this.anchor_position.get().x as i32)) as i8));
@@ -95,7 +95,7 @@ pub fn set_defaults_item<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut
 pub fn spawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut newly_added: bool) {
     leashed_entity::set_center(g, this, utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32));
     this.leashed_critter_target_position.set(this.anchor_position.get());
-    let _ = g.rand().next();
+    this.leashed_critter_rand.set(lcg32_random::new(g, (g.rand().next() as u32)));
 }
 
 /// The virtual `GameContent.LeashedEntities.LeashedCritter.SetDefaults`.

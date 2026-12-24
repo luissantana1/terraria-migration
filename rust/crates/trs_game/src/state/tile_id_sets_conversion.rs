@@ -154,3 +154,30 @@ pub fn class_start<'a>(g: &'a Gen) {
         ))
     });
 }
+
+/// `ID.TileID+Sets+Conversion.Torch` (TileID.cs:42).
+pub fn torch<'a>(g: &'a Gen, mut tile: TileRef<'a>, mut conversion_type: i32) -> bool {
+    if ((tile.is_null() || !tile::active(g, tile)) || ((tile.type_.get() as i32) != 4i32)) {
+        return false;
+    }
+    let mut num: i32 = ((tile.frame_y.get() as i32) / 22i32);
+    match conversion_type {
+        0i32 => {
+            if ((((num - 18i32) as u32) <= 2u32) || (num == 22i32)) {
+                return true;
+            }
+        }
+        11i32 => {
+            if (((num - 18i32) as u32) <= 2u32) {
+                return true;
+            }
+        }
+        _ => match num {
+            0i32 | 9i32 | 16i32 | 18i32 | 19i32 | 20i32 | 21i32 | 22i32 => {
+                return true;
+            }
+            _ => {}
+        },
+    }
+    return false;
+}

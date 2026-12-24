@@ -82,3 +82,18 @@ out Terraria.IO.ResourcePackList
 out BCrypt.
 out Terraria.Properties.
 out Extensions.
+# 15b-4: lightning's own stream; which walls and bricks belong to a dungeon; the shapes hard mode paints its walls with.
+in Terraria.Utilities.LCG32Random
+in Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyleData
+in Terraria.GameContent.Generation.Dungeon.DungeonGenerationStyles
+in Terraria.GameContent.Generation.Dungeon.DualDungeonUnbreakableWallTiers
+in Terraria.GameContent.Generation.ShapeFloodFill
+in Terraria.WorldBuilding.WorldUtils
+in Terraria.WorldBuilding.ShapeData
+in Terraria.WorldBuilding.GenShape
+in Terraria.WorldBuilding.GenAction
+in Terraria.WorldBuilding.GenModShape
+in Terraria.WorldBuilding.GenBase
+in Terraria.WorldBuilding.ModShapes
+in Terraria.WorldBuilding.Modifiers
+in Terraria.WorldBuilding.Actions

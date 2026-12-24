@@ -50,15 +50,37 @@ pub fn new<'a>(g: &'a Gen) -> Ref<leashed_entity::Object> {
 }
 
 /// `GameContent.LeashedEntities.FlyerLeashedCritter.PickNewTarget` (FlyerLeashedCritter.cs:52).
-#[inline]
 pub fn pick_new_target<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     let mut num: bool = ((this.flyer_leashed_critter_has_ground_bias.get()
         && ((this.anchor_position.get().y as i32) == (this.leashed_critter_target_position.get().y as i32)))
-        && (cut::<i32>("Utilities.LCG32Random.Next") != 0i32));
+        && ({
+            let v_ = &this.leashed_critter_rand;
+            let mut t_ = v_.get();
+            let r_ = lcg32_random::next_i32(g, &mut t_, 4i32);
+            v_.set(t_);
+            r_
+        } != 0i32));
     this.leashed_critter_target_position.set(point16::new_i32_i32(
         g,
-        ((this.anchor_position.get().x as i32) + cut::<i32>("Utilities.LCG32Random.Next")),
-        ((this.anchor_position.get().y as i32) + cut::<i32>("Utilities.LCG32Random.Next")),
+        ((this.anchor_position.get().x as i32) + {
+            let v_ = &this.leashed_critter_rand;
+            let mut t_ = v_.get();
+            let r_ = lcg32_random::next_i32_i32(
+                g,
+                &mut t_,
+                (-this.leashed_critter_straying_range_in_blocks_x.get()),
+                (this.leashed_critter_straying_range_in_blocks_x.get() + 1i32),
+            );
+            v_.set(t_);
+            r_
+        }),
+        ((this.anchor_position.get().y as i32) + {
+            let v_ = &this.leashed_critter_rand;
+            let mut t_ = v_.get();
+            let r_ = lcg32_random::next_i32_i32(g, &mut t_, (-this.leashed_critter_straying_range_in_blocks_y.get()), 1i32);
+            v_.set(t_);
+            r_
+        }),
     ));
     if num {
         {

@@ -12,3 +12,16 @@ pub fn reset<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) {
 pub fn set_power_info<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>, mut enabled: bool) {
     this.creative_powers_a_shared_toggle_power_enabled.set(enabled);
 }
+
+/// The virtual `GameContent.Creative.CreativePowers+ASharedTogglePower.GetIsUnlocked`.
+pub fn v_get_is_unlocked<'a>(g: &'a Gen, this: &Ref<i_creative_power::Object>) -> bool {
+    match this.kind.get() {
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_TIME => creative_powers_freeze_time::get_is_unlocked(g, this),
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_WIND_DIRECTION_AND_STRENGTH => {
+            creative_powers_freeze_wind_direction_and_strength::get_is_unlocked(g, this)
+        }
+        i_creative_power::KIND_CREATIVE_POWERS_FREEZE_RAIN_POWER => creative_powers_freeze_rain_power::get_is_unlocked(g, this),
+        i_creative_power::KIND_CREATIVE_POWERS_STOP_BIOME_SPREAD_POWER => creative_powers_stop_biome_spread_power::get_is_unlocked(g, this),
+        _ => cut("ASharedTogglePower.GetIsUnlocked of a class the generator does not make"),
+    }
+}

@@ -440,3 +440,54 @@ pub fn can_equip_in_armor_slot(g: &Game, player: &Ref<crate::state::player::Obje
     let taken = own.into_iter().find(|i| !crate::state::item_slot::can_equip_both_accessories(g, player.armor.get().at(*i).get(), item.clone(), !functional));
     item.accessory.get() && taken.is_none_or(|i| i as i32 == slot) && !same(player, other)
 }
+
+/// `Rain.GetRainFallVelocity`.
+pub fn rain_velocity(g: &Game) -> trs_worldgen::vals::Vector2 {
+    trs_worldgen::vals::Vector2 { x: g.main.wind_speed_current.get() * 18.0, y: 14.0 }
+}
+
+/// `WorldGen.TransformWorldOnBackgroundThread`: vanilla's thread has a stream from the clock.
+pub fn transform_world(g: &Game, transform: trs_worldgen::rt::Fun<dyn for<'x> Fn(&'x Game)>, then: trs_worldgen::rt::Fun<dyn for<'x> Fn(&'x Game)>) {
+    {
+        let _own = g.swapped_for(Ref::new(clock_random()));
+        transform.f()(g);
+    }
+    if !then.is_null() {
+        then.f()(g);
+    }
+}
+
+/// `DungeonUtils.IsConsideredDungeonTile` in a world that was loaded: no dungeon of this run is known.
+pub fn is_dungeon_tile(g: &Game, tile: i32) -> bool {
+    tile > 0 && g.main.tile_dungeon.get().at(tile as usize).get()
+}
+
+/// `EmergencyStacking.Group.Contains`: the conditions the class gives its six groups.
+pub fn stack_group_has(
+    g: &Game,
+    this: &Ref<crate::state::emergency_stacking_group::Object>,
+    item: &Ref<item::Object>,
+    only_one: for<'a> fn(&'a Game, &Ref<item::Object>) -> bool,
+) -> bool {
+    let s = &g.emergency_stacking_group;
+    let is = |o: &trs_worldgen::rt::Var<Ref<crate::state::emergency_stacking_group::Object>>| o.get().same(this);
+    let kind = item.type_.get();
+    if is(&s.fallen_stars) {
+        kind == 75
+    } else if is(&s.copper_coins) {
+        kind == 71
+    } else if is(&s.silver_coins) {
+        kind == 72
+    } else if is(&s.rare_currency) {
+        matches!(kind, 73 | 74 | 3822)
+    } else if is(&s.equipment) {
+        only_one(g, item)
+    } else {
+        true
+    }
+}
+
+/// `Lang.GetNPCNameValue`: which name it is; whoever shows it looks the text up.
+pub fn npc_name(id: i32) -> Str {
+    Str::new(&format!("NPCName:{id}"))
+}

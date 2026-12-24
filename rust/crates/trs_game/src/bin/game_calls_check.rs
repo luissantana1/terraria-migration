@@ -30,8 +30,8 @@ fn random(g: &Game) -> u64 {
 
 fn tiles(g: &Game, a: i32, b: i32) -> u64 {
     let mut h = 14695981039346656037u64;
-    for x in a - 12..a + 18 {
-        for y in b - 12..b + 18 {
+    for x in (a - 12).max(0)..(a + 18).min(g.main.max_tiles_x.get()) {
+        for y in (b - 12).max(0)..(b + 18).min(g.main.max_tiles_y.get()) {
             let t = g.grid.at(x, y);
             for v in [t.type_.get() as u32, t.wall.get() as u32, t.frame_x.get() as u16 as u32, t.frame_y.get() as u16 as u32, t.liquid.get() as u32, t.s_tile_header.get() as u16 as u32, t.b_tile_header.get() as u32] {
                 h = (h ^ v as u64).wrapping_mul(PRIME);
@@ -69,6 +69,39 @@ fn call(g: &Game, kind: &str, a: [i32; 4]) {
     }
 }
 
+/// The calls of `STATE_SCENE=living` (csharp/common/PortDiag/StateLife.cs).
+fn life(g: &Game, kind: &str, [a, b, c, d]: [i32; 4]) {
+    use trs_game::state::world_gen as w;
+    let m = &g.main;
+    match kind {
+        "K" => w::kill_tile(g, a, b, c != 0, false, false),
+        "k" => w::kill_wall(g, a, b, false),
+        "P" => drop(w::place_tile(g, a, b, c, false, false, -1, d)),
+        "O" => drop(w::place_object(g, a, b, c, false, d, 0, -1, -1)),
+        "w" => w::place_wall(g, a, b, c, false),
+        "C" => w::convert_i32_i32_i32_i32_bool_bool(g, a, b, c, d, true, true),
+        "R" => drop(w::replace_tile(g, a, b, c, d)),
+        "r" => drop(w::replace_wall(g, a, b, c as u16)),
+        "S" => drop(w::slope_tile(g, a, b, c, false, false)),
+        "B" => drop(w::pound_tile(g, a, b)),
+        "L" => drop(w::place_liquid(g, a, b, c as u8, d as u8)),
+        "T" => drop(w::attempt_to_grow_tree_from_sapling(g, a, b, c != 0, 0, false)),
+        "U" => (0..a).for_each(|_| w::update_world(g)),
+        "M" => drop(w::drop_meteor(g, false)),
+        "H" => w::initialize_hard_mode(g),
+        "V" => match a {
+            0 => m.day_time.set(b != 0),
+            1 => {
+                m.raining.set(b != 0);
+                m.max_raining.set(b as f32 * 0.8);
+            }
+            2 => m.desired_world_tiles_update_rate.set(b),
+            _ => m.hard_mode.set(b != 0),
+        },
+        _ => panic!("a call of kind {kind}"),
+    }
+}
+
 fn check() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let dir = Path::new(args.iter().find(|a| !a.starts_with("--")).expect("usage: game_calls_check DIR [--all]"));
@@ -80,15 +113,23 @@ fn check() -> i32 {
         println!("the state is not a running server's");
         return 1;
     }
+    let living = calls.lines().any(|l| l.starts_with(['K', 'k']));
     if args.iter().any(|a| a == "--mistake") {
-        let first: Vec<i32> = calls.lines().find(|l| l.starts_with("T ")).unwrap().split(' ').skip(1).take(2).map(|n| n.parse().unwrap()).collect();
+        let first: Vec<i32> = calls.lines().find(|l| l.starts_with(if living { "K " } else { "T " })).unwrap().split(' ').skip(1).take(2).map(|n| n.parse().unwrap()).collect();
         let t = g.grid.at(first[0], first[1]);
-        t.s_tile_header.set(t.s_tile_header.get() & !0x80);
+        if living {
+            t.s_tile_header.set(t.s_tile_header.get() & !0x20);
+        } else {
+            t.s_tile_header.set(t.s_tile_header.get() & !0x80);
+        }
     }
     let (mut good, mut bad, mut group, mut events, mut effects, mut lost) = (0, 0, 0, 0, 0, false);
     let mut stops: BTreeMap<String, usize> = BTreeMap::new();
-    for line in calls.lines() {
+    for (number, line) in calls.lines().enumerate() {
         let f: Vec<&str> = line.split(' ').collect();
+        if living && f[0] == "N" {
+            continue;
+        }
         if f[0] == "W" {
             group += 1;
             if s.advance().is_err() {
@@ -106,7 +147,7 @@ fn check() -> i32 {
             continue;
         }
         let a = [1, 2, 3, 4].map(|k| f[k].parse::<i32>().unwrap());
-        let r = catch_unwind(AssertUnwindSafe(|| call(&g, f[0], a)));
+        let r = catch_unwind(AssertUnwindSafe(|| if living { life(&g, f[0], a) } else { call(&g, f[0], a) }));
         let threw = match r {
             Ok(()) => None,
             Err(e) => Some(match (e.downcast_ref::<NotPorted>(), e.downcast_ref::<Exception>()) {
@@ -127,17 +168,19 @@ fn check() -> i32 {
         }
         events += sent.len();
         effects += done.len();
-        let same_random = format!("{:x}", random(&g)) == f[5];
-        let same_tiles = !matches!(f[0], "T" | "S") || format!("{:x}", tiles(&g, a[0], a[1])) == f[6];
-        let same_end = threw.as_ref().map(|t| t.starts_with("threw")).unwrap_or(false) == (f.len() > 7) && !threw.as_ref().is_some_and(|t| !t.starts_with("threw"));
+        let at = if living { 6 } else { 5 };
+        let same_random = format!("{:x}", random(&g)) == f[at];
+        let around = if living { a[0] > 12 && a[1] > 12 } else { matches!(f[0], "T" | "S") };
+        let same_tiles = !around || format!("{:x}", tiles(&g, a[0], a[1])) == f[at + 1];
+        let same_end = threw.as_ref().map(|t| t.starts_with("threw")).unwrap_or(false) == (f.len() > at + 2) && !threw.as_ref().is_some_and(|t| !t.starts_with("threw"));
         if same_random && same_tiles && same_end {
             good += 1;
         } else {
             bad += 1;
             // After the first lost random number everything in the group differs.
             if !lost {
-                let t = if matches!(f[0], "T" | "S") { g.grid.at(a[0], a[1]) } else { g.grid.at(0, 0) };
-                println!("  {} {:?}: random {same_random}, tiles {same_tiles}, {} / vanilla {} (tile {} frame {} {})", f[0], a, threw.as_deref().unwrap_or("ended"), f.get(7).unwrap_or(&"ended"), t.type_.get(), t.frame_x.get(), t.frame_y.get());
+                let t = if around { g.grid.at(a[0], a[1]) } else { g.grid.at(0, 0) };
+                println!("  call {number}: {} {:?}: random {same_random}, tiles {same_tiles}, {} / vanilla {} (tile {} frame {} {})", f[0], a, threw.as_deref().unwrap_or("ended"), f.get(at + 2).unwrap_or(&"ended"), t.type_.get(), t.frame_x.get(), t.frame_y.get());
             }
             lost |= !same_random;
         }

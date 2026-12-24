@@ -191,6 +191,18 @@ pub fn clear_everything<'a>(g: &'a Gen, this: TileRef<'a>) {
     this.frame_y.set(0i16);
 }
 
+/// `Tile.ClearMetadata` (Tile.cs:263).
+#[inline]
+pub fn clear_metadata<'a>(g: &'a Gen, this: TileRef<'a>) {
+    this.liquid.set(0u8);
+    this.s_tile_header.set(0u16);
+    this.b_tile_header.set(0u8);
+    this.b_tile_header2.set(0u8);
+    this.b_tile_header3.set(0u8);
+    this.frame_x.set(0i16);
+    this.frame_y.set(0i16);
+}
+
 /// `Tile.ClearSlope` (Tile.cs:132).
 #[inline]
 pub fn clear_slope<'a>(g: &'a Gen, this: TileRef<'a>) {
@@ -479,6 +491,19 @@ pub fn nactive<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
     return false;
 }
 
+/// `Tile.ResetToType` (Tile.cs:251).
+#[inline]
+pub fn reset_to_type<'a>(g: &'a Gen, this: TileRef<'a>, mut type_: u16) {
+    this.liquid.set(0u8);
+    this.s_tile_header.set(32u16);
+    this.b_tile_header.set(0u8);
+    this.b_tile_header2.set(0u8);
+    this.b_tile_header3.set(0u8);
+    this.frame_x.set(0i16);
+    this.frame_y.set(0i16);
+    this.type_.set(type_);
+}
+
 /// `Tile.rightSlope` (Tile.cs:322).
 #[inline]
 pub fn right_slope<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
@@ -533,6 +558,72 @@ pub fn slope_u8<'a>(g: &'a Gen, this: TileRef<'a>, mut slope: u8) {
     this.s_tile_header.set(((((this.s_tile_header.get() as i32) & 36863i32) | ((slope as i32) & 7i32).wrapping_shl(12i32 as u32)) as u16));
 }
 
+/// `Tile.SmoothSlope` (Tile.cs:794).
+pub fn smooth_slope<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut apply_to_neighbors: bool, mut sync: bool) {
+    if apply_to_neighbors {
+        tile::smooth_slope(g, (x + 1i32), y, false, sync);
+        tile::smooth_slope(g, (x - 1i32), y, false, sync);
+        tile::smooth_slope(g, x, (y + 1i32), false, sync);
+        tile::smooth_slope(g, x, (y - 1i32), false, sync);
+    }
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if (!world_gen::can_pound_tile(g, x, y) || !world_gen::solid_or_sloped_tile_i32_i32_bool(g, x, y, false)) {
+        return;
+    }
+    let mut flag: bool = !world_gen::tile_empty(g, x, (y - 1i32));
+    let mut flag2: bool = (!world_gen::solid_or_sloped_tile_i32_i32_bool(g, x, (y - 1i32), false) & flag);
+    let mut flag3: bool = world_gen::solid_or_sloped_tile_i32_i32_bool(g, x, (y + 1i32), false);
+    let mut flag4: bool = world_gen::solid_or_sloped_tile_i32_i32_bool(g, (x - 1i32), y, false);
+    let mut flag5: bool = world_gen::solid_or_sloped_tile_i32_i32_bool(g, (x + 1i32), y, false);
+    let mut num: i32 = ((((if flag { 1i32 } else { 0i32 }).wrapping_shl(3i32 as u32) | (if flag3 { 1i32 } else { 0i32 }).wrapping_shl(2i32 as u32))
+        | (if flag4 { 1i32 } else { 0i32 }).wrapping_shl(1i32 as u32))
+        | (if flag5 { 1i32 } else { 0i32 }));
+    let mut flag6: bool = tile::half_brick(g, tile);
+    let mut num2: i32 = (tile::slope(g, tile) as i32);
+    match num {
+        10i32 => {
+            if !flag2 {
+                tile::half_brick_bool(g, tile, false);
+                tile::slope_u8(g, tile, 3u8);
+            }
+        }
+        9i32 => {
+            if !flag2 {
+                tile::half_brick_bool(g, tile, false);
+                tile::slope_u8(g, tile, 4u8);
+            }
+        }
+        6i32 => {
+            tile::half_brick_bool(g, tile, false);
+            tile::slope_u8(g, tile, 1u8);
+        }
+        5i32 => {
+            tile::half_brick_bool(g, tile, false);
+            tile::slope_u8(g, tile, 2u8);
+        }
+        4i32 => {
+            tile::slope_u8(g, tile, 0u8);
+            tile::half_brick_bool(g, tile, true);
+        }
+        _ => {
+            tile::half_brick_bool(g, tile, false);
+            tile::slope_u8(g, tile, 0u8);
+        }
+    }
+    if sync {
+        let mut num3: i32 = (tile::slope(g, tile) as i32);
+        let mut flag7: bool = (flag6 != tile::half_brick(g, tile));
+        let mut flag8: bool = (num2 != num3);
+        if (flag7 & flag8) {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 23i32, (x as f32), (y as f32), (num3 as f32), 0i32, 0i32, 0i32);
+        } else if flag7 {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 7i32, (x as f32), (y as f32), 1.0f32, 0i32, 0i32, 0i32);
+        } else if flag8 {
+            crate::sync::send_data(g, 17i32, (-1i32), (-1i32), Default::default(), 14i32, (x as f32), (y as f32), (num3 as f32), 0i32, 0i32, 0i32);
+        }
+    }
+}
+
 /// `Tile.topSlope` (Tile.cs:292).
 #[inline]
 pub fn top_slope<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {
@@ -573,10 +664,22 @@ pub fn wall_frame_number_u8<'a>(g: &'a Gen, this: TileRef<'a>, mut wall_frame_nu
     this.b_tile_header2.set(((((this.b_tile_header2.get() as i32) & 63i32) | ((wall_frame_number as i32) & 3i32).wrapping_shl(6i32 as u32)) as u8));
 }
 
+/// `Tile.wallFrameX` (Tile.cs:456).
+#[inline]
+pub fn wall_frame_x<'a>(g: &'a Gen, this: TileRef<'a>) -> i32 {
+    return (((this.b_tile_header2.get() as i32) & 15i32) * 36i32);
+}
+
 /// `Tile.wallFrameX` (Tile.cs:461).
 #[inline]
 pub fn wall_frame_x_i32<'a>(g: &'a Gen, this: TileRef<'a>, mut wall_frame_x: i32) {
     this.b_tile_header2.set(((((this.b_tile_header2.get() as i32) & 240i32) | ((wall_frame_x / 36i32) & 15i32)) as u8));
+}
+
+/// `Tile.wallFrameY` (Tile.cs:486).
+#[inline]
+pub fn wall_frame_y<'a>(g: &'a Gen, this: TileRef<'a>) -> i32 {
+    return (((this.b_tile_header3.get() as i32) & 7i32) * 36i32);
 }
 
 /// `Tile.wallFrameY` (Tile.cs:491).

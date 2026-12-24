@@ -302,7 +302,7 @@ sealed class Translator
 	}
 	static bool IsOrDerives(INamedTypeSymbol t, INamedTypeSymbol of) { for (; t != null; t = t.BaseType) if (SymbolEqualityComparer.Default.Equals(t, of)) return true; return false; }
 	static IEnumerable<INamedTypeSymbol> Derived(INamespaceOrTypeSymbol n, INamedTypeSymbol of) =>
-		n.GetMembers().OfType<INamespaceOrTypeSymbol>().SelectMany(m => (m is INamedTypeSymbol { IsAbstract: false } t && (Is(t, of) || Facts.IsSource(of) && IsOrDerives(t, of)) ? new[] { t } : new INamedTypeSymbol[0]).Concat(Derived(m, of)));
+		n.GetMembers().OfType<INamespaceOrTypeSymbol>().SelectMany(m => (m is INamedTypeSymbol { IsAbstract: false } t && !(Facts.Outside != null && Facts.Outside(t) && !Facts.IsSource(of)) && (Is(t, of) || Facts.IsSource(of) && IsOrDerives(t, of)) ? new[] { t } : new INamedTypeSymbol[0]).Concat(Derived(m, of)));
 	void Bases(INamespaceOrTypeSymbol n)
 	{
 		foreach (var m in n.GetMembers().OfType<INamespaceOrTypeSymbol>()) { if (m is INamedTypeSymbol t && Base(t) is INamedTypeSymbol b) _bases.Add(b); Bases(m); }
@@ -598,7 +598,7 @@ sealed class Translator
 	/// Static fields with delegates: the dump cannot hold those, so they get their declared value. Set in Gen::new, not compared.
 	readonly SortedDictionary<string, string> _inits = new SortedDictionary<string, string>(StringComparer.Ordinal);
 	/// The hooks of the tile object table, the effects of armour sets and mounts: their methods are kept by name, as the state files have them.
-	static bool Hooks(ITypeSymbol t) => Facts.Outside != null && Full(t) is "Terraria.Modules.TilePlacementHooksModule" or "Terraria.DataStructures.PlacementHook" or "Terraria.DataStructures.ArmorSetBonus" or "Terraria.DataStructures.ArmorSetBonus.Builder" or "Terraria.Mount.MountDelegatesData" or "Terraria.GameContent.Bestiary.NPCStatsReportInfoElement" or "Terraria.GameContent.FishDropRules.AFishDropRulePopulator.DelegateFishingCondition" or "Terraria.GameContent.FishDropRules.AFishDropRulePopulator.DelegateFishingRarityCondition" or "Terraria.GameContent.ConditionalDialogue";
+	static bool Hooks(ITypeSymbol t) => Facts.Outside != null && Full(t) is "Terraria.Modules.TilePlacementHooksModule" or "Terraria.DataStructures.PlacementHook" or "Terraria.DataStructures.ArmorSetBonus" or "Terraria.DataStructures.ArmorSetBonus.Builder" or "Terraria.Mount.MountDelegatesData" or "Terraria.GameContent.Bestiary.NPCStatsReportInfoElement" or "Terraria.GameContent.FishDropRules.AFishDropRulePopulator.DelegateFishingCondition" or "Terraria.GameContent.FishDropRules.AFishDropRulePopulator.DelegateFishingRarityCondition" or "Terraria.GameContent.ConditionalDialogue" or "Terraria.WorldGen.GrowTreeSettings" or "Terraria.WorldGen.CheckTreeSettings";
 	/// Methods that stand in such a hook: C# name, delegate type, Rust path.
 	public readonly SortedDictionary<string, (string type, string path)> HookMethods = new SortedDictionary<string, (string, string)>(StringComparer.Ordinal);
 	static bool HoldsDelegate(ITypeSymbol t) => t.TypeKind == TypeKind.Delegate || (t.IsValueType && Prim(t) == null && IsSource(t) && t.GetMembers().OfType<IFieldSymbol>().Any(f => !f.IsStatic && HoldsDelegate(f.Type)));
@@ -1435,6 +1435,8 @@ sealed class Emit
 				return Loop(w, w.Condition, w.Body, "", w.ConditionIsTop);
 			case IForEachLoopOperation e: return ForEach(e);
 			case IUsingOperation { Resources: IVariableDeclarationGroupOperation ug } us when ug.Declarations.All(x => x.Declarators.All(y => Translator.IsEnumerator(y.Symbol.Type) || Facts.IsStream(y.Symbol.Type))): return "{\n" + Stmt1(ug) + Block(us.Body) + "\n}\n";
+			// `using (Main.SwapRandom(key))`: the guard puts the stream before back when the block ends, however it ends.
+			case IUsingOperation { Resources: IInvocationOperation { TargetMethod: { Name: "SwapRandom" } } sr } us when Facts.Play: return "{\nlet _swapped = g.swapped(&" + Expr(sr.Arguments[0].Value) + ");\n" + Block(us.Body) + "\n}\n";
 			case IUsingDeclarationOperation u when u.DeclarationGroup.Declarations.All(x => x.Declarators.All(y => Translator.IsEnumerator(y.Symbol.Type) || Facts.IsStream(y.Symbol.Type))): return Stmt1(u.DeclarationGroup);
 			case ISwitchOperation s: return Switch(s);
 			case IBranchOperation b:
@@ -1586,6 +1588,9 @@ sealed class Emit
 			// Where an event is raised, its subscribers are called by name (`Subscribers`).
 			case IEventAssignmentOperation { Adds: true, EventReference: IEventReferenceOperation { Event: { IsStatic: true } } } when Facts.Play: return "";
 			case IEventAssignmentOperation when Beginning: return "";
+			// The server forgets what each player has of the world, and sends it again: an event.
+			case ISimpleAssignmentOperation { Target: IArrayElementReferenceOperation { ArrayReference: IMemberReferenceOperation { Member: { Name: "TileSections", ContainingType: { Name: "RemoteClient" } }, Instance: IArrayElementReferenceOperation who } } at, Value: { ConstantValue: { HasValue: true, Value: false } } } when Facts.Play:
+				return "crate::sync::forget_section(g, " + Expr(who.Indices[0]) + ", " + Expr(at.Indices[0]) + ", " + Expr(at.Indices[1]) + ");\n";
 			case ISimpleAssignmentOperation a when Facts.Play && SelfSet(a): return "";
 			case IEventAssignmentOperation { Adds: true, EventReference: IEventReferenceOperation er } ea when Facts.Play && Translator.KeptEvent(er.Event): return "{\nlet e_: " + _t.Type(er.Event.Type, op.Syntax) + " = " + Expr(ea.HandlerValue) + ";\nlet at_ = &" + PlaceOf(er).Text + ";\nif !at_.get().is_null() {\ncut::<()>(\"an event with two subscribers\");\n}\nat_.set(e_);\n}\n";
 			case ISimpleAssignmentOperation { Target: IFieldReferenceOperation { Field: var icon }, Value: var v } when Facts.Play && Icon(v) && _t.Left.ContainsKey(Translator.CsName(icon.ContainingType) + "." + icon.Name): return "";
@@ -1773,6 +1778,7 @@ sealed class Emit
 			// The grid is as large as the world: what vanilla empties beyond a smaller world's edge is not there.
 			if (Facts.Play && !value && IsNull(a.Value)) return "";
 			// Vanilla does this only where the world has no tile object yet; the native grid always has one, so the values are copied.
+			if (Facts.Play && Bare(a.Value) is IObjectCreationOperation { Arguments: { Length: 0 } }) return value ? "g.grid.at(" + Expr(e.Indices[0]) + ", " + Expr(e.Indices[1]) + ")" : "";
 			if (value) throw No(a, "a tile reference stored in the world");
 			return "g.grid.at(" + Expr(e.Indices[0]) + ", " + Expr(e.Indices[1]) + ").set_data(" + Expr(a.Value) + ".data());\n";
 		}
@@ -2161,6 +2167,16 @@ sealed class Emit
 			return "crate::given::custom_set(&" + Receiver(i.Instance) + ", " + Expr(i.Arguments[0].Value) + ", vec![" + string.Join(", ", Enumerable.Range(0, pairs.Count / 2).Select(k => "((" + Expr(pairs[2 * k]) + ") as usize, " + Item(pairs[2 * k + 1]) + ")")) + "])";
 		}
 		if (name == "Terraria.Testing.Invariant.Assert" && i.Arguments.All(a => Outside(a.Value) == "")) return "()";
+		if (name == "Terraria.GameContent.EmergencyStacking.Group.Contains") return "crate::given::stack_group_has(g, &" + Receiver(i.Instance) + ", &" + Expr(i.Arguments[0].Value) + ", " + _t.Method(((IMethodSymbol)i.TargetMethod).Parameters[0].Type.GetMembers("OnlyNeedOneInInventory").OfType<IMethodSymbol>().Single(), i.Syntax) + ")";
+		if (name is "Terraria.Netplay.GetSectionX" or "Terraria.Netplay.GetSectionY") return "(" + Expr(i.Arguments[0].Value) + " / " + (m.Name == "GetSectionX" ? "200" : "150") + "i32)";
+		// The texts are the client's: a name is its category and number, as the names of town NPCs.
+		if (name == "Terraria.Lang.GetNPCNameValue") return "crate::given::npc_name(" + Expr(i.Arguments[0].Value) + ")";
+		if (name == "Terraria.GameContent.NetModules.NetLiquidModule.PrepareAndSendToEachPlayerSeparately") return "crate::sync::liquids(g)";
+		if (name == "Terraria.Rain.GetRainFallVelocity") return "crate::given::rain_velocity(g)";
+		// The game has one thread: the change is made at once, with a stream of its own as on vanilla's thread, then what the main thread would do.
+		if (name == "Terraria.WorldGen.TransformWorldOnBackgroundThread") return "{\nlet transform_: " + _t.Type(i.TargetMethod.Parameters[0].Type, i.Syntax) + " = " + Expr(i.Arguments[0].Value) + ";\nlet then_: " + _t.Type(i.TargetMethod.Parameters[1].Type, i.Syntax) + " = " + Expr(i.Arguments[1].Value) + ";\ncrate::given::transform_world(g, transform_, then_)\n}";
+		// Nothing was generated here, so no dungeon of this run is known.
+		if (name == "Terraria.GameContent.Generation.Dungeon.DungeonUtils.IsConsideredDungeonTile") return "crate::given::is_dungeon_tile(g, " + Expr(i.Arguments[0].Value) + ")";
 		if (name == "Terraria.Initializers.DyeInitializer.Load") return "crate::given::load_dyes(g)";
 		if (name == "Terraria.GameContent.UI.CustomCurrencyManager.Initialize") return "g.custom_currency_id.defender_medals.set(0)";
 		if (name == "Terraria.NPC.GiveTownUniqueDataToNPCsThatNeedIt") return "crate::given::town_npc_data(g, " + string.Join(", ", Args(i.Arguments).Select(a => a.Item2)) + ")";
@@ -2299,7 +2315,7 @@ sealed class Emit
 	{
 		if (d.Target is IAnonymousFunctionOperation f) return Lambda(f, (INamedTypeSymbol)d.Type);
 		if (d.Target is IMethodReferenceOperation { Method: { IsStatic: true } lm } && Facts.Play && Translator.Later(lm)) return "Fun::Cut(\"" + lm.ContainingType.Name + "." + lm.Name + "\")";
-		if (d.Target is IMethodReferenceOperation m && m.Method.IsStatic) { string path = _t.Method(m.Method, d.Syntax); if (Facts.Play && d.Type.Name is "HookFormat" or "GetStyleMethod") _t.HookMethods[m.Method.ContainingType.Name + "." + m.Method.Name] = (_t.Type(d.Type, d.Syntax), path); return "Fun::Method(\"" + path + "\", Rc::new(" + path + "))"; }
+		if (d.Target is IMethodReferenceOperation m && m.Method.IsStatic) { string path = _t.Method(m.Method, d.Syntax); if (Facts.Play && d.Type.Name is "HookFormat" or "GetStyleMethod" or "IsTileFitForTreeGroundTest" or "IsWallTypeFitForTreeBack" or "GroundValidTest") _t.HookMethods[m.Method.ContainingType.Name + "." + m.Method.Name] = (_t.Type(d.Type, d.Syntax), path); return "Fun::Method(\"" + path + "\", Rc::new(" + path + "))"; }
 		// A method of this object, or of a set: the object is kept, as in C#.
 		if (d.Target is IMethodReferenceOperation { Instance: { } on } mi && !mi.IsVirtual)
 		{

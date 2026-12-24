@@ -116,12 +116,6 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
-/// `GameContent.EmergencyStacking+Group.Contains` (EmergencyStacking.cs:65).
-#[inline]
-pub fn contains<'a>(g: &'a Gen, this: &Ref<emergency_stacking_group::Object>, mut item: Ref<item::Object>) -> bool {
-    return cut("not translated: EmergencyStacking.cs:67 `Conditions`: a field the state leaves out (a delegate)");
-}
-
 /// `GameContent.EmergencyStacking+Group..ctor` (EmergencyStacking.cs:40).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<emergency_stacking_group::Object> {

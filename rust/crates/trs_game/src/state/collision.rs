@@ -1226,9 +1226,7 @@ pub fn tile_collision<'a>(
                         } else if (((vector3.x + (width as f32)) <= vector4.x)
                             && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
                         {
-                            if ((i >= 1i32) && g.grid.at((i - 1i32), j).is_null()) {
-                                g.grid.at((i - 1i32), j).set_data(g.loose.add().data());
-                            }
+                            if ((i >= 1i32) && g.grid.at((i - 1i32), j).is_null()) {}
                             if ((!hoik || (i < 1i32))
                                 || (((tile::slope(g, g.grid.at((i - 1i32), j)) as i32) != 2i32) && ((tile::slope(g, g.grid.at((i - 1i32), j)) as i32) != 4i32)))
                             {
@@ -1244,9 +1242,7 @@ pub fn tile_collision<'a>(
                         } else if ((vector3.x >= (vector4.x + 16.0f32))
                             && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
                         {
-                            if g.grid.at((i + 1i32), j).is_null() {
-                                g.grid.at((i + 1i32), j).set_data(g.loose.add().data());
-                            }
+                            if g.grid.at((i + 1i32), j).is_null() {}
                             if (!hoik
                                 || (((tile::slope(g, g.grid.at((i + 1i32), j)) as i32) != 1i32) && ((tile::slope(g, g.grid.at((i + 1i32), j)) as i32) != 3i32)))
                             {

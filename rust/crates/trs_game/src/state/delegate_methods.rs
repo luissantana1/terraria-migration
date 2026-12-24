@@ -26,6 +26,25 @@ impl Statics {
     }
 }
 
+/// `DelegateMethods.CheckStopForSolids` (DelegateMethods.cs:746).
+#[inline]
+pub fn check_stop_for_solids<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    if ((((x < 0i32) || (x >= g.main.max_tiles_x.get())) || (y < 0i32)) || (y >= g.main.max_tiles_y.get())) {
+        return false;
+    }
+    if g.grid.at(x, y).is_null() {
+        return false;
+    }
+    if (((tile::active(g, g.grid.at(x, y)) && !tile::in_active(g, g.grid.at(x, y)))
+        && !unsafe { g.main.tile_solid_top.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get())
+        && unsafe { g.main.tile_solid.r() }.at((g.grid.at(x, y).type_.get() as i32) as usize).get())
+    {
+        g.delegate_methods.check_result_out.set(true);
+        return false;
+    }
+    return true;
+}
+
 /// What `Terraria.DelegateMethods` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.DelegateMethods") {

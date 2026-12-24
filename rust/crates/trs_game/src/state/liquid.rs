@@ -1351,7 +1351,7 @@ pub fn update_liquid<'a>(g: &'a Gen) {
                                 {
                                     let mut l: i32 = 0i32;
                                     while (l < g.main.max_sections_y.get()) {
-                                        cut::<()>("Netplay.Clients[j].TileSections[k, l]");
+                                        crate::sync::forget_section(g, j, k, l);
                                         l += 1;
                                     }
                                 }

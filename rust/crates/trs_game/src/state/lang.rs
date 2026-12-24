@@ -7,9 +7,3 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
 }
-
-/// `Lang.GetNPCNameValue` (Lang.cs:175).
-#[inline]
-pub fn get_npc_name_value<'a>(g: &'a Gen, mut net_id: i32) -> Str {
-    return cut::<Str>("Localization.LocalizedText.Value");
-}

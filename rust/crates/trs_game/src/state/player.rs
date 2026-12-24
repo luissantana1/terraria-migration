@@ -2454,7 +2454,7 @@ pub fn can_do_wire_stuff_here<'a>(g: &'a Gen, this: &Ref<player::Object>, mut x:
     }
     if !g.npc.downed_golem_boss.get() {
         if ((g.main.dual_dungeons_seed.get() && ((y as f64) > g.main.world_surface.get()))
-            && cut::<bool>("GameContent.Generation.Dungeon.DungeonGenerationStyleData.WallIsInStyle"))
+            && dungeon_generation_style_data::wall_is_in_style(g, &g.dungeon_generation_styles.temple.get(), (tile.wall.get() as i32), true, false))
         {
             return false;
         }
@@ -3875,6 +3875,12 @@ pub fn get_zone_overworld_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> 
     return bits_byte::get_item(g, &mut { this.zone3.get() }, 1i32);
 }
 
+/// `Player.get_ZoneRain` (Player.cs:3677).
+#[inline]
+pub fn get_zone_rain<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone3.get() }, 6i32);
+}
+
 /// `Player.get_ZoneSkyHeight` (Player.cs:3605).
 #[inline]
 pub fn get_zone_sky_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
@@ -4447,6 +4453,12 @@ pub fn reset_npc_slot_data<'a>(g: &'a Gen, mut npc_index: i32) {
             i += 1;
         }
     }
+}
+
+/// `Player.RollBadLuck` (Player.cs:18307).
+#[inline]
+pub fn roll_bad_luck<'a>(g: &'a Gen, this: &Ref<player::Object>, mut range: i32) -> i32 {
+    return luck::roll_bad_luck(g, this.luck.get(), range);
 }
 
 /// `Player.RollLuck` (Player.cs:18302).

@@ -69,7 +69,6 @@ pub fn new<'a>(g: &'a Gen) -> Ref<leashed_entity::Object> {
 }
 
 /// `GameContent.LeashedEntities.JumperLeashedCritter.PickNewTarget` (JumperLeashedCritter.cs:207).
-#[inline]
 pub fn pick_new_target<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     let mut num: i32 = i32_f64(((this.jumper_leashed_critter_max_jump_width.get() / 16.0f32) as f64));
     let mut num2: i32 = i32_f64(((this.jumper_leashed_critter_min_jump_width.get() / 16.0f32) as f64));
@@ -80,9 +79,26 @@ pub fn pick_new_target<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
     let mut flag: bool = (num3 >= num2);
     let mut flag2: bool = (num4 >= num2);
     if (flag || flag2) {
-        let mut num5: i32 = (if !(flag & flag2) { (if !flag { 1i32 } else { (-1i32) }) } else { ((cut::<i32>("Utilities.LCG32Random.Next") * 2i32) - 1i32) });
+        let mut num5: i32 = (if !(flag & flag2) {
+            (if !flag { 1i32 } else { (-1i32) })
+        } else {
+            (({
+                let v_ = &this.leashed_critter_rand;
+                let mut t_ = v_.get();
+                let r_ = lcg32_random::next_i32(g, &mut t_, 2i32);
+                v_.set(t_);
+                r_
+            } * 2i32)
+                - 1i32)
+        });
         let mut num6: i32 = (if (num5 < 1i32) { num3 } else { num4 });
-        let mut num7: i32 = cut::<i32>("Utilities.LCG32Random.Next");
+        let mut num7: i32 = {
+            let v_ = &this.leashed_critter_rand;
+            let mut t_ = v_.get();
+            let r_ = lcg32_random::next_i32_i32(g, &mut t_, 1i32, ((num6 / num) + 1i32));
+            v_.set(t_);
+            r_
+        };
         let mut num8: i32 = (num6 % num);
         if (num8 < num2) {
             num8 = 0i32;
@@ -98,7 +114,20 @@ pub fn pick_new_target<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
 /// `GameContent.LeashedEntities.JumperLeashedCritter.SetJumpCooldown` (JumperLeashedCritter.cs:99).
 #[inline]
 pub fn set_jump_cooldown<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
-    this.leashed_critter_wait_time.set((cut::<i32>("Utilities.LCG32Random.Next") as i16));
+    this.leashed_critter_wait_time.set(
+        ({
+            let v_ = &this.leashed_critter_rand;
+            let mut t_ = v_.get();
+            let r_ = lcg32_random::next_i32_i32(
+                g,
+                &mut t_,
+                this.jumper_leashed_critter_min_wait_time.get(),
+                (this.jumper_leashed_critter_max_wait_time.get() + 1i32),
+            );
+            v_.set(t_);
+            r_
+        } as i16),
+    );
 }
 
 /// `GameContent.LeashedEntities.JumperLeashedCritter.Spawn` (JumperLeashedCritter.cs:46).

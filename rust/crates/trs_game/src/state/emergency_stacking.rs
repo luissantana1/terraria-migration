@@ -249,7 +249,7 @@ pub fn get_group_lookup2<'a>(g: &'a Gen) -> Arr<Ref<emergency_stacking_group::Ob
                         let f3_: Fun<dyn for<'x> Fn(&'x Gen, Ref<emergency_stacking_group::Object>) -> bool> = {
                             let t = t.clone();
                             Fun::Known(Rc::new(move |g: &Gen, mut g_: Ref<emergency_stacking_group::Object>| -> bool {
-                                return emergency_stacking_group::contains(g, &g_, g.content_samples.items_by_type.get().get(&t));
+                                return crate::given::stack_group_has(g, &g_, &g.content_samples.items_by_type.get().get(&t), item::only_need_one_in_inventory);
                             }))
                         };
                         q3_.first_where(|x_| f3_.f()(g, x_))

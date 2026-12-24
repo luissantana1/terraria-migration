@@ -57,6 +57,67 @@ impl Statics {
     }
 }
 
+/// `GameContent.LightningGenerator.CalcRotations` (LightningGenerator.cs:251).
+#[inline]
+pub fn calc_rotations_vector2s<'a>(g: &'a Gen, mut positions: Arr<Vector2>) -> Arr<f32> {
+    let mut array: Arr<f32> = Arr::<f32>::new(positions.len());
+    lightning_generator::calc_rotations_vector2s_f32s(g, positions.clone(), array.clone());
+    return array.clone();
+}
+
+/// `GameContent.LightningGenerator.CalcRotations` (LightningGenerator.cs:258).
+#[inline]
+pub fn calc_rotations_vector2s_f32s<'a>(g: &'a Gen, mut positions: Arr<Vector2>, mut rotations: Arr<f32>) {
+    if (rotations.len() >= 2i32) {
+        let mut num: i32 = 0i32;
+        let mut num2: f32 = utils::to_rotation_vector2_(g, Vector2::op_subtraction(positions.at((0i32) as usize).get(), positions.at((1i32) as usize).get()));
+        rotations
+            .at(({
+                let o_ = num;
+                num = o_ + 1;
+                o_
+            }) as usize)
+            .set(num2);
+        while (num < (rotations.len() - 1i32)) {
+            let mut num3: f32 =
+                utils::to_rotation_vector2_(g, Vector2::op_subtraction(positions.at((num) as usize).get(), positions.at((num + 1i32) as usize).get()));
+            rotations
+                .at(({
+                    let o_ = num;
+                    num = o_ + 1;
+                    o_
+                }) as usize)
+                .set((num2 + (math_helper::wrap_angle((num3 - num2)) / 2.0f32)));
+            num2 = num3;
+        }
+        rotations.at((num) as usize).set(num2);
+        lightning_generator::smooth_rotations(g, rotations.clone());
+    }
+}
+
+/// `GameContent.LightningGenerator.CanHitTarget` (LightningGenerator.cs:288).
+#[inline]
+pub fn can_hit_target<'a>(
+    g: &'a Gen,
+    this: &Ref<lightning_generator::Object>,
+    mut seed: u32,
+    mut target_position: Vector2,
+    mut direction: Option<Vector2>,
+) -> bool {
+    return !lightning_generator::generate_list_bolt_u32_vector2_nullable_vector2_bool_bool(
+        g,
+        this,
+        Default::default(),
+        seed,
+        target_position,
+        direction,
+        false,
+        false,
+    )
+    .collided_with_tile
+    .get();
+}
+
 /// What `Terraria.GameContent.LightningGenerator` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.LightningGenerator") {
@@ -118,4 +179,272 @@ pub fn class_start<'a>(g: &'a Gen) {
             o_
         })
     });
+}
+
+/// `GameContent.LightningGenerator.GenerateBolt` (LightningGenerator.cs:116).
+pub fn generate_bolt<'a>(
+    g: &'a Gen,
+    this: &Ref<lightning_generator::Object>,
+    mut bolts: List<Ref<lightning_generator_bolt::Object>>,
+    mut seed: u32,
+    mut depth: i32,
+    mut calc_positions: bool,
+    mut start_pos: Vector2,
+    mut target_pos: Vector2,
+    mut rotation_strength: f32,
+    mut step_size: f32,
+    mut progress_range: float_range::Struct,
+) -> Ref<lightning_generator_bolt::Object> {
+    let mut l_cg32_random: lcg32_random::Struct = lcg32_random::new(g, seed);
+    let mut num: f32 = 0.0f32;
+    let mut array: Arr<f32> = Arr::<f32>::new(this.layers.get());
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, target_pos);
+    let mut vector: Vector2 = start_pos;
+    let mut value: Vector2 = Vector2::op_subtraction(target_pos, start_pos);
+    let mut num2: f32 = value.length();
+    value = Vector2::op_division_vector2_f32(value, num2);
+    let mut value2: Vector2 = Vector2::new_f32_f32(value.y, (-value.x));
+    let mut num3: i32 = i32_f64((math::max_f32(((num2 * 2.0f32) / step_size), 1.0f32) as f64));
+    let mut num4: i32 = 0i32;
+    let mut array2: Arr<Vector2> = (if calc_positions { Arr::<Vector2>::new(num3) } else { Default::default() });
+    let mut bolt: Ref<lightning_generator_bolt::Object> = {
+        let mut o_ = Ref::new(lightning_generator_bolt::Object::default());
+        o_.positions.set(array2.clone());
+        o_.fork_depth.set(depth);
+        o_.progress_range.set(progress_range);
+        o_
+    };
+    let mut i: i32 = Default::default();
+    {
+        i = 0i32;
+        'l1: while (i < num3) {
+            if calc_positions {
+                array2.at((i) as usize).set(vector);
+            }
+            let mut vector2: Vector2 = Vector2::op_subtraction(target_pos, vector);
+            let mut num5: f32 = Vector2::dot_vector2_vector2(vector2, value);
+            if (num5 < step_size) {
+                break 'l1;
+            }
+            let mut num6: f32 = math_helper::clamp((1.0f32 - (num5 / num2)), 0.0f32, 1.0f32);
+            if ((this.solid_tile_collision.get() && Point::op_inequality(utils::to_tile_coordinates_vector2(g, vector), point))
+                && lightning_generator::tile_collision(g, this, vector))
+            {
+                bolt.progress_range.set(float_range::new(g, progress_range.minimum, float_range::lerp(g, &mut progress_range, num6)));
+                bolt.collided_with_tile.set(true);
+                break 'l1;
+            }
+            vector2 = Vector2::op_division_vector2_f32(vector2, vector2.length());
+            let mut num7: f32 = (-Vector2::dot_vector2_vector2(vector2, value2));
+            let mut num8: f32 = math::max_f32(0.01f32, ((math::min_f32(num6, (1.0f32 - num6)) * this.perpendicular_deviation_factor.get()) * 2.0f32));
+            let mut num9: f32 = math_helper::clamp((num7 / num8), (-1.0f32), 1.0f32);
+            let mut layer: i32 = Default::default();
+            if lightning_generator::pick_layer_to_reroll(g, this, lcg32_random::next_double(g, &mut l_cg32_random), 0.5f32, &mut layer) {
+                let mut num10: f32 = rotation_strength;
+                {
+                    let mut num11: i32 = (this.layers.get() - 1i32);
+                    while (num11 > layer) {
+                        num10 = (num10 / this.layer_strength_factor.get());
+                        num11 -= 1;
+                    }
+                }
+                let mut num12: f32 = (((lcg32_random::next_double(g, &mut l_cg32_random) as f32) * 2.0f32) - 1.0f32);
+                num12 = (num12 + ((num9 - (num12 * math::abs_f32(num9))) / 2.0f32));
+                let mut num13: f32 = (num12 * num10);
+                let mut num14: f32 = array.at((layer) as usize).get();
+                let mut num15: f32 = (num13 - num14);
+                num = (num + num15);
+                array.at((layer) as usize).set(num13);
+                if (layer == (this.layers.get() - 1i32)) {
+                    let mut num16: f32 = lcg32_random::next_float(g, &mut l_cg32_random);
+                    let mut num17: f32 =
+                        utils::remap_f32_f32_f32_f32_f32_bool(g, (num4 as f32), 0.0f32, (this.max_forks_per_bolt.get() as f32), 1.0f32, 0.0f32, true);
+                    let mut num18: f32 = (num - (num15 * (1.0f32 + this.fork_reflect_angle_multiplier.get())));
+                    if (((((!bolts.is_null() && (math::abs_f32(num15) >= (rotation_strength * this.fork_generation_threshold_angle_fraction.get())))
+                        && float_range::contains(g, &mut { this.fork_progress_range.get() }, num6))
+                        && (depth < this.max_fork_depth.get()))
+                        && (num16 < num17))
+                        && (math::abs_f32(num18) < 1.3962635f32))
+                    {
+                        num4 += 1;
+                        let mut num19: f32 = ((1.0f32 - num6) * this.fork_length_multiplier.get());
+                        let mut target_pos2: Vector2 = Vector2::op_addition(
+                            vector,
+                            Vector2::op_multiply_vector2_f32(
+                                Vector2::op_multiply_vector2_f32(utils::rotated_by_vector2_f64_vector2(g, vector2, (num18 as f64), Default::default()), num2),
+                                num19,
+                            ),
+                        );
+                        lightning_generator::generate_bolt(
+                            g,
+                            this,
+                            bolts.clone(),
+                            (l_cg32_random.state + 1u32),
+                            (depth + 1i32),
+                            calc_positions,
+                            vector,
+                            target_pos2,
+                            (rotation_strength * this.fork_rotation_strength_multiplier.get()),
+                            (step_size * this.fork_step_size_multiplier.get()),
+                            float_range::new(g, float_range::lerp(g, &mut progress_range, num6), float_range::lerp(g, &mut progress_range, (num6 + num19))),
+                        );
+                    }
+                }
+            }
+            let mut num20: f32 = utils::remap_f32_f32_f32_f32_f32_bool(g, num6, this.reduce_randomness_after.get(), 1.0f32, 0.0f32, 1.0f32, true);
+            num20 = (num20 + utils::remap_f32_f32_f32_f32_f32_bool(g, math::abs_f32(num9), 0.5f32, 1.0f32, 0.0f32, 1.0f32, true));
+            if lightning_generator::pick_high_layer_to_reroll(g, this, lcg32_random::next_double(g, &mut l_cg32_random), num20, &mut layer) {
+                num = (num - array.at((layer) as usize).get());
+                array.at((layer) as usize).set(0.0f32);
+            }
+            vector = Vector2::op_addition(
+                vector,
+                Vector2::op_multiply_vector2_f32(utils::rotated_by_vector2_f64_vector2(g, vector2, (num as f64), Default::default()), step_size),
+            );
+            i += 1;
+        }
+    }
+    if (calc_positions && (i < num3)) {
+        {
+            let z_ = array2.clone().resized((i + 1i32));
+            array2 = z_;
+        };
+        bolt.positions.set(array2.clone());
+    }
+    if (!bolts.is_null() && (lightning_generator_bolt::get_is_main_bolt(g, &bolt) || (i > 2i32))) {
+        bolts.add(bolt.clone());
+    }
+    return bolt.clone();
+}
+
+/// `GameContent.LightningGenerator.Generate` (LightningGenerator.cs:298).
+#[inline]
+pub fn generate_list_bolt_u32_vector2_nullable_vector2_bool_bool<'a>(
+    g: &'a Gen,
+    this: &Ref<lightning_generator::Object>,
+    mut bolts: List<Ref<lightning_generator_bolt::Object>>,
+    mut seed: u32,
+    mut target_position: Vector2,
+    mut direction: Option<Vector2>,
+    mut calc_positions: bool,
+    mut calc_rotations: bool,
+) -> Ref<lightning_generator_bolt::Object> {
+    return lightning_generator::generate_list_bolt_u32_vector2_vector2_bool_bool(
+        g,
+        this,
+        bolts.clone(),
+        seed,
+        target_position,
+        (match direction {
+            Some(c_) => c_,
+            None => Vector2::unit_y(),
+        }),
+        calc_positions,
+        calc_rotations,
+    );
+}
+
+/// `GameContent.LightningGenerator.Generate` (LightningGenerator.cs:102).
+#[inline]
+pub fn generate_list_bolt_u32_vector2_vector2_bool_bool<'a>(
+    g: &'a Gen,
+    this: &Ref<lightning_generator::Object>,
+    mut bolts: List<Ref<lightning_generator_bolt::Object>>,
+    mut seed: u32,
+    mut target_position: Vector2,
+    mut direction: Vector2,
+    mut calc_positions: bool,
+    mut calc_rotations: bool,
+) -> Ref<lightning_generator_bolt::Object> {
+    direction = Vector2::op_multiply_vector2_f32(
+        utils::rotated_by_vector2_f64_vector2(
+            g,
+            direction,
+            (((lcg32_random::next_double(g, &mut { lcg32_random::new(g, seed) }) * 2.0f64) - 1.0f64) * (this.source_rotation_limit.get() as f64)),
+            Default::default(),
+        ),
+        this.length.get(),
+    );
+    let mut result: Ref<lightning_generator_bolt::Object> = lightning_generator::generate_bolt(
+        g,
+        this,
+        bolts.clone(),
+        seed,
+        0i32,
+        calc_positions,
+        Vector2::op_subtraction(target_position, direction),
+        target_position,
+        this.rotation_strength.get(),
+        (this.step_size.get() as f32),
+        float_range::new(g, 0.0f32, 1.0f32),
+    );
+    if calc_rotations {
+        {
+            let s1_ = bolts.clone();
+            for i1_ in 0..s1_.count() {
+                let mut bolt: Ref<lightning_generator_bolt::Object> = s1_.get(i1_);
+                bolt.rotations.set(lightning_generator::calc_rotations_vector2s(g, bolt.positions.get()));
+            }
+        }
+    }
+    return result.clone();
+}
+
+/// `GameContent.LightningGenerator.PickHighLayerToReroll` (LightningGenerator.cs:241).
+#[inline]
+pub fn pick_high_layer_to_reroll<'a>(g: &'a Gen, this: &Ref<lightning_generator::Object>, mut r: f64, mut chance: f32, layer: &mut i32) -> bool {
+    if !lightning_generator::pick_layer_to_reroll(g, this, r, chance, &mut (*layer)) {
+        return false;
+    }
+    (*layer) = ((this.layers.get() - 1i32) - (*layer));
+    return true;
+}
+
+/// `GameContent.LightningGenerator.PickLayerToReroll` (LightningGenerator.cs:228).
+#[inline]
+pub fn pick_layer_to_reroll<'a>(g: &'a Gen, this: &Ref<lightning_generator::Object>, mut r: f64, mut chance: f32, layer: &mut i32) -> bool {
+    {
+        (*layer) = 0i32;
+        while ((*layer) < this.layers.get()) {
+            if (r >= ((1.0f32 - chance) as f64)) {
+                return true;
+            }
+            r = (r / (chance as f64));
+            (*layer) += 1;
+        }
+    }
+    return false;
+}
+
+/// `GameContent.LightningGenerator.SmoothRotations` (LightningGenerator.cs:276).
+#[inline]
+pub fn smooth_rotations<'a>(g: &'a Gen, mut rotations: Arr<f32>) {
+    let mut num: f32 = rotations.at((0i32) as usize).get();
+    {
+        let mut i: i32 = 1i32;
+        while (i < (rotations.len() - 1i32)) {
+            let mut num2: f32 = rotations.at((i) as usize).get();
+            let mut num3: f32 = rotations.at((i + 1i32) as usize).get();
+            rotations.at((i) as usize).set((num2 + ((math_helper::wrap_angle((num - num2)) + math_helper::wrap_angle((num3 - num2))) / 2.0f32)));
+            num = num2;
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.LightningGenerator.TileCollision` (LightningGenerator.cs:209).
+#[inline]
+pub fn tile_collision<'a>(g: &'a Gen, this: &Ref<lightning_generator::Object>, mut pos: Vector2) -> bool {
+    let mut p: Point = utils::to_tile_coordinates_vector2(g, pos);
+    if (!world_gen::in_world_point_i32(g, p, 0i32) || g.grid.at(p.x, p.y).is_null()) {
+        return false;
+    }
+    if world_gen::solid_or_sloped_tile_i32_i32_bool(g, p.x, p.y, false) {
+        return true;
+    }
+    let mut liquid: i32 = (g.grid.at(p.x, p.y).liquid.get() as i32);
+    if ((liquid > 0i32) && ((i32_f64((pos.y as f64)) % 16i32) > ((16i32 * (255i32 - liquid)) / 255i32))) {
+        return true;
+    }
+    return false;
 }

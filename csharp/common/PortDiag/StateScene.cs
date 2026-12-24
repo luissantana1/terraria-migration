@@ -68,6 +68,28 @@ internal static class StateScene
 		Console.WriteLine("[SCENE] " + cells.Count + " pieces of furniture in " + rows + " rows, " + _lines.Count + " calls; not placeable: " + string.Join(" ", _skipped));
 	}
 
+	/// For the other scenes: the calls so far, a hash of `Main.rand`, a hash of the tiles around a place.
+	internal static void Begin(string dir) { _lines = new List<string>(); _atFile = Path.Combine(dir, "at.txt"); }
+	internal static List<string> Lines => _lines;
+	internal static string Now { set => _at = value; }
+	internal static ulong Random()
+	{
+		ulong r = 14695981039346656037UL + (ulong)Convert.ToInt64(Inext.GetValue(Main.rand));
+		foreach (int s in (int[])Seeds.GetValue(Main.rand)) r = (r ^ (uint)s) * 1099511628211UL;
+		return r;
+	}
+	internal static ulong Tiles(int a, int b)
+	{
+		ulong t = 14695981039346656037UL;
+		for (int x = Math.Max(a - 12, 0); x < Math.Min(a + 18, Main.maxTilesX); x++)
+			for (int y = Math.Max(b - 12, 0); y < Math.Min(b + 18, Main.maxTilesY); y++)
+			{
+				Tile o = Main.tile[x, y];
+				foreach (uint v in new[] { o.type, o.wall, (uint)(ushort)o.frameX, (uint)(ushort)o.frameY, o.liquid, (uint)(ushort)o.sTileHeader, o.bTileHeader }) t = (t ^ v) * 1099511628211UL;
+			}
+		return t;
+	}
+
 	private static void Written(Action write) { _lines.Add("W 0 0 0 0"); write(); }
 
 	private static void Call(char kind, int a, int b, int c, int d)

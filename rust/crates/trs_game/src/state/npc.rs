@@ -657,6 +657,52 @@ impl Statics {
     }
 }
 
+/// `NPC.AnyDanger` (NPC.cs:81228).
+pub fn any_danger<'a>(g: &'a Gen, mut quick_boss_npc_check: bool, mut ignore_pillars_and_moonlord_countdown: bool, mut ignore_invasions: bool) -> bool {
+    let mut flag: bool = false;
+    if (!ignore_pillars_and_moonlord_countdown && (g.npc.moon_lord_countdown.get() > 0i32)) {
+        flag = true;
+    }
+    if ((g.main.invasion_type.get() > 0i32) && !ignore_invasions) {
+        flag = true;
+    }
+    if ((g.main.snow_moon.get() || g.main.pumpkin_moon.get()) || g.dd2_event.ongoing.get()) {
+        flag = true;
+    }
+    if !flag {
+        if quick_boss_npc_check {
+            flag = (flag | g.main_current_frame_flags.any_active_boss_npc.get());
+        } else {
+            {
+                let mut i: i32 = 0i32;
+                while (i < g.main.max_np_cs.get()) {
+                    'c1: {
+                        if (!unsafe { g.main.npc.r() }.at((i) as usize).get().active.get()
+                            || (!unsafe { g.main.npc.r() }.at((i) as usize).get().boss.get()
+                                && !unsafe { g.npcid_sets.danger_that_prevents_other_dangers.r() }
+                                    .at((unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get()) as usize)
+                                    .get()))
+                        {
+                            break 'c1;
+                        }
+                        if ignore_pillars_and_moonlord_countdown {
+                            match unsafe { g.main.npc.r() }.at((i) as usize).get().type_.get() {
+                                422i32 | 493i32 | 507i32 | 517i32 => {
+                                    break 'c1;
+                                }
+                                _ => {}
+                            }
+                        }
+                        flag = true;
+                    }
+                    i += 1;
+                }
+            }
+        }
+    }
+    return flag;
+}
+
 /// `NPC.AnyNPCs` (NPC.cs:91143).
 #[inline]
 pub fn any_np_cs<'a>(g: &'a Gen, mut type_: i32) -> bool {
@@ -1326,6 +1372,12 @@ pub fn get_shield_strength_tower_max<'a>(g: &'a Gen) -> i32 {
     return num;
 }
 
+/// `NPC.GetSpawnSourceForTownSpawn` (NPC.cs:92061).
+#[inline]
+pub fn get_spawn_source_for_town_spawn<'a>(g: &'a Gen) -> Source {
+    return Source("EntitySource_SpawnNPC");
+}
+
 /// `NPC.GetSpawnSource_NPCRelease` (NPC.cs:92031).
 #[inline]
 pub fn get_spawn_source_npc_release<'a>(g: &'a Gen, mut who_released_it: i32) -> Source {
@@ -1413,7 +1465,7 @@ pub fn get_too_windy_for_butterflies<'a>(g: &'a Gen) -> bool {
 /// `NPC.get_TypeName` (NPC.cs:6758).
 #[inline]
 pub fn get_type_name<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Str {
-    return lang::get_npc_name_value(g, this.net_id.get());
+    return crate::given::npc_name(this.net_id.get());
 }
 
 /// `NPC.getZenithSeedAdjustmentsBeforeEverything` (NPC.cs:17969).

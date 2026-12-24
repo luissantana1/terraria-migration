@@ -6488,6 +6488,18 @@ pub fn get_is_camera_tracking_object<'a>(g: &'a Gen) -> bool {
     return main::get_object_tracking_camera_pan(g, &mut tracked_position, &mut pan_rate, &mut double_rate_dist);
 }
 
+/// `Main.get_IsItRaining` (Main.cs:2682).
+#[inline]
+pub fn get_is_it_raining<'a>(g: &'a Gen) -> bool {
+    return (g.main.cloud_alpha.get() > 0.0f32);
+}
+
+/// `Main.get_IsItStorming` (Main.cs:3001).
+#[inline]
+pub fn get_is_it_storming<'a>(g: &'a Gen) -> bool {
+    return g.main.should_use_storm_music.get();
+}
+
 /// `Main.get_IsJourneyMode` (Main.cs:2719).
 #[inline]
 pub fn get_is_journey_mode<'a>(g: &'a Gen) -> bool {
@@ -6516,6 +6528,12 @@ pub fn get_local_player<'a>(g: &'a Gen) -> Ref<player::Object> {
 #[inline]
 pub fn get_master_mode<'a>(g: &'a Gen) -> bool {
     return (main::get_difficulty(g) >= g.game_difficulty_level.master.get());
+}
+
+/// `Main.get_NoFunctionalSurface` (Main.cs:2721).
+#[inline]
+pub fn get_no_functional_surface<'a>(g: &'a Gen) -> bool {
+    return (g.main.world_surface.get() <= 30.0f64);
 }
 
 /// `Main.GetObjectTrackingCameraPan` (Main.cs:64097).

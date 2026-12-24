@@ -57,7 +57,9 @@ pub fn scan_zones_for<'a>(g: &'a Gen, this: &mut npc_spawning_flags_for_dual_dun
             }
         }
         1u16 | 38u16 => {
-            if (((wall as i32) > 0i32) && cut::<bool>("GameContent.Generation.Dungeon.DungeonGenerationStyleData.WallIsInStyle")) {
+            if (((wall as i32) > 0i32)
+                && dungeon_generation_style_data::wall_is_in_style(g, &g.dungeon_generation_styles.cavern.get(), (wall as i32), false, false))
+            {
                 result = true;
             }
         }
@@ -105,12 +107,14 @@ pub fn scan_zones_for<'a>(g: &'a Gen, this: &mut npc_spawning_flags_for_dual_dun
         _ => {}
     }
     if (((type_ as i32) == 123i32) && ((wall as i32) > 0i32)) {
-        if (((wall as i32) > 0i32) && cut::<bool>("GameContent.Generation.Dungeon.DungeonGenerationStyleData.WallIsInStyle")) {
+        if (((wall as i32) > 0i32)
+            && dungeon_generation_style_data::wall_is_in_style(g, &g.dungeon_generation_styles.cavern.get(), (wall as i32), false, false))
+        {
             result = true;
         } else if unsafe { g.wall_id_sets.dual_dungeons_jungle_biome_walls.r() }.at((wall as i32) as usize).get() {
             this.zone_jungle = true;
             result = true;
-        } else if ((wall as i32) == (cut::<u16>("GameContent.Generation.Dungeon.DungeonGenerationStyleData.BrickWallType") as i32)) {
+        } else if ((wall as i32) == (g.dungeon_generation_styles.temple.get().brick_wall_type.get() as i32)) {
             this.zone_lihzhard_temple = true;
             result = true;
         }

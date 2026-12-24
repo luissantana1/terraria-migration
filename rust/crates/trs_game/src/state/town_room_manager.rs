@@ -14,6 +14,52 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.TownRoomManager.AddOccupantsToList` (TownRoomManager.cs:17).
+#[inline]
+pub fn add_occupants_to_list_i32_i32_list_i32<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut x: i32, mut y: i32, mut occupants_list: List<i32>) {
+    town_room_manager::add_occupants_to_list_point_list_i32(g, this, Point::new(x, y), occupants_list.clone());
+}
+
+/// `GameContent.TownRoomManager.AddOccupantsToList` (TownRoomManager.cs:22).
+#[inline]
+pub fn add_occupants_to_list_point_list_i32<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut tile_position: Point, mut occupants: List<i32>) {
+    {
+        let s1_ = this.room_location_pairs.get();
+        for i1_ in 0..s1_.count() {
+            let mut room_location_pair: Ref<Pair<i32, Point>> = s1_.get(i1_);
+            if Point::op_equality(room_location_pair.item2.get(), tile_position) {
+                occupants.add(room_location_pair.item1.get());
+            }
+        }
+    }
+}
+
+/// `GameContent.TownRoomManager.CanNPCsLiveWithEachOther` (TownRoomManager.cs:144).
+#[inline]
+pub fn can_np_cs_live_with_each_other_i32_npc<'a>(
+    g: &'a Gen,
+    this: &Ref<town_room_manager::Object>,
+    mut npc1_by_type: i32,
+    mut npc2: Ref<npc::Object>,
+) -> bool {
+    let mut value: Ref<npc::Object> = Default::default();
+    if !g.content_samples.npcs_by_net_id.get().try_get_value(&npc1_by_type, &mut value) {
+        return true;
+    }
+    return town_room_manager::can_np_cs_live_with_each_other_npc_npc(g, this, value.clone(), npc2.clone());
+}
+
+/// `GameContent.TownRoomManager.CanNPCsLiveWithEachOther` (TownRoomManager.cs:153).
+#[inline]
+pub fn can_np_cs_live_with_each_other_npc_npc<'a>(
+    g: &'a Gen,
+    this: &Ref<town_room_manager::Object>,
+    mut npc1: Ref<npc::Object>,
+    mut npc2: Ref<npc::Object>,
+) -> bool {
+    return (npc1.housing_category.get() != npc2.housing_category.get());
+}
+
 /// What `Terraria.GameContent.TownRoomManager` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.TownRoomManager") {
@@ -53,6 +99,12 @@ pub fn has_room<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut npc_i
     }
     (*room_position) = Point::new(0i32, 0i32);
     return false;
+}
+
+/// `GameContent.TownRoomManager.HasRoomQuick` (TownRoomManager.cs:33).
+#[inline]
+pub fn has_room_quick<'a>(g: &'a Gen, this: &Ref<town_room_manager::Object>, mut npc_id: i32) -> bool {
+    return unsafe { this.has_room.r() }.at((npc_id) as usize).get();
 }
 
 /// `GameContent.TownRoomManager.KickOut` (TownRoomManager.cs:78).
