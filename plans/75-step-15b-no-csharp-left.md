@@ -224,3 +224,22 @@ Drop rules, fishing rules, bestiary and its order, shop preferences, townspeople
 - **Not run yet:** the code that uses these tables. A trial with `ItemDropResolver.TryDropping`, `FishDropRuleList.TryGetItemDropType`, `ShopHelper.GetShoppingSettings` and `TownNPCProfiles.GetHeadIndexSafe` as roots translated 196 more methods; the 14 stops are all texts (happiness report, an NPC's given name). They are called with their callers in 15b-5 to 15b-7.
 - **The check** also spoils a drop's chance, a drop rule's class, a catch's chance, what the Guide likes, the King Slime's place in the bestiary and a Journey power's number on every run; each is found.
 - **Checks:** both translator outputs up to date; crate tests; ten generated worlds; `game_state_check` on `new` and `played`; `game_start_check` with and without `--initialize`; `tools/game-calls.sh` with seeds 12345 and 777; server, host and client build.
+
+## 15b-2e status (2026-12-24): done, 15b-2 closed
+
+**Every field of the start state is equal, or on a list with its reason and its step.** 2,991 static fields are held; 2 differ after `Main.Initialize` (`travelShop`, `Main.rand`: 15b-7). 349 fields are left out.
+
+- **The steps of the left-out fields:** `tools/worldgen-translate/left_out_steps.txt` has the rules (by name or by reason, the first that fits), `run-state.sh` writes the step as third column of `state/left_out.txt`. It stops on a field without a step and on a rule that no field fits, so a new left-out field needs a decision. Counts: client 200 (drawing, sound, texts, menus), 15b-3 22, 15b-4 14, 15b-5 18, 15b-6 9, 15b-7 55 (21 of them the stream of the leashed critters, 27 achievements), 15b-9 7, 13 one (`tServer`), held elsewhere 4, never needed 19 (locks between threads, the window's events and base class, hooks for other programs).
+- **One copy of each table:** what exists twice, and which one stays:
+
+| Table | Copies | Decision |
+|---|---|---|
+| Dye numbers | `lookup_table.rs`, `trs_worldgen/src/items.rs` | **one now:** `terraria_rs` (`native_lookups::dye_armor`, `dye_hair`); the list in `trs_worldgen` is gone |
+| Item defaults, prefix effects, variants chosen | `terraria_rs` | one already: `Game` and the generator call it |
+| Sets (`content_sets.rs`, `id_sets.rs`, `trs_world/src/tables.rs`), recipes, drop rules, fishing rules, mounts, minecarts, armour sets, prefix lists, pets, item variants, projectile defaults | `terraria_rs` or `trs_world`, and the state `Game::initialize` makes | **both stay until 15b-12.** The game of today (C# host, client) reads the first and has no `Game`; the translated code reads the second. After the switch (15b-10) the native modules can get theirs from `Game`, or the state is filled from the tables: decide in 15b-12, when only one reader is left |
+| NPC frame counts, the items of banners | `trs_present`, `trs_ui`, and the state | the client's copies stay: it has no `Game` when it joins a server |
+
+- **They cannot drift apart meanwhile:** `cargo test -p trs_game` (`tests/one_table.rs`, 0.6 s) runs `Game::initialize` and compares it with each of these tables: more than 600 copies of sets, all recipes with their lookups, groups and materials, all 1,101 drop rules by NPC, the fishing rules, 66 mounts with their delegates, the tracks, the armour sets with their effects, prefixes, pets, variants, 1,135 projectiles, NPC frames, banners. All are equal. A wrong value in seven of the ten parts (sets, recipes, drops, fishing, mounts, armour sets, projectiles) is found on every run.
+- **Two differences that are right:** the projectile table's `correctSlopeCollision` is `Main.projPet`, which vanilla fills after it makes its samples; six projectiles get a random size. The test accounts for both.
+- **Not compared:** what a fishing condition tests (only that the same one stands in the same places); the shop, loot bag and travelling merchant tables, which have no counterpart in the state (15b-5, 15b-7); the client's bestiary, tooltip, dye shader and other drawing tables; `BANNER_TO_NPC` and `NPC_TO_BANNER`.
+- **Checks:** both translator outputs up to date; crate tests; ten generated worlds; `game_state_check` on `new` and `played`; `game_start_check` with and without `--initialize`; `tools/game-calls.sh` with seeds 12345 and 777; server, host and client build.

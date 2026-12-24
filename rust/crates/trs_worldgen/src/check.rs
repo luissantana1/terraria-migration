@@ -25,10 +25,17 @@ pub trait Fields: Default + 'static {
 
 /// A variable, whatever its type.
 pub trait Field {
+    /// The variable itself, for code that knows its type.
+    fn any(&self) -> Option<&dyn Any> {
+        None
+    }
     fn load(&self, v: &Value, l: &mut Loader);
     fn check(&self, v: &Value, c: &mut Checker, path: &str);
 }
 impl<T: Val> Field for Var<T> {
+    fn any(&self) -> Option<&dyn Any> {
+        Some(self)
+    }
     fn load(&self, v: &Value, l: &mut Loader) {
         self.set(T::load(v, l));
     }

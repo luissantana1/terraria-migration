@@ -3155,7 +3155,7 @@ pub mod npc_interact_cmd;
 pub mod custom_currency;
 pub mod pick_movement;
 pub(crate) mod minecart;
-pub(crate) mod minecart_table;
+pub mod minecart_table;
 // Plan 61 (ABI 42): mounts and minecarts. The generated record first (unit 43).
 pub mod mount_record;
 pub mod mount_data_table;

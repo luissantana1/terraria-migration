@@ -1,0 +1,110 @@
+# Plan 75, 15b-2e: which step takes over a field the native state does not hold (state/left_out.txt, third column).
+# <the field's C# name, or its start and a *>|=<start of the reason> <tab> <step>. The first line that fits counts; run-state.sh stops on a field without one.
+# client: only drawing, sound, texts or menus, the client has its own. done: a native version stands elsewhere. never: nothing to keep.
+
+# Held elsewhere
+Terraria.Main.tile	done: the tile store (15b-0)
+Terraria.GameContent.Items.ItemVariantCondition.IsMet	done: given.rs, variant_wanted
+Terraria.WorldGen._generator	done: trs_worldgen
+Terraria.Main.AutogenProgress	done: trs_worldgen
+
+# Never needed
+Terraria.Main.CurrentInputTextTakerOverride	client
+Terraria.Mount._mountSpecificData	15b-5
+Terraria.Projectile.customHitbox	15b-6
+=outside: object	never: a lock between threads
+=the class Terraria.Main has the base class	never: the window's base class
+Terraria.Server.Game.*	never: the window's events
+Terraria.Main.OnTickForThirdPartySoftwareOnly	never: for other programs
+Terraria.WorldGen+Hooks.OnWorldGenConfigProcess	never: for other programs
+
+# Files
+Terraria.IO.*	15b-3
+Terraria.WorldGen.Manifest	15b-3
+Terraria.WorldGen+Hooks.OnWorldLoad	15b-3
+
+# The world
+Terraria.WorldGen+SecretSeed._sound	client
+Terraria.WorldGen.roomTiles	15b-6
+Terraria.WorldGen*	15b-4
+Terraria.Utils._floodFillBitset	15b-4
+
+# Players and items
+Terraria.GetItemSettings.*	15b-5
+Terraria.GameContent.EmergencyStacking*	15b-5
+Terraria.GameContent.DoorOpeningHelper*	15b-5
+Terraria.GameContent.ObjectInteractions.*	15b-5
+Terraria.Player+Hooks.OnEnterWorld	15b-5
+
+# NPCs and projectiles
+Terraria.NPC.MoonLordAttacksArray	15b-6
+Terraria.ID.ProjectileID+Sets.ExtendedCanHitCheckSearch	15b-6
+Terraria.Projectile._cachedConditions*	15b-6
+Terraria.GameContent.InvasionDamageTracker.*	15b-6
+Terraria.GameContent.NPCDamageTracker*	15b-6
+Terraria.GameContent.OneTimeDialogue.*	15b-6
+
+# Events and small systems
+Terraria.Achievements.Achievement.Description	client
+Terraria.Achievements.Achievement.FriendlyName	client
+Terraria.Achievements.*	15b-7
+Terraria.GameContent.Achievements.*	15b-7
+Terraria.GameContent.Ambience.AmbienceServer.*	15b-7
+Terraria.GameContent.LeashedEntities.*	15b-7
+Terraria.DataStructures.ActiveSections.*	15b-7
+Terraria.DataStructures.TileEntity.*	15b-7
+Terraria.Lang._globalSubstitutions	15b-7
+Terraria.Utils._substitutionRegex	15b-7
+
+# The main loop
+Terraria.Main._mainThreadActions	15b-9
+Terraria.Main.DelayedProcesses*	15b-9
+Terraria.Main.OnTickForInternalCodeOnly	15b-9
+Terraria.Main.saveTime	15b-9
+Terraria.Main.OnEngine*	15b-9
+Terraria.Main.tServer	13
+
+# Names of kinds as text, used by the files
+=outside: ReLogic.Reflection.IdDictionary	15b-3
+
+# The client's: only drawing, sound, texts, input and menus
+=outside: Microsoft.Xna.	client
+=the type Microsoft.Xna.	client
+=outside: ReLogic.	client
+=outside: Terraria.Graphics.	client
+=outside: Terraria.GameContent.UI.	client
+=outside: Terraria.GameContent.Animations.	client
+=outside: Terraria.GameContent.ChromaHotkeyPainter	client
+=outside: Terraria.GameContent.Drawing.	client
+=outside: Terraria.GameContent.Bestiary.IEntryIcon	client
+=outside: Terraria.UI.	client
+=outside: Terraria.Map.	client
+=outside: Terraria.Audio.	client
+=outside: Terraria.Localization.	client
+=outside: Terraria.CombatText[]	client
+=outside: Terraria.Dust[]	client
+=outside: Terraria.Gore[]	client
+=outside: Terraria.Rain[]	client
+=the type Terraria.DataStructures.IBuffTextHandler	client
+=the type Terraria.ID.TorchID.ITorchLightProvider	client
+=the type Terraria.ID.NPCID.Sets.NPCPortraitProvider	client
+=the type Terraria.GameContent.INeedRenderTargetContent	client
+Terraria.GameContent.Bestiary.BestiaryDatabase.*	client
+Terraria.GameContent.AssetSourceController.*	client
+Terraria.GameContent.Liquid.LiquidRenderer.*	client
+Terraria.GameContent.Golf.FancyGolfPredictionLine.*	client
+Terraria.DataStructures.SettingsForCharacterPreview.*	client
+Terraria.RecipeGroup.GetText	client
+Terraria.Player._visualClone*	client
+=the clock: when a client sends its slider again	client
+Terraria.GameContent.Profiles+VariantNPCProfile._variantTextures	client
+Terraria.Utils.charLengths	client
+Terraria.Main.fpsTimer	client
+Terraria.Main.splashTimer	client
+Terraria.Main.CurrentDrawnEntity	client
+Terraria.Main._pendingCharacterSelect	client
+Terraria.Main.OnPostDraw	client
+Terraria.Main.OnPostFullscreenMapDraw	client
+Terraria.Main.OnPreDraw	client
+Terraria.Main.OnRenderTargets*	client
+Terraria.Main.OnResolutionChanged	client

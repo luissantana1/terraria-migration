@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use terraria_rs::item::defaults::{ColorSource, ColorValue};
 use terraria_rs::item::defaults_env::{run_defaults, Inputs, ERR_DYE_REQUEST};
 use terraria_rs::item::{defaults_table::VANILLA_ITEM_COUNT, prefix::prefix_item};
-use trs_worldgen::items::{dye_number, DYES, HAIR_DYES};
+use terraria_rs::item::native_lookups::{dye_armor, dye_hair};
 use trs_worldgen::rt::{throw, Arr, Ref, Str};
 use trs_worldgen::tile::TileRef;
 use trs_worldgen::vals::Color;
@@ -96,7 +96,7 @@ pub fn item_set_defaults(g: &Game, item: &Ref<item::Object>, type_: i32, variant
             conditions: on.iter().enumerate().filter(|c| *c.1).map(|c| 1 << c.0).sum(),
             infected_seed: m.infected_seed.get(),
             dye_types: asked,
-            dye: asked.map(|t| (dye_number(&DYES, t, 0), dye_number(&HAIR_DYES, t, -1))),
+            dye: asked.map(|t| (dye_armor(t), dye_hair(t))),
         };
         match run_defaults(&inputs, &mut r, type_, wanted) {
             (Err(ERR_DYE_REQUEST), Some(other)) => asked[1] = other,
@@ -288,12 +288,12 @@ pub fn map_array<T: Clone, R: Clone>(a: &Arr<T>, f: impl Fn(T) -> R) -> Arr<R> {
 
 /// `GameShaders.Armor.GetShaderIdFromItemId`: the shaders themselves are the client's.
 pub fn dye_id(item: i32) -> i32 {
-    dye_number(&DYES, item, 0) as i32
+    dye_armor(item)
 }
 
 /// `GameShaders.Hair.GetShaderIdFromItemId`.
 pub fn hair_dye_id(item: i32) -> i16 {
-    dye_number(&HAIR_DYES, item, -1) as i16
+    dye_hair(item) as i16
 }
 
 /// `DyeInitializer.Load`, without the shaders.

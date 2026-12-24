@@ -53,16 +53,16 @@ pub(crate) fn context_next(max:i32)->Result<i32,i32>{let mut g=CONTEXT_RNG.lock(
 
 // ---- FishDropRules ------------------------------------------------------------------------------------------------
 #[derive(Clone,Copy,Debug,PartialEq)]
-pub(crate) enum C{Hard,Early,InLava,InHoney,Junk,Crate,AnyEnemies,CanLava,Dungeon,Beach,Hallow,Mushroom,TrueDesert,TrueSnow,Remix,H1,H1And2,HAbove1,HAboveAnd1,HUnder2,HAbove2,H0,H3,UnderRock,
+pub enum C{Hard,Early,InLava,InHoney,Junk,Crate,AnyEnemies,CanLava,Dungeon,Beach,Hallow,Mushroom,TrueDesert,TrueSnow,Remix,H1,H1And2,HAbove1,HAboveAnd1,HUnder2,HAbove2,H0,H3,UnderRock,
     Corruption,Crimson,Jungle,Snow,Desert,HallowDesert,Ocean,Water1000,BloodMoon,NoCombatBook,Quest(i32),QuestRemix(i32)}
 #[derive(Clone,Copy,Debug,PartialEq)]
-pub(crate) enum R{Any,Legendary,VeryRare,Rare,Uncommon,Common,Bomb,UncommonOrCommon}
+pub enum R{Any,Legendary,VeryRare,Rare,Uncommon,Common,Bomb,UncommonOrCommon}
 impl R{
-    fn frequency(self)->f32{match self{R::Any=>1.0,R::Legendary=>0.1,R::VeryRare=>0.25,R::Rare=>0.4,R::Uncommon=>0.8,R::Common=>1.0,R::Bomb=>0.6,R::UncommonOrCommon=>1.0}}
+    pub fn frequency(self)->f32{match self{R::Any=>1.0,R::Legendary=>0.1,R::VeryRare=>0.25,R::Rare=>0.4,R::Uncommon=>0.8,R::Common=>1.0,R::Bomb=>0.6,R::UncommonOrCommon=>1.0}}
     fn matches(self,f:&FishSession)->bool{match self{R::Any=>true,R::Legendary=>f.legendary,R::VeryRare=>f.veryrare,R::Rare=>f.rare,R::Uncommon=>f.uncommon,R::Common=>f.common,
         R::Bomb=>!f.legendary&&!f.veryrare&&f.uncommon,R::UncommonOrCommon=>f.uncommon||f.common}}
 }
-pub(crate) struct Rule{pub items:&'static[i32],pub num:i32,pub den:i32,pub conds:&'static[C],pub rarity:R}
+pub struct Rule{pub items:&'static[i32],pub num:i32,pub den:i32,pub conds:&'static[C],pub rarity:R}
 impl Rule{fn stopper(&self)->bool{self.items.is_empty()||(self.rarity==R::Any&&self.den==self.num)}}
 // The world and owner facts the conditions read.
 pub(crate) struct FishWorld{pub bits:u32,pub zones:u32,pub remix:bool,pub max_tiles_x:i32,pub rock_layer:f64}
@@ -92,7 +92,7 @@ pub(crate) fn displayable_drops(f:&FishSession,w:&FishWorld)->Result<Vec<(i32,f3
 macro_rules! rule{($r:ident,$n:expr,$d:expr,[$($i:expr),*],[$($c:expr),*])=>{Rule{items:&[$($i),*],num:$n,den:$d,conds:&[$($c),*],rarity:R::$r}}}
 macro_rules! quest{($r:ident,$d:expr,$i:expr,[$($c:expr),*])=>{Rule{items:&[$i],num:1,den:$d,conds:&[$($c,)* C::Quest($i)],rarity:R::$r}}}
 // GameContentFishDropPopulator.Populate, in order (AddWithHardmode expands to its early and hardmode rules).
-pub(crate) static RULES:&[Rule]=&[
+pub static RULES:&[Rule]=&[
     rule!(Any,1,1,[],[C::AnyEnemies]),
     // LavaDrops
     rule!(Any,1,6,[4877],[C::InLava,C::CanLava,C::Crate,C::Early]),rule!(Any,1,6,[4878],[C::InLava,C::CanLava,C::Crate,C::Hard]),

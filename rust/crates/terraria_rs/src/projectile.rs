@@ -7060,7 +7060,7 @@ fn ai67_advance(state:&mut ProjectileAiContextState,host_value:i32,host_float:f3
 // Host commands (C# returns the projectile for all): entry/tail 122-129, A 130-139, B 140-149, C 150-159, D1 160-169,
 // D2 170-179. Presentations: A 710-739, B 740-769, C 770-799, D1 800-839, D2 840-879, entry/tail 880-899 (and 698,
 // style 67's Pal appear trail).
-pub mod presentation_ids;pub mod spatial;mod fishing;mod golf;mod shimmer;mod targeting;use targeting::*;mod managed_ports;use managed_ports::*;mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
+pub mod presentation_ids;pub mod spatial;pub mod fishing;mod golf;mod shimmer;mod targeting;use targeting::*;mod managed_ports;use managed_ports::*;mod ai26_a;mod ai26_b;mod ai26_c;mod ai26_d1;mod ai26_d2;mod damage_hit;use damage_hit::*;mod damage_other;use damage_other::*;
 pub(crate) const AI26_NEXT:i32=-26026;
 pub(crate) const AI26_FLAG:u32=0;pub(crate) const AI26_FLAG2:u32=1;pub(crate) const AI26_FLAG3:u32=2;pub(crate) const AI26_FLAG4:u32=3;pub(crate) const AI26_FLAG5:u32=4;
 pub(crate) const AI26_FLAG9:u32=5;pub(crate) const AI26_FLAG11:u32=6;pub(crate) const AI26_FLAG12:u32=7;pub(crate) const AI26_FLAG13:u32=8;pub(crate) const AI26_FLAG23:u32=9;
@@ -10153,7 +10153,7 @@ fn pack_key(spawner: i32, index: usize, generation: i32) -> u32 {
         | (((generation as u32) & 0x3fff) << 18)
 }
 
-fn random_scale_max(projectile_type: i32) -> i32 {
+pub fn random_scale_max(projectile_type: i32) -> i32 {
     match projectile_type {
         221 | 729 | 976 | 977 | 1045 => 30,
         1001 => 51,
