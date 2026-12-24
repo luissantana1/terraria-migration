@@ -34,6 +34,24 @@ impl Statics {
     }
 }
 
+/// `ID.ContentSamples.AddItemResearchOverride` (ContentSamples.cs:904).
+#[inline]
+pub fn add_item_research_override<'a>(g: &'a Gen, mut item_type_to_unlock: i32, mut items_that_will_research_the_item_to_unlock: Arr<i32>) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < items_that_will_research_the_item_to_unlock.len()) {
+            content_samples::add_item_research_override_inner(g, items_that_will_research_the_item_to_unlock.at((i) as usize).get(), item_type_to_unlock);
+            i += 1;
+        }
+    }
+}
+
+/// `ID.ContentSamples.AddItemResearchOverride_Inner` (ContentSamples.cs:912).
+#[inline]
+pub fn add_item_research_override_inner<'a>(g: &'a Gen, mut item_type_to_sacrifice: i32, mut item_type_to_unlock: i32) {
+    g.content_samples.creative_research_item_persistent_id_override.get().set(item_type_to_sacrifice, item_type_to_unlock);
+}
+
 /// What `Terraria.ID.ContentSamples` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.ID.ContentSamples") {
@@ -57,4 +75,435 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.ID.ContentSamples.ItemCreativeSortingId", || {
         g.content_samples.item_creative_sorting_id.set(Map::<i32, content_samples_creative_helper_item_group_and_order_in_group::Struct>::new())
     });
+}
+
+/// `ID.ContentSamples.FillNpcRarities` (ContentSamples.cs:1080).
+pub fn fill_npc_rarities<'a>(g: &'a Gen) {
+    let mut spawnparams: npc_spawn_params::Struct = {
+        let mut o_ = npc_spawn_params::Struct::default();
+        o_.difficulty_override = Some(g.game_difficulty_level.classic.get());
+        o_
+    };
+    {
+        let mut i: i32 = (-65i32);
+        while (i < (g.npcid.count.get() as i32)) {
+            let mut n_pc: Ref<npc::Object> = npc::new(g);
+            npc::set_defaults(g, &n_pc, i, spawnparams);
+            g.content_samples.npc_bestiary_rarity_stars.get().set(i, content_samples::get_npc_bestiary_rarity_stars_count(g, n_pc.clone()));
+            i += 1;
+        }
+    }
+    g.content_samples.npc_bestiary_rarity_stars.get().set(22i32, 1i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(17i32, 1i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(18i32, 1i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(38i32, 1i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(369i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(20i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(19i32, 1i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(227i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(353i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(550i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(588i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(107i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(228i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(124i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(54i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(108i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(178i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(216i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(160i32, 5i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(441i32, 5i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(209i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(208i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(142i32, 5i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(368i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(453i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(37i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(633i32, 5i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(663i32, 5i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(638i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(637i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(656i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(670i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(678i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(679i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(680i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(681i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(682i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(683i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(684i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(664i32, 5i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(484i32, 5i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(614i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(303i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(337i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(360i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(655i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(374i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(661i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(362i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(364i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(616i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(298i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(671i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(672i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(673i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(674i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(675i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(599i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(355i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(358i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(654i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(653i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(540i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(604i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(611i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(612i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(608i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(607i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(615i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(626i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(486i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(487i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(669i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(677i32, 5i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(676i32, 5i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(149i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(366i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(47i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(57i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(168i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(464i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(465i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(470i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(691i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(690i32, 5i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(301i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(316i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(546i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(170i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(180i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(171i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(29i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(471i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(66i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(223i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(161i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(491i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set((-9i32), 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(594i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(628i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(225i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(224i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(250i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(16i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(481i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(483i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(184i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(185i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(206i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(541i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(537i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(205i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(499i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(494i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(496i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(302i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(317i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(318i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(319i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(320i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(321i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(331i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(332i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(322i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(323i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(324i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(335i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(336i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(333i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(334i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(4i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(50i32, 2i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(35i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(13i32, 3i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(134i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(262i32, 4i32);
+    g.content_samples.npc_bestiary_rarity_stars.get().set(668i32, 3i32);
+}
+
+/// `ID.ContentSamples.FillResearchItemOverrides` (ContentSamples.cs:890).
+#[inline]
+pub fn fill_research_item_overrides<'a>(g: &'a Gen) {
+    content_samples::add_item_research_override(g, 4131i32, Arr::<i32>::from_vec(vec![5325i32]));
+    content_samples::add_item_research_override(g, 5324i32, Arr::<i32>::from_vec(vec![5329i32, 5330i32]));
+    content_samples::add_item_research_override(g, 5437i32, Arr::<i32>::from_vec(vec![5358i32, 5359i32, 5360i32, 5361i32]));
+    content_samples::add_item_research_override(g, 4346i32, Arr::<i32>::from_vec(vec![5391i32]));
+    content_samples::add_item_research_override(g, 4767i32, Arr::<i32>::from_vec(vec![5453i32]));
+    content_samples::add_item_research_override(g, 5309i32, Arr::<i32>::from_vec(vec![5454i32]));
+    content_samples::add_item_research_override(g, 5323i32, Arr::<i32>::from_vec(vec![5455i32]));
+    content_samples::add_item_research_override(g, 6168i32, Arr::<i32>::from_vec(vec![6169i32, 6193i32, 6194i32]));
+    content_samples::add_item_research_override(g, 5526i32, Arr::<i32>::from_vec(vec![2611i32]));
+    content_samples::add_item_research_override(g, 6190i32, Arr::<i32>::from_vec(vec![6195i32]));
+}
+
+/// Not translated yet: `Terraria.ID.ContentSamples.FixItemsAfterRecipesAreAdded`.
+pub fn fix_items_after_recipes_are_added<'a>(g: &'a Gen) {
+    cut("later: Terraria.ID.ContentSamples.FixItemsAfterRecipesAreAdded")
+}
+
+/// `ID.ContentSamples.GetNPCBestiaryRarityStarsCount` (ContentSamples.cs:1231).
+pub fn get_npc_bestiary_rarity_stars_count<'a>(g: &'a Gen, mut npc: Ref<npc::Object>) -> i32 {
+    let mut num: f32 = 1.0f32;
+    num = (num + (npc.rarity.get() as f32));
+    if (npc.rarity.get() == 1i32) {
+        num += 1.0;
+    } else if (npc.rarity.get() == 2i32) {
+        num = (num + 1.5f32);
+    } else if (npc.rarity.get() == 3i32) {
+        num = (num + 2.0f32);
+    } else if (npc.rarity.get() == 4i32) {
+        num = (num + 2.5f32);
+    } else if (npc.rarity.get() == 5i32) {
+        num = (num + 3.0f32);
+    } else if (npc.rarity.get() > 0i32) {
+        num = (num + 3.5f32);
+    }
+    if npc.boss.get() {
+        num = (num + 0.5f32);
+    }
+    let mut num2: i32 = ((npc.damage.get() + npc.defense.get()) + (npc.life_max.get() / 4i32));
+    if (num2 > 10000i32) {
+        num = (num + 3.5f32);
+    } else if (num2 > 5000i32) {
+        num = (num + 3.0f32);
+    } else if (num2 > 1000i32) {
+        num = (num + 2.5f32);
+    } else if (num2 > 500i32) {
+        num = (num + 2.0f32);
+    } else if (num2 > 150i32) {
+        num = (num + 1.5f32);
+    } else if (num2 > 50i32) {
+        num += 1.0;
+    }
+    if (num > 5.0f32) {
+        num = 5.0f32;
+    }
+    return i32_f64((num as f64));
+}
+
+/// `ID.ContentSamples.Initialize` (ContentSamples.cs:843).
+pub fn initialize<'a>(g: &'a Gen) {
+    g.content_samples.npcs_by_net_id.get().clear();
+    g.content_samples.npc_net_ids_by_persistent_ids.get().clear();
+    g.content_samples.npc_persistent_ids_by_net_ids.get().clear();
+    g.content_samples.npc_bestiary_sorting_id.get().clear();
+    {
+        let mut i: i32 = (-65i32);
+        while (i < (g.npcid.count.get() as i32)) {
+            let mut n_pc: Ref<npc::Object> = npc::new(g);
+            npc::set_defaults(g, &n_pc, i, Default::default());
+            g.content_samples.npcs_by_net_id.get().set(i, n_pc.clone());
+            let mut name: Str = npcid::search_name(n_pc.net_id.get());
+            g.content_samples.npc_persistent_ids_by_net_ids.get().set(i, name.clone());
+            g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get().set(i, name.clone());
+            g.content_samples.npc_net_ids_by_persistent_ids.get().set(name.clone(), i);
+            i += 1;
+        }
+    }
+    content_samples::modify_npc_ids(g);
+    g.content_samples.projectiles_by_type.get().clear();
+    {
+        let mut j: i32 = 0i32;
+        while (j < (g.projectile_id.count.get() as i32)) {
+            let mut projectile: Ref<projectile::Object> = {
+                let o_ = Ref::new(projectile::Object::default());
+                o_.owner_hit_check_distance.set(1000.0f32);
+                o_.scale.set(1.0f32);
+                o_.owner.set(255i32);
+                o_.ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+                o_.local_ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+                o_.step_speed.set(1.0f32);
+                o_.sprite_direction.set(1i32);
+                o_.penetrate.set(1i32);
+                o_.local_npc_immunity.set(Arr::<i32>::new(g.main.max_np_cs.get()));
+                o_.max_penetrate.set(1i32);
+                o_.net_sync_skipped_for_player.set(Arr::<bool>::new(255i32));
+                o_.old_pos.set(Arr::<Vector2>::new(10i32));
+                o_.old_rot.set(Arr::<f32>::new(10i32));
+                o_.old_sprite_direction.set(Arr::<i32>::new(10i32));
+                o_.player_immune.set(Arr::<i32>::new(255i32));
+                o_.misc_text.set(Str::new(""));
+                o_.local_npc_hit_cooldown.set((-2i32));
+                o_.id_static_npc_hit_cooldown.set((-1i32));
+                o_.hostile_damage_scaling.set(g.game_difficulty_data.hostile_projectile_damage_multiplier.get());
+                o_.whip_points_for_collision.set(List::<Vector2>::new());
+                o_.direction.set(1i32);
+                o_
+            };
+            projectile::set_defaults(g, &projectile, j);
+            g.content_samples.projectiles_by_type.get().set(j, projectile.clone());
+            j += 1;
+        }
+    }
+    g.content_samples.items_by_type.get().clear();
+    {
+        let mut k: i32 = 0i32;
+        while (k < (g.item_id.count.get() as i32)) {
+            let mut item: Ref<item::Object> = item::new(g);
+            crate::given::item_set_defaults(g, &item, k, Default::default());
+            g.content_samples.items_by_type.get().set(k, item.clone());
+            let mut name2: Str = item_id::search_name(item.type_.get());
+            g.content_samples.item_persistent_ids_by_net_ids.get().set(k, name2.clone());
+            g.content_samples.item_net_ids_by_persistent_ids.get().set(name2.clone(), k);
+            k += 1;
+        }
+    }
+    {
+        let s4_ = g.item_id_sets.items_that_are_processed_after_normal_content_sample.get();
+        for i4_ in 0..s4_.count() {
+            let mut item3: i32 = s4_.get(i4_);
+            let mut item2: Ref<item::Object> = item::new(g);
+            crate::given::item_set_defaults(g, &item2, item3, Default::default());
+            g.content_samples.items_by_type.get().set(item3, item2.clone());
+            let mut name3: Str = item_id::search_name(item2.type_.get());
+            g.content_samples.item_persistent_ids_by_net_ids.get().set(item3, name3.clone());
+            g.content_samples.item_net_ids_by_persistent_ids.get().set(name3.clone(), item3);
+        }
+    }
+    content_samples::fill_research_item_overrides(g);
+    content_samples::fill_npc_rarities(g);
+}
+
+/// `ID.ContentSamples.ModifyNPCIds` (ContentSamples.cs:949).
+pub fn modify_npc_ids<'a>(g: &'a Gen) {
+    let mut npc_bestiary_credit_ids_by_npc_net_ids: Map<i32, Str> = g.content_samples.npc_bestiary_credit_ids_by_npc_net_ids.get();
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-65i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-64i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-63i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-62i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-61i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-60i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-59i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-58i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-57i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-56i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-55i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&223i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-54i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&223i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-53i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&21i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-52i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&21i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-51i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&21i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-50i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&21i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-49i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&21i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-48i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&21i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-47i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&21i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-46i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&21i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-45i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&3i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-44i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&3i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-43i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&2i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-42i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&2i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-41i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&2i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-40i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&2i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-39i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&2i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-38i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&2i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-37i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&3i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-36i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&3i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-35i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&3i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-34i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&3i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-33i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&3i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-32i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&3i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-31i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&186i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-30i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&186i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-27i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&3i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-26i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&3i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-23i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&173i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-22i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&173i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-25i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&183i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-24i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&183i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-21i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&176i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-20i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&176i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-19i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&176i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-18i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&176i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-17i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-16i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&42i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-15i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&77i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-14i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&31i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-13i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&31i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-12i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&6i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-11i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&6i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(497i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&496i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(495i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&494i32));
+    let mut key: i16 = 499i16;
+    {
+        let mut i: i32 = 498i32;
+        while (i <= 506i32) {
+            npc_bestiary_credit_ids_by_npc_net_ids.set(i, npc_bestiary_credit_ids_by_npc_net_ids.get(&(key as i32)));
+            i += 1;
+        }
+    }
+    npc_bestiary_credit_ids_by_npc_net_ids.set(591i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&590i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(430i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&3i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(436i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&200i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(431i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&161i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(432i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&186i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(433i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&187i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(434i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&188i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(435i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&189i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(164i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&165i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(236i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&237i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(163i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&238i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(239i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&240i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(530i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&531i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(449i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&21i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(450i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&201i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(451i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&202i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(452i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&203i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(595i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&599i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(596i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&599i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(597i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&599i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(598i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&599i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(600i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&599i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(230i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&55i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(593i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&592i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set((-2i32), npc_bestiary_credit_ids_by_npc_net_ids.get(&121i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(195i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&196i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(198i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&199i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(158i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&159i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(689i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&611i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(568i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&569i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(566i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&567i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(576i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&577i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(558i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&560i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(559i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&560i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(552i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&554i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(553i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&554i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(564i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&565i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(570i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&571i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(555i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&557i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(556i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&557i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(574i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&575i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(561i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&563i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(562i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&563i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(572i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&573i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(14i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&13i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(15i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&13i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(306i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&305i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(307i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&305i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(308i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&305i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(309i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&305i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(310i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&305i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(311i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&305i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(312i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&305i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(313i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&305i32));
+    npc_bestiary_credit_ids_by_npc_net_ids.set(314i32, npc_bestiary_credit_ids_by_npc_net_ids.get(&305i32));
+}
+
+/// Not translated yet: `Terraria.ID.ContentSamples.RebuildBestiarySortingIDsByBestiaryDatabaseContents`.
+pub fn rebuild_bestiary_sorting_i_ds_by_bestiary_database_contents<'a>(g: &'a Gen, database: Ref<bestiary_database::Object>) {
+    cut("later: Terraria.ID.ContentSamples.RebuildBestiarySortingIDsByBestiaryDatabaseContents")
+}
+
+/// Not translated yet: `Terraria.ID.ContentSamples.RebuildItemCreativeSortingIDsAfterRecipesAreSetUp`.
+pub fn rebuild_item_creative_sorting_i_ds_after_recipes_are_set_up<'a>(g: &'a Gen) {
+    cut("later: Terraria.ID.ContentSamples.RebuildItemCreativeSortingIDsAfterRecipesAreSetUp")
 }

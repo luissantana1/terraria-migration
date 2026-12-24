@@ -17,3 +17,43 @@ impl trs_worldgen::check::Fields for Object {
         f("wallValid", &self.wall_valid);
     }
 }
+
+/// `Modules.AnchorTypesModule..ctor` (AnchorTypesModule.cs:15).
+pub fn new<'a>(g: &'a Gen, mut copy_from: Ref<anchor_types_module::Object>) -> Ref<anchor_types_module::Object> {
+    let this_ = Ref::new(anchor_types_module::Object::default());
+    let this = &this_;
+
+    if copy_from.is_null() {
+        this.tile_valid.set(Default::default());
+        this.tile_invalid.set(Default::default());
+        this.tile_alternates.set(Default::default());
+        this.wall_valid.set(Default::default());
+        return this_.clone();
+    }
+    if copy_from.tile_valid.get().is_null() {
+        this.tile_valid.set(Default::default());
+    } else {
+        this.tile_valid.set(Arr::<i32>::new(unsafe { copy_from.tile_valid.r() }.len()));
+        crate::given::copy_array(&copy_from.tile_valid.get(), &this.tile_valid.get(), unsafe { this.tile_valid.r() }.len());
+    }
+    if copy_from.tile_invalid.get().is_null() {
+        this.tile_invalid.set(Default::default());
+    } else {
+        this.tile_invalid.set(Arr::<i32>::new(unsafe { copy_from.tile_invalid.r() }.len()));
+        crate::given::copy_array(&copy_from.tile_invalid.get(), &this.tile_invalid.get(), unsafe { this.tile_invalid.r() }.len());
+    }
+    if copy_from.tile_alternates.get().is_null() {
+        this.tile_alternates.set(Default::default());
+    } else {
+        this.tile_alternates.set(Arr::<i32>::new(unsafe { copy_from.tile_alternates.r() }.len()));
+        crate::given::copy_array(&copy_from.tile_alternates.get(), &this.tile_alternates.get(), unsafe { this.tile_alternates.r() }.len());
+    }
+    if copy_from.wall_valid.get().is_null() {
+        this.wall_valid.set(Default::default());
+        return this_.clone();
+    }
+    this.wall_valid.set(Arr::<i32>::new(unsafe { copy_from.wall_valid.r() }.len()));
+    crate::given::copy_array(&copy_from.wall_valid.get(), &this.wall_valid.get(), unsafe { this.wall_valid.r() }.len());
+
+    this_.clone()
+}

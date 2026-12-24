@@ -11,3 +11,17 @@ impl trs_worldgen::check::Fields for Object {
         f("_backgrounds", &self.backgrounds);
     }
 }
+
+/// `DataStructures.BackgroundVariant.Clear` (BackgroundVariant.cs:28).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &Ref<background_variant::Object>) {
+    background_variant::set(g, this, (-1i32), (-1i32), (-1i32));
+}
+
+/// `DataStructures.BackgroundVariant.Set` (BackgroundVariant.cs:21).
+#[inline]
+pub fn set<'a>(g: &'a Gen, this: &Ref<background_variant::Object>, mut far: i32, mut middle: i32, mut near: i32) {
+    unsafe { this.backgrounds.r() }.at((0i32) as usize).set(far);
+    unsafe { this.backgrounds.r() }.at((1i32) as usize).set(middle);
+    unsafe { this.backgrounds.r() }.at((2i32) as usize).set(near);
+}

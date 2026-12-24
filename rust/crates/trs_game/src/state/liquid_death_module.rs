@@ -13,3 +13,20 @@ impl trs_worldgen::check::Fields for Object {
         f("water", &self.water);
     }
 }
+
+/// `Modules.LiquidDeathModule..ctor` (LiquidDeathModule.cs:9).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut copy_from: Ref<liquid_death_module::Object>) -> Ref<liquid_death_module::Object> {
+    let this_ = Ref::new(liquid_death_module::Object::default());
+    let this = &this_;
+
+    if copy_from.is_null() {
+        this.water.set(false);
+        this.lava.set(false);
+    } else {
+        this.water.set(copy_from.water.get());
+        this.lava.set(copy_from.lava.get());
+    }
+
+    this_.clone()
+}

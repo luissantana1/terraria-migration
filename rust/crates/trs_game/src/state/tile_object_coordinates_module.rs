@@ -27,3 +27,59 @@ impl trs_worldgen::check::Fields for Object {
         f("width", &self.width);
     }
 }
+
+/// `Modules.TileObjectCoordinatesModule..ctor` (TileObjectCoordinatesModule.cs:27).
+pub fn new<'a>(
+    g: &'a Gen,
+    mut copy_from: Ref<tile_object_coordinates_module::Object>,
+    mut draw_height: Arr<i32>,
+    mut draw_frame_offs: Arr2<Rectangle>,
+) -> Ref<tile_object_coordinates_module::Object> {
+    let this_ = Ref::new(tile_object_coordinates_module::Object::default());
+    let this = &this_;
+
+    if copy_from.is_null() {
+        this.width.set(0i32);
+        this.padding.set(0i32);
+        this.padding_fix.set(g.point16.zero.get());
+        this.style_width.set(0i32);
+        this.draw_style_offset.set(0i32);
+        this.style_height.set(0i32);
+        this.calculated.set(false);
+        this.heights.set(draw_height.clone());
+        this.draw_frame_offsets.set(draw_frame_offs.clone());
+        return this_.clone();
+    }
+    this.width.set(copy_from.width.get());
+    this.padding.set(copy_from.padding.get());
+    this.padding_fix.set(copy_from.padding_fix.get());
+    this.draw_style_offset.set(copy_from.draw_style_offset.get());
+    this.style_width.set(copy_from.style_width.get());
+    this.style_height.set(copy_from.style_height.get());
+    this.calculated.set(copy_from.calculated.get());
+    if draw_height.is_null() {
+        if copy_from.heights.get().is_null() {
+            this.heights.set(Default::default());
+        } else {
+            this.heights.set(Arr::<i32>::new(unsafe { copy_from.heights.r() }.len()));
+            crate::given::copy_array(&copy_from.heights.get(), &this.heights.get(), unsafe { this.heights.r() }.len());
+        }
+    } else {
+        this.heights.set(draw_height.clone());
+    }
+    if draw_frame_offs.is_null() {
+        if copy_from.draw_frame_offsets.get().is_null() {
+            this.draw_frame_offsets.set(Default::default());
+            return this_.clone();
+        }
+        this.draw_frame_offsets.set(Arr2::<Rectangle>::new(
+            unsafe { copy_from.draw_frame_offsets.r() }.get_length(0i32),
+            unsafe { copy_from.draw_frame_offsets.r() }.get_length(1i32),
+        ));
+        crate::given::copy_array(&copy_from.draw_frame_offsets.get(), &this.draw_frame_offsets.get(), unsafe { this.draw_frame_offsets.r() }.len());
+    } else {
+        this.draw_frame_offsets.set(draw_frame_offs.clone());
+    }
+
+    this_.clone()
+}

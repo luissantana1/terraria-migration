@@ -3,7 +3,42 @@ use super::*;
 
 /// `Terraria.Modules.TilePlacementHooksModule`: the fields the translated code uses.
 #[derive(Default)]
-pub struct Object {}
+pub struct Object {
+    pub check: Var<placement_hook::Struct>,
+    pub get_style_method: Var<Fun<dyn for<'x> Fn(&'x Gen, TileRef<'x>, Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object>>>,
+    pub place_override: Var<placement_hook::Struct>,
+    pub post_place_everyone: Var<placement_hook::Struct>,
+    pub post_place_my_player: Var<placement_hook::Struct>,
+}
 impl trs_worldgen::check::Fields for Object {
-    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {}
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        f("check", &self.check);
+        f("getStyleMethod", &self.get_style_method);
+        f("placeOverride", &self.place_override);
+        f("postPlaceEveryone", &self.post_place_everyone);
+        f("postPlaceMyPlayer", &self.post_place_my_player);
+    }
+}
+
+/// `Modules.TilePlacementHooksModule..ctor` (TilePlacementHooksModule.cs:17).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut copy_from: Ref<tile_placement_hooks_module::Object>) -> Ref<tile_placement_hooks_module::Object> {
+    let this_ = Ref::new(tile_placement_hooks_module::Object::default());
+    let this = &this_;
+
+    if copy_from.is_null() {
+        this.check.set(Default::default());
+        this.post_place_everyone.set(Default::default());
+        this.post_place_my_player.set(Default::default());
+        this.place_override.set(Default::default());
+        this.get_style_method.set(Default::default());
+    } else {
+        this.check.set(copy_from.check.get());
+        this.post_place_everyone.set(copy_from.post_place_everyone.get());
+        this.post_place_my_player.set(copy_from.post_place_my_player.get());
+        this.place_override.set(copy_from.place_override.get());
+        this.get_style_method.set(copy_from.get_style_method.get());
+    }
+
+    this_.clone()
 }

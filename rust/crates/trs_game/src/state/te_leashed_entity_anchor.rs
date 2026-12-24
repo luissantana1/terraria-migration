@@ -14,3 +14,26 @@ pub fn despawn_leashed_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
 pub fn on_removed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     te_leashed_entity_anchor::despawn_leashed_entity(g, this);
 }
+
+/// `GameContent.Tile_Entities.TELeashedEntityAnchor.PlaceFromPlayerPlacementHook` (TELeashedEntityAnchor.cs:20).
+#[inline]
+pub fn place_from_player_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) -> i32 {
+    return tile_entity::place(g, x, y, type_);
+}
+
+/// `GameContent.Tile_Entities.TELeashedEntityAnchor.RespawnLeashedEntity` (TELeashedEntityAnchor.cs:44).
+#[inline]
+pub fn respawn_leashed_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    te_leashed_entity_anchor::despawn_leashed_entity(g, this);
+    this.te_leashed_entity_anchor_leashed_entity.set(te_leashed_entity_anchor::v_create_leashed_entity(g, this));
+    leashed_entity::add_new_entity_leashed_entity_point16(g, this.te_leashed_entity_anchor_leashed_entity.get(), this.position.get());
+}
+
+/// The virtual `GameContent.Tile_Entities.TELeashedEntityAnchor.CreateLeashedEntity`.
+pub fn v_create_leashed_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<leashed_entity::Object> {
+    match this.kind.get() {
+        tile_entity::KIND_TE_KITE_ANCHOR => te_kite_anchor::create_leashed_entity(g, this),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => te_critter_anchor::create_leashed_entity(g, this),
+        _ => cut("TELeashedEntityAnchor.CreateLeashedEntity of a class the generator does not make"),
+    }
+}

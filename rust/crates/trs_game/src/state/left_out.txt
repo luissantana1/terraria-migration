@@ -14,7 +14,6 @@ Terraria.DataStructures.ArmorSetBonus.Effect	a delegate
 Terraria.DataStructures.ArmorSetBonus.ItemSetBonusDecidedBy	outside: Terraria.Localization.LocalizedText[]
 Terraria.DataStructures.ArmorSetBonus.ItemSetBonusEquipped	outside: Terraria.Localization.LocalizedText
 Terraria.DataStructures.ArmorSetBonus.ItemSetBonusGeneral	outside: Terraria.Localization.LocalizedText
-Terraria.DataStructures.PlacementHook.Empty	a delegate
 Terraria.DataStructures.RichRoomCheckFeedback._particlePool	outside: Terraria.Graphics.Renderers.ParticlePool<Terraria.Graphics.Renderers.RoomCheckParticle>
 Terraria.DataStructures.SettingsForCharacterPreview.CustomAnimation	a delegate
 Terraria.DataStructures.SpriteBatchBeginner.blendState	outside: Microsoft.Xna.Framework.Graphics.BlendState
@@ -296,11 +295,6 @@ Terraria.Main.wallTarget	outside: Terraria.Graphics.WorldSceneLayerTarget
 Terraria.Main.waterTarget	outside: Terraria.Graphics.WorldSceneLayerTarget
 Terraria.MapRenderer.mapSectionTexture	outside: Microsoft.Xna.Framework.Graphics.RenderTarget2D
 Terraria.MapRenderer.mapTarget	outside: Microsoft.Xna.Framework.Graphics.RenderTarget2D[*,*]
-Terraria.Modules.TilePlacementHooksModule.check	a delegate
-Terraria.Modules.TilePlacementHooksModule.getStyleMethod	a delegate
-Terraria.Modules.TilePlacementHooksModule.placeOverride	a delegate
-Terraria.Modules.TilePlacementHooksModule.postPlaceEveryone	a delegate
-Terraria.Modules.TilePlacementHooksModule.postPlaceMyPlayer	a delegate
 Terraria.Mount+MountData.backTexture	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
 Terraria.Mount+MountData.backTextureExtra	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
 Terraria.Mount+MountData.backTextureExtraGlow	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>

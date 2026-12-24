@@ -63,3 +63,8 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.conditional_dialogue_item_groups.mounts.set(recipe_group::new_string_i32s(g, Str::new("RecipeGroups.Mount"), Arr::<i32>::from_vec(vec![])))
     });
 }
+
+/// Not translated yet: `Terraria.GameContent.ConditionalDialogue.ItemGroups.PostSetupContent`.
+pub fn post_setup_content<'a>(g: &'a Gen) {
+    cut("later: Terraria.GameContent.ConditionalDialogue.ItemGroups.PostSetupContent")
+}

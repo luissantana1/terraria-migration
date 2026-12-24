@@ -3017,3 +3017,8 @@ pub fn class_start<'a>(g: &'a Gen) {
         ))
     });
 }
+
+/// Not translated yet: `Terraria.ID.ItemID.Sets.PostSetupContent`.
+pub fn post_setup_content<'a>(g: &'a Gen) {
+    cut("later: Terraria.ID.ItemID.Sets.PostSetupContent")
+}

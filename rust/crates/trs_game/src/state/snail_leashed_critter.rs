@@ -31,3 +31,12 @@ pub fn class_start<'a>(g: &'a Gen) {
         })
     });
 }
+
+/// `GameContent.LeashedEntities.SnailLeashedCritter.SetDefaults` (SnailLeashedCritter.cs:7).
+#[inline]
+pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut sample: Ref<item::Object>) {
+    leashed_critter::set_defaults_item(g, this, sample.clone());
+    if (this.leashed_critter_npc_type.get() == 359i32) {
+        this.leashed_critter_scale.set(((g.rand().next_i32_i32(80i32, 111i32) as f32) * 0.01f32));
+    }
+}

@@ -21,3 +21,46 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.leashed_entity_registry.prototypes.set(List::<Ref<leashed_entity::Object>>::new())
     });
 }
+
+/// `GameContent.LeashedEntity+Registry.RegisterAll` (LeashedEntity.cs:118).
+pub fn register_all<'a>(g: &'a Gen) {
+    g.leashed_entity_registry.prototypes.get().add(Default::default());
+    g.leashed_kite.prototype.set({
+        let o_ = {
+            let o_ = Ref::new(leashed_entity::Object::default());
+            o_.kind.set(leashed_entity::KIND_LEASHED_KITE);
+            o_.leashed_kite_sprite_direction.set(1i32);
+            o_.leashed_kite_kite_distance.set(250.0f32);
+            o_
+        };
+        leashed_entity_registry::register_leashed_entity(g, o_.clone());
+        o_
+    });
+    leashed_entity_registry::register_leashed_entity(g, g.walker_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.aquatic_walker_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.crawler_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.snail_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.turtle_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.runner_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.flyer_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.normal_butterfly_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.empress_butterfly_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.hell_butterfly_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.firefly_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.shimmer_fly_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.dragonfly_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.crawling_fly_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.bird_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.waterfowl_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.fish_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.fairy_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.jumper_leashed_critter.prototype.get());
+    leashed_entity_registry::register_leashed_entity(g, g.water_strider_leashed_critter.prototype.get());
+}
+
+/// `GameContent.LeashedEntity+Registry.Register` (LeashedEntity.cs:144).
+#[inline]
+pub fn register_leashed_entity<'a>(g: &'a Gen, mut prototype: Ref<leashed_entity::Object>) {
+    prototype.type_.set(unsafe { g.leashed_entity_registry.prototypes.r() }.count());
+    g.leashed_entity_registry.prototypes.get().add(prototype.clone());
+}

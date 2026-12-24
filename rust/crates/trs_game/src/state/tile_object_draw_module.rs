@@ -19,3 +19,26 @@ impl trs_worldgen::check::Fields for Object {
         f("yOffset", &self.y_offset);
     }
 }
+
+/// `Modules.TileObjectDrawModule..ctor` (TileObjectDrawModule.cs:15).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut copy_from: Ref<tile_object_draw_module::Object>) -> Ref<tile_object_draw_module::Object> {
+    let this_ = Ref::new(tile_object_draw_module::Object::default());
+    let this = &this_;
+
+    if copy_from.is_null() {
+        this.x_offset.set(0i32);
+        this.y_offset.set(0i32);
+        this.flip_horizontal.set(false);
+        this.flip_vertical.set(false);
+        this.step_down.set(0i32);
+    } else {
+        this.x_offset.set(copy_from.x_offset.get());
+        this.y_offset.set(copy_from.y_offset.get());
+        this.flip_horizontal.set(copy_from.flip_horizontal.get());
+        this.flip_vertical.set(copy_from.flip_vertical.get());
+        this.step_down.set(copy_from.step_down.get());
+    }
+
+    this_.clone()
+}

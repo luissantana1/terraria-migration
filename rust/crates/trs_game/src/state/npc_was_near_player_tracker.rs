@@ -15,3 +15,16 @@ impl trs_worldgen::check::Fields for Object {
         f("_wasSeenNearPlayerByNetId", &self.was_seen_near_player_by_net_id);
     }
 }
+
+/// `GameContent.Bestiary.NPCWasNearPlayerTracker..ctor` (NPCWasNearPlayerTracker.cs:25).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<npc_was_near_player_tracker::Object> {
+    let this_ = Ref::new(npc_was_near_player_tracker::Object::default());
+    let this = &this_;
+
+    this.was_near_player.set(Set::<Str>::new());
+    this.player_hitboxes_for_bestiary.set(List::<Rectangle>::new());
+    this.was_seen_near_player_by_net_id.set(List::<i32>::new());
+
+    this_.clone()
+}

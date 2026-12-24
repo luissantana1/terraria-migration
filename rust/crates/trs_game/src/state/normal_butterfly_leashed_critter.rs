@@ -31,3 +31,19 @@ pub fn class_start<'a>(g: &'a Gen) {
         })
     });
 }
+
+/// `GameContent.LeashedEntities.NormalButterflyLeashedCritter.NetSend` (NormalButterflyLeashedCritter.cs:23).
+#[inline]
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Cut, mut full: bool) {
+    leashed_critter::net_send(g, this, writer, full);
+    if full {
+        cut::<()>("System.IO.BinaryWriter.Write");
+    }
+}
+
+/// `GameContent.LeashedEntities.NormalButterflyLeashedCritter.SetDefaults` (NormalButterflyLeashedCritter.cs:11).
+#[inline]
+pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut sample: Ref<item::Object>) {
+    fly_leashed_critter::set_defaults(g, this, sample.clone());
+    this.normal_butterfly_leashed_critter_variant.set((sample.place_style.get() as u8));
+}

@@ -41,3 +41,10 @@ pub fn new<'a>(g: &'a Gen) -> Ref<leashed_entity::Object> {
     init(g, &o_);
     o_
 }
+
+/// `GameContent.LeashedEntities.CrawlingFlyLeashedCritter.SetDefaults` (CrawlingFlyLeashedCritter.cs:12).
+#[inline]
+pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut sample: Ref<item::Object>) {
+    leashed_critter::set_defaults_item(g, this, sample.clone());
+    this.leashed_critter_scale.set(((utils::next_float_unified_random(g, g.rand().clone()) * 0.2f32) + 0.7f32));
+}

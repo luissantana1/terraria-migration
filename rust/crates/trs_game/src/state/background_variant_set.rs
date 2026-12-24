@@ -17,3 +17,12 @@ impl trs_worldgen::check::Fields for Object {
         f("Pure", &self.pure);
     }
 }
+
+/// `DataStructures.BackgroundVariantSet.Clear` (BackgroundVariantSet.cs:13).
+#[inline]
+pub fn clear<'a>(g: &'a Gen, this: &Ref<background_variant_set::Object>) {
+    background_variant::clear(g, &this.pure.get());
+    background_variant::clear(g, &this.corrupt.get());
+    background_variant::clear(g, &this.crimson.get());
+    background_variant::clear(g, &this.hallow.get());
+}

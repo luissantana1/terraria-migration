@@ -23,3 +23,36 @@ impl trs_worldgen::check::Fields for Object {
         f("width", &self.width);
     }
 }
+
+/// `Modules.TileObjectBaseModule..ctor` (TileObjectBaseModule.cs:22).
+pub fn new<'a>(g: &'a Gen, mut copy_from: Ref<tile_object_base_module::Object>) -> Ref<tile_object_base_module::Object> {
+    let this_ = Ref::new(tile_object_base_module::Object::default());
+    let this = &this_;
+
+    if copy_from.is_null() {
+        this.width.set(1i32);
+        this.height.set(1i32);
+        this.origin.set(g.point16.zero.get());
+        this.direction.set(0i32);
+        this.random_range.set(0i32);
+        this.flatten_anchors.set(false);
+        this.specific_random_styles.set(Default::default());
+        return this_.clone();
+    }
+    this.width.set(copy_from.width.get());
+    this.height.set(copy_from.height.get());
+    this.origin.set(copy_from.origin.get());
+    this.direction.set(copy_from.direction.get());
+    this.random_range.set(copy_from.random_range.get());
+    this.flatten_anchors.set(copy_from.flatten_anchors.get());
+    this.specific_random_styles.set(Default::default());
+    if !copy_from.specific_random_styles.get().is_null() {
+        this.specific_random_styles.set(Arr::<i32>::new(unsafe { copy_from.specific_random_styles.r() }.len()));
+        {
+            let c_ = copy_from.specific_random_styles.get();
+            crate::given::copy_array(&c_, &this.specific_random_styles.get(), c_.len())
+        };
+    }
+
+    this_.clone()
+}

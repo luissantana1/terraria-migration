@@ -11,3 +11,14 @@ impl trs_worldgen::check::Fields for Object {
         f("_killCountsByNpcId", &self.kill_counts_by_npc_id);
     }
 }
+
+/// `GameContent.Bestiary.NPCKillsTracker..ctor` (NPCKillsTracker.cs:18).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<npc_kills_tracker::Object> {
+    let this_ = Ref::new(npc_kills_tracker::Object::default());
+    let this = &this_;
+
+    this.kill_counts_by_npc_id.set(Map::<Str, i32>::new());
+
+    this_.clone()
+}

@@ -41,3 +41,18 @@ pub fn new_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> point16::Struct {
 
     this
 }
+
+/// `DataStructures.Point16.op_Equality` (Point16.cs:48).
+#[inline]
+pub fn op_equality<'a>(g: &'a Gen, mut first: point16::Struct, mut second: point16::Struct) -> bool {
+    if ((first.x as i32) == (second.x as i32)) {
+        return ((first.y as i32) == (second.y as i32));
+    }
+    return false;
+}
+
+/// `DataStructures.Point16.op_Implicit` (Point16.cs:86).
+#[inline]
+pub fn op_implicit<'a>(g: &'a Gen, mut p: point16::Struct) -> Point {
+    return Point::new((p.x as i32), (p.y as i32));
+}

@@ -779,6 +779,116 @@ pub fn get_paint_or_coating<'a>(g: &'a Gen, this: &Ref<item::Object>) -> bool {
     return true;
 }
 
+/// `Item.GetPhaseColor` (Item.cs:49063).
+pub fn get_phase_color<'a>(g: &'a Gen, mut projectile_type: i32, mut draw_color: bool) -> Color {
+    if g.item.phase_colors.get().is_null() {
+        g.item.phase_colors.set(Arr::<Color>::from_vec(vec![
+            item::get_phase_color_direct(g, 1059i32),
+            item::get_phase_color_direct(g, 1060i32),
+            item::get_phase_color_direct(g, 1061i32),
+            item::get_phase_color_direct(g, 1062i32),
+            item::get_phase_color_direct(g, 1063i32),
+            item::get_phase_color_direct(g, 1064i32),
+            item::get_phase_color_direct(g, 1071i32),
+            item::get_phase_color_direct(g, 1075i32),
+            item::get_phase_color_direct(g, 1059i32),
+        ]));
+    }
+    match projectile_type {
+        1059i32 | 1065i32 => {
+            return unsafe { g.item.phase_colors.r() }.at((0i32) as usize).get();
+        }
+        1060i32 | 1066i32 => {
+            return unsafe { g.item.phase_colors.r() }.at((1i32) as usize).get();
+        }
+        1061i32 | 1067i32 => {
+            return unsafe { g.item.phase_colors.r() }.at((2i32) as usize).get();
+        }
+        1062i32 | 1068i32 => {
+            return unsafe { g.item.phase_colors.r() }.at((3i32) as usize).get();
+        }
+        1063i32 | 1069i32 => {
+            return unsafe { g.item.phase_colors.r() }.at((4i32) as usize).get();
+        }
+        1064i32 | 1070i32 => {
+            return unsafe { g.item.phase_colors.r() }.at((5i32) as usize).get();
+        }
+        1071i32 | 1072i32 => {
+            return unsafe { g.item.phase_colors.r() }.at((6i32) as usize).get();
+        }
+        1075i32 | 1076i32 => {
+            return unsafe { g.item.phase_colors.r() }.at((7i32) as usize).get();
+        }
+        1101i32 | 1102i32 => {
+            let mut result: Color =
+                utils::multi_lerp_f32_colors(g, player::get_misc_counter_normalized(g, &main::get_local_player(g)), g.item.phase_colors.get());
+            if draw_color {
+                let mut num: f32 = 0.5f32;
+                {
+                    let mut t_ = result;
+                    t_.set_a((i32_f64(((255.0f32 * num) as f64)) as u8));
+                    result = t_;
+                }
+            }
+            return result;
+        }
+        _ => {
+            return Color::white();
+        }
+    }
+}
+
+/// `Item.GetPhaseColorDirect` (Item.cs:49122).
+pub fn get_phase_color_direct<'a>(g: &'a Gen, mut projectile_type: i32) -> Color {
+    let mut num: f32 = 1.0f32;
+    let mut num2: f32 = 1.0f32;
+    let mut num3: f32 = 1.0f32;
+    match projectile_type {
+        1059i32 | 1065i32 => {
+            num = (num * 0.1f32);
+            num2 = (num2 * 0.5f32);
+            num3 = (num3 * 1.2f32);
+        }
+        1060i32 | 1066i32 => {
+            num = (num * 1.0f32);
+            num2 = (num2 * 0.2f32);
+            num3 = (num3 * 0.1f32);
+        }
+        1061i32 | 1067i32 => {
+            num = (num * 0.1f32);
+            num2 = (num2 * 1.0f32);
+            num3 = (num3 * 0.2f32);
+        }
+        1062i32 | 1068i32 => {
+            num = (num * 0.8f32);
+            num2 = (num2 * 0.1f32);
+            num3 = (num3 * 1.0f32);
+        }
+        1063i32 | 1069i32 => {
+            num = (num * 0.8f32);
+            num2 = (num2 * 0.9f32);
+            num3 = (num3 * 1.0f32);
+        }
+        1064i32 | 1070i32 => {
+            num = (num * 0.8f32);
+            num2 = (num2 * 0.8f32);
+            num3 = (num3 * 0.0f32);
+        }
+        1071i32 | 1072i32 => {
+            num = (num * 0.9f32);
+            num2 = (num2 * 0.5f32);
+            num3 = (num3 * 0.0f32);
+        }
+        1075i32 | 1076i32 => {
+            num = (num * 1.05f32);
+            num2 = (num2 * 0.1f32);
+            num3 = (num3 * 0.4f32);
+        }
+        _ => {}
+    }
+    return Color::new_f32_f32_f32(num, num2, num3);
+}
+
 /// `Item.MechSpawn` (Item.cs:49396).
 pub fn mech_spawn<'a>(g: &'a Gen, mut x: f32, mut y: f32, mut type_: i32) -> bool {
     let mut num: i32 = 0i32;

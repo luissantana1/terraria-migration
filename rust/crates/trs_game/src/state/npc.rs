@@ -672,6 +672,43 @@ pub fn any_np_cs<'a>(g: &'a Gen, mut type_: i32) -> bool {
     return false;
 }
 
+/// `NPC.CanReleaseNPCs` (NPC.cs:81052).
+pub fn can_release_np_cs<'a>(g: &'a Gen, mut who: i32) -> bool {
+    let mut num: f32 = 0.7f32;
+    {
+        num = (num + 0.05f32);
+    }
+    let mut num2: i32 = 0i32;
+    let mut num3: i32 = 0i32;
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            if unsafe { g.main.npc.r() }.at((i) as usize).get().active.get() {
+                num3 += 1;
+                if ((unsafe { g.main.npc.r() }.at((i) as usize).get().release_owner.get() as i32) == who) {
+                    num2 += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    let mut num4: i32 = 0i32;
+    {
+        let mut j: i32 = 0i32;
+        while (j < 255i32) {
+            if unsafe { g.main.player.r() }.at((j) as usize).get().active.get() {
+                num4 += 1;
+            }
+            j += 1;
+        }
+    }
+    let mut num5: i32 = i32_f64(((((g.main.max_np_cs.get() as f32) * num) / (num4 as f32)) as f64));
+    if (((num3 as f32) < ((g.main.max_np_cs.get() as f32) * num)) && (num2 < num5)) {
+        return true;
+    }
+    return false;
+}
+
 /// What `Terraria.NPC` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.NPC") {
@@ -873,6 +910,12 @@ pub fn entity_get_center<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Vector2 {
 #[inline]
 pub fn entity_get_hitbox<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Rectangle {
     return Rectangle::new(i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), this.width.get(), this.height.get());
+}
+
+/// `Entity.get_Size` (Entity.cs:160).
+#[inline]
+pub fn entity_get_size<'a>(g: &'a Gen, this: &Ref<npc::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.width.get() as f32), (this.height.get() as f32));
 }
 
 /// `Entity.set_Bottom` (Entity.cs:128).
@@ -1201,6 +1244,12 @@ pub fn get_s_height<'a>(g: &'a Gen) -> i32 {
 #[inline]
 pub fn get_s_width<'a>(g: &'a Gen) -> i32 {
     return 1920i32;
+}
+
+/// `NPC.GetSpawnSource_NPCRelease` (NPC.cs:92031).
+#[inline]
+pub fn get_spawn_source_npc_release<'a>(g: &'a Gen, mut who_released_it: i32) -> Source {
+    return Source("EntitySource_Parent");
 }
 
 /// `NPC.GetStatScalingFactors` (NPC.cs:18764).
@@ -1594,6 +1643,60 @@ pub fn on_spawn<'a>(g: &'a Gen, this: &Ref<npc::Object>, mut source: Source) {
     if (this.type_.get() == 266i32) {
         g.npc.crimson_boss.set(this.who_am_i.get());
     }
+}
+
+/// `NPC.ReleaseNPC` (NPC.cs:81088).
+pub fn release_npc<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut who: i32) -> i32 {
+    let mut num: i32 = (-1i32);
+    if ((((type_ >= 0i32) && (type_ < (g.npcid.count.get() as i32)))
+        && (unsafe { g.main.npc_catchable.r() }.at((type_) as usize).get() || (who == g.main.my_player.get())))
+        && npc::can_release_np_cs(g, who))
+    {
+        match type_ {
+            583i32 | 584i32 | 585i32 => {
+                num = npc::new_npc(g, npc::get_spawn_source_npc_release(g, who), x, y, type_, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                unsafe { g.main.npc.r() }.at((num) as usize).get().release_owner.set((who as i16));
+                unsafe { unsafe { g.main.npc.r() }.at((num) as usize).get().ai.r() }.at((2i32) as usize).set(2.0f32);
+                npc::target_closest(g, &unsafe { g.main.npc.r() }.at((num) as usize).get(), true);
+                unsafe { unsafe { g.main.npc.r() }.at((num) as usize).get().ai.r() }.at((3i32) as usize).set(0.0f32);
+                unsafe { g.main.npc.r() }.at((num) as usize).get().net_update.set(true);
+            }
+            356i32 => {
+                num = npc::new_npc(g, npc::get_spawn_source_npc_release(g, who), x, y, type_, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                unsafe { unsafe { g.main.npc.r() }.at((num) as usize).get().ai.r() }.at((2i32) as usize).set((style as f32));
+                unsafe { g.main.npc.r() }.at((num) as usize).get().release_owner.set((who as i16));
+            }
+            148i32 => {
+                let mut num3: i32 = (type_ + g.rand().next_i32(2i32));
+                num = npc::new_npc(g, npc::get_spawn_source_npc_release(g, who), x, y, num3, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                unsafe { g.main.npc.r() }.at((num) as usize).get().release_owner.set((who as i16));
+            }
+            614i32 => {
+                num = npc::new_npc(g, npc::get_spawn_source_npc_release(g, who), x, y, type_, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                unsafe { g.main.npc.r() }.at((num) as usize).get().release_owner.set((who as i16));
+                let mut num2: i32 = unsafe { g.main.player.r() }.at((who) as usize).get().direction.get();
+                if (style > 2i32) {
+                    style = (style - 2i32);
+                    unsafe { g.main.npc.r() }.at((num) as usize).get().spawned_from_statue.set(true);
+                    unsafe { g.main.npc.r() }.at((num) as usize).get().can_be_replaced_by_other_np_cs.set(true);
+                }
+                if (style == 1i32) {
+                    num2 = 1i32;
+                }
+                if (style == 2i32) {
+                    num2 = (-1i32);
+                }
+                unsafe { g.main.npc.r() }.at((num) as usize).get().direction.set(num2);
+                unsafe { g.main.npc.r() }.at((num) as usize).get().sprite_direction.set(num2);
+                unsafe { g.main.npc.r() }.at((num) as usize).get().net_update.set(true);
+            }
+            _ => {
+                num = npc::new_npc(g, npc::get_spawn_source_npc_release(g, who), x, y, type_, 0i32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 255i32);
+                unsafe { g.main.npc.r() }.at((num) as usize).get().release_owner.set((who as i16));
+            }
+        }
+    }
+    return num;
 }
 
 /// `NPC.ResetNetOffsets` (NPC.cs:91539).

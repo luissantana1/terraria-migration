@@ -59,6 +59,14 @@ impl Game {
         trs_worldgen::rt::Str::new(&self.save_path)
     }
 
+    /// What `Main.DedServ` does up to vanilla's `Main.Initialize`, and that. Stages that belong to a later step are listed in `unstarted`.
+    pub fn initialize(&self, rand: trs_worldgen::rt::Rand) {
+        self.main.unpaused_update_seed.set(crate::given::new_hash() as i64 as u64);
+        self.main.rand.set(trs_worldgen::rt::Ref::new(rand));
+        self.main.show_splash.set(false);
+        self.starting("Terraria.Main.Initialize", || crate::state::main::initialize(self, &trs_worldgen::rt::Cut));
+    }
+
     /// Whether a class is used for the first time.
     pub fn first_use(&self, class: &'static str) -> bool {
         self.started.borrow_mut().insert(class)
@@ -71,6 +79,13 @@ impl Game {
             let why = why.or_else(|| e.downcast_ref::<String>().cloned()).or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()));
             self.unstarted.borrow_mut().push((name, why.unwrap_or_else(|| "an exception".into())));
         }
+    }
+
+    /// The same for a value the code goes on with.
+    pub fn trying<T: Default>(&self, name: &'static str, make: impl FnOnce() -> T) -> T {
+        let mut v = T::default();
+        self.starting(name, || v = make());
+        v
     }
 
     /// Stands in a static constructor for a statement that is not translated.
@@ -87,6 +102,7 @@ impl Game {
             g.grid.column(x).iter().zip(from).for_each(|(t, v)| trs_worldgen::tile::TileRef::new(t).set_data(*v));
         }
         let mut l = Loader::new(s);
+        l.find = Some(crate::state::delegates::find);
         g.statics.visit(&mut |name, field| {
             if let Some(v) = s.static_field(name) {
                 field.load(&v, &mut l);
@@ -113,6 +129,7 @@ impl Game {
     /// The differences, and the fields of the host's objects that the native classes do not have.
     pub fn compare(&self, s: &State) -> (Vec<String>, Vec<String>) {
         let mut c = Checker::new(s);
+        c.find = Some(crate::state::delegates::find);
         self.statics.visit(&mut |name, field| match s.static_field(name) {
             Some(v) => field.check(&v, &mut c, name),
             None => c.differ(name, "a field", "not in the state file"),

@@ -112,3 +112,13 @@ pub fn new<'a>(g: &'a Gen) -> Ref<recipe::Object> {
 
     this_.clone()
 }
+
+/// Not translated yet: `Terraria.Recipe.SetupRecipeGroups`.
+pub fn setup_recipe_groups<'a>(g: &'a Gen) {
+    cut("later: Terraria.Recipe.SetupRecipeGroups")
+}
+
+/// Not translated yet: `Terraria.Recipe.SetupRecipes`.
+pub fn setup_recipes<'a>(g: &'a Gen) {
+    cut("later: Terraria.Recipe.SetupRecipes")
+}

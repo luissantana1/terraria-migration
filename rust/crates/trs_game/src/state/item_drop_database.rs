@@ -13,3 +13,8 @@ impl trs_worldgen::check::Fields for Object {
         f("_npcNetIdsByType", &self.npc_net_ids_by_type);
     }
 }
+
+/// Not translated yet: `Terraria.GameContent.ItemDropRules.ItemDropDatabase.Populate`.
+pub fn populate<'a>(g: &'a Gen, this: &Ref<item_drop_database::Object>) {
+    cut("later: Terraria.GameContent.ItemDropRules.ItemDropDatabase.Populate")
+}

@@ -199,6 +199,12 @@ pub fn half_brick_bool<'a>(g: &'a Gen, this: TileRef<'a>, mut half_brick: bool) 
     }
 }
 
+/// `Tile.HasSameSlope` (Tile.cs:332).
+#[inline]
+pub fn has_same_slope<'a>(g: &'a Gen, this: TileRef<'a>, mut tile: TileRef<'a>) -> bool {
+    return (((this.s_tile_header.get() as i32) & 29696i32) == ((tile.s_tile_header.get() as i32) & 29696i32));
+}
+
 /// `Tile.honey` (Tile.cs:364).
 #[inline]
 pub fn honey<'a>(g: &'a Gen, this: TileRef<'a>) -> bool {

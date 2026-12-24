@@ -19,3 +19,8 @@ pub fn class_start<'a>(g: &'a Gen) {
     }
     g.starting("Terraria.GameContent.NPCInteractions.All", || g.npc_interactions.all.set(List::<Ref<npc_interaction::Object>>::new()));
 }
+
+/// Not translated yet: `Terraria.GameContent.NPCInteractions.Initialize`.
+pub fn initialize<'a>(g: &'a Gen) {
+    cut("later: Terraria.GameContent.NPCInteractions.Initialize")
+}

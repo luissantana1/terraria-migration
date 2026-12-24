@@ -1872,6 +1872,3702 @@ impl Statics {
     }
 }
 
+/// `Main.AddEchoFurnitureTile` (Main.cs:8572).
+#[inline]
+pub fn add_echo_furniture_tile<'a>(g: &'a Gen, mut tile_id: i32) {
+    unsafe { g.main.tile_frame_important.r() }.at((tile_id) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((tile_id) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((tile_id) as usize).set(true);
+}
+
+/// `Main.AnimateTiles_CritterCages` (Main.cs:13694).
+pub fn animate_tiles_critter_cages<'a>(g: &'a Gen) {
+    if !g.main.critter_cage.get() {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.cage_frames.get()) {
+            'c1: {
+                if (unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).get() == 0i32) {
+                    {
+                        let v_ = &unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).get() <= g.rand().next_i32_i32(30i32, 900i32)) {
+                        break 'c1;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        let mut num: i32 = g.rand().next_i32(7i32);
+                        if (num == 0i32) {
+                            unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).set(4i32);
+                        } else if (num <= 2i32) {
+                            unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).set(2i32);
+                        } else {
+                            unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).set(1i32);
+                        }
+                    }
+                    unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).set(0i32);
+                } else if (unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).get() == 1i32) {
+                    {
+                        let v_ = &unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).get() >= 10i32) {
+                        unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).set(0i32);
+                        unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).get() >= 2i32)
+                    && (unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).get() <= 3i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).get() >= 10i32) {
+                        unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).get() > 3i32) {
+                        unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).get() >= 4i32)
+                    && (unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).get() <= 10i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).get() >= 5i32) {
+                        unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).get() == 11i32) {
+                    {
+                        let v_ = &unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).get() <= g.rand().next_i32_i32(30i32, 900i32)) {
+                        break 'c1;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        if (g.rand().next_i32(7i32) == 0i32) {
+                            unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).set(13i32);
+                        } else {
+                            unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).set(12i32);
+                        }
+                    }
+                    unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).set(0i32);
+                } else if (unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).get() == 12i32) {
+                    {
+                        let v_ = &unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).get() >= 10i32) {
+                        unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).set(0i32);
+                        unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).set(11i32);
+                    }
+                } else if (unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).get() >= 13i32) {
+                    {
+                        let v_ = &unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).get() >= 5i32) {
+                        unsafe { g.main.bunny_cage_frame_counter.r() }.at((i) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).get() > 21i32) {
+                        unsafe { g.main.bunny_cage_frame.r() }.at((i) as usize).set(0i32);
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < g.main.cage_frames.get()) {
+            'c2: {
+                if (unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() == 0i32) {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).get() <= g.rand().next_i32_i32(30i32, 900i32)) {
+                        break 'c2;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        let mut num: i32 = g.rand().next_i32(7i32);
+                        if (num == 0i32) {
+                            unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(4i32);
+                        } else if (num <= 2i32) {
+                            unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(2i32);
+                        } else {
+                            unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(1i32);
+                        }
+                    }
+                    unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).set(0i32);
+                } else if (unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() == 1i32) {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).get() >= 10i32) {
+                        unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).set(0i32);
+                        unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() >= 2i32)
+                    && (unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() <= 3i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).get() >= 5i32) {
+                        unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() > 3i32) {
+                        if (g.rand().next_i32(5i32) == 0i32) {
+                            unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(0i32);
+                        } else {
+                            unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(2i32);
+                        }
+                    }
+                } else if ((unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() >= 4i32)
+                    && (unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() <= 8i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).get() >= 5i32) {
+                        unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() == 9i32) {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).get() <= g.rand().next_i32_i32(30i32, 900i32)) {
+                        break 'c2;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        let mut num: i32 = g.rand().next_i32(7i32);
+                        if (num == 0i32) {
+                            unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(13i32);
+                        } else if (num <= 2i32) {
+                            unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(11i32);
+                        } else {
+                            unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(10i32);
+                        }
+                    }
+                    unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).set(0i32);
+                } else if (unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() == 10i32) {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).get() >= 10i32) {
+                        unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).set(0i32);
+                        unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(9i32);
+                    }
+                } else if ((unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() == 11i32)
+                    || (unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() == 12i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).get() < 5i32) {
+                        break 'c2;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() > 12i32) {
+                        if (g.rand().next_i32(5i32) != 0i32) {
+                            unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(11i32);
+                        } else {
+                            unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(9i32);
+                        }
+                    }
+                    unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).set(0i32);
+                } else if (unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() >= 13i32) {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).get() >= 5i32) {
+                        unsafe { g.main.squirrel_cage_frame_counter.r() }.at((j) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).get() > 17i32) {
+                        unsafe { g.main.squirrel_cage_frame.r() }.at((j) as usize).set(0i32);
+                    }
+                }
+            }
+            j += 1;
+        }
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < g.main.cage_frames.get()) {
+            'c3: {
+                if (unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() == 0i32) {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).get() <= g.rand().next_i32_i32(30i32, 900i32)) {
+                        break 'c3;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        let mut num: i32 = g.rand().next_i32(7i32);
+                        if (num == 0i32) {
+                            unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(4i32);
+                        } else if (num <= 2i32) {
+                            unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(2i32);
+                        } else {
+                            unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(1i32);
+                        }
+                    }
+                    unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).set(0i32);
+                } else if (unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() == 1i32) {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).get() >= 10i32) {
+                        unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).set(0i32);
+                        unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() >= 2i32)
+                    && (unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() <= 3i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).get() >= 5i32) {
+                        unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() > 3i32) {
+                        if (g.rand().next_i32(5i32) == 0i32) {
+                            unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(0i32);
+                        } else {
+                            unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(2i32);
+                        }
+                    }
+                } else if ((unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() >= 4i32)
+                    && (unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() <= 8i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).get() >= 5i32) {
+                        unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() == 9i32) {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).get() <= g.rand().next_i32_i32(30i32, 900i32)) {
+                        break 'c3;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        let mut num: i32 = g.rand().next_i32(7i32);
+                        if (num == 0i32) {
+                            unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(13i32);
+                        } else if (num <= 2i32) {
+                            unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(11i32);
+                        } else {
+                            unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(10i32);
+                        }
+                    }
+                    unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).set(0i32);
+                } else if (unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() == 10i32) {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).get() >= 10i32) {
+                        unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).set(0i32);
+                        unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(9i32);
+                    }
+                } else if ((unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() == 11i32)
+                    || (unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() == 12i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).get() < 5i32) {
+                        break 'c3;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() > 12i32) {
+                        if (g.rand().next_i32(5i32) != 0i32) {
+                            unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(11i32);
+                        } else {
+                            unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(9i32);
+                        }
+                    }
+                    unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).set(0i32);
+                } else if (unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() >= 13i32) {
+                    {
+                        let v_ = &unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).get() >= 5i32) {
+                        unsafe { g.main.squirrel_cage_frame_counter_orange.r() }.at((k) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).get() > 17i32) {
+                        unsafe { g.main.squirrel_cage_frame_orange.r() }.at((k) as usize).set(0i32);
+                    }
+                }
+            }
+            k += 1;
+        }
+    }
+    {
+        let mut l: i32 = 0i32;
+        while (l < g.main.cage_frames.get()) {
+            'c4: {
+                if ((unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() == 0i32)
+                    || (unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() == 4i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).get() <= g.rand().next_i32_i32(45i32, 2700i32)) {
+                        break 'c4;
+                    }
+                    if (((unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() == 0i32) && (g.rand().next_i32(3i32) != 0i32))
+                        || ((unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() == 4i32) && (g.rand().next_i32(5i32) == 0i32)))
+                    {
+                        if (g.rand().next_i32(6i32) == 0i32) {
+                            unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(5i32);
+                        } else if (g.rand().next_i32(3i32) == 0i32) {
+                            if (unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() == 4i32) {
+                                unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(0i32);
+                            } else {
+                                unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(4i32);
+                            }
+                        } else {
+                            unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(1i32);
+                        }
+                    }
+                    unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).set(0i32);
+                } else if ((unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() >= 1i32)
+                    && (unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() <= 3i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).get() >= 5i32) {
+                        unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() > 3i32) {
+                        if (g.rand().next_i32(5i32) == 0i32) {
+                            unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(0i32);
+                        } else {
+                            unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(1i32);
+                        }
+                    }
+                } else if ((unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() >= 5i32)
+                    && (unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() <= 11i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).get() >= 5i32) {
+                        unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else if ((unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() == 12i32)
+                    || (unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() == 16i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).get() <= g.rand().next_i32_i32(45i32, 2700i32)) {
+                        break 'c4;
+                    }
+                    if (((unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() == 12i32) && (g.rand().next_i32(3i32) != 0i32))
+                        || ((unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() == 16i32) && (g.rand().next_i32(5i32) == 0i32)))
+                    {
+                        if (g.rand().next_i32(6i32) == 0i32) {
+                            unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(17i32);
+                        } else if (g.rand().next_i32(3i32) == 0i32) {
+                            if (unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() == 16i32) {
+                                unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(12i32);
+                            } else {
+                                unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(16i32);
+                            }
+                        } else {
+                            unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(13i32);
+                        }
+                    }
+                    unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).set(0i32);
+                } else if ((unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() >= 13i32)
+                    && (unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() <= 15i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).get() < 5i32) {
+                        break 'c4;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() > 15i32) {
+                        if (g.rand().next_i32(5i32) != 0i32) {
+                            unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(12i32);
+                        } else {
+                            unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(13i32);
+                        }
+                    }
+                    unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).set(0i32);
+                } else if (unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() >= 17i32) {
+                    {
+                        let v_ = &unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).get() >= 5i32) {
+                        unsafe { g.main.mallard_cage_frame_counter.r() }.at((l) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).get() > 23i32) {
+                        unsafe { g.main.mallard_cage_frame.r() }.at((l) as usize).set(0i32);
+                    }
+                }
+            }
+            l += 1;
+        }
+    }
+    {
+        let mut m: i32 = 0i32;
+        while (m < g.main.cage_frames.get()) {
+            'c5: {
+                if ((unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() == 0i32)
+                    || (unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() == 4i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).get() <= g.rand().next_i32_i32(45i32, 2700i32)) {
+                        break 'c5;
+                    }
+                    if (((unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() == 0i32) && (g.rand().next_i32(3i32) != 0i32))
+                        || ((unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() == 4i32) && (g.rand().next_i32(5i32) == 0i32)))
+                    {
+                        if (g.rand().next_i32(6i32) == 0i32) {
+                            unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(5i32);
+                        } else if (g.rand().next_i32(3i32) == 0i32) {
+                            if (unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() == 4i32) {
+                                unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(0i32);
+                            } else {
+                                unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(4i32);
+                            }
+                        } else {
+                            unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(1i32);
+                        }
+                    }
+                    unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).set(0i32);
+                } else if ((unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() >= 1i32)
+                    && (unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() <= 3i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).get() >= 5i32) {
+                        unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.duck_cage_frame.r() }.at((m) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() > 3i32) {
+                        if (g.rand().next_i32(5i32) == 0i32) {
+                            unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(0i32);
+                        } else {
+                            unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(1i32);
+                        }
+                    }
+                } else if ((unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() >= 5i32)
+                    && (unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() <= 11i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).get() >= 5i32) {
+                        unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.duck_cage_frame.r() }.at((m) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else if ((unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() == 12i32)
+                    || (unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() == 16i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).get() <= g.rand().next_i32_i32(45i32, 2700i32)) {
+                        break 'c5;
+                    }
+                    if (((unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() == 12i32) && (g.rand().next_i32(3i32) != 0i32))
+                        || ((unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() == 16i32) && (g.rand().next_i32(5i32) == 0i32)))
+                    {
+                        if (g.rand().next_i32(6i32) == 0i32) {
+                            unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(17i32);
+                        } else if (g.rand().next_i32(3i32) == 0i32) {
+                            if (unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() == 16i32) {
+                                unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(12i32);
+                            } else {
+                                unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(16i32);
+                            }
+                        } else {
+                            unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(13i32);
+                        }
+                    }
+                    unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).set(0i32);
+                } else if ((unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() >= 13i32)
+                    && (unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() <= 15i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).get() < 5i32) {
+                        break 'c5;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.duck_cage_frame.r() }.at((m) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() > 15i32) {
+                        if (g.rand().next_i32(5i32) != 0i32) {
+                            unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(12i32);
+                        } else {
+                            unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(13i32);
+                        }
+                    }
+                    unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).set(0i32);
+                } else if (unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() >= 17i32) {
+                    {
+                        let v_ = &unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).get() >= 5i32) {
+                        unsafe { g.main.duck_cage_frame_counter.r() }.at((m) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.duck_cage_frame.r() }.at((m) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).get() > 23i32) {
+                        unsafe { g.main.duck_cage_frame.r() }.at((m) as usize).set(0i32);
+                    }
+                }
+            }
+            m += 1;
+        }
+    }
+    {
+        let mut n: i32 = 0i32;
+        while (n < g.main.cage_frames.get()) {
+            'c6: {
+                {
+                    let v_ = &unsafe { g.main.grebe_cage_frame_counter.r() }.at((n) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                let mut flag: bool = ((unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() == 0i32)
+                    || (unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() == 7i32));
+                let mut num2: bool = ((unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() == 16i32)
+                    || (unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() == 20i32));
+                let mut num3: i32 = 5i32;
+                if flag {
+                    num3 = g.rand().next_i32_i32(300i32, 400i32);
+                }
+                if num2 {
+                    num3 = g.rand().next_i32_i32(480i32, 600i32);
+                }
+                if (unsafe { g.main.grebe_cage_frame_counter.r() }.at((n) as usize).get() < num3) {
+                    break 'c6;
+                }
+                unsafe { g.main.grebe_cage_frame_counter.r() }.at((n) as usize).set(0i32);
+                if ((unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() >= 25i32)
+                    && (unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() <= 27i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() > 27i32) {
+                        if (g.rand().next_i32(5i32) == 0i32) {
+                            unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).set(7i32);
+                        } else {
+                            unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).set(25i32);
+                        }
+                    }
+                } else if ((unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() >= 22i32)
+                    && (unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() <= 24i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() > 24i32) {
+                        if (g.rand().next_i32(5i32) == 0i32) {
+                            unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).set(0i32);
+                        } else {
+                            unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).set(22i32);
+                        }
+                    }
+                } else if ((unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() == 0i32) && (g.rand().next_i32(3i32) == 0i32)) {
+                    g.main.grebe_cage_frame.get().at((n) as usize).set((if (g.rand().next_i32(2i32) == 0i32) { 22i32 } else { 14i32 }));
+                } else if ((unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() == 7i32) && (g.rand().next_i32(3i32) == 0i32)) {
+                    g.main.grebe_cage_frame.get().at((n) as usize).set((if (g.rand().next_i32(2i32) == 0i32) { 25i32 } else { 18i32 }));
+                } else if ((unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() == 13i32)
+                    || (unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() == 17i32))
+                {
+                    unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).set(0i32);
+                } else if (unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).get() == 21i32) {
+                    unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize).set(7i32);
+                } else {
+                    {
+                        let v_ = &unsafe { g.main.grebe_cage_frame.r() }.at((n) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                }
+            }
+            n += 1;
+        }
+    }
+    {
+        let mut num4: i32 = 0i32;
+        while (num4 < g.main.cage_frames.get()) {
+            'c7: {
+                {
+                    let v_ = &unsafe { g.main.seagull_cage_frame_counter.r() }.at((num4) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                let mut flag2: bool = ((unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() == 0i32)
+                    || (unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() == 14i32));
+                let mut flag3: bool = ((unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() >= 15i32)
+                    && (unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() <= 18i32));
+                let mut num5: bool = ((unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() >= 9i32)
+                    && (unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() <= 13i32));
+                let mut num6: i32 = 6i32;
+                if flag2 {
+                    num6 = g.rand().next_i32_i32(180i32, 250i32);
+                }
+                if flag3 {
+                    num6 = 66i32;
+                }
+                if num5 {
+                    num6 = 78i32;
+                }
+                if (unsafe { g.main.seagull_cage_frame_counter.r() }.at((num4) as usize).get() >= num6) {
+                    unsafe { g.main.seagull_cage_frame_counter.r() }.at((num4) as usize).set(0i32);
+                    if ((unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() == 0i32) && (g.rand().next_i32(3i32) == 0i32)) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(9i32);
+                        break 'c7;
+                    }
+                    if (unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() == 14i32) {
+                        if (g.rand().next_i32(2i32) == 0i32) {
+                            unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(15i32);
+                        } else {
+                            unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(19i32);
+                        }
+                        break 'c7;
+                    }
+                    if (unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() == 9i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(0i32);
+                        break 'c7;
+                    }
+                    if ((unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() == 8i32)
+                        || (unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() == 15i32))
+                    {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(14i32);
+                        break 'c7;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() > 26i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() >= 15i32)
+                    && (unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() <= 18i32))
+                {
+                    let mut num7: i32 = (unsafe { g.main.seagull_cage_frame_counter.r() }.at((num4) as usize).get() % 66i32);
+                    if (num7 > 60i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(15i32);
+                    } else if (num7 > 54i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(16i32);
+                    } else if (num7 > 48i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(17i32);
+                    } else if (num7 > 42i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(18i32);
+                    } else if (num7 > 36i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(17i32);
+                    } else if (num7 > 30i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(16i32);
+                    } else if (num7 > 24i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(17i32);
+                    } else if (num7 > 18i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(18i32);
+                    } else if (num7 > 12i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(17i32);
+                    } else if (num7 > 6i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(16i32);
+                    } else {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(15i32);
+                    }
+                } else if ((unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() >= 9i32)
+                    && (unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).get() <= 13i32))
+                {
+                    let mut num8: i32 = (unsafe { g.main.seagull_cage_frame_counter.r() }.at((num4) as usize).get() % 78i32);
+                    if (num8 > 72i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(9i32);
+                    } else if (num8 > 66i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(10i32);
+                    } else if (num8 > 60i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(11i32);
+                    } else if (num8 > 54i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(12i32);
+                    } else if (num8 > 48i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(13i32);
+                    } else if (num8 > 42i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(12i32);
+                    } else if (num8 > 36i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(11i32);
+                    } else if (num8 > 30i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(12i32);
+                    } else if (num8 > 24i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(13i32);
+                    } else if (num8 > 18i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(12i32);
+                    } else if (num8 > 12i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(11i32);
+                    } else if (num8 > 6i32) {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(10i32);
+                    } else {
+                        unsafe { g.main.seagull_cage_frame.r() }.at((num4) as usize).set(9i32);
+                    }
+                }
+            }
+            num4 += 1;
+        }
+    }
+    {
+        let mut num9: i32 = 0i32;
+        while (num9 < g.main.cage_frames.get()) {
+            'c8: {
+                if (unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() == 0i32) {
+                    {
+                        let v_ = &unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).get() <= g.rand().next_i32_i32(30i32, 2700i32)) {
+                        break 'c8;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        if (g.rand().next_i32(3i32) != 0i32) {
+                            unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(2i32);
+                        } else {
+                            unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(1i32);
+                        }
+                    }
+                    unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).set(0i32);
+                } else if (unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() == 1i32) {
+                    {
+                        let v_ = &unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if ((unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).get() > g.rand().next_i32_i32(900i32, 18000i32))
+                        && (g.rand().next_i32(3i32) == 0i32))
+                    {
+                        unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).set(0i32);
+                        unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() >= 2i32)
+                    && (unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() <= 5i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).get() >= 5i32) {
+                        unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).set(0i32);
+                        if ((unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() == 3i32) && (g.rand().next_i32(3i32) == 0i32)) {
+                            unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(13i32);
+                        } else {
+                            {
+                                let v_ = &unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                        }
+                    }
+                } else if (unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() == 6i32) {
+                    {
+                        let v_ = &unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).get() <= g.rand().next_i32_i32(45i32, 2700i32)) {
+                        break 'c8;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        if (g.rand().next_i32(6i32) == 0i32) {
+                            unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(7i32);
+                        } else if (g.rand().next_i32(6i32) == 0i32) {
+                            unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(11i32);
+                        }
+                    }
+                    unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).set(0i32);
+                } else if ((unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() >= 7i32)
+                    && (unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() <= 10i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() > 10i32) {
+                            unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(0i32);
+                        }
+                        unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() >= 11i32)
+                    && (unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() <= 13i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).set(0i32);
+                    }
+                } else if (unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() == 14i32) {
+                    {
+                        let v_ = &unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).get() > g.rand().next_i32_i32(5i32, 600i32)) {
+                        if (g.rand().next_i32(20i32) == 0i32) {
+                            unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(16i32);
+                        } else if (g.rand().next_i32(20i32) == 0i32) {
+                            unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(4i32);
+                        } else {
+                            unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(15i32);
+                        }
+                        unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).set(0i32);
+                    }
+                } else if (unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() == 15i32) {
+                    {
+                        let v_ = &unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).get() >= 10i32) {
+                        unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).set(0i32);
+                        unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(14i32);
+                    }
+                } else {
+                    if ((unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() < 16i32)
+                        || (unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() > 18i32))
+                    {
+                        break 'c8;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).get() > 18i32) {
+                            unsafe { g.main.bird_cage_frame.r() }.at((num9) as usize).set(0i32);
+                        }
+                        unsafe { g.main.bird_cage_frame_counter.r() }.at((num9) as usize).set(0i32);
+                    }
+                }
+            }
+            num9 += 1;
+        }
+    }
+    {
+        let mut num10: i32 = 0i32;
+        while (num10 < g.main.cage_frames.get()) {
+            'c9: {
+                if (unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() == 0i32) {
+                    {
+                        let v_ = &unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).get() <= g.rand().next_i32_i32(30i32, 2700i32)) {
+                        break 'c9;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        if (g.rand().next_i32(3i32) != 0i32) {
+                            unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(2i32);
+                        } else {
+                            unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(1i32);
+                        }
+                    }
+                    unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).set(0i32);
+                } else if (unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() == 1i32) {
+                    {
+                        let v_ = &unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if ((unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).get() > g.rand().next_i32_i32(900i32, 18000i32))
+                        && (g.rand().next_i32(3i32) == 0i32))
+                    {
+                        unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).set(0i32);
+                        unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() >= 2i32)
+                    && (unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() <= 5i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).get() >= 5i32) {
+                        unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).set(0i32);
+                        if ((unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() == 3i32) && (g.rand().next_i32(3i32) == 0i32)) {
+                            unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(13i32);
+                        } else {
+                            {
+                                let v_ = &unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                        }
+                    }
+                } else if (unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() == 6i32) {
+                    {
+                        let v_ = &unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).get() <= g.rand().next_i32_i32(45i32, 2700i32)) {
+                        break 'c9;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        if (g.rand().next_i32(6i32) == 0i32) {
+                            unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(7i32);
+                        } else if (g.rand().next_i32(6i32) == 0i32) {
+                            unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(11i32);
+                        }
+                    }
+                    unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).set(0i32);
+                } else if ((unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() >= 7i32)
+                    && (unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() <= 10i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() > 10i32) {
+                            unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(0i32);
+                        }
+                        unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() >= 11i32)
+                    && (unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() <= 13i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).set(0i32);
+                    }
+                } else if (unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() == 14i32) {
+                    {
+                        let v_ = &unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).get() > g.rand().next_i32_i32(5i32, 600i32)) {
+                        if (g.rand().next_i32(20i32) == 0i32) {
+                            unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(16i32);
+                        } else if (g.rand().next_i32(20i32) == 0i32) {
+                            unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(4i32);
+                        } else {
+                            unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(15i32);
+                        }
+                        unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).set(0i32);
+                    }
+                } else if (unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() == 15i32) {
+                    {
+                        let v_ = &unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).get() >= 10i32) {
+                        unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).set(0i32);
+                        unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(14i32);
+                    }
+                } else {
+                    if ((unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() < 16i32)
+                        || (unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() > 18i32))
+                    {
+                        break 'c9;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).get() > 18i32) {
+                            unsafe { g.main.blue_bird_cage_frame.r() }.at((num10) as usize).set(0i32);
+                        }
+                        unsafe { g.main.blue_bird_cage_frame_counter.r() }.at((num10) as usize).set(0i32);
+                    }
+                }
+            }
+            num10 += 1;
+        }
+    }
+    {
+        let mut num11: i32 = 0i32;
+        while (num11 < g.main.cage_frames.get()) {
+            'c10: {
+                if (unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() == 0i32) {
+                    {
+                        let v_ = &unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).get() <= g.rand().next_i32_i32(30i32, 2700i32)) {
+                        break 'c10;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        if (g.rand().next_i32(3i32) != 0i32) {
+                            unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(2i32);
+                        } else {
+                            unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(1i32);
+                        }
+                    }
+                    unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).set(0i32);
+                } else if (unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() == 1i32) {
+                    {
+                        let v_ = &unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if ((unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).get() > g.rand().next_i32_i32(900i32, 18000i32))
+                        && (g.rand().next_i32(3i32) == 0i32))
+                    {
+                        unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).set(0i32);
+                        unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() >= 2i32)
+                    && (unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() <= 5i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).get() >= 5i32) {
+                        unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).set(0i32);
+                        if ((unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() == 3i32) && (g.rand().next_i32(3i32) == 0i32)) {
+                            unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(13i32);
+                        } else {
+                            {
+                                let v_ = &unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                        }
+                    }
+                } else if (unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() == 6i32) {
+                    {
+                        let v_ = &unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).get() <= g.rand().next_i32_i32(45i32, 2700i32)) {
+                        break 'c10;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        if (g.rand().next_i32(6i32) == 0i32) {
+                            unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(7i32);
+                        } else if (g.rand().next_i32(6i32) == 0i32) {
+                            unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(11i32);
+                        }
+                    }
+                    unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).set(0i32);
+                } else if ((unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() >= 7i32)
+                    && (unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() <= 10i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() > 10i32) {
+                            unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(0i32);
+                        }
+                        unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() >= 11i32)
+                    && (unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() <= 13i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).set(0i32);
+                    }
+                } else if (unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() == 14i32) {
+                    {
+                        let v_ = &unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).get() > g.rand().next_i32_i32(5i32, 600i32)) {
+                        if (g.rand().next_i32(20i32) == 0i32) {
+                            unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(16i32);
+                        } else if (g.rand().next_i32(20i32) == 0i32) {
+                            unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(4i32);
+                        } else {
+                            unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(15i32);
+                        }
+                        unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).set(0i32);
+                    }
+                } else if (unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() == 15i32) {
+                    {
+                        let v_ = &unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).get() >= 10i32) {
+                        unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).set(0i32);
+                        unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(14i32);
+                    }
+                } else {
+                    if ((unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() < 16i32)
+                        || (unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() > 18i32))
+                    {
+                        break 'c10;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).get() > 18i32) {
+                            unsafe { g.main.red_bird_cage_frame.r() }.at((num11) as usize).set(0i32);
+                        }
+                        unsafe { g.main.red_bird_cage_frame_counter.r() }.at((num11) as usize).set(0i32);
+                    }
+                }
+            }
+            num11 += 1;
+        }
+    }
+    {
+        let mut num12: i32 = 0i32;
+        while (num12 < g.main.cage_frames.get()) {
+            'c11: {
+                if (unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() == 0i32) {
+                    {
+                        let v_ = &unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).get() <= g.rand().next_i32_i32(300i32, 2700i32)) {
+                        break 'c11;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        if (g.rand().next_i32(3i32) != 0i32) {
+                            unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).set(16i32);
+                        } else {
+                            unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).set(1i32);
+                        }
+                    }
+                    unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).set(0i32);
+                } else if ((unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() >= 1i32)
+                    && (unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() <= 5i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).get() > 5i32) {
+                        unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() > 5i32) {
+                            unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).set(6i32);
+                        }
+                    }
+                } else if ((unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() >= 16i32)
+                    && (unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() <= 19i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).get() > 6i32) {
+                        unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() > 19i32) {
+                            g.main.macaw_cage_frame.get().at((num12) as usize).set((if (g.rand().next_i32(3i32) != 0i32) { 16i32 } else { 0i32 }));
+                        }
+                    }
+                } else if (unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() == 6i32) {
+                    {
+                        let v_ = &unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).get() <= g.rand().next_i32_i32(300i32, 2700i32)) {
+                        break 'c11;
+                    }
+                    if (g.rand().next_i32(3i32) != 0i32) {
+                        if (g.rand().next_i32(3i32) != 0i32) {
+                            unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).set(7i32);
+                        } else {
+                            unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).set(11i32);
+                        }
+                    }
+                    unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).set(0i32);
+                } else if ((unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() >= 11i32)
+                    && (unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() <= 15i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).get() > 5i32) {
+                        unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() > 15i32) {
+                            unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).set(0i32);
+                        }
+                    }
+                } else {
+                    if ((unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() < 7i32)
+                        || (unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() > 10i32))
+                    {
+                        break 'c11;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).get() > 6i32) {
+                        unsafe { g.main.macaw_cage_frame_counter.r() }.at((num12) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.macaw_cage_frame.r() }.at((num12) as usize).get() > 10i32) {
+                            g.main.macaw_cage_frame.get().at((num12) as usize).set((if (g.rand().next_i32(3i32) == 0i32) { 6i32 } else { 7i32 }));
+                        }
+                    }
+                }
+            }
+            num12 += 1;
+        }
+    }
+    {
+        let mut num13: i32 = 0i32;
+        while (num13 < 2i32) {
+            {
+                let mut num14: i32 = 0i32;
+                while (num14 < g.main.cage_frames.get()) {
+                    'c13: {
+                        if ((unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() == 0i32)
+                            || (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() == 7i32))
+                        {
+                            {
+                                let v_ = &unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                            if (unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).get()
+                                <= g.rand().next_i32_i32(30i32, 3600i32))
+                            {
+                                break 'c13;
+                            }
+                            if (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() == 7i32) {
+                                unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                            } else if (g.rand().next_i32(3i32) == 0i32) {
+                                if (g.rand().next_i32(7i32) == 0i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(1i32);
+                                } else if (g.rand().next_i32(4i32) == 0i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(8i32);
+                                } else if (g.rand().next_i32(3i32) == 0i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(7i32);
+                                } else {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(14i32);
+                                }
+                            }
+                            unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                        } else if ((unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() >= 1i32)
+                            && (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() <= 2i32))
+                        {
+                            {
+                                let v_ = &unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                            if (unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).get() >= 10i32) {
+                                unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                                {
+                                    let v_ = &unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32);
+                                    let mut t_ = v_.get();
+                                    t_ += 1;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else if ((unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() >= 8i32)
+                            && (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() <= 10i32))
+                        {
+                            {
+                                let v_ = &unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                            if (unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).get() >= 10i32) {
+                                unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                                {
+                                    let v_ = &unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32);
+                                    let mut t_ = v_.get();
+                                    t_ += 1;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else if (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() == 11i32) {
+                            {
+                                let v_ = &unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                            if (unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).get()
+                                > g.rand().next_i32_i32(45i32, 5400i32))
+                            {
+                                if (g.rand().next_i32(6i32) == 0i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(12i32);
+                                }
+                                unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                            }
+                        } else if ((unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() >= 12i32)
+                            && (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() <= 13i32))
+                        {
+                            {
+                                let v_ = &unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                            if (unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).get() >= 10i32) {
+                                unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                                {
+                                    let v_ = &unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32);
+                                    let mut t_ = v_.get();
+                                    t_ += 1;
+                                    v_.set(t_);
+                                }
+                                if (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() > 13i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                                }
+                            }
+                        } else if ((unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() >= 14i32)
+                            && (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() <= 15i32))
+                        {
+                            {
+                                let v_ = &unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                            if (unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).get() >= 5i32) {
+                                unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                                {
+                                    let v_ = &unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32);
+                                    let mut t_ = v_.get();
+                                    t_ += 1;
+                                    v_.set(t_);
+                                }
+                                if (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() > 15i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(14i32);
+                                }
+                                if (g.rand().next_i32(5i32) == 0i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                                }
+                            }
+                        } else if ((unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() == 4i32)
+                            || (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() == 3i32))
+                        {
+                            {
+                                let v_ = &unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                            if (unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).get()
+                                <= g.rand().next_i32_i32(30i32, 3600i32))
+                            {
+                                break 'c13;
+                            }
+                            if (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() == 3i32) {
+                                unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(4i32);
+                            } else if (g.rand().next_i32(3i32) == 0i32) {
+                                if (g.rand().next_i32(5i32) == 0i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(5i32);
+                                } else if (g.rand().next_i32(3i32) == 0i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(3i32);
+                                } else {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(16i32);
+                                }
+                            }
+                            unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                        } else if ((unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() >= 5i32)
+                            && (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() <= 6i32))
+                        {
+                            {
+                                let v_ = &unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                            if (unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).get() >= 10i32) {
+                                unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                                {
+                                    let v_ = &unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32);
+                                    let mut t_ = v_.get();
+                                    t_ += 1;
+                                    v_.set(t_);
+                                }
+                                if (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() > 7i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                                }
+                            }
+                        } else {
+                            if ((unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() < 16i32)
+                                || (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() > 17i32))
+                            {
+                                break 'c13;
+                            }
+                            {
+                                let v_ = &unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                            if (unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).get() >= 5i32) {
+                                unsafe { g.main.scorpion_cage_frame_counter.r() }.at((num13) as i32, (num14) as i32).set(0i32);
+                                {
+                                    let v_ = &unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32);
+                                    let mut t_ = v_.get();
+                                    t_ += 1;
+                                    v_.set(t_);
+                                }
+                                if (unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).get() > 17i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(16i32);
+                                }
+                                if (g.rand().next_i32(5i32) == 0i32) {
+                                    unsafe { g.main.scorpion_cage_frame.r() }.at((num13) as i32, (num14) as i32).set(4i32);
+                                }
+                            }
+                        }
+                    }
+                    num14 += 1;
+                }
+            }
+            num13 += 1;
+        }
+    }
+    {
+        let mut num15: i32 = 0i32;
+        while (num15 < g.main.cage_frames.get()) {
+            'c14: {
+                if (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() == 0i32) {
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).get() <= g.rand().next_i32_i32(30i32, 1800i32)) {
+                        break 'c14;
+                    }
+                    if (g.rand().next_i32(2i32) == 0i32) {
+                        if (g.rand().next_i32(10i32) == 0i32) {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(4i32);
+                        } else if (g.rand().next_i32(7i32) == 0i32) {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(15i32);
+                        } else if (g.rand().next_i32(3i32) == 0i32) {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(2i32);
+                        } else {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(1i32);
+                        }
+                    }
+                    unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).set(0i32);
+                } else if (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() == 1i32) {
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).get() >= 10i32) {
+                        unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).set(0i32);
+                        unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() >= 2i32)
+                    && (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() <= 3i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).get() < 5i32) {
+                        break 'c14;
+                    }
+                    unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).set(0i32);
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() > 3i32) {
+                        if (g.rand().next_i32(3i32) == 0i32) {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(0i32);
+                        } else {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(2i32);
+                        }
+                    }
+                } else if ((unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() >= 4i32)
+                    && (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() <= 6i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).get() >= 10i32) {
+                        unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() == 15i32) {
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).get() > g.rand().next_i32_i32(10i32, 1800i32)) {
+                        if (g.rand().next_i32(2i32) == 0i32) {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(0i32);
+                        }
+                        unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).set(0i32);
+                    }
+                } else if (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() == 8i32) {
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).get() <= g.rand().next_i32_i32(30i32, 3600i32)) {
+                        break 'c14;
+                    }
+                    if (g.rand().next_i32(2i32) == 0i32) {
+                        if (g.rand().next_i32(10i32) == 0i32) {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(12i32);
+                        } else if (g.rand().next_i32(7i32) == 0i32) {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(7i32);
+                        } else if (g.rand().next_i32(3i32) == 0i32) {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(10i32);
+                        } else {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(9i32);
+                        }
+                    }
+                    unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).set(0i32);
+                } else if (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() == 9i32) {
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).get() >= 10i32) {
+                        unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).set(0i32);
+                        unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(8i32);
+                    }
+                } else if ((unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() >= 10i32)
+                    && (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() <= 11i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).get() < 5i32) {
+                        break 'c14;
+                    }
+                    unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).set(0i32);
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() > 3i32) {
+                        if (g.rand().next_i32(3i32) == 0i32) {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(8i32);
+                        } else {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(10i32);
+                        }
+                    }
+                } else if ((unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() >= 12i32)
+                    && (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() <= 14i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).get() >= 10i32) {
+                        unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else {
+                    if (unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).get() != 7i32) {
+                        break 'c14;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).get() > g.rand().next_i32_i32(10i32, 3600i32)) {
+                        if (g.rand().next_i32(2i32) == 0i32) {
+                            unsafe { g.main.penguin_cage_frame.r() }.at((num15) as usize).set(8i32);
+                        }
+                        unsafe { g.main.penguin_cage_frame_counter.r() }.at((num15) as usize).set(0i32);
+                    }
+                }
+            }
+            num15 += 1;
+        }
+    }
+    {
+        let mut num16: i32 = 0i32;
+        while (num16 < g.main.cage_frames.get()) {
+            'c15: {
+                {
+                    let v_ = &unsafe { g.main.turtle_cage_frame_counter.r() }.at((num16) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                let mut num17: bool = (((unsafe { g.main.turtle_cage_frame.r() }.at((num16) as usize).get() == 0i32)
+                    || (unsafe { g.main.turtle_cage_frame.r() }.at((num16) as usize).get() == 15i32))
+                    || (unsafe { g.main.turtle_cage_frame.r() }.at((num16) as usize).get() == 31i32));
+                let mut num18: i32 = 8i32;
+                if num17 {
+                    num18 = g.rand().next_i32_i32(180i32, 250i32);
+                }
+                if (unsafe { g.main.turtle_cage_frame_counter.r() }.at((num16) as usize).get() < num18) {
+                    break 'c15;
+                }
+                unsafe { g.main.turtle_cage_frame_counter.r() }.at((num16) as usize).set(0i32);
+                if (unsafe { g.main.turtle_cage_frame.r() }.at((num16) as usize).get() == 29i32) {
+                    unsafe { g.main.turtle_cage_frame.r() }.at((num16) as usize).set(0i32);
+                    break 'c15;
+                }
+                if ((unsafe { g.main.turtle_cage_frame.r() }.at((num16) as usize).get() == 15i32) && (g.rand().next_i32(3i32) == 0i32)) {
+                    unsafe { g.main.turtle_cage_frame.r() }.at((num16) as usize).set(30i32);
+                    break 'c15;
+                }
+                {
+                    let v_ = &unsafe { g.main.turtle_cage_frame.r() }.at((num16) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.turtle_cage_frame.r() }.at((num16) as usize).get() > 32i32) {
+                    unsafe { g.main.turtle_cage_frame.r() }.at((num16) as usize).set(15i32);
+                }
+            }
+            num16 += 1;
+        }
+    }
+    {
+        let mut num19: i32 = 0i32;
+        while (num19 < g.main.cage_frames.get()) {
+            'c16: {
+                {
+                    let v_ = &unsafe { g.main.seahorse_cage_frame_counter.r() }.at((num19) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                let mut flag4: bool = ((unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).get() == 0i32)
+                    || (unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).get() == 13i32));
+                let mut num20: bool = ((((unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).get() == 4i32)
+                    || (unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).get() == 9i32))
+                    || (unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).get() == 17i32))
+                    || (unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).get() == 22i32));
+                let mut flag5: bool = (unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).get() >= 25i32);
+                let mut num21: i32 = 7i32;
+                if flag4 {
+                    num21 = g.rand().next_i32_i32(220i32, 340i32);
+                }
+                if num20 {
+                    num21 = 10i32;
+                }
+                if flag5 {
+                    num21 = 6i32;
+                }
+                if (unsafe { g.main.seahorse_cage_frame_counter.r() }.at((num19) as usize).get() < num21) {
+                    break 'c16;
+                }
+                unsafe { g.main.seahorse_cage_frame_counter.r() }.at((num19) as usize).set(0i32);
+                if ((unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).get() == 0i32) && (g.rand().next_i32(2i32) == 0i32)) {
+                    unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).set(25i32);
+                    break 'c16;
+                }
+                if (unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).get() == 24i32) {
+                    unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).set(0i32);
+                    break 'c16;
+                }
+                {
+                    let v_ = &unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).get() > 33i32) {
+                    unsafe { g.main.seahorse_cage_frame.r() }.at((num19) as usize).set(0i32);
+                }
+            }
+            num19 += 1;
+        }
+    }
+    let mut num22: i32 = 40i32;
+    {
+        let mut num23: i32 = 0i32;
+        while (num23 < g.main.cage_frames.get()) {
+            'c17: {
+                if ((unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).get() >= 0i32)
+                    && (unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).get() <= num22))
+                {
+                    {
+                        let v_ = &unsafe { g.main.pufferfish_cage_frame_counter.r() }.at((num23) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.pufferfish_cage_frame_counter.r() }.at((num23) as usize).get() < 7i32) {
+                        break 'c17;
+                    }
+                    unsafe { g.main.pufferfish_cage_frame_counter.r() }.at((num23) as usize).set(0i32);
+                    {
+                        let v_ = &unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).get() > num22) {
+                        unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(0i32);
+                    }
+                    if (g.rand().next_i32(75i32) == 0i32) {
+                        match unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).get() {
+                            0i32 | 1i32 | 2i32 => {
+                                unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(41i32);
+                            }
+                            8i32 | 9i32 | 10i32 => {
+                                unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(46i32);
+                            }
+                            17i32 | 18i32 | 19i32 => {
+                                unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(51i32);
+                            }
+                            20i32 | 21i32 | 22i32 => {
+                                unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(56i32);
+                            }
+                            30i32 | 31i32 | 32i32 => {
+                                unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(61i32);
+                            }
+                            37i32 | 38i32 | 39i32 | 40i32 => {
+                                unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(66i32);
+                            }
+                            _ => {}
+                        }
+                    }
+                    break 'c17;
+                }
+                let mut num24: i32 = 7i32;
+                let mut num25: i32 = (((5i32 * num24) * 5i32) + 8i32);
+                let mut num26: i32 = (num25 - 8i32);
+                {
+                    let v_ = &unsafe { g.main.pufferfish_cage_frame_counter.r() }.at((num23) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.pufferfish_cage_frame_counter.r() }.at((num23) as usize).get() < num26) {
+                    let mut num27: i32 = (unsafe { g.main.pufferfish_cage_frame_counter.r() }.at((num23) as usize).get() / num24);
+                    if (num27 > 3i32) {
+                        num27 = 3i32;
+                    }
+                    match unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).get() {
+                        46i32 | 47i32 | 48i32 | 49i32 | 50i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set((46i32 + num27));
+                        }
+                        51i32 | 52i32 | 53i32 | 54i32 | 55i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set((51i32 + num27));
+                        }
+                        56i32 | 57i32 | 58i32 | 59i32 | 60i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set((56i32 + num27));
+                        }
+                        61i32 | 62i32 | 63i32 | 64i32 | 65i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set((61i32 + num27));
+                        }
+                        66i32 | 67i32 | 68i32 | 69i32 | 70i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set((66i32 + num27));
+                        }
+                        _ => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set((41i32 + num27));
+                        }
+                    }
+                } else if (unsafe { g.main.pufferfish_cage_frame_counter.r() }.at((num23) as usize).get() >= num26) {
+                    match unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).get() {
+                        46i32 | 47i32 | 48i32 | 49i32 | 50i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(50i32);
+                        }
+                        51i32 | 52i32 | 53i32 | 54i32 | 55i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(55i32);
+                        }
+                        56i32 | 57i32 | 58i32 | 59i32 | 60i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(60i32);
+                        }
+                        61i32 | 62i32 | 63i32 | 64i32 | 65i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(65i32);
+                        }
+                        66i32 | 67i32 | 68i32 | 69i32 | 70i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(70i32);
+                        }
+                        _ => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(45i32);
+                        }
+                    }
+                }
+                if (unsafe { g.main.pufferfish_cage_frame_counter.r() }.at((num23) as usize).get() >= num25) {
+                    unsafe { g.main.pufferfish_cage_frame_counter.r() }.at((num23) as usize).set(0i32);
+                    match unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).get() {
+                        41i32 | 42i32 | 43i32 | 44i32 | 45i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(1i32);
+                        }
+                        46i32 | 47i32 | 48i32 | 49i32 | 50i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(9i32);
+                        }
+                        51i32 | 52i32 | 53i32 | 54i32 | 55i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(18i32);
+                        }
+                        56i32 | 57i32 | 58i32 | 59i32 | 60i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(21i32);
+                        }
+                        61i32 | 62i32 | 63i32 | 64i32 | 65i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(31i32);
+                        }
+                        66i32 | 67i32 | 68i32 | 69i32 | 70i32 => {
+                            unsafe { g.main.pufferfish_cage_frame.r() }.at((num23) as usize).set(38i32);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            num23 += 1;
+        }
+    }
+    main::update_owl_cage_frames(g);
+    {
+        let mut num28: i32 = 0i32;
+        while (num28 < g.main.cage_frames.get()) {
+            'c26: {
+                if ((unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() >= 0i32)
+                    && (unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() <= 13i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.snail_cage_frame_counter.r() }.at((num28) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.snail_cage_frame_counter.r() }.at((num28) as usize).get() <= g.rand().next_i32_i32(45i32, 3600i32)) {
+                        break 'c26;
+                    }
+                    if ((unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() == 8i32) && (g.rand().next_i32(2i32) == 0i32)) {
+                        unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).set(14i32);
+                    } else if ((unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() == 1i32) && (g.rand().next_i32(3i32) == 0i32)) {
+                        unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).set(19i32);
+                    } else if ((unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() == 1i32) && (g.rand().next_i32(3i32) == 0i32)) {
+                        unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).set(20i32);
+                    } else {
+                        {
+                            let v_ = &unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() > 13i32) {
+                            unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).set(0i32);
+                        }
+                    }
+                    unsafe { g.main.snail_cage_frame_counter.r() }.at((num28) as usize).set(0i32);
+                } else if ((unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() >= 14i32)
+                    && (unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() <= 18i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.snail_cage_frame_counter.r() }.at((num28) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.snail_cage_frame_counter.r() }.at((num28) as usize).get() >= 5i32) {
+                        unsafe { g.main.snail_cage_frame_counter.r() }.at((num28) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() > 18i32) {
+                        unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).set(20i32);
+                    }
+                } else {
+                    if ((unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() != 19i32)
+                        && (unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() != 20i32))
+                    {
+                        break 'c26;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.snail_cage_frame_counter.r() }.at((num28) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.snail_cage_frame_counter.r() }.at((num28) as usize).get() <= g.rand().next_i32_i32(60i32, 7200i32)) {
+                        break 'c26;
+                    }
+                    unsafe { g.main.snail_cage_frame_counter.r() }.at((num28) as usize).set(0i32);
+                    if (g.rand().next_i32(4i32) == 0i32) {
+                        if (g.rand().next_i32(3i32) == 0i32) {
+                            unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).set(2i32);
+                        } else if (unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).get() == 19i32) {
+                            unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).set(20i32);
+                        } else {
+                            unsafe { g.main.snail_cage_frame.r() }.at((num28) as usize).set(19i32);
+                        }
+                    }
+                }
+            }
+            num28 += 1;
+        }
+    }
+    {
+        let mut num29: i32 = 0i32;
+        while (num29 < g.main.cage_frames.get()) {
+            'c27: {
+                if ((unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() >= 0i32)
+                    && (unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() <= 13i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.snail2_cage_frame_counter.r() }.at((num29) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.snail2_cage_frame_counter.r() }.at((num29) as usize).get() <= g.rand().next_i32_i32(30i32, 2700i32)) {
+                        break 'c27;
+                    }
+                    if ((unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() == 8i32) && (g.rand().next_i32(2i32) == 0i32)) {
+                        unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).set(14i32);
+                    } else if ((unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() == 1i32) && (g.rand().next_i32(3i32) == 0i32)) {
+                        unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).set(19i32);
+                    } else if ((unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() == 1i32) && (g.rand().next_i32(3i32) == 0i32)) {
+                        unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).set(20i32);
+                    } else {
+                        {
+                            let v_ = &unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() > 13i32) {
+                            unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).set(0i32);
+                        }
+                    }
+                    unsafe { g.main.snail2_cage_frame_counter.r() }.at((num29) as usize).set(0i32);
+                } else if ((unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() >= 14i32)
+                    && (unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() <= 18i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.snail2_cage_frame_counter.r() }.at((num29) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.snail2_cage_frame_counter.r() }.at((num29) as usize).get() >= 5i32) {
+                        unsafe { g.main.snail2_cage_frame_counter.r() }.at((num29) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() > 18i32) {
+                        unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).set(20i32);
+                    }
+                } else {
+                    if ((unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() != 19i32)
+                        && (unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() != 20i32))
+                    {
+                        break 'c27;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.snail2_cage_frame_counter.r() }.at((num29) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.snail2_cage_frame_counter.r() }.at((num29) as usize).get() <= g.rand().next_i32_i32(45i32, 5400i32)) {
+                        break 'c27;
+                    }
+                    unsafe { g.main.snail2_cage_frame_counter.r() }.at((num29) as usize).set(0i32);
+                    if (g.rand().next_i32(4i32) == 0i32) {
+                        if (g.rand().next_i32(3i32) == 0i32) {
+                            unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).set(2i32);
+                        } else if (unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).get() == 19i32) {
+                            unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).set(20i32);
+                        } else {
+                            unsafe { g.main.snail2_cage_frame.r() }.at((num29) as usize).set(19i32);
+                        }
+                    }
+                }
+            }
+            num29 += 1;
+        }
+    }
+    {
+        let mut num30: i32 = 0i32;
+        while (num30 < g.main.cage_frames.get()) {
+            'c28: {
+                if (unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() == 0i32) {
+                    {
+                        let v_ = &unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).get() > g.rand().next_i32_i32(45i32, 3600i32)) {
+                        if (g.rand().next_i32(10i32) == 0i32) {
+                            unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).set(1i32);
+                        } else {
+                            unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).set(12i32);
+                        }
+                        unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() >= 1i32)
+                    && (unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() <= 5i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() >= 12i32)
+                    && (unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() <= 17i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).get() >= 5i32) {
+                        unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() > 17i32) {
+                        if (g.rand().next_i32(3i32) == 0i32) {
+                            unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).set(0i32);
+                        } else {
+                            unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).set(12i32);
+                        }
+                    }
+                } else if (unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() == 6i32) {
+                    {
+                        let v_ = &unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).get() > g.rand().next_i32_i32(45i32, 3600i32)) {
+                        if (g.rand().next_i32(10i32) == 0i32) {
+                            unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).set(7i32);
+                        } else {
+                            unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).set(18i32);
+                        }
+                        unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() >= 7i32)
+                    && (unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() <= 11i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).set(0i32);
+                        if (unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() > 11i32) {
+                            unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).set(0i32);
+                        }
+                    }
+                } else {
+                    if ((unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() < 18i32)
+                        || (unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() > 23i32))
+                    {
+                        break 'c28;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).get() >= 5i32) {
+                        unsafe { g.main.frog_cage_frame_counter.r() }.at((num30) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).get() > 17i32) {
+                        if (g.rand().next_i32(3i32) == 0i32) {
+                            unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).set(6i32);
+                        } else {
+                            unsafe { g.main.frog_cage_frame.r() }.at((num30) as usize).set(18i32);
+                        }
+                    }
+                }
+            }
+            num30 += 1;
+        }
+    }
+    {
+        let mut num31: i32 = 0i32;
+        while (num31 < g.main.cage_frames.get()) {
+            'c29: {
+                if ((unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() >= 0i32)
+                    && (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() <= 1i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() > 1i32) {
+                            unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).set(0i32);
+                        }
+                        unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).set(0i32);
+                        if (g.rand().next_i32(15i32) == 0i32) {
+                            unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).set(4i32);
+                        }
+                    }
+                } else if ((unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() >= 4i32)
+                    && (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() <= 7i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).get() >= 5i32) {
+                        unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() > 7i32) {
+                        unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).set(2i32);
+                    }
+                } else if ((unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() >= 2i32)
+                    && (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() <= 3i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).get() >= 5i32) {
+                        {
+                            let v_ = &unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() > 3i32) {
+                            unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).set(2i32);
+                        }
+                        unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).set(0i32);
+                        if (g.rand().next_i32(15i32) == 0i32) {
+                            unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).set(8i32);
+                        } else if (g.rand().next_i32(15i32) == 0i32) {
+                            unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).set(12i32);
+                        }
+                    }
+                } else if ((unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() >= 8i32)
+                    && (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() <= 11i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).get() >= 5i32) {
+                        unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                    if (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() > 11i32) {
+                        unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).set(0i32);
+                    }
+                } else if ((unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() >= 12i32)
+                    && (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() <= 13i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).get() >= 5i32) {
+                        unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else if ((unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() >= 14i32)
+                    && (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() <= 17i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).get() >= 5i32) {
+                        unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if ((unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() > 17i32) && (g.rand().next_i32(20i32) != 0i32)) {
+                            unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).set(14i32);
+                        }
+                    }
+                } else {
+                    if ((unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() < 18i32)
+                        || (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() > 19i32))
+                    {
+                        break 'c29;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).get() >= 5i32) {
+                        unsafe { g.main.mouse_cage_frame_counter.r() }.at((num31) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).get() > 19i32) {
+                            unsafe { g.main.mouse_cage_frame.r() }.at((num31) as usize).set(0i32);
+                        }
+                    }
+                }
+            }
+            num31 += 1;
+        }
+    }
+    {
+        let mut num32: i32 = 0i32;
+        while (num32 < g.main.cage_frames.get()) {
+            'c30: {
+                {
+                    let v_ = &unsafe { g.main.worm_cage_frame_counter.r() }.at((num32) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.worm_cage_frame_counter.r() }.at((num32) as usize).get() < g.rand().next_i32_i32(30i32, 91i32)) {
+                    break 'c30;
+                }
+                unsafe { g.main.worm_cage_frame_counter.r() }.at((num32) as usize).set(0i32);
+                if (g.rand().next_i32(4i32) != 0i32) {
+                    break 'c30;
+                }
+                {
+                    let v_ = &unsafe { g.main.worm_cage_frame.r() }.at((num32) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if ((unsafe { g.main.worm_cage_frame.r() }.at((num32) as usize).get() == 9i32) && (g.rand().next_i32(2i32) == 0i32)) {
+                    unsafe { g.main.worm_cage_frame.r() }.at((num32) as usize).set(0i32);
+                }
+                if (unsafe { g.main.worm_cage_frame.r() }.at((num32) as usize).get() > 18i32) {
+                    if (g.rand().next_i32(2i32) == 0i32) {
+                        unsafe { g.main.worm_cage_frame.r() }.at((num32) as usize).set(9i32);
+                    } else {
+                        unsafe { g.main.worm_cage_frame.r() }.at((num32) as usize).set(0i32);
+                    }
+                }
+            }
+            num32 += 1;
+        }
+    }
+    let mut num33: i32 = 0i32;
+    {
+        let mut num34: i32 = 0i32;
+        while (num34 < 3i32) {
+            match num34 {
+                0i32 => {
+                    num33 = 24i32;
+                }
+                1i32 => {
+                    num33 = 31i32;
+                }
+                2i32 => {
+                    num33 = 34i32;
+                }
+                _ => {}
+            }
+            {
+                let mut num35: i32 = 0i32;
+                while (num35 < g.main.cage_frames.get()) {
+                    if ({
+                        let v_ = &unsafe { g.main.slug_cage_frame_counter.r() }.at((num34) as i32, (num35) as i32);
+                        let mut t_ = v_.get();
+                        let o_ = t_;
+                        t_ = o_ + 1;
+                        v_.set(t_);
+                        o_ + 1
+                    } >= g.rand().next_i32_i32(5i32, 15i32))
+                    {
+                        unsafe { g.main.slug_cage_frame_counter.r() }.at((num34) as i32, (num35) as i32).set(0i32);
+                        if ({
+                            let v_ = &unsafe { g.main.slug_cage_frame.r() }.at((num34) as i32, (num35) as i32);
+                            let mut t_ = v_.get();
+                            let o_ = t_;
+                            t_ = o_ + 1;
+                            v_.set(t_);
+                            o_ + 1
+                        } >= num33)
+                        {
+                            unsafe { g.main.slug_cage_frame.r() }.at((num34) as i32, (num35) as i32).set(0i32);
+                        }
+                    }
+                    num35 += 1;
+                }
+            }
+            num34 += 1;
+        }
+    }
+    {
+        let mut num36: i32 = 0i32;
+        while (num36 < g.main.cage_frames.get()) {
+            if ((unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() >= 0i32)
+                && (unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() <= 1i32))
+            {
+                {
+                    let v_ = &unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize).get() >= 5i32) {
+                    {
+                        let v_ = &unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() > 1i32) {
+                        unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).set(0i32);
+                    }
+                    unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize).set(0i32);
+                    if (g.rand().next_i32(15i32) == 0i32) {
+                        unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).set(2i32);
+                    }
+                }
+            } else if ((unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() >= 2i32)
+                && (unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() <= 5i32))
+            {
+                {
+                    let v_ = &unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize).get() >= 5i32) {
+                    unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize).set(0i32);
+                    {
+                        let v_ = &unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                }
+                if (unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() > 5i32) {
+                    unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).set(6i32);
+                }
+            } else if ((unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() >= 6i32)
+                && (unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() <= 7i32))
+            {
+                {
+                    let v_ = &unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize).get() >= 5i32) {
+                    {
+                        let v_ = &unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() > 7i32) {
+                        unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).set(6i32);
+                    }
+                    unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize).set(0i32);
+                    if (g.rand().next_i32(15i32) == 0i32) {
+                        unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).set(8i32);
+                    }
+                }
+            } else if ((unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() >= 8i32)
+                && (unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() <= 11i32))
+            {
+                {
+                    let v_ = &unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize).get() >= 5i32) {
+                    unsafe { g.main.grasshopper_cage_frame_counter.r() }.at((num36) as usize).set(0i32);
+                    {
+                        let v_ = &unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                }
+                if (unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).get() > 11i32) {
+                    unsafe { g.main.grasshopper_cage_frame.r() }.at((num36) as usize).set(0i32);
+                }
+            }
+            num36 += 1;
+        }
+    }
+    {
+        let mut num37: i32 = 0i32;
+        while (num37 < g.main.cage_frames.get()) {
+            'c36: {
+                {
+                    let v_ = &unsafe { g.main.maggot_cage_frame_counter.r() }.at((num37) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                let mut num38: bool = (((unsafe { g.main.maggot_cage_frame.r() }.at((num37) as usize).get() == 0i32)
+                    || (unsafe { g.main.maggot_cage_frame.r() }.at((num37) as usize).get() == 6i32))
+                    || (unsafe { g.main.maggot_cage_frame.r() }.at((num37) as usize).get() == 18i32));
+                let mut num39: i32 = 8i32;
+                if num38 {
+                    num39 = g.rand().next_i32_i32(100i32, 140i32);
+                }
+                if (unsafe { g.main.maggot_cage_frame_counter.r() }.at((num37) as usize).get() < num39) {
+                    break 'c36;
+                }
+                unsafe { g.main.maggot_cage_frame_counter.r() }.at((num37) as usize).set(0i32);
+                if (unsafe { g.main.maggot_cage_frame.r() }.at((num37) as usize).get() == 0i32) {
+                    if (g.rand().next_i32(3i32) == 0i32) {
+                        unsafe { g.main.maggot_cage_frame.r() }.at((num37) as usize).set(13i32);
+                    } else {
+                        unsafe { g.main.maggot_cage_frame.r() }.at((num37) as usize).set(1i32);
+                    }
+                    break 'c36;
+                }
+                if (unsafe { g.main.maggot_cage_frame.r() }.at((num37) as usize).get() == 12i32) {
+                    unsafe { g.main.maggot_cage_frame.r() }.at((num37) as usize).set(0i32);
+                    break 'c36;
+                }
+                {
+                    let v_ = &unsafe { g.main.maggot_cage_frame.r() }.at((num37) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.maggot_cage_frame.r() }.at((num37) as usize).get() > 23i32) {
+                    unsafe { g.main.maggot_cage_frame.r() }.at((num37) as usize).set(6i32);
+                }
+            }
+            num37 += 1;
+        }
+    }
+    {
+        let mut num40: i32 = 0i32;
+        while (num40 < g.main.cage_frames.get()) {
+            'c37: {
+                {
+                    let v_ = &unsafe { g.main.ladybug_cage_frame_counter.r() }.at((num40) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                let mut flag6: bool = (((unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() == 3i32)
+                    || (unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() == 7i32))
+                    || (unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() >= 17i32));
+                let mut num41: i32 = g.rand().next_i32_i32(10i32, 12i32);
+                if (unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() == 18i32) {
+                    num41 = g.rand().next_i32_i32(160i32, 241i32);
+                } else if flag6 {
+                    num41 = g.rand().next_i32_i32(198i32, 206i32);
+                } else if ((unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() >= 8i32)
+                    && (unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() <= 16i32))
+                {
+                    num41 = 5i32;
+                }
+                if (unsafe { g.main.ladybug_cage_frame_counter.r() }.at((num40) as usize).get() < num41) {
+                    break 'c37;
+                }
+                unsafe { g.main.ladybug_cage_frame_counter.r() }.at((num40) as usize).set(0i32);
+                if (unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() < 18i32) {
+                    if (((unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() == 2i32)
+                        || (unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() == 5i32))
+                        && (g.rand().next_i32(3i32) == 0i32))
+                    {
+                        unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).set(17i32);
+                    } else if ((unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() == 3i32)
+                        || (unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() == 12i32))
+                    {
+                        match g.rand().next_i32(3i32) {
+                            0i32 | 1i32 => {
+                                unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).set(4i32);
+                            }
+                            2i32 => {
+                                unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).set(13i32);
+                            }
+                            _ => {}
+                        }
+                    } else if ((unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() == 7i32)
+                        || (unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).get() == 16i32))
+                    {
+                        match g.rand().next_i32(3i32) {
+                            0i32 | 1i32 => {
+                                unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).set(0i32);
+                            }
+                            2i32 => {
+                                unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize).set(8i32);
+                            }
+                            _ => {}
+                        }
+                    } else {
+                        {
+                            let v_ = &unsafe { g.main.ladybug_cage_frame.r() }.at((num40) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else {
+                    g.main.ladybug_cage_frame.get().at((num40) as usize).set((if (g.rand().next_i32(2i32) == 0i32) { 13i32 } else { 4i32 }));
+                }
+            }
+            num40 += 1;
+        }
+    }
+    {
+        let mut num42: i32 = 0i32;
+        while (num42 < g.main.cage_frames.get()) {
+            'c42: {
+                {
+                    let v_ = &unsafe { g.main.rat_cage_frame_counter.r() }.at((num42) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                let mut flag7: bool = ((unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 0i32)
+                    || (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 4i32));
+                let mut num43: bool = ((((unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 8i32)
+                    || (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 9i32))
+                    || (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 10i32))
+                    || (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 11i32));
+                let mut flag8: bool = (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() > 11i32);
+                let mut num44: i32 = 5i32;
+                if flag7 {
+                    num44 = g.rand().next_i32_i32(40i32, 70i32);
+                }
+                if num43 {
+                    num44 = g.rand().next_i32_i32(70i32, 110i32);
+                }
+                if flag8 {
+                    num44 = 180i32;
+                }
+                if (unsafe { g.main.rat_cage_frame_counter.r() }.at((num42) as usize).get() >= num44) {
+                    unsafe { g.main.rat_cage_frame_counter.r() }.at((num42) as usize).set(0i32);
+                    if ((unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 0i32) && (g.rand().next_i32(2i32) == 0i32)) {
+                        if (g.rand().next_i32(3i32) != 0i32) {
+                            unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(12i32);
+                        } else {
+                            unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(8i32);
+                        }
+                        break 'c42;
+                    }
+                    if ((unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 4i32) && (g.rand().next_i32(2i32) == 0i32)) {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(10i32);
+                        break 'c42;
+                    }
+                    if (((unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 7i32)
+                        || (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 9i32))
+                        || (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 12i32))
+                    {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(0i32);
+                        break 'c42;
+                    }
+                    if (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 11i32) {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(4i32);
+                        break 'c42;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() > 16i32) {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(0i32);
+                    }
+                } else if (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() > 11i32) {
+                    let mut num45: i32 = (unsafe { g.main.rat_cage_frame_counter.r() }.at((num42) as usize).get() % 90i32);
+                    if (num45 > 80i32) {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(12i32);
+                    } else if (num45 > 70i32) {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(13i32);
+                    } else if (num45 > 60i32) {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(14i32);
+                    } else if (num45 > 50i32) {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(15i32);
+                    } else if (num45 > 40i32) {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(16i32);
+                    } else if (num45 > 30i32) {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(15i32);
+                    } else if (num45 > 20i32) {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(14i32);
+                    } else if (num45 > 10i32) {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(13i32);
+                    } else {
+                        unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).set(12i32);
+                    }
+                } else if ((unsafe { g.main.rat_cage_frame_counter.r() }.at((num42) as usize).get() % 10i32) == 0i32) {
+                    if ((unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 8i32)
+                        || (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 10i32))
+                    {
+                        {
+                            let v_ = &unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    } else if ((unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 9i32)
+                        || (unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize).get() == 11i32))
+                    {
+                        {
+                            let v_ = &unsafe { g.main.rat_cage_frame.r() }.at((num42) as usize);
+                            let mut t_ = v_.get();
+                            t_ -= 1;
+                            v_.set(t_);
+                        }
+                    }
+                }
+            }
+            num42 += 1;
+        }
+    }
+    {
+        let mut num46: i32 = 0i32;
+        while (num46 < g.main.cage_frames.get()) {
+            'c43: {
+                {
+                    let v_ = &unsafe { g.main.water_strider_cage_frame_counter.r() }.at((num46) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                let mut flag9: bool = ((unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).get() == 0i32)
+                    || (unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).get() == 8i32));
+                let mut num47: bool = ((unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).get() == 17i32)
+                    || (unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).get() == 20i32));
+                let mut num48: i32 = 5i32;
+                if flag9 {
+                    num48 = g.rand().next_i32_i32(110i32, 210i32);
+                }
+                if num47 {
+                    num48 = g.rand().next_i32_i32(150i32, 260i32);
+                }
+                if (unsafe { g.main.water_strider_cage_frame_counter.r() }.at((num46) as usize).get() < num48) {
+                    break 'c43;
+                }
+                unsafe { g.main.water_strider_cage_frame_counter.r() }.at((num46) as usize).set(0i32);
+                if ((unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).get() == 0i32) && (g.rand().next_i32(2i32) == 0i32)) {
+                    unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).set(16i32);
+                    break 'c43;
+                }
+                if ((unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).get() == 8i32) && (g.rand().next_i32(2i32) == 0i32)) {
+                    unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).set(19i32);
+                    break 'c43;
+                }
+                if ((unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).get() == 15i32)
+                    || (unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).get() == 18i32))
+                {
+                    unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).set(0i32);
+                    break 'c43;
+                }
+                {
+                    let v_ = &unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).get() > 21i32) {
+                    unsafe { g.main.water_strider_cage_frame.r() }.at((num46) as usize).set(8i32);
+                }
+            }
+            num46 += 1;
+        }
+    }
+    {
+        let v_ = &unsafe { g.main.fairy_jar_frame_counter.r() }.at((0i32) as usize);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    if (unsafe { g.main.fairy_jar_frame_counter.r() }.at((0i32) as usize).get() > 5i32) {
+        unsafe { g.main.fairy_jar_frame_counter.r() }.at((0i32) as usize).set(0i32);
+        {
+            let v_ = &unsafe { g.main.fairy_jar_frame.r() }.at((0i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+        if (unsafe { g.main.fairy_jar_frame.r() }.at((0i32) as usize).get() > 11i32) {
+            unsafe { g.main.fairy_jar_frame.r() }.at((0i32) as usize).set(0i32);
+        }
+    }
+    {
+        let mut num49: i32 = 1i32;
+        while (num49 < g.main.cage_frames.get()) {
+            let mut num50: i32 = (unsafe { g.main.fairy_jar_frame.r() }.at((0i32) as usize).get() + (num49 % 12i32));
+            if ((num49 % 2i32) == 0i32) {
+                num50 += 1;
+            }
+            if ((num49 % 5i32) == 0i32) {
+                num50 += 1;
+            }
+            if ((num49 % 8i32) == 0i32) {
+                num50 += 1;
+            }
+            while (num50 >= 12i32) {
+                num50 = (num50 - 12i32);
+            }
+            unsafe { g.main.fairy_jar_frame.r() }.at((num49) as usize).set(num50);
+            num49 += 1;
+        }
+    }
+    {
+        let mut num51: i32 = 0i32;
+        while (num51 < g.main.cage_frames.get()) {
+            'c46: {
+                let mut max_value: u8 = 5u8;
+                if ((unsafe { g.main.fish_bowl_frame_mode.r() }.at((num51) as usize).get() as i32) == 1i32) {
+                    if (g.rand().next_i32(900i32) == 0i32) {
+                        g.main.fish_bowl_frame_mode.get().at((num51) as usize).set((g.rand().next_i32((max_value as i32)) as u8));
+                    }
+                    {
+                        let v_ = &unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).get() < 5i32) {
+                        break 'c46;
+                    }
+                    unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).set(0i32);
+                    if (unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).get() == 10i32) {
+                        if (g.rand().next_i32(20i32) == 0i32) {
+                            unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).set(11i32);
+                            unsafe { g.main.fish_bowl_frame_mode.r() }.at((num51) as usize).set(0u8);
+                        } else {
+                            unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).set(1i32);
+                        }
+                    } else {
+                        {
+                            let v_ = &unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else if ((unsafe { g.main.fish_bowl_frame_mode.r() }.at((num51) as usize).get() as i32) == 2i32) {
+                    if (g.rand().next_i32(3600i32) == 0i32) {
+                        g.main.fish_bowl_frame_mode.get().at((num51) as usize).set((g.rand().next_i32((max_value as i32)) as u8));
+                    }
+                    {
+                        let v_ = &unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).get() < 20i32) {
+                        break 'c46;
+                    }
+                    unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).set(0i32);
+                    if (unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).get() == 10i32) {
+                        if (g.rand().next_i32(20i32) == 0i32) {
+                            unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).set(11i32);
+                            unsafe { g.main.fish_bowl_frame_mode.r() }.at((num51) as usize).set(0u8);
+                        } else {
+                            unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).set(1i32);
+                        }
+                    } else {
+                        {
+                            let v_ = &unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else if ((unsafe { g.main.fish_bowl_frame_mode.r() }.at((num51) as usize).get() as i32) == 3i32) {
+                    if (g.rand().next_i32(3600i32) == 0i32) {
+                        g.main.fish_bowl_frame_mode.get().at((num51) as usize).set((g.rand().next_i32((max_value as i32)) as u8));
+                    }
+                    {
+                        let v_ = &unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).get() < g.rand().next_i32_i32(5i32, 3600i32)) {
+                        break 'c46;
+                    }
+                    unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).set(0i32);
+                    if (unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).get() == 10i32) {
+                        if (g.rand().next_i32(20i32) == 0i32) {
+                            unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).set(11i32);
+                            unsafe { g.main.fish_bowl_frame_mode.r() }.at((num51) as usize).set(0u8);
+                        } else {
+                            unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).set(1i32);
+                        }
+                    } else {
+                        {
+                            let v_ = &unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).get() <= 10i32) {
+                    if (g.rand().next_i32(3600i32) == 0i32) {
+                        g.main.fish_bowl_frame_mode.get().at((num51) as usize).set((g.rand().next_i32((max_value as i32)) as u8));
+                    }
+                    {
+                        let v_ = &unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).get() < 10i32) {
+                        break 'c46;
+                    }
+                    unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).set(0i32);
+                    if (unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).get() == 10i32) {
+                        if (g.rand().next_i32(12i32) == 0i32) {
+                            unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).set(11i32);
+                        } else {
+                            unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).set(1i32);
+                        }
+                    } else {
+                        {
+                            let v_ = &unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                    }
+                } else if ((unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).get() == 12i32)
+                    || (unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).get() == 13i32))
+                {
+                    {
+                        let v_ = &unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).get() < 10i32) {
+                        break 'c46;
+                    }
+                    unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).set(0i32);
+                    {
+                        let v_ = &unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).get() > 13i32) {
+                        if (g.rand().next_i32(20i32) == 0i32) {
+                            unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).set(14i32);
+                        } else {
+                            unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).set(12i32);
+                        }
+                    }
+                } else {
+                    if (unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).get() < 11i32) {
+                        break 'c46;
+                    }
+                    {
+                        let v_ = &unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).get() >= 10i32) {
+                        unsafe { g.main.fish_bowl_frame_counter.r() }.at((num51) as usize).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).get() > 16i32) {
+                            unsafe { g.main.fish_bowl_frame.r() }.at((num51) as usize).set(4i32);
+                        }
+                    }
+                }
+            }
+            num51 += 1;
+        }
+    }
+    {
+        let mut num52: i32 = 0i32;
+        while (num52 < g.main.cage_frames.get()) {
+            {
+                let v_ = &unsafe { g.main.lava_fish_bowl_frame_counter.r() }.at((num52) as usize);
+                let mut t_ = v_.get();
+                t_ += 1;
+                v_.set(t_);
+            }
+            if (unsafe { g.main.lava_fish_bowl_frame_counter.r() }.at((num52) as usize).get() > (4i32 + g.rand().next_i32(3i32))) {
+                unsafe { g.main.lava_fish_bowl_frame_counter.r() }.at((num52) as usize).set(0i32);
+                {
+                    let v_ = &unsafe { g.main.lava_fish_bowl_frame.r() }.at((num52) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+                if (unsafe { g.main.lava_fish_bowl_frame.r() }.at((num52) as usize).get() > 26i32) {
+                    unsafe { g.main.lava_fish_bowl_frame.r() }.at((num52) as usize).set(0i32);
+                }
+            }
+            num52 += 1;
+        }
+    }
+    {
+        let mut num53: i32 = 0i32;
+        while (num53 < 9i32) {
+            {
+                let mut num54: i32 = 0i32;
+                while (num54 < g.main.cage_frames.get()) {
+                    'c49: {
+                        {
+                            let v_ = &unsafe { g.main.butterfly_cage_frame_counter.r() }.at((num53) as i32, (num54) as i32);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (g.rand().next_i32(3600i32) == 0i32) {
+                            g.main.butterfly_cage_mode.get().at((num53) as i32, (num54) as i32).set((g.rand().next_i32(5i32) as u8));
+                            if (g.rand().next_i32(2i32) == 0i32) {
+                                {
+                                    let v_ = &unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32);
+                                    let n_ = (((v_.get() as i32) + 10i32) as u8);
+                                    v_.set(n_);
+                                }
+                            }
+                        }
+                        let mut num55: i32 = g.rand().next_i32_i32(3i32, 16i32);
+                        if (((unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32).get() as i32) == 1i32)
+                            || ((unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32).get() as i32) == 11i32))
+                        {
+                            num55 = 3i32;
+                        }
+                        if (((unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32).get() as i32) == 2i32)
+                            || ((unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32).get() as i32) == 12i32))
+                        {
+                            num55 = 5i32;
+                        }
+                        if (((unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32).get() as i32) == 3i32)
+                            || ((unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32).get() as i32) == 13i32))
+                        {
+                            num55 = 10i32;
+                        }
+                        if (((unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32).get() as i32) == 4i32)
+                            || ((unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32).get() as i32) == 14i32))
+                        {
+                            num55 = 15i32;
+                        }
+                        if ((unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32).get() as i32) >= 10i32) {
+                            if (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() <= 7i32) {
+                                if (unsafe { g.main.butterfly_cage_frame_counter.r() }.at((num53) as i32, (num54) as i32).get() < num55) {
+                                    break 'c49;
+                                }
+                                unsafe { g.main.butterfly_cage_frame_counter.r() }.at((num53) as i32, (num54) as i32).set(0i32);
+                                {
+                                    let v_ = &unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32);
+                                    let mut t_ = v_.get();
+                                    t_ -= 1;
+                                    v_.set(t_);
+                                }
+                                if (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() < 0i32) {
+                                    unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).set(7i32);
+                                }
+                                if (((unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() != 1i32)
+                                    && (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() != 4i32))
+                                    && (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() != 6i32))
+                                {
+                                    break 'c49;
+                                }
+                                if (g.rand().next_i32(20i32) == 0i32) {
+                                    {
+                                        let v_ = &unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32);
+                                        let n_ = (v_.get() + 8i32);
+                                        v_.set(n_);
+                                    }
+                                } else if (g.rand().next_i32(6i32) == 0i32) {
+                                    if ((unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32).get() as i32) >= 10i32) {
+                                        {
+                                            let v_ = &unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32);
+                                            let n_ = (((v_.get() as i32) - 10i32) as u8);
+                                            v_.set(n_);
+                                        }
+                                    } else {
+                                        {
+                                            let v_ = &unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32);
+                                            let n_ = (((v_.get() as i32) + 10i32) as u8);
+                                            v_.set(n_);
+                                        }
+                                    }
+                                }
+                            } else {
+                                if (unsafe { g.main.butterfly_cage_frame_counter.r() }.at((num53) as i32, (num54) as i32).get() < num55) {
+                                    break 'c49;
+                                }
+                                unsafe { g.main.butterfly_cage_frame_counter.r() }.at((num53) as i32, (num54) as i32).set(0i32);
+                                {
+                                    let v_ = &unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32);
+                                    let mut t_ = v_.get();
+                                    t_ -= 1;
+                                    v_.set(t_);
+                                }
+                                if (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() < 8i32) {
+                                    unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).set(14i32);
+                                }
+                                if (((unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() != 9i32)
+                                    && (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() != 12i32))
+                                    && (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() != 14i32))
+                                {
+                                    break 'c49;
+                                }
+                                if (g.rand().next_i32(20i32) == 0i32) {
+                                    {
+                                        let v_ = &unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32);
+                                        let n_ = (v_.get() - 8i32);
+                                        v_.set(n_);
+                                    }
+                                } else if (g.rand().next_i32(6i32) == 0i32) {
+                                    if ((unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32).get() as i32) >= 10i32) {
+                                        {
+                                            let v_ = &unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32);
+                                            let n_ = (((v_.get() as i32) - 10i32) as u8);
+                                            v_.set(n_);
+                                        }
+                                    } else {
+                                        {
+                                            let v_ = &unsafe { g.main.butterfly_cage_mode.r() }.at((num53) as i32, (num54) as i32);
+                                            let n_ = (((v_.get() as i32) + 10i32) as u8);
+                                            v_.set(n_);
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() <= 7i32) {
+                            if (unsafe { g.main.butterfly_cage_frame_counter.r() }.at((num53) as i32, (num54) as i32).get() >= num55) {
+                                unsafe { g.main.butterfly_cage_frame_counter.r() }.at((num53) as i32, (num54) as i32).set(0i32);
+                                {
+                                    let v_ = &unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32);
+                                    let mut t_ = v_.get();
+                                    t_ += 1;
+                                    v_.set(t_);
+                                }
+                                if (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() > 7i32) {
+                                    unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).set(0i32);
+                                }
+                                if ((((unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() == 1i32)
+                                    || (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() == 4i32))
+                                    || (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() == 6i32))
+                                    && (g.rand().next_i32(10i32) == 0i32))
+                                {
+                                    {
+                                        let v_ = &unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32);
+                                        let n_ = (v_.get() + 8i32);
+                                        v_.set(n_);
+                                    }
+                                }
+                            }
+                        } else if (unsafe { g.main.butterfly_cage_frame_counter.r() }.at((num53) as i32, (num54) as i32).get() >= num55) {
+                            unsafe { g.main.butterfly_cage_frame_counter.r() }.at((num53) as i32, (num54) as i32).set(0i32);
+                            {
+                                let v_ = &unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32);
+                                let mut t_ = v_.get();
+                                t_ += 1;
+                                v_.set(t_);
+                            }
+                            if (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() > 15i32) {
+                                unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).set(8i32);
+                            }
+                            if ((((unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() == 9i32)
+                                || (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() == 12i32))
+                                || (unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32).get() == 14i32))
+                                && (g.rand().next_i32(10i32) == 0i32))
+                            {
+                                {
+                                    let v_ = &unsafe { g.main.butterfly_cage_frame.r() }.at((num53) as i32, (num54) as i32);
+                                    let n_ = (v_.get() - 8i32);
+                                    v_.set(n_);
+                                }
+                            }
+                        }
+                    }
+                    num54 += 1;
+                }
+            }
+            num53 += 1;
+        }
+    }
+    main::update_dragonfly_jar_frames(g);
+    {
+        let mut num56: i32 = 0i32;
+        while (num56 < 3i32) {
+            {
+                let mut num57: i32 = 0i32;
+                while (num57 < g.main.cage_frames.get()) {
+                    {
+                        let v_ = &unsafe { g.main.jellyfish_cage_frame_counter.r() }.at((num56) as i32, (num57) as i32);
+                        let mut t_ = v_.get();
+                        t_ += 1;
+                        v_.set(t_);
+                    }
+                    if (((unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).get() as i32) == 0i32)
+                        && (g.rand().next_i32(1800i32) == 0i32))
+                    {
+                        unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).set(1u8);
+                    }
+                    if (((unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).get() as i32) == 2i32)
+                        && (g.rand().next_i32(60i32) == 0i32))
+                    {
+                        unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).set(3u8);
+                    }
+                    let mut num58: i32 = 1i32;
+                    if ((unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).get() as i32) == 0i32) {
+                        num58 = g.rand().next_i32_i32(10i32, 20i32);
+                    }
+                    if ((unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).get() as i32) == 1i32) {
+                        num58 = g.rand().next_i32_i32(15i32, 25i32);
+                    }
+                    if ((unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).get() as i32) == 2i32) {
+                        num58 = g.rand().next_i32_i32(4i32, 9i32);
+                    }
+                    if ((unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).get() as i32) == 3i32) {
+                        num58 = g.rand().next_i32_i32(15i32, 25i32);
+                    }
+                    if ((((unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).get() as i32) == 0i32)
+                        && (unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32).get() <= 3i32))
+                        && (unsafe { g.main.jellyfish_cage_frame_counter.r() }.at((num56) as i32, (num57) as i32).get() >= num58))
+                    {
+                        unsafe { g.main.jellyfish_cage_frame_counter.r() }.at((num56) as i32, (num57) as i32).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32).get() >= 4i32) {
+                            unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32).set(0i32);
+                        }
+                    }
+                    if ((((unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).get() as i32) == 1i32)
+                        && (unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32).get() <= 7i32))
+                        && (unsafe { g.main.jellyfish_cage_frame_counter.r() }.at((num56) as i32, (num57) as i32).get() >= num58))
+                    {
+                        unsafe { g.main.jellyfish_cage_frame_counter.r() }.at((num56) as i32, (num57) as i32).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32).get() >= 7i32) {
+                            unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).set(2u8);
+                        }
+                    }
+                    if ((((unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).get() as i32) == 2i32)
+                        && (unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32).get() <= 9i32))
+                        && (unsafe { g.main.jellyfish_cage_frame_counter.r() }.at((num56) as i32, (num57) as i32).get() >= num58))
+                    {
+                        unsafe { g.main.jellyfish_cage_frame_counter.r() }.at((num56) as i32, (num57) as i32).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32).get() >= 9i32) {
+                            unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32).set(7i32);
+                        }
+                    }
+                    if ((((unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).get() as i32) == 3i32)
+                        && (unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32).get() <= 10i32))
+                        && (unsafe { g.main.jellyfish_cage_frame_counter.r() }.at((num56) as i32, (num57) as i32).get() >= num58))
+                    {
+                        unsafe { g.main.jellyfish_cage_frame_counter.r() }.at((num56) as i32, (num57) as i32).set(0i32);
+                        {
+                            let v_ = &unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32);
+                            let mut t_ = v_.get();
+                            t_ += 1;
+                            v_.set(t_);
+                        }
+                        if (unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32).get() >= 10i32) {
+                            unsafe { g.main.jellyfish_cage_frame.r() }.at((num56) as i32, (num57) as i32).set(3i32);
+                            unsafe { g.main.jellyfish_cage_mode.r() }.at((num56) as i32, (num57) as i32).set(0u8);
+                        }
+                    }
+                    num57 += 1;
+                }
+            }
+            num56 += 1;
+        }
+    }
+}
+
 /// `Main.BlackFadeCameraTeleport` (Main.cs:63921).
 #[inline]
 pub fn black_fade_camera_teleport<'a>(g: &'a Gen) {
@@ -2598,6 +6294,11 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Main", || static_new(g));
 }
 
+/// Not translated yet: `Terraria.Main.FindAnnouncementBoxStatus`.
+pub fn find_announcement_box_status<'a>(g: &'a Gen) {
+    cut("later: Terraria.Main.FindAnnouncementBoxStatus")
+}
+
 /// `Main.get_Achievements` (Main.cs:2815).
 #[inline]
 pub fn get_achievements2<'a>(g: &'a Gen) -> Ref<achievement_manager::Object> {
@@ -2812,6 +6513,12 @@ pub fn get_underworld_layer<'a>(g: &'a Gen) -> i32 {
     return (g.main.max_tiles_y.get() - 200i32);
 }
 
+/// `Main.get_WindForVisuals` (Main.cs:2919).
+#[inline]
+pub fn get_wind_for_visuals<'a>(g: &'a Gen) -> f32 {
+    return g.main.wind_speed_current.get();
+}
+
 /// `Main.hslToRgb` (Main.cs:48995).
 #[inline]
 pub fn hsl_to_rgb_f32_f32_f32_u8<'a>(g: &'a Gen, mut hue: f32, mut saturation: f32, mut luminosity: f32, mut a: u8) -> Color {
@@ -2862,6 +6569,397 @@ pub fn hue2rgb<'a>(g: &'a Gen, mut c: f64, mut t1: f64, mut t2: f64) -> f64 {
         return (t1 + (((t2 - t1) * (0.6666666666666666f64 - c)) * 6.0f64));
     }
     return t1;
+}
+
+/// `Main.Initialize` (Main.cs:6590).
+pub fn initialize<'a>(g: &'a Gen, this: &Cut) {
+    g.starting("Terraria.Main.Initialize 6592", || {
+        ();
+    });
+    g.starting("Terraria.Main.Initialize 6593", || {
+        unsafe { g.main.music_fade.r() }.at((50i32) as usize).set(1.0f32);
+    });
+    g.starting("Terraria.Main.Initialize 6594", || {
+        g.main.net_mode.set(2i32);
+    });
+    g.starting("Terraria.Main.Initialize 6598", || {
+        let mut i: i32 = 0i32;
+        while (i < 10i32) {
+            unsafe { g.main.recent_world.r() }.at((i) as usize).set(Str::new(""));
+            unsafe { g.main.recent_ip.r() }.at((i) as usize).set(Str::new(""));
+            unsafe { g.main.recent_port.r() }.at((i) as usize).set(0i32);
+            i += 1;
+        }
+    });
+    g.starting("Terraria.Main.Initialize 6608", || {
+        g.main.rngs.set(Map::<Str, Ref<Rand>>::new());
+    });
+    g.starting("Terraria.Main.Initialize 6609", || {
+        ();
+    });
+    g.starting("Terraria.Main.Initialize 6610", || {
+        g.main.lo.set(g.rand().next_i32(6i32));
+    });
+    g.starting("Terraria.Main.Initialize 6613", || {
+        g.main.sitting_manager.set(anchored_entities_collection::new(g));
+    });
+    g.starting("Terraria.Main.Initialize 6614", || {
+        g.main.sleeping_manager.set(anchored_entities_collection::new(g));
+    });
+    g.starting("Terraria.Main.Initialize 6616", || {
+        if unsafe { g.main.player.r() }.at((g.main.my_player.get()) as usize).get().is_null() {
+            g.main.player.get().at((g.main.my_player.get()) as usize).set(player::new(g));
+        }
+    });
+    g.starting("Terraria.Main.Initialize 6620", || {
+        content_samples::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize 6621", || {
+        {
+            crate::given::note(g, "GameInput.PlayerInput.Initialize", &[]);
+        };
+    });
+    g.starting("Terraria.Main.Initialize 6622", || {
+        g.main.player.get().at((g.main.my_player.get()) as usize).set(player::new(g));
+    });
+    g.starting("Terraria.Main.Initialize 6632", || {
+        dont_starve_seed::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize 6639", || {
+        ();
+    });
+    {
+        main::initialize_almost_everything(g, this);
+        return;
+    }
+}
+
+/// `Main.Initialize_AlmostEverything` (Main.cs:6683).
+pub fn initialize_almost_everything<'a>(g: &'a Gen, this: &Cut) {
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6688", || {
+        creative_power_manager::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6689", || {
+        favorites_file::load(g, &g.main.local_favorite_data.get());
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6690", || {
+        favorites_file::load(g, &g.main.cloud_favorites_data.get());
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6691", || {
+        main::initialize_entities(g, this);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6692", || {
+        main::find_announcement_box_status(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6693", || {
+        {
+            crate::given::note(g, "GameContent.UI.CustomCurrencyManager.Initialize", &[]);
+        };
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6694", || {
+        {
+            crate::given::note(g, "Initializers.WingStatsInitializer.Load", &[]);
+        };
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6695", || {
+        tile_object_data::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6696", || {
+        animation::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6697", || {
+        chest::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6698", || {
+        wiring::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6699", || {
+        framing::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6700", || {
+        {
+            crate::given::note(g, "GameContent.UI.ItemRarity.Initialize", &[]);
+        };
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6701", || {
+        tile_entity::initialize_all(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6702", || {
+        ();
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6703", || {
+        leashed_entity_registry::register_all(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6704", || {
+        npc_interactions::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6705", || {
+        main::initialize_item_animations(g);
+    });
+    let mut bestiary_database: Ref<bestiary_database::Object> = g.trying("Terraria.Main.Initialize_AlmostEverything 6706", || {
+        let o_ = Ref::new(bestiary_database::Object::default());
+        o_.entries.set(List::<Ref<bestiary_entry::Object>>::new());
+        o_.by_npc_id.set(Map::<i32, Ref<bestiary_entry::Object>>::new());
+        o_.trash_entry.set(bestiary_entry::new(g));
+        o_
+    });
+    let mut bestiary_database_np_cs_populator: Ref<bestiary_database_np_cs_populator::Object> =
+        g.trying("Terraria.Main.Initialize_AlmostEverything 6707", || Ref::new(bestiary_database_np_cs_populator::Object::default()));
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6708", || {
+        bestiary_database_np_cs_populator::populate(g, &bestiary_database_np_cs_populator, bestiary_database.clone());
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6709", || {
+        g.main.bestiary_db.set(bestiary_database.clone());
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6710", || {
+        content_samples::rebuild_bestiary_sorting_i_ds_by_bestiary_database_contents(g, bestiary_database.clone());
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6711", || {
+        g.main.bestiary_tracker.set({
+            let o_ = Ref::new(bestiary_unlocks_tracker::Object::default());
+            o_.kills.set(npc_kills_tracker::new(g));
+            o_.sights.set(npc_was_near_player_tracker::new(g));
+            o_.chats.set(npc_was_chat_with_tracker::new(g));
+            o_
+        });
+    });
+    let mut item_drop_database: Ref<item_drop_database::Object> = g.trying("Terraria.Main.Initialize_AlmostEverything 6712", || {
+        let o_ = Ref::new(item_drop_database::Object::default());
+        o_.npc_net_ids_by_type.set(Map::<i32, List<i32>>::new());
+        o_.master_mode_drop_rng.set(4i32);
+        o_
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6713", || {
+        item_drop_database::populate(g, &item_drop_database);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6714", || {
+        g.main.item_drops_db.set(item_drop_database.clone());
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6715", || {
+        bestiary_database::merge(g, &bestiary_database, g.main.item_drops_db.get());
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6716", || {
+        bestiary_database_np_cs_populator::add_drop_overrides(g, &bestiary_database_np_cs_populator, bestiary_database.clone());
+    });
+    let mut fish_drop_rule_list: Ref<fish_drop_rule_list::Object> = g.trying("Terraria.Main.Initialize_AlmostEverything 6717", || {
+        let o_ = Ref::new(fish_drop_rule_list::Object::default());
+        o_.rules.set(List::<Ref<fish_drop_rule::Object>>::new());
+        o_
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6718", || {
+        game_content_fish_drop_populator::populate(g, &game_content_fish_drop_populator::new(g, fish_drop_rule_list.clone()));
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6719", || {
+        g.main.fish_drops_db.set(fish_drop_rule_list.clone());
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6720", || {
+        g.main.pylon_system.set({
+            let o_ = Ref::new(teleport_pylons_system::Object::default());
+            o_.pylons.set(List::<teleport_pylon_info::Struct>::new());
+            o_.pylons_old.set(List::<teleport_pylon_info::Struct>::new());
+            o_.scene_metrics.set(scene_metrics::new(g));
+            o_
+        });
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6721", || {
+        g.main.item_drop_solver.set(item_drop_resolver::new(g, item_drop_database.clone()));
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6722", || {
+        g.main.shop_helper.set(shop_helper::new(g));
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6723", || {
+        creative_item_sacrifices_catalog::initialize(g, &g.creative_item_sacrifices_catalog.instance.get());
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6729", || {
+        mount::initialize(g);
+        minecart::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6739", || {
+        world_gen::randomize_backgrounds(g, g.rand().clone());
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6740", || {
+        if (unsafe { g.main.tree_bg_set1.r() }.at((0i32) as usize).get() == 173i32) {
+            world_gen::randomize_backgrounds(g, g.rand().clone());
+        }
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6744", || {
+        if (unsafe { g.main.tree_bg_set1.r() }.at((0i32) as usize).get() == 173i32) {
+            world_gen::randomize_backgrounds(g, g.rand().clone());
+        }
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6748", || {
+        world_gen::randomize_cave_backgrounds(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6749", || {
+        world_gen_hooks::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6751", || {
+        unsafe { g.main.bg_alpha_front_layer.r() }.at((0i32) as usize).set(1.0f32);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6752", || {
+        unsafe { g.main.bg_alpha_far_back_layer.r() }.at((0i32) as usize).set(1.0f32);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6754", || {
+        main::initialize_tile_and_npc_data1(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6755", || {
+        main::initialize_tile_and_npc_data2(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6756", || {
+        main::initialize_items(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6757", || {
+        let mut i: i32 = 1i32;
+        while (i < (g.projectile_id.count.get() as i32)) {
+            let mut projectile: Ref<projectile::Object> = {
+                let o_ = Ref::new(projectile::Object::default());
+                o_.owner_hit_check_distance.set(1000.0f32);
+                o_.scale.set(1.0f32);
+                o_.owner.set(255i32);
+                o_.ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+                o_.local_ai.set(Arr::<f32>::new(g.projectile.max_ai.get()));
+                o_.step_speed.set(1.0f32);
+                o_.sprite_direction.set(1i32);
+                o_.penetrate.set(1i32);
+                o_.local_npc_immunity.set(Arr::<i32>::new(g.main.max_np_cs.get()));
+                o_.max_penetrate.set(1i32);
+                o_.net_sync_skipped_for_player.set(Arr::<bool>::new(255i32));
+                o_.old_pos.set(Arr::<Vector2>::new(10i32));
+                o_.old_rot.set(Arr::<f32>::new(10i32));
+                o_.old_sprite_direction.set(Arr::<i32>::new(10i32));
+                o_.player_immune.set(Arr::<i32>::new(255i32));
+                o_.misc_text.set(Str::new(""));
+                o_.local_npc_hit_cooldown.set((-2i32));
+                o_.id_static_npc_hit_cooldown.set((-1i32));
+                o_.hostile_damage_scaling.set(g.game_difficulty_data.hostile_projectile_damage_multiplier.get());
+                o_.whip_points_for_collision.set(List::<Vector2>::new());
+                o_.direction.set(1i32);
+                o_
+            };
+            projectile::set_defaults(g, &projectile, i);
+            if projectile.hostile.get() {
+                unsafe { g.main.proj_hostile.r() }.at((i) as usize).set(true);
+            }
+            if (projectile.ai_style.get() == 7i32) {
+                unsafe { g.main.proj_hook.r() }.at((i) as usize).set(true);
+            }
+            i += 1;
+        }
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6770", || {
+        recipe::setup_recipe_groups(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6771", || {
+        conditional_dialogue::init(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6772", || {
+        armor_set_bonuses::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6773", || {
+        armor_set_bonuses::build_lookup(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6774", || {
+        item_id_sets::post_setup_content(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6775", || {
+        tile_id_sets::post_setup_content(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6776", || {
+        conditional_dialogue_item_groups::post_setup_content(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6777", || {
+        {
+            crate::given::note(g, "Initializers.DyeInitializer.Load", &[]);
+        };
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6778", || {
+        content_samples_dye_shader_i_ds::initialize(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6779", || {
+        let mut j: i32 = 0i32;
+        while (j < g.recipe.max_recipes.get()) {
+            g.main.recipe.get().at((j) as usize).set(recipe::new(g));
+            j += 1;
+        }
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6783", || {
+        recipe::setup_recipes(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6784", || {
+        content_samples::fix_items_after_recipes_are_added(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6785", || {
+        {
+            crate::given::note(g, "UI.ItemSorting.SetupWhiteLists", &[]);
+        };
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6786", || {
+        content_samples::rebuild_item_creative_sorting_i_ds_after_recipes_are_set_up(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6787", || {
+        let mut k: i32 = 0i32;
+        while (k < g.liquid.max_liquid.get()) {
+            unsafe { g.main.liquid.r() }.at((k) as usize).set(Default::default());
+            k += 1;
+        }
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6791", || {
+        let mut l: i32 = 0i32;
+        while (l < g.liquid.max_liquid_buffer.get()) {
+            unsafe { g.main.liquid_buffer.r() }.at((l) as usize).set(Default::default());
+            l += 1;
+        }
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6795", || {
+        let _ = chest::create_shop(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6796", || {
+        chest::setup_travel_shop(g);
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6797", || {
+        let mut m: i32 = 1i32;
+        while (m < 100i32) {
+            let _ = chest::create_shop(g);
+            g.unmade::<()>("not translated: Main.cs:6800 `shop`: a field of the window");
+            m += 1;
+        }
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6802", || {
+        unsafe { g.main.team_color.r() }.at((0i32) as usize).set(Color::white());
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6803", || {
+        g.main.team_color.get().at((1i32) as usize).set(Color::new_i32_i32_i32(218i32, 59i32, 59i32));
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6804", || {
+        g.main.team_color.get().at((2i32) as usize).set(Color::new_i32_i32_i32(59i32, 218i32, 85i32));
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6805", || {
+        g.main.team_color.get().at((3i32) as usize).set(Color::new_i32_i32_i32(59i32, 149i32, 218i32));
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6806", || {
+        g.main.team_color.get().at((4i32) as usize).set(Color::new_i32_i32_i32(242i32, 221i32, 100i32));
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6807", || {
+        g.main.team_color.get().at((5i32) as usize).set(Color::new_i32_i32_i32(224i32, 100i32, 242i32));
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6808", || {
+        {
+            crate::given::note(g, "Netplay.Initialize", &[]);
+        };
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6809", || {
+        {
+            crate::given::note(g, "Initializers.NetworkInitializer.Load", &[]);
+        };
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6810", || {
+        {
+            crate::given::note(g, "Initializers.ChatInitializer.Load", &[]);
+        };
+    });
+    g.starting("Terraria.Main.Initialize_AlmostEverything 6811", || {
+        lucy_axe_message::initialize(g);
+    });
 }
 
 /// `Main.Initialize_Entities` (Main.cs:6825).
@@ -2967,6 +7065,3884 @@ pub fn initialize_entities<'a>(g: &'a Gen, this: &Cut) {
     }
 }
 
+/// Not translated yet: `Terraria.Main.InitializeItemAnimations`.
+pub fn initialize_item_animations<'a>(g: &'a Gen) {
+    cut("later: Terraria.Main.InitializeItemAnimations")
+}
+
+/// `Main.Initialize_Items` (Main.cs:6878).
+pub fn initialize_items<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < (g.item_id.count.get() as i32)) {
+            let mut item: Ref<item::Object> = item::new(g);
+            crate::given::item_set_defaults(g, &item, i, Default::default());
+            if (item.head_slot.get() > 0i32) {
+                unsafe { g.item.head_type.r() }.at((item.head_slot.get()) as usize).set(item.type_.get());
+            }
+            if (item.body_slot.get() > 0i32) {
+                unsafe { g.item.body_type.r() }.at((item.body_slot.get()) as usize).set(item.type_.get());
+            }
+            if (item.leg_slot.get() > 0i32) {
+                unsafe { g.item.leg_type.r() }.at((item.leg_slot.get()) as usize).set(item.type_.get());
+            }
+            match item.type_.get() {
+                683i32 | 723i32 | 726i32 | 739i32 | 740i32 | 741i32 | 742i32 | 743i32 | 744i32 | 788i32 | 1296i32 | 1308i32 | 1326i32 | 1444i32 | 1445i32
+                | 1446i32 | 1801i32 | 1930i32 | 1931i32 | 2188i32 | 2750i32 | 3006i32 | 3051i32 | 3209i32 | 3210i32 | 3377i32 | 3476i32 | 3569i32 | 3571i32
+                | 3787i32 | 3852i32 | 3870i32 | 4062i32 | 5065i32 | 6152i32 | 6153i32 | 6154i32 | 6155i32 | 6173i32 => {
+                    unsafe { g.item.staff.r() }.at((item.type_.get()) as usize).set(true);
+                }
+                1827i32 => {
+                    unsafe { g.item.claw.r() }.at((item.type_.get()) as usize).set(true);
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Main.Initialize_TileAndNPCData1` (Main.cs:8579).
+pub fn initialize_tile_and_npc_data1<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < (g.tile_id.count.get() as i32)) {
+            unsafe { g.main.tile_glow_mask.r() }.at((i) as usize).set((-1i16));
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < (g.projectile_id.count.get() as i32)) {
+            unsafe { g.main.proj_frames.r() }.at((j) as usize).set(1i32);
+            j += 1;
+        }
+    }
+    unsafe { g.main.proj_frames.r() }.at((1078i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((1024i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((736i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((737i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((738i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((779i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((783i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((862i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((863i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((820i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((916i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((34i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((1088i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((706i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((712i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((663i32) as usize).set(7i32);
+    unsafe { g.main.proj_frames.r() }.at((665i32) as usize).set(9i32);
+    unsafe { g.main.proj_frames.r() }.at((667i32) as usize).set(9i32);
+    unsafe { g.main.proj_frames.r() }.at((677i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((678i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((679i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((688i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((689i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((690i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((691i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((692i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((693i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((694i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((695i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((696i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((700i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((964i32) as usize).set(1i32);
+    unsafe { g.main.proj_frames.r() }.at((965i32) as usize).set(1i32);
+    unsafe { g.main.proj_frames.r() }.at((643i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((566i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((565i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((525i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((519i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((509i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((485i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((492i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((500i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((499i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((518i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((585i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((593i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((595i32) as usize).set(28i32);
+    unsafe { g.main.proj_frames.r() }.at((735i32) as usize).set(28i32);
+    unsafe { g.main.proj_frames.r() }.at((596i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((612i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((978i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((613i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((614i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((615i32) as usize).set(7i32);
+    unsafe { g.main.proj_frames.r() }.at((623i32) as usize).set(19i32);
+    unsafe { g.main.proj_frames.r() }.at((633i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((645i32) as usize).set(7i32);
+    unsafe { g.main.proj_frames.r() }.at((650i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((652i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((659i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((714i32) as usize).set(7i32);
+    unsafe { g.main.proj_frames.r() }.at((734i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((755i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((759i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((765i32) as usize).set(10i32);
+    unsafe { g.main.proj_frames.r() }.at((951i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((953i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((1022i32) as usize).set(16i32);
+    unsafe { g.main.proj_frames.r() }.at((1036i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((384i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((385i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((386i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((390i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((391i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((392i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((393i32) as usize).set(15i32);
+    unsafe { g.main.proj_frames.r() }.at((394i32) as usize).set(15i32);
+    unsafe { g.main.proj_frames.r() }.at((395i32) as usize).set(15i32);
+    unsafe { g.main.proj_frames.r() }.at((398i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((407i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((408i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((409i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((387i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((388i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((334i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((324i32) as usize).set(10i32);
+    unsafe { g.main.proj_frames.r() }.at((351i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((349i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((423i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((435i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((682i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((436i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((439i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((443i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((447i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((448i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((450i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((454i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((456i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((459i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((462i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((465i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((467i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((468i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((533i32) as usize).set(21i32);
+    unsafe { g.main.proj_frames.r() }.at((535i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((539i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((575i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((574i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((634i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((635i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((709i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((1038i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((1116i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((1093i32) as usize).set(28i32);
+    unsafe { g.main.proj_frames.r() }.at((1112i32) as usize).set(28i32);
+    unsafe { g.main.proj_frames.r() }.at((1110i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((1118i32) as usize).set(20i32);
+    unsafe { g.main.proj_frames.r() }.at((1119i32) as usize).set(9i32);
+    unsafe { g.main.proj_frames.r() }.at((1124i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((1115i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((353i32) as usize).set(14i32);
+    unsafe { g.main.proj_frames.r() }.at((346i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((347i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((335i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((344i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((337i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((317i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((321i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((308i32) as usize).set(10i32);
+    unsafe { g.main.proj_frames.r() }.at((316i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((275i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((276i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((254i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((307i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((72i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((86i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((87i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((102i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((111i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((112i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((127i32) as usize).set(16i32);
+    unsafe { g.main.proj_frames.r() }.at((175i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((181i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((189i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((191i32) as usize).set(18i32);
+    unsafe { g.main.proj_frames.r() }.at((192i32) as usize).set(18i32);
+    unsafe { g.main.proj_frames.r() }.at((193i32) as usize).set(18i32);
+    unsafe { g.main.proj_frames.r() }.at((194i32) as usize).set(18i32);
+    unsafe { g.main.proj_frames.r() }.at((190i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((198i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((199i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((200i32) as usize).set(10i32);
+    unsafe { g.main.proj_frames.r() }.at((206i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((208i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((209i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((210i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((211i32) as usize).set(10i32);
+    unsafe { g.main.proj_frames.r() }.at((221i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((237i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((238i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((221i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((228i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((229i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((236i32) as usize).set(13i32);
+    unsafe { g.main.proj_frames.r() }.at((243i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((244i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((249i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((252i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((266i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((268i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((269i32) as usize).set(7i32);
+    unsafe { g.main.proj_frames.r() }.at((270i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((313i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((314i32) as usize).set(13i32);
+    unsafe { g.main.proj_frames.r() }.at((319i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((373i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((375i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((377i32) as usize).set(9i32);
+    unsafe { g.main.proj_frames.r() }.at((379i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((380i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((601i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((602i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((703i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((701i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((702i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((732i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((731i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((758i32) as usize).set(24i32);
+    unsafe { g.main.proj_frames.r() }.at((766i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((767i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((768i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((769i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((770i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((774i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((773i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((815i32) as usize).set(10i32);
+    unsafe { g.main.proj_frames.r() }.at((816i32) as usize).set(17i32);
+    unsafe { g.main.proj_frames.r() }.at((817i32) as usize).set(18i32);
+    unsafe { g.main.proj_frames.r() }.at((821i32) as usize).set(23i32);
+    unsafe { g.main.proj_frames.r() }.at((824i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((825i32) as usize).set(26i32);
+    unsafe { g.main.proj_frames.r() }.at((826i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((828i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((829i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((831i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((970i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((833i32) as usize).set(10i32);
+    unsafe { g.main.proj_frames.r() }.at((834i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((835i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((836i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((837i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((839i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((840i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((851i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((853i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((854i32) as usize).set(19i32);
+    unsafe { g.main.proj_frames.r() }.at((855i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((858i32) as usize).set(14i32);
+    unsafe { g.main.proj_frames.r() }.at((859i32) as usize).set(24i32);
+    unsafe { g.main.proj_frames.r() }.at((860i32) as usize).set(14i32);
+    unsafe { g.main.proj_frames.r() }.at((861i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((864i32) as usize).set(2i32);
+    unsafe { g.main.proj_frames.r() }.at((866i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((870i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((875i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((881i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((882i32) as usize).set(20i32);
+    unsafe { g.main.proj_frames.r() }.at((883i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((884i32) as usize).set(14i32);
+    unsafe { g.main.proj_frames.r() }.at((885i32) as usize).set(10i32);
+    unsafe { g.main.proj_frames.r() }.at((886i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((887i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((888i32) as usize).set(36i32);
+    unsafe { g.main.proj_frames.r() }.at((889i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((890i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((891i32) as usize).set(15i32);
+    unsafe { g.main.proj_frames.r() }.at((892i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((893i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((894i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((895i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((896i32) as usize).set(16i32);
+    unsafe { g.main.proj_frames.r() }.at((897i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((898i32) as usize).set(16i32);
+    unsafe { g.main.proj_frames.r() }.at((899i32) as usize).set(14i32);
+    unsafe { g.main.proj_frames.r() }.at((900i32) as usize).set(14i32);
+    unsafe { g.main.proj_frames.r() }.at((901i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((908i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((909i32) as usize).set(6i32);
+    unsafe { g.main.proj_frames.r() }.at((920i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((934i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((880i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((929i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((956i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((957i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((958i32) as usize).set(17i32);
+    unsafe { g.main.proj_frames.r() }.at((959i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((960i32) as usize).set(20i32);
+    unsafe { g.main.proj_frames.r() }.at((961i32) as usize).set(1i32);
+    unsafe { g.main.proj_frames.r() }.at((962i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((963i32) as usize).set(13i32);
+    unsafe { g.main.proj_frames.r() }.at((966i32) as usize).set(3i32);
+    unsafe { g.main.proj_frames.r() }.at((967i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((968i32) as usize).set(24i32);
+    unsafe { g.main.proj_frames.r() }.at((969i32) as usize).set(8i32);
+    unsafe { g.main.proj_frames.r() }.at((994i32) as usize).set(16i32);
+    unsafe { g.main.proj_frames.r() }.at((995i32) as usize).set(20i32);
+    unsafe { g.main.proj_frames.r() }.at((998i32) as usize).set(10i32);
+    unsafe { g.main.proj_frames.r() }.at((1003i32) as usize).set(16i32);
+    unsafe { g.main.proj_frames.r() }.at((1004i32) as usize).set(15i32);
+    unsafe { g.main.proj_frames.r() }.at((1014i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((1055i32) as usize).set(10i32);
+    unsafe { g.main.proj_frames.r() }.at((1025i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((1026i32) as usize).set(4i32);
+    unsafe { g.main.proj_frames.r() }.at((1027i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((1046i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((1050i32) as usize).set(16i32);
+    unsafe { g.main.proj_frames.r() }.at((1092i32) as usize).set(54i32);
+    unsafe { g.main.proj_frames.r() }.at((1095i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((1096i32) as usize).set(12i32);
+    unsafe { g.main.proj_frames.r() }.at((1098i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((1123i32) as usize).set(11i32);
+    unsafe { g.main.proj_frames.r() }.at((1105i32) as usize).set(7i32);
+    unsafe { g.main.proj_frames.r() }.at((1128i32) as usize).set(5i32);
+    unsafe { g.main.proj_frames.r() }.at((1130i32) as usize).set(6i32);
+    unsafe { g.main.proj_pet.r() }.at((492i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((499i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((653i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((701i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((703i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((702i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((764i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((765i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((319i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((334i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((324i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((266i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((313i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((314i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((317i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((175i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((111i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((112i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((127i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((191i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((192i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((193i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((194i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((197i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((198i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((199i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((200i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((208i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((209i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((210i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((211i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((236i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((268i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((269i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((353i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((373i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((375i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((380i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((387i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((388i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((390i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((391i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((392i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((393i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((394i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((395i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1093i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1094i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1112i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1113i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1118i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1119i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((398i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((407i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((423i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((533i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((613i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((623i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((625i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((626i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((627i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((628i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((755i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((758i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((759i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((774i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((815i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((816i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((817i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((821i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((825i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((831i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((833i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((834i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((835i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((854i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((858i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((859i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((860i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((864i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((875i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((946i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((951i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((963i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((970i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1022i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((881i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((882i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((883i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((884i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((885i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((886i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((887i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((888i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((889i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((890i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((891i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((892i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((893i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((894i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((895i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((896i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((897i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((898i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((899i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((900i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((901i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((934i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((956i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((957i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((958i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((959i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((960i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((994i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((998i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1003i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1004i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1018i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1056i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1090i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1027i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1046i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1050i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1095i32) as usize).set(true);
+    unsafe { g.main.proj_pet.r() }.at((1096i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((237i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((27i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((381i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((534i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((536i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((539i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((625i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((627i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((184i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((463i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((491i32) as usize).set(true);
+    unsafe { g.main.slime_rain_npc.r() }.at((1i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((158i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((160i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((20i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((21i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((22i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((23i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((24i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((25i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((28i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((30i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((31i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((32i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((33i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((34i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((35i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((36i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((37i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((38i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((39i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((44i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((46i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((47i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((67i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((68i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((69i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((70i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((395i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((80i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((86i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((87i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((88i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((89i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((94i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((103i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((119i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((120i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((137i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((145i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((146i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((147i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((148i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((149i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((156i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((157i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((350i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((163i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((164i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((144i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((194i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((195i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((196i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((197i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((199i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((215i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((320i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((321i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((332i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((333i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((334i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((353i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((323i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((324i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((43i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((153i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((203i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((204i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((169i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((189i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((183i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((186i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((344i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((72i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((397i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((398i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((399i32) as usize).set(true);
+    unsafe { g.main.debuff.r() }.at((400i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((20i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((70i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((24i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((323i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((31i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((39i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((44i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((324i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((69i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((103i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((119i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((120i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((137i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((320i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((30i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((36i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((397i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((398i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((399i32) as usize).set(true);
+    unsafe { g.main.pvp_buff.r() }.at((400i32) as usize).set(true);
+    unsafe { g.main.melee_buff.r() }.at((71i32) as usize).set(true);
+    unsafe { g.main.melee_buff.r() }.at((73i32) as usize).set(true);
+    unsafe { g.main.melee_buff.r() }.at((74i32) as usize).set(true);
+    unsafe { g.main.melee_buff.r() }.at((75i32) as usize).set(true);
+    unsafe { g.main.melee_buff.r() }.at((76i32) as usize).set(true);
+    unsafe { g.main.melee_buff.r() }.at((77i32) as usize).set(true);
+    unsafe { g.main.melee_buff.r() }.at((78i32) as usize).set(true);
+    unsafe { g.main.melee_buff.r() }.at((79i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((20i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((22i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((23i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((24i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((28i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((30i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((31i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((34i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((35i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((37i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((38i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((39i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((43i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((44i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((46i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((47i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((156i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((149i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((48i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((58i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((59i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((60i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((62i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((63i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((64i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((67i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((68i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((69i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((70i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((395i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((72i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((80i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((87i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((158i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((146i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((147i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((215i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((88i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((89i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((94i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((95i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((96i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((97i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((98i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((99i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((100i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((103i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((119i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((120i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((125i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((126i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((133i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((134i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((135i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((139i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((140i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((137i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((144i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((161i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((163i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((164i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((170i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((171i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((172i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((182i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((187i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((188i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((194i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((195i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((196i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((197i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((198i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((199i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((205i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((213i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((214i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((263i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((271i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((322i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((320i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((321i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((325i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((335i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((150i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((93i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((159i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((29i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((348i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((366i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((353i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((355i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((385i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((386i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((389i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((390i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((393i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((394i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((397i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((398i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((399i32) as usize).set(true);
+    unsafe { g.main.buff_no_save.r() }.at((400i32) as usize).set(true);
+    {
+        let mut k: i32 = 173i32;
+        while (k <= 181i32) {
+            unsafe { g.main.buff_no_save.r() }.at((k) as usize).set(true);
+            k += 1;
+        }
+    }
+    unsafe { g.main.buff_no_time_display.r() }.at((19i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((27i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((28i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((34i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((37i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((38i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((40i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((41i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((42i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((43i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((45i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((49i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((60i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((62i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((64i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((68i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((81i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((82i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((83i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((95i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((96i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((97i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((98i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((99i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((100i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((101i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((102i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((125i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((126i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((133i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((134i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((135i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((136i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((139i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((140i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((200i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((202i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((201i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((161i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((163i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((170i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((171i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((172i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((182i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((165i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((186i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((187i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((188i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((199i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((213i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((214i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((216i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((217i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((219i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((258i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((259i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((260i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((261i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((262i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((263i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((264i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((266i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((267i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((268i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((271i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((322i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((274i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((284i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((285i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((286i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((287i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((288i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((289i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((290i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((291i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((292i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((293i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((294i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((295i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((296i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((297i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((298i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((299i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((300i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((301i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((302i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((303i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((304i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((317i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((325i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((335i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((341i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((327i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((328i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((329i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((330i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((331i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((334i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((345i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((349i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((351i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((352i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((354i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((373i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((356i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((371i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((372i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((382i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((29i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((159i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((150i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((93i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((348i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((353i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((355i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((366i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((385i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((386i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((389i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((390i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((393i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((394i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((312i32) as usize).set(true);
+    unsafe { g.main.buff_no_time_display.r() }.at((365i32) as usize).set(true);
+    unsafe { g.main.persistent_buff.r() }.at((71i32) as usize).set(true);
+    unsafe { g.main.persistent_buff.r() }.at((73i32) as usize).set(true);
+    unsafe { g.main.persistent_buff.r() }.at((74i32) as usize).set(true);
+    unsafe { g.main.persistent_buff.r() }.at((75i32) as usize).set(true);
+    unsafe { g.main.persistent_buff.r() }.at((76i32) as usize).set(true);
+    unsafe { g.main.persistent_buff.r() }.at((77i32) as usize).set(true);
+    unsafe { g.main.persistent_buff.r() }.at((78i32) as usize).set(true);
+    unsafe { g.main.persistent_buff.r() }.at((79i32) as usize).set(true);
+    {
+        let mut l: i32 = 0i32;
+        while (l < g.buff_id.count.get()) {
+            if (unsafe { g.buff_id_sets.mount_type.r() }.at((l) as usize).get() != (-1i32)) {
+                unsafe { g.main.buff_no_time_display.r() }.at((l) as usize).set(true);
+                unsafe { g.main.buff_no_save.r() }.at((l) as usize).set(true);
+            }
+            l += 1;
+        }
+    }
+    unsafe { g.main.vanity_pet.r() }.at((40i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((41i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((42i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((45i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((50i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((51i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((52i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((53i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((54i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((55i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((56i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((61i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((154i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((65i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((66i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((81i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((82i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((84i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((85i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((91i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((92i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((127i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((136i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((191i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((202i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((200i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((218i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((219i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((217i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((258i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((259i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((260i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((261i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((262i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((264i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((266i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((267i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((268i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((274i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((284i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((285i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((286i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((287i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((288i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((289i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((290i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((291i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((292i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((293i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((295i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((296i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((297i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((300i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((301i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((302i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((303i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((304i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((317i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((341i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((327i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((328i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((329i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((330i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((331i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((345i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((349i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((351i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((352i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((354i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((373i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((382i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((356i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((371i32) as usize).set(true);
+    unsafe { g.main.vanity_pet.r() }.at((372i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((19i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((155i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((27i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((101i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((102i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((57i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((190i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((152i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((201i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((294i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((298i32) as usize).set(true);
+    unsafe { g.main.light_pet.r() }.at((299i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((4i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((33i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((34i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((35i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((42i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((49i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((93i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((98i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((100i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((173i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((174i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((372i32) as usize).set(true);
+    unsafe { g.main.tile_flame.r() }.at((646i32) as usize).set(true);
+    unsafe { g.main.tile_rope.r() }.at((213i32) as usize).set(true);
+    unsafe { g.main.tile_rope.r() }.at((214i32) as usize).set(true);
+    unsafe { g.main.tile_rope.r() }.at((353i32) as usize).set(true);
+    unsafe { g.main.tile_rope.r() }.at((365i32) as usize).set(true);
+    unsafe { g.main.tile_rope.r() }.at((366i32) as usize).set(true);
+    unsafe { g.main.tile_rope.r() }.at((504i32) as usize).set(true);
+    unsafe { g.main.tile_rope.r() }.at((449i32) as usize).set(true);
+    unsafe { g.main.tile_rope.r() }.at((450i32) as usize).set(true);
+    unsafe { g.main.tile_rope.r() }.at((451i32) as usize).set(true);
+    unsafe { g.main.tile_pile.r() }.at((330i32) as usize).set(true);
+    unsafe { g.main.tile_pile.r() }.at((331i32) as usize).set(true);
+    unsafe { g.main.tile_pile.r() }.at((332i32) as usize).set(true);
+    unsafe { g.main.tile_pile.r() }.at((333i32) as usize).set(true);
+    {
+        let mut m: i32 = 0i32;
+        while (m < (g.npcid.count.get() as i32)) {
+            unsafe { g.main.npc_catchable.r() }.at((m) as usize).set(false);
+            m += 1;
+        }
+    }
+    unsafe { g.main.npc_catchable.r() }.at((46i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((55i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((74i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((148i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((149i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((297i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((298i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((299i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((300i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((355i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((356i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((357i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((358i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((359i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((360i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((361i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((362i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((363i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((364i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((365i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((366i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((367i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((374i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((377i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((539i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((538i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((671i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((672i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((673i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((674i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((675i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((484i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((485i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((486i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((487i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((583i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((584i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((585i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((592i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((593i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((595i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((596i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((597i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((598i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((599i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((600i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((601i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((604i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((605i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((602i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((603i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((606i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((607i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((608i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((609i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((610i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((611i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((612i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((613i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((614i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((616i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((617i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((626i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((627i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((639i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((640i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((641i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((642i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((643i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((644i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((645i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((646i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((647i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((648i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((649i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((650i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((651i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((652i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((653i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((654i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((655i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((661i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((669i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((677i32) as usize).set(true);
+    unsafe { g.main.npc_catchable.r() }.at((688i32) as usize).set(true);
+    {
+        let mut n: i32 = 442i32;
+        while (n <= 448i32) {
+            unsafe { g.main.npc_catchable.r() }.at((n) as usize).set(true);
+            n += 1;
+        }
+    }
+    main::set_tile_value(g);
+    unsafe { g.main.tile_spelunker.r() }.at((6i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((7i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((8i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((9i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((12i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((21i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((467i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((441i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((468i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((28i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((107i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((108i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((111i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((63i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((64i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((65i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((66i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((67i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((68i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((566i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((166i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((167i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((168i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((169i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((178i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((211i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((221i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((222i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((223i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((236i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((702i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((37i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((407i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((227i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((84i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((83i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((404i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((242i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((240i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((246i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((245i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((105i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((349i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((337i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((531i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((506i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((751i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((752i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((379i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((249i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((268i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((262i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((267i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((265i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((266i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((264i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((263i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((261i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((255i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((260i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((258i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((259i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((257i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((256i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((371i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((371i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((371i32) as usize).set(true);
+    unsafe { g.main.tile_bouncy.r() }.at((371i32) as usize).set(true);
+    unsafe { g.main.tile_bouncy.r() }.at((448i32) as usize).set(true);
+    unsafe { g.main.tile_bouncy.r() }.at((446i32) as usize).set(true);
+    unsafe { g.main.tile_bouncy.r() }.at((447i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((377i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((373i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((375i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((374i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((461i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((709i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((373i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((375i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((374i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((461i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((709i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((646i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((646i32) as usize).set(true);
+    unsafe { g.main.tile_water_death.r() }.at((646i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((646i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((372i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((372i32) as usize).set(true);
+    unsafe { g.main.tile_water_death.r() }.at((372i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((372i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((357i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((357i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((311i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((408i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((408i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((408i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((408i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((409i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((409i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((409i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((669i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((669i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((669i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((670i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((670i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((670i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((671i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((671i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((671i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((672i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((672i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((672i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((673i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((673i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((673i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((674i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((674i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((674i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((675i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((675i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((675i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((676i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((676i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((676i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((677i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((677i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((677i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((677i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((678i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((678i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((678i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((678i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((679i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((679i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((679i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((679i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((680i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((680i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((680i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((680i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((681i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((681i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((681i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((681i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((682i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((682i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((682i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((682i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((683i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((683i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((683i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((683i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((684i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((684i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((684i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((684i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((685i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((685i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((685i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((685i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((686i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((686i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((686i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((686i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((666i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((666i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((666i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((666i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((666i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((415i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((415i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((415i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((415i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((416i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((416i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((416i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((416i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((417i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((417i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((417i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((417i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((418i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((418i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((418i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((418i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((498i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((498i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((498i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((37i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((117i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((25i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((203i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((232i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((311i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((311i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((312i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((313i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((313i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((312i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((311i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((315i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((315i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((315i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((315i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((641i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((641i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((641i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((641i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((659i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((659i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((659i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((659i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((667i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((667i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((667i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((667i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((667i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((321i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((322i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((321i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((322i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((321i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((322i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((321i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((322i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((635i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((635i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((635i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((635i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((639i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((639i32) as usize).set(true);
+    unsafe { g.main.tile_spelunker.r() }.at((639i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((639i32) as usize).set(300i32);
+    unsafe { g.main.tile_shine2.r() }.at((639i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((668i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((668i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((668i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((239i32) as usize).set(1100i32);
+    unsafe { g.main.tile_solid.r() }.at((239i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((239i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((380i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((380i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((358i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((359i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((360i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((361i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((362i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((363i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((364i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((391i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((391i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((392i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((393i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((394i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((542i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((505i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((521i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((522i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((523i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((524i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((525i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((526i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((527i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((543i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((568i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((569i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((570i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((598i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((356i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((663i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((334i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((440i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((471i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((300i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((301i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((302i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((303i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((304i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((305i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((306i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((307i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((308i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((354i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((354i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((499i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((355i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((699i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((324i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((324i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((324i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((463i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((491i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((464i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((466i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((419i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((442i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((443i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((444i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((420i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((423i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((424i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((428i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((520i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((429i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((445i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((476i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((283i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((288i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((289i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((290i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((291i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((292i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((293i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((294i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((295i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((296i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((297i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((316i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((317i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((318i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((284i32) as usize).set(1u8);
+    unsafe { g.main.wall_house.r() }.at((224i32) as usize).set(true);
+    unsafe { g.main.wall_large_frames.r() }.at((224i32) as usize).set(2u8);
+    unsafe { g.main.wall_house.r() }.at((323i32) as usize).set(true);
+    unsafe { g.main.wall_large_frames.r() }.at((323i32) as usize).set(2u8);
+    unsafe { g.main.wall_house.r() }.at((324i32) as usize).set(true);
+    unsafe { g.main.wall_large_frames.r() }.at((324i32) as usize).set(2u8);
+    unsafe { g.main.wall_house.r() }.at((325i32) as usize).set(true);
+    unsafe { g.main.wall_large_frames.r() }.at((325i32) as usize).set(2u8);
+    unsafe { g.main.wall_house.r() }.at((326i32) as usize).set(true);
+    unsafe { g.main.wall_large_frames.r() }.at((326i32) as usize).set(2u8);
+    unsafe { g.main.wall_house.r() }.at((327i32) as usize).set(true);
+    unsafe { g.main.wall_large_frames.r() }.at((327i32) as usize).set(2u8);
+    unsafe { g.main.wall_house.r() }.at((328i32) as usize).set(true);
+    unsafe { g.main.wall_large_frames.r() }.at((328i32) as usize).set(2u8);
+    unsafe { g.main.wall_house.r() }.at((329i32) as usize).set(true);
+    unsafe { g.main.wall_large_frames.r() }.at((329i32) as usize).set(2u8);
+    unsafe { g.main.wall_house.r() }.at((330i32) as usize).set(true);
+    unsafe { g.main.wall_large_frames.r() }.at((330i32) as usize).set(2u8);
+    unsafe { g.main.wall_house.r() }.at((331i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((332i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((333i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((334i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((335i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((336i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((337i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((338i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((339i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((340i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((341i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((342i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((343i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((344i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((345i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((346i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((60i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((225i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((226i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((227i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((231i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((232i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((233i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((235i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((234i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((312i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((313i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((237i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((238i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((239i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((240i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((409i32) as usize).set(2u8);
+    unsafe { g.main.tile_large_frames.r() }.at((669i32) as usize).set(2u8);
+    unsafe { g.main.tile_large_frames.r() }.at((670i32) as usize).set(2u8);
+    unsafe { g.main.tile_large_frames.r() }.at((671i32) as usize).set(2u8);
+    unsafe { g.main.tile_large_frames.r() }.at((672i32) as usize).set(2u8);
+    unsafe { g.main.tile_large_frames.r() }.at((673i32) as usize).set(2u8);
+    unsafe { g.main.tile_large_frames.r() }.at((674i32) as usize).set(2u8);
+    unsafe { g.main.tile_large_frames.r() }.at((675i32) as usize).set(2u8);
+    unsafe { g.main.tile_large_frames.r() }.at((676i32) as usize).set(2u8);
+    unsafe { g.main.tile_frame_important.r() }.at((410i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((480i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((509i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((657i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((658i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((658i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((720i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((721i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((725i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((733i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((751i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((752i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((753i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((173i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((183i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((179i32) as usize).set(true);
+    unsafe { g.main.wall_large_frames.r() }.at((179i32) as usize).set(1u8);
+    unsafe { g.main.tile_solid.r() }.at((367i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((367i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((367i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((357i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((357i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((357i32) as usize).set(1u8);
+    unsafe { g.main.tile_blend_all.r() }.at((357i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((184i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((181i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((368i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((368i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((368i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((369i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((369i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((369i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((369i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((186i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((325i32) as usize).set(1u8);
+    unsafe { g.main.tile_solid.r() }.at((325i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((325i32) as usize).set(true);
+    unsafe { g.main.wall_large_frames.r() }.at((146i32) as usize).set(1u8);
+    unsafe { g.main.wall_large_frames.r() }.at((147i32) as usize).set(1u8);
+    unsafe { g.main.wall_large_frames.r() }.at((167i32) as usize).set(1u8);
+    unsafe { g.main.wall_large_frames.r() }.at((185i32) as usize).set(2u8);
+    unsafe { g.main.wall_large_frames.r() }.at((274i32) as usize).set(2u8);
+    unsafe { g.main.tile_solid.r() }.at((460i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((326i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((326i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((326i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((458i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((458i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((458i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((459i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((459i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((327i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((327i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((327i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((345i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((345i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((345i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((327i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((708i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((708i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((708i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((708i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((722i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((722i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((722i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((722i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((734i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((734i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((734i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((734i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((735i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((735i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((735i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((735i32) as usize).set(2u8);
+    unsafe { g.main.tile_solid.r() }.at((736i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((736i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((736i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((736i32) as usize).set(1u8);
+    unsafe { g.main.wall_large_frames.r() }.at((354i32) as usize).set(1u8);
+    unsafe { g.main.tile_solid.r() }.at((737i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((737i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((737i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((737i32) as usize).set(2u8);
+    unsafe { g.main.wall_large_frames.r() }.at((355i32) as usize).set(2u8);
+    unsafe { g.main.tile_solid.r() }.at((738i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((738i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((738i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((739i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((739i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((739i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((741i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((741i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((741i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((741i32) as usize).set(2u8);
+    unsafe { g.main.wall_large_frames.r() }.at((358i32) as usize).set(2u8);
+    unsafe { g.main.tile_solid.r() }.at((742i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((742i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((742i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((742i32) as usize).set(2u8);
+    unsafe { g.main.wall_large_frames.r() }.at((359i32) as usize).set(2u8);
+    unsafe { g.main.tile_solid.r() }.at((743i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((743i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((743i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((743i32) as usize).set(2u8);
+    unsafe { g.main.tile_solid.r() }.at((744i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((744i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((744i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((744i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((745i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((745i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((745i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((745i32) as usize).set(2u8);
+    unsafe { g.main.wall_large_frames.r() }.at((362i32) as usize).set(2u8);
+    unsafe { g.main.tile_solid.r() }.at((750i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((750i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((750i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((750i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((746i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((746i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((746i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((746i32) as usize).set(2u8);
+    unsafe { g.main.wall_large_frames.r() }.at((363i32) as usize).set(2u8);
+    unsafe { g.main.tile_solid.r() }.at((747i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((747i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((747i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((748i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((748i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((749i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((749i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((749i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((749i32) as usize).set(2u8);
+    unsafe { g.main.wall_large_frames.r() }.at((366i32) as usize).set(2u8);
+    unsafe { g.main.tile_solid.r() }.at((740i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((740i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((740i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((740i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((328i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((328i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((329i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((329i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((329i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((507i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((507i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((507i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((508i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((508i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((508i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((336i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((340i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((341i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((342i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((343i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((344i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((349i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((598i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((421i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((421i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((422i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((422i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((426i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((426i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((430i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((430i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((431i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((431i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((432i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((432i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((433i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((433i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((434i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((434i32) as usize).set(true);
+    {
+        let mut num: u16 = 727u16;
+        while ((num as i32) <= 732i32) {
+            unsafe { g.main.tile_solid.r() }.at((num as i32) as usize).set(true);
+            unsafe { g.main.tile_block_light.r() }.at((num as i32) as usize).set(true);
+            num += 1;
+        }
+    }
+    unsafe { g.main.tile_solid.r() }.at((446i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((447i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((448i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((427i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((427i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((427i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((427i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((427i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((427i32) as usize).set(true);
+    unsafe { g.main.tile_no_sun_light.r() }.at((427i32) as usize).set(false);
+    unsafe { g.main.tile_solid.r() }.at((476i32) as usize).set(true);
+    {
+        let mut num2: i32 = 435i32;
+        while (num2 <= 439i32) {
+            unsafe { g.main.tile_frame_important.r() }.at((num2) as usize).set(true);
+            unsafe { g.main.tile_solid_top.r() }.at((num2) as usize).set(true);
+            unsafe { g.main.tile_solid.r() }.at((num2) as usize).set(true);
+            unsafe { g.main.tile_no_attach.r() }.at((num2) as usize).set(true);
+            unsafe { g.main.tile_table.r() }.at((num2) as usize).set(true);
+            unsafe { g.main.tile_lava_death.r() }.at((num2) as usize).set(true);
+            unsafe { g.main.tile_no_sun_light.r() }.at((num2) as usize).set(false);
+            num2 += 1;
+        }
+    }
+    unsafe { g.main.tile_solid.r() }.at((284i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((284i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((346i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((346i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((346i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((346i32) as usize).set(2000i32);
+    unsafe { g.main.tile_shine2.r() }.at((346i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((346i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((346i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((347i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((347i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((347i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((347i32) as usize).set(1900i32);
+    unsafe { g.main.tile_shine2.r() }.at((347i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((347i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((347i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((348i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((348i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((348i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((348i32) as usize).set(1800i32);
+    unsafe { g.main.tile_shine2.r() }.at((348i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((348i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((348i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((350i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((350i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((350i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((350i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((350i32) as usize).set(true);
+    unsafe { g.main.tile_glow_mask.r() }.at((350i32) as usize).set(94i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((390i32) as usize).set(130i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((381i32) as usize).set(126i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((517i32) as usize).set(258i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((687i32) as usize).set(336i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((534i32) as usize).set(259i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((535i32) as usize).set(260i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((689i32) as usize).set(338i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((536i32) as usize).set(261i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((537i32) as usize).set(262i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((690i32) as usize).set(339i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((539i32) as usize).set(263i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((540i32) as usize).set(264i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((688i32) as usize).set(337i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((625i32) as usize).set(311i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((626i32) as usize).set(312i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((691i32) as usize).set(340i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((627i32) as usize).set(313i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((628i32) as usize).set(314i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((692i32) as usize).set(341i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((370i32) as usize).set(111i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((429i32) as usize).set(214i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((209i32) as usize).set(215i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((445i32) as usize).set(214i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((129i32) as usize).set((-2i16));
+    unsafe { g.main.tile_glow_mask.r() }.at((633i32) as usize).set(326i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((659i32) as usize).set(348i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((667i32) as usize).set(349i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((708i32) as usize).set(359i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((699i32) as usize).set(353i16);
+    unsafe { g.main.tile_lighted.r() }.at((429i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((209i32) as usize).set(true);
+    unsafe { g.main.tile_glow_mask.r() }.at((717i32) as usize).set(362i16);
+    unsafe { g.main.tile_solid.r() }.at((717i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((718i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((719i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((719i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((717i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((718i32) as usize).set(true);
+    unsafe { g.main.tile_glow_mask.r() }.at((410i32) as usize).set(201i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((509i32) as usize).set(265i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((658i32) as usize).set(333i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((720i32) as usize).set(368i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((721i32) as usize).set(369i16);
+    unsafe { g.main.tile_glow_mask.r() }.at((725i32) as usize).set(371i16);
+    unsafe { g.main.tile_solid.r() }.at((370i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((370i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((370i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((370i32) as usize).set(1900i32);
+    unsafe { g.main.tile_shine2.r() }.at((370i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((370i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((370i32) as usize).set(true);
+    unsafe { g.main.tile_container.r() }.at((21i32) as usize).set(true);
+    unsafe { g.main.tile_container.r() }.at((467i32) as usize).set(true);
+    unsafe { g.main.tile_container.r() }.at((88i32) as usize).set(true);
+    unsafe { g.main.tile_container.r() }.at((470i32) as usize).set(true);
+    unsafe { g.main.tile_container.r() }.at((475i32) as usize).set(true);
+    unsafe { g.main.tile_sign.r() }.at((55i32) as usize).set(true);
+    unsafe { g.main.tile_sign.r() }.at((85i32) as usize).set(true);
+    unsafe { g.main.tile_sign.r() }.at((425i32) as usize).set(true);
+    unsafe { g.main.tile_sign.r() }.at((573i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((383i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((383i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((383i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((385i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((385i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((385i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((472i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((472i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((472i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((472i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((726i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((726i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((726i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((473i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((473i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((473i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((473i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((500i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((500i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((500i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((500i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((500i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((501i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((501i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((501i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((501i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((501i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((502i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((502i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((502i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((502i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((502i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((503i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((503i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((503i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((503i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((503i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((541i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((541i32) as usize).set(false);
+    unsafe { g.main.tile_solid.r() }.at((546i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((546i32) as usize).set(false);
+    unsafe { g.main.tile_solid.r() }.at((557i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((557i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((474i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((474i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((474i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((474i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((478i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((478i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((478i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((478i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((479i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((479i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((479i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((479i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((562i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((562i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((562i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((562i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((563i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((563i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((563i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((563i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((496i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((496i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((496i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((496i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((495i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((495i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((495i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((495i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((396i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((396i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((397i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((397i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((399i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((399i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((401i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((401i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((398i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((398i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((400i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((400i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((402i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((402i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((403i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((403i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((404i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((404i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((407i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((407i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((407i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((407i32) as usize).set(1000i32);
+    unsafe { g.main.tile_frame_important.r() }.at((36i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((275i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((276i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((277i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((278i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((279i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((280i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((281i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((282i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((285i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((286i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((414i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((413i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((309i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((310i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((339i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((532i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((286i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((302i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((298i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((299i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((170i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((170i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((171i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((171i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((247i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((245i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((246i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((239i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((240i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((241i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((242i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((243i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((244i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((254i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((221i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((221i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((221i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((96i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((250i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((272i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((272i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((229i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((229i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((229i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((230i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((230i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((230i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((222i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((222i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((222i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((223i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((223i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((223i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((224i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((224i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((237i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((238i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((225i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((225i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((225i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((226i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((226i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((226i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((235i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((235i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((235i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((238i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((254i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((236i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((702i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((236i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((191i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((191i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((191i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((211i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((211i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((208i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((208i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((208i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((192i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((192i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((193i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((193i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((193i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((193i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((194i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((194i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((194i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((195i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((195i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((195i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((195i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((200i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((200i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((200i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((203i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((203i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((203i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((204i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((204i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((204i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((165i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((147i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((161i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((163i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((164i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((189i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((51i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((697i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((51i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((697i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((204i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((204i32) as usize).set(1150i32);
+    unsafe { g.main.tile_shine2.r() }.at((204i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((190i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((190i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((190i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((198i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((198i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((198i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((198i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((206i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((206i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((206i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((206i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((234i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((248i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((249i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((250i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((248i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((249i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((250i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((251i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((252i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((252i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((253i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((253i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((251i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((252i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((253i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((251i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((252i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((253i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((248i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((249i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((250i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((273i32) as usize).set(1u8);
+    unsafe { g.main.tile_solid.r() }.at((273i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((273i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((274i32) as usize).set(1u8);
+    unsafe { g.main.tile_solid.r() }.at((274i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((274i32) as usize).set(true);
+    unsafe { g.main.tile_large_frames.r() }.at((618i32) as usize).set(1u8);
+    unsafe { g.main.tile_solid.r() }.at((618i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((618i32) as usize).set(true);
+    {
+        let mut num3: i32 = 255i32;
+        while (num3 <= 268i32) {
+            unsafe { g.main.tile_solid.r() }.at((num3) as usize).set(true);
+            if (num3 > 261i32) {
+                unsafe { g.main.tile_lighted.r() }.at((num3) as usize).set(true);
+                unsafe { g.main.tile_shine2.r() }.at((num3) as usize).set(true);
+            }
+            num3 += 1;
+        }
+    }
+    unsafe { g.main.tile_frame_important.r() }.at((269i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((470i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((475i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((390i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((597i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((597i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((390i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((390i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((390i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((617i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((168i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((169i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((142i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((143i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((144i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((149i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((151i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((150i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((152i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((145i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((148i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((175i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((176i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((182i32) as usize).set(true);
+    {
+        let mut num4: i32 = 153i32;
+        while (num4 < 167i32) {
+            unsafe { g.main.wall_house.r() }.at((num4) as usize).set(true);
+            num4 += 1;
+        }
+    }
+    unsafe { g.main.wall_house.r() }.at((146i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((147i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((149i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((167i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((168i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((133i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((134i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((135i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((136i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((137i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((75i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((76i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((78i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((82i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((77i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((1i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((4i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((5i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((6i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((10i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((11i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((12i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((16i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((17i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((18i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((19i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((20i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((21i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((22i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((23i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((24i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((25i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((26i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((27i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((29i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((30i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((31i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((32i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((33i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((34i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((35i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((36i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((37i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((38i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((39i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((41i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((42i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((43i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((44i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((45i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((46i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((47i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((66i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((67i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((68i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((72i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((73i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((107i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((106i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((245i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((315i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((316i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((317i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((109i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((110i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((111i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((112i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((113i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((114i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((115i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((116i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((117i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((118i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((119i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((120i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((121i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((122i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((123i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((124i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((125i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((108i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((100i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((101i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((102i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((103i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((104i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((105i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((84i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((74i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((241i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((85i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((88i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((89i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((90i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((91i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((92i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((93i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((126i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((127i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((128i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((129i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((130i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((131i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((132i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((138i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((139i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((140i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((141i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((177i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((172i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((242i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((243i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((174i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((230i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((228i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((229i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((236i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((319i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((318i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((321i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((322i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((320i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((347i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((348i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((351i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((352i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((353i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((354i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((355i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((356i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((357i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((358i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((359i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((360i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((361i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((362i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((363i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((364i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((365i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((366i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((246i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((247i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((248i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((249i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((250i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((251i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((252i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((253i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((254i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((255i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((314i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((256i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((257i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((258i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((259i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((260i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((261i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((262i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((263i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((264i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((265i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((266i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((267i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((268i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((269i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((270i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((271i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((272i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((273i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((274i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((275i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((276i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((277i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((278i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((279i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((280i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((281i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((282i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((283i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((284i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((285i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((286i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((287i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((288i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((289i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((290i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((291i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((292i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((293i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((294i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((295i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((296i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((297i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((298i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((299i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((300i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((301i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((302i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((303i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((304i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((305i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((306i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((307i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((308i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((309i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((310i32) as usize).set(true);
+    unsafe { g.main.wall_house.r() }.at((311i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((0i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((21i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((318i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((106i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((317i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((107i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((138i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((140i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((141i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((139i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((145i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((150i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((152i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((245i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((315i32) as usize).set(true);
+    unsafe { g.main.wall_light.r() }.at((168i32) as usize).set(true);
+    {
+        let mut num5: i32 = 0i32;
+        while (num5 < (g.wall_id.count.get() as i32)) {
+            unsafe { g.main.wall_dungeon.r() }.at((num5) as usize).set(false);
+            num5 += 1;
+        }
+    }
+    unsafe { g.main.wall_dungeon.r() }.at((7i32) as usize).set(true);
+    unsafe { g.main.wall_dungeon.r() }.at((8i32) as usize).set(true);
+    unsafe { g.main.wall_dungeon.r() }.at((9i32) as usize).set(true);
+    unsafe { g.main.wall_dungeon.r() }.at((94i32) as usize).set(true);
+    unsafe { g.main.wall_dungeon.r() }.at((95i32) as usize).set(true);
+    unsafe { g.main.wall_dungeon.r() }.at((96i32) as usize).set(true);
+    unsafe { g.main.wall_dungeon.r() }.at((97i32) as usize).set(true);
+    unsafe { g.main.wall_dungeon.r() }.at((98i32) as usize).set(true);
+    unsafe { g.main.wall_dungeon.r() }.at((99i32) as usize).set(true);
+    main::setup_tile_merge(g);
+}
+
+/// `Main.Initialize_TileAndNPCData2` (Main.cs:6946).
+pub fn initialize_tile_and_npc_data2<'a>(g: &'a Gen) {
+    g.main.critter_cage.set(true);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 3600i32) {
+            main::animate_tiles_critter_cages(g);
+            i += 1;
+        }
+    }
+    g.main.critter_cage.set(false);
+    unsafe { g.main.tile_block_light.r() }.at((549i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((477i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((477i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((477i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((492i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((492i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((492i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((275i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((280i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((276i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((277i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((278i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((279i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((281i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((605i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((604i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((603i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((602i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((601i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((599i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((600i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((612i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((611i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((610i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((609i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((608i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((606i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((607i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((558i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((554i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((553i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((551i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((550i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((542i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((413i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((309i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((297i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((296i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((645i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((643i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((644i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((632i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((640i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((559i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((414i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((359i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((358i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((285i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((286i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((582i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((555i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((538i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((533i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((532i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((394i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((393i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((392i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((391i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((339i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((310i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((299i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((298i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((629i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((619i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((556i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((544i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((364i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((363i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((362i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((361i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((710i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((280i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((275i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((276i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((277i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((278i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((279i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((281i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((605i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((604i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((603i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((602i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((601i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((599i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((600i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((612i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((611i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((610i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((609i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((608i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((606i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((607i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((558i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((554i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((553i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((551i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((550i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((542i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((413i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((309i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((297i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((296i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((645i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((643i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((644i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((632i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((640i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((559i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((414i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((359i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((358i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((285i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((286i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((582i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((555i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((538i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((533i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((532i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((394i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((393i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((392i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((391i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((339i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((310i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((299i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((298i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((629i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((619i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((556i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((544i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((364i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((363i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((362i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((361i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((710i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((1i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((54i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((118i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((119i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((120i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((121i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((122i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((140i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((148i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((150i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((151i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((152i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((30i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((38i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((39i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((41i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((43i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((44i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((481i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((482i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((483i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((45i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((46i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((47i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((75i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((76i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((160i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((2i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((199i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((23i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((60i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((70i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((109i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((53i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((57i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((116i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((234i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((112i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((147i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((153i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((154i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((155i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((156i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((157i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((158i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((159i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((273i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((274i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((202i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((202i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((202i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((202i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((498i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((161i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((161i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((163i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((164i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((188i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((188i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((188i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((188i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((179i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((179i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((179i32) as usize).set(true);
+    unsafe { g.main.tile_moss.r() }.at((179i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((381i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((381i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((381i32) as usize).set(true);
+    unsafe { g.main.tile_moss.r() }.at((381i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((534i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((534i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((534i32) as usize).set(true);
+    unsafe { g.main.tile_moss.r() }.at((534i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((536i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((536i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((536i32) as usize).set(true);
+    unsafe { g.main.tile_moss.r() }.at((536i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((539i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((539i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((539i32) as usize).set(true);
+    unsafe { g.main.tile_moss.r() }.at((539i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((625i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((625i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((625i32) as usize).set(true);
+    unsafe { g.main.tile_moss.r() }.at((625i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((627i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((627i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((627i32) as usize).set(true);
+    unsafe { g.main.tile_moss.r() }.at((627i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((180i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((180i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((180i32) as usize).set(true);
+    unsafe { g.main.tile_moss.r() }.at((180i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((181i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((181i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((181i32) as usize).set(true);
+    unsafe { g.main.tile_moss.r() }.at((181i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((182i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((182i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((182i32) as usize).set(true);
+    unsafe { g.main.tile_moss.r() }.at((182i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((183i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((183i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((183i32) as usize).set(true);
+    unsafe { g.main.tile_moss.r() }.at((183i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((512i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((512i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((512i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((513i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((513i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((513i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((514i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((514i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((514i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((515i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((515i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((515i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((516i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((516i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((516i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((517i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((517i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((517i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((517i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((687i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((687i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((687i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((687i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((535i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((535i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((535i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((535i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((689i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((689i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((689i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((689i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((537i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((537i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((537i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((537i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((690i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((690i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((690i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((690i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((540i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((540i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((540i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((540i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((688i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((688i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((688i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((688i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((626i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((626i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((626i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((626i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((691i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((691i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((691i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((691i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((628i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((628i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((628i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((628i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((692i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((692i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((692i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((692i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((592i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((656i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((701i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((356i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((663i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((177i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((190i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((196i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((197i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((197i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((197i32) as usize).set(true);
+    unsafe { g.main.tile_no_sun_light.r() }.at((197i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((175i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((175i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((175i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((176i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((176i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((176i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((177i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((177i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((177i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((225i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((229i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((221i32) as usize).set(925i32);
+    unsafe { g.main.tile_shine.r() }.at((222i32) as usize).set(875i32);
+    unsafe { g.main.tile_shine.r() }.at((223i32) as usize).set(825i32);
+    unsafe { g.main.tile_shine2.r() }.at((221i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((222i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((223i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((175i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((176i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((177i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((208i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((162i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((162i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((162i32) as usize).set(false);
+    unsafe { g.main.tile_brick.r() }.at((163i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((163i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((164i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((164i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((6i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((7i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((8i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((9i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((166i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((167i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((168i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((169i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((12i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((21i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((467i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((441i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((468i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((22i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((25i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((45i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((46i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((47i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((63i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((64i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((65i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((66i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((67i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((68i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((566i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((107i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((108i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((111i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((121i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((122i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((117i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((211i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((682i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((681i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((680i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((685i32) as usize).set(true);
+    unsafe { g.main.tile_shine2.r() }.at((686i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((129i32) as usize).set(300i32);
+    unsafe { g.main.tile_no_fail.r() }.at((81i32) as usize).set(true);
+    unsafe { g.main.tile_cracked.r() }.at((481i32) as usize).set(true);
+    unsafe { g.main.tile_cracked.r() }.at((482i32) as usize).set(true);
+    unsafe { g.main.tile_cracked.r() }.at((483i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((481i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((482i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((483i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((330i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((331i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((332i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((333i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((254i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((324i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((129i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((192i32) as usize).set(true);
+    unsafe { g.main.tile_hammer.r() }.at((26i32) as usize).set(true);
+    unsafe { g.main.tile_hammer.r() }.at((695i32) as usize).set(true);
+    unsafe { g.main.tile_hammer.r() }.at((31i32) as usize).set(true);
+    unsafe { g.main.tile_hammer.r() }.at((696i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((5i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((72i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((80i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((488i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((704i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((323i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((596i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((616i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((634i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((589i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((584i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((588i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((586i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((587i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((585i32) as usize).set(true);
+    unsafe { g.main.tile_axe.r() }.at((583i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((59i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((234i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((234i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((234i32) as usize).set(true);
+    unsafe { g.main.tile_sand.r() }.at((53i32) as usize).set(true);
+    unsafe { g.main.tile_sand.r() }.at((112i32) as usize).set(true);
+    unsafe { g.main.tile_sand.r() }.at((116i32) as usize).set(true);
+    unsafe { g.main.tile_sand.r() }.at((234i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((630i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((630i32) as usize).set(true);
+    unsafe { g.main.tile_no_sun_light.r() }.at((630i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((631i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((631i32) as usize).set(true);
+    unsafe { g.main.tile_no_sun_light.r() }.at((631i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((571i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((571i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((579i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((579i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((591i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((591i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((592i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((592i32) as usize).set(false);
+    unsafe { g.main.tile_frame_important.r() }.at((538i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((538i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((544i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((544i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((629i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((629i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((550i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((550i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((551i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((551i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((533i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((533i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((553i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((553i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((554i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((554i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((555i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((555i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((556i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((556i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((558i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((558i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((559i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((559i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((599i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((599i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((600i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((600i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((601i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((601i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((602i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((602i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((603i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((603i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((604i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((604i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((605i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((605i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((606i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((606i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((607i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((607i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((608i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((608i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((609i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((609i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((610i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((610i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((611i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((611i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((612i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((612i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((632i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((632i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((640i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((640i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((643i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((643i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((644i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((644i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((645i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((645i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((710i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((710i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((568i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((568i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((568i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((568i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((569i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((569i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((569i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((569i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((570i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((570i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((570i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((570i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((580i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((580i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((580i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((580i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((582i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((582i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((582i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((619i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((619i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((619i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((620i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((620i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((620i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((620i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((572i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((572i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((572i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((572i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((560i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((560i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((564i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((564i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((564i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((564i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((567i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((567i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((565i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((565i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((565i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((593i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((593i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((593i32) as usize).set(false);
+    unsafe { g.main.tile_lighted.r() }.at((593i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((594i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((594i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((594i32) as usize).set(false);
+    unsafe { g.main.tile_lighted.r() }.at((594i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((548i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((613i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((614i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((654i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((654i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((654i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((654i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((518i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((518i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((518i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((519i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((519i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((519i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((519i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((549i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((549i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((549i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((529i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((529i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((529i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((529i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((637i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((637i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((637i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((637i32) as usize).set(false);
+    unsafe { g.main.tile_lighted.r() }.at((637i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((530i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((530i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((530i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((705i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((705i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((705i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((233i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((485i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((215i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((227i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((228i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((231i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((231i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((216i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((217i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((218i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((219i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((642i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((220i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((338i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((453i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((456i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((165i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((209i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((215i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((210i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((212i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((207i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((178i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((184i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((185i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((186i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((187i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((173i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((174i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((173i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((174i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((139i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((160i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((149i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((149i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((142i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((143i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((144i32) as usize).set(true);
+    unsafe { g.main.tile_stone.r() }.at((131i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((136i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((137i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((138i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((664i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((665i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((484i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((711i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((712i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((713i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((714i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((715i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((716i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((484i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((484i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((137i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((137i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((160i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((160i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((160i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((161i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((161i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((145i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((145i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((145i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((146i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((146i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((146i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((147i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((147i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((148i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((148i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((148i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((138i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((664i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((484i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((711i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((484i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((711i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((711i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((712i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((713i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((714i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((715i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((716i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((140i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((140i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((151i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((151i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((151i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((152i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((152i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((152i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((153i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((153i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((153i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((154i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((154i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((154i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((155i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((155i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((155i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((156i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((156i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((156i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((150i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((157i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((157i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((157i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((158i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((158i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((158i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((159i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((159i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((159i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((320i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((49i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((22i32) as usize).set(1150i32);
+    unsafe { g.main.tile_shine.r() }.at((6i32) as usize).set(1150i32);
+    unsafe { g.main.tile_shine.r() }.at((7i32) as usize).set(1100i32);
+    unsafe { g.main.tile_shine.r() }.at((8i32) as usize).set(1000i32);
+    unsafe { g.main.tile_shine.r() }.at((9i32) as usize).set(1050i32);
+    unsafe { g.main.tile_shine.r() }.at((166i32) as usize).set(1125i32);
+    unsafe { g.main.tile_shine.r() }.at((167i32) as usize).set(1075i32);
+    unsafe { g.main.tile_shine.r() }.at((168i32) as usize).set(1025i32);
+    unsafe { g.main.tile_shine.r() }.at((169i32) as usize).set(975i32);
+    unsafe { g.main.tile_shine.r() }.at((617i32) as usize).set(400i32);
+    unsafe { g.main.tile_shine.r() }.at((178i32) as usize).set(500i32);
+    unsafe { g.main.tile_shine2.r() }.at((178i32) as usize).set(true);
+    unsafe { g.main.tile_shine.r() }.at((12i32) as usize).set(300i32);
+    unsafe { g.main.tile_shine.r() }.at((21i32) as usize).set(1200i32);
+    unsafe { g.main.tile_shine.r() }.at((467i32) as usize).set(1200i32);
+    unsafe { g.main.tile_shine.r() }.at((441i32) as usize).set(1200i32);
+    unsafe { g.main.tile_shine.r() }.at((468i32) as usize).set(1200i32);
+    unsafe { g.main.tile_shine.r() }.at((63i32) as usize).set(900i32);
+    unsafe { g.main.tile_shine.r() }.at((64i32) as usize).set(900i32);
+    unsafe { g.main.tile_shine.r() }.at((65i32) as usize).set(900i32);
+    unsafe { g.main.tile_shine.r() }.at((66i32) as usize).set(900i32);
+    unsafe { g.main.tile_shine.r() }.at((67i32) as usize).set(900i32);
+    unsafe { g.main.tile_shine.r() }.at((68i32) as usize).set(900i32);
+    unsafe { g.main.tile_shine.r() }.at((566i32) as usize).set(900i32);
+    unsafe { g.main.tile_shine.r() }.at((45i32) as usize).set(1900i32);
+    unsafe { g.main.tile_shine.r() }.at((680i32) as usize).set(1900i32);
+    unsafe { g.main.tile_shine.r() }.at((46i32) as usize).set(2000i32);
+    unsafe { g.main.tile_shine.r() }.at((681i32) as usize).set(2000i32);
+    unsafe { g.main.tile_shine.r() }.at((47i32) as usize).set(2100i32);
+    unsafe { g.main.tile_shine.r() }.at((682i32) as usize).set(2100i32);
+    unsafe { g.main.tile_shine.r() }.at((122i32) as usize).set(1800i32);
+    unsafe { g.main.tile_shine.r() }.at((686i32) as usize).set(1800i32);
+    unsafe { g.main.tile_shine.r() }.at((121i32) as usize).set(1850i32);
+    unsafe { g.main.tile_shine.r() }.at((685i32) as usize).set(1850i32);
+    unsafe { g.main.tile_shine.r() }.at((125i32) as usize).set(600i32);
+    unsafe { g.main.tile_shine.r() }.at((109i32) as usize).set(9000i32);
+    unsafe { g.main.tile_shine.r() }.at((110i32) as usize).set(9000i32);
+    unsafe { g.main.tile_shine.r() }.at((116i32) as usize).set(9000i32);
+    unsafe { g.main.tile_shine.r() }.at((117i32) as usize).set(9000i32);
+    unsafe { g.main.tile_shine.r() }.at((118i32) as usize).set(8000i32);
+    unsafe { g.main.tile_shine.r() }.at((107i32) as usize).set(950i32);
+    unsafe { g.main.tile_shine.r() }.at((108i32) as usize).set(900i32);
+    unsafe { g.main.tile_shine.r() }.at((111i32) as usize).set(850i32);
+    unsafe { g.main.tile_shine.r() }.at((211i32) as usize).set(500i32);
+    unsafe { g.main.tile_lighted.r() }.at((699i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((4i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((17i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((133i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((31i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((696i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((33i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((34i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((35i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((37i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((42i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((49i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((58i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((61i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((703i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((70i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((71i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((72i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((76i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((684i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((77i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((19i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((22i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((26i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((695i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((83i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((84i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((92i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((93i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((95i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((98i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((100i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((109i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((125i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((126i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((129i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((140i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((270i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((271i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((581i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((660i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((578i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((1i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((6i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((7i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((8i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((9i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((166i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((167i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((168i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((169i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((22i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((25i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((30i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((37i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((38i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((40i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((53i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((56i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((107i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((108i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((111i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((112i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((116i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((117i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((123i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((140i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((39i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((122i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((121i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((120i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((119i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((118i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((47i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((46i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((45i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((41i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((43i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((44i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((481i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((482i32) as usize).set(true);
+    unsafe { g.main.tile_merge_dirt.r() }.at((483i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((380i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((201i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((3i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((4i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((5i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((10i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((11i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((12i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((13i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((14i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((469i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((486i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((488i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((704i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((487i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((489i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((490i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((15i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((497i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((16i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((17i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((18i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((19i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((20i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((21i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((467i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((441i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((468i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((24i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((26i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((695i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((27i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((28i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((29i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((31i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((696i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((33i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((34i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((35i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((42i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((50i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((707i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((55i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((61i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((703i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((71i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((72i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((73i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((74i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((77i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((78i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((79i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((81i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((82i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((83i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((84i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((85i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((86i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((87i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((88i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((89i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((90i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((91i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((92i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((93i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((94i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((95i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((96i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((97i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((98i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((99i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((101i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((102i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((103i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((104i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((105i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((100i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((106i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((110i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((113i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((114i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((125i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((287i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((126i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((128i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((129i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((132i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((133i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((134i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((135i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((172i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((319i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((323i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((335i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((337i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((349i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((376i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((378i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((425i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((465i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((506i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((510i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((511i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((531i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((545i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((547i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((548i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((552i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((573i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((613i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((614i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((621i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((622i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((623i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((624i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((700i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((656i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((701i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((141i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((270i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((271i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((581i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((660i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((314i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((698i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((376i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((376i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((380i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((583i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((584i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((585i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((586i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((587i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((588i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((589i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((590i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((590i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((595i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((595i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((596i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((615i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((615i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((616i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((634i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((201i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((3i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((24i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((28i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((32i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((51i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((52i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((61i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((62i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((69i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((655i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((71i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((73i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((74i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((82i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((83i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((84i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((110i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((113i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((115i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((184i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((205i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((352i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((382i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((528i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((528i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((636i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((638i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((444i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((485i32) as usize).set(true);
+    unsafe { g.main.tile_alch.r() }.at((82i32) as usize).set(true);
+    unsafe { g.main.tile_alch.r() }.at((83i32) as usize).set(true);
+    unsafe { g.main.tile_alch.r() }.at((84i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((127i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((130i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((130i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((131i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((107i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((107i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((108i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((108i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((111i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((111i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((109i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((109i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((110i32) as usize).set(false);
+    unsafe { g.main.tile_no_attach.r() }.at((110i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((110i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((112i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((112i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((116i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((116i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((117i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((25i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((203i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((117i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((117i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((123i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((123i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((165i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((184i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((185i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((186i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((187i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((118i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((118i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((119i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((119i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((120i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((120i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((121i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((121i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((122i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((122i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((150i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((150i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((115i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((199i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((199i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((162i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((0i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((0i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((1i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((1i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((2i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((2i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((3i32) as usize).set(false);
+    unsafe { g.main.tile_no_attach.r() }.at((3i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((3i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((201i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((4i32) as usize).set(false);
+    unsafe { g.main.tile_no_attach.r() }.at((4i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((4i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((24i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((5i32) as usize).set(false);
+    unsafe { g.main.tile_solid.r() }.at((6i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((6i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((7i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((7i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((8i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((8i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((9i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((9i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((166i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((166i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((167i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((167i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((168i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((168i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((169i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((169i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((10i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((10i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((10i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((10i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((11i32) as usize).set(false);
+    unsafe { g.main.tile_solid_top.r() }.at((19i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((19i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((22i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((23i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((25i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((30i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((32i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((32i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((352i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((352i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((37i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((37i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((38i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((38i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((39i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((39i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((40i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((40i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((41i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((41i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((43i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((43i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((44i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((44i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((481i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((481i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((482i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((482i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((483i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((483i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((634i32) as usize).set(false);
+    unsafe { g.main.tile_frame_important.r() }.at((634i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((634i32) as usize).set(false);
+    unsafe { g.main.tile_block_light.r() }.at((634i32) as usize).set(false);
+    unsafe { g.main.tile_lighted.r() }.at((634i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((20i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((45i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((45i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((46i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((46i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((47i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((47i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((48i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((53i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((53i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((54i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((52i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((205i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((56i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((56i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((57i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((57i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((58i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((58i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((382i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((59i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((59i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((60i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((60i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((63i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((63i32) as usize).set(true);
+    unsafe { g.main.tile_stone.r() }.at((63i32) as usize).set(true);
+    unsafe { g.main.tile_stone.r() }.at((130i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((64i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((64i32) as usize).set(true);
+    unsafe { g.main.tile_stone.r() }.at((64i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((65i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((65i32) as usize).set(true);
+    unsafe { g.main.tile_stone.r() }.at((65i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((66i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((66i32) as usize).set(true);
+    unsafe { g.main.tile_stone.r() }.at((66i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((67i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((67i32) as usize).set(true);
+    unsafe { g.main.tile_stone.r() }.at((67i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((68i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((68i32) as usize).set(true);
+    unsafe { g.main.tile_stone.r() }.at((68i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((566i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((566i32) as usize).set(true);
+    unsafe { g.main.tile_stone.r() }.at((566i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((75i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((75i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((633i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((633i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((633i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((633i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((76i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((76i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((70i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((70i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((661i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((661i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((661i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((662i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((662i32) as usize).set(true);
+    unsafe { g.main.tile_brick.r() }.at((662i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((50i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((50i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((707i32) as usize).set(true);
+    unsafe { g.main.tile_dungeon.r() }.at((41i32) as usize).set(true);
+    unsafe { g.main.tile_dungeon.r() }.at((43i32) as usize).set(true);
+    unsafe { g.main.tile_dungeon.r() }.at((44i32) as usize).set(true);
+    unsafe { g.main.tile_dungeon.r() }.at((677i32) as usize).set(true);
+    unsafe { g.main.tile_dungeon.r() }.at((678i32) as usize).set(true);
+    unsafe { g.main.tile_dungeon.r() }.at((679i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((30i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((25i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((23i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((22i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((62i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((18i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((14i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((469i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((16i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((134i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((114i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((20i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((19i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((13i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((14i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((469i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((486i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((488i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((704i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((487i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((489i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((490i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((15i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((497i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((16i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((134i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((17i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((18i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((21i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((467i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((441i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((468i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((27i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((114i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((14i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((469i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((18i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((19i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((114i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((86i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((87i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((88i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((89i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((90i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((101i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((101i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((102i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((94i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((95i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((96i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((97i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((98i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((99i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((87i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((88i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((87i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((88i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((101i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((91i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((92i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((93i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((190i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((192i32) as usize).set(true);
+    unsafe { g.main.tile_water_death.r() }.at((215i32) as usize).set(true);
+    unsafe { g.main.tile_water_death.r() }.at((4i32) as usize).set(true);
+    unsafe { g.main.tile_water_death.r() }.at((51i32) as usize).set(true);
+    unsafe { g.main.tile_water_death.r() }.at((697i32) as usize).set(true);
+    unsafe { g.main.tile_water_death.r() }.at((93i32) as usize).set(true);
+    unsafe { g.main.tile_water_death.r() }.at((98i32) as usize).set(true);
+    unsafe { g.main.tile_water_death.r() }.at((552i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((3i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((5i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((10i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((11i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((12i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((13i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((14i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((469i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((486i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((488i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((704i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((487i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((489i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((490i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((15i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((497i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((16i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((17i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((18i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((19i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((24i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((27i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((28i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((29i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((32i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((33i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((34i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((35i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((36i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((42i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((49i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((50i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((707i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((51i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((697i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((52i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((55i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((61i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((703i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((62i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((69i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((655i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((71i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((72i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((73i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((74i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((79i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((80i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((81i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((86i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((87i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((88i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((89i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((90i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((91i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((92i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((93i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((94i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((95i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((96i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((97i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((98i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((100i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((101i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((102i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((103i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((104i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((106i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((110i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((113i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((115i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((125i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((126i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((128i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((149i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((172i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((173i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((174i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((184i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((201i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((205i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((201i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((209i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((210i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((212i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((213i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((353i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((214i32) as usize).set(false);
+    unsafe { g.main.tile_lava_death.r() }.at((215i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((216i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((217i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((218i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((219i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((642i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((220i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((227i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((228i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((233i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((236i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((702i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((238i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((240i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((241i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((242i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((243i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((244i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((245i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((246i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((247i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((254i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((269i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((270i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((271i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((581i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((698i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((660i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((275i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((413i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((276i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((277i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((278i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((279i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((280i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((281i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((282i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((283i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((285i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((286i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((287i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((288i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((289i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((290i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((291i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((292i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((293i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((294i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((295i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((296i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((297i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((298i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((299i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((300i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((301i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((302i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((303i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((304i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((305i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((306i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((307i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((308i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((309i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((310i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((532i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((316i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((317i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((318i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((319i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((354i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((355i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((699i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((499i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((323i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((335i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((338i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((339i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((528i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((636i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((638i32) as usize).set(false);
+    unsafe { g.main.tile_lava_death.r() }.at((352i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((382i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((425i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((453i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((456i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((463i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((464i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((465i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((485i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((511i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((510i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((547i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((548i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((552i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((573i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((621i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((622i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((623i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((624i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((700i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((656i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((701i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((316i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((317i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((318i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((493i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((493i32) as usize).set(true);
+    {
+        let mut j: i32 = 0i32;
+        while (j < (g.tile_id.count.get() as i32)) {
+            if unsafe { g.main.tile_lava_death.r() }.at((j) as usize).get() {
+                unsafe { g.main.tile_obsidian_kill.r() }.at((j) as usize).set(true);
+            }
+            j += 1;
+        }
+    }
+    unsafe { g.main.tile_obsidian_kill.r() }.at((88i32) as usize).set(false);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((546i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((77i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((78i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((82i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((83i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((84i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((85i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((105i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((129i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((132i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((133i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((134i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((135i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((136i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((139i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((165i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((178i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((185i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((186i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((187i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((231i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((337i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((349i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((506i32) as usize).set(true);
+    unsafe { g.main.tile_obsidian_kill.r() }.at((314i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((384i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((384i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((384i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((395i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((395i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((520i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((520i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((471i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((405i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((405i32) as usize).set(true);
+    unsafe { g.main.tile_solid_top.r() }.at((405i32) as usize).set(true);
+    unsafe { g.main.tile_table.r() }.at((405i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((405i32) as usize).set(true);
+    unsafe { g.main.tile_water_death.r() }.at((405i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((406i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((406i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((452i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((452i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((411i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((411i32) as usize).set(false);
+    unsafe { g.main.tile_frame_important.r() }.at((457i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((457i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((462i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((454i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((454i32) as usize).set(true);
+    unsafe { g.main.tile_cut.r() }.at((454i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((494i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((494i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((455i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((412i32) as usize).set(true);
+    {
+        let mut k: i32 = 0i32;
+        while (k < (g.wall_id.count.get() as i32)) {
+            let mut num: i32 = unsafe { g.wall_id_sets.blend_type.r() }.at((k) as usize).get();
+            if ((num >= 0i32) && (num < (g.wall_id.count.get() as i32))) {
+                unsafe { g.main.wall_blend.r() }.at((k) as usize).set(num);
+            } else {
+                unsafe { g.main.wall_blend.r() }.at((k) as usize).set(k);
+            }
+            k += 1;
+        }
+    }
+    unsafe { g.main.tile_no_fail.r() }.at((24i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((3i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((52i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((62i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((32i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((61i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((69i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((655i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((73i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((74i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((82i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((83i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((84i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((110i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((113i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((115i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((165i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((184i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((201i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((205i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((227i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((233i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((624i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((700i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((352i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((382i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((528i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((485i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((636i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((638i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((656i32) as usize).set(true);
+    unsafe { g.main.tile_no_fail.r() }.at((701i32) as usize).set(true);
+    unsafe { g.main.tile_lighted.r() }.at((638i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((387i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((387i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((387i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((387i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((387i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((386i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((386i32) as usize).set(true);
+    unsafe { g.main.tile_no_sun_light.r() }.at((386i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((388i32) as usize).set(true);
+    unsafe { g.main.tile_solid.r() }.at((388i32) as usize).set(true);
+    unsafe { g.main.tile_block_light.r() }.at((388i32) as usize).set(true);
+    unsafe { g.main.tile_no_attach.r() }.at((388i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((388i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((389i32) as usize).set(true);
+    unsafe { g.main.tile_lava_death.r() }.at((389i32) as usize).set(true);
+    unsafe { g.main.tile_no_sun_light.r() }.at((389i32) as usize).set(true);
+    {
+        let mut l: i32 = 0i32;
+        while (l < (g.tile_id.count.get() as i32)) {
+            if unsafe { g.main.tile_solid.r() }.at((l) as usize).get() {
+                unsafe { g.main.tile_no_sun_light.r() }.at((l) as usize).set(true);
+            }
+            unsafe { g.main.tile_frame.r() }.at((l) as usize).set(0i32);
+            unsafe { g.main.tile_frame_counter.r() }.at((l) as usize).set(0i32);
+            l += 1;
+        }
+    }
+    unsafe { g.main.tile_no_sun_light.r() }.at((546i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((379i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((54i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((328i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((459i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((19i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((11i32) as usize).set(true);
+    unsafe { g.main.tile_no_sun_light.r() }.at((189i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((196i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((48i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((232i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((460i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((541i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((388i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((748i32) as usize).set(false);
+    unsafe { g.main.tile_no_sun_light.r() }.at((750i32) as usize).set(false);
+    main::add_echo_furniture_tile(g, 647i32);
+    main::add_echo_furniture_tile(g, 648i32);
+    main::add_echo_furniture_tile(g, 706i32);
+    main::add_echo_furniture_tile(g, 650i32);
+    main::add_echo_furniture_tile(g, 649i32);
+    main::add_echo_furniture_tile(g, 652i32);
+    main::add_echo_furniture_tile(g, 651i32);
+    main::add_echo_furniture_tile(g, 693i32);
+    main::add_echo_furniture_tile(g, 694i32);
+    unsafe { g.main.tile_frame_important.r() }.at((653i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((723i32) as usize).set(true);
+    unsafe { g.main.tile_frame_important.r() }.at((724i32) as usize).set(true);
+}
+
 /// `Main.Moondialing` (Main.cs:6326).
 #[inline]
 pub fn moondialing<'a>(g: &'a Gen) {
@@ -3001,6 +10977,82 @@ pub fn set_camera_lerp<'a>(g: &'a Gen, mut lerp: f32, mut time: i32) {
     g.main.camera_lerp.set(lerp);
     g.main.camera_lerp_timer.set(0i32);
     g.main.camera_lerp_time_toggle.set(time);
+}
+
+/// `Main.SetTileValue` (Main.cs:6545).
+pub fn set_tile_value<'a>(g: &'a Gen) {
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((28i32) as usize).set(100i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((407i32) as usize).set(150i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((404i32) as usize).set(150i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((7i32) as usize).set(200i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((166i32) as usize).set(210i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((6i32) as usize).set(220i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((167i32) as usize).set(230i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((9i32) as usize).set(240i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((168i32) as usize).set(250i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((8i32) as usize).set(260i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((169i32) as usize).set(270i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((22i32) as usize).set(300i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((204i32) as usize).set(310i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((37i32) as usize).set(400i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((21i32) as usize).set(500i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((467i32) as usize).set(500i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((441i32) as usize).set(500i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((468i32) as usize).set(500i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((12i32) as usize).set(550i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((665i32) as usize).set(550i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((639i32) as usize).set(550i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((107i32) as usize).set(600i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((221i32) as usize).set(610i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((108i32) as usize).set(620i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((222i32) as usize).set(630i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((111i32) as usize).set(640i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((223i32) as usize).set(650i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((129i32) as usize).set(675i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((211i32) as usize).set(700i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((227i32) as usize).set(750i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((656i32) as usize).set(760i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((701i32) as usize).set(760i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((751i32) as usize).set(770i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((752i32) as usize).set(770i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((236i32) as usize).set(810i16);
+    unsafe { g.main.tile_ore_finder_priority.r() }.at((702i32) as usize).set(810i16);
+}
+
+/// `Main.SetupTileMerge` (Main.cs:3701).
+pub fn setup_tile_merge<'a>(g: &'a Gen) {
+    let mut count: i32 = (g.tile_id.count.get() as i32);
+    g.main.tile_merge.set(Arr::<Arr<bool>>::new(count));
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.main.tile_merge.r() }.len()) {
+            g.main.tile_merge.get().at((i) as usize).set(Arr::<bool>::new(count));
+            i += 1;
+        }
+    }
+    {
+        let mut j: i32 = 0i32;
+        while (j < (g.tile_id.count.get() as i32)) {
+            let mut flag: bool = (((j == 10i32) || (j == 387i32)) || (j == 541i32));
+            unsafe { g.tile_id_sets.block_merges_with_merge_all_block.r() }
+                .at((j) as usize)
+                .set(((!flag && unsafe { g.main.tile_solid.r() }.at((j) as usize).get()) && !unsafe { g.main.tile_solid_top.r() }.at((j) as usize).get()));
+            j += 1;
+        }
+    }
+    {
+        let mut k: i32 = 0i32;
+        while (k < 6i32) {
+            let mut num: i32 = (if (k == 0i32) { 426i32 } else { (429i32 + k) });
+            let mut num2: i32 = (727i32 + k);
+            g.main.tile_merge.get().at((num) as usize).get().at((num2) as usize).set({
+                let x_ = true;
+                unsafe { unsafe { g.main.tile_merge.r() }.at((num2) as usize).r() }.at((num) as usize).set(x_);
+                x_
+            });
+            k += 1;
+        }
+    }
 }
 
 /// `Main.ShouldShowInvisibleBlocksAndWalls` (Main.cs:59313).
@@ -3648,6 +11700,137 @@ pub fn teleport_effect<'a>(
             }
         }
         _ => {}
+    }
+}
+
+/// `Main.UpdateDragonflyJarFrame` (Main.cs:16851).
+pub fn update_dragonfly_jar_frame<'a>(g: &'a Gen, mut frames: Arr2<i32>, mut frame_counters: Arr2<i32>, mut style: i32, mut variation: i32) {
+    {
+        let v_ = &frame_counters.at((style) as i32, (variation) as i32);
+        let mut t_ = v_.get();
+        t_ += 1;
+        v_.set(t_);
+    }
+    match frames.at((style) as i32, (variation) as i32).get() {
+        0i32 => {
+            if ((frame_counters.at((style) as i32, (variation) as i32).get() >= 300i32) && (g.rand().next_i32(60i32) == 0i32)) {
+                frame_counters.at((style) as i32, (variation) as i32).set(0i32);
+                frames.at((style) as i32, (variation) as i32).set(g.rand().next_from_list(&Arr::<i32>::from_vec(vec![1i32, 5i32, 9i32])));
+            }
+        }
+        1i32 | 5i32 | 9i32 => {
+            if (frame_counters.at((style) as i32, (variation) as i32).get() >= 100i32) {
+                frame_counters.at((style) as i32, (variation) as i32).set(0i32);
+                if (frames.at((style) as i32, (variation) as i32).get() == 1i32) {
+                    frames.at((style) as i32, (variation) as i32).set(g.rand().next_from_list(&Arr::<i32>::from_vec(vec![0i32, 5i32, 5i32, 9i32, 9i32])));
+                } else {
+                    frames.at((style) as i32, (variation) as i32).set(1i32);
+                }
+            } else if (frame_counters.at((style) as i32, (variation) as i32).get() >= 6i32) {
+                frame_counters.at((style) as i32, (variation) as i32).set(0i32);
+                {
+                    let v_ = &frames.at((style) as i32, (variation) as i32);
+                    let mut t_ = v_.get();
+                    t_ += 1;
+                    v_.set(t_);
+                }
+            }
+        }
+        2i32 | 3i32 | 4i32 | 6i32 | 7i32 | 8i32 | 10i32 | 11i32 | 12i32 => {
+            let mut num: i32 = (frames.at((style) as i32, (variation) as i32).get() - 1i32);
+            let mut num2: i32 = (num % 4i32);
+            num2 -= 1;
+            let mut num3: i32 = ((frame_counters.at((style) as i32, (variation) as i32).get() / 4i32) % 4i32);
+            if (num3 > 2i32) {
+                num3 = (4i32 - num3);
+            }
+            let mut num4: i32 = (((num - num2) + 1i32) + num3);
+            frames.at((style) as i32, (variation) as i32).set(num4);
+            if ((frame_counters.at((style) as i32, (variation) as i32).get() >= 40i32) && (g.rand().next_i32(30i32) == 0i32)) {
+                frame_counters.at((style) as i32, (variation) as i32).set(100i32);
+                frames.at((style) as i32, (variation) as i32).set((((num - num2) + 1i32) - 1i32));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `Main.UpdateDragonflyJarFrames` (Main.cs:16789).
+#[inline]
+pub fn update_dragonfly_jar_frames<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.main.dragonfly_jar_frame_counter.r() }.get_length(0i32)) {
+            {
+                let mut j: i32 = 0i32;
+                while (j < g.main.cage_frames.get()) {
+                    main::update_dragonfly_jar_frame(g, g.main.dragonfly_jar_frame.get(), g.main.dragonfly_jar_frame_counter.get(), i, j);
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Main.UpdateOwlCageFrame` (Main.cs:16800).
+pub fn update_owl_cage_frame<'a>(g: &'a Gen, mut frames: Arr<i32>, mut frame_counters: Arr<i32>, mut style: i32) {
+    if (((frame_counters.at((style) as usize).get() % 40i32) != 0i32) || (g.rand().next_i32(80i32) == 0i32)) {
+        {
+            let v_ = &frame_counters.at((style) as usize);
+            let mut t_ = v_.get();
+            t_ += 1;
+            v_.set(t_);
+        }
+    }
+    if (((frame_counters.at((style) as usize).get() + 1i32) % 40i32) == 39i32) {
+        frame_counters.at((style) as usize).set((40i32 * g.rand().next_i32(4i32)));
+    }
+    let mut num: i32 = ((frame_counters.at((style) as usize).get() % 40i32) / 10i32);
+    let mut num2: i32 = (frame_counters.at((style) as usize).get() / 40i32);
+    let mut num3: i32 = 0i32;
+    match num2 {
+        0i32 => {
+            if (num == 3i32) {
+                num = 1i32;
+            }
+            num3 = num;
+        }
+        1i32 => {
+            if (num == 3i32) {
+                num = 1i32;
+            }
+            num3 = 0i32;
+            if (num != 0i32) {
+                num3 = (8i32 - num);
+            }
+        }
+        2i32 => {
+            num3 = 0i32;
+            if (num != 0i32) {
+                num3 = (7i32 + num);
+            }
+        }
+        3i32 => {
+            num3 = 0i32;
+            if (num != 0i32) {
+                num3 = (11i32 + num);
+            }
+        }
+        _ => {}
+    }
+    frames.at((style) as usize).set(num3);
+}
+
+/// `Main.UpdateOwlCageFrames` (Main.cs:16781).
+#[inline]
+pub fn update_owl_cage_frames<'a>(g: &'a Gen) {
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.cage_frames.get()) {
+            main::update_owl_cage_frame(g, g.main.owl_cage_frame.get(), g.main.owl_cage_frame_counter.get(), i);
+            i += 1;
+        }
     }
 }
 

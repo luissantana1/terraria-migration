@@ -27,3 +27,24 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
 }
+
+/// `DataStructures.AnchorData..ctor` (AnchorData.cs:5).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut type_: i32, mut count: i32, mut start: i32) -> anchor_data::Struct {
+    let mut this = Struct::default();
+
+    this.type_ = type_;
+    this.tile_count = count;
+    this.check_start = start;
+
+    this
+}
+
+/// `DataStructures.AnchorData.op_Equality` (AnchorData.cs:15).
+#[inline]
+pub fn op_equality<'a>(g: &'a Gen, mut data1: anchor_data::Struct, mut data2: anchor_data::Struct) -> bool {
+    if ((data1.type_ == data2.type_) && (data1.tile_count == data2.tile_count)) {
+        return (data1.check_start == data2.check_start);
+    }
+    return false;
+}

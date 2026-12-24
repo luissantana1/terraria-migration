@@ -100,6 +100,12 @@ pub fn get_pylon_style_from_tile<'a>(g: &'a Gen, mut tile: TileRef<'a>) -> i32 {
     return ((tile.frame_x.get() as i32) / 54i32);
 }
 
+/// `GameContent.Tile_Entities.TETeleportationPylon.GetPylonTypeFromPylonTileStyle` (TETeleportationPylon.cs:177).
+#[inline]
+pub fn get_pylon_type_from_pylon_tile_style<'a>(g: &'a Gen, mut pylon_style: i32) -> u8 {
+    return (pylon_style as u8);
+}
+
 /// `GameContent.Tile_Entities.TETeleportationPylon.OnPlaced` (TETeleportationPylon.cs:43).
 #[inline]
 pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
@@ -110,4 +116,36 @@ pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
 #[inline]
 pub fn on_removed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     teleport_pylons_system::request_immediate_update(g, &g.main.pylon_system.get());
+}
+
+/// `GameContent.Tile_Entities.TETeleportationPylon.PlacementPreviewHook_AfterPlacement` (TETeleportationPylon.cs:143).
+#[inline]
+pub fn placement_preview_hook_after_placement<'a>(
+    g: &'a Gen,
+    mut x: i32,
+    mut y: i32,
+    mut type_: i32,
+    mut style: i32,
+    mut direction: i32,
+    mut alternate: i32,
+) -> i32 {
+    return tile_entity::place(g, (x + (-1i32)), (y + (-3i32)), crate::given::entity_id::TE_TELEPORTATION_PYLON);
+}
+
+/// `GameContent.Tile_Entities.TETeleportationPylon.PlacementPreviewHook_CheckIfCanPlace` (TETeleportationPylon.cs:154).
+#[inline]
+pub fn placement_preview_hook_check_if_can_place<'a>(
+    g: &'a Gen,
+    mut x: i32,
+    mut y: i32,
+    mut type_: i32,
+    mut style: i32,
+    mut direction: i32,
+    mut alternate: i32,
+) -> i32 {
+    let mut pylon_type_from_pylon_tile_style: u8 = te_teleportation_pylon::get_pylon_type_from_pylon_tile_style(g, style);
+    if teleport_pylons_system::has_pylon_of_type(g, &g.main.pylon_system.get(), pylon_type_from_pylon_tile_style) {
+        return 1i32;
+    }
+    return 0i32;
 }

@@ -7,3 +7,8 @@ pub struct Object {}
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {}
 }
+
+/// Not translated yet: `Terraria.GameContent.Bestiary.BestiaryEntry.new`.
+pub fn new<'a>(g: &'a Gen) -> Ref<bestiary_entry::Object> {
+    cut("later: Terraria.GameContent.Bestiary.BestiaryEntry.new")
+}

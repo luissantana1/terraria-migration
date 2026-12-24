@@ -41,10 +41,11 @@ impl<T: Val> Field for Var<T> {
 pub struct Loader<'a> {
     pub state: &'a State,
     made: HashMap<i32, Box<dyn Any>>,
+    pub find: Option<FindMethod>,
 }
 impl<'a> Loader<'a> {
     pub fn new(state: &'a State) -> Self {
-        Loader { state, made: HashMap::new() }
+        Loader { state, made: HashMap::new(), find: None }
     }
     fn known<T: Clone + 'static>(&self, id: i32) -> Option<T> {
         self.made.get(&id).map(|b| b.downcast_ref::<T>().expect("one vanilla object, two native types").clone())
@@ -61,10 +62,11 @@ pub struct Checker<'a> {
     fields: HashMap<String, HashSet<String>>,
     whole: HashSet<i32>,
     pub differences: Vec<String>,
+    pub find: Option<FindMethod>,
 }
 impl<'a> Checker<'a> {
     pub fn new(state: &'a State) -> Self {
-        Checker { state, pairs: HashMap::new(), back: HashMap::new(), fields: HashMap::new(), whole: HashSet::new(), differences: Vec::new() }
+        Checker { state, pairs: HashMap::new(), back: HashMap::new(), fields: HashMap::new(), whole: HashSet::new(), differences: Vec::new(), find: None }
     }
     /// The classes of the objects compared so far, with the fields the native side has.
     pub fn compared(&self) -> &HashMap<String, HashSet<String>> {
@@ -379,16 +381,29 @@ impl<T: Val + Eq + std::hash::Hash> Val for Set<T> {
     }
 }
 
-/// The dump holds a delegate as the name of its method. No pass changes one, so they are not compared.
+/// Gives the method of a C# name, as a `Fun` in a box.
+pub type FindMethod = fn(&str) -> Option<Box<dyn Any>>;
+
+/// The dump holds a delegate as the name of its method. No pass changes one, so they are compared only where the methods can be found.
 impl<T: ?Sized + 'static> Val for Fun<T> {
-    fn load(v: &Value, _: &mut Loader) -> Self {
+    fn load(v: &Value, l: &mut Loader) -> Self {
         match v {
             Value::Null => Fun::Null,
+            Value::Str(s) if l.find.is_some() => l.find.unwrap()(s).and_then(|f| f.downcast::<Fun<T>>().ok()).map_or_else(|| Fun::Cut(s.to_string().leak()), |f| *f),
             Value::Str(s) => crate::generated::delegates::find(s).unwrap_or_else(|| Fun::Cut(s.to_string().leak())),
             _ => panic!("{v:?} is not a delegate"),
         }
     }
-    fn check(&self, _: &Value, _: &mut Checker, _: &str) {}
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let Some(find) = c.find else { return };
+        let same = match v {
+            Value::Str(s) => matches!(self, Fun::Cut(n) if *n == s.as_str()) || find(s).and_then(|f| f.downcast::<Fun<T>>().ok()).is_some_and(|f| *f == *self),
+            v => matches!((v, self), (Value::Null, Fun::Null)),
+        };
+        if !same {
+            c.differ(path, format!("{self:?}"), format!("{v:?}"));
+        }
+    }
 }
 /// Objects of the running game.
 impl Val for Cut {

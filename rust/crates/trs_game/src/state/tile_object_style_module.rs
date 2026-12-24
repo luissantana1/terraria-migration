@@ -23,3 +23,30 @@ impl trs_worldgen::check::Fields for Object {
         f("styleWrapLimitVisualOverride", &self.style_wrap_limit_visual_override);
     }
 }
+
+/// `Modules.TileObjectStyleModule..ctor` (TileObjectStyleModule.cs:19).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut copy_from: Ref<tile_object_style_module::Object>) -> Ref<tile_object_style_module::Object> {
+    let this_ = Ref::new(tile_object_style_module::Object::default());
+    let this = &this_;
+
+    if copy_from.is_null() {
+        this.style.set(0i32);
+        this.horizontal.set(false);
+        this.style_wrap_limit.set(0i32);
+        this.style_wrap_limit_visual_override.set(Default::default());
+        this.style_line_skip_visualoverride.set(Default::default());
+        this.style_multiplier.set(1i32);
+        this.style_line_skip.set(1i32);
+    } else {
+        this.style.set(copy_from.style.get());
+        this.horizontal.set(copy_from.horizontal.get());
+        this.style_wrap_limit.set(copy_from.style_wrap_limit.get());
+        this.style_multiplier.set(copy_from.style_multiplier.get());
+        this.style_line_skip.set(copy_from.style_line_skip.get());
+        this.style_wrap_limit_visual_override.set(copy_from.style_wrap_limit_visual_override.get());
+        this.style_line_skip_visualoverride.set(copy_from.style_line_skip_visualoverride.get());
+    }
+
+    this_.clone()
+}

@@ -107,6 +107,134 @@ pub fn coins_split<'a>(g: &'a Gen, mut count: i64) -> Arr<i32> {
     return array.clone();
 }
 
+/// `Utils.deepCompare` (Utils.cs:2217).
+#[inline]
+pub fn deep_compare_i32s_i32s<'a>(g: &'a Gen, mut first_array: Arr<i32>, mut second_array: Arr<i32>) -> bool {
+    if (first_array.is_null() && second_array.is_null()) {
+        return true;
+    }
+    if (!first_array.is_null() && !second_array.is_null()) {
+        if (first_array.len() != second_array.len()) {
+            return false;
+        }
+        {
+            let mut i: i32 = 0i32;
+            while (i < first_array.len()) {
+                if (first_array.at((i) as usize).get() != second_array.at((i) as usize).get()) {
+                    return false;
+                }
+                i += 1;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `Utils.deepCompare` (Utils.cs:2241).
+pub fn deep_compare_rectangles_rectangles<'a>(g: &'a Gen, mut first_array: Arr2<Rectangle>, mut second_array: Arr2<Rectangle>) -> bool {
+    if (first_array.is_null() && second_array.is_null()) {
+        return true;
+    }
+    if (!first_array.is_null() && !second_array.is_null()) {
+        if (first_array.len() != second_array.len()) {
+            return false;
+        }
+        if (first_array.get_length(0i32) != second_array.get_length(0i32)) {
+            return false;
+        }
+        if (first_array.get_length(1i32) != second_array.get_length(1i32)) {
+            return false;
+        }
+        {
+            let mut i: i32 = 0i32;
+            while (i < first_array.get_length(0i32)) {
+                {
+                    let mut j: i32 = 0i32;
+                    while (j < first_array.get_length(1i32)) {
+                        if Rectangle::op_inequality(first_array.at((i) as i32, (j) as i32).get(), second_array.at((i) as i32, (j) as i32).get()) {
+                            return false;
+                        }
+                        j += 1;
+                    }
+                }
+                i += 1;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `Utils.FactorAcceleration` (Utils.cs:714).
+#[inline]
+pub fn factor_acceleration<'a>(
+    g: &'a Gen,
+    mut current_velocity: Vector2,
+    mut time_to_interception: f32,
+    mut descend_of_projectile: Vector2,
+    mut frames_of_lenience: i32,
+) -> Vector2 {
+    let mut num: f32 = math::max_f32(0.0f32, (time_to_interception - (frames_of_lenience as f32)));
+    let mut vector: Vector2 = Vector2::op_division_vector2_f32(
+        Vector2::op_division_vector2_f32(Vector2::op_multiply_vector2_f32(descend_of_projectile, (num * num)), 2.0f32),
+        time_to_interception,
+    );
+    return Vector2::op_subtraction(current_velocity, vector);
+}
+
+/// `Utils.GetChaseResults` (Utils.cs:651).
+pub fn get_chase_results<'a>(
+    g: &'a Gen,
+    mut chaser_position: Vector2,
+    mut chaser_speed: f32,
+    mut runner_position: Vector2,
+    mut runner_velocity: Vector2,
+) -> utils_chase_results::Struct {
+    let mut result: utils_chase_results::Struct = Default::default();
+    if Vector2::op_equality(chaser_position, runner_position) {
+        return {
+            let mut o_ = utils_chase_results::Struct::default();
+            o_.interception_happens = true;
+            o_.interception_position = chaser_position;
+            o_.interception_time = 0.0f32;
+            o_.chaser_velocity = Vector2::zero();
+            o_
+        };
+    }
+    if (chaser_speed <= 0.0f32) {
+        return Default::default();
+    }
+    let mut value: Vector2 = Vector2::op_subtraction(chaser_position, runner_position);
+    let mut num: f32 = value.length();
+    let mut num2: f32 = runner_velocity.length();
+    if (num2 == 0.0f32) {
+        result.interception_time = (num / chaser_speed);
+        result.interception_position = runner_position;
+    } else {
+        let mut a: f32 = ((chaser_speed * chaser_speed) - (num2 * num2));
+        let mut b: f32 = (2.0f32 * Vector2::dot_vector2_vector2(value, runner_velocity));
+        let mut c: f32 = ((-num) * num);
+        let mut result2: f32 = Default::default();
+        let mut result3: f32 = Default::default();
+        if !utils::solve_quadratic(g, a, b, c, &mut result2, &mut result3) {
+            return Default::default();
+        }
+        if ((result2 < 0.0f32) && (result3 < 0.0f32)) {
+            return Default::default();
+        }
+        if ((result2 > 0.0f32) && (result3 > 0.0f32)) {
+            result.interception_time = math::min_f32(result2, result3);
+        } else {
+            result.interception_time = math::max_f32(result2, result3);
+        }
+        result.interception_position = Vector2::op_addition(runner_position, Vector2::op_multiply_vector2_f32(runner_velocity, result.interception_time));
+    }
+    result.chaser_velocity = Vector2::op_division_vector2_f32(Vector2::op_subtraction(result.interception_position, chaser_position), result.interception_time);
+    result.interception_happens = true;
+    return result;
+}
+
 /// `Utils.GetLerpValue` (Utils.cs:315).
 #[inline]
 pub fn get_lerp_value_f32_f32_f32_bool<'a>(g: &'a Gen, mut from: f32, mut to: f32, mut t: f32, mut clamped: bool) -> f32 {
@@ -130,10 +258,50 @@ pub fn get_lerp_value_f32_f32_f32_bool<'a>(g: &'a Gen, mut from: f32, mut to: f3
     return ((t - from) / (to - from));
 }
 
+/// `Utils.HasNaNs` (Utils.cs:1797).
+#[inline]
+pub fn has_na_ns<'a>(g: &'a Gen, mut vec: Vector2) -> bool {
+    if !(vec.x).is_nan() {
+        return (vec.y).is_nan();
+    }
+    return true;
+}
+
 /// `Utils.Lerp` (Utils.cs:107).
 #[inline]
 pub fn lerp<'a>(g: &'a Gen, mut value1: f64, mut value2: f64, mut amount: f64) -> f64 {
     return (value1 + ((value2 - value1) * amount));
+}
+
+/// `Utils.MoveTowards` (Utils.cs:1862).
+#[inline]
+pub fn move_towards_vector2_vector2_f32<'a>(
+    g: &'a Gen,
+    mut current_position: Vector2,
+    mut target_position: Vector2,
+    mut max_amount_allowed_to_move: f32,
+) -> Vector2 {
+    let mut v: Vector2 = Vector2::op_subtraction(target_position, current_position);
+    if (v.length() < max_amount_allowed_to_move) {
+        return target_position;
+    }
+    return Vector2::op_addition(
+        current_position,
+        Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, v, Vector2::zero()), max_amount_allowed_to_move),
+    );
+}
+
+/// `Utils.MultiLerp` (Utils.cs:292).
+#[inline]
+pub fn multi_lerp_f32_colors<'a>(g: &'a Gen, mut percent: f32, mut colors: Arr<Color>) -> Color {
+    let mut num: f32 = (1.0f32 / ((colors.len() as f32) - 1.0f32));
+    let mut num2: f32 = num;
+    let mut num3: i32 = 0i32;
+    while (((percent / num2) > 1.0f32) && (num3 < (colors.len() - 2i32))) {
+        num2 = (num2 + num);
+        num3 += 1;
+    }
+    return Color::lerp(colors.at((num3) as usize).get(), colors.at((num3 + 1i32) as usize).get(), ((percent - (num * (num3 as f32))) / num));
 }
 
 /// `Utils.MultiLerp` (Utils.cs:279).
@@ -149,10 +317,28 @@ pub fn multi_lerp_f32_f32s<'a>(g: &'a Gen, mut percent: f32, mut floats: Arr<f32
     return math_helper::lerp(floats.at((num3) as usize).get(), floats.at((num3 + 1i32) as usize).get(), ((percent - (num * (num3 as f32))) / num));
 }
 
+/// `Utils.NextFloatDirection` (Utils.cs:1238).
+#[inline]
+pub fn next_float_direction<'a>(g: &'a Gen, mut r: Ref<Rand>) -> f32 {
+    return (((r.next_double() as f32) * 2.0f32) - 1.0f32);
+}
+
 /// `Utils.NextFloat` (Utils.cs:1233).
 #[inline]
 pub fn next_float_unified_random<'a>(g: &'a Gen, mut r: Ref<Rand>) -> f32 {
     return (r.next_double() as f32);
+}
+
+/// `Utils.NextVector2Circular` (Utils.cs:1301).
+#[inline]
+pub fn next_vector2_circular<'a>(g: &'a Gen, mut r: Ref<Rand>, mut circle_half_width: f32, mut circle_half_height: f32) -> Vector2 {
+    return Vector2::op_multiply_vector2_f32(
+        Vector2::op_multiply_vector2_vector2(
+            utils::next_vector2_unit(g, r.clone(), 0.0f32, 6.2831855f32),
+            Vector2::new_f32_f32(circle_half_width, circle_half_height),
+        ),
+        utils::next_float_unified_random(g, r.clone()),
+    );
 }
 
 /// `Utils.NextVector2CircularEdge` (Utils.cs:1306).
@@ -177,6 +363,85 @@ pub fn next_vector2_from_rectangle<'a>(g: &'a Gen, mut r: Ref<Rand>, mut rect: R
 #[inline]
 pub fn next_vector2_unit<'a>(g: &'a Gen, mut r: Ref<Rand>, mut start_rotation: f32, mut rotation_range: f32) -> Vector2 {
     return utils::to_rotation_vector2(g, (start_rotation + (rotation_range * utils::next_float_unified_random(g, r.clone()))));
+}
+
+/// `Utils.PlotLine` (Utils.cs:2359).
+pub fn plot_line_i32_i32_i32_i32_tile_action_attempt_bool<'a>(
+    g: &'a Gen,
+    mut x0: i32,
+    mut y0: i32,
+    mut x1: i32,
+    mut y1: i32,
+    mut plot: Fun<dyn for<'x> Fn(&'x Gen, i32, i32) -> bool>,
+    mut jump: bool,
+) -> bool {
+    if ((x0 == x1) && (y0 == y1)) {
+        return plot.f()(g, x0, y0);
+    }
+    let mut flag: bool = (math::abs_i32((y1 - y0)) > math::abs_i32((x1 - x0)));
+    if flag {
+        {
+            let s_ = x0;
+            let w_ = y0;
+            x0 = w_;
+            y0 = s_;
+        };
+        {
+            let s_ = x1;
+            let w_ = y1;
+            x1 = w_;
+            y1 = s_;
+        };
+    }
+    let mut num: i32 = math::abs_i32((x1 - x0));
+    let mut num2: i32 = math::abs_i32((y1 - y0));
+    let mut num3: i32 = (num / 2i32);
+    let mut num4: i32 = y0;
+    let mut num5: i32 = (if (x0 < x1) { 1i32 } else { (-1i32) });
+    let mut num6: i32 = (if (y0 < y1) { 1i32 } else { (-1i32) });
+    {
+        let mut i: i32 = x0;
+        while (i != x1) {
+            'c1: {
+                if flag {
+                    if !plot.f()(g, num4, i) {
+                        return false;
+                    }
+                } else if !plot.f()(g, i, num4) {
+                    return false;
+                }
+                num3 = (num3 - num2);
+                if (num3 >= 0i32) {
+                    break 'c1;
+                }
+                num4 = (num4 + num6);
+                if !jump {
+                    if flag {
+                        if !plot.f()(g, num4, i) {
+                            return false;
+                        }
+                    } else if !plot.f()(g, i, num4) {
+                        return false;
+                    }
+                }
+                num3 = (num3 + num);
+            }
+            i = (i + num5);
+        }
+    }
+    return true;
+}
+
+/// `Utils.PlotLine` (Utils.cs:2354).
+#[inline]
+pub fn plot_line_point_point_tile_action_attempt_bool<'a>(
+    g: &'a Gen,
+    mut p0: Point,
+    mut p1: Point,
+    mut plot: Fun<dyn for<'x> Fn(&'x Gen, i32, i32) -> bool>,
+    mut jump: bool,
+) -> bool {
+    return utils::plot_line_i32_i32_i32_i32_tile_action_attempt_bool(g, p0.x, p0.y, p1.x, p1.y, plot.clone(), jump);
 }
 
 /// `Utils.PoofOfSmoke` (Utils.cs:1113).
@@ -254,6 +519,17 @@ pub fn remap_f32_f32_f32_f32_f32_bool<'a>(
     return math_helper::lerp(to_min, to_max, utils::get_lerp_value_f32_f32_f32_bool(g, from_min, from_max, from_value, clamped));
 }
 
+/// `Utils.RotatedByRandom` (Utils.cs:1785).
+#[inline]
+pub fn rotated_by_random<'a>(g: &'a Gen, mut spinninpoint: Vector2, mut max_radians: f64) -> Vector2 {
+    return utils::rotated_by_vector2_f64_vector2(
+        g,
+        spinninpoint,
+        ((g.rand().next_double() * max_radians) - (g.rand().next_double() * max_radians)),
+        Default::default(),
+    );
+}
+
 /// `Utils.RotatedBy` (Utils.cs:1752).
 #[inline]
 pub fn rotated_by_vector2_f64_vector2<'a>(g: &'a Gen, mut spinningpoint: Vector2, mut radians: f64, mut center: Vector2) -> Vector2 {
@@ -264,6 +540,37 @@ pub fn rotated_by_vector2_f64_vector2<'a>(g: &'a Gen, mut spinningpoint: Vector2
     result.x = (result.x + ((vector.x * num) - (vector.y * num2)));
     result.y = (result.y + ((vector.x * num2) + (vector.y * num)));
     return result;
+}
+
+/// `Utils.SafeNormalize` (Utils.cs:1936).
+#[inline]
+pub fn safe_normalize_vector2_vector2<'a>(g: &'a Gen, mut v: Vector2, mut default_value: Vector2) -> Vector2 {
+    if (Vector2::op_equality(v, Vector2::zero()) || utils::has_na_ns(g, v)) {
+        return default_value;
+    }
+    return Vector2::normalize_vector2(v);
+}
+
+/// `Utils.SolveQuadratic` (Utils.cs:721).
+#[inline]
+pub fn solve_quadratic<'a>(g: &'a Gen, mut a: f32, mut b: f32, mut c: f32, result1: &mut f32, result2: &mut f32) -> bool {
+    let mut num: f32 = ((b * b) - ((4.0f32 * a) * c));
+    (*result1) = 0.0f32;
+    (*result2) = 0.0f32;
+    if (num > 0.0f32) {
+        (*result1) = (((-b) + (math::sqrt((num as f64)) as f32)) / (2.0f32 * a));
+        (*result2) = (((-b) - (math::sqrt((num as f64)) as f32)) / (2.0f32 * a));
+        return true;
+    }
+    if (num < 0.0f32) {
+        return false;
+    }
+    (*result1) = {
+        let x_ = (((-b) + (math::sqrt((num as f64)) as f32)) / (2.0f32 * a));
+        (*result2) = x_;
+        x_
+    };
+    return true;
 }
 
 /// `Utils.ToDirectionInt` (Utils.cs:2131).
@@ -314,6 +621,18 @@ pub fn to_vector2_point<'a>(g: &'a Gen, mut p: Point) -> Vector2 {
     return Vector2::new_f32_f32((p.x as f32), (p.y as f32));
 }
 
+/// `Utils.ToVector2` (Utils.cs:1830).
+#[inline]
+pub fn to_vector2_point16<'a>(g: &'a Gen, mut p: point16::Struct) -> Vector2 {
+    return Vector2::new_f32_f32((p.x as f32), (p.y as f32));
+}
+
+/// `Utils.ToWorldCoordinates` (Utils.cs:1857).
+#[inline]
+pub fn to_world_coordinates_point16_f32_f32<'a>(g: &'a Gen, mut p: point16::Struct, mut auto_add_x: f32, mut auto_add_y: f32) -> Vector2 {
+    return Vector2::op_addition(Vector2::op_multiply_vector2_f32(utils::to_vector2_point16(g, p), 16.0f32), Vector2::new_f32_f32(auto_add_x, auto_add_y));
+}
+
 /// `Utils.ToWorldCoordinates` (Utils.cs:1852).
 #[inline]
 pub fn to_world_coordinates_point_f32_f32<'a>(g: &'a Gen, mut p: Point, mut auto_add_x: f32, mut auto_add_y: f32) -> Vector2 {
@@ -324,4 +643,31 @@ pub fn to_world_coordinates_point_f32_f32<'a>(g: &'a Gen, mut p: Point, mut auto
 #[inline]
 pub fn top_left<'a>(g: &'a Gen, mut r: Rectangle) -> Vector2 {
     return Vector2::new_f32_f32((r.x as f32), (r.y as f32));
+}
+
+/// `Utils.Write7BitEncodedInt` (Utils.cs:1451).
+#[inline]
+pub fn write7_bit_encoded_int<'a>(g: &'a Gen, mut writer: Cut, mut value: i32) {
+    let mut num: u32 = Default::default();
+    {
+        num = (value as u32);
+        while (num > 127u32) {
+            cut::<()>("System.IO.BinaryWriter.Write");
+            num = num.wrapping_shr(7i32 as u32);
+        }
+    }
+    cut::<()>("System.IO.BinaryWriter.Write");
+}
+
+/// `Utils.WritePackedVector2` (Utils.cs:1427).
+#[inline]
+pub fn write_packed_vector2<'a>(g: &'a Gen, mut bb: Cut, mut v: Vector2) {
+    cut::<()>("System.IO.BinaryWriter.Write");
+}
+
+/// `Utils.WriteVector2` (Utils.cs:1421).
+#[inline]
+pub fn write_vector2<'a>(g: &'a Gen, mut bb: Cut, mut v: Vector2) {
+    cut::<()>("System.IO.BinaryWriter.Write");
+    cut::<()>("System.IO.BinaryWriter.Write");
 }

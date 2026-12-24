@@ -19,3 +19,41 @@ impl trs_worldgen::check::Fields for Object {
         f("list", &self.list);
     }
 }
+
+/// `GameContent.LeashedEntity+SectionEntityList.Add` (LeashedEntity.cs:183).
+#[inline]
+pub fn add<'a>(g: &'a Gen, this: &Ref<leashed_entity_section_entity_list::Object>, mut e: Ref<leashed_entity::Object>) {
+    if (this.count.get() == unsafe { this.list.r() }.len()) {
+        {
+            let z_ = this.list.get().resized((unsafe { this.list.r() }.len() * 2i32));
+            this.list.set(z_);
+        };
+    }
+    e.section_slot.set(this.count.get());
+    this.list
+        .get()
+        .at(({
+            let v_ = &this.count;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_
+        }) as usize)
+        .set(e.clone());
+}
+
+/// `GameContent.LeashedEntity+SectionEntityList..ctor` (LeashedEntity.cs:178).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut coordinates: Point) -> Ref<leashed_entity_section_entity_list::Object> {
+    let this_ = {
+        let o_ = Ref::new(leashed_entity_section_entity_list::Object::default());
+        o_.list.set(Arr::<Ref<leashed_entity::Object>>::new(32i32));
+        o_
+    };
+    let this = &this_;
+
+    this.coordinates.set(coordinates);
+
+    this_.clone()
+}

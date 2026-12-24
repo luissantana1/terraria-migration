@@ -11,3 +11,14 @@ impl trs_worldgen::check::Fields for Object {
         f("_database", &self.database);
     }
 }
+
+/// `GameContent.ItemDropRules.ItemDropResolver..ctor` (ItemDropResolver.cs:9).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut database: Ref<item_drop_database::Object>) -> Ref<item_drop_resolver::Object> {
+    let this_ = Ref::new(item_drop_resolver::Object::default());
+    let this = &this_;
+
+    this.database.set(database.clone());
+
+    this_.clone()
+}

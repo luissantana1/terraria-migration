@@ -15,3 +15,8 @@ impl trs_worldgen::check::Fields for Object {
         f("_trashEntry", &self.trash_entry);
     }
 }
+
+/// Not translated yet: `Terraria.GameContent.Bestiary.BestiaryDatabase.Merge`.
+pub fn merge<'a>(g: &'a Gen, this: &Ref<bestiary_database::Object>, drops_database: Ref<item_drop_database::Object>) {
+    cut("later: Terraria.GameContent.Bestiary.BestiaryDatabase.Merge")
+}

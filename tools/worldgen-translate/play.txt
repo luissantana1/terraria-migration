@@ -1,5 +1,6 @@
 # Plan 75, from 15b-1: which methods of the running game are translated, with everything they reach (`Play` in Translate.cs).
-# root CLASS.METHOD (METHOD may contain *)      later NAME  a method or a class that belongs to a later step: calls to it end the run with its name
+# root CLASS.METHOD (METHOD may contain *)      later NAME  a method or a class that belongs to a later step: calls to it end the run with its name (a class: not its constructors)
+# skip NAME  a method that changes nothing in the state: calls to it are left out
 
 # 15b-1: wiring and logic sensors.
 root Terraria.Wiring.*
@@ -23,5 +24,46 @@ later Terraria.NPC.StrikeNPC*
 # 15b-7
 later Terraria.GameContent.Creative.CreativePowerManager
 
-# 15b-2a: the empty entities.
+# 15b-2: the start of the program, stage by stage.
+root Terraria.Main.Initialize
 root Terraria.Main.Initialize_Entities
+# Windows, options, input, messages between players: the client's, or step 13's.
+skip Terraria.Main.SetTitle
+skip Terraria.Main.BindSettingsTo
+skip Terraria.GameInput.PlayerInput.Initialize
+skip Terraria.ID.TorchID.Initialize
+skip Terraria.Netplay.Initialize
+skip Terraria.Initializers.NetworkInitializer.Load
+skip Terraria.Initializers.ChatInitializer.Load
+# 15b-3 (files), 15b-9 (what the program is started with).
+later Terraria.IO.FavoritesFile.Load
+later Terraria.Main.FindAnnouncementBoxStatus
+# 15b-2c: items and what players use.
+later Terraria.GameContent.UI.CustomCurrencyManager.Initialize
+later Terraria.Initializers.WingStatsInitializer
+later Terraria.Main.InitializeItemAnimations
+later Terraria.GameContent.Creative.CreativeItemSacrificesCatalog.Initialize
+later Terraria.Mount.Initialize
+later Terraria.Minecart.Initialize
+later Terraria.Recipe.Setup*
+later Terraria.DataStructures.ArmorSetBonuses.Initialize
+later Terraria.DataStructures.ArmorSetBonuses.BuildLookup
+later Terraria.ID.ItemID.Sets.PostSetupContent
+later Terraria.Initializers.DyeInitializer
+later Terraria.ID.ContentSamples.DyeShaderIDs.Initialize
+later Terraria.ID.ContentSamples.Rebuild*
+later Terraria.ID.ContentSamples.FixItemsAfterRecipesAreAdded
+later Terraria.UI.ItemSorting
+# 15b-2d: tables behind interfaces.
+later Terraria.GameContent.NPCInteractions.Initialize
+later Terraria.GameContent.Bestiary
+later Terraria.GameContent.Bestiary.BestiaryEntry.new
+later Terraria.GameContent.ItemDropRules.ItemDropDatabase
+later Terraria.GameContent.ItemDropRules.ItemDropResolver
+later Terraria.GameContent.FishDropRules
+later Terraria.GameContent.ShopHelper
+later Terraria.GameContent.ShopHelper.new
+later Terraria.GameContent.ConditionalDialogue
+# 15b-7: what the shops hold depends on the running world.
+later Terraria.Chest.SetupTravelShop
+later Terraria.Chest.SetupShop

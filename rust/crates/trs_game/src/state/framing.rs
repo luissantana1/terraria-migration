@@ -26,6 +26,88 @@ impl Statics {
     }
 }
 
+/// `Framing.Add8WayLookup` (Framing.cs:157).
+#[inline]
+pub fn add8_way_lookup_i32_i16_i16<'a>(g: &'a Gen, mut lookup: i32, mut x: i16, mut y: i16) {
+    let mut array: Arr<point16::Struct> = Arr::<point16::Struct>::from_vec(vec![
+        point16::new_i32_i32(g, ((x as i32) * (g.framing.frame_size8_way.get().x as i32)), ((y as i32) * (g.framing.frame_size8_way.get().y as i32))),
+        point16::new_i32_i32(g, ((x as i32) * (g.framing.frame_size8_way.get().x as i32)), ((y as i32) * (g.framing.frame_size8_way.get().y as i32))),
+        point16::new_i32_i32(g, ((x as i32) * (g.framing.frame_size8_way.get().x as i32)), ((y as i32) * (g.framing.frame_size8_way.get().y as i32))),
+    ]);
+    unsafe { g.framing.self_frame8_way_lookup.r() }.at((lookup) as usize).set(array.clone());
+}
+
+/// `Framing.Add8WayLookup` (Framing.cs:146).
+#[inline]
+pub fn add8_way_lookup_i32_i16_i16_i16_i16_i16_i16<'a>(
+    g: &'a Gen,
+    mut lookup: i32,
+    mut point1_x: i16,
+    mut point1_y: i16,
+    mut point2_x: i16,
+    mut point2_y: i16,
+    mut point3_x: i16,
+    mut point3_y: i16,
+) {
+    let mut array: Arr<point16::Struct> = Arr::<point16::Struct>::from_vec(vec![
+        point16::new_i32_i32(
+            g,
+            ((point1_x as i32) * (g.framing.frame_size8_way.get().x as i32)),
+            ((point1_y as i32) * (g.framing.frame_size8_way.get().y as i32)),
+        ),
+        point16::new_i32_i32(
+            g,
+            ((point2_x as i32) * (g.framing.frame_size8_way.get().x as i32)),
+            ((point2_y as i32) * (g.framing.frame_size8_way.get().y as i32)),
+        ),
+        point16::new_i32_i32(
+            g,
+            ((point3_x as i32) * (g.framing.frame_size8_way.get().x as i32)),
+            ((point3_y as i32) * (g.framing.frame_size8_way.get().y as i32)),
+        ),
+    ]);
+    unsafe { g.framing.self_frame8_way_lookup.r() }.at((lookup) as usize).set(array.clone());
+}
+
+/// `Framing.AddWallFrameLookup` (Framing.cs:168).
+#[inline]
+pub fn add_wall_frame_lookup<'a>(
+    g: &'a Gen,
+    mut lookup: i32,
+    mut point1_x: i16,
+    mut point1_y: i16,
+    mut point2_x: i16,
+    mut point2_y: i16,
+    mut point3_x: i16,
+    mut point3_y: i16,
+    mut point4_x: i16,
+    mut point4_y: i16,
+) {
+    let mut array: Arr<point16::Struct> = Arr::<point16::Struct>::from_vec(vec![
+        point16::new_i32_i32(
+            g,
+            ((point1_x as i32) * (g.framing.wall_frame_size.get().x as i32)),
+            ((point1_y as i32) * (g.framing.wall_frame_size.get().y as i32)),
+        ),
+        point16::new_i32_i32(
+            g,
+            ((point2_x as i32) * (g.framing.wall_frame_size.get().x as i32)),
+            ((point2_y as i32) * (g.framing.wall_frame_size.get().y as i32)),
+        ),
+        point16::new_i32_i32(
+            g,
+            ((point3_x as i32) * (g.framing.wall_frame_size.get().x as i32)),
+            ((point3_y as i32) * (g.framing.wall_frame_size.get().y as i32)),
+        ),
+        point16::new_i32_i32(
+            g,
+            ((point4_x as i32) * (g.framing.wall_frame_size.get().x as i32)),
+            ((point4_y as i32) * (g.framing.wall_frame_size.get().y as i32)),
+        ),
+    ]);
+    unsafe { g.framing.wall_frame_lookup.r() }.at((lookup) as usize).set(array.clone());
+}
+
 /// What `Terraria.Framing` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.Framing") {
@@ -64,6 +146,102 @@ pub fn get_tile_safely_point<'a>(g: &'a Gen, mut pt: Point) -> TileRef<'a> {
 pub fn get_tile_safely_vector2<'a>(g: &'a Gen, mut position: Vector2) -> TileRef<'a> {
     position = Vector2::op_division_vector2_f32(position, 16.0f32);
     return framing::get_tile_safely_i32_i32(g, i32_f64((position.x as f64)), i32_f64((position.y as f64)));
+}
+
+/// `Framing.Initialize` (Framing.cs:41).
+pub fn initialize<'a>(g: &'a Gen) {
+    g.framing.self_frame8_way_lookup.set(Arr::<Arr<point16::Struct>>::new(256i32));
+    g.framing.frame_size8_way.set(point16::new_i32_i32(g, 18i32, 18i32));
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 0i32, 9i16, 3i16, 10i16, 3i16, 11i16, 3i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 1i32, 6i16, 3i16, 7i16, 3i16, 8i16, 3i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 2i32, 12i16, 0i16, 12i16, 1i16, 12i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 3i32, 15i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 4i32, 9i16, 0i16, 9i16, 1i16, 9i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 5i32, 13i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 6i32, 6i16, 4i16, 7i16, 4i16, 8i16, 4i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 7i32, 14i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 8i32, 6i16, 0i16, 7i16, 0i16, 8i16, 0i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 9i32, 5i16, 0i16, 5i16, 1i16, 5i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 10i32, 15i16, 0i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 11i32, 15i16, 1i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 12i32, 13i16, 0i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 13i32, 13i16, 1i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 14i32, 14i16, 0i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 15i32, 14i16, 1i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 19i32, 1i16, 4i16, 3i16, 4i16, 5i16, 4i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 23i32, 16i16, 3i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 27i32, 17i16, 0i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 31i32, 13i16, 4i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 37i32, 0i16, 4i16, 2i16, 4i16, 4i16, 4i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 39i32, 17i16, 3i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 45i32, 16i16, 0i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 47i32, 12i16, 4i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 55i32, 1i16, 2i16, 2i16, 2i16, 3i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 63i32, 6i16, 2i16, 7i16, 2i16, 8i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 74i32, 1i16, 3i16, 3i16, 3i16, 5i16, 3i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 75i32, 17i16, 1i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 78i32, 16i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 79i32, 13i16, 3i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 91i32, 4i16, 0i16, 4i16, 1i16, 4i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 95i32, 11i16, 0i16, 11i16, 1i16, 11i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 111i32, 17i16, 4i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 127i32, 14i16, 3i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 140i32, 0i16, 3i16, 2i16, 3i16, 4i16, 3i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 141i32, 16i16, 1i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 142i32, 17i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 143i32, 12i16, 3i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 159i32, 16i16, 4i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 173i32, 0i16, 0i16, 0i16, 1i16, 0i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 175i32, 10i16, 0i16, 10i16, 1i16, 10i16, 2i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 191i32, 15i16, 3i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 206i32, 1i16, 0i16, 2i16, 0i16, 3i16, 0i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 207i32, 6i16, 1i16, 7i16, 1i16, 8i16, 1i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 223i32, 14i16, 4i16);
+    framing::add8_way_lookup_i32_i16_i16(g, 239i32, 15i16, 4i16);
+    framing::add8_way_lookup_i32_i16_i16_i16_i16_i16_i16(g, 255i32, 1i16, 1i16, 2i16, 1i16, 3i16, 1i16);
+    g.framing.block_style_lookup.set(Arr::<framing_block_style::Struct>::new(6i32));
+    g.framing.block_style_lookup.get().at((0i32) as usize).set(framing_block_style::new(g, true, true, true, true));
+    g.framing.block_style_lookup.get().at((1i32) as usize).set(framing_block_style::new(g, false, true, true, true));
+    g.framing.block_style_lookup.get().at((2i32) as usize).set(framing_block_style::new(g, false, true, true, false));
+    g.framing.block_style_lookup.get().at((3i32) as usize).set(framing_block_style::new(g, false, true, false, true));
+    g.framing.block_style_lookup.get().at((4i32) as usize).set(framing_block_style::new(g, true, false, true, false));
+    g.framing.block_style_lookup.get().at((5i32) as usize).set(framing_block_style::new(g, true, false, false, true));
+    g.framing.phlebas_tile_frame_number_lookup.set(Arr::<Arr<i32>>::from_vec(vec![
+        Arr::<i32>::from_vec(vec![2i32, 4i32, 2i32]),
+        Arr::<i32>::from_vec(vec![1i32, 3i32, 1i32]),
+        Arr::<i32>::from_vec(vec![2i32, 2i32, 4i32]),
+        Arr::<i32>::from_vec(vec![1i32, 1i32, 3i32]),
+    ]));
+    g.framing
+        .lazure_tile_frame_number_lookup
+        .set(Arr::<Arr<i32>>::from_vec(vec![Arr::<i32>::from_vec(vec![1i32, 3i32]), Arr::<i32>::from_vec(vec![2i32, 4i32])]));
+    g.framing.center_wall_frame_lookup.set(Arr::<Arr<i32>>::from_vec(vec![
+        Arr::<i32>::from_vec(vec![2i32, 0i32, 0i32]),
+        Arr::<i32>::from_vec(vec![0i32, 1i32, 4i32]),
+        Arr::<i32>::from_vec(vec![0i32, 3i32, 0i32]),
+    ]));
+    g.framing.wall_frame_lookup.set(Arr::<Arr<point16::Struct>>::new(20i32));
+    g.framing.wall_frame_size.set(point16::new_i32_i32(g, 36i32, 36i32));
+    framing::add_wall_frame_lookup(g, 0i32, 9i16, 3i16, 10i16, 3i16, 11i16, 3i16, 6i16, 6i16);
+    framing::add_wall_frame_lookup(g, 1i32, 6i16, 3i16, 7i16, 3i16, 8i16, 3i16, 4i16, 6i16);
+    framing::add_wall_frame_lookup(g, 2i32, 12i16, 0i16, 12i16, 1i16, 12i16, 2i16, 12i16, 5i16);
+    framing::add_wall_frame_lookup(g, 3i32, 1i16, 4i16, 3i16, 4i16, 5i16, 4i16, 3i16, 6i16);
+    framing::add_wall_frame_lookup(g, 4i32, 9i16, 0i16, 9i16, 1i16, 9i16, 2i16, 9i16, 5i16);
+    framing::add_wall_frame_lookup(g, 5i32, 0i16, 4i16, 2i16, 4i16, 4i16, 4i16, 2i16, 6i16);
+    framing::add_wall_frame_lookup(g, 6i32, 6i16, 4i16, 7i16, 4i16, 8i16, 4i16, 5i16, 6i16);
+    framing::add_wall_frame_lookup(g, 7i32, 1i16, 2i16, 2i16, 2i16, 3i16, 2i16, 3i16, 5i16);
+    framing::add_wall_frame_lookup(g, 8i32, 6i16, 0i16, 7i16, 0i16, 8i16, 0i16, 6i16, 5i16);
+    framing::add_wall_frame_lookup(g, 9i32, 5i16, 0i16, 5i16, 1i16, 5i16, 2i16, 5i16, 5i16);
+    framing::add_wall_frame_lookup(g, 10i32, 1i16, 3i16, 3i16, 3i16, 5i16, 3i16, 1i16, 6i16);
+    framing::add_wall_frame_lookup(g, 11i32, 4i16, 0i16, 4i16, 1i16, 4i16, 2i16, 4i16, 5i16);
+    framing::add_wall_frame_lookup(g, 12i32, 0i16, 3i16, 2i16, 3i16, 4i16, 3i16, 0i16, 6i16);
+    framing::add_wall_frame_lookup(g, 13i32, 0i16, 0i16, 0i16, 1i16, 0i16, 2i16, 0i16, 5i16);
+    framing::add_wall_frame_lookup(g, 14i32, 1i16, 0i16, 2i16, 0i16, 3i16, 0i16, 1i16, 5i16);
+    framing::add_wall_frame_lookup(g, 15i32, 1i16, 1i16, 2i16, 1i16, 3i16, 1i16, 2i16, 5i16);
+    framing::add_wall_frame_lookup(g, 16i32, 6i16, 1i16, 7i16, 1i16, 8i16, 1i16, 7i16, 5i16);
+    framing::add_wall_frame_lookup(g, 17i32, 6i16, 2i16, 7i16, 2i16, 8i16, 2i16, 8i16, 5i16);
+    framing::add_wall_frame_lookup(g, 18i32, 10i16, 0i16, 10i16, 1i16, 10i16, 2i16, 10i16, 5i16);
+    framing::add_wall_frame_lookup(g, 19i32, 11i16, 0i16, 11i16, 1i16, 11i16, 2i16, 11i16, 5i16);
 }
 
 /// `Framing.SelfFrame8Way` (Framing.cs:193).

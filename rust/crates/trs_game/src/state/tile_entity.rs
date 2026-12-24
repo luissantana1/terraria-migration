@@ -194,6 +194,17 @@ pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref
     return Default::default();
 }
 
+/// `DataStructures.TileEntity.InitializeAll` (TileEntity.cs:135).
+#[inline]
+pub fn initialize_all<'a>(g: &'a Gen) {
+    g.tile_entity.manager.set({
+        let o_ = Ref::new(tile_entities_manager::Object::default());
+        o_.types.set(Map::<i32, Ref<tile_entity::Object>>::new());
+        o_
+    });
+    tile_entities_manager::register_all(g, &g.tile_entity.manager.get());
+}
+
 /// `DataStructures.TileEntity.Kill` (TileEntity.cs:110).
 #[inline]
 pub fn kill<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) {
@@ -222,6 +233,10 @@ pub fn place<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) -> i32 {
     tile_entity::v_on_placed(g, &tile_entity);
     return tile_entity.id.get();
 }
+
+/// `DataStructures.TileEntity.RegisterTileEntityID` (TileEntity.cs:315).
+#[inline]
+pub fn register_tile_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut assigned_id: i32) {}
 
 /// `DataStructures.TileEntity.Remove` (TileEntity.cs:118).
 #[inline]
@@ -310,5 +325,23 @@ pub fn v_on_removed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
         tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::on_removed(g, this),
         tile_entity::KIND_TE_LOGIC_SENSOR => tile_entity::on_removed(g, this),
         _ => cut("TileEntity.OnRemoved of a class the generator does not make"),
+    }
+}
+
+/// The virtual `DataStructures.TileEntity.RegisterTileEntityID`.
+pub fn v_register_tile_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, assigned_id: i32) {
+    match this.kind.get() {
+        tile_entity::KIND_TE_ITEM_FRAME => tile_entity::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_TRAINING_DUMMY => te_training_dummy::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_DEAD_CELLS_DISPLAY_JAR => tile_entity::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_KITE_ANCHOR => te_kite_anchor::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_CRITTER_ANCHOR => te_critter_anchor::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_FOOD_PLATTER => tile_entity::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_TELEPORTATION_PYLON => tile_entity::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_DISPLAY_DOLL => tile_entity::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_HAT_RACK => tile_entity::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_WEAPONS_RACK => tile_entity::register_tile_entity_id(g, this, assigned_id),
+        tile_entity::KIND_TE_LOGIC_SENSOR => te_logic_sensor::register_tile_entity_id(g, this, assigned_id),
+        _ => cut("TileEntity.RegisterTileEntityID of a class the generator does not make"),
     }
 }

@@ -51,6 +51,28 @@ impl Statics {
     }
 }
 
+/// `Chest.AfterPlacement_Hook` (Chest.cs:553).
+#[inline]
+pub fn after_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    let mut base_coords: point16::Struct = point16::new_i32_i32(g, x, y);
+    tile_object_data::origin_to_top_left(g, type_, style, &mut base_coords);
+    let mut num: i32 = chest::find_empty_chest(g, (base_coords.x as i32), (base_coords.y as i32), 21i32, 0i32, 1i32, 0i32);
+    if (num == (-1i32)) {
+        return (-1i32);
+    }
+    {
+        chest::create_world_chest(g, num, (base_coords.x as i32), (base_coords.y as i32));
+    }
+    return num;
+}
+
+/// `Chest.Assign` (Chest.cs:106).
+#[inline]
+pub fn assign<'a>(g: &'a Gen, mut chest: Ref<chest::Object>) {
+    unsafe { g.main.chest.r() }.at((chest.index.get()) as usize).set(chest.clone());
+    g.chest.chests_by_coords.get().set(Point::new(chest.x.get(), chest.y.get()), chest.clone());
+}
+
 /// `Chest.CanDestroyChest` (Chest.cs:603).
 #[inline]
 pub fn can_destroy_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
@@ -88,6 +110,21 @@ pub fn class_start<'a>(g: &'a Gen) {
 #[inline]
 pub fn create_bank<'a>(g: &'a Gen, mut index: i32) -> Ref<chest::Object> {
     return chest::new(g, index, 0i32, 0i32, true, 40i32);
+}
+
+/// `Chest.CreateShop` (Chest.cs:141).
+#[inline]
+pub fn create_shop<'a>(g: &'a Gen) -> Ref<chest::Object> {
+    return chest::new(g, 0i32, 0i32, 0i32, false, 40i32);
+}
+
+/// `Chest.CreateWorldChest` (Chest.cs:98).
+#[inline]
+pub fn create_world_chest<'a>(g: &'a Gen, mut index: i32, mut x: i32, mut y: i32) -> Ref<chest::Object> {
+    let mut chest: Ref<chest::Object> = chest::new(g, index, x, y, false, 40i32);
+    chest::fill_with_empty_instances(g, &chest);
+    chest::assign(g, chest.clone());
+    return chest.clone();
 }
 
 /// `Chest.DestroyChest` (Chest.cs:619).
@@ -137,6 +174,66 @@ pub fn find_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> i32 {
         return value.index.get();
     }
     return (-1i32);
+}
+
+/// `Chest.FindEmptyChest` (Chest.cs:516).
+#[inline]
+pub fn find_empty_chest<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    let mut num: i32 = (-1i32);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 8000i32) {
+            let mut chest: Ref<chest::Object> = unsafe { g.main.chest.r() }.at((i) as usize).get();
+            if !chest.is_null() {
+                if ((chest.x.get() == x) && (chest.y.get() == y)) {
+                    return (-1i32);
+                }
+            } else if (num == (-1i32)) {
+                num = i;
+            }
+            i += 1;
+        }
+    }
+    return num;
+}
+
+/// `Chest.Initialize` (Chest.cs:223).
+pub fn initialize<'a>(g: &'a Gen) {
+    let mut array: Arr<i32> = g.chest.chest_type_to_icon.get();
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            array.at((i) as usize).set(world_gen::get_item_drop_chests_i32_bool(g, i, false));
+            i += 1;
+        }
+    }
+    array.at((2i32) as usize).set(327i32);
+    array.at((4i32) as usize).set(329i32);
+    array.at((23i32) as usize).set(1533i32);
+    array.at((24i32) as usize).set(1534i32);
+    array.at((25i32) as usize).set(1535i32);
+    array.at((26i32) as usize).set(1536i32);
+    array.at((27i32) as usize).set(1537i32);
+    array.at((36i32) as usize).set(327i32);
+    array.at((38i32) as usize).set(327i32);
+    array.at((40i32) as usize).set(327i32);
+    let mut array2: Arr<i32> = g.chest.chest_type_to_icon2.get();
+    {
+        let mut j: i32 = 0i32;
+        while (j < array2.len()) {
+            array2.at((j) as usize).set(world_gen::get_item_drop_chests_i32_bool(g, j, true));
+            j += 1;
+        }
+    }
+    array2.at((13i32) as usize).set(4714i32);
+    let mut array3: Arr<i32> = g.chest.dresser_type_to_icon.get();
+    {
+        let mut k: i32 = 0i32;
+        while (k < unsafe { g.chest.dresser_type_to_icon.r() }.len()) {
+            array3.at((k) as usize).set(world_gen::get_item_drop_dressers(g, k));
+            k += 1;
+        }
+    }
 }
 
 /// `Chest.IsLocked` (Chest.cs:290).
@@ -192,6 +289,11 @@ pub fn remove_chest<'a>(g: &'a Gen, mut chest_index: i32) {
         g.chest.chests_by_coords.get().remove(&Point::new(chest.x.get(), chest.y.get()));
     }
     unsafe { g.main.chest.r() }.at((chest_index) as usize).set(Default::default());
+}
+
+/// Not translated yet: `Terraria.Chest.SetupTravelShop`.
+pub fn setup_travel_shop<'a>(g: &'a Gen) {
+    cut("later: Terraria.Chest.SetupTravelShop")
 }
 
 /// `Chest.UsingChest` (Chest.cs:492).

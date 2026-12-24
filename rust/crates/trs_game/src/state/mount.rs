@@ -122,6 +122,44 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `Mount.get_Active` (Mount.cs:391).
+#[inline]
+pub fn get_active2<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> bool {
+    return this.active.get();
+}
+
+/// `Mount.get_HeightBoost` (Mount.cs:451).
+#[inline]
+pub fn get_height_boost<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+    return this.data.get().height_boost.get();
+}
+
+/// `Mount.get_PlayerOffset` (Mount.cs:413).
+#[inline]
+pub fn get_player_offset<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+    if !this.active.get() {
+        return 0i32;
+    }
+    if (this.frame.get() >= this.data.get().total_frames.get()) {
+        return 0i32;
+    }
+    return unsafe { this.data.get().player_y_offsets.r() }.at((this.frame.get()) as usize).get();
+}
+
+/// `Mount.get_PlayerOffsetHitbox` (Mount.cs:429).
+#[inline]
+pub fn get_player_offset_hitbox<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i32 {
+    if !this.active.get() {
+        return 0i32;
+    }
+    return ((-mount::get_player_offset(g, this)) + this.data.get().height_boost.get());
+}
+
+/// Not translated yet: `Terraria.Mount.Initialize`.
+pub fn initialize<'a>(g: &'a Gen) {
+    cut("later: Terraria.Mount.Initialize")
+}
+
 /// `Mount..ctor` (Mount.cs:674).
 #[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<mount::Object> {

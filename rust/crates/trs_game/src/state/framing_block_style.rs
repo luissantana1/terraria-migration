@@ -28,3 +28,16 @@ pub fn clear<'a>(g: &'a Gen, this: &mut framing_block_style::Struct) {
         x_
     };
 }
+
+/// `Framing+BlockStyle..ctor` (Framing.cs:9).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut up: bool, mut down: bool, mut left: bool, mut right: bool) -> framing_block_style::Struct {
+    let mut this = Struct::default();
+
+    this.top = up;
+    this.bottom = down;
+    this.left = left;
+    this.right = right;
+
+    this
+}

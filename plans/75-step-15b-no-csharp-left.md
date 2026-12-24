@@ -175,8 +175,26 @@ translated and as a native module (defaults, kills, hits), each step decides whi
 
 - **The target:** `tools/start-state.sh` (about 10 s) writes `~/.cache/trs-state/start` (every class started; then `Main.Initialize_Entities`) and `~/.cache/trs-state/initialize` (after vanilla's whole `Main.Initialize`), each from its own host. The writer is `StateDump.Start` (`STATE_DUMP_TICKS=start|initialize`, inert without it), called from `SaveGuard.CheckStart`.
 - **The check:** `rust/target/release/game_start_check`; exit 0 = only the fields on its list `LATER` differ. Ten patterns (`OWN`) are not compared: random streams seeded by the clock, a number drawn from one, two GUIDs. Two deliberate mistakes are found on every run. Of the players the first and the last are written whole, the others are only counted.
-- **The meter for 15b-2b to 2d:** `game_start_check --initialize`: 362 fields in 49 classes differ now (the two above among them).
+- **The meter for 15b-2b to 2d:** `game_start_check --initialize`: 362 fields in 49 classes differed at the end of 15b-2a (the two above among them).
 - **The translator** writes `class_start(g)` for each class with static fields: their values in the order of the text, then the static constructor. The classes a value needs, through every method it calls, start right before it; a circle ends at a class under way. `state/starts.rs` starts all of them. What is not translated is in `state/unstarted.txt` (one entry, `TownNPCProfiles.Instance`); a value that reaches untranslated code stays empty and is reported by the check.
 - **Found on the way:** (1) a write to a left-out field dropped the call on its left side (`Register(126, 125).Name = text`), now kept; (2) the network mode is 0 until the world opens, not "server" as the translator assumed: constructors now read it. Code that runs only in `Initialize` and asks for the mode needs the same in 2b to 2d.
 - **By hand:** `SetFactory.CreateCustomSet`, colours, string sums, ranges in `given.rs` and `vals.rs`; the port is 7777 and the save folder a parameter until 15b-10.
 - **Checks:** both translator outputs up to date; crate tests; ten generated worlds; `game_state_check` on two games recorded again; `tools/game-calls.sh` with seeds 12345 and 777; server, host and client build. The scene test needs the machine for itself: beside the world checks its client gave up waiting twice (1-2 minutes alone on the power-saving clock).
+
+## 15b-2b status (2026-12-24): done
+
+`Game::initialize(rand)` runs vanilla's whole `Main.Initialize`, translated. Tiles, walls, NPCs, projectiles, backgrounds, cage frames, tile entities, leashed entities and `TileObjectData` with its hooks are vanilla's. **89 of 2,991 static fields still differ, from 362, and each belongs to a later step:**
+
+| Step | Fields | What |
+|---|---:|---|
+| 15b-2c | 75 | recipes and recipe groups (39 with `RecipeGroups`), minecart and mounts (15), `ItemID.Sets` (6), item animations, armour sets, dyes, wings, research counts, currency, `ItemsByType` (materials, hooks' use times and hair dyes, set by the second pass after the recipes), creative sorting |
+| 15b-2d | 12 | bestiary, fishing and drop tables, `ShopHelper`, conditional dialogue, Journey powers, `NPCInteractions`, `TownNPCProfiles` |
+| 15b-7 | 2 | `travelShop` and `Main.rand` (the same stream, 2,749 draws behind; the travelling merchant's shop draws from it) |
+
+- **Stages:** each top statement of `Initialize` and `Initialize_AlmostEverything` is a stage of its own (`g.starting("Terraria.Main.X LINE", ..)`), so one that needs a later step is listed and the next ones still run. `play.txt` names what waits (`later`: a class there does not cover its constructors) and what changes nothing in the state (`skip`: window, input, network, client lighting).
+- **Hooks of the tile object table** are kept by method name (`Fun::Method`), as the state files have them; `state/delegates.rs` finds a method by its C# name. They are now loaded and compared. The hand-written style hook `given::tile_style` is gone.
+- **`ContentSamples.Initialize`** came along from 15b-2c: its NPCs draw from `Main.rand`, and everything random after it depends on that.
+- **Network mode, corrected:** 0 while the classes start; the first lines of `Main.Initialize` set it to "server".
+- **The start check** now differs in one field only (`TownNPCProfiles.Instance`). `--initialize` still exits 1 until 15b-2d; it also says whether `Main.rand` is vanilla's stream and spoils one placement hook on every run, which must be found.
+- **Not covered:** the methods behind the hooks are translated, but only their names are compared, no scene plays them yet (15b-4). `Main.shop` is not in the state (15b-7). Favourites files: 15b-3. Launch parameters: 15b-9.
+- **Checks:** both translator outputs up to date; crate tests; ten generated worlds; `game_state_check` on `new` and `played`; `tools/game-calls.sh` with seeds 12345 and 777; server, host and client build.

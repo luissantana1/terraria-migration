@@ -381,6 +381,31 @@ pub fn anchor_valid<'a>(g: &'a Gen, mut tile_cache: TileRef<'a>, mut anchor: i32
     return flag;
 }
 
+/// `WorldGen.AnyLiquidAt` (WorldGen.cs:71030).
+#[inline]
+pub fn any_liquid_at_i32_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut liquid_type: i32) -> bool {
+    if !world_gen::in_world_i32_i32_i32(g, x, y, 5i32) {
+        return false;
+    }
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if tile.is_null() {
+        return false;
+    }
+    if ((tile.liquid.get() as i32) > 0i32) {
+        if (liquid_type > (-1i32)) {
+            return ((tile::liquid_type(g, tile) as i32) == liquid_type);
+        }
+        return true;
+    }
+    return false;
+}
+
+/// `WorldGen.AnyLiquidAt` (WorldGen.cs:71020).
+#[inline]
+pub fn any_liquid_at_point_i32<'a>(g: &'a Gen, mut p: Point, mut liquid_type: i32) -> bool {
+    return world_gen::any_liquid_at_i32_i32_i32(g, p.x, p.y, liquid_type);
+}
+
 /// `WorldGen.AttemptFossilShattering` (WorldGen.cs:64127).
 pub fn attempt_fossil_shattering<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut tile_cache: TileRef<'a>, mut fail: bool) {
     if (((tile_cache.type_.get() as i32) != 404i32) || g.world_gen.fossil_break.get()) {
@@ -691,6 +716,22 @@ pub fn cactus_frame<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     }
 }
 
+/// `WorldGen.CanCutTile` (WorldGen.cs:88439).
+#[inline]
+pub fn can_cut_tile<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut context: i32) -> bool {
+    if ((((!g.grid.at(x, (y + 1i32)).is_null() && ((g.grid.at(x, y).wall.get() as i32) != 350i32))
+        && ((g.grid.at(x, (y + 1i32)).type_.get() as i32) != 78i32))
+        && ((g.grid.at(x, (y + 1i32)).type_.get() as i32) != 380i32))
+        && ((g.grid.at(x, (y + 1i32)).type_.get() as i32) != 579i32))
+    {
+        if ((g.grid.at(x, y).type_.get() as i32) == 254i32) {
+            return ((g.grid.at(x, y).frame_x.get() as i32) >= 144i32);
+        }
+        return true;
+    }
+    return false;
+}
+
 /// `WorldGen.CanKillTile` (WorldGen.cs:62830).
 #[inline]
 pub fn can_kill_tile_i32_i32<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
@@ -787,6 +828,50 @@ pub fn can_kill_tile_i32_i32_ref_bool<'a>(g: &'a Gen, mut i: i32, mut j: i32, bl
         _ => {}
     }
     return true;
+}
+
+/// `WorldGen.CanPlaceProjectilePressurePad` (WorldGen.cs:87911).
+pub fn can_place_projectile_pressure_pad<'a>(
+    g: &'a Gen,
+    mut x: i32,
+    mut y: i32,
+    mut type_: i32,
+    mut style: i32,
+    mut direction: i32,
+    mut alternate: i32,
+) -> i32 {
+    let mut can_up: bool = Default::default();
+    let mut can_left: bool = Default::default();
+    let mut can_right: bool = Default::default();
+    let mut can_down: bool = Default::default();
+    world_gen::check_projectile_pressure_pad_get_possible_placement_directions(g, x, y, &mut can_up, &mut can_left, &mut can_right, &mut can_down);
+    if (((!can_up && !can_down) && !can_left) && !can_right) {
+        return (-1i32);
+    }
+    match alternate {
+        0i32 => {
+            if !can_down {
+                return (-1i32);
+            }
+        }
+        1i32 => {
+            if !can_up {
+                return (-1i32);
+            }
+        }
+        2i32 => {
+            if !can_left {
+                return (-1i32);
+            }
+        }
+        3i32 => {
+            if !can_right {
+                return (-1i32);
+            }
+        }
+        _ => {}
+    }
+    return style;
 }
 
 /// `WorldGen.CanUnderwaterPlantGrowHere` (WorldGen.cs:59147).
@@ -15593,6 +15678,16 @@ pub fn considered_solid_tile_for_anchor<'a>(g: &'a Gen, mut x: i32, mut y: i32) 
     return false;
 }
 
+/// `WorldGen.DoesWindBlowAtThisHeight` (WorldGen.cs:88459).
+#[inline]
+pub fn does_wind_blow_at_this_height<'a>(g: &'a Gen, mut tile_y: i32) -> bool {
+    let mut flag: bool = ((tile_y as f64) < g.main.world_surface.get());
+    if g.main.remix_world.get() {
+        flag = !flag;
+    }
+    return flag;
+}
+
 /// `WorldGen.DropDoorItem` (WorldGen.cs:70180).
 #[inline]
 pub fn drop_door_item<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut door_style: i32) {
@@ -20537,6 +20632,45 @@ pub fn has_valid_ground_for_abigails_flower_below_spot<'a>(g: &'a Gen, mut x: i3
         return false;
     }
     return world_gen::solid_tile_allow_bottom_slope(g, x, (y + 1i32));
+}
+
+/// `WorldGen.InAPlaceWithWind` (WorldGen.cs:88469).
+pub fn in_a_place_with_wind_i32_i32_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut width: i32, mut height: i32) -> bool {
+    if !world_gen::does_wind_blow_at_this_height(g, y) {
+        return false;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < width) {
+            {
+                let mut j: i32 = 0i32;
+                while (j < height) {
+                    if world_gen::in_world_i32_i32_i32(g, (x + i), (y + j), 0i32) {
+                        let mut tile: TileRef<'a> = g.grid.at((x + i), (y + j));
+                        if tile.is_null() {
+                            return false;
+                        }
+                        if (((tile.liquid.get() as i32) > 0i32)
+                            || (((tile.wall.get() as i32) > 0i32) && !unsafe { g.wall_id_sets.allows_wind.r() }.at((tile.wall.get() as i32) as usize).get()))
+                        {
+                            return false;
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return true;
+}
+
+/// `WorldGen.InAPlaceWithWind` (WorldGen.cs:88452).
+#[inline]
+pub fn in_a_place_with_wind_vector2_i32_i32<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut height: i32) -> bool {
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, position);
+    let mut point2: Point = utils::to_tile_coordinates_vector2(g, Vector2::op_addition(position, Vector2::new_f32_f32((width as f32), (height as f32))));
+    return world_gen::in_a_place_with_wind_i32_i32_i32_i32(g, point.x, point.y, ((1i32 + point2.x) - point.x), ((1i32 + point2.y) - point.y));
 }
 
 /// `WorldGen.InWorld` (WorldGen.cs:9653).
@@ -26823,6 +26957,48 @@ pub fn place_wire4<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
     return false;
 }
 
+/// `WorldGen.PlaceXmasTree_Direct` (WorldGen.cs:39971).
+pub fn place_xmas_tree_direct<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut dir: i32, mut alternate: i32) -> i32 {
+    {
+        let mut num: i16 = 0i16;
+        while ((num as i32) < 4i32) {
+            {
+                let mut num2: i16 = 0i16;
+                while ((num2 as i32) < 8i32) {
+                    if (!g.grid.at((x + (num as i32)), (y + (num2 as i32))).is_null() && tile::active(g, g.grid.at((x + (num as i32)), (y + (num2 as i32))))) {
+                        world_gen::kill_tile(g, (x + (num as i32)), (y + (num2 as i32)), false, false, false);
+                    }
+                    num2 += 1;
+                }
+            }
+            num += 1;
+        }
+    }
+    {
+        let mut num3: i16 = 0i16;
+        while ((num3 as i32) < 4i32) {
+            {
+                let mut num4: i16 = 0i16;
+                while ((num4 as i32) < 8i32) {
+                    let mut tile: TileRef<'a> = g.grid.at((x + (num3 as i32)), (y + (num4 as i32)));
+                    tile::active_bool(g, tile, true);
+                    tile.type_.set((type_ as u16));
+                    if (((num3 as i32) == 0i32) && ((num4 as i32) == 0i32)) {
+                        tile.frame_x.set(10i16);
+                        tile.frame_y.set(0i16);
+                    } else {
+                        tile.frame_x.set(num3);
+                        tile.frame_y.set(num4);
+                    }
+                    num4 += 1;
+                }
+            }
+            num3 += 1;
+        }
+    }
+    return 0i32;
+}
+
 /// `WorldGen.PlantCheck` (WorldGen.cs:82065).
 pub fn plant_check<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     if g.world_gen.destroy_object.get() {
@@ -26885,6 +27061,31 @@ pub fn plant_check<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
             g.world_gen.destroy_object.set(false);
         }
     }
+}
+
+/// `WorldGen.PlantCheck_CanPlaceHook` (WorldGen.cs:82039).
+#[inline]
+pub fn plant_check_can_place_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    let mut down: i32 = (-1i32);
+    if ((y + 1i32) >= g.main.max_tiles_y.get()) {
+        down = type_;
+    }
+    if ((((((y + 1i32) < g.main.max_tiles_y.get()) && !g.grid.at(x, (y + 1i32)).is_null()) && tile::nactive(g, g.grid.at(x, (y + 1i32))))
+        && !tile::half_brick(g, g.grid.at(x, (y + 1i32))))
+        && ((tile::slope(g, g.grid.at(x, (y + 1i32))) as i32) == 0i32))
+    {
+        down = (g.grid.at(x, (y + 1i32)).type_.get() as i32);
+    }
+    if (type_ == 703i32) {
+        if !world_gen::solid_tile_allow_bottom_slope(g, x, (y + 1i32)) {
+            return 0i32;
+        }
+        return 1i32;
+    }
+    if world_gen::plant_check_is_bad_type_match(g, down, type_) {
+        return 0i32;
+    }
+    return 1i32;
 }
 
 /// `WorldGen.PlantCheck_IsBadTypeMatch` (WorldGen.cs:82206).
@@ -26984,6 +27185,156 @@ pub fn platform_proper_top_frame<'a>(g: &'a Gen, mut frame_x: i16) -> bool {
     return true;
 }
 
+/// `WorldGen.RandomizeBackgrounds` (WorldGen.cs:7908).
+pub fn randomize_backgrounds<'a>(g: &'a Gen, mut random: Ref<Rand>) {
+    g.world_gen.tree_bg1.set(world_gen::roll_random_forest_bg_style(g, random.clone()));
+    {
+        g.world_gen.tree_bg2.set(world_gen::roll_random_forest_bg_style(g, random.clone()));
+        while (g.world_gen.tree_bg2.get() == g.world_gen.tree_bg1.get()) {
+            g.world_gen.tree_bg2.set(world_gen::roll_random_forest_bg_style(g, random.clone()));
+        }
+    }
+    g.world_gen.tree_bg3.set(world_gen::roll_random_forest_bg_style(g, random.clone()));
+    while ((g.world_gen.tree_bg3.get() == g.world_gen.tree_bg1.get()) || (g.world_gen.tree_bg3.get() == g.world_gen.tree_bg2.get())) {
+        g.world_gen.tree_bg3.set(world_gen::roll_random_forest_bg_style(g, random.clone()));
+    }
+    g.world_gen.tree_bg4.set(world_gen::roll_random_forest_bg_style(g, random.clone()));
+    while (((g.world_gen.tree_bg4.get() == g.world_gen.tree_bg1.get()) || (g.world_gen.tree_bg4.get() == g.world_gen.tree_bg2.get()))
+        || (g.world_gen.tree_bg4.get() == g.world_gen.tree_bg3.get()))
+    {
+        g.world_gen.tree_bg4.set(world_gen::roll_random_forest_bg_style(g, random.clone()));
+    }
+    world_gen::set_bg(g, 0i32, g.world_gen.tree_bg1.get());
+    world_gen::set_bg(g, 10i32, g.world_gen.tree_bg2.get());
+    world_gen::set_bg(g, 11i32, g.world_gen.tree_bg3.get());
+    world_gen::set_bg(g, 12i32, g.world_gen.tree_bg4.get());
+    world_gen::set_bg(g, 1i32, world_gen::randomize_backgrounds_corruption(g, random.clone()));
+    world_gen::set_bg(g, 2i32, random.next_i32(7i32));
+    g.world_gen.snow_bg.set(random.next_i32(9i32));
+    if ((g.world_gen.snow_bg.get() == 2i32) && (random.next_i32(2i32) == 0i32)) {
+        if (random.next_i32(2i32) == 0i32) {
+            g.world_gen.snow_bg.set(21i32);
+        } else {
+            g.world_gen.snow_bg.set(22i32);
+        }
+    }
+    if ((g.world_gen.snow_bg.get() == 3i32) && (random.next_i32(2i32) == 0i32)) {
+        if (random.next_i32(2i32) == 0i32) {
+            g.world_gen.snow_bg.set(31i32);
+        } else {
+            g.world_gen.snow_bg.set(32i32);
+        }
+    }
+    if ((g.world_gen.snow_bg.get() == 4i32) && (random.next_i32(2i32) == 0i32)) {
+        if (random.next_i32(2i32) == 0i32) {
+            g.world_gen.snow_bg.set(41i32);
+        } else {
+            g.world_gen.snow_bg.set(42i32);
+        }
+    }
+    world_gen::set_bg(g, 3i32, g.world_gen.snow_bg.get());
+    world_gen::set_bg(g, 4i32, random.next_i32(6i32));
+    world_gen::set_bg(g, 5i32, random.next_i32(7i32));
+    world_gen::set_bg(g, 6i32, world_gen::randomize_backgrounds_desert(g, random.clone()));
+    world_gen::set_bg(g, 7i32, random.next_i32(8i32));
+    world_gen::set_bg(g, 8i32, random.next_i32(5i32));
+    world_gen::set_bg(g, 9i32, random.next_i32(3i32));
+}
+
+/// `WorldGen.RandomizeBackgrounds_Corruption` (WorldGen.cs:7973).
+#[inline]
+pub fn randomize_backgrounds_corruption<'a>(g: &'a Gen, mut random: Ref<Rand>) -> i32 {
+    let mut num: i32 = random.next_i32(6i32);
+    if (num == 5i32) {
+        num = (if (random.next_i32(2i32) == 0i32) { 51i32 } else { 52i32 });
+    }
+    return num;
+}
+
+/// `WorldGen.RandomizeBackgrounds_Desert` (WorldGen.cs:7983).
+#[inline]
+pub fn randomize_backgrounds_desert<'a>(g: &'a Gen, mut random: Ref<Rand>) -> i32 {
+    let mut num: i32 = random.next_i32(6i32);
+    if (num == 5i32) {
+        let mut num2: i32 = random.next_i32(5i32);
+        num = (51i32 + (num2 / 2i32));
+    }
+    return num;
+}
+
+/// `WorldGen.RandomizeCaveBackgrounds` (WorldGen.cs:8152).
+pub fn randomize_cave_backgrounds<'a>(g: &'a Gen) {
+    let mut max_value: i32 = 8i32;
+    if (g.main.max_tiles_x.get() == 4200i32) {
+        g.main.cave_back_x.get().at((0i32) as usize).set(g.rand().next_i32_i32(
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.5f64) - ((g.main.max_tiles_x.get() as f64) * 0.25f64))),
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.5f64) + ((g.main.max_tiles_x.get() as f64) * 0.25f64))),
+        ));
+        unsafe { g.main.cave_back_x.r() }.at((1i32) as usize).set(g.main.max_tiles_x.get());
+        unsafe { g.main.cave_back_x.r() }.at((2i32) as usize).set(g.main.max_tiles_x.get());
+        g.main.cave_back_style.get().at((0i32) as usize).set(g.rand().next_i32(max_value));
+        g.main.cave_back_style.get().at((1i32) as usize).set(g.rand().next_i32(max_value));
+        while (unsafe { g.main.cave_back_style.r() }.at((1i32) as usize).get() == unsafe { g.main.cave_back_style.r() }.at((0i32) as usize).get()) {
+            g.main.cave_back_style.get().at((1i32) as usize).set(g.rand().next_i32(max_value));
+        }
+    } else if (g.main.max_tiles_x.get() == 6400i32) {
+        g.main.cave_back_x.get().at((0i32) as usize).set(g.rand().next_i32_i32(
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.334f64) - ((g.main.max_tiles_x.get() as f64) * 0.2f64))),
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.334f64) + ((g.main.max_tiles_x.get() as f64) * 0.2f64))),
+        ));
+        g.main.cave_back_x.get().at((1i32) as usize).set(g.rand().next_i32_i32(
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.667f64) - ((g.main.max_tiles_x.get() as f64) * 0.2f64))),
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.667f64) + ((g.main.max_tiles_x.get() as f64) * 0.2f64))),
+        ));
+        unsafe { g.main.cave_back_x.r() }.at((2i32) as usize).set(g.main.max_tiles_x.get());
+        g.main.cave_back_style.get().at((0i32) as usize).set(g.rand().next_i32(max_value));
+        g.main.cave_back_style.get().at((1i32) as usize).set(g.rand().next_i32(max_value));
+        g.main.cave_back_style.get().at((2i32) as usize).set(g.rand().next_i32(max_value));
+        while (unsafe { g.main.cave_back_style.r() }.at((1i32) as usize).get() == unsafe { g.main.cave_back_style.r() }.at((0i32) as usize).get()) {
+            g.main.cave_back_style.get().at((1i32) as usize).set(g.rand().next_i32(max_value));
+        }
+        while ((unsafe { g.main.cave_back_style.r() }.at((2i32) as usize).get() == unsafe { g.main.cave_back_style.r() }.at((0i32) as usize).get())
+            || (unsafe { g.main.cave_back_style.r() }.at((2i32) as usize).get() == unsafe { g.main.cave_back_style.r() }.at((1i32) as usize).get()))
+        {
+            g.main.cave_back_style.get().at((2i32) as usize).set(g.rand().next_i32(max_value));
+        }
+    } else {
+        g.main.cave_back_x.get().at((0i32) as usize).set(g.rand().next_i32_i32(
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.25f64) - ((g.main.max_tiles_x.get() as f64) * 0.15f64))),
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.25f64) + ((g.main.max_tiles_x.get() as f64) * 0.15f64))),
+        ));
+        g.main.cave_back_x.get().at((1i32) as usize).set(g.rand().next_i32_i32(
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.5f64) - ((g.main.max_tiles_x.get() as f64) * 0.15f64))),
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.5f64) + ((g.main.max_tiles_x.get() as f64) * 0.15f64))),
+        ));
+        g.main.cave_back_x.get().at((2i32) as usize).set(g.rand().next_i32_i32(
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.75f64) - ((g.main.max_tiles_x.get() as f64) * 0.15f64))),
+            i32_f64((((g.main.max_tiles_x.get() as f64) * 0.75f64) + ((g.main.max_tiles_x.get() as f64) * 0.15f64))),
+        ));
+        g.main.cave_back_style.get().at((0i32) as usize).set(g.rand().next_i32(max_value));
+        g.main.cave_back_style.get().at((1i32) as usize).set(g.rand().next_i32(max_value));
+        g.main.cave_back_style.get().at((2i32) as usize).set(g.rand().next_i32(max_value));
+        g.main.cave_back_style.get().at((3i32) as usize).set(g.rand().next_i32(max_value));
+        while (unsafe { g.main.cave_back_style.r() }.at((1i32) as usize).get() == unsafe { g.main.cave_back_style.r() }.at((0i32) as usize).get()) {
+            g.main.cave_back_style.get().at((1i32) as usize).set(g.rand().next_i32(max_value));
+        }
+        while ((unsafe { g.main.cave_back_style.r() }.at((2i32) as usize).get() == unsafe { g.main.cave_back_style.r() }.at((0i32) as usize).get())
+            || (unsafe { g.main.cave_back_style.r() }.at((2i32) as usize).get() == unsafe { g.main.cave_back_style.r() }.at((1i32) as usize).get()))
+        {
+            g.main.cave_back_style.get().at((2i32) as usize).set(g.rand().next_i32(max_value));
+        }
+        while (((unsafe { g.main.cave_back_style.r() }.at((3i32) as usize).get() == unsafe { g.main.cave_back_style.r() }.at((0i32) as usize).get())
+            || (unsafe { g.main.cave_back_style.r() }.at((3i32) as usize).get() == unsafe { g.main.cave_back_style.r() }.at((1i32) as usize).get()))
+            || (unsafe { g.main.cave_back_style.r() }.at((3i32) as usize).get() == unsafe { g.main.cave_back_style.r() }.at((2i32) as usize).get()))
+        {
+            g.main.cave_back_style.get().at((3i32) as usize).set(g.rand().next_i32(max_value));
+        }
+    }
+    g.main.ice_back_style.set(g.rand().next_i32(4i32));
+    g.main.hell_back_style.set(g.rand().next_i32(3i32));
+    g.main.jungle_back_style.set(g.rand().next_i32(2i32));
+}
+
 /// `WorldGen.RightEdgeCanBeAttachedTo` (WorldGen.cs:71176).
 #[inline]
 pub fn right_edge_can_be_attached_to<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
@@ -27010,6 +27361,574 @@ pub fn right_edge_can_be_attached_to<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> 
         None => {}
     }
     return false;
+}
+
+/// `WorldGen.RollRandomForestBGStyle` (WorldGen.cs:7994).
+#[inline]
+pub fn roll_random_forest_bg_style<'a>(g: &'a Gen, mut random: Ref<Rand>) -> i32 {
+    let mut max_value: i32 = 14i32;
+    let mut num: i32 = random.next_i32(max_value);
+    if (((num == 1i32) || (num == 2i32)) && (random.next_i32(2i32) == 0i32)) {
+        num = random.next_i32(max_value);
+    }
+    if (num == 0i32) {
+        num = random.next_i32(max_value);
+    }
+    if ((num == 3i32) && (random.next_i32(3i32) == 0i32)) {
+        num = 31i32;
+    }
+    if ((num == 5i32) && (random.next_i32(2i32) == 0i32)) {
+        num = 51i32;
+    }
+    if ((num == 7i32) && (random.next_i32(4i32) == 0i32)) {
+        num = random.next_i32_i32(71i32, 74i32);
+    }
+    return num;
+}
+
+/// `WorldGen.setBG` (WorldGen.cs:7176).
+pub fn set_bg<'a>(g: &'a Gen, mut bg: i32, mut style: i32) {
+    match bg {
+        0i32 => {
+            g.world_gen.tree_bg1.set(style);
+            world_gen::set_forest_bg_set(g, style, g.main.tree_mnt_bg_set1.get(), g.main.tree_bg_set1.get());
+        }
+        10i32 => {
+            g.world_gen.tree_bg2.set(style);
+            world_gen::set_forest_bg_set(g, style, g.main.tree_mnt_bg_set2.get(), g.main.tree_bg_set2.get());
+        }
+        11i32 => {
+            g.world_gen.tree_bg3.set(style);
+            world_gen::set_forest_bg_set(g, style, g.main.tree_mnt_bg_set3.get(), g.main.tree_bg_set3.get());
+        }
+        12i32 => {
+            g.world_gen.tree_bg4.set(style);
+            world_gen::set_forest_bg_set(g, style, g.main.tree_mnt_bg_set4.get(), g.main.tree_bg_set4.get());
+        }
+        1i32 => {
+            g.world_gen.corrupt_bg.set(style);
+            match style {
+                1i32 => {
+                    unsafe { g.main.corrupt_bg.r() }.at((0i32) as usize).set(56i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((1i32) as usize).set(57i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((2i32) as usize).set(58i32);
+                }
+                2i32 => {
+                    unsafe { g.main.corrupt_bg.r() }.at((0i32) as usize).set(211i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((1i32) as usize).set(212i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((2i32) as usize).set(213i32);
+                }
+                3i32 => {
+                    unsafe { g.main.corrupt_bg.r() }.at((0i32) as usize).set(225i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((1i32) as usize).set(226i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((2i32) as usize).set(227i32);
+                }
+                4i32 => {
+                    unsafe { g.main.corrupt_bg.r() }.at((0i32) as usize).set(240i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((1i32) as usize).set(241i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((2i32) as usize).set(242i32);
+                }
+                51i32 => {
+                    unsafe { g.main.corrupt_bg.r() }.at((0i32) as usize).set(324i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((1i32) as usize).set(323i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((2i32) as usize).set(322i32);
+                }
+                52i32 => {
+                    unsafe { g.main.corrupt_bg.r() }.at((0i32) as usize).set(324i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((1i32) as usize).set(226i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((2i32) as usize).set(322i32);
+                }
+                _ => {
+                    unsafe { g.main.corrupt_bg.r() }.at((0i32) as usize).set(12i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((1i32) as usize).set(13i32);
+                    unsafe { g.main.corrupt_bg.r() }.at((2i32) as usize).set(14i32);
+                }
+            }
+        }
+        2i32 => {
+            g.world_gen.jungle_bg.set(style);
+            match style {
+                1i32 => {
+                    unsafe { g.main.jungle_bg.r() }.at((0i32) as usize).set(59i32);
+                    unsafe { g.main.jungle_bg.r() }.at((1i32) as usize).set(60i32);
+                    unsafe { g.main.jungle_bg.r() }.at((2i32) as usize).set(61i32);
+                }
+                2i32 => {
+                    unsafe { g.main.jungle_bg.r() }.at((0i32) as usize).set(222i32);
+                    unsafe { g.main.jungle_bg.r() }.at((1i32) as usize).set(223i32);
+                    unsafe { g.main.jungle_bg.r() }.at((2i32) as usize).set(224i32);
+                }
+                3i32 => {
+                    unsafe { g.main.jungle_bg.r() }.at((0i32) as usize).set(237i32);
+                    unsafe { g.main.jungle_bg.r() }.at((1i32) as usize).set(238i32);
+                    unsafe { g.main.jungle_bg.r() }.at((2i32) as usize).set(239i32);
+                }
+                4i32 => {
+                    unsafe { g.main.jungle_bg.r() }.at((0i32) as usize).set(284i32);
+                    unsafe { g.main.jungle_bg.r() }.at((1i32) as usize).set(285i32);
+                    unsafe { g.main.jungle_bg.r() }.at((2i32) as usize).set(286i32);
+                }
+                5i32 => {
+                    unsafe { g.main.jungle_bg.r() }.at((0i32) as usize).set(271i32);
+                    unsafe { g.main.jungle_bg.r() }.at((1i32) as usize).set(272i32);
+                    unsafe { g.main.jungle_bg.r() }.at((2i32) as usize).set(273i32);
+                }
+                6i32 => {
+                    unsafe { g.main.jungle_bg.r() }.at((0i32) as usize).set(302i32);
+                    unsafe { g.main.jungle_bg.r() }.at((1i32) as usize).set(301i32);
+                    unsafe { g.main.jungle_bg.r() }.at((2i32) as usize).set(300i32);
+                }
+                _ => {
+                    unsafe { g.main.jungle_bg.r() }.at((0i32) as usize).set(15i32);
+                    unsafe { g.main.jungle_bg.r() }.at((1i32) as usize).set(16i32);
+                    unsafe { g.main.jungle_bg.r() }.at((2i32) as usize).set(17i32);
+                }
+            }
+        }
+        3i32 => {
+            g.world_gen.snow_bg.set(style);
+            unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set(35i32);
+            unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set(36i32);
+            match style {
+                1i32 => {
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(97i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(96i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set(95i32);
+                }
+                2i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set(98i32);
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set(99i32);
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set((-1i32));
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set((-1i32));
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set((-1i32));
+                }
+                21i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set(98i32);
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set(99i32);
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(95i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(96i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set(97i32);
+                }
+                22i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set(98i32);
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set(99i32);
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(37i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(38i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set(39i32);
+                }
+                3i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set(98i32);
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set(100i32);
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set((-1i32));
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set((-1i32));
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set((-1i32));
+                }
+                31i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set(98i32);
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set(100i32);
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(95i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(96i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set(97i32);
+                }
+                32i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set(98i32);
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set(100i32);
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(37i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(38i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set(39i32);
+                }
+                4i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set(98i32);
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set(101i32);
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set((-1i32));
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set((-1i32));
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set((-1i32));
+                }
+                41i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set(98i32);
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set(101i32);
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(95i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(96i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set(97i32);
+                }
+                42i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set(98i32);
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set(101i32);
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(37i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(38i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set(39i32);
+                }
+                5i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set((-1i32));
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set((-1i32));
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(258i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(259i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set(260i32);
+                }
+                6i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set((-1i32));
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set((-1i32));
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(263i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(264i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set(265i32);
+                }
+                7i32 => {
+                    unsafe { g.main.snow_mnt_bg.r() }.at((0i32) as usize).set(269i32);
+                    unsafe { g.main.snow_mnt_bg.r() }.at((1i32) as usize).set(270i32);
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(267i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(266i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set(268i32);
+                }
+                8i32 => {
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(299i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(298i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set((-1i32));
+                }
+                _ => {
+                    unsafe { g.main.snow_bg.r() }.at((0i32) as usize).set(37i32);
+                    unsafe { g.main.snow_bg.r() }.at((1i32) as usize).set(38i32);
+                    unsafe { g.main.snow_bg.r() }.at((2i32) as usize).set(39i32);
+                }
+            }
+        }
+        4i32 => {
+            g.world_gen.hallow_bg.set(style);
+            match style {
+                1i32 => {
+                    unsafe { g.main.hallow_bg.r() }.at((0i32) as usize).set(102i32);
+                    unsafe { g.main.hallow_bg.r() }.at((1i32) as usize).set(103i32);
+                    unsafe { g.main.hallow_bg.r() }.at((2i32) as usize).set(104i32);
+                }
+                2i32 => {
+                    unsafe { g.main.hallow_bg.r() }.at((0i32) as usize).set(219i32);
+                    unsafe { g.main.hallow_bg.r() }.at((1i32) as usize).set(220i32);
+                    unsafe { g.main.hallow_bg.r() }.at((2i32) as usize).set(221i32);
+                }
+                3i32 => {
+                    unsafe { g.main.hallow_bg.r() }.at((0i32) as usize).set(243i32);
+                    unsafe { g.main.hallow_bg.r() }.at((1i32) as usize).set(244i32);
+                    unsafe { g.main.hallow_bg.r() }.at((2i32) as usize).set(245i32);
+                }
+                4i32 => {
+                    unsafe { g.main.hallow_bg.r() }.at((0i32) as usize).set((-1i32));
+                    unsafe { g.main.hallow_bg.r() }.at((1i32) as usize).set(261i32);
+                    unsafe { g.main.hallow_bg.r() }.at((2i32) as usize).set(262i32);
+                }
+                5i32 => {
+                    unsafe { g.main.hallow_bg.r() }.at((0i32) as usize).set(327i32);
+                    unsafe { g.main.hallow_bg.r() }.at((1i32) as usize).set(326i32);
+                    unsafe { g.main.hallow_bg.r() }.at((2i32) as usize).set(325i32);
+                }
+                _ => {
+                    unsafe { g.main.hallow_bg.r() }.at((0i32) as usize).set(29i32);
+                    unsafe { g.main.hallow_bg.r() }.at((1i32) as usize).set(30i32);
+                    unsafe { g.main.hallow_bg.r() }.at((2i32) as usize).set(31i32);
+                }
+            }
+        }
+        5i32 => {
+            g.world_gen.crimson_bg.set(style);
+            match style {
+                1i32 => {
+                    unsafe { g.main.crimson_bg.r() }.at((0i32) as usize).set(105i32);
+                    unsafe { g.main.crimson_bg.r() }.at((1i32) as usize).set(106i32);
+                    unsafe { g.main.crimson_bg.r() }.at((2i32) as usize).set(107i32);
+                }
+                2i32 => {
+                    unsafe { g.main.crimson_bg.r() }.at((0i32) as usize).set(174i32);
+                    unsafe { g.main.crimson_bg.r() }.at((1i32) as usize).set((-1i32));
+                    unsafe { g.main.crimson_bg.r() }.at((2i32) as usize).set(175i32);
+                }
+                3i32 => {
+                    unsafe { g.main.crimson_bg.r() }.at((0i32) as usize).set(214i32);
+                    unsafe { g.main.crimson_bg.r() }.at((1i32) as usize).set(215i32);
+                    unsafe { g.main.crimson_bg.r() }.at((2i32) as usize).set(216i32);
+                }
+                4i32 => {
+                    unsafe { g.main.crimson_bg.r() }.at((0i32) as usize).set((-1i32));
+                    unsafe { g.main.crimson_bg.r() }.at((1i32) as usize).set(229i32);
+                    unsafe { g.main.crimson_bg.r() }.at((2i32) as usize).set(230i32);
+                }
+                5i32 => {
+                    unsafe { g.main.crimson_bg.r() }.at((0i32) as usize).set(255i32);
+                    unsafe { g.main.crimson_bg.r() }.at((1i32) as usize).set(256i32);
+                    unsafe { g.main.crimson_bg.r() }.at((2i32) as usize).set(257i32);
+                }
+                6i32 => {
+                    unsafe { g.main.crimson_bg.r() }.at((0i32) as usize).set(339i32);
+                    unsafe { g.main.crimson_bg.r() }.at((1i32) as usize).set(338i32);
+                    unsafe { g.main.crimson_bg.r() }.at((2i32) as usize).set(337i32);
+                }
+                _ => {
+                    unsafe { g.main.crimson_bg.r() }.at((0i32) as usize).set(43i32);
+                    unsafe { g.main.crimson_bg.r() }.at((1i32) as usize).set(44i32);
+                    unsafe { g.main.crimson_bg.r() }.at((2i32) as usize).set(45i32);
+                }
+            }
+        }
+        6i32 => {
+            g.world_gen.desert_bg.set(style);
+            match style {
+                1i32 => {
+                    background_variant_set::clear(g, &g.main.desert_background_set.get());
+                    background_variant::set(g, &g.main.desert_background_set.get().pure.get(), 108i32, 109i32, (-1i32));
+                }
+                2i32 => {
+                    background_variant_set::clear(g, &g.main.desert_background_set.get());
+                    background_variant::set(g, &g.main.desert_background_set.get().pure.get(), 207i32, 208i32, (-1i32));
+                }
+                3i32 => {
+                    background_variant_set::clear(g, &g.main.desert_background_set.get());
+                    background_variant::set(g, &g.main.desert_background_set.get().pure.get(), 217i32, 218i32, (-1i32));
+                }
+                4i32 => {
+                    background_variant_set::clear(g, &g.main.desert_background_set.get());
+                    background_variant::set(g, &g.main.desert_background_set.get().pure.get(), 248i32, 249i32, 250i32);
+                }
+                51i32 => {
+                    background_variant_set::clear(g, &g.main.desert_background_set.get());
+                    background_variant::set(g, &g.main.desert_background_set.get().pure.get(), 306i32, 303i32, (-1i32));
+                    background_variant::set(g, &g.main.desert_background_set.get().corrupt.get(), 310i32, 307i32, (-1i32));
+                    background_variant::set(g, &g.main.desert_background_set.get().hallow.get(), 314i32, 311i32, (-1i32));
+                    background_variant::set(g, &g.main.desert_background_set.get().crimson.get(), 318i32, 315i32, (-1i32));
+                }
+                52i32 => {
+                    background_variant_set::clear(g, &g.main.desert_background_set.get());
+                    background_variant::set(g, &g.main.desert_background_set.get().pure.get(), 306i32, 304i32, (-1i32));
+                    background_variant::set(g, &g.main.desert_background_set.get().corrupt.get(), 310i32, 308i32, (-1i32));
+                    background_variant::set(g, &g.main.desert_background_set.get().hallow.get(), 314i32, 312i32, (-1i32));
+                    background_variant::set(g, &g.main.desert_background_set.get().crimson.get(), 318i32, 316i32, (-1i32));
+                }
+                53i32 => {
+                    background_variant_set::clear(g, &g.main.desert_background_set.get());
+                    background_variant::set(g, &g.main.desert_background_set.get().pure.get(), 306i32, 305i32, (-1i32));
+                    background_variant::set(g, &g.main.desert_background_set.get().corrupt.get(), 310i32, 309i32, (-1i32));
+                    background_variant::set(g, &g.main.desert_background_set.get().hallow.get(), 314i32, 313i32, (-1i32));
+                    background_variant::set(g, &g.main.desert_background_set.get().crimson.get(), 318i32, 317i32, (-1i32));
+                }
+                _ => {
+                    background_variant_set::clear(g, &g.main.desert_background_set.get());
+                    background_variant::set(g, &g.main.desert_background_set.get().pure.get(), 21i32, 20i32, (-1i32));
+                }
+            }
+        }
+        7i32 => {
+            g.world_gen.ocean_bg.set(style);
+            match style {
+                1i32 => {
+                    g.main.ocean_bg.set(110i32);
+                }
+                2i32 => {
+                    g.main.ocean_bg.set(111i32);
+                }
+                3i32 => {
+                    g.main.ocean_bg.set(209i32);
+                }
+                4i32 => {
+                    g.main.ocean_bg.set(210i32);
+                }
+                5i32 => {
+                    g.main.ocean_bg.set(283i32);
+                }
+                6i32 => {
+                    g.main.ocean_bg.set(332i32);
+                }
+                7i32 => {
+                    g.main.ocean_bg.set(340i32);
+                }
+                _ => {
+                    g.main.ocean_bg.set(28i32);
+                }
+            }
+        }
+        8i32 => {
+            g.world_gen.mushroom_bg.set(style);
+            match style {
+                1i32 => {
+                    unsafe { g.main.mushroom_bg.r() }.at((0i32) as usize).set(231i32);
+                    unsafe { g.main.mushroom_bg.r() }.at((1i32) as usize).set(232i32);
+                    unsafe { g.main.mushroom_bg.r() }.at((2i32) as usize).set(233i32);
+                }
+                2i32 => {
+                    unsafe { g.main.mushroom_bg.r() }.at((0i32) as usize).set(234i32);
+                    unsafe { g.main.mushroom_bg.r() }.at((1i32) as usize).set(235i32);
+                    unsafe { g.main.mushroom_bg.r() }.at((2i32) as usize).set(236i32);
+                }
+                3i32 => {
+                    unsafe { g.main.mushroom_bg.r() }.at((0i32) as usize).set(287i32);
+                    unsafe { g.main.mushroom_bg.r() }.at((1i32) as usize).set(288i32);
+                    unsafe { g.main.mushroom_bg.r() }.at((2i32) as usize).set(289i32);
+                }
+                4i32 => {
+                    unsafe { g.main.mushroom_bg.r() }.at((0i32) as usize).set(321i32);
+                    unsafe { g.main.mushroom_bg.r() }.at((1i32) as usize).set(320i32);
+                    unsafe { g.main.mushroom_bg.r() }.at((2i32) as usize).set(319i32);
+                }
+                _ => {
+                    unsafe { g.main.mushroom_bg.r() }.at((0i32) as usize).set(46i32);
+                    unsafe { g.main.mushroom_bg.r() }.at((1i32) as usize).set(47i32);
+                    unsafe { g.main.mushroom_bg.r() }.at((2i32) as usize).set(48i32);
+                }
+            }
+        }
+        9i32 => {
+            g.world_gen.underworld_bg.set(style);
+            match style {
+                1i32 => {
+                    unsafe { g.main.underworld_bg.r() }.at((0i32) as usize).set(5i32);
+                    unsafe { g.main.underworld_bg.r() }.at((1i32) as usize).set(6i32);
+                    unsafe { g.main.underworld_bg.r() }.at((2i32) as usize).set(7i32);
+                    unsafe { g.main.underworld_bg.r() }.at((3i32) as usize).set(8i32);
+                    unsafe { g.main.underworld_bg.r() }.at((4i32) as usize).set(9i32);
+                }
+                2i32 => {
+                    unsafe { g.main.underworld_bg.r() }.at((0i32) as usize).set(10i32);
+                    unsafe { g.main.underworld_bg.r() }.at((1i32) as usize).set(11i32);
+                    unsafe { g.main.underworld_bg.r() }.at((2i32) as usize).set(12i32);
+                    unsafe { g.main.underworld_bg.r() }.at((3i32) as usize).set(13i32);
+                    unsafe { g.main.underworld_bg.r() }.at((4i32) as usize).set(9i32);
+                }
+                _ => {
+                    unsafe { g.main.underworld_bg.r() }.at((0i32) as usize).set(0i32);
+                    unsafe { g.main.underworld_bg.r() }.at((1i32) as usize).set(1i32);
+                    unsafe { g.main.underworld_bg.r() }.at((2i32) as usize).set(2i32);
+                    unsafe { g.main.underworld_bg.r() }.at((3i32) as usize).set(3i32);
+                    unsafe { g.main.underworld_bg.r() }.at((4i32) as usize).set(4i32);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `WorldGen.SetForestBGSet` (WorldGen.cs:7600).
+pub fn set_forest_bg_set<'a>(g: &'a Gen, mut style: i32, mut mountain_set: Arr<i32>, mut tree_set: Arr<i32>) {
+    mountain_set.at((0i32) as usize).set(7i32);
+    mountain_set.at((1i32) as usize).set(8i32);
+    match style {
+        1i32 => {
+            tree_set.at((0i32) as usize).set(50i32);
+            tree_set.at((1i32) as usize).set(51i32);
+            tree_set.at((2i32) as usize).set(52i32);
+        }
+        2i32 => {
+            tree_set.at((0i32) as usize).set(53i32);
+            tree_set.at((1i32) as usize).set(54i32);
+            tree_set.at((2i32) as usize).set(55i32);
+        }
+        3i32 => {
+            mountain_set.at((1i32) as usize).set(90i32);
+            tree_set.at((0i32) as usize).set(91i32);
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set(92i32);
+        }
+        31i32 => {
+            mountain_set.at((1i32) as usize).set(90i32);
+            tree_set.at((0i32) as usize).set(91i32);
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set(11i32);
+        }
+        4i32 => {
+            mountain_set.at((0i32) as usize).set(93i32);
+            mountain_set.at((1i32) as usize).set(94i32);
+            tree_set.at((0i32) as usize).set((-1i32));
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set((-1i32));
+        }
+        5i32 => {
+            mountain_set.at((0i32) as usize).set(93i32);
+            mountain_set.at((1i32) as usize).set(94i32);
+            tree_set.at((0i32) as usize).set((-1i32));
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set(55i32);
+        }
+        51i32 => {
+            mountain_set.at((0i32) as usize).set(93i32);
+            mountain_set.at((1i32) as usize).set(94i32);
+            tree_set.at((0i32) as usize).set((-1i32));
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set(11i32);
+        }
+        6i32 => {
+            mountain_set.at((0i32) as usize).set(171i32);
+            mountain_set.at((1i32) as usize).set(172i32);
+            tree_set.at((0i32) as usize).set(173i32);
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set((-1i32));
+        }
+        7i32 => {
+            mountain_set.at((0i32) as usize).set(176i32);
+            mountain_set.at((1i32) as usize).set(177i32);
+            tree_set.at((0i32) as usize).set(178i32);
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set((-1i32));
+        }
+        71i32 => {
+            mountain_set.at((0i32) as usize).set(176i32);
+            mountain_set.at((1i32) as usize).set(177i32);
+            tree_set.at((0i32) as usize).set(178i32);
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set(11i32);
+        }
+        72i32 => {
+            mountain_set.at((0i32) as usize).set(176i32);
+            mountain_set.at((1i32) as usize).set(177i32);
+            tree_set.at((0i32) as usize).set(178i32);
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set(52i32);
+        }
+        73i32 => {
+            mountain_set.at((0i32) as usize).set(176i32);
+            mountain_set.at((1i32) as usize).set(177i32);
+            tree_set.at((0i32) as usize).set(178i32);
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set(55i32);
+        }
+        8i32 => {
+            mountain_set.at((0i32) as usize).set(179i32);
+            mountain_set.at((1i32) as usize).set(180i32);
+            tree_set.at((0i32) as usize).set(184i32);
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set((-1i32));
+        }
+        9i32 => {
+            mountain_set.at((0i32) as usize).set(277i32);
+            mountain_set.at((1i32) as usize).set(278i32);
+            tree_set.at((0i32) as usize).set(279i32);
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set((-1i32));
+        }
+        10i32 => {
+            mountain_set.at((0i32) as usize).set(280i32);
+            mountain_set.at((1i32) as usize).set(281i32);
+            tree_set.at((0i32) as usize).set(282i32);
+            tree_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((2i32) as usize).set((-1i32));
+        }
+        11i32 => {
+            mountain_set.at((1i32) as usize).set(331i32);
+            tree_set.at((0i32) as usize).set(330i32);
+            tree_set.at((1i32) as usize).set(329i32);
+            tree_set.at((2i32) as usize).set(328i32);
+        }
+        12i32 => {
+            mountain_set.at((1i32) as usize).set(336i32);
+            tree_set.at((0i32) as usize).set(335i32);
+            tree_set.at((1i32) as usize).set(334i32);
+            tree_set.at((2i32) as usize).set(333i32);
+        }
+        13i32 => {
+            mountain_set.at((1i32) as usize).set((-1i32));
+            tree_set.at((0i32) as usize).set(343i32);
+            tree_set.at((1i32) as usize).set(342i32);
+            tree_set.at((2i32) as usize).set(341i32);
+        }
+        _ => {
+            tree_set.at((0i32) as usize).set(9i32);
+            tree_set.at((1i32) as usize).set(10i32);
+            tree_set.at((2i32) as usize).set(11i32);
+        }
+    }
 }
 
 /// `WorldGen.SetGemTreeDrops` (WorldGen.cs:66745).
@@ -28352,6 +29271,35 @@ pub fn smash_altar<'a>(g: &'a Gen, mut i: i32, mut j: i32) {
     achievements_helper::notify_progression_event(g, 6i32);
 }
 
+/// `WorldGen.SolidOrSlopedTile` (WorldGen.cs:70796).
+#[inline]
+pub fn solid_or_sloped_tile_i32_i32_bool<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut include_platforms: bool) -> bool {
+    return world_gen::solid_or_sloped_tile_tile_bool(g, g.grid.at(x, y), include_platforms);
+}
+
+/// `WorldGen.SolidOrSlopedTile` (WorldGen.cs:70760).
+#[inline]
+pub fn solid_or_sloped_tile_tile_bool<'a>(g: &'a Gen, mut tile: TileRef<'a>, mut include_platforms: bool) -> bool {
+    'g1: {
+        if ((!tile.is_null() && tile::active(g, tile)) && unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get()) {
+            let mut num: i32 = Default::default();
+            if !include_platforms {
+                num = (if !unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get() { 1i32 } else { 0i32 });
+            } else {
+                if !unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get() {
+                    break 'g1;
+                }
+                num = (if unsafe { g.tile_id_sets.platforms.r() }.at((tile.type_.get() as i32) as usize).get() { 1i32 } else { 0i32 });
+            }
+            if (num != 0i32) {
+                break 'g1;
+            }
+        }
+        return false;
+    }
+    return !tile::in_active(g, tile);
+}
+
 /// `WorldGen.SolidTile2` (WorldGen.cs:71268).
 #[inline]
 pub fn solid_tile2_i32_i32<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
@@ -28444,6 +29392,37 @@ pub fn solid_tile_allow_left_slope<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bo
         if (((((tile::active(g, tile) && unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get()) && !tile::half_brick(g, tile))
             && !tile::right_slope(g, tile))
             && !unsafe { g.tile_id_sets.platforms.r() }.at((tile.type_.get() as i32) as usize).get())
+            && !tile::in_active(g, tile))
+        {
+            return Flow::Return(true);
+        }
+        Flow::Next
+    }) {
+        Some(Flow::Return(v_)) => {
+            return v_;
+        }
+        Some(_) => {}
+        None => {}
+    }
+    return false;
+}
+
+/// `WorldGen.SolidTileAllowPlatformTopFrame` (WorldGen.cs:70996).
+#[inline]
+pub fn solid_tile_allow_platform_top_frame<'a>(g: &'a Gen, mut i: i32, mut j: i32) -> bool {
+    match attempt(|| -> Flow<bool> {
+        if !world_gen::in_world_i32_i32_i32(g, i, j, 0i32) {
+            return Flow::Return(true);
+        }
+        let mut tile: TileRef<'a> = g.grid.at(i, j);
+        if tile.is_null() {
+            return Flow::Return(true);
+        }
+        if (((tile::active(g, tile)
+            && (!unsafe { g.tile_id_sets.platforms.r() }.at((tile.type_.get() as i32) as usize).get()
+                || world_gen::platform_proper_top_frame(g, tile.frame_x.get())))
+            && (unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get()
+                || unsafe { g.main.tile_solid_top.r() }.at((tile.type_.get() as i32) as usize).get()))
             && !tile::in_active(g, tile))
         {
             return Flow::Return(true);

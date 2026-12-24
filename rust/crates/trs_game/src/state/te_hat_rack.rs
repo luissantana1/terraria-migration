@@ -106,6 +106,12 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     g.world_gen.destroy_object.set(false);
 }
 
+/// `GameContent.Tile_Entities.TEHatRack.Hook_AfterPlacement` (TEHatRack.cs:45).
+#[inline]
+pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    return tile_entity::place(g, (x + (-1i32)), (y + (-3i32)), crate::given::entity_id::TE_HAT_RACK);
+}
+
 /// Whether the object is a `GameContent.Tile_Entities.TEHatRack`.
 pub fn is(o: &Ref<tile_entity::Object>) -> bool {
     !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_HAT_RACK)
@@ -123,4 +129,40 @@ pub fn is_breakable<'a>(g: &'a Gen, mut click_x: i32, mut click_y: i32) -> bool 
         return !te_hat_rack::contains_items(g, &result);
     }
     return true;
+}
+
+/// `GameContent.Tile_Entities.TEHatRack..ctor` (TEHatRack.cs:27).
+pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    this.te_hat_rack_items.set(Arr::<Ref<item::Object>>::new(2i32));
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.te_hat_rack_items.r() }.len()) {
+            this.te_hat_rack_items.get().at((i) as usize).set(item::new(g));
+            i += 1;
+        }
+    }
+    this.te_hat_rack_dyes.set(Arr::<Ref<item::Object>>::new(2i32));
+    {
+        let mut j: i32 = 0i32;
+        while (j < unsafe { this.te_hat_rack_dyes.r() }.len()) {
+            this.te_hat_rack_dyes.get().at((j) as usize).set(item::new(g));
+            j += 1;
+        }
+    }
+    this.te_hat_rack_doll_player.set(player::new(g));
+    this.te_hat_rack_doll_player.get().hair.set(15i32);
+    this.te_hat_rack_doll_player.get().skin_color.set(Color::white());
+    this.te_hat_rack_doll_player.get().skin_variant.set(10i32);
+}
+
+/// `GameContent.Tile_Entities.TEHatRack..ctor` (TEHatRack.cs:27).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
+    let o_ = {
+        let o_ = Ref::new(tile_entity::Object::default());
+        o_.kind.set(tile_entity::KIND_TE_HAT_RACK);
+        o_
+    };
+    init(g, &o_);
+    o_
 }

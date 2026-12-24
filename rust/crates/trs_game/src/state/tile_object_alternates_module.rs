@@ -11,3 +11,29 @@ impl trs_worldgen::check::Fields for Object {
         f("data", &self.data);
     }
 }
+
+/// `Modules.TileObjectAlternatesModule..ctor` (TileObjectAlternatesModule.cs:10).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut copy_from: Ref<tile_object_alternates_module::Object>) -> Ref<tile_object_alternates_module::Object> {
+    let this_ = Ref::new(tile_object_alternates_module::Object::default());
+    let this = &this_;
+
+    if copy_from.is_null() {
+        this.data.set(Default::default());
+        return this_.clone();
+    }
+    if copy_from.data.get().is_null() {
+        this.data.set(Default::default());
+        return this_.clone();
+    }
+    this.data.set(List::<Ref<tile_object_data::Object>>::new());
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { copy_from.data.r() }.count()) {
+            this.data.get().add(tile_object_data::new(g, unsafe { copy_from.data.r() }.get(i)));
+            i += 1;
+        }
+    }
+
+    this_.clone()
+}

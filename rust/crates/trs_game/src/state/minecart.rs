@@ -337,3 +337,8 @@ pub fn get_track_item<'a>(g: &'a Gen, mut track_cache: TileRef<'a>) -> i32 {
         _ => 0i32,
     });
 }
+
+/// Not translated yet: `Terraria.Minecart.Initialize`.
+pub fn initialize<'a>(g: &'a Gen) {
+    cut("later: Terraria.Minecart.Initialize")
+}

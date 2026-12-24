@@ -1342,3 +1342,18 @@ pub fn class_start<'a>(g: &'a Gen) {
         ))
     });
 }
+
+/// `ID.TileID+Sets.PostSetupContent` (TileID.cs:427).
+#[inline]
+pub fn post_setup_content<'a>(g: &'a Gen) {
+    g.tile_id_sets.save_slopes.set(set_factory::create_bool_set_bool_i32s(g, &g.tile_id_sets.factory.get(), false, Arr::<i32>::from_vec(vec![])));
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { g.tile_id_sets.save_slopes.r() }.len()) {
+            unsafe { g.tile_id_sets.save_slopes.r() }
+                .at((i) as usize)
+                .set((unsafe { g.main.tile_solid.r() }.at((i) as usize).get() || unsafe { g.tile_id_sets.non_solid_save_slopes.r() }.at((i) as usize).get()));
+            i += 1;
+        }
+    }
+}

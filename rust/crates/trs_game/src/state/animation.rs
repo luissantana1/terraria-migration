@@ -50,6 +50,15 @@ pub fn class_start<'a>(g: &'a Gen) {
     }
 }
 
+/// `Animation.Initialize` (Animation.cs:32).
+#[inline]
+pub fn initialize<'a>(g: &'a Gen) {
+    g.animation.animations.set(List::<Ref<animation::Object>>::new());
+    g.animation.temporary_animations.set(Map::<point16::Struct, Ref<animation::Object>>::new());
+    g.animation.awaiting_removal.set(List::<point16::Struct>::new());
+    g.animation.awaiting_addition.set(List::<Ref<animation::Object>>::new());
+}
+
 /// `Animation.NewTemporaryAnimation` (Animation.cs:102).
 #[inline]
 pub fn new_temporary_animation<'a>(g: &'a Gen, mut type_: i32, mut tile_type: u16, mut x: i32, mut y: i32) {

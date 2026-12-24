@@ -21,3 +21,8 @@ impl trs_worldgen::check::Fields for Object {
         f("_database", &self.database);
     }
 }
+
+/// Not translated yet: `Terraria.GameContent.ShopHelper.new`.
+pub fn new<'a>(g: &'a Gen) -> Ref<shop_helper::Object> {
+    cut("later: Terraria.GameContent.ShopHelper.new")
+}

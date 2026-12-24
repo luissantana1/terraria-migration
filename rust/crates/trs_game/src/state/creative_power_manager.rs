@@ -34,7 +34,16 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.Creative.CreativePowerManager._initialized", || g.creative_power_manager.initialized.set(false));
 }
 
-/// Not translated yet: `Terraria.GameContent.Creative.CreativePowerManager.new`.
+/// Not translated yet: `Terraria.GameContent.Creative.CreativePowerManager.Initialize`.
+pub fn initialize<'a>(g: &'a Gen) {
+    cut("later: Terraria.GameContent.Creative.CreativePowerManager.Initialize")
+}
+
+/// `GameContent.Creative.CreativePowerManager..ctor` (CreativePowerManager.cs:31).
+#[inline]
 pub fn new<'a>(g: &'a Gen) -> Ref<creative_power_manager::Object> {
-    cut("later: Terraria.GameContent.Creative.CreativePowerManager.new")
+    let this_ = Ref::new(creative_power_manager::Object::default());
+    let this = &this_;
+
+    this_.clone()
 }

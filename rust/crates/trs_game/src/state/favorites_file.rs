@@ -16,6 +16,11 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// Not translated yet: `Terraria.IO.FavoritesFile.Load`.
+pub fn load<'a>(g: &'a Gen, this: &Ref<favorites_file::Object>) {
+    cut("later: Terraria.IO.FavoritesFile.Load")
+}
+
 /// `IO.FavoritesFile..ctor` (FavoritesFile.cs:21).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut path: Str, mut is_cloud: bool) -> Ref<favorites_file::Object> {

@@ -18,6 +18,21 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `GameContent.TeleportPylonsSystem.HasPylonOfType` (TeleportPylonsSystem.cs:41).
+#[inline]
+pub fn has_pylon_of_type<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>, mut pylon_type: u8) -> bool {
+    return {
+        let q1_ = this.pylons.get();
+        let f1_: Fun<dyn for<'x> Fn(&'x Gen, teleport_pylon_info::Struct) -> bool> = {
+            let pylon_type = pylon_type.clone();
+            Fun::Known(Rc::new(move |g: &Gen, mut x: teleport_pylon_info::Struct| -> bool {
+                return (x.type_of_pylon == pylon_type);
+            }))
+        };
+        q1_.any_where(|x_| f1_.f()(g, x_))
+    };
+}
+
 /// `GameContent.TeleportPylonsSystem.RequestImmediateUpdate` (TeleportPylonsSystem.cs:51).
 #[inline]
 pub fn request_immediate_update<'a>(g: &'a Gen, this: &Ref<teleport_pylons_system::Object>) {

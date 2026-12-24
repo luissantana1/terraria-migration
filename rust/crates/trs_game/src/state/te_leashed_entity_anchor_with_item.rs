@@ -26,7 +26,49 @@ pub fn drop_item_for_tile_break<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>)
     }
 }
 
+/// `GameContent.Tile_Entities.TELeashedEntityAnchorWithItem.InsertItem` (TELeashedEntityAnchorWithItem.cs:32).
+#[inline]
+pub fn insert_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut item_type: i32) {
+    this.te_leashed_entity_anchor_with_item_item_type.set(item_type);
+    te_leashed_entity_anchor::respawn_leashed_entity(g, this);
+}
+
 /// Whether the object is a `GameContent.Tile_Entities.TELeashedEntityAnchorWithItem`.
 pub fn is(o: &Ref<tile_entity::Object>) -> bool {
     !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_KITE_ANCHOR | tile_entity::KIND_TE_CRITTER_ANCHOR)
+}
+
+/// `GameContent.Tile_Entities.TELeashedEntityAnchorWithItem.PlaceFromPlayerPlacementHook` (TELeashedEntityAnchorWithItem.cs:49).
+#[inline]
+pub fn place_from_player_placement_hook<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32) -> i32 {
+    let mut num: i32 = te_leashed_entity_anchor::place_from_player_placement_hook(g, x, y, type_);
+    let mut held_item: Ref<item::Object> = player::get_held_item(g, &main::get_local_player(g));
+    let mut num2: i32 = held_item.type_.get();
+    if (!held_item.consumable.get()
+        && ({
+            let v_ = &held_item.stack;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ - 1;
+            v_.set(t_);
+            o_ - 1
+        } <= 0i32))
+    {
+        item::turn_to_air(g, &held_item);
+    }
+    {
+        te_leashed_entity_anchor_with_item::insert_item(
+            g,
+            &{
+                let c_ = g.tile_entity.by_id.get().get(&num);
+                if c_.is_null() || te_leashed_entity_anchor_with_item::is(&c_) {
+                    c_
+                } else {
+                    throw("InvalidCastException")
+                }
+            },
+            num2,
+        );
+    }
+    return num;
 }

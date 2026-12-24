@@ -595,6 +595,11 @@ impl<T: Clone> Arr2<T> {
     }
 }
 impl<T: Clone + Default> Arr2<T> {
+    /// `(T[,])a.Clone()`.
+    pub fn copy(&self) -> Self {
+        let (w, h) = (self.get_length(0), self.get_length(1));
+        Self::from_vec(w, h, (0..w).flat_map(|x| (0..h).map(move |y| (x, y))).map(|(x, y)| self.at(x, y).get()).collect())
+    }
     pub fn new(a: i32, b: i32) -> Self {
         Arr2(Arr::new(a * b), a, b)
     }

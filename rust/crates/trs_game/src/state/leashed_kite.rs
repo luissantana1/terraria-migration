@@ -50,3 +50,284 @@ pub fn class_start<'a>(g: &'a Gen) {
         })
     });
 }
+
+/// `GameContent.LeashedEntities.LeashedKite.CopyFromDummy` (LeashedKite.cs:287).
+#[inline]
+pub fn copy_from_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    this.leashed_kite_frame.set(g.leashed_kite.dummy.get().frame.get());
+    this.leashed_kite_frame_counter.set(g.leashed_kite.dummy.get().frame_counter.get());
+    this.position.set(g.leashed_kite.dummy.get().position.get());
+    this.velocity.set(g.leashed_kite.dummy.get().velocity.get());
+    this.leashed_kite_rotation.set(g.leashed_kite.dummy.get().rotation.get());
+    this.leashed_kite_sprite_direction.set(g.leashed_kite.dummy.get().sprite_direction.get());
+    this.leashed_kite_projectile_local_ai0.set(unsafe { g.leashed_kite.dummy.get().local_ai.r() }.at((0i32) as usize).get());
+    this.leashed_kite_projectile_local_ai1.set(unsafe { g.leashed_kite.dummy.get().local_ai.r() }.at((1i32) as usize).get());
+}
+
+/// `GameContent.LeashedEntities.LeashedKite.CopyToDummy` (LeashedKite.cs:266).
+#[inline]
+pub fn copy_to_dummy<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    g.leashed_kite.dummy.get().type_.set(this.leashed_kite_proj_type.get());
+    projectile::entity_set_size(g, &g.leashed_kite.dummy.get(), leashed_entity::get_size(g, this));
+    g.leashed_kite.dummy.get().frame.set(this.leashed_kite_frame.get());
+    g.leashed_kite.dummy.get().frame_counter.set(this.leashed_kite_frame_counter.get());
+    g.leashed_kite.dummy.get().position.set(this.position.get());
+    g.leashed_kite.dummy.get().velocity.set(this.velocity.get());
+    g.leashed_kite.dummy.get().rotation.set(this.leashed_kite_rotation.get());
+    g.leashed_kite.dummy.get().sprite_direction.set(this.leashed_kite_sprite_direction.get());
+    g.leashed_kite.dummy.get().old_pos.set(this.leashed_kite_old_pos.get());
+    g.leashed_kite.dummy.get().old_rot.set(this.leashed_kite_old_rot.get());
+    g.leashed_kite.dummy.get().old_sprite_direction.set(this.leashed_kite_old_sprite_direction.get());
+    g.leashed_kite.dummy.get().scale.set(1.0f32);
+    unsafe { g.leashed_kite.dummy.get().ai.r() }.at((0i32) as usize).set(this.leashed_kite_kite_distance.get());
+    unsafe { g.leashed_kite.dummy.get().local_ai.r() }.at((0i32) as usize).set(this.leashed_kite_projectile_local_ai0.get());
+    unsafe { g.leashed_kite.dummy.get().local_ai.r() }.at((1i32) as usize).set(this.leashed_kite_projectile_local_ai1.get());
+    g.leashed_kite.dummy.get().extra_updates.set(0i32);
+    g.leashed_kite.dummy.get().correct_slope_collision.set(true);
+}
+
+/// `GameContent.LeashedEntities.LeashedKite.get_AnchorWorldPosition` (LeashedKite.cs:49).
+#[inline]
+pub fn get_anchor_world_position<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) -> Vector2 {
+    return utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32);
+}
+
+/// Whether the object is a `GameContent.LeashedEntities.LeashedKite`.
+pub fn is(o: &Ref<leashed_entity::Object>) -> bool {
+    !o.is_null() && matches!(o.kind.get(), leashed_entity::KIND_LEASHED_KITE)
+}
+
+/// `GameContent.LeashedEntities.LeashedKite.MoveKite` (LeashedKite.cs:164).
+pub fn move_kite<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut fast_forward: bool) {
+    leashed_kite::copy_to_dummy(g, this);
+    g.leashed_kite.dummy.get().owner.set(255i32);
+    let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((255i32) as usize).get();
+    let mut vector: Vector2 = {
+        let v_ = leashed_kite::get_anchor_world_position(g, this);
+        player::entity_set_center(g, &player, v_.clone());
+        v_
+    };
+    if (this.leashed_kite_time_without_wind.get() == 0i32) {
+        let mut num: i32 = (if !((projectile::entity_get_center(g, &g.leashed_kite.dummy.get()).x - vector.x) < 0.0f32) { 1i32 } else { (-1i32) });
+        g.leashed_kite.dummy.get().sprite_direction.set(num);
+        player.direction.set(num);
+    }
+    this.leashed_kite_time_counter.set((this.leashed_kite_time_counter.get() + 0.016666668f32));
+    let mut info: kite_flying_info::Struct = {
+        let mut o_ = kite_flying_info::Struct::default();
+        o_.bob_offset = ((vector.x + (vector.y * 0.92f32)) * 0.0025f32);
+        o_.wind_in_world = this.leashed_kite_wind_current.get();
+        o_.cloud_alpha = this.leashed_kite_cloud_alpha.get();
+        o_.global_time = this.leashed_kite_time_counter.get();
+        o_.can_reel_through_blocks = false;
+        o_
+    };
+    if fast_forward {
+        info.global_time = 0.0f32;
+        info.bob_offset = 0.0f32;
+        unsafe { g.leashed_kite.dummy.get().local_ai.r() }.at((0i32) as usize).set(0.0f32);
+        unsafe { g.leashed_kite.dummy.get().local_ai.r() }.at((1i32) as usize).set(0.0f32);
+        let mut vector2: Vector2 = g.leashed_kite.dummy.get().position.get();
+        g.leashed_kite.dummy.get().position.set(Vector2::op_addition(
+            vector,
+            Vector2::op_multiply_vector2_f32(
+                utils::safe_normalize_vector2_vector2(
+                    g,
+                    Vector2::new_f32_f32((math::sign_f32(info.wind_in_world) as f32), ((-3.0f32) + (2.0f32 * info.cloud_alpha))),
+                    Vector2::zero(),
+                ),
+                (this.leashed_kite_kite_distance.get() + 2.0f32),
+            ),
+        ));
+        g.leashed_kite.dummy.get().velocity.set(Vector2::zero());
+        info.can_reel_through_blocks = true;
+        {
+            let mut num2: i32 = 10i32;
+            while (num2 > 0i32) {
+                projectile::kite_logic(g, &g.leashed_kite.dummy.get(), vector, info);
+                g.leashed_kite.dummy.get().position.set(Vector2::op_addition(
+                    g.leashed_kite.dummy.get().position.get(),
+                    Vector2::op_multiply_vector2_f32(g.leashed_kite.dummy.get().velocity.get(), (num2 as f32)),
+                ));
+                num2 -= 1;
+            }
+        }
+        info.can_reel_through_blocks = false;
+        let mut vector3: Vector2 = g.leashed_kite.dummy.get().velocity.get();
+        let mut vector4: Vector2 = Vector2::op_subtraction(g.leashed_kite.dummy.get().position.get(), vector);
+        g.leashed_kite.dummy.get().position.set(vector2);
+        if (vector3.y < 0.0f32) {
+            let mut num3: i32 = i32_f64(math::ceiling(((this.leashed_kite_kite_distance.get() / 16.0f32) as f64)));
+            let mut vector5: Vector2 = Vector2::op_division_vector2_f32(vector4, (num3 as f32));
+            {
+                let mut i: i32 = 0i32;
+                while (i < num3) {
+                    projectile::handle_movement(g, &g.leashed_kite.dummy.get(), {
+                        let x_ = vector5;
+                        g.leashed_kite.dummy.get().velocity.set(x_);
+                        x_
+                    });
+                    i += 1;
+                }
+            }
+            g.leashed_kite.dummy.get().velocity.set(vector3);
+        } else {
+            unsafe { g.leashed_kite.dummy.get().local_ai.r() }.at((0i32) as usize).set(300.0f32);
+            unsafe { g.leashed_kite.dummy.get().local_ai.r() }.at((1i32) as usize).set(1.0f32);
+            projectile::handle_movement(g, &g.leashed_kite.dummy.get(), {
+                let x_ = Vector2::new_f32_f32((((if (info.wind_in_world >= 0.0f32) { 1i32 } else { (-1i32) }) * 16i32) as f32), 8.0f32);
+                g.leashed_kite.dummy.get().velocity.set(x_);
+                x_
+            });
+            g.leashed_kite.dummy.get().velocity.set(Vector2::zero());
+        }
+        {
+            let mut num4: i32 = (unsafe { this.leashed_kite_old_pos.r() }.len() - 1i32);
+            while (num4 >= 0i32) {
+                unsafe { this.leashed_kite_old_pos.r() }.at((num4) as usize).set(g.leashed_kite.dummy.get().position.get());
+                unsafe { this.leashed_kite_old_rot.r() }.at((num4) as usize).set(g.leashed_kite.dummy.get().rotation.get());
+                unsafe { this.leashed_kite_old_sprite_direction.r() }.at((num4) as usize).set(g.leashed_kite.dummy.get().sprite_direction.get());
+                num4 -= 1;
+            }
+        }
+    } else {
+        cut::<()>("not translated: LeashedKite.cs:230 `Utils.Shift(oldPos, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)");
+        cut::<()>("not translated: LeashedKite.cs:231 `Utils.Shift(oldRot, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)");
+        cut::<()>("not translated: LeashedKite.cs:232 `Utils.Shift(oldSpriteDirection, 1)`: the generic method Terraria.Utils.Shift<T>(T[], int)");
+        unsafe { this.leashed_kite_old_pos.r() }.at((0i32) as usize).set(this.position.get());
+        unsafe { this.leashed_kite_old_rot.r() }.at((0i32) as usize).set(this.leashed_kite_rotation.get());
+        unsafe { this.leashed_kite_old_sprite_direction.r() }.at((0i32) as usize).set(this.leashed_kite_sprite_direction.get());
+        projectile::kite_logic(g, &g.leashed_kite.dummy.get(), vector, info);
+        projectile::handle_movement(g, &g.leashed_kite.dummy.get(), g.leashed_kite.dummy.get().velocity.get());
+        let mut resize_anchor: Vector2 = Default::default();
+        let mut col_width: i32 = Default::default();
+        let mut col_height: i32 = Default::default();
+        projectile::get_collision_params(g, &g.leashed_kite.dummy.get(), &mut resize_anchor, &mut col_width, &mut col_height);
+        if collision::solid_full_tiles(
+            g,
+            Vector2::op_subtraction(
+                projectile::entity_get_center(g, &g.leashed_kite.dummy.get()),
+                Vector2::op_multiply_vector2_vector2(Vector2::new_f32_f32((col_width as f32), (col_height as f32)), resize_anchor),
+            ),
+            Vector2::new_f32_f32((col_width as f32), (col_height as f32)),
+        ) {
+            projectile::entity_set_bottom(
+                g,
+                &g.leashed_kite.dummy.get(),
+                utils::move_towards_vector2_vector2_f32(g, projectile::entity_get_bottom(g, &g.leashed_kite.dummy.get()), vector, 2.0f32),
+            );
+        }
+    }
+    leashed_kite::copy_from_dummy(g, this);
+}
+
+/// `GameContent.LeashedEntities.LeashedKite.NetSend` (LeashedKite.cs:58).
+#[inline]
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Cut, mut full: bool) {
+    if full {
+        utils::write7_bit_encoded_int(g, writer, this.leashed_kite_proj_type.get());
+    }
+    utils::write_vector2(g, writer, this.position.get());
+    utils::write_packed_vector2(g, writer, this.velocity.get());
+    cut::<()>("System.IO.BinaryWriter.Write");
+    cut::<()>("System.IO.BinaryWriter.Write");
+    cut::<()>("System.IO.BinaryWriter.Write");
+    cut::<()>("System.IO.BinaryWriter.Write");
+}
+
+/// `GameContent.LeashedEntities.LeashedKite.SetDefaults` (LeashedKite.cs:51).
+#[inline]
+pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut proj_type: i32) {
+    this.leashed_kite_proj_type.set(proj_type);
+    projectile::set_defaults(g, &g.leashed_kite.dummy.get(), proj_type);
+    leashed_entity::set_size(g, this, projectile::entity_get_size(g, &g.leashed_kite.dummy.get()));
+}
+
+/// `GameContent.LeashedEntities.LeashedKite.Spawn` (LeashedKite.cs:247).
+#[inline]
+pub fn spawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut newly_added: bool) {
+    leashed_kite::copy_to_dummy(g, this);
+    let mut resize_anchor: Vector2 = Default::default();
+    let mut col_width: i32 = Default::default();
+    let mut col_height: i32 = Default::default();
+    projectile::get_collision_params(g, &g.leashed_kite.dummy.get(), &mut resize_anchor, &mut col_width, &mut col_height);
+    leashed_entity::set_center(
+        g,
+        this,
+        Vector2::op_subtraction(
+            leashed_kite::get_anchor_world_position(g, this),
+            Vector2::op_multiply_vector2_vector2(
+                Vector2::new_f32_f32((col_width as f32), (col_height as f32)),
+                Vector2::op_subtraction(Vector2::new_f32_f32(0.5f32, 1.0f32), resize_anchor),
+            ),
+        ),
+    );
+    if newly_added {
+        this.velocity.set(Vector2::new_f32_f32(0.0f32, (-5.0f32)));
+    } else {
+        this.velocity.set(Vector2::zero());
+    }
+    this.leashed_kite_rotation.set(0.0f32);
+    this.leashed_kite_wind_current.set({
+        let x_ = main::get_wind_for_visuals(g);
+        this.leashed_kite_wind_target.set(x_);
+        x_
+    });
+    this.leashed_kite_cloud_alpha.set(g.main.cloud_alpha.get());
+    leashed_kite::update_bool(g, this, !newly_added);
+}
+
+/// `GameContent.LeashedEntities.LeashedKite.Update` (LeashedKite.cs:122).
+pub fn update_bool<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut fast_forward: bool) {
+    if this.leashed_kite_old_pos.get().is_null() {
+        let mut num: i32 = unsafe { g.projectile_id_sets.trail_cache_length.r() }.at((this.leashed_kite_proj_type.get()) as usize).get();
+        this.leashed_kite_old_pos.set(Arr::<Vector2>::new(num));
+        this.leashed_kite_old_rot.set(Arr::<f32>::new(num));
+        this.leashed_kite_old_sprite_direction.set(Arr::<i32>::new(num));
+    }
+    if leashed_entity::nearby_sections_missing(g, this, 3i32) {
+        return;
+    }
+    if (fast_forward
+        || (Vector2::distance_squared_vector2_vector2(this.position.get(), unsafe { this.leashed_kite_old_pos.r() }.at((0i32) as usize).get()) > 256.0f32))
+    {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.leashed_kite_old_pos.r() }.len()) {
+                unsafe { this.leashed_kite_old_pos.r() }.at((i) as usize).set(this.position.get());
+                unsafe { this.leashed_kite_old_rot.r() }.at((i) as usize).set(this.leashed_kite_rotation.get());
+                unsafe { this.leashed_kite_old_sprite_direction.r() }.at((i) as usize).set(this.leashed_kite_sprite_direction.get());
+                i += 1;
+            }
+        }
+    }
+    {
+        this.leashed_kite_wind_target.set(main::get_wind_for_visuals(g));
+        this.leashed_kite_cloud_alpha.set(g.main.cloud_alpha.get());
+    }
+    if world_gen::in_a_place_with_wind_vector2_i32_i32(g, this.position.get(), this.width.get(), this.height.get()) {
+        this.leashed_kite_wind_current.set(
+            (if fast_forward {
+                this.leashed_kite_wind_target.get()
+            } else {
+                math_helper::lerp(this.leashed_kite_wind_current.get(), this.leashed_kite_wind_target.get(), 0.05f32)
+            }),
+        );
+    } else {
+        this.leashed_kite_wind_target.set(0.0f32);
+    }
+    let mut flag: bool = (math::abs_f32(this.leashed_kite_wind_current.get()) >= 0.2f32);
+    this.leashed_kite_time_without_wind
+        .set((if !flag { (if fast_forward { 3600i32 } else { (this.leashed_kite_time_without_wind.get() + 1i32) }) } else { 0i32 }));
+    this.leashed_kite_kite_distance.set(utils::remap_f32_f32_f32_f32_f32_bool(
+        g,
+        (this.leashed_kite_time_without_wind.get() as f32),
+        120.0f32,
+        420.0f32,
+        250.0f32,
+        48.0f32,
+        true,
+    ));
+    leashed_kite::move_kite(g, this, fast_forward);
+    this.leashed_kite_net_offset.set(utils::move_towards_vector2_vector2_f32(g, this.leashed_kite_net_offset.get(), Vector2::zero(), 2.0f32));
+}

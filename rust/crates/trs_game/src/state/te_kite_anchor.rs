@@ -19,10 +19,38 @@ pub fn class_start<'a>(g: &'a Gen) {
     }
 }
 
+/// `GameContent.Tile_Entities.TEKiteAnchor.CreateLeashedEntity` (TEKiteAnchor.cs:51).
+#[inline]
+pub fn create_leashed_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<leashed_entity::Object> {
+    if (this.te_leashed_entity_anchor_with_item_item_type.get() <= 0i32) {
+        return Default::default();
+    }
+    let mut leashed_kite: Ref<leashed_entity::Object> = {
+        let c_ = leashed_entity::v_new_instance(g, &g.leashed_kite.prototype.get());
+        if c_.is_null() || leashed_kite::is(&c_) {
+            c_
+        } else {
+            throw("InvalidCastException")
+        }
+    };
+    leashed_kite::set_defaults(
+        g,
+        &leashed_kite,
+        g.content_samples.items_by_type.get().get(&this.te_leashed_entity_anchor_with_item_item_type.get()).shoot.get(),
+    );
+    return leashed_kite.clone();
+}
+
 /// `GameContent.Tile_Entities.TEKiteAnchor.GenerateInstance` (TEKiteAnchor.cs:31).
 #[inline]
 pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {
     return te_kite_anchor::new(g);
+}
+
+/// `GameContent.Tile_Entities.TEKiteAnchor.Hook_AfterPlacement` (TEKiteAnchor.cs:41).
+#[inline]
+pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    return te_leashed_entity_anchor_with_item::place_from_player_placement_hook(g, x, y, (g.te_kite_anchor.my_entity_id.get() as i32));
 }
 
 /// `GameContent.Tile_Entities.TEKiteAnchor.Kill` (TEKiteAnchor.cs:36).
@@ -46,4 +74,14 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     };
     init(g, &o_);
     o_
+}
+
+/// `GameContent.Tile_Entities.TEKiteAnchor.RegisterTileEntityID` (TEKiteAnchor.cs:16).
+#[inline]
+pub fn register_tile_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut assigned_id: i32) {
+    this.type_.set({
+        let x_ = (assigned_id as u8);
+        g.te_kite_anchor.my_entity_id.set(x_);
+        x_
+    });
 }

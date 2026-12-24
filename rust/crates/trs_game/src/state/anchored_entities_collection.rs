@@ -13,3 +13,15 @@ impl trs_worldgen::check::Fields for Object {
         f("_anchoredPlayers", &self.anchored_players);
     }
 }
+
+/// `DataStructures.AnchoredEntitiesCollection..ctor` (AnchoredEntitiesCollection.cs:21).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<anchored_entities_collection::Object> {
+    let this_ = Ref::new(anchored_entities_collection::Object::default());
+    let this = &this_;
+
+    this.anchored_np_cs.set(List::<anchored_entities_collection_index_point_pair::Struct>::new());
+    this.anchored_players.set(List::<anchored_entities_collection_index_point_pair::Struct>::new());
+
+    this_.clone()
+}

@@ -131,6 +131,129 @@ impl Statics {
     }
 }
 
+/// `ObjectData.TileObjectData.addAlternate` (TileObjectData.cs:2098).
+#[inline]
+pub fn add_alternate<'a>(g: &'a Gen, mut base_style: i32) {
+    tile_object_data::calculate(g, &g.tile_object_data.new_alternate.get());
+    if !g.tile_object_data.new_tile.get().has_own_alternates.get() {
+        tile_object_data::set_alternates2(g, &g.tile_object_data.new_tile.get(), List::<Ref<tile_object_data::Object>>::new());
+    }
+    tile_object_data::set_style(g, &g.tile_object_data.new_alternate.get(), base_style);
+    g.tile_object_data.new_alternate.get().parent.set(g.tile_object_data.new_tile.get());
+    tile_object_data::get_alternates2(g, &g.tile_object_data.new_tile.get()).add(g.tile_object_data.new_alternate.get());
+    g.tile_object_data.new_alternate.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+}
+
+/// `ObjectData.TileObjectData.addBaseTile` (TileObjectData.cs:2001).
+#[inline]
+pub fn add_base_tile<'a>(g: &'a Gen, base_tile: &mut Ref<tile_object_data::Object>) {
+    tile_object_data::calculate(g, &g.tile_object_data.new_tile.get());
+    (*base_tile) = g.tile_object_data.new_tile.get();
+    (*base_tile).parent.set(g.tile_object_data.base_object.get());
+    g.tile_object_data.new_tile.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+}
+
+/// `ObjectData.TileObjectData.addSubTile` (TileObjectData.cs:2073).
+#[inline]
+pub fn add_sub_tile_i32<'a>(g: &'a Gen, mut style: i32) {
+    tile_object_data::calculate(g, &g.tile_object_data.new_sub_tile.get());
+    let mut list: List<Ref<tile_object_data::Object>> = Default::default();
+    if !g.tile_object_data.new_tile.get().has_own_sub_tiles.get() {
+        list = List::<Ref<tile_object_data::Object>>::new();
+        tile_object_data::set_sub_tiles2(g, &g.tile_object_data.new_tile.get(), list.clone());
+    } else {
+        list = tile_object_data::get_sub_tiles2(g, &g.tile_object_data.new_tile.get());
+    }
+    if (list.count() <= style) {
+        {
+            let mut i: i32 = list.count();
+            while (i <= style) {
+                list.add(Default::default());
+                i += 1;
+            }
+        }
+    }
+    g.tile_object_data.new_sub_tile.get().parent.set(g.tile_object_data.new_tile.get());
+    list.set(style, g.tile_object_data.new_sub_tile.get());
+    g.tile_object_data.new_sub_tile.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+}
+
+/// `ObjectData.TileObjectData.addSubTile` (TileObjectData.cs:2016).
+pub fn add_sub_tile_i32s<'a>(g: &'a Gen, mut styles: Arr<i32>) {
+    tile_object_data::calculate(g, &g.tile_object_data.new_sub_tile.get());
+    {
+        let s1_ = styles.clone();
+        for i1_ in 0..s1_.len() {
+            let mut num: i32 = s1_.at(i1_ as usize).get();
+            let mut list: List<Ref<tile_object_data::Object>> = Default::default();
+            if !g.tile_object_data.new_tile.get().has_own_sub_tiles.get() {
+                list = List::<Ref<tile_object_data::Object>>::new();
+                tile_object_data::set_sub_tiles2(g, &g.tile_object_data.new_tile.get(), list.clone());
+            } else {
+                list = tile_object_data::get_sub_tiles2(g, &g.tile_object_data.new_tile.get());
+            }
+            if (list.count() <= num) {
+                {
+                    let mut j: i32 = list.count();
+                    while (j <= num) {
+                        list.add(Default::default());
+                        j += 1;
+                    }
+                }
+            }
+            g.tile_object_data.new_sub_tile.get().parent.set(g.tile_object_data.new_tile.get());
+            list.set(num, g.tile_object_data.new_sub_tile.get());
+        }
+    }
+    g.tile_object_data.new_sub_tile.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+}
+
+/// `ObjectData.TileObjectData.addSubTileRange` (TileObjectData.cs:2044).
+pub fn add_sub_tile_range<'a>(g: &'a Gen, mut start_style: i32, mut style_count: i32) {
+    tile_object_data::calculate(g, &g.tile_object_data.new_sub_tile.get());
+    {
+        let mut i: i32 = 0i32;
+        while (i < style_count) {
+            let mut num: i32 = (start_style + i);
+            let mut list: List<Ref<tile_object_data::Object>> = Default::default();
+            if !g.tile_object_data.new_tile.get().has_own_sub_tiles.get() {
+                list = List::<Ref<tile_object_data::Object>>::new();
+                tile_object_data::set_sub_tiles2(g, &g.tile_object_data.new_tile.get(), list.clone());
+            } else {
+                list = tile_object_data::get_sub_tiles2(g, &g.tile_object_data.new_tile.get());
+            }
+            if (list.count() <= num) {
+                {
+                    let mut j: i32 = list.count();
+                    while (j <= num) {
+                        list.add(Default::default());
+                        j += 1;
+                    }
+                }
+            }
+            g.tile_object_data.new_sub_tile.get().parent.set(g.tile_object_data.new_tile.get());
+            list.set(num, g.tile_object_data.new_sub_tile.get());
+            i += 1;
+        }
+    }
+    g.tile_object_data.new_sub_tile.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+}
+
+/// `ObjectData.TileObjectData.addTile` (TileObjectData.cs:2009).
+#[inline]
+pub fn add_tile<'a>(g: &'a Gen, mut tile_type: i32) {
+    tile_object_data::calculate(g, &g.tile_object_data.new_tile.get());
+    g.tile_object_data.data.get().set(tile_type, g.tile_object_data.new_tile.get());
+    g.tile_object_data.new_tile.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+}
+
+/// `ObjectData.TileObjectData.ApplyNaturalObjectRules` (TileObjectData.cs:1847).
+#[inline]
+pub fn apply_natural_object_rules<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) {
+    tile_object_data::set_uses_custom_can_place2(g, this, false);
+    tile_object_data::set_uses_global_liquid_checks(g, this, true);
+}
+
 /// `ObjectData.TileObjectData.Calculate` (TileObjectData.cs:1805).
 pub fn calculate<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) {
     if this.tile_object_coords.get().calculated.get() {
@@ -195,6 +318,52 @@ pub fn class_start<'a>(g: &'a Gen) {
     }
 }
 
+/// `ObjectData.TileObjectData.CopyFrom` (TileObjectData.cs:1698).
+#[inline]
+pub fn copy_from<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut copy: Ref<tile_object_data::Object>) {
+    if !copy.is_null() {
+        this.uses_custom_can_place.set(copy.uses_custom_can_place.get());
+        this.use_global_liquid_checks.set(copy.use_global_liquid_checks.get());
+        this.alternates.set(copy.alternates.get());
+        this.anchor.set(copy.anchor.get());
+        this.anchor_tiles.set(copy.anchor_tiles.get());
+        this.tile_object_base.set(copy.tile_object_base.get());
+        this.liquid_death.set(copy.liquid_death.get());
+        this.liquid_placement.set(copy.liquid_placement.get());
+        this.placement_hooks.set(copy.placement_hooks.get());
+        this.tile_object_draw.set(copy.tile_object_draw.get());
+        this.tile_object_style.set(copy.tile_object_style.get());
+        this.tile_object_coords.set(copy.tile_object_coords.get());
+    }
+}
+
+/// `ObjectData.TileObjectData.FullCopyFrom` (TileObjectData.cs:1722).
+#[inline]
+pub fn full_copy_from_tile_object_data<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut copy: Ref<tile_object_data::Object>) {
+    if !copy.is_null() {
+        this.uses_custom_can_place.set(copy.uses_custom_can_place.get());
+        this.use_global_liquid_checks.set(copy.use_global_liquid_checks.get());
+        this.alternates.set(copy.alternates.get());
+        this.anchor.set(copy.anchor.get());
+        this.anchor_tiles.set(copy.anchor_tiles.get());
+        this.tile_object_base.set(copy.tile_object_base.get());
+        this.liquid_death.set(copy.liquid_death.get());
+        this.liquid_placement.set(copy.liquid_placement.get());
+        this.placement_hooks.set(copy.placement_hooks.get());
+        this.tile_object_draw.set(copy.tile_object_draw.get());
+        this.tile_object_style.set(copy.tile_object_style.get());
+        this.tile_object_coords.set(copy.tile_object_coords.get());
+        this.sub_tiles.set(tile_object_sub_tiles_module::new(g, copy.sub_tiles.get(), Default::default()));
+        this.has_own_sub_tiles.set(true);
+    }
+}
+
+/// `ObjectData.TileObjectData.FullCopyFrom` (TileObjectData.cs:1717).
+#[inline]
+pub fn full_copy_from_u16<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut tile_type: u16) {
+    tile_object_data::full_copy_from_tile_object_data(g, this, tile_object_data::get_tile_data_i32_i32_i32(g, (tile_type as i32), 0i32, 0i32));
+}
+
 /// `ObjectData.TileObjectData.get_Alternates` (TileObjectData.cs:172).
 #[inline]
 pub fn get_alternates2<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> List<Ref<tile_object_data::Object>> {
@@ -255,6 +424,27 @@ pub fn get_coordinate_width<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>
     return this.tile_object_coords.get().width.get();
 }
 
+/// `ObjectData.TileObjectData.get_DrawFrameOffsets` (TileObjectData.cs:1462).
+#[inline]
+pub fn get_draw_frame_offsets<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> Arr2<Rectangle> {
+    if this.tile_object_coords.get().is_null() {
+        return tile_object_data::get_draw_frame_offsets(g, &g.tile_object_data.base_object.get());
+    }
+    return this.tile_object_coords.get().draw_frame_offsets.get();
+}
+
+/// `ObjectData.TileObjectData.get_GetStyleOverride` (TileObjectData.cs:730).
+#[inline]
+pub fn get_get_style_override<'a>(
+    g: &'a Gen,
+    this: &Ref<tile_object_data::Object>,
+) -> Fun<dyn for<'x> Fn(&'x Gen, TileRef<'x>, Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object>> {
+    if this.placement_hooks.get().is_null() {
+        return tile_object_data::get_get_style_override(g, &g.tile_object_data.base_object.get());
+    }
+    return this.placement_hooks.get().get_style_method.get();
+}
+
 /// `ObjectData.TileObjectData.get_Height` (TileObjectData.cs:1215).
 #[inline]
 pub fn get_height<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> i32 {
@@ -273,6 +463,15 @@ pub fn get_lava_death<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> b
     return this.liquid_death.get().lava.get();
 }
 
+/// `ObjectData.TileObjectData.get_Origin` (TileObjectData.cs:1254).
+#[inline]
+pub fn get_origin<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> point16::Struct {
+    if this.tile_object_base.get().is_null() {
+        return tile_object_data::get_origin(g, &g.tile_object_data.base_object.get());
+    }
+    return this.tile_object_base.get().origin.get();
+}
+
 /// `ObjectData.TileObjectData.get_RandomStyleRange` (TileObjectData.cs:1320).
 #[inline]
 pub fn get_random_style_range<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> i32 {
@@ -289,6 +488,15 @@ pub fn get_style<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> i32 {
         return tile_object_data::get_style(g, &g.tile_object_data.base_object.get());
     }
     return this.tile_object_style.get().style.get();
+}
+
+/// `ObjectData.TileObjectData.GetStyle_Detritus` (TileObjectData.cs:5295).
+#[inline]
+pub fn get_style_detritus<'a>(g: &'a Gen, mut tile: TileRef<'a>, mut current: Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object> {
+    if ((tile.frame_y.get() as i32) >= 36i32) {
+        return tile_object_data::get_sub_tiles2(g, &current).get(0i32);
+    }
+    return current.clone();
 }
 
 /// `ObjectData.TileObjectData.get_StyleHorizontal` (TileObjectData.cs:945).
@@ -316,6 +524,30 @@ pub fn get_style_multiplier<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>
         return tile_object_data::get_style_multiplier(g, &g.tile_object_data.base_object.get());
     }
     return this.tile_object_style.get().style_multiplier.get();
+}
+
+/// `ObjectData.TileObjectData.GetStyle_SmallPiles` (TileObjectData.cs:5304).
+#[inline]
+pub fn get_style_small_piles<'a>(g: &'a Gen, mut tile: TileRef<'a>, mut current: Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object> {
+    if ((tile.frame_y.get() as i32) >= 18i32) {
+        return tile_object_data::get_sub_tiles2(g, &current).get(0i32);
+    }
+    return current.clone();
+}
+
+/// `ObjectData.TileObjectData.GetStyle_Stalactite` (TileObjectData.cs:5313).
+#[inline]
+pub fn get_style_stalactite<'a>(g: &'a Gen, mut tile: TileRef<'a>, mut current: Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object> {
+    if ((tile.frame_y.get() as i32) >= 90i32) {
+        return tile_object_data::get_sub_tiles2(g, &current).get(2i32);
+    }
+    if ((tile.frame_y.get() as i32) >= 72i32) {
+        return tile_object_data::get_sub_tiles2(g, &current).get(1i32);
+    }
+    if ((tile.frame_y.get() as i32) >= 36i32) {
+        return tile_object_data::get_sub_tiles2(g, &current).get(0i32);
+    }
+    return current.clone();
 }
 
 /// `ObjectData.TileObjectData.get_StyleWrapLimit` (TileObjectData.cs:1011).
@@ -388,8 +620,10 @@ pub fn get_tile_data_tile<'a>(g: &'a Gen, mut get_tile: TileRef<'a>) -> Ref<tile
     let mut num4: i32 = (if !tile_object_data::get_style_horizontal(g, &tile_object_data) { ((num * num3) + num2) } else { ((num2 * num3) + num) });
     let mut num5: i32 = (num4 / tile_object_data::get_style_multiplier(g, &tile_object_data));
     let mut num6: i32 = (num4 % tile_object_data::get_style_multiplier(g, &tile_object_data));
-    if let Some(d_) = crate::given::tile_style(g, &get_tile, &tile_object_data) {
-        return d_;
+    let mut get_style_override: Fun<dyn for<'x> Fn(&'x Gen, TileRef<'x>, Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object>> =
+        tile_object_data::get_get_style_override(g, &tile_object_data);
+    if !get_style_override.is_null() {
+        return get_style_override.f()(g, get_tile, tile_object_data.clone());
     }
     let mut style_line_skip: i32 = tile_object_data::get_style_line_skip(g, &tile_object_data);
     if (style_line_skip > 1i32) {
@@ -450,10 +684,4526 @@ pub fn get_width<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) -> i32 {
     return this.tile_object_base.get().width.get();
 }
 
+/// `ObjectData.TileObjectData.Initialize` (TileObjectData.cs:2111).
+pub fn initialize<'a>(g: &'a Gen) {
+    let mut anchor_invalid_tiles: Arr<i32> = Arr::<i32>::from_vec(vec![127i32, 138i32, 664i32, 665i32, 484i32, 711i32, 712i32, 713i32, 714i32, 715i32, 716i32]);
+    g.tile_object_data.base_object.set(tile_object_data::new(g, Default::default()));
+    tile_object_data::setup_base_object(g, &g.tile_object_data.base_object.get());
+    g.tile_object_data.data.set(List::<Ref<tile_object_data::Object>>::new());
+    {
+        let mut i: i32 = 0i32;
+        while (i < (g.tile_id.count.get() as i32)) {
+            g.tile_object_data.data.get().add(Default::default());
+            i += 1;
+        }
+    }
+    g.tile_object_data.new_tile.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+    g.tile_object_data.new_sub_tile.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+    g.tile_object_data.new_alternate.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 27i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 27i32);
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![13i32, 43i32, 47i32]));
+    tile_object_data::add_tile(g, 19i32);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 27i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 27i32);
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 427i32);
+    {
+        let mut j: i32 = 435i32;
+        while (j <= 439i32) {
+            tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+            tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+            tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+            tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+            tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 27i32);
+            tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 27i32);
+            tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), false);
+            tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+            tile_object_data::add_tile(g, j);
+            j += 1;
+        }
+    }
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 8i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 7i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 3i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_hook_place_override(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("world_gen::place_xmas_tree_direct", Rc::new(world_gen::place_xmas_tree_direct)), (-1i32), 0i32, true),
+    );
+    tile_object_data::set_coordinate_heights(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32, 16i32, 16i32, 16i32, 16i32]),
+    );
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 0i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 171i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 64i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![38i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 32i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-20i32));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f3_ = &g.tile_object_data.style_dye;
+        let mut m3_ = f3_.get();
+        tile_object_data::add_base_tile(g, &mut m3_);
+        f3_.set(m3_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_dye.get());
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style_dye.get());
+    tile_object_data::set_anchor_valid_walls(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::new(1i32));
+    tile_object_data::add_sub_tile_i32(g, 3i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style_dye.get());
+    tile_object_data::set_anchor_valid_walls(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::new(1i32));
+    tile_object_data::add_sub_tile_i32(g, 4i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style_dye.get());
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 3i32);
+    tile_object_data::add_sub_tile_i32(g, 5i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style_dye.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![80i32]));
+    tile_object_data::set_anchor_left(g, &g.tile_object_data.new_sub_tile.get(), anchor_data::new(g, 64i32, 1i32, 1i32));
+    tile_object_data::set_anchor_right(g, &g.tile_object_data.new_sub_tile.get(), anchor_data::new(g, 64i32, 1i32, 1i32));
+    tile_object_data::add_sub_tile_i32(g, 6i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style_dye.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_sub_tile.get(), (-6i32));
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_sub_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        anchor_data::new(g, 64i32, tile_object_data::get_width(g, &g.tile_object_data.new_sub_tile.get()), 0i32),
+    );
+    tile_object_data::add_sub_tile_i32(g, 7i32);
+    tile_object_data::add_tile(g, 227i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_dye.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![20i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 20i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 5i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 579i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 36i32);
+    tile_object_data::set_style_line_skip(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, 2i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![19i32, 48i32]));
+    tile_object_data::add_tile(g, 10i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 1i32, 1i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 1i32, 1i32, 0i32));
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 36i32);
+    tile_object_data::set_style_line_skip(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, 2i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 1i32, 1i32, 1i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 1i32, 1i32, 1i32));
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 1i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 1i32, 1i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 1i32, 1i32, 1i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 1i32, 1i32, 1i32));
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 1i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 1i32, 1i32, 1i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 1i32, 1i32, 1i32));
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 1i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![19i32, 48i32]));
+    tile_object_data::add_tile(g, 11i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 5i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![18i32, 16i32, 16i32, 16i32, 18i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 2i32);
+    {
+        let mut k: i32 = 1i32;
+        while (k < 5i32) {
+            tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+            tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, k));
+            tile_object_data::add_alternate(g, 0i32);
+            k += 1;
+        }
+    }
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    {
+        let mut l: i32 = 1i32;
+        while (l < 5i32) {
+            tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+            tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, l));
+            tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+            tile_object_data::add_alternate(g, 1i32);
+            l += 1;
+        }
+    }
+    tile_object_data::add_tile(g, 388i32);
+    tile_object_data::full_copy_from_u16(g, &g.tile_object_data.new_tile.get(), 388u16);
+    tile_object_data::add_tile(g, 389i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 4i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    {
+        let f6_ = &g.tile_object_data.style_on_table1x1;
+        let mut m6_ = f6_.get();
+        tile_object_data::add_base_tile(g, &mut m6_);
+        f6_.set(m6_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_on_table1x1.get());
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 13i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_on_table1x1.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![20i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-4i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![25i32, 41i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 39i32);
+    tile_object_data::add_tile(g, 33i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_on_table1x1.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![20i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-4i32));
+    tile_object_data::add_tile(g, 49i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_on_table1x1.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 7i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("te_food_platter::hook_after_placement", Rc::new(te_food_platter::hook_after_placement)), (-1i32), 0i32, true),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 520i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_on_table1x1.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![20i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-4i32));
+    tile_object_data::add_tile(g, 372i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_on_table1x1.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![20i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-4i32));
+    tile_object_data::add_tile(g, 646i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_on_table1x1.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 50i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_on_table1x1.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 707i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_on_table1x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 7i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 494i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_on_table1x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 15i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 78i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_on_table1x1.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![20i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-4i32));
+    tile_object_data::add_tile(g, 174i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 2i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    {
+        let f7_ = &g.tile_object_data.style1x_x;
+        let mut m7_ = f7_.get();
+        tile_object_data::add_base_tile(g, &mut m7_);
+        f7_.set(m7_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x_x.get());
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(37i32));
+    tile_object_data::set_style_line_skip(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![23i32, 42i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 40i32);
+    tile_object_data::add_tile(g, 93i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 5i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::add_tile(g, 92i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x_x.get());
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 453i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 521i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f8_ = &g.tile_object_data.style1x2_top;
+        let mut m8_ = f8_.get();
+        tile_object_data::add_base_tile(g, &mut m8_);
+        f8_.set(m8_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2_top.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 256i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-10i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::add_tile(g, 270i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2_top.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 256i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-10i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::add_tile(g, 271i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2_top.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 256i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-10i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::add_tile(g, 581i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2_top.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 256i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-10i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::add_tile(g, 660i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2_top.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_tile.get(), 10i32);
+    tile_object_data::set_draw_frame_offsets(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Arr2::<Rectangle>::from_vec(1i32, 2i32, vec![Rectangle::new(0i32, 0i32, 20i32, 0i32), Rectangle::new(0i32, (-2i32), 20i32, 28i32)]),
+    );
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 681i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_alternate_tiles(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Arr::<i32>::from_vec(vec![213i32, 366i32, 365i32, 353i32, 214i32, 449i32, 450i32, 451i32]),
+    );
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(
+            g,
+            Fun::Method("te_dead_cells_display_jar::hook_after_placement", Rc::new(te_dead_cells_display_jar::hook_after_placement)),
+            (-1i32),
+            0i32,
+            true,
+        ),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 256i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-10i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_draw_frame_offsets(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        Arr2::<Rectangle>::from_vec(1i32, 2i32, vec![Rectangle::new(20i32, 0i32, 20i32, 0i32), Rectangle::new(20i32, (-2i32), 20i32, 28i32)]),
+    );
+    tile_object_data::add_sub_tile_i32(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_draw_frame_offsets(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        Arr2::<Rectangle>::from_vec(1i32, 2i32, vec![Rectangle::new(40i32, 0i32, 20i32, 0i32), Rectangle::new(40i32, (-2i32), 20i32, 28i32)]),
+    );
+    tile_object_data::add_sub_tile_i32(g, 2i32);
+    tile_object_data::add_tile(g, 698i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2_top.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 256i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-10i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::add_tile(g, 572i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2_top.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(56i32));
+    tile_object_data::set_style_line_skip_visual_override(g, &g.tile_object_data.new_tile.get(), Some(2i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 256i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-10i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![32i32, 48i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 46i32);
+    tile_object_data::add_tile(g, 42i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2_top.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 649i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 111i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 256i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-10i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::add_tile(g, 91i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 1i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 487i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 1i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    {
+        let f9_ = &g.tile_object_data.style4x2;
+        let mut m9_ = f9_.get();
+        tile_object_data::add_base_tile(g, &mut m9_);
+        f9_.set(m9_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style4x2.get());
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![25i32, 42i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_alternates2(g, &g.tile_object_data.new_sub_tile.get(), List::<Ref<tile_object_data::Object>>::new());
+    tile_object_data::set_draw_style_offset(g, &g.tile_object_data.new_sub_tile.get(), (-112i32));
+    tile_object_data::set_draw_frame_offsets(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        Arr2::<Rectangle>::from_vec(
+            4i32,
+            2i32,
+            vec![
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+            ],
+        ),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_sub_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::calculate(g, &g.tile_object_data.new_alternate.get());
+    tile_object_data::set_style(g, &g.tile_object_data.new_alternate.get(), 1i32);
+    g.tile_object_data.new_alternate.get().parent.set(g.tile_object_data.new_sub_tile.get());
+    tile_object_data::get_alternates2(g, &g.tile_object_data.new_sub_tile.get()).add(g.tile_object_data.new_alternate.get());
+    g.tile_object_data.new_alternate.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![56i32, 57i32, 58i32, 59i32, 60i32, 61i32, 62i32, 63i32, 64i32]));
+    tile_object_data::add_tile(g, 90i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style4x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_coordinate_padding_fix(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, (-2i32)));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![8i32, 42i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_alternates2(g, &g.tile_object_data.new_sub_tile.get(), List::<Ref<tile_object_data::Object>>::new());
+    tile_object_data::set_draw_style_offset(g, &g.tile_object_data.new_sub_tile.get(), (-112i32));
+    tile_object_data::set_draw_frame_offsets(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        Arr2::<Rectangle>::from_vec(
+            4i32,
+            2i32,
+            vec![
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+                Rectangle::new(144i32, 0i32, 0i32, 0i32),
+            ],
+        ),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_sub_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::calculate(g, &g.tile_object_data.new_alternate.get());
+    tile_object_data::set_style(g, &g.tile_object_data.new_alternate.get(), 1i32);
+    g.tile_object_data.new_alternate.get().parent.set(g.tile_object_data.new_sub_tile.get());
+    tile_object_data::get_alternates2(g, &g.tile_object_data.new_sub_tile.get()).add(g.tile_object_data.new_alternate.get());
+    g.tile_object_data.new_alternate.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![56i32, 57i32, 58i32, 59i32, 60i32, 61i32, 62i32, 63i32, 64i32]));
+    tile_object_data::add_tile(g, 79i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 3i32, 2i32, 1i32));
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 209i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 1i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 13i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    {
+        let f10_ = &g.tile_object_data.style_small_cage;
+        let mut m10_ = f10_.get();
+        tile_object_data::add_base_tile(g, &mut m10_);
+        f10_.set(m10_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 285i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 286i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 582i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 619i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 298i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 299i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 310i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 532i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 533i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 339i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 538i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 555i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 556i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 629i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 3i32, 2i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 13i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f11_ = &g.tile_object_data.style6x3;
+        let mut m11_ = f11_.get();
+        tile_object_data::add_base_tile(g, &mut m11_);
+        f11_.set(m11_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 275i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 276i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 413i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 414i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 277i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 278i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 279i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 280i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 281i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 632i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 640i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 643i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 644i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 645i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 710i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 296i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 297i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 309i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 550i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 551i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 553i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 554i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 558i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 559i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 599i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 600i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 601i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 602i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 603i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 604i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 605i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 606i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 607i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 608i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 609i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 610i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 611i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 612i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 5i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 2i32, 3i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f12_ = &g.tile_object_data.style5x4;
+        let mut m12_ = f12_.get();
+        tile_object_data::add_base_tile(g, &mut m12_);
+        f12_.set(m12_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style5x4.get());
+    tile_object_data::add_tile(g, 464i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style5x4.get());
+    tile_object_data::add_tile(g, 466i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f13_ = &g.tile_object_data.style2x1;
+        let mut m13_ = f13_.get();
+        tile_object_data::add_base_tile(g, &mut m13_);
+        f13_.set(m13_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 4i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 29i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 4i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 103i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 4i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 462i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x1.get());
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(56i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![18i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![14i32, 43i32]));
+    tile_object_data::add_tile(g, 18i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x1.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![18i32]));
+    tile_object_data::add_tile(g, 16i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x1.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 134i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x1.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_left(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_right(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 387i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x1.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 53i32);
+    tile_object_data::add_tile(g, 649i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x1.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 128i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-2i32));
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 128i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-2i32));
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::add_tile(g, 443i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f14_ = &g.tile_object_data.style2x_x;
+        let mut m14_ = f14_.get();
+        tile_object_data::add_base_tile(g, &mut m14_);
+        f14_.set(m14_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 5i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 4i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 547i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 5i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 4i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 623i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 3i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 207i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 18i32]));
+    tile_object_data::add_tile(g, 410i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 480i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 509i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 657i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 658i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 720i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 721i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 1i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 725i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::add_tile(g, 489i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 7i32);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 7i32);
+    tile_object_data::add_tile(g, 349i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::add_tile(g, 337i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 15i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 560i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 649i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 3072i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-10i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::add_tile(g, 465i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 137i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 531i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::add_tile(g, 320i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::add_tile(g, 456i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("te_training_dummy::hook_after_placement", Rc::new(te_training_dummy::hook_after_placement)), (-1i32), 0i32, false),
+    );
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 378i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 55i32);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 165i32);
+    tile_object_data::add_tile(g, 105i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 2i32));
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::add_tile(g, 545i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 5i32);
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(56i32));
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 4i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![17i32, 43i32]));
+    tile_object_data::add_tile(g, 104i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 2i32));
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 128i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 2i32));
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 506i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 2i32));
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 269i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 2i32));
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_draw_style_offset(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("te_display_doll::hook_after_placement", Rc::new(te_display_doll::hook_after_placement)), (-1i32), 0i32, false),
+    );
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), anchor_invalid_tiles.clone());
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 470i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 649i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 3072i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-10i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::add_tile(g, 591i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 649i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 3072i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-10i32));
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::add_tile(g, 592i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 15i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    {
+        let f15_ = &g.tile_object_data.style3x3;
+        let mut m15_ = f15_.get();
+        tile_object_data::add_base_tile(g, &mut m15_);
+        f15_.set(m15_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 5i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 7i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 8i32);
+    tile_object_data::add_tile(g, 548i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 5i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 4i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_tile.get(), 0i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 613i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 5i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_tile.get(), 0i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 614i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 9i32, 1i32, 1i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 37i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_style_line_skip(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![32i32, 48i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 46i32);
+    tile_object_data::add_tile(g, 34i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 2i32, 0i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 9i32, 1i32, 1i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::add_tile(g, 454i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 1i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f16_ = &g.tile_object_data.style3x2;
+        let mut m16_ = f16_.get();
+        tile_object_data::add_base_tile(g, &mut m16_);
+        f16_.set(m16_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 13i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_height(g, &g.tile_object_data.new_sub_tile.get(), 1i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_sub_tile.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::add_sub_tile_i32(g, 25i32);
+    tile_object_data::add_tile(g, 14i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 11i32);
+    tile_object_data::add_tile(g, 469i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(37i32));
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("chest::find_empty_chest", Rc::new(chest::find_empty_chest)), (-1i32), 0i32, true),
+    );
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("chest::after_placement_hook", Rc::new(chest::after_placement_hook)), (-1i32), 0i32, false),
+    );
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), anchor_invalid_tiles.clone());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![9i32, 42i32]));
+    tile_object_data::add_tile(g, 88i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_tile.get(), 0i32);
+    tile_object_data::add_tile(g, 237i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 244i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 647i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 35i32);
+    tile_object_data::add_tile(g, 648i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 706i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 651i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::add_tile(g, 26i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::add_tile(g, 695i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::add_tile(g, 86i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 377i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(37i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![15i32, 42i32]));
+    tile_object_data::add_tile(g, 87i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::add_tile(g, 486i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 488i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 704i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 9i32);
+    tile_object_data::add_tile(g, 705i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 9i32);
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::add_tile(g, 530i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(37i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![10i32, 46i32]));
+    tile_object_data::add_tile(g, 89i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::add_tile(g, 114i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![59i32, 70i32]));
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![32i32, 33i32, 34i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        Arr::<i32>::from_vec(vec![147i32, 161i32, 163i32, 200i32, 164i32, 162i32, 224i32]),
+    );
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![26i32, 27i32, 28i32, 29i32, 30i32, 31i32]));
+    tile_object_data::add_tile(g, 186i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 35i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![59i32, 60i32, 226i32]));
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![0i32, 1i32, 2i32, 3i32, 4i32, 5i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![57i32, 58i32, 75i32, 76i32]));
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![6i32, 7i32, 8i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        Arr::<i32>::from_vec(vec![53i32, 397i32, 396i32, 112i32, 398i32, 400i32, 234i32, 399i32, 401i32, 116i32, 402i32, 403i32]),
+    );
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![29i32, 30i32, 31i32, 32i32, 33i32, 34i32]));
+    tile_object_data::add_tile(g, 187i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![53i32, 112i32, 234i32, 116i32]));
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::add_tile(g, 552i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 4i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 9i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, (1i32 + tile_object_data::get_style_wrap_limit(g, &g.tile_object_data.new_tile.get())));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, (4i32 + tile_object_data::get_style_wrap_limit(g, &g.tile_object_data.new_tile.get())));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, (9i32 + tile_object_data::get_style_wrap_limit(g, &g.tile_object_data.new_tile.get())));
+    tile_object_data::add_tile(g, 215i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 217i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 218i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::add_tile(g, 17i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 77i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 133i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::add_tile(g, 405i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 235i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 3i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f17_ = &g.tile_object_data.style3x4;
+        let mut m17_ = f17_.get();
+        tile_object_data::add_base_tile(g, &mut m17_);
+        f17_.set(m17_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x4.get());
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(37i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![4i32, 43i32]));
+    tile_object_data::add_tile(g, 101i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x4.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 102i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x4.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 463i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x4.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("te_hat_rack::hook_after_placement", Rc::new(te_hat_rack::hook_after_placement)), (-1i32), 0i32, false),
+    );
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), anchor_invalid_tiles.clone());
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 475i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x4.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(
+            g,
+            Fun::Method(
+                "te_teleportation_pylon::placement_preview_hook_check_if_can_place",
+                Rc::new(te_teleportation_pylon::placement_preview_hook_check_if_can_place),
+            ),
+            1i32,
+            0i32,
+            true,
+        ),
+    );
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(
+            g,
+            Fun::Method(
+                "te_teleportation_pylon::placement_preview_hook_after_placement",
+                Rc::new(te_teleportation_pylon::placement_preview_hook_after_placement),
+            ),
+            (-1i32),
+            0i32,
+            false,
+        ),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 597i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x4.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(2i32));
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_line_skip_visual_override(g, &g.tile_object_data.new_tile.get(), Some(0i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 617i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 3i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f18_ = &g.tile_object_data.style4x4;
+        let mut m18_ = f18_.get();
+        tile_object_data::add_base_tile(g, &mut m18_);
+        f18_.set(m18_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style4x4.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 699i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 15i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f19_ = &g.tile_object_data.style2x2;
+        let mut m19_ = f19_.get();
+        tile_object_data::add_base_tile(g, &mut m19_);
+        f19_.set(m19_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("chest::find_empty_chest", Rc::new(chest::find_empty_chest)), (-1i32), 0i32, true),
+    );
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("chest::after_placement_hook", Rc::new(chest::after_placement_hook)), (-1i32), 0i32, false),
+    );
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), anchor_invalid_tiles.clone());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 21i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("chest::find_empty_chest", Rc::new(chest::find_empty_chest)), (-1i32), 0i32, true),
+    );
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("chest::after_placement_hook", Rc::new(chest::after_placement_hook)), (-1i32), 0i32, false),
+    );
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), anchor_invalid_tiles.clone());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 467i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), anchor_invalid_tiles.clone());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 441i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), anchor_invalid_tiles.clone());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 468i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::set_random_style_range(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![2i32, 477i32, 109i32, 492i32]));
+    tile_object_data::add_tile(g, 254i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 96i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_random_style_range(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 485i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 457i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 490i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(56i32));
+    tile_object_data::set_style_line_skip_visual_override(g, &g.tile_object_data.new_tile.get(), Some(2i32));
+    tile_object_data::add_tile(g, 139i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::add_tile(g, 35i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 652i32);
+    let mut style_wrap_limit: i32 = 3i32;
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), style_wrap_limit);
+    tile_object_data::add_tile(g, 653i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), style_wrap_limit);
+    tile_object_data::add_tile(g, 28i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::add_tile(g, 95i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::add_tile(g, 126i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::add_tile(g, 444i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 98i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(53i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![13i32, 43i32]));
+    tile_object_data::add_tile(g, 172i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 94i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 411i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 97i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 99i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_wrap_limit_visual_override(g, &g.tile_object_data.new_tile.get(), Some(56i32));
+    tile_object_data::set_style_line_skip(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![25i32, 42i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 40i32);
+    tile_object_data::add_tile(g, 100i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 125i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 621i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 622i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 173i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 287i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 319i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 287i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 376i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 138i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 664i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_frame_offsets(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Arr2::<Rectangle>::from_vec(
+            2i32,
+            2i32,
+            vec![
+                Rectangle::new(0i32, 0i32, 0i32, 0i32),
+                Rectangle::new(0i32, 0i32, 2i32, 0i32),
+                Rectangle::new(0i32, 0i32, 0i32, 2i32),
+                Rectangle::new(0i32, 0i32, 2i32, 2i32),
+            ],
+        ),
+    );
+    tile_object_data::add_tile(g, 711i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 712i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 654i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32]));
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 484i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 142i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 143i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 282i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 543i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 598i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 568i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 569i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 570i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 288i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 289i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 290i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 291i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 292i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 293i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 294i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 295i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 316i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 317i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 318i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 360i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 580i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 620i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 565i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 521i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 522i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 523i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 524i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 525i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 526i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 527i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 505i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 358i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 359i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style6x3.get());
+    tile_object_data::add_tile(g, 542i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 361i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 362i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 363i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 364i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 544i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 391i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 392i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 393i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_small_cage.get());
+    tile_object_data::add_tile(g, 394i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 287i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 335i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 564i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 594i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 354i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 355i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 491i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::add_tile(g, 356i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x_x.get());
+    tile_object_data::add_tile(g, 663i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_left(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 1i32, 1i32, 1i32));
+    tile_object_data::set_anchor_right(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 1i32, 1i32, 1i32));
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::add_tile(g, 386i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::add_tile(g, 132i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_left(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_right(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 4i32);
+    tile_object_data::add_tile(g, 55i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_left(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_right(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 4i32);
+    tile_object_data::add_tile(g, 573i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_left(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_right(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 4i32);
+    tile_object_data::add_tile(g, 425i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_left(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_right(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 4i32);
+    tile_object_data::add_tile(g, 510i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_left(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_right(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 4i32);
+    tile_object_data::add_tile(g, 511i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 85i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("te_item_frame::hook_after_placement", Rc::new(te_item_frame::hook_after_placement)), (-1i32), 0i32, true),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_left(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_anchor_right(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 9i32, 2i32, 0i32));
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), g.point16.zero.get());
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::add_alternate(g, 4i32);
+    tile_object_data::add_tile(g, 395i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 12i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 665i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::add_tile(g, 713i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 714i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 715i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 716i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 639i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::add_tile(g, 696i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::add_tile(g, 31i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 702i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 236i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_tile.get(), 9i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-8i32));
+    tile_object_data::set_draw_frame_offsets(g, &g.tile_object_data.new_tile.get(), Arr2::<Rectangle>::new(2i32, 2i32));
+    tile_object_data::get_draw_frame_offsets(g, &g.tile_object_data.new_tile.get())
+        .at((0i32) as i32, (0i32) as i32)
+        .set(Rectangle::new(0i32, 0i32, 34i32, 32i32));
+    tile_object_data::get_draw_frame_offsets(g, &g.tile_object_data.new_tile.get()).at((1i32) as i32, (0i32) as i32).set(Rectangle::new(
+        0i32,
+        0i32,
+        (-16i32),
+        (-16i32),
+    ));
+    tile_object_data::get_draw_frame_offsets(g, &g.tile_object_data.new_tile.get()).at((0i32) as i32, (1i32) as i32).set(Rectangle::new(
+        0i32,
+        0i32,
+        (-16i32),
+        (-16i32),
+    ));
+    tile_object_data::get_draw_frame_offsets(g, &g.tile_object_data.new_tile.get()).at((1i32) as i32, (1i32) as i32).set(Rectangle::new(
+        0i32,
+        0i32,
+        (-16i32),
+        (-16i32),
+    ));
+    tile_object_data::add_tile(g, 751i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::add_tile(g, 752i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::add_tile(g, 238i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 2i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f20_ = &g.tile_object_data.style3x3;
+        let mut m20_ = f20_.get();
+        tile_object_data::add_base_tile(g, &mut m20_);
+        f20_.set(m20_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::add_tile(g, 106i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 212i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 219i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 642i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 220i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 228i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 231i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 243i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 247i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 283i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 300i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 301i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 302i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 303i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 304i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 305i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 306i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 307i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 308i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::add_tile(g, 406i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::add_tile(g, 452i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 412i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 455i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 499i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_draw_frame_offsets(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Arr2::<Rectangle>::from_vec(
+            3i32,
+            3i32,
+            vec![
+                Rectangle::new(54i32, 0i32, 0i32, 0i32),
+                Rectangle::new(54i32, 0i32, 0i32, 0i32),
+                Rectangle::new(54i32, 0i32, 0i32, 0i32),
+                Rectangle::new(54i32, 0i32, 0i32, 0i32),
+                Rectangle::new(54i32, 0i32, 0i32, 0i32),
+                Rectangle::new(54i32, 0i32, 0i32, 0i32),
+                Rectangle::new(54i32, 0i32, 0i32, 0i32),
+                Rectangle::new(54i32, 0i32, 0i32, 0i32),
+                Rectangle::new(54i32, 0i32, 0i32, 0i32),
+            ],
+        ),
+    );
+    tile_object_data::add_tile(g, 733i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 43i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_alternate_tiles(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![753i32]));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 753i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f21_ = &g.tile_object_data.style1x2;
+        let mut m21_ = f21_.get();
+        tile_object_data::add_base_tile(g, &mut m21_);
+        f21_.set(m21_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_coordinate_padding_fix(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 2i32));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![16i32, 47i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_alternates2(g, &g.tile_object_data.new_sub_tile.get(), List::<Ref<tile_object_data::Object>>::new());
+    tile_object_data::set_draw_style_offset(g, &g.tile_object_data.new_sub_tile.get(), (-102i32));
+    tile_object_data::set_draw_frame_offsets(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        Arr2::<Rectangle>::from_vec(1i32, 2i32, vec![Rectangle::new(36i32, 0i32, 0i32, 0i32), Rectangle::new(36i32, 0i32, 0i32, 0i32)]),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_sub_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::calculate(g, &g.tile_object_data.new_alternate.get());
+    tile_object_data::set_style(g, &g.tile_object_data.new_alternate.get(), 1i32);
+    g.tile_object_data.new_alternate.get().parent.set(g.tile_object_data.new_sub_tile.get());
+    tile_object_data::get_alternates2(g, &g.tile_object_data.new_sub_tile.get()).add(g.tile_object_data.new_alternate.get());
+    g.tile_object_data.new_alternate.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+    tile_object_data::add_sub_tile_i32s(
+        g,
+        Arr::<i32>::from_vec(vec![51i32, 52i32, 53i32, 54i32, 55i32, 56i32, 57i32, 58i32, 59i32, 60i32, 61i32, 62i32, 63i32, 64i32, 65i32, 66i32, 67i32]),
+    );
+    tile_object_data::add_tile(g, 15i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_coordinate_padding_fix(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 2i32));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32s(g, Arr::<i32>::from_vec(vec![14i32, 42i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_alternates2(g, &g.tile_object_data.new_sub_tile.get(), List::<Ref<tile_object_data::Object>>::new());
+    tile_object_data::set_draw_style_offset(g, &g.tile_object_data.new_sub_tile.get(), (-102i32));
+    tile_object_data::set_draw_frame_offsets(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        Arr2::<Rectangle>::from_vec(1i32, 2i32, vec![Rectangle::new(36i32, 0i32, 0i32, 0i32), Rectangle::new(36i32, 0i32, 0i32, 0i32)]),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_sub_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::calculate(g, &g.tile_object_data.new_alternate.get());
+    tile_object_data::set_style(g, &g.tile_object_data.new_alternate.get(), 1i32);
+    g.tile_object_data.new_alternate.get().parent.set(g.tile_object_data.new_sub_tile.get());
+    tile_object_data::get_alternates2(g, &g.tile_object_data.new_sub_tile.get()).add(g.tile_object_data.new_alternate.get());
+    g.tile_object_data.new_alternate.set(tile_object_data::new(g, g.tile_object_data.base_object.get()));
+    tile_object_data::add_sub_tile_i32s(
+        g,
+        Arr::<i32>::from_vec(vec![51i32, 52i32, 53i32, 54i32, 55i32, 56i32, 57i32, 58i32, 59i32, 60i32, 61i32, 62i32, 63i32, 64i32]),
+    );
+    tile_object_data::add_tile(g, 497i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 20i32]));
+    tile_object_data::add_tile(g, 216i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 15i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 390i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2.get());
+    tile_object_data::add_tile(g, 338i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::set_draw_style_offset(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        (13i32 * tile_object_data::get_style_wrap_limit(g, &g.tile_object_data.new_tile.get())),
+    );
+    tile_object_data::add_tile(g, 493i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![18i32, 18i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 26i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 567i32);
+    let mut num: i32 = 39i32;
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 169i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), num);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_sub_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_sub_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_sub_tile_range(g, num, num);
+    tile_object_data::add_tile(g, 694i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), anchor_invalid_tiles.clone());
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f22_ = &g.tile_object_data.style1x1;
+        let mut m22_ = f22_.get();
+        tile_object_data::add_base_tile(g, &mut m22_);
+        f22_.set(m22_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 0i32, 0i32, 0i32));
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 420i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::add_tile(g, 624i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 9i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 20i32);
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_tile.get(), 0i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 700i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::add_tile(g, 656i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![34i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 24i32);
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_tile.get(), 0i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-16i32));
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 701i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f23_ = &g.tile_object_data.style1x1_plant_height22;
+        let mut m23_ = f23_.get();
+        tile_object_data::add_base_tile(g, &mut m23_);
+        f23_.set(m23_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f24_ = &g.tile_object_data.style1x1_plant_height34;
+        let mut m24_ = f24_.get();
+        tile_object_data::add_base_tile(g, &mut m24_);
+        f24_.set(m24_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_plant_height22.get());
+    tile_object_data::add_tile(g, 703i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_plant_height22.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("world_gen::plant_check_can_place_hook", Rc::new(world_gen::plant_check_can_place_hook)), 0i32, 0i32, false),
+    );
+    tile_object_data::add_tile(g, 3i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_plant_height22.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("world_gen::plant_check_can_place_hook", Rc::new(world_gen::plant_check_can_place_hook)), 0i32, 0i32, false),
+    );
+    tile_object_data::add_tile(g, 24i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_plant_height22.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("world_gen::plant_check_can_place_hook", Rc::new(world_gen::plant_check_can_place_hook)), 0i32, 0i32, false),
+    );
+    tile_object_data::add_tile(g, 71i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_plant_height22.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("world_gen::plant_check_can_place_hook", Rc::new(world_gen::plant_check_can_place_hook)), 0i32, 0i32, false),
+    );
+    tile_object_data::add_tile(g, 110i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_plant_height22.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("world_gen::plant_check_can_place_hook", Rc::new(world_gen::plant_check_can_place_hook)), 0i32, 0i32, false),
+    );
+    tile_object_data::add_tile(g, 201i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_plant_height22.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("world_gen::plant_check_can_place_hook", Rc::new(world_gen::plant_check_can_place_hook)), 0i32, 0i32, false),
+    );
+    tile_object_data::add_tile(g, 61i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_plant_height22.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("world_gen::plant_check_can_place_hook", Rc::new(world_gen::plant_check_can_place_hook)), 0i32, 0i32, false),
+    );
+    tile_object_data::add_tile(g, 637i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_plant_height34.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("world_gen::plant_check_can_place_hook", Rc::new(world_gen::plant_check_can_place_hook)), 0i32, 0i32, false),
+    );
+    tile_object_data::add_tile(g, 73i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_plant_height34.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("world_gen::plant_check_can_place_hook", Rc::new(world_gen::plant_check_can_place_hook)), 0i32, 0i32, false),
+    );
+    tile_object_data::add_tile(g, 74i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_plant_height34.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("world_gen::plant_check_can_place_hook", Rc::new(world_gen::plant_check_can_place_hook)), 0i32, 0i32, false),
+    );
+    tile_object_data::add_tile(g, 113i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 7i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![18i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 20i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 476i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 32i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_alternate_tiles(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![420i32, 419i32]));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_alternate.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_anchor_alternate_tiles(g, &g.tile_object_data.new_alternate.get(), Arr::<i32>::from_vec(vec![419i32]));
+    tile_object_data::add_tile(g, 419i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 0i32, 0i32, 0i32));
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("te_logic_sensor::hook_after_placement", Rc::new(te_logic_sensor::hook_after_placement)), (-1i32), 0i32, true),
+    );
+    tile_object_data::add_tile(g, 423i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 0i32, 0i32, 0i32));
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 424i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 0i32, 0i32, 0i32));
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 445i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 0i32, 0i32, 0i32));
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 429i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 64i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![26i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 24i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-8i32));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 81i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![18i32]));
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 0i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 135i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![18i32]));
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 0i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 428i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 141i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), anchor_data::new(g, 0i32, 0i32, 0i32));
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 144i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 210i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::add_tile(g, 239i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 650i32);
+    let mut num2: i32 = 39i32;
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 169i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), num2);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_sub_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_sub_tile_range(g, num2, num2);
+    tile_object_data::add_tile(g, 693i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 36i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![20i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 20i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 15i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 324i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 15i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 593i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 43i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_alternate_tiles(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Arr::<i32>::from_vec(vec![124i32, 561i32, 574i32, 575i32, 576i32, 577i32, 578i32]),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 169i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_right(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_left(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::add_alternate(g, 4i32);
+    tile_object_data::add_tile(g, 630i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 43i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_alternate_tiles(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Arr::<i32>::from_vec(vec![124i32, 561i32, 574i32, 575i32, 576i32, 577i32, 578i32]),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 169i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_right(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_left(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::add_alternate(g, 4i32);
+    tile_object_data::add_tile(g, 631i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 43i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("te_kite_anchor::hook_after_placement", Rc::new(te_kite_anchor::hook_after_placement)), (-1i32), 0i32, true),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 169i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-2i32));
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_left(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), 0i32);
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_right(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), 0i32);
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_alternate.get(), (-2i32));
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 0i32, 0i32, 0i32));
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), 0i32);
+    tile_object_data::add_alternate(g, 4i32);
+    tile_object_data::add_tile(g, 723i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 43i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_invalid_tiles(g, &g.tile_object_data.new_tile.get(), Default::default());
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 5i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 5i32);
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("te_critter_anchor::hook_after_placement", Rc::new(te_critter_anchor::hook_after_placement)), (-1i32), 0i32, true),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 169i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-2i32));
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_left(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), 0i32);
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_right(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), 0i32);
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_alternate.get(), (-2i32));
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), anchor_data::new(g, 0i32, 0i32, 0i32));
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), 0i32);
+    tile_object_data::add_alternate(g, 4i32);
+    tile_object_data::add_tile(g, 724i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_flatten_anchors(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f25_ = &g.tile_object_data.style_switch;
+        let mut m25_ = f25_.get();
+        tile_object_data::add_base_tile(g, &mut m25_);
+        f25_.set(m25_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_switch.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 9i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.style_switch.get());
+    tile_object_data::set_anchor_left(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_alternate_tiles(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        Arr::<i32>::from_vec(vec![124i32, 561i32, 574i32, 575i32, 576i32, 577i32, 578i32]),
+    );
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.style_switch.get());
+    tile_object_data::set_anchor_right(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_alternate_tiles(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        Arr::<i32>::from_vec(vec![124i32, 561i32, 574i32, 575i32, 576i32, 577i32, 578i32]),
+    );
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_alternate.get(), (-2i32));
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.style_switch.get());
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 136i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_flatten_anchors(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![20i32]));
+    tile_object_data::set_draw_step_down(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 20i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f26_ = &g.tile_object_data.style_torch;
+        let mut m26_ = f26_.get();
+        tile_object_data::add_base_tile(g, &mut m26_);
+        f26_.set(m26_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_torch.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 9i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.style_torch.get());
+    tile_object_data::set_anchor_left(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_alternate_tiles(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        Arr::<i32>::from_vec(vec![124i32, 561i32, 574i32, 575i32, 576i32, 577i32, 578i32]),
+    );
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.style_torch.get());
+    tile_object_data::set_anchor_right(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 57i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_alternate_tiles(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        Arr::<i32>::from_vec(vec![124i32, 561i32, 574i32, 575i32, 576i32, 577i32, 578i32]),
+    );
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.style_torch.get());
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_alternate.get(), true);
+    tile_object_data::add_alternate(g, 0i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 8i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 11i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_linked_alternates2(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 17i32);
+    tile_object_data::add_tile(g, 4i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::set_flatten_anchors(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![20i32]));
+    tile_object_data::set_draw_step_down(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 20i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_hook_check_if_can_place(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(
+            g,
+            Fun::Method("world_gen::can_place_projectile_pressure_pad", Rc::new(world_gen::can_place_projectile_pressure_pad)),
+            (-1i32),
+            0i32,
+            true,
+        ),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 255i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_draw_step_down(g, &g.tile_object_data.new_alternate.get(), 0i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-4i32));
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_left(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 255i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_alternate_tiles(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        Arr::<i32>::from_vec(vec![124i32, 561i32, 574i32, 575i32, 576i32, 577i32, 578i32]),
+    );
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_alternate.get(), (-2i32));
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-2i32));
+    tile_object_data::add_alternate(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_right(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 255i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_anchor_alternate_tiles(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        Arr::<i32>::from_vec(vec![124i32, 561i32, 574i32, 575i32, 576i32, 577i32, 578i32]),
+    );
+    tile_object_data::set_draw_x_offset(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_alternate.get(), (-2i32));
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 255i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_tile(g, 442i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 7i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_right(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 63i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 21i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_left(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 42i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 178i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 11i32);
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 33i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_left(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 66i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_right(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 99i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::add_tile(g, 184i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    {
+        let f27_ = &g.tile_object_data.style1x1_drip;
+        let mut m27_ = f27_.get();
+        tile_object_data::add_base_tile(g, &mut m27_);
+        f27_.set(m27_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_drip.get());
+    tile_object_data::add_tile(g, 373i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_drip.get());
+    tile_object_data::add_tile(g, 374i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_drip.get());
+    tile_object_data::add_tile(g, 375i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_drip.get());
+    tile_object_data::add_tile(g, 709i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1_drip.get());
+    tile_object_data::add_tile(g, 461i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_right(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 12i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 6i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_alternate.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_left(
+        g,
+        &g.tile_object_data.new_alternate.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_height(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_alternate(g, 18i32);
+    tile_object_data::add_tile(g, 149i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), g.point16.zero.get());
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![20i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), (-2i32));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 33i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    {
+        let f28_ = &g.tile_object_data.style_alch;
+        let mut m28_ = f28_.get();
+        tile_object_data::add_base_tile(g, &mut m28_);
+        f28_.set(m28_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style_alch.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![2i32, 477i32, 109i32, 492i32]));
+    tile_object_data::set_anchor_alternate_tiles(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![78i32]));
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style_alch.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![60i32]));
+    tile_object_data::set_anchor_alternate_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![78i32]));
+    tile_object_data::add_sub_tile_i32(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style_alch.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![0i32, 59i32]));
+    tile_object_data::set_anchor_alternate_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![78i32]));
+    tile_object_data::add_sub_tile_i32(g, 2i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style_alch.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![199i32, 203i32, 25i32, 23i32]));
+    tile_object_data::set_anchor_alternate_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![78i32]));
+    tile_object_data::add_sub_tile_i32(g, 3i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style_alch.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![53i32, 116i32]));
+    tile_object_data::set_anchor_alternate_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![78i32]));
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 4i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style_alch.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![57i32, 633i32]));
+    tile_object_data::set_anchor_alternate_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![78i32]));
+    tile_object_data::set_lava_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_sub_tile.get(), false);
+    tile_object_data::add_sub_tile_i32(g, 5i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style_alch.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![147i32, 161i32, 163i32, 164i32, 200i32]));
+    tile_object_data::set_anchor_alternate_tiles(g, &g.tile_object_data.new_sub_tile.get(), Arr::<i32>::from_vec(vec![78i32]));
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_sub_tile.get(), 0i32);
+    tile_object_data::add_sub_tile_i32(g, 6i32);
+    tile_object_data::add_tile(g, 82i32);
+    tile_object_data::full_copy_from_u16(g, &g.tile_object_data.new_tile.get(), 82u16);
+    tile_object_data::add_tile(g, 83i32);
+    tile_object_data::full_copy_from_u16(g, &g.tile_object_data.new_tile.get(), 83u16);
+    tile_object_data::add_tile(g, 84i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 1i32));
+    tile_object_data::set_anchor_wall(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    {
+        let f29_ = &g.tile_object_data.style3x3_wall;
+        let mut m29_ = f29_.get();
+        tile_object_data::add_base_tile(g, &mut m29_);
+        f29_.set(m29_);
+    };
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3_wall.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 36i32);
+    tile_object_data::add_tile(g, 240i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3_wall.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 36i32);
+    tile_object_data::add_tile(g, 440i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3_wall.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 334i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3_wall.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_hook_post_place_my_player(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        placement_hook::new(g, Fun::Method("te_weapons_rack::hook_after_placement", Rc::new(te_weapons_rack::hook_after_placement)), (-1i32), 0i32, true),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_direction(g, &g.tile_object_data.new_alternate.get(), 2i32);
+    tile_object_data::add_alternate(g, 1i32);
+    tile_object_data::add_tile(g, 471i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3_wall.get());
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_random_style_range(g, &g.tile_object_data.new_sub_tile.get(), 4i32);
+    tile_object_data::add_sub_tile_i32(g, 15i32);
+    tile_object_data::add_tile(g, 245i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3_wall.get());
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 0i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32]));
+    tile_object_data::add_tile(g, 246i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3_wall.get());
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 1i32, 1i32));
+    tile_object_data::add_tile(g, 241i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x3_wall.get());
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 6i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 2i32, 2i32));
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 16i32]));
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), 27i32);
+    tile_object_data::add_tile(g, 242i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 4i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 3i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 16i32, 16i32, 18i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![2i32, 477i32, 109i32, 60i32, 492i32, 633i32]));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_random_style_range(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::add_tile(g, 27i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![2i32, 477i32]));
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_random_style_range(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_alternate.get(), Arr::<i32>::from_vec(vec![147i32]));
+    tile_object_data::add_alternate(g, 3i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_alternate.get(), Arr::<i32>::from_vec(vec![60i32]));
+    tile_object_data::add_alternate(g, 6i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_alternate.get(), Arr::<i32>::from_vec(vec![23i32, 661i32]));
+    tile_object_data::add_alternate(g, 9i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_alternate.get(), Arr::<i32>::from_vec(vec![199i32, 662i32]));
+    tile_object_data::add_alternate(g, 12i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_alternate.get(), Arr::<i32>::from_vec(vec![109i32, 492i32]));
+    tile_object_data::add_alternate(g, 15i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_alternate.get(), Arr::<i32>::from_vec(vec![53i32]));
+    tile_object_data::add_alternate(g, 18i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_alternate.get(), Arr::<i32>::from_vec(vec![116i32]));
+    tile_object_data::add_alternate(g, 21i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_alternate.get(), Arr::<i32>::from_vec(vec![234i32]));
+    tile_object_data::add_alternate(g, 24i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_alternate.get(), Arr::<i32>::from_vec(vec![112i32]));
+    tile_object_data::add_alternate(g, 27i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_alternate.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::set_anchor_valid_tiles(g, &g.tile_object_data.new_alternate.get(), Arr::<i32>::from_vec(vec![633i32]));
+    tile_object_data::add_alternate(g, 30i32);
+    tile_object_data::add_tile(g, 20i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_anchor_valid_tiles(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Arr::<i32>::from_vec(vec![1i32, 25i32, 117i32, 203i32, 182i32, 180i32, 179i32, 381i32, 183i32, 181i32, 534i32, 536i32, 539i32, 625i32, 627i32]),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_random_style_range(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 590i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_anchor_valid_tiles(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Arr::<i32>::from_vec(vec![2i32, 477i32, 492i32, 60i32, 109i32, 199i32, 23i32]),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_random_style_range(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 595i32);
+    tile_object_data::set_width(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_height(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 1i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_uses_custom_can_place2(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_coordinate_heights(g, &g.tile_object_data.new_tile.get(), Arr::<i32>::from_vec(vec![16i32, 18i32]));
+    tile_object_data::set_coordinate_width(g, &g.tile_object_data.new_tile.get(), 16i32);
+    tile_object_data::set_coordinate_padding(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_anchor_valid_tiles(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Arr::<i32>::from_vec(vec![2i32, 477i32, 492i32, 60i32, 109i32, 199i32, 23i32]),
+    );
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_draw_flip_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_water_placement(g, &g.tile_object_data.new_tile.get(), 1i32);
+    tile_object_data::set_lava_death(g, &g.tile_object_data.new_tile.get(), false);
+    tile_object_data::set_random_style_range(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_style_multiplier(g, &g.tile_object_data.new_tile.get(), 3i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::add_tile(g, 615i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style3x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_get_style_override(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Fun::Method("tile_object_data::get_style_detritus", Rc::new(tile_object_data::get_style_detritus)),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style2x2.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_sub_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_sub_tile.get());
+    tile_object_data::add_sub_tile_i32(g, 0i32);
+    tile_object_data::add_tile(g, 233i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_tile.get(), 2i32);
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_get_style_override(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Fun::Method("tile_object_data::get_style_small_piles", Rc::new(tile_object_data::get_style_small_piles)),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style2x1.get());
+    tile_object_data::set_draw_y_offset(g, &g.tile_object_data.new_sub_tile.get(), 2i32);
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_sub_tile.get(), 53i32);
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_sub_tile.get());
+    tile_object_data::add_sub_tile_i32(g, 0i32);
+    tile_object_data::add_tile(g, 185i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_tile.get(), g.tile_object_data.style1x2.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_tile.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        anchor_data::new(g, 169i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::set_style_wrap_limit(g, &g.tile_object_data.new_tile.get(), num);
+    tile_object_data::set_origin(g, &g.tile_object_data.new_tile.get(), point16::new_i32_i32(g, 0i32, 0i32));
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_tile.get());
+    tile_object_data::set_get_style_override(
+        g,
+        &g.tile_object_data.new_tile.get(),
+        Fun::Method("tile_object_data::get_style_stalactite", Rc::new(tile_object_data::get_style_stalactite)),
+    );
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.new_tile.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_sub_tile.get());
+    tile_object_data::set_origin(g, &g.tile_object_data.new_sub_tile.get(), point16::new_i32_i32(g, 0i32, 1i32));
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_sub_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_sub_tile_i32(g, 0i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_sub_tile.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::set_anchor_bottom(g, &g.tile_object_data.new_sub_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_top(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        anchor_data::new(g, 169i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_sub_tile_i32(g, 1i32);
+    tile_object_data::copy_from(g, &g.tile_object_data.new_sub_tile.get(), g.tile_object_data.style1x1.get());
+    tile_object_data::set_style_horizontal(g, &g.tile_object_data.new_sub_tile.get(), true);
+    tile_object_data::apply_natural_object_rules(g, &g.tile_object_data.new_sub_tile.get());
+    tile_object_data::set_anchor_top(g, &g.tile_object_data.new_sub_tile.get(), g.anchor_data.empty.get());
+    tile_object_data::set_anchor_bottom(
+        g,
+        &g.tile_object_data.new_sub_tile.get(),
+        anchor_data::new(g, 11i32, tile_object_data::get_width(g, &g.tile_object_data.new_tile.get()), 0i32),
+    );
+    tile_object_data::add_sub_tile_i32(g, 2i32);
+    tile_object_data::add_tile(g, 165i32);
+    g.tile_object_data.read_only_data.set(true);
+}
+
+/// `ObjectData.TileObjectData..ctor` (TileObjectData.cs:1673).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut copy_from: Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object> {
+    let this_ = Ref::new(tile_object_data::Object::default());
+    let this = &this_;
+
+    this.parent.set(Default::default());
+    this.linked_alternates.set(false);
+    if copy_from.is_null() {
+        this.uses_custom_can_place.set(false);
+        this.use_global_liquid_checks.set(false);
+        this.alternates.set(Default::default());
+        this.anchor.set(Default::default());
+        this.anchor_tiles.set(Default::default());
+        this.tile_object_base.set(Default::default());
+        this.liquid_death.set(Default::default());
+        this.liquid_placement.set(Default::default());
+        this.placement_hooks.set(Default::default());
+        this.tile_object_draw.set(Default::default());
+        this.tile_object_style.set(Default::default());
+        this.tile_object_coords.set(Default::default());
+    } else {
+        tile_object_data::copy_from(g, this, copy_from.clone());
+    }
+
+    this_.clone()
+}
+
+/// `ObjectData.TileObjectData.OriginToTopLeft` (TileObjectData.cs:5286).
+#[inline]
+pub fn origin_to_top_left<'a>(g: &'a Gen, mut type_: i32, mut style: i32, base_coords: &mut point16::Struct) {
+    let mut tile_data: Ref<tile_object_data::Object> = tile_object_data::get_tile_data_i32_i32_i32(g, type_, style, 0i32);
+    if !tile_data.is_null() {
+        (*base_coords) = point16::new_i32_i32(
+            g,
+            (((*base_coords).x as i32) - (tile_object_data::get_origin(g, &tile_data).x as i32)),
+            (((*base_coords).y as i32) - (tile_object_data::get_origin(g, &tile_data).y as i32)),
+        );
+    }
+}
+
 /// `ObjectData.TileObjectData.PlatformFrameWidth` (TileObjectData.cs:5122).
 #[inline]
 pub fn platform_frame_width<'a>(g: &'a Gen) -> i32 {
     return tile_object_data::get_coordinate_full_width(g, &unsafe { g.tile_object_data.data.r() }.get(19i32));
+}
+
+/// `ObjectData.TileObjectData.set_Alternates` (TileObjectData.cs:180).
+#[inline]
+pub fn set_alternates2<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: List<Ref<tile_object_data::Object>>) {
+    if !this.has_own_alternates.get() {
+        this.has_own_alternates.set(true);
+        this.alternates.set(tile_object_alternates_module::new(g, this.alternates.get()));
+    }
+    this.alternates.get().data.set(value.clone());
+}
+
+/// `ObjectData.TileObjectData.set_AnchorAlternateTiles` (TileObjectData.cs:444).
+#[inline]
+pub fn set_anchor_alternate_tiles<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: Arr<i32>) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_anchor_tiles.get() {
+        if utils::deep_compare_i32s_i32s(g, value.clone(), this.anchor_tiles.get().tile_invalid.get()) {
+            return;
+        }
+        this.has_own_anchor_tiles.set(true);
+        this.anchor_tiles.set(anchor_types_module::new(g, this.anchor_tiles.get()));
+    }
+    this.anchor_tiles.get().tile_alternates.set(value.clone());
+    if !this.linked_alternates.get() {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.alternates.get().data.r() }.count()) {
+            let mut anchor_alternate_tiles: Arr<i32> = value.clone();
+            if !value.is_null() {
+                anchor_alternate_tiles = value.clone().copy();
+            }
+            tile_object_data::set_anchor_alternate_tiles(g, &unsafe { this.alternates.get().data.r() }.get(i), anchor_alternate_tiles.clone());
+            i += 1;
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_AnchorBottom` (TileObjectData.cs:234).
+#[inline]
+pub fn set_anchor_bottom<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: anchor_data::Struct) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_anchor.get() {
+        if anchor_data::op_equality(g, this.anchor.get().bottom.get(), value) {
+            return;
+        }
+        this.has_own_anchor.set(true);
+        this.anchor.set(anchor_data_module::new(g, this.anchor.get()));
+    }
+    this.anchor.get().bottom.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_anchor_bottom(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_AnchorInvalidTiles` (TileObjectData.cs:405).
+#[inline]
+pub fn set_anchor_invalid_tiles<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: Arr<i32>) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_anchor_tiles.get() {
+        if utils::deep_compare_i32s_i32s(g, value.clone(), this.anchor_tiles.get().tile_invalid.get()) {
+            return;
+        }
+        this.has_own_anchor_tiles.set(true);
+        this.anchor_tiles.set(anchor_types_module::new(g, this.anchor_tiles.get()));
+    }
+    this.anchor_tiles.get().tile_invalid.set(value.clone());
+    if !this.linked_alternates.get() {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.alternates.get().data.r() }.count()) {
+            let mut anchor_invalid_tiles: Arr<i32> = value.clone();
+            if !value.is_null() {
+                anchor_invalid_tiles = value.clone().copy();
+            }
+            tile_object_data::set_anchor_invalid_tiles(g, &unsafe { this.alternates.get().data.r() }.get(i), anchor_invalid_tiles.clone());
+            i += 1;
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_AnchorLeft` (TileObjectData.cs:267).
+#[inline]
+pub fn set_anchor_left<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: anchor_data::Struct) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_anchor.get() {
+        if anchor_data::op_equality(g, this.anchor.get().left.get(), value) {
+            return;
+        }
+        this.has_own_anchor.set(true);
+        this.anchor.set(anchor_data_module::new(g, this.anchor.get()));
+    }
+    this.anchor.get().left.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_anchor_left(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_AnchorRight` (TileObjectData.cs:300).
+#[inline]
+pub fn set_anchor_right<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: anchor_data::Struct) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_anchor.get() {
+        if anchor_data::op_equality(g, this.anchor.get().right.get(), value) {
+            return;
+        }
+        this.has_own_anchor.set(true);
+        this.anchor.set(anchor_data_module::new(g, this.anchor.get()));
+    }
+    this.anchor.get().right.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_anchor_right(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_AnchorTop` (TileObjectData.cs:201).
+#[inline]
+pub fn set_anchor_top<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: anchor_data::Struct) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_anchor.get() {
+        if anchor_data::op_equality(g, this.anchor.get().top.get(), value) {
+            return;
+        }
+        this.has_own_anchor.set(true);
+        this.anchor.set(anchor_data_module::new(g, this.anchor.get()));
+    }
+    this.anchor.get().top.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_anchor_top(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_AnchorValidTiles` (TileObjectData.cs:366).
+#[inline]
+pub fn set_anchor_valid_tiles<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: Arr<i32>) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_anchor_tiles.get() {
+        if utils::deep_compare_i32s_i32s(g, value.clone(), this.anchor_tiles.get().tile_valid.get()) {
+            return;
+        }
+        this.has_own_anchor_tiles.set(true);
+        this.anchor_tiles.set(anchor_types_module::new(g, this.anchor_tiles.get()));
+    }
+    this.anchor_tiles.get().tile_valid.set(value.clone());
+    if !this.linked_alternates.get() {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.alternates.get().data.r() }.count()) {
+            let mut anchor_valid_tiles: Arr<i32> = value.clone();
+            if !value.is_null() {
+                anchor_valid_tiles = value.clone().copy();
+            }
+            tile_object_data::set_anchor_valid_tiles(g, &unsafe { this.alternates.get().data.r() }.get(i), anchor_valid_tiles.clone());
+            i += 1;
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_AnchorValidWalls` (TileObjectData.cs:483).
+#[inline]
+pub fn set_anchor_valid_walls<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: Arr<i32>) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_anchor_tiles.get() {
+        this.has_own_anchor_tiles.set(true);
+        this.anchor_tiles.set(anchor_types_module::new(g, this.anchor_tiles.get()));
+    }
+    this.anchor_tiles.get().wall_valid.set(value.clone());
+    if !this.linked_alternates.get() {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.alternates.get().data.r() }.count()) {
+            let mut anchor_valid_walls: Arr<i32> = value.clone();
+            if !value.is_null() {
+                anchor_valid_walls = value.clone().copy();
+            }
+            tile_object_data::set_anchor_valid_walls(g, &unsafe { this.alternates.get().data.r() }.get(i), anchor_valid_walls.clone());
+            i += 1;
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_AnchorWall` (TileObjectData.cs:333).
+#[inline]
+pub fn set_anchor_wall<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: bool) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_anchor.get() {
+        if (this.anchor.get().wall.get() == value) {
+            return;
+        }
+        this.has_own_anchor.set(true);
+        this.anchor.set(anchor_data_module::new(g, this.anchor.get()));
+    }
+    this.anchor.get().wall.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_anchor_wall(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_CoordinateHeights` (TileObjectData.cs:1427).
+pub fn set_coordinate_heights<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: Arr<i32>) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_coords.get() {
+        if utils::deep_compare_i32s_i32s(g, value.clone(), this.tile_object_coords.get().heights.get()) {
+            return;
+        }
+        this.has_own_tile_object_coords.set(true);
+        this.tile_object_coords.set(tile_object_coordinates_module::new(
+            g,
+            this.tile_object_coords.get(),
+            value.clone(),
+            this.tile_object_coords.get().draw_frame_offsets.get(),
+        ));
+    } else {
+        this.tile_object_coords.get().heights.set(value.clone());
+    }
+    this.tile_object_coords.get().calculated.set(false);
+    if !this.linked_alternates.get() {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.alternates.get().data.r() }.count()) {
+            let mut coordinate_heights: Arr<i32> = value.clone();
+            if !value.is_null() {
+                coordinate_heights = value.clone().copy();
+            }
+            tile_object_data::set_coordinate_heights(g, &unsafe { this.alternates.get().data.r() }.get(i), coordinate_heights.clone());
+            i += 1;
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_CoordinatePadding` (TileObjectData.cs:1547).
+#[inline]
+pub fn set_coordinate_padding<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_coords.get() {
+        if (this.tile_object_coords.get().padding.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_coords.set(true);
+        this.tile_object_coords.set(tile_object_coordinates_module::new(g, this.tile_object_coords.get(), Default::default(), Default::default()));
+    }
+    this.tile_object_coords.get().padding.set(value);
+    this.tile_object_coords.get().calculated.set(false);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_coordinate_padding(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_CoordinatePaddingFix` (TileObjectData.cs:1581).
+#[inline]
+pub fn set_coordinate_padding_fix<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: point16::Struct) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_coords.get() {
+        if point16::op_equality(g, this.tile_object_coords.get().padding_fix.get(), value) {
+            return;
+        }
+        this.has_own_tile_object_coords.set(true);
+        this.tile_object_coords.set(tile_object_coordinates_module::new(g, this.tile_object_coords.get(), Default::default(), Default::default()));
+    }
+    this.tile_object_coords.get().padding_fix.set(value);
+    this.tile_object_coords.get().calculated.set(false);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_coordinate_padding_fix(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_CoordinateWidth` (TileObjectData.cs:1513).
+#[inline]
+pub fn set_coordinate_width<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_coords.get() {
+        if (this.tile_object_coords.get().width.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_coords.set(true);
+        this.tile_object_coords.set(tile_object_coordinates_module::new(g, this.tile_object_coords.get(), Default::default(), Default::default()));
+    }
+    this.tile_object_coords.get().width.set(value);
+    this.tile_object_coords.get().calculated.set(false);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_coordinate_width(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_Direction` (TileObjectData.cs:1295).
+#[inline]
+pub fn set_direction<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_base.get() {
+        if (this.tile_object_base.get().direction.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_base.set(true);
+        this.tile_object_base.set(tile_object_base_module::new(g, this.tile_object_base.get()));
+    }
+    this.tile_object_base.get().direction.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_direction(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_DrawFlipHorizontal` (TileObjectData.cs:854).
+#[inline]
+pub fn set_draw_flip_horizontal<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: bool) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_draw.get() {
+        if (this.tile_object_draw.get().flip_horizontal.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_draw.set(true);
+        this.tile_object_draw.set(tile_object_draw_module::new(g, this.tile_object_draw.get()));
+    }
+    this.tile_object_draw.get().flip_horizontal.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_draw_flip_horizontal(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_DrawFlipVertical` (TileObjectData.cs:887).
+#[inline]
+pub fn set_draw_flip_vertical<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: bool) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_draw.get() {
+        if (this.tile_object_draw.get().flip_vertical.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_draw.set(true);
+        this.tile_object_draw.set(tile_object_draw_module::new(g, this.tile_object_draw.get()));
+    }
+    this.tile_object_draw.get().flip_vertical.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_draw_flip_vertical(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_DrawFrameOffsets` (TileObjectData.cs:1470).
+pub fn set_draw_frame_offsets<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: Arr2<Rectangle>) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_coords.get() {
+        if utils::deep_compare_rectangles_rectangles(g, value.clone(), this.tile_object_coords.get().draw_frame_offsets.get()) {
+            return;
+        }
+        this.has_own_tile_object_coords.set(true);
+        this.tile_object_coords.set(tile_object_coordinates_module::new(
+            g,
+            this.tile_object_coords.get(),
+            this.tile_object_coords.get().heights.get(),
+            value.clone(),
+        ));
+    } else {
+        this.tile_object_coords.get().draw_frame_offsets.set(value.clone());
+    }
+    this.tile_object_coords.get().calculated.set(false);
+    if !this.linked_alternates.get() {
+        return;
+    }
+    {
+        let mut i: i32 = 0i32;
+        while (i < unsafe { this.alternates.get().data.r() }.count()) {
+            let mut draw_frame_offsets: Arr2<Rectangle> = value.clone();
+            if !value.is_null() {
+                draw_frame_offsets = value.clone().copy();
+            }
+            tile_object_data::set_draw_frame_offsets(g, &unsafe { this.alternates.get().data.r() }.get(i), draw_frame_offsets.clone());
+            i += 1;
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_DrawStepDown` (TileObjectData.cs:920).
+#[inline]
+pub fn set_draw_step_down<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_draw.get() {
+        if (this.tile_object_draw.get().step_down.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_draw.set(true);
+        this.tile_object_draw.set(tile_object_draw_module::new(g, this.tile_object_draw.get()));
+    }
+    this.tile_object_draw.get().step_down.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_draw_step_down(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_DrawStyleOffset` (TileObjectData.cs:1647).
+#[inline]
+pub fn set_draw_style_offset<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_coords.get() {
+        if (this.tile_object_coords.get().draw_style_offset.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_coords.set(true);
+        this.tile_object_coords.set(tile_object_coordinates_module::new(g, this.tile_object_coords.get(), Default::default(), Default::default()));
+    }
+    this.tile_object_coords.get().draw_style_offset.set(value);
+    this.tile_object_coords.get().calculated.set(false);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_draw_style_offset(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_DrawXOffset` (TileObjectData.cs:821).
+#[inline]
+pub fn set_draw_x_offset<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_draw.get() {
+        if (this.tile_object_draw.get().x_offset.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_draw.set(true);
+        this.tile_object_draw.set(tile_object_draw_module::new(g, this.tile_object_draw.get()));
+    }
+    this.tile_object_draw.get().x_offset.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_draw_x_offset(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_DrawYOffset` (TileObjectData.cs:788).
+#[inline]
+pub fn set_draw_y_offset<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_draw.get() {
+        if (this.tile_object_draw.get().y_offset.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_draw.set(true);
+        this.tile_object_draw.set(tile_object_draw_module::new(g, this.tile_object_draw.get()));
+    }
+    this.tile_object_draw.get().y_offset.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_draw_y_offset(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_FlattenAnchors` (TileObjectData.cs:1394).
+#[inline]
+pub fn set_flatten_anchors<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: bool) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_base.get() {
+        if (this.tile_object_base.get().flatten_anchors.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_base.set(true);
+        this.tile_object_base.set(tile_object_base_module::new(g, this.tile_object_base.get()));
+    }
+    this.tile_object_base.get().flatten_anchors.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_flatten_anchors(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_GetStyleOverride` (TileObjectData.cs:738).
+#[inline]
+pub fn set_get_style_override<'a>(
+    g: &'a Gen,
+    this: &Ref<tile_object_data::Object>,
+    mut value: Fun<dyn for<'x> Fn(&'x Gen, TileRef<'x>, Ref<tile_object_data::Object>) -> Ref<tile_object_data::Object>>,
+) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_placement_hooks.get() {
+        this.has_own_placement_hooks.set(true);
+        this.placement_hooks.set(tile_placement_hooks_module::new(g, this.placement_hooks.get()));
+    }
+    this.placement_hooks.get().get_style_method.set(value.clone());
+}
+
+/// `ObjectData.TileObjectData.set_Height` (TileObjectData.cs:1223).
+#[inline]
+pub fn set_height<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_base.get() {
+        if (this.tile_object_base.get().height.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_base.set(true);
+        this.tile_object_base.set(tile_object_base_module::new(g, this.tile_object_base.get()));
+        if !this.has_own_tile_object_coords.get() {
+            this.has_own_tile_object_coords.set(true);
+            this.tile_object_coords.set(tile_object_coordinates_module::new(g, this.tile_object_coords.get(), Default::default(), Default::default()));
+            this.tile_object_coords.get().calculated.set(false);
+        }
+    }
+    this.tile_object_base.get().height.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_height(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_HookCheckIfCanPlace` (TileObjectData.cs:650).
+#[inline]
+pub fn set_hook_check_if_can_place<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: placement_hook::Struct) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_placement_hooks.get() {
+        this.has_own_placement_hooks.set(true);
+        this.placement_hooks.set(tile_placement_hooks_module::new(g, this.placement_hooks.get()));
+    }
+    this.placement_hooks.get().check.set(value.clone());
+}
+
+/// `ObjectData.TileObjectData.set_HookPlaceOverride` (TileObjectData.cs:716).
+#[inline]
+pub fn set_hook_place_override<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: placement_hook::Struct) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_placement_hooks.get() {
+        this.has_own_placement_hooks.set(true);
+        this.placement_hooks.set(tile_placement_hooks_module::new(g, this.placement_hooks.get()));
+    }
+    this.placement_hooks.get().place_override.set(value.clone());
+}
+
+/// `ObjectData.TileObjectData.set_HookPostPlaceEveryone` (TileObjectData.cs:672).
+#[inline]
+pub fn set_hook_post_place_everyone<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: placement_hook::Struct) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_placement_hooks.get() {
+        this.has_own_placement_hooks.set(true);
+        this.placement_hooks.set(tile_placement_hooks_module::new(g, this.placement_hooks.get()));
+    }
+    this.placement_hooks.get().post_place_everyone.set(value.clone());
+}
+
+/// `ObjectData.TileObjectData.set_HookPostPlaceMyPlayer` (TileObjectData.cs:694).
+#[inline]
+pub fn set_hook_post_place_my_player<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: placement_hook::Struct) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_placement_hooks.get() {
+        this.has_own_placement_hooks.set(true);
+        this.placement_hooks.set(tile_placement_hooks_module::new(g, this.placement_hooks.get()));
+    }
+    this.placement_hooks.get().post_place_my_player.set(value.clone());
+}
+
+/// `ObjectData.TileObjectData.set_LavaDeath` (TileObjectData.cs:551).
+#[inline]
+pub fn set_lava_death<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: bool) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_liquid_death.get() {
+        if (this.liquid_death.get().lava.get() == value) {
+            return;
+        }
+        this.has_own_liquid_death.set(true);
+        this.liquid_death.set(liquid_death_module::new(g, this.liquid_death.get()));
+    }
+    this.liquid_death.get().lava.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_lava_death(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
 }
 
 /// `ObjectData.TileObjectData.set_LavaPlacement` (TileObjectData.cs:617).
@@ -473,6 +5223,275 @@ pub fn set_lava_placement<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, 
             let mut i: i32 = 0i32;
             while (i < unsafe { this.alternates.get().data.r() }.count()) {
                 tile_object_data::set_lava_placement(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_LinkedAlternates` (TileObjectData.cs:132).
+#[inline]
+pub fn set_linked_alternates2<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: bool) {
+    tile_object_data::write_check(g, this);
+    if (value && !this.has_own_alternates.get()) {
+        this.has_own_alternates.set(true);
+        this.alternates.set(tile_object_alternates_module::new(g, this.alternates.get()));
+    }
+    this.linked_alternates.set(value);
+}
+
+/// `ObjectData.TileObjectData.set_Origin` (TileObjectData.cs:1262).
+#[inline]
+pub fn set_origin<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: point16::Struct) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_base.get() {
+        if point16::op_equality(g, this.tile_object_base.get().origin.get(), value) {
+            return;
+        }
+        this.has_own_tile_object_base.set(true);
+        this.tile_object_base.set(tile_object_base_module::new(g, this.tile_object_base.get()));
+    }
+    this.tile_object_base.get().origin.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_origin(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_RandomStyleRange` (TileObjectData.cs:1328).
+#[inline]
+pub fn set_random_style_range<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_base.get() {
+        if (this.tile_object_base.get().random_range.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_base.set(true);
+        this.tile_object_base.set(tile_object_base_module::new(g, this.tile_object_base.get()));
+    }
+    this.tile_object_base.get().random_range.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_random_style_range(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_Style` (TileObjectData.cs:986).
+#[inline]
+pub fn set_style<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_style.get() {
+        if (this.tile_object_style.get().style.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_style.set(true);
+        this.tile_object_style.set(tile_object_style_module::new(g, this.tile_object_style.get()));
+    }
+    this.tile_object_style.get().style.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_style(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_StyleHorizontal` (TileObjectData.cs:953).
+#[inline]
+pub fn set_style_horizontal<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: bool) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_style.get() {
+        if (this.tile_object_style.get().horizontal.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_style.set(true);
+        this.tile_object_style.set(tile_object_style_module::new(g, this.tile_object_style.get()));
+    }
+    this.tile_object_style.get().horizontal.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_style_horizontal(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_StyleLineSkip` (TileObjectData.cs:1118).
+#[inline]
+pub fn set_style_line_skip<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_style.get() {
+        if (this.tile_object_style.get().style_line_skip.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_style.set(true);
+        this.tile_object_style.set(tile_object_style_module::new(g, this.tile_object_style.get()));
+    }
+    this.tile_object_style.get().style_line_skip.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_style_line_skip(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_styleLineSkipVisualOverride` (TileObjectData.cs:1085).
+#[inline]
+pub fn set_style_line_skip_visual_override<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: Option<i32>) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_style.get() {
+        if (this.tile_object_style.get().style_line_skip_visualoverride.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_style.set(true);
+        this.tile_object_style.set(tile_object_style_module::new(g, this.tile_object_style.get()));
+    }
+    this.tile_object_style.get().style_line_skip_visualoverride.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_style_line_skip_visual_override(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_StyleMultiplier` (TileObjectData.cs:1151).
+#[inline]
+pub fn set_style_multiplier<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_style.get() {
+        if (this.tile_object_style.get().style_multiplier.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_style.set(true);
+        this.tile_object_style.set(tile_object_style_module::new(g, this.tile_object_style.get()));
+    }
+    this.tile_object_style.get().style_multiplier.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_style_multiplier(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_StyleWrapLimit` (TileObjectData.cs:1019).
+#[inline]
+pub fn set_style_wrap_limit<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_style.get() {
+        if (this.tile_object_style.get().style_wrap_limit.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_style.set(true);
+        this.tile_object_style.set(tile_object_style_module::new(g, this.tile_object_style.get()));
+    }
+    this.tile_object_style.get().style_wrap_limit.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_style_wrap_limit(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_StyleWrapLimitVisualOverride` (TileObjectData.cs:1052).
+#[inline]
+pub fn set_style_wrap_limit_visual_override<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: Option<i32>) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_style.get() {
+        if (this.tile_object_style.get().style_wrap_limit_visual_override.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_style.set(true);
+        this.tile_object_style.set(tile_object_style_module::new(g, this.tile_object_style.get()));
+    }
+    this.tile_object_style.get().style_wrap_limit_visual_override.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_style_wrap_limit_visual_override(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.set_SubTiles` (TileObjectData.cs:760).
+#[inline]
+pub fn set_sub_tiles2<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: List<Ref<tile_object_data::Object>>) {
+    if !this.has_own_sub_tiles.get() {
+        this.has_own_sub_tiles.set(true);
+        this.sub_tiles.set(tile_object_sub_tiles_module::new(g, Default::default(), Default::default()));
+    }
+    if value.is_null() {
+        this.sub_tiles.get().data.set(Default::default());
+    } else {
+        this.sub_tiles.get().data.set(value.clone());
+    }
+}
+
+/// `ObjectData.TileObjectData.set_UsesCustomCanPlace` (TileObjectData.cs:150).
+#[inline]
+pub fn set_uses_custom_can_place2<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: bool) {
+    tile_object_data::write_check(g, this);
+    this.uses_custom_can_place.set(value);
+}
+
+/// `ObjectData.TileObjectData.set_UsesGlobalLiquidChecks` (TileObjectData.cs:163).
+#[inline]
+pub fn set_uses_global_liquid_checks<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: bool) {
+    tile_object_data::write_check(g, this);
+    this.use_global_liquid_checks.set(value);
+}
+
+/// `ObjectData.TileObjectData.set_WaterDeath` (TileObjectData.cs:518).
+#[inline]
+pub fn set_water_death<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: bool) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_liquid_death.get() {
+        if (this.liquid_death.get().water.get() == value) {
+            return;
+        }
+        this.has_own_liquid_death.set(true);
+        this.liquid_death.set(liquid_death_module::new(g, this.liquid_death.get()));
+    }
+    this.liquid_death.get().water.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_water_death(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
                 i += 1;
             }
         }
@@ -500,6 +5519,96 @@ pub fn set_water_placement<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>,
             }
         }
     }
+}
+
+/// `ObjectData.TileObjectData.set_Width` (TileObjectData.cs:1184).
+#[inline]
+pub fn set_width<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>, mut value: i32) {
+    tile_object_data::write_check(g, this);
+    if !this.has_own_tile_object_base.get() {
+        if (this.tile_object_base.get().width.get() == value) {
+            return;
+        }
+        this.has_own_tile_object_base.set(true);
+        this.tile_object_base.set(tile_object_base_module::new(g, this.tile_object_base.get()));
+        if !this.has_own_tile_object_coords.get() {
+            this.has_own_tile_object_coords.set(true);
+            this.tile_object_coords.set(tile_object_coordinates_module::new(g, this.tile_object_coords.get(), Default::default(), Default::default()));
+            this.tile_object_coords.get().calculated.set(false);
+        }
+    }
+    this.tile_object_base.get().width.set(value);
+    if this.linked_alternates.get() {
+        {
+            let mut i: i32 = 0i32;
+            while (i < unsafe { this.alternates.get().data.r() }.count()) {
+                tile_object_data::set_width(g, &unsafe { this.alternates.get().data.r() }.get(i), value);
+                i += 1;
+            }
+        }
+    }
+}
+
+/// `ObjectData.TileObjectData.SetupBaseObject` (TileObjectData.cs:1743).
+pub fn setup_base_object<'a>(g: &'a Gen, this: &Ref<tile_object_data::Object>) {
+    this.alternates.set(tile_object_alternates_module::new(g, Default::default()));
+    this.has_own_alternates.set(true);
+    tile_object_data::set_alternates2(g, this, List::<Ref<tile_object_data::Object>>::new());
+    this.anchor.set(anchor_data_module::new(g, Default::default()));
+    this.has_own_anchor.set(true);
+    tile_object_data::set_anchor_top(g, this, Default::default());
+    tile_object_data::set_anchor_bottom(g, this, Default::default());
+    tile_object_data::set_anchor_left(g, this, Default::default());
+    tile_object_data::set_anchor_right(g, this, Default::default());
+    tile_object_data::set_anchor_wall(g, this, false);
+    this.anchor_tiles.set(anchor_types_module::new(g, Default::default()));
+    this.has_own_anchor_tiles.set(true);
+    tile_object_data::set_anchor_valid_tiles(g, this, Default::default());
+    tile_object_data::set_anchor_invalid_tiles(g, this, Default::default());
+    tile_object_data::set_anchor_alternate_tiles(g, this, Default::default());
+    tile_object_data::set_anchor_valid_walls(g, this, Default::default());
+    this.liquid_death.set(liquid_death_module::new(g, Default::default()));
+    this.has_own_liquid_death.set(true);
+    tile_object_data::set_water_death(g, this, false);
+    tile_object_data::set_lava_death(g, this, false);
+    this.liquid_placement.set(liquid_placement_module::new(g, Default::default()));
+    this.has_own_liquid_placement.set(true);
+    tile_object_data::set_water_placement(g, this, 0i32);
+    tile_object_data::set_lava_placement(g, this, 1i32);
+    this.placement_hooks.set(tile_placement_hooks_module::new(g, Default::default()));
+    this.has_own_placement_hooks.set(true);
+    tile_object_data::set_hook_check_if_can_place(g, this, Default::default());
+    tile_object_data::set_hook_post_place_everyone(g, this, Default::default());
+    tile_object_data::set_hook_post_place_my_player(g, this, Default::default());
+    tile_object_data::set_hook_place_override(g, this, Default::default());
+    tile_object_data::set_get_style_override(g, this, Default::default());
+    tile_object_data::set_sub_tiles2(g, this, List::<Ref<tile_object_data::Object>>::new());
+    this.tile_object_base.set(tile_object_base_module::new(g, Default::default()));
+    this.has_own_tile_object_base.set(true);
+    tile_object_data::set_width(g, this, 1i32);
+    tile_object_data::set_height(g, this, 1i32);
+    tile_object_data::set_origin(g, this, g.point16.zero.get());
+    tile_object_data::set_direction(g, this, 0i32);
+    tile_object_data::set_random_style_range(g, this, 0i32);
+    tile_object_data::set_flatten_anchors(g, this, false);
+    this.tile_object_coords.set(tile_object_coordinates_module::new(g, Default::default(), Default::default(), Default::default()));
+    this.has_own_tile_object_coords.set(true);
+    tile_object_data::set_coordinate_heights(g, this, Arr::<i32>::from_vec(vec![16i32]));
+    tile_object_data::set_coordinate_width(g, this, 0i32);
+    tile_object_data::set_coordinate_padding(g, this, 0i32);
+    tile_object_data::set_coordinate_padding_fix(g, this, g.point16.zero.get());
+    this.tile_object_draw.set(tile_object_draw_module::new(g, Default::default()));
+    this.has_own_tile_object_draw.set(true);
+    tile_object_data::set_draw_y_offset(g, this, 0i32);
+    tile_object_data::set_draw_flip_horizontal(g, this, false);
+    tile_object_data::set_draw_flip_vertical(g, this, false);
+    tile_object_data::set_draw_step_down(g, this, 0i32);
+    this.tile_object_style.set(tile_object_style_module::new(g, Default::default()));
+    this.has_own_tile_object_style.set(true);
+    tile_object_data::set_style(g, this, 0i32);
+    tile_object_data::set_style_horizontal(g, this, false);
+    tile_object_data::set_style_wrap_limit(g, this, 0i32);
+    tile_object_data::set_style_multiplier(g, this, 1i32);
 }
 
 /// `ObjectData.TileObjectData.WriteCheck` (TileObjectData.cs:1834).

@@ -21,3 +21,7 @@ pub fn class_start<'a>(g: &'a Gen) {
     }
     g.starting("Terraria.GameContent.LucyAxeMessage._messageCooldownsByType", || g.lucy_axe_message.message_cooldowns_by_type.set(Arr::<i32>::new(7i32)));
 }
+
+/// `GameContent.LucyAxeMessage.Initialize` (LucyAxeMessage.cs:42).
+#[inline]
+pub fn initialize<'a>(g: &'a Gen) {}

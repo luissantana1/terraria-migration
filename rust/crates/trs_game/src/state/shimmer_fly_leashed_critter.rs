@@ -31,3 +31,19 @@ pub fn class_start<'a>(g: &'a Gen) {
         })
     });
 }
+
+/// `GameContent.LeashedEntities.ShimmerFlyLeashedCritter.NetSend` (ShimmerFlyLeashedCritter.cs:24).
+#[inline]
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Cut, mut full: bool) {
+    leashed_critter::net_send(g, this, writer, full);
+    if full {
+        cut::<()>("System.IO.BinaryWriter.Write");
+    }
+}
+
+/// `GameContent.LeashedEntities.ShimmerFlyLeashedCritter.SetDefaults` (ShimmerFlyLeashedCritter.cs:14).
+#[inline]
+pub fn set_defaults<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut sample: Ref<item::Object>) {
+    fly_leashed_critter::set_defaults(g, this, sample.clone());
+    this.shimmer_fly_leashed_critter_old_positions_length.set((unsafe { g.leashed_critter.dummy.get().old_pos.r() }.len() as u8));
+}

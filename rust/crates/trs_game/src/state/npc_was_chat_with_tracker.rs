@@ -11,3 +11,14 @@ impl trs_worldgen::check::Fields for Object {
         f("_chattedWithPlayer", &self.chatted_with_player);
     }
 }
+
+/// `GameContent.Bestiary.NPCWasChatWithTracker..ctor` (NPCWasChatWithTracker.cs:16).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<npc_was_chat_with_tracker::Object> {
+    let this_ = Ref::new(npc_was_chat_with_tracker::Object::default());
+    let this = &this_;
+
+    this.chatted_with_player.set(Set::<Str>::new());
+
+    this_.clone()
+}

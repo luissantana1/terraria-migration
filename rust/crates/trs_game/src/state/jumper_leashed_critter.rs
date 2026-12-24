@@ -14,6 +14,18 @@ impl Statics {
     }
 }
 
+/// `GameContent.LeashedEntities.JumperLeashedCritter.CanStandOnTile` (JumperLeashedCritter.cs:273).
+#[inline]
+pub fn can_stand_on_tile<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut tile: Point) -> bool {
+    if world_gen::solid_tile_allow_platform_top_frame(g, tile.x, tile.y) {
+        return true;
+    }
+    if (this.jumper_leashed_critter_can_stand_on_water.get() && world_gen::any_liquid_at_point_i32(g, tile, 0i32)) {
+        return !world_gen::any_liquid_at_i32_i32_i32(g, tile.x, (tile.y - 1i32), 0i32);
+    }
+    return false;
+}
+
 /// What `Terraria.GameContent.LeashedEntities.JumperLeashedCritter` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.LeashedEntities.JumperLeashedCritter") {
@@ -54,4 +66,92 @@ pub fn new<'a>(g: &'a Gen) -> Ref<leashed_entity::Object> {
     };
     init(g, &o_);
     o_
+}
+
+/// `GameContent.LeashedEntities.JumperLeashedCritter.PickNewTarget` (JumperLeashedCritter.cs:207).
+#[inline]
+pub fn pick_new_target<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    let mut num: i32 = i32_f64(((this.jumper_leashed_critter_max_jump_width.get() / 16.0f32) as f64));
+    let mut num2: i32 = i32_f64(((this.jumper_leashed_critter_min_jump_width.get() / 16.0f32) as f64));
+    let mut num3: i32 = ((this.leashed_critter_target_position.get().x as i32)
+        - ((this.anchor_position.get().x as i32) - this.leashed_critter_straying_range_in_blocks_x.get()));
+    let mut num4: i32 = (((this.anchor_position.get().x as i32) + this.leashed_critter_straying_range_in_blocks_x.get())
+        - (this.leashed_critter_target_position.get().x as i32));
+    let mut flag: bool = (num3 >= num2);
+    let mut flag2: bool = (num4 >= num2);
+    if (flag || flag2) {
+        let mut num5: i32 = (if !(flag & flag2) { (if !flag { 1i32 } else { (-1i32) }) } else { ((cut::<i32>("Utilities.LCG32Random.Next") * 2i32) - 1i32) });
+        let mut num6: i32 = (if (num5 < 1i32) { num3 } else { num4 });
+        let mut num7: i32 = cut::<i32>("Utilities.LCG32Random.Next");
+        let mut num8: i32 = (num6 % num);
+        if (num8 < num2) {
+            num8 = 0i32;
+        }
+        let mut start_x: i32 = ((this.leashed_critter_target_position.get().x as i32) + (((num7 * num) + num8) * num5));
+        let mut tile: point16::Struct = Default::default();
+        if jumper_leashed_critter::try_get_reachable_tile(g, this, start_x, &mut tile) {
+            this.leashed_critter_target_position.set(tile);
+        }
+    }
+}
+
+/// `GameContent.LeashedEntities.JumperLeashedCritter.SetJumpCooldown` (JumperLeashedCritter.cs:99).
+#[inline]
+pub fn set_jump_cooldown<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    this.leashed_critter_wait_time.set((cut::<i32>("Utilities.LCG32Random.Next") as i16));
+}
+
+/// `GameContent.LeashedEntities.JumperLeashedCritter.Spawn` (JumperLeashedCritter.cs:46).
+#[inline]
+pub fn spawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut newly_added: bool) {
+    leashed_critter::spawn(g, this, newly_added);
+    jumper_leashed_critter::pick_new_target(g, this);
+    jumper_leashed_critter::set_jump_cooldown(g, this);
+}
+
+/// `GameContent.LeashedEntities.JumperLeashedCritter.TryGetReachableTile` (JumperLeashedCritter.cs:233).
+pub fn try_get_reachable_tile<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut start_x: i32, tile: &mut point16::Struct) -> bool {
+    (*tile) = g.point16.zero.get();
+    let mut num: i32 = math::sign_i32(((this.anchor_position.get().x as i32) - start_x));
+    if (num == 0i32) {
+        return false;
+    }
+    let mut num2: i16 = (math::min_i32((this.anchor_position.get().y as i32), i32_f64(((leashed_entity::get_center(g, this).y / 16.0f32) as f64))) as i16);
+    {
+        let mut i: i32 = start_x;
+        while (i != (this.anchor_position.get().x as i32)) {
+            'c1: {
+                (*tile) = point16::new_i32_i32(g, i, (num2 as i32));
+                if (world_gen::solid_tile_allow_platform_top_frame(g, ((*tile).x as i32), ((*tile).y as i32))
+                    || world_gen::any_liquid_at_point_i32(g, point16::op_implicit(g, (*tile)), 0i32))
+                {
+                    let mut num3: f32 = (this.jumper_leashed_critter_max_jump_height.get() / 16.0f32);
+                    {
+                        let mut j: i32 = 0i32;
+                        while ((j as f32) < num3) {
+                            (*tile).y -= 1;
+                            if (!world_gen::solid_tile_allow_platform_top_frame(g, ((*tile).x as i32), ((*tile).y as i32))
+                                && !world_gen::any_liquid_at_point_i32(g, point16::op_implicit(g, (*tile)), 0i32))
+                            {
+                                return true;
+                            }
+                            j += 1;
+                        }
+                    }
+                    break 'c1;
+                }
+                let mut num4: i32 = ((this.anchor_position.get().y as i32) + this.leashed_critter_straying_range_in_blocks_y.get());
+                (*tile).y = (((num2 as i32) + 1i32) as i16);
+                while (((*tile).y as i32) < num4) {
+                    if jumper_leashed_critter::can_stand_on_tile(g, this, point16::op_implicit(g, (*tile))) {
+                        (*tile).y -= 1;
+                        return true;
+                    }
+                    (*tile).y += 1;
+                }
+            }
+            i = (i + num);
+        }
+    }
+    return false;
 }

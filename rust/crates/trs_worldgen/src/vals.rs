@@ -125,6 +125,10 @@ struct_val!(Vector2 { x = "X", y = "Y" });
 
 impl Vector2 {
     #[inline(always)]
+    pub fn equals_vector2(self, o: Self) -> bool {
+        self == o
+    }
+    #[inline(always)]
     pub fn op_unary_negation(a: Self) -> Self {
         Vector2 { x: -a.x, y: -a.y }
     }
@@ -263,6 +267,9 @@ impl Rectangle {
     pub fn union_rectangle_rectangle(a: Self, b: Self) -> Self {
         let (x, y) = (a.x.min(b.x), a.y.min(b.y));
         Rectangle::new(x, y, a.right().max(b.right()) - x, a.bottom().max(b.bottom()) - y)
+    }
+    pub fn op_inequality(a: Self, b: Self) -> bool {
+        a != b
     }
     pub fn empty() -> Self {
         Rectangle::default()
@@ -565,6 +572,15 @@ impl Color {
     }
     pub fn transparent() -> Self {
         Self::default()
+    }
+    pub fn black() -> Self {
+        Self::new_i32_i32_i32(0, 0, 0)
+    }
+    pub fn cyan() -> Self {
+        Self::new_i32_i32_i32(0, 255, 255)
+    }
+    pub fn op_inequality(a: Self, b: Self) -> bool {
+        a != b
     }
     pub fn hot_pink() -> Self {
         Self::new_i32_i32_i32(255, 105, 180)

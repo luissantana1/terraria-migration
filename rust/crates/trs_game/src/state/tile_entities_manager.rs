@@ -14,6 +14,19 @@ impl trs_worldgen::check::Fields for Object {
     }
 }
 
+/// `DataStructures.TileEntitiesManager.AssignNewID` (TileEntitiesManager.cs:12).
+#[inline]
+pub fn assign_new_id<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Object>) -> i32 {
+    return {
+        let v_ = &this.next_entity_id;
+        let mut t_ = v_.get();
+        let o_ = t_;
+        t_ = o_ + 1;
+        v_.set(t_);
+        o_
+    };
+}
+
 /// `DataStructures.TileEntitiesManager.GenerateInstance` (TileEntitiesManager.cs:65).
 #[inline]
 pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Object>, mut id: i32) -> Ref<tile_entity::Object> {
@@ -30,4 +43,32 @@ pub fn invalid_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Objec
         return (id >= this.next_entity_id.get());
     }
     return true;
+}
+
+/// `DataStructures.TileEntitiesManager.Register` (TileEntitiesManager.cs:41).
+#[inline]
+pub fn register<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Object>, mut entity: Ref<tile_entity::Object>) {
+    let mut num: i32 = tile_entities_manager::assign_new_id(g, this);
+    this.types.get().set(num, entity.clone());
+    tile_entity::v_register_tile_entity_id(g, &entity, num);
+}
+
+/// `DataStructures.TileEntitiesManager.RegisterAll` (TileEntitiesManager.cs:26).
+#[inline]
+pub fn register_all<'a>(g: &'a Gen, this: &Ref<tile_entities_manager::Object>) {
+    tile_entities_manager::register(g, this, te_training_dummy::new(g));
+    tile_entities_manager::register(g, this, te_item_frame::new(g));
+    tile_entities_manager::register(g, this, te_logic_sensor::new(g));
+    tile_entities_manager::register(g, this, te_display_doll::new(g));
+    tile_entities_manager::register(g, this, te_weapons_rack::new(g));
+    tile_entities_manager::register(g, this, te_hat_rack::new(g));
+    tile_entities_manager::register(g, this, te_food_platter::new(g));
+    tile_entities_manager::register(g, this, {
+        let o_ = Ref::new(tile_entity::Object::default());
+        o_.kind.set(tile_entity::KIND_TE_TELEPORTATION_PYLON);
+        o_
+    });
+    tile_entities_manager::register(g, this, te_dead_cells_display_jar::new(g));
+    tile_entities_manager::register(g, this, te_kite_anchor::new(g));
+    tile_entities_manager::register(g, this, te_critter_anchor::new(g));
 }

@@ -24,7 +24,30 @@ pub fn drop_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     this.te_item_frame_item.set(item::new(g));
 }
 
+/// `GameContent.Tile_Entities.TEItemFrame.Hook_AfterPlacement` (TEItemFrame.cs:20).
+#[inline]
+pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    return tile_entity::place(g, x, y, crate::given::entity_id::TE_ITEM_FRAME);
+}
+
 /// Whether the object is a `GameContent.Tile_Entities.TEItemFrame`.
 pub fn is(o: &Ref<tile_entity::Object>) -> bool {
     !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_ITEM_FRAME)
+}
+
+/// `GameContent.Tile_Entities.TEItemFrame..ctor` (TEItemFrame.cs:10).
+pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    this.te_item_frame_item.set(item::new(g));
+}
+
+/// `GameContent.Tile_Entities.TEItemFrame..ctor` (TEItemFrame.cs:10).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
+    let o_ = {
+        let o_ = Ref::new(tile_entity::Object::default());
+        o_.kind.set(tile_entity::KIND_TE_ITEM_FRAME);
+        o_
+    };
+    init(g, &o_);
+    o_
 }

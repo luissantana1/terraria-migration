@@ -31,3 +31,33 @@ pub fn clear_boxes<'a>(g: &'a Gen) {
     g.te_training_dummy.player_box_filled.set(false);
     g.te_training_dummy.npc_slots_full.set(false);
 }
+
+/// `GameContent.Tile_Entities.TETrainingDummy.Hook_AfterPlacement` (TETrainingDummy.cs:108).
+#[inline]
+pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    return tile_entity::place(g, (x - 1i32), (y - 2i32), crate::given::entity_id::TE_TRAINING_DUMMY);
+}
+
+/// `GameContent.Tile_Entities.TETrainingDummy..ctor` (TETrainingDummy.cs:102).
+pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    this.te_training_dummy_npc.set((-1i32));
+    this.requires_updates.set(true);
+}
+
+/// `GameContent.Tile_Entities.TETrainingDummy..ctor` (TETrainingDummy.cs:102).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
+    let o_ = {
+        let o_ = Ref::new(tile_entity::Object::default());
+        o_.kind.set(tile_entity::KIND_TE_TRAINING_DUMMY);
+        o_
+    };
+    init(g, &o_);
+    o_
+}
+
+/// `GameContent.Tile_Entities.TETrainingDummy.RegisterTileEntityID` (TETrainingDummy.cs:20).
+#[inline]
+pub fn register_tile_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut assigned_id: i32) {
+    ();
+}

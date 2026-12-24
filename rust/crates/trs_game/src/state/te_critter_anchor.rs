@@ -43,10 +43,43 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.Tile_Entities.TECritterAnchor", || static_new(g));
 }
 
+/// `GameContent.Tile_Entities.TECritterAnchor.CreateLeashedEntity` (TECritterAnchor.cs:53).
+#[inline]
+pub fn create_leashed_entity<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<leashed_entity::Object> {
+    if (this.te_leashed_entity_anchor_with_item_item_type.get() <= 0i32) {
+        return Default::default();
+    }
+    let mut leashed_critter: Ref<leashed_entity::Object> = {
+        let c_ =
+            leashed_entity::v_new_instance(g, &te_critter_anchor::get_leashed_critter_prototype(g, this.te_leashed_entity_anchor_with_item_item_type.get()));
+        if c_.is_null() || leashed_critter::is(&c_) {
+            c_
+        } else {
+            throw("InvalidCastException")
+        }
+    };
+    leashed_critter::set_defaults_i32(g, &leashed_critter, this.te_leashed_entity_anchor_with_item_item_type.get());
+    return leashed_critter.clone();
+}
+
 /// `GameContent.Tile_Entities.TECritterAnchor.GenerateInstance` (TECritterAnchor.cs:33).
 #[inline]
 pub fn generate_instance<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) -> Ref<tile_entity::Object> {
     return te_critter_anchor::new(g);
+}
+
+/// `GameContent.Tile_Entities.TECritterAnchor.GetLeashedCritterPrototype` (TECritterAnchor.cs:96).
+#[inline]
+pub fn get_leashed_critter_prototype<'a>(g: &'a Gen, mut item_type: i32) -> Ref<leashed_entity::Object> {
+    return unsafe { g.te_critter_anchor.critter_prototypes.r() }
+        .at((g.content_samples.items_by_type.get().get(&item_type).make_npc.get() as i32) as usize)
+        .get();
+}
+
+/// `GameContent.Tile_Entities.TECritterAnchor.Hook_AfterPlacement` (TECritterAnchor.cs:43).
+#[inline]
+pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    return te_leashed_entity_anchor_with_item::place_from_player_placement_hook(g, x, y, (g.te_critter_anchor.my_entity_id.get() as i32));
 }
 
 /// `GameContent.Tile_Entities.TECritterAnchor.Kill` (TECritterAnchor.cs:38).
@@ -70,6 +103,16 @@ pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
     };
     init(g, &o_);
     o_
+}
+
+/// `GameContent.Tile_Entities.TECritterAnchor.RegisterTileEntityID` (TECritterAnchor.cs:18).
+#[inline]
+pub fn register_tile_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut assigned_id: i32) {
+    this.type_.set({
+        let x_ = (assigned_id as u8);
+        g.te_critter_anchor.my_entity_id.set(x_);
+        x_
+    });
 }
 
 /// `GameContent.Tile_Entities.TECritterAnchor.SetPrototypeCollection` (TECritterAnchor.cs:88).

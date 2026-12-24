@@ -27,3 +27,100 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.GameContent.LeashedEntities.LeashedCritter.gravity", || g.leashed_critter.gravity.set(0.3f32));
     g.starting("Terraria.GameContent.LeashedEntities.LeashedCritter.maxFallSpeed", || g.leashed_critter.max_fall_speed.set(10.0f32));
 }
+
+/// Whether the object is a `GameContent.LeashedEntities.LeashedCritter`.
+pub fn is(o: &Ref<leashed_entity::Object>) -> bool {
+    !o.is_null()
+        && matches!(
+            o.kind.get(),
+            leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER
+                | leashed_entity::KIND_FIREFLY_LEASHED_CRITTER
+                | leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER
+                | leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER
+                | leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER
+                | leashed_entity::KIND_BIRD_LEASHED_CRITTER
+                | leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER
+                | leashed_entity::KIND_FISH_LEASHED_CRITTER
+                | leashed_entity::KIND_FAIRY_LEASHED_CRITTER
+                | leashed_entity::KIND_JUMPER_LEASHED_CRITTER
+                | leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER
+                | leashed_entity::KIND_WALKER_LEASHED_CRITTER
+                | leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER
+                | leashed_entity::KIND_CRAWLER_LEASHED_CRITTER
+                | leashed_entity::KIND_SNAIL_LEASHED_CRITTER
+                | leashed_entity::KIND_TURTLE_LEASHED_CRITTER
+                | leashed_entity::KIND_RUNNER_LEASHED_CRITTER
+                | leashed_entity::KIND_FLYER_LEASHED_CRITTER
+                | leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER
+                | leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER
+        )
+}
+
+/// `GameContent.LeashedEntities.LeashedCritter.NetSend` (LeashedCritter.cs:63).
+#[inline]
+pub fn net_send<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut writer: Cut, mut full: bool) {
+    if full {
+        utils::write7_bit_encoded_int(g, writer, this.leashed_critter_npc_type.get());
+        utils::write_vector2(g, writer, leashed_entity::get_size(g, this));
+    }
+    utils::write_packed_vector2(
+        g,
+        writer,
+        Vector2::op_subtraction(this.position.get(), utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32)),
+    );
+    cut::<()>("System.IO.BinaryWriter.Write");
+    cut::<()>("System.IO.BinaryWriter.Write");
+    cut::<()>("System.IO.BinaryWriter.Write");
+    cut::<()>("System.IO.BinaryWriter.Write");
+    cut::<()>("System.IO.BinaryWriter.Write");
+    cut::<()>("System.IO.BinaryWriter.Write");
+}
+
+/// `GameContent.LeashedEntities.LeashedCritter.SetDefaults` (LeashedCritter.cs:51).
+#[inline]
+pub fn set_defaults_i32<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut item_type: i32) {
+    leashed_critter::v_set_defaults_item(g, this, g.content_samples.items_by_type.get().get(&item_type));
+}
+
+/// `GameContent.LeashedEntities.LeashedCritter.SetDefaults` (LeashedCritter.cs:56).
+#[inline]
+pub fn set_defaults_item<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut sample: Ref<item::Object>) {
+    this.leashed_critter_npc_type.set((sample.make_npc.get() as i32));
+    npc::set_defaults(g, &g.leashed_critter.dummy.get(), this.leashed_critter_npc_type.get(), Default::default());
+    leashed_entity::set_size(g, this, npc::entity_get_size(g, &g.leashed_critter.dummy.get()));
+}
+
+/// `GameContent.LeashedEntities.LeashedCritter.Spawn` (LeashedCritter.cs:107).
+#[inline]
+pub fn spawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut newly_added: bool) {
+    leashed_entity::set_center(g, this, utils::to_world_coordinates_point16_f32_f32(g, this.anchor_position.get(), 8.0f32, 8.0f32));
+    this.leashed_critter_target_position.set(this.anchor_position.get());
+    let _ = g.rand().next();
+}
+
+/// The virtual `GameContent.LeashedEntities.LeashedCritter.SetDefaults`.
+pub fn v_set_defaults_item<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, sample: Ref<item::Object>) {
+    match this.kind.get() {
+        leashed_entity::KIND_HELL_BUTTERFLY_LEASHED_CRITTER => fly_leashed_critter::set_defaults(g, this, sample),
+        leashed_entity::KIND_FIREFLY_LEASHED_CRITTER => fly_leashed_critter::set_defaults(g, this, sample),
+        leashed_entity::KIND_SHIMMER_FLY_LEASHED_CRITTER => shimmer_fly_leashed_critter::set_defaults(g, this, sample),
+        leashed_entity::KIND_DRAGONFLY_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_CRAWLING_FLY_LEASHED_CRITTER => crawling_fly_leashed_critter::set_defaults(g, this, sample),
+        leashed_entity::KIND_BIRD_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_WATERFOWL_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_FISH_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_FAIRY_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_JUMPER_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_WATER_STRIDER_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_WALKER_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_AQUATIC_WALKER_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_CRAWLER_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_SNAIL_LEASHED_CRITTER => snail_leashed_critter::set_defaults(g, this, sample),
+        leashed_entity::KIND_TURTLE_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_RUNNER_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_FLYER_LEASHED_CRITTER => leashed_critter::set_defaults_item(g, this, sample),
+        leashed_entity::KIND_NORMAL_BUTTERFLY_LEASHED_CRITTER => normal_butterfly_leashed_critter::set_defaults(g, this, sample),
+        leashed_entity::KIND_EMPRESS_BUTTERFLY_LEASHED_CRITTER => fly_leashed_critter::set_defaults(g, this, sample),
+        _ => cut("LeashedCritter.SetDefaults of a class the generator does not make"),
+    }
+}

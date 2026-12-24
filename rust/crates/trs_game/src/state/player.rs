@@ -2540,6 +2540,54 @@ pub fn can_void_vault_accept<'a>(g: &'a Gen, this: &Ref<player::Object>, mut ite
     return true;
 }
 
+/// `Player.ChangeDir` (Player.cs:42498).
+pub fn change_dir<'a>(g: &'a Gen, this: &Ref<player::Object>, mut dir: i32) {
+    if (dir == this.direction.get()) {
+        return;
+    }
+    if (this.pulley.get() && ((this.pulley_dir.get() as i32) == 2i32)) {
+        let mut num: i32 =
+            ((((i32_f64(((this.position.get().x + ((this.width.get() / 2i32) as f32)) as f64)) / 16i32) * 16i32) + 8i32) - (this.width.get() / 2i32));
+        if collision::solid_collision_vector2_i32_i32(g, Vector2::new_f32_f32((num as f32), this.position.get().y), this.width.get(), this.height.get()) {
+            return;
+        }
+        if (this.who_am_i.get() == g.main.my_player.get()) {
+            g.main.camera_x.set(((g.main.camera_x.get() + this.position.get().x) - (num as f32)));
+        }
+        this.pulley_dir.set(1u8);
+        {
+            let v_ = &this.position;
+            let w_ = (num as f32);
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+    }
+    this.direction.set(dir);
+    {
+        let v_ = &this.composite_back_arm;
+        let n_ = (v_.get().rotation * (-1.0f32));
+        let mut t_ = v_.get();
+        t_.rotation = n_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.composite_front_arm;
+        let n_ = (v_.get().rotation * (-1.0f32));
+        let mut t_ = v_.get();
+        t_.rotation = n_;
+        v_.set(t_);
+    }
+    this.item_rotation.set((this.item_rotation.get() * (-1.0f32)));
+    {
+        let v_ = &this.item_location;
+        let w_ = (player::get_mounted_center(g, this).x + (player::get_mounted_center(g, this).x - this.item_location.get().x));
+        let mut t_ = v_.get();
+        t_.x = w_;
+        v_.set(t_);
+    }
+}
+
 /// What `Terraria.Player` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.Player") {
@@ -2760,6 +2808,12 @@ pub fn entity_get_top_left<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector
     return this.position.get();
 }
 
+/// `Entity.set_Center` (Entity.cs:56).
+#[inline]
+pub fn entity_set_center<'a>(g: &'a Gen, this: &Ref<player::Object>, mut value: Vector2) {
+    this.position.set(Vector2::new_f32_f32((value.x - ((this.width.get() as f32) / 2.0f32)), (value.y - ((this.height.get() as f32) / 2.0f32))));
+}
+
 /// `Player.FindClosest` (Player.cs:4934).
 pub fn find_closest<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut height: i32) -> u8 {
     let mut result: u8 = 0u8;
@@ -2798,6 +2852,12 @@ pub fn find_closest<'a>(g: &'a Gen, mut position: Vector2, mut width: i32, mut h
     return result;
 }
 
+/// `Player.get_BaseHeight` (Player.cs:3319).
+#[inline]
+pub fn get_base_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
+    return ((this.height.get() - player::get_height_offset_boost(g, this)) as f32);
+}
+
 /// `Player.get_BlehOldPositionFixer` (Player.cs:3219).
 #[inline]
 pub fn get_bleh_old_position_fixer<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
@@ -2812,6 +2872,36 @@ pub fn get_closest_roll_luck_i32_i32_i32<'a>(g: &'a Gen, mut x: i32, mut y: i32,
         &g.main.player.get().at((player::find_closest(g, Vector2::new_f32_f32(((x * 16i32) as f32), ((y * 16i32) as f32)), 1i32, 1i32) as i32) as usize).get(),
         range,
     ) as f32);
+}
+
+/// `Player.get_HeightOffsetBoost` (Player.cs:3267).
+#[inline]
+pub fn get_height_offset_boost<'a>(g: &'a Gen, this: &Ref<player::Object>) -> i32 {
+    if mount::get_active2(g, &this.mount.get()) {
+        return mount::get_height_boost(g, &this.mount.get());
+    }
+    if this.portable_stool_info.get().is_in_use {
+        return this.portable_stool_info.get().height_boost;
+    }
+    return 0i32;
+}
+
+/// `Player.get_HeightOffsetHitboxCenter` (Player.cs:3239).
+#[inline]
+pub fn get_height_offset_hitbox_center<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
+    if mount::get_active2(g, &this.mount.get()) {
+        return (mount::get_player_offset_hitbox(g, &this.mount.get()) as f32);
+    }
+    if this.portable_stool_info.get().is_in_use {
+        return ((this.portable_stool_info.get().height_boost - this.portable_stool_info.get().visual_y_offset) as f32);
+    }
+    return 0.0f32;
+}
+
+/// `Player.get_HeldItem` (Player.cs:3837).
+#[inline]
+pub fn get_held_item<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Ref<item::Object> {
+    return this.inventory.get().at((player::get_selected_item(g, this)) as usize).get();
 }
 
 /// `Player.get_IsVoidVaultEnabled` (Player.cs:3886).
@@ -2856,6 +2946,21 @@ pub fn get_item_grab_range_world_item<'a>(g: &'a Gen, this: &Ref<player::Object>
     return player::get_item_grab_range_item(g, this, item.inner.get());
 }
 
+/// `Player.get_miscCounterNormalized` (Player.cs:3373).
+#[inline]
+pub fn get_misc_counter_normalized<'a>(g: &'a Gen, this: &Ref<player::Object>) -> f32 {
+    return ((this.misc_counter.get() as f32) / 300.0f32);
+}
+
+/// `Player.get_MountedCenter` (Player.cs:3323).
+#[inline]
+pub fn get_mounted_center<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Vector2 {
+    return Vector2::new_f32_f32(
+        (this.position.get().x + ((this.width.get() / 2i32) as f32)),
+        ((this.position.get().y + (player::get_base_height(g, this) / 2.0f32)) + player::get_height_offset_hitbox_center(g, this)),
+    );
+}
+
 /// `Player.getRect` (Player.cs:42525).
 #[inline]
 pub fn get_rect<'a>(g: &'a Gen, this: &Ref<player::Object>) -> Rectangle {
@@ -2887,6 +2992,25 @@ pub fn get_spectating_camera_position<'a>(g: &'a Gen, this: &Ref<player::Object>
     );
 }
 
+/// `Player.GetTileCutIgnorance` (Player.cs:45089).
+#[inline]
+pub fn get_tile_cut_ignorance<'a>(g: &'a Gen, this: &Ref<player::Object>, mut allow_regrowth: bool, mut from_trap: bool) -> Arr<bool> {
+    let mut result: Arr<bool> = g.tile_id_sets_tile_cut_ignore.none.get();
+    if allow_regrowth {
+        result = g.tile_id_sets_tile_cut_ignore.regrowth.get();
+    }
+    if (!from_trap && this.dont_hurt_nature.get()) {
+        result = g.tile_id_sets_tile_cut_ignore.ignore_dont_hurt_nature.get();
+    }
+    return result.clone();
+}
+
+/// `Player.get_ZoneBeach` (Player.cs:3665).
+#[inline]
+pub fn get_zone_beach<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone3.get() }, 5i32);
+}
+
 /// `Player.get_ZoneCorrupt` (Player.cs:3425).
 #[inline]
 pub fn get_zone_corrupt<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
@@ -2897,6 +3021,18 @@ pub fn get_zone_corrupt<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
 #[inline]
 pub fn get_zone_crimson<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone1.get() }, 6i32);
+}
+
+/// `Player.get_ZoneDesert` (Player.cs:3569).
+#[inline]
+pub fn get_zone_desert<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone2.get() }, 5i32);
+}
+
+/// `Player.get_ZoneDungeon` (Player.cs:3413).
+#[inline]
+pub fn get_zone_dungeon<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone1.get() }, 0i32);
 }
 
 /// `Player.get_ZoneGlowshroom` (Player.cs:3581).
@@ -2933,6 +3069,12 @@ pub fn get_zone_overworld_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> 
 #[inline]
 pub fn get_zone_sky_height<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
     return bits_byte::get_item(g, &mut { this.zone3.get() }, 0i32);
+}
+
+/// `Player.get_ZoneSnow` (Player.cs:3473).
+#[inline]
+pub fn get_zone_snow<'a>(g: &'a Gen, this: &Ref<player::Object>) -> bool {
+    return bits_byte::get_item(g, &mut { this.zone1.get() }, 5i32);
 }
 
 /// `Player.HasItem` (Player.cs:56685).

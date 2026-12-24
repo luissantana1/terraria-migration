@@ -44,6 +44,12 @@ pub fn get_fast_then_slow<'a>(g: &'a Gen, this: &mut projectile_gem_staff_featur
     return float_int_union::get_item(g, &mut this.bits, 1i32);
 }
 
+/// `Projectile+GemStaffFeatures.get_Homing` (Projectile.cs:43).
+#[inline]
+pub fn get_homing<'a>(g: &'a Gen, this: &mut projectile_gem_staff_features::Struct) -> bool {
+    return float_int_union::get_item(g, &mut this.bits, 0i32);
+}
+
 /// `Projectile+GemStaffFeatures..ctor` (Projectile.cs:161).
 #[inline]
 pub fn new<'a>(g: &'a Gen, mut ai_state: f32) -> projectile_gem_staff_features::Struct {

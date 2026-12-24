@@ -279,6 +279,25 @@ pub fn kill<'a>(g: &'a Gen, mut x: i32, mut y: i32) {
     }
 }
 
+/// `GameContent.Tile_Entities.TELogicSensor..ctor` (TELogicSensor.cs:161).
+pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    this.te_logic_sensor_logic_check.set(0i32);
+    this.te_logic_sensor_on.set(false);
+    this.requires_updates.set(true);
+}
+
+/// `GameContent.Tile_Entities.TELogicSensor..ctor` (TELogicSensor.cs:161).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
+    let o_ = {
+        let o_ = Ref::new(tile_entity::Object::default());
+        o_.kind.set(tile_entity::KIND_TE_LOGIC_SENSOR);
+        o_
+    };
+    init(g, &o_);
+    o_
+}
+
 /// `GameContent.Tile_Entities.TELogicSensor.OnPlaced` (TELogicSensor.cs:46).
 #[inline]
 pub fn on_placed<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
@@ -297,9 +316,7 @@ pub fn read_extra_data<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut read
 /// `GameContent.Tile_Entities.TELogicSensor.RegisterTileEntityID` (TELogicSensor.cs:39).
 #[inline]
 pub fn register_tile_entity_id<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>, mut assigned_id: i32) {
-    cut::<()>("not translated: TELogicSensor.cs:41 `base.RegisterTileEntityID(assignedID)`: the generic method Terraria.DataStructures.TileEntityType<T>.RegisterTileEntityID(int)");
-    cut::<()>("not translated: TELogicSensor.cs:42 `TileEntity._UpdateStart += UpdateStartInternal`: the expression (EventAssignment)");
-    cut::<()>("not translated: TELogicSensor.cs:43 `TileEntity._UpdateEnd += UpdateEndInternal`: the expression (EventAssignment)");
+    ();
 }
 
 /// `GameContent.Tile_Entities.TELogicSensor.SanityCheck` (TELogicSensor.cs:315).

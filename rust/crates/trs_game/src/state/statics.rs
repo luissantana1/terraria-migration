@@ -168,6 +168,7 @@ pub struct Statics {
     pub npc_spawner: npc_spawner::Statics,
     pub npcid: npcid::Statics,
     pub npcid_sets: npcid_sets::Statics,
+    pub placement_hook: placement_hook::Statics,
     pub player: player::Statics,
     pub player_builder_acc_toggle_i_ds: player_builder_acc_toggle_i_ds::Statics,
     pub player_draw_helper: player_draw_helper::Statics,
@@ -433,6 +434,7 @@ impl Statics {
         self.npc_spawner.visit(f);
         self.npcid.visit(f);
         self.npcid_sets.visit(f);
+        self.placement_hook.visit(f);
         self.player.visit(f);
         self.player_builder_acc_toggle_i_ds.visit(f);
         self.player_draw_helper.visit(f);

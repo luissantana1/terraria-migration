@@ -22,3 +22,8 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.ID.ContentSamples+DyeShaderIDs.TeamDyeShaderIndex", || g.content_samples_dye_shader_i_ds.team_dye_shader_index.set((-1i32)));
     g.starting("Terraria.ID.ContentSamples+DyeShaderIDs.ColorOnlyShaderIndex", || g.content_samples_dye_shader_i_ds.color_only_shader_index.set((-1i32)));
 }
+
+/// Not translated yet: `Terraria.ID.ContentSamples.DyeShaderIDs.Initialize`.
+pub fn initialize<'a>(g: &'a Gen) {
+    cut("later: Terraria.ID.ContentSamples.DyeShaderIDs.Initialize")
+}

@@ -95,7 +95,30 @@ pub fn framing_check_tile<'a>(g: &'a Gen, mut call_x: i32, mut call_y: i32) {
     g.world_gen.destroy_object.set(false);
 }
 
+/// `GameContent.Tile_Entities.TEWeaponsRack.Hook_AfterPlacement` (TEWeaponsRack.cs:43).
+#[inline]
+pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    return tile_entity::place(g, x, y, crate::given::entity_id::TE_WEAPONS_RACK);
+}
+
 /// Whether the object is a `GameContent.Tile_Entities.TEWeaponsRack`.
 pub fn is(o: &Ref<tile_entity::Object>) -> bool {
     !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_WEAPONS_RACK)
+}
+
+/// `GameContent.Tile_Entities.TEWeaponsRack..ctor` (TEWeaponsRack.cs:13).
+pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    this.te_weapons_rack_item.set(item::new(g));
+}
+
+/// `GameContent.Tile_Entities.TEWeaponsRack..ctor` (TEWeaponsRack.cs:13).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
+    let o_ = {
+        let o_ = Ref::new(tile_entity::Object::default());
+        o_.kind.set(tile_entity::KIND_TE_WEAPONS_RACK);
+        o_
+    };
+    init(g, &o_);
+    o_
 }

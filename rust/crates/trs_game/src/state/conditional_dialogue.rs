@@ -50,3 +50,8 @@ pub fn class_start<'a>(g: &'a Gen) {
         g.conditional_dialogue.registry.set(Arr::<List<Ref<conditional_dialogue::Object>>>::new((g.npcid.count.get() as i32)))
     });
 }
+
+/// Not translated yet: `Terraria.GameContent.ConditionalDialogue.Init`.
+pub fn init<'a>(g: &'a Gen) {
+    cut("later: Terraria.GameContent.ConditionalDialogue.Init")
+}

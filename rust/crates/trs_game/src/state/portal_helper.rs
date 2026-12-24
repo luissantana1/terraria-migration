@@ -24,6 +24,63 @@ impl Statics {
     }
 }
 
+/// `GameContent.PortalHelper.AddPortal` (PortalHelper.cs:326).
+#[inline]
+pub fn add_portal<'a>(
+    g: &'a Gen,
+    mut source_projectile: Ref<projectile::Object>,
+    mut position: Vector2,
+    mut angle: f32,
+    mut form: i32,
+    mut direction: i32,
+) -> i32 {
+    if !portal_helper::supported_tiles_are_fine(g, position, angle) {
+        return (-1i32);
+    }
+    portal_helper::remove_my_old_portal(g, form);
+    portal_helper::remove_intersecting_portals(g, position, angle);
+    let mut num: i32 = projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+        g,
+        projectile::inherit_source(g, source_projectile.clone()),
+        position.x,
+        position.y,
+        0.0f32,
+        0.0f32,
+        602i32,
+        0i32,
+        0.0f32,
+        g.main.my_player.get(),
+        angle,
+        (form as f32),
+        0.0f32,
+        Default::default(),
+    );
+    unsafe { g.main.projectile.r() }.at((num) as usize).get().direction.set(direction);
+    unsafe { g.main.projectile.r() }.at((num) as usize).get().net_update.set(true);
+    return num;
+}
+
+/// `GameContent.PortalHelper.BlockPortals` (PortalHelper.cs:304).
+#[inline]
+pub fn block_portals<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
+    if (((tile::active(g, t) && !unsafe { g.main.tile_cut.r() }.at((t.type_.get() as i32) as usize).get())
+        && !unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((t.type_.get() as i32) as usize).get())
+        && unsafe { g.main.tile_solid.r() }.at((t.type_.get() as i32) as usize).get())
+    {
+        return true;
+    }
+    return false;
+}
+
+/// `GameContent.PortalHelper.CanPlacePortalOn` (PortalHelper.cs:286).
+#[inline]
+pub fn can_place_portal_on<'a>(g: &'a Gen, mut t: TileRef<'a>) -> bool {
+    if !portal_helper::does_tile_type_support_portals(g, t.type_.get()) {
+        return false;
+    }
+    return world_gen::solid_or_sloped_tile_tile_bool(g, t, false);
+}
+
 /// What `Terraria.GameContent.PortalHelper` does when it is first used.
 pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.GameContent.PortalHelper") {
@@ -31,6 +88,58 @@ pub fn class_start<'a>(g: &'a Gen) {
     }
     main::class_start(g);
     g.starting("Terraria.GameContent.PortalHelper", || static_new(g));
+}
+
+/// `GameContent.PortalHelper.DoesTileTypeSupportPortals` (PortalHelper.cs:295).
+#[inline]
+pub fn does_tile_type_support_portals<'a>(g: &'a Gen, mut tile_type: u16) -> bool {
+    if ((tile_type as i32) == 496i32) {
+        return false;
+    }
+    return true;
+}
+
+/// `GameContent.PortalHelper.FindCollision` (PortalHelper.cs:313).
+#[inline]
+pub fn find_collision<'a>(g: &'a Gen, mut start_position: Vector2, mut stop_position: Vector2) -> Vector2 {
+    let last_x: Rc<Var<i32>> = Rc::new(Var::new(0i32));
+    let last_y: Rc<Var<i32>> = Rc::new(Var::new(0i32));
+    utils::plot_line_point_point_tile_action_attempt_bool(
+        g,
+        utils::to_tile_coordinates_vector2(g, start_position),
+        utils::to_tile_coordinates_vector2(g, stop_position),
+        {
+            let last_x = last_x.clone();
+            let last_y = last_y.clone();
+            Fun::Known(Rc::new(move |g: &Gen, mut x: i32, mut y: i32| -> bool {
+                last_x.set(x);
+                last_y.set(y);
+                return !world_gen::solid_or_sloped_tile_i32_i32_bool(g, x, y, false);
+            }))
+        },
+        false,
+    );
+    return Vector2::new_f32_f32(((last_x.get() as f32) * 16.0f32), ((last_y.get() as f32) * 16.0f32));
+}
+
+/// `GameContent.PortalHelper.FindValidLine` (PortalHelper.cs:248).
+#[inline]
+pub fn find_valid_line<'a>(g: &'a Gen, mut position: Point, mut x_offset: i32, mut y_offset: i32, best_position: &mut Point) -> bool {
+    (*best_position) = position;
+    if portal_helper::is_valid_line(g, position, x_offset, y_offset) {
+        return true;
+    }
+    let mut point: Point = Point::new((position.x - x_offset), (position.y - y_offset));
+    if portal_helper::is_valid_line(g, point, x_offset, y_offset) {
+        (*best_position) = point;
+        return true;
+    }
+    let mut point2: Point = Point::new((position.x + x_offset), (position.y + y_offset));
+    if portal_helper::is_valid_line(g, point2, x_offset, y_offset) {
+        (*best_position) = point2;
+        return true;
+    }
+    return false;
 }
 
 /// `GameContent.PortalHelper.GetPortalColor` (PortalHelper.cs:375).
@@ -53,6 +162,85 @@ pub fn get_portal_color_i32_i32<'a>(g: &'a Gen, mut player: i32, mut portal: i32
         white = t_;
     }
     return white;
+}
+
+/// `GameContent.PortalHelper.GetPortalEdges` (PortalHelper.cs:396).
+#[inline]
+pub fn get_portal_edges<'a>(g: &'a Gen, mut position: Vector2, mut angle: f32, start: &mut Vector2, end: &mut Vector2) {
+    let mut vector: Vector2 = utils::to_rotation_vector2(g, angle);
+    (*start) = Vector2::op_addition(position, Vector2::op_multiply_vector2_f32(vector, (-22.0f32)));
+    (*end) = Vector2::op_addition(position, Vector2::op_multiply_vector2_f32(vector, 22.0f32));
+}
+
+/// `GameContent.PortalHelper.IsValidLine` (PortalHelper.cs:270).
+#[inline]
+pub fn is_valid_line<'a>(g: &'a Gen, mut position: Point, mut x_offset: i32, mut y_offset: i32) -> bool {
+    let mut tile: TileRef<'a> = g.grid.at(position.x, position.y);
+    let mut tile2: TileRef<'a> = g.grid.at((position.x - x_offset), (position.y - y_offset));
+    let mut tile3: TileRef<'a> = g.grid.at((position.x + x_offset), (position.y + y_offset));
+    if ((portal_helper::block_portals(g, g.grid.at((position.x + y_offset), (position.y - x_offset)))
+        || portal_helper::block_portals(g, g.grid.at(((position.x + y_offset) - x_offset), ((position.y - x_offset) - y_offset))))
+        || portal_helper::block_portals(g, g.grid.at(((position.x + y_offset) + x_offset), ((position.y - x_offset) + y_offset))))
+    {
+        return false;
+    }
+    if ((((portal_helper::can_place_portal_on(g, tile) && portal_helper::can_place_portal_on(g, tile2)) && portal_helper::can_place_portal_on(g, tile3))
+        && tile::has_same_slope(g, tile2, tile))
+        && tile::has_same_slope(g, tile3, tile))
+    {
+        return true;
+    }
+    return false;
+}
+
+/// `GameContent.PortalHelper.RemoveIntersectingPortals` (PortalHelper.cs:353).
+#[inline]
+pub fn remove_intersecting_portals<'a>(g: &'a Gen, mut position: Vector2, mut angle: f32) {
+    let mut start: Vector2 = Default::default();
+    let mut end: Vector2 = Default::default();
+    portal_helper::get_portal_edges(g, position, angle, &mut start, &mut end);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 1000i32) {
+            'c1: {
+                let mut projectile: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((i) as usize).get();
+                if (!projectile.active.get() || (projectile.type_.get() != 602i32)) {
+                    break 'c1;
+                }
+                let mut start2: Vector2 = Default::default();
+                let mut end2: Vector2 = Default::default();
+                portal_helper::get_portal_edges(
+                    g,
+                    projectile::entity_get_center(g, &projectile),
+                    unsafe { projectile.ai.r() }.at((0i32) as usize).get(),
+                    &mut start2,
+                    &mut end2,
+                );
+                if (collision::check_linev_line(g, start, end, start2, end2).len() != 0i32) {
+                    projectile::kill(g, &projectile);
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `GameContent.PortalHelper.RemoveMyOldPortal` (PortalHelper.cs:340).
+#[inline]
+pub fn remove_my_old_portal<'a>(g: &'a Gen, mut form: i32) {
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < 1000i32) {
+            let mut projectile: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((i) as usize).get();
+            if (((projectile.active.get() && (projectile.type_.get() == 602i32)) && (projectile.owner.get() == g.main.my_player.get()))
+                && (unsafe { projectile.ai.r() }.at((1i32) as usize).get() == (form as f32)))
+            {
+                projectile::kill(g, &projectile);
+                break 'l1;
+            }
+            i += 1;
+        }
+    }
 }
 
 /// `GameContent.PortalHelper.ResetNPCSlotData` (PortalHelper.cs:100).
@@ -105,4 +293,196 @@ pub fn static_new<'a>(g: &'a Gen) {
             j += 1;
         }
     }
+}
+
+/// `GameContent.PortalHelper.SupportedHalfbrick` (PortalHelper.cs:567).
+#[inline]
+pub fn supported_halfbrick<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if (((((!tile.is_null() && tile::nactive(g, tile)) && !unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get())
+        && !unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile.type_.get() as i32) as usize).get())
+        && unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+        && tile::half_brick(g, tile))
+    {
+        return portal_helper::does_tile_type_support_portals(g, tile.type_.get());
+    }
+    return false;
+}
+
+/// `GameContent.PortalHelper.SupportedNormal` (PortalHelper.cs:577).
+#[inline]
+pub fn supported_normal<'a>(g: &'a Gen, mut x: i32, mut y: i32) -> bool {
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if (((((((!tile.is_null() && tile::nactive(g, tile)) && !unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get())
+        && !unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile.type_.get() as i32) as usize).get())
+        && unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+        && !unsafe { g.tile_id_sets.not_really_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+        && !tile::half_brick(g, tile))
+        && ((tile::slope(g, tile) as i32) == 0i32))
+    {
+        return portal_helper::does_tile_type_support_portals(g, tile.type_.get());
+    }
+    return false;
+}
+
+/// `GameContent.PortalHelper.SupportedSlope` (PortalHelper.cs:557).
+#[inline]
+pub fn supported_slope<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut slope: i32) -> bool {
+    let mut tile: TileRef<'a> = g.grid.at(x, y);
+    if (((((!tile.is_null() && tile::nactive(g, tile)) && !unsafe { g.main.tile_cut.r() }.at((tile.type_.get() as i32) as usize).get())
+        && !unsafe { g.tile_id_sets.breakable_when_placing.r() }.at((tile.type_.get() as i32) as usize).get())
+        && unsafe { g.main.tile_solid.r() }.at((tile.type_.get() as i32) as usize).get())
+        && ((tile::slope(g, tile) as i32) == slope))
+    {
+        return portal_helper::does_tile_type_support_portals(g, tile.type_.get());
+    }
+    return false;
+}
+
+/// `GameContent.PortalHelper.SupportedTilesAreFine` (PortalHelper.cs:472).
+pub fn supported_tiles_are_fine<'a>(g: &'a Gen, mut portal_center: Vector2, mut portal_angle: f32) -> bool {
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, portal_center);
+    let mut num: i32 = i32_f64(math::round(((math_helper::wrap_angle(portal_angle) / 0.7853982f32) as f64)));
+    let mut num2: i32 = Default::default();
+    let mut num3: i32 = Default::default();
+    match num {
+        (-2i32) | 2i32 => {
+            num2 = (if (num != 2i32) { 1i32 } else { (-1i32) });
+            num3 = 0i32;
+        }
+        0i32 | 4i32 => {
+            num2 = 0i32;
+            num3 = (if (num == 0i32) { 1i32 } else { (-1i32) });
+        }
+        (-3i32) | 3i32 => {
+            num2 = (if (num == (-3i32)) { 1i32 } else { (-1i32) });
+            num3 = (-1i32);
+        }
+        (-1i32) | 1i32 => {
+            num2 = (if (num == (-1i32)) { 1i32 } else { (-1i32) });
+            num3 = 1i32;
+        }
+        _ => {
+            cut::<()>("not translated: PortalHelper.cs:501 `\"Broken portal! (over4s = \" + num + \" , \" + portalAngle`: a sum of strings (Binary)");
+            return false;
+        }
+    }
+    if ((num2 != 0i32) && (num3 != 0i32)) {
+        let mut num4: i32 = 3i32;
+        if ((num2 == (-1i32)) && (num3 == 1i32)) {
+            num4 = 5i32;
+        }
+        if ((num2 == 1i32) && (num3 == (-1i32))) {
+            num4 = 2i32;
+        }
+        if ((num2 == 1i32) && (num3 == 1i32)) {
+            num4 = 4i32;
+        }
+        num4 -= 1;
+        if (portal_helper::supported_slope(g, point.x, point.y, num4) && portal_helper::supported_slope(g, (point.x + num2), (point.y - num3), num4)) {
+            return portal_helper::supported_slope(g, (point.x - num2), (point.y + num3), num4);
+        }
+        return false;
+    }
+    if (num2 != 0i32) {
+        if (num2 == 1i32) {
+            point.x -= 1;
+        }
+        if (portal_helper::supported_normal(g, point.x, point.y) && portal_helper::supported_normal(g, point.x, (point.y - 1i32))) {
+            return portal_helper::supported_normal(g, point.x, (point.y + 1i32));
+        }
+        return false;
+    }
+    if (num3 != 0i32) {
+        if (num3 == 1i32) {
+            point.y -= 1;
+        }
+        if ((!portal_helper::supported_normal(g, point.x, point.y) || !portal_helper::supported_normal(g, (point.x + 1i32), point.y))
+            || !portal_helper::supported_normal(g, (point.x - 1i32), point.y))
+        {
+            if (portal_helper::supported_halfbrick(g, point.x, point.y) && portal_helper::supported_halfbrick(g, (point.x + 1i32), point.y)) {
+                return portal_helper::supported_halfbrick(g, (point.x - 1i32), point.y);
+            }
+            return false;
+        }
+        return true;
+    }
+    return true;
+}
+
+/// `GameContent.PortalHelper.TryPlacingPortal` (PortalHelper.cs:216).
+pub fn try_placing_portal<'a>(g: &'a Gen, mut the_bolt: Ref<projectile::Object>, mut velocity: Vector2, mut the_crash_velocity: Vector2) -> i32 {
+    let mut vector: Vector2 = Vector2::op_division_vector2_f32(velocity, velocity.length());
+    let mut position: Point = utils::to_tile_coordinates_vector2(
+        g,
+        portal_helper::find_collision(
+            g,
+            the_bolt.position.get(),
+            Vector2::op_addition(Vector2::op_addition(the_bolt.position.get(), velocity), Vector2::op_multiply_vector2_f32(vector, 32.0f32)),
+        ),
+    );
+    let mut tile: TileRef<'a> = g.grid.at(position.x, position.y);
+    let mut vector2: Vector2 = Vector2::new_f32_f32((((position.x * 16i32) + 8i32) as f32), (((position.y * 16i32) + 8i32) as f32));
+    if !world_gen::solid_or_sloped_tile_tile_bool(g, tile, false) {
+        return (-1i32);
+    }
+    let mut num: i32 = (tile::slope(g, tile) as i32);
+    let mut flag: bool = tile::half_brick(g, tile);
+    {
+        let mut i: i32 = 0i32;
+        while (i < (if flag { 2i32 } else { unsafe { g.portal_helper.edges.r() }.len() })) {
+            let mut best_position: Point = Default::default();
+            if ((Vector2::dot_vector2_vector2(unsafe { g.portal_helper.edges.r() }.at((i) as usize).get(), vector) > 0.0f32)
+                && portal_helper::find_valid_line(
+                    g,
+                    position,
+                    i32_f64((unsafe { g.portal_helper.edges.r() }.at((i) as usize).get().y as f64)),
+                    i32_f64(((-unsafe { g.portal_helper.edges.r() }.at((i) as usize).get().x) as f64)),
+                    &mut best_position,
+                ))
+            {
+                vector2 = Vector2::new_f32_f32((((best_position.x * 16i32) + 8i32) as f32), (((best_position.y * 16i32) + 8i32) as f32));
+                return portal_helper::add_portal(
+                    g,
+                    the_bolt.clone(),
+                    Vector2::op_subtraction(
+                        vector2,
+                        Vector2::op_multiply_vector2_f32(unsafe { g.portal_helper.edges.r() }.at((i) as usize).get(), (if flag { 0.0f32 } else { 8.0f32 })),
+                    ),
+                    ((math::atan2(
+                        (unsafe { g.portal_helper.edges.r() }.at((i) as usize).get().y as f64),
+                        (unsafe { g.portal_helper.edges.r() }.at((i) as usize).get().x as f64),
+                    ) as f32)
+                        + 1.5707964f32),
+                    i32_f64((unsafe { the_bolt.ai.r() }.at((0i32) as usize).get() as f64)),
+                    the_bolt.direction.get(),
+                );
+            }
+            i += 1;
+        }
+    }
+    if (num != 0i32) {
+        let mut value: Vector2 = unsafe { g.portal_helper.slope_edges.r() }.at((num - 1i32) as usize).get();
+        let mut best_position2: Point = Default::default();
+        if ((Vector2::dot_vector2_vector2(value, Vector2::op_unary_negation(vector)) > 0.0f32)
+            && portal_helper::find_valid_line(
+                g,
+                position,
+                (-unsafe { g.portal_helper.slope_offsets.r() }.at((num - 1i32) as usize).get().y),
+                unsafe { g.portal_helper.slope_offsets.r() }.at((num - 1i32) as usize).get().x,
+                &mut best_position2,
+            ))
+        {
+            vector2 = Vector2::new_f32_f32((((best_position2.x * 16i32) + 8i32) as f32), (((best_position2.y * 16i32) + 8i32) as f32));
+            return portal_helper::add_portal(
+                g,
+                the_bolt.clone(),
+                vector2,
+                ((math::atan2((value.y as f64), (value.x as f64)) as f32) - 1.5707964f32),
+                i32_f64((unsafe { the_bolt.ai.r() }.at((0i32) as usize).get() as f64)),
+                the_bolt.direction.get(),
+            );
+        }
+    }
+    return (-1i32);
 }

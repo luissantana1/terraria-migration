@@ -19,3 +19,26 @@ impl trs_worldgen::check::Fields for Object {
         f("wall", &self.wall);
     }
 }
+
+/// `Modules.AnchorDataModule..ctor` (AnchorDataModule.cs:17).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut copy_from: Ref<anchor_data_module::Object>) -> Ref<anchor_data_module::Object> {
+    let this_ = Ref::new(anchor_data_module::Object::default());
+    let this = &this_;
+
+    if copy_from.is_null() {
+        this.top.set(Default::default());
+        this.bottom.set(Default::default());
+        this.left.set(Default::default());
+        this.right.set(Default::default());
+        this.wall.set(false);
+    } else {
+        this.top.set(copy_from.top.get());
+        this.bottom.set(copy_from.bottom.get());
+        this.left.set(copy_from.left.get());
+        this.right.set(copy_from.right.get());
+        this.wall.set(copy_from.wall.get());
+    }
+
+    this_.clone()
+}

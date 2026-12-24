@@ -267,6 +267,297 @@ impl Statics {
     }
 }
 
+/// `Projectile.AI_015_HandleMovementCollision` (Projectile.cs:44463).
+pub fn ai_015_handle_movement_collision<'a>(g: &'a Gen, this: &Ref<projectile::Object>, wet_velocity: &mut Vector2, last_velocity: &mut Vector2) {
+    let mut num: i32 = 10i32;
+    let mut num2: i32 = 0i32;
+    let mut vector: Vector2 = this.velocity.get();
+    let mut num3: f32 = 0.2f32;
+    if ((unsafe { this.ai.r() }.at((0i32) as usize).get() == 1.0f32) || (unsafe { this.ai.r() }.at((0i32) as usize).get() == 5.0f32)) {
+        num3 = 0.4f32;
+    }
+    if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 6.0f32) {
+        num3 = 0.0f32;
+    }
+    if ((*last_velocity).x != this.velocity.get().x) {
+        if (math::abs_f32((*last_velocity).x) > 4.0f32) {
+            num2 = 1i32;
+        }
+        {
+            let v_ = &this.velocity;
+            let w_ = ((-(*last_velocity).x) * num3);
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &unsafe { this.local_ai.r() }.at((0i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1.0;
+            v_.set(t_);
+        }
+    }
+    if ((*last_velocity).y != this.velocity.get().y) {
+        if (math::abs_f32((*last_velocity).y) > 4.0f32) {
+            num2 = 1i32;
+        }
+        {
+            let v_ = &this.velocity;
+            let w_ = ((-(*last_velocity).y) * num3);
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &unsafe { this.local_ai.r() }.at((0i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1.0;
+            v_.set(t_);
+        }
+    }
+    if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 1.0f32) {
+        unsafe { this.ai.r() }.at((0i32) as usize).set(5.0f32);
+        this.local_npc_hit_cooldown.set(num);
+        this.net_update.set(true);
+        let mut scan_area_start: Point = utils::to_tile_coordinates_vector2(g, projectile::entity_get_top_left(g, this));
+        let mut scan_area_end: Point = utils::to_tile_coordinates_vector2(g, projectile::entity_get_bottom_right(g, this));
+        num2 = 2i32;
+        let mut caused_shockwaves: bool = Default::default();
+        projectile::create_impact_explosion(
+            g,
+            this,
+            2i32,
+            projectile::entity_get_center(g, this),
+            &mut scan_area_start,
+            &mut scan_area_end,
+            this.width.get(),
+            &mut caused_shockwaves,
+        );
+        projectile::create_impact_explosion2_flail_tile_collision(g, this, projectile::entity_get_center(g, this), caused_shockwaves, vector);
+        this.position.set(Vector2::op_subtraction(this.position.get(), vector));
+    }
+    if (num2 > 0i32) {
+        this.net_update.set(true);
+        {
+            let mut i: i32 = 0i32;
+            while (i < num2) {
+                collision::hit_tiles(g, this.position.get(), vector, this.width.get(), this.height.get());
+                i += 1;
+            }
+        }
+        {
+            let n2_: i32 = 0i32;
+            let n3_: i32 = i32_f64((this.position.get().x as f64));
+            let n4_: i32 = i32_f64((this.position.get().y as f64));
+            let n5_: i32 = 1i32;
+            let n6_: f32 = 1.0f32;
+            let n7_: f32 = 0.0f32;
+            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64, n7_ as f64]);
+            Cut
+        };
+    }
+    if (((((unsafe { this.ai.r() }.at((0i32) as usize).get() != 3.0f32) && (unsafe { this.ai.r() }.at((0i32) as usize).get() != 0.0f32))
+        && (unsafe { this.ai.r() }.at((0i32) as usize).get() != 5.0f32))
+        && (unsafe { this.ai.r() }.at((0i32) as usize).get() != 6.0f32))
+        && (unsafe { this.local_ai.r() }.at((0i32) as usize).get() >= 10.0f32))
+    {
+        unsafe { this.ai.r() }.at((0i32) as usize).set(4.0f32);
+        this.net_update.set(true);
+    }
+    if this.wet.get() {
+        (*wet_velocity) = this.velocity.get();
+    }
+}
+
+/// `Projectile.AI_016_CanAcornPlant` (Projectile.cs:47720).
+pub fn ai_016_can_acorn_plant<'a>(g: &'a Gen, this: &Ref<projectile::Object>, plant_point: &mut Point) -> bool {
+    (*plant_point) = Point::zero();
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, projectile::entity_get_center(g, this));
+    if !world_gen::in_world_i32_i32_i32(g, point.x, point.y, 5i32) {
+        return false;
+    }
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < 2i32) {
+            'c1: {
+                let mut point2: Point = Point::new(point.x, (point.y + i));
+                if !world_gen::in_world_i32_i32_i32(g, point.x, point.y, 5i32) {
+                    break 'l1;
+                }
+                let mut tile: TileRef<'a> = g.grid.at(point2.x, point2.y);
+                if ((((tile.is_null() || !tile::active(g, tile)) || !tile::nactive(g, tile)) || tile::top_slope(g, tile)) || tile::half_brick(g, tile)) {
+                    break 'c1;
+                }
+                let mut tile2: TileRef<'a> = g.grid.at(point2.x, (point2.y - 1i32));
+                if ((tile2.is_null()
+                    || ((tile::active(g, tile2) && ((tile2.type_.get() as i32) >= 0i32))
+                        && !unsafe { g.main.tile_cut.r() }.at((tile2.type_.get() as i32) as usize).get()))
+                    || !world_gen::can_cut_tile(g, point2.x, (point2.y - 1i32), 3i32))
+                {
+                    break 'c1;
+                }
+                let mut tile3: TileRef<'a> = g.grid.at(point2.x, (point2.y - 2i32));
+                if ((!tile3.is_null()
+                    && ((!tile::active(g, tile3) || ((tile3.type_.get() as i32) < 0i32))
+                        || unsafe { g.main.tile_cut.r() }.at((tile3.type_.get() as i32) as usize).get()))
+                    && world_gen::can_cut_tile(g, point2.x, (point2.y - 2i32), 3i32))
+                {
+                    match tile.type_.get() {
+                        2u16 | 23u16 | 53u16 | 60u16 | 109u16 | 112u16 | 116u16 | 147u16 | 199u16 | 234u16 | 477u16 | 492u16 | 633u16 | 661u16 | 662u16 => {
+                            (*plant_point) = Point::new(point2.x, (point2.y - 1i32));
+                            return true;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+    return false;
+}
+
+/// `Projectile.AI_048_GetStartPositionSettingDelay` (Projectile.cs:54944).
+#[inline]
+pub fn ai_048_get_start_position_setting_delay<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> i32 {
+    match this.type_.get() {
+        260i32 | 290i32 => {
+            return 3i32;
+        }
+        255i32 => {
+            return 4i32;
+        }
+        294i32 => {
+            return 9i32;
+        }
+        _ => {
+            return 0i32;
+        }
+    }
+}
+
+/// `Projectile.AI_197_HandleTileCollision` (Projectile.cs:40975).
+pub fn ai_197_handle_tile_collision<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    collision::hit_tiles(
+        g,
+        this.position.get(),
+        Vector2::op_addition(
+            this.velocity.get(),
+            Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero()), 8.0f32),
+        ),
+        this.width.get(),
+        this.height.get(),
+    );
+    {
+        let n1_: i32 = 0i32;
+        let n2_: i32 = i32_f64((this.position.get().x as f64));
+        let n3_: i32 = i32_f64((this.position.get().y as f64));
+        let n4_: i32 = 1i32;
+        let n5_: f32 = 1.0f32;
+        let n6_: f32 = 0.0f32;
+        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64]);
+        Cut
+    };
+    unsafe { this.ai.r() }.at((0i32) as usize).set(1.0f32);
+    this.net_update.set(true);
+    if (this.type_.get() != 1025i32) {
+        return;
+    }
+    {
+        let n7_: Vector2 = this.position.get();
+        let n8_: f32 = 0.0f32;
+        let n9_: f32 = 1.0f32;
+        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n7_.x as f64, n7_.y as f64, n8_ as f64, n9_ as f64]);
+        Cut
+    };
+    let mut vector: Vector2 = Vector2::op_addition(this.position.get(), Vector2::new_f32_f32(0.0f32, (-22.0f32)));
+    {
+        let mut i: i32 = 0i32;
+        while (i < 30i32) {
+            let mut num: i32 = {
+                let n11_: Vector2 = vector;
+                let n12_: i32 = this.width.get();
+                let n13_: i32 = 28i32;
+                let n14_: i32 = 2i32;
+                let n15_: f32 = this.velocity.get().x;
+                let n16_: f32 = this.velocity.get().y;
+                let n17_: i32 = 0i32;
+                let n18_: f32 = (1.4f32 + ((g.rand().next_i32_i32((-20i32), 40i32) as f32) * 0.01f32));
+                crate::given::note(
+                    g,
+                    "Dust.NewDust",
+                    &[n11_.x as f64, n11_.y as f64, n12_ as f64, n13_ as f64, n14_ as f64, n15_ as f64, n16_ as f64, n17_ as f64, n18_ as f64],
+                );
+                6000i32
+            };
+            if ((i % 3i32) != 0i32) {
+            } else {
+            }
+            let _ = Vector2::op_addition(utils::next_vector2_circular(g, g.rand().clone(), 5.0f32, 5.0f32), Vector2::new_f32_f32(0.0f32, (-2.0f32)));
+            i += 1;
+        }
+    }
+    let mut num2: i32 = 20i32;
+    let mut vector2: Vector2 = Vector2::op_subtraction(projectile::entity_get_top(g, this), Vector2::op_multiply_vector2_f32(Vector2::unit_y(), 62.0f32));
+    let mut vector3: Vector2 = Vector2::new_f32_f32(((-num2) as f32), 6.0f32);
+    let mut vector4: Vector2 = Vector2::new_f32_f32((num2 as f32), 6.0f32);
+    {
+        let mut j: i32 = 0i32;
+        while (j < 3i32) {
+            let mut num3: i32 = 1128i32;
+            let mut vector5: Vector2 = vector2;
+            match j {
+                0i32 => {
+                    num3 = 1143i32;
+                    vector5 = Vector2::op_addition(vector5, vector3);
+                }
+                1i32 => {
+                    num3 = 1137i32;
+                }
+                2i32 => {
+                    num3 = 1128i32;
+                    vector5 = Vector2::op_addition(vector5, vector4);
+                }
+                _ => {}
+            }
+            let mut gore: Cut = {
+                let n22_: Vector2 = vector5;
+                let n23_: Vector2 = utils::next_vector2_circular(g, g.rand().clone(), 2.0f32, 2.0f32);
+                let n24_: i32 = (num3 + g.rand().next_i32(3i32));
+                let n25_: f32 = 1.0f32;
+                crate::given::note(g, "Gore.NewGorePerfect", &[n22_.x as f64, n22_.y as f64, n23_.x as f64, n23_.y as f64, n24_ as f64, n25_ as f64]);
+                Cut
+            };
+            let _ = utils::next_float_unified_random(g, g.rand().clone());
+            let mut gore2: Cut = {
+                let n26_: Vector2 = Vector2::op_addition(
+                    vector5,
+                    Vector2::new_f32_f32((((-4i32) + g.rand().next_i32(5i32)) as f32), (((-4i32) + g.rand().next_i32(5i32)) as f32)),
+                );
+                let n27_: Vector2 = utils::next_vector2_circular(g, g.rand().clone(), 2.0f32, 2.0f32);
+                let n28_: i32 = (num3 + g.rand().next_i32(3i32));
+                let n29_: f32 = 1.0f32;
+                crate::given::note(g, "Gore.NewGorePerfect", &[n26_.x as f64, n26_.y as f64, n27_.x as f64, n27_.y as f64, n28_ as f64, n29_ as f64]);
+                Cut
+            };
+            let _ = utils::next_float_unified_random(g, g.rand().clone());
+            let mut gore3: Cut = {
+                let n30_: Vector2 = Vector2::op_addition(
+                    vector5,
+                    Vector2::new_f32_f32((((-4i32) + g.rand().next_i32(5i32)) as f32), ((((-4i32) + g.rand().next_i32(5i32)) + 10i32) as f32)),
+                );
+                let n31_: Vector2 = utils::next_vector2_circular(g, g.rand().clone(), 2.0f32, 2.0f32);
+                let n32_: i32 = 1146i32;
+                let n33_: f32 = 1.0f32;
+                crate::given::note(g, "Gore.NewGorePerfect", &[n30_.x as f64, n30_.y as f64, n31_.x as f64, n31_.y as f64, n32_ as f64, n33_ as f64]);
+                Cut
+            };
+            let _ = utils::next_float_unified_random(g, g.rand().clone());
+            j += 1;
+        }
+    }
+}
+
 /// `Projectile.ApplyGemStaffStats` (Projectile.cs:10686).
 #[inline]
 pub fn apply_gem_staff_stats<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
@@ -301,6 +592,47 @@ pub fn apply_stats_from_source<'a>(g: &'a Gen, this: &Ref<projectile::Object>, m
         this.armor_penetration.set((this.armor_penetration.get() + entity.armor_penetration.get()));
         this.bonus_crit_chance.set((this.bonus_crit_chance.get() + entity.bonus_crit_chance.get()));
     }
+}
+
+/// `Projectile.CanCutTiles` (Projectile.cs:15409).
+#[inline]
+pub fn can_cut_tiles<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> bool {
+    if ((this.type_.get() == 1041i32) && (unsafe { this.ai.r() }.at((0i32) as usize).get() < 0.0f32)) {
+        return false;
+    }
+    if ((((((((((((((((((((((((((((((this.ai_style.get() != 45i32) && (this.ai_style.get() != 137i32))
+        && (this.ai_style.get() != 92i32))
+        && (this.ai_style.get() != 105i32))
+        && (this.ai_style.get() != 106i32))
+        && !unsafe { g.projectile_id_sets.is_a_golf_ball.r() }.at((this.type_.get()) as usize).get())
+        && (this.type_.get() != 463i32))
+        && (this.type_.get() != 69i32))
+        && (this.type_.get() != 70i32))
+        && (this.type_.get() != 621i32))
+        && (this.type_.get() != 10i32))
+        && (this.type_.get() != 11i32))
+        && (this.type_.get() != 379i32))
+        && (this.type_.get() != 407i32))
+        && (this.type_.get() != 476i32))
+        && (this.type_.get() != 623i32))
+        && ((this.type_.get() < 625i32) || (this.type_.get() > 628i32)))
+        && (this.type_.get() != 833i32))
+        && (this.type_.get() != 834i32))
+        && (this.type_.get() != 835i32))
+        && (this.type_.get() != 818i32))
+        && (this.type_.get() != 831i32))
+        && (this.type_.get() != 820i32))
+        && (this.type_.get() != 864i32))
+        && (this.type_.get() != 970i32))
+        && (this.type_.get() != 995i32))
+        && (this.type_.get() != 908i32))
+        && (this.type_.get() != 1020i32))
+        && (this.type_.get() != 1105i32))
+        && (this.type_.get() != 1040i32))
+    {
+        return (this.type_.get() != 1091i32);
+    }
+    return false;
 }
 
 /// What `Terraria.Projectile` does when it is first used.
@@ -343,6 +675,263 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.Projectile._miningHelperPointsToSkip", || g.projectile.mining_helper_points_to_skip.set(List::<Point>::new()));
     g.starting("Terraria.Projectile._ai156_blacklistedTargets", || g.projectile.ai156_blacklisted_targets.set(List::<i32>::new()));
     g.starting("Terraria.Projectile._CompanionCubeScreamCooldown", || g.projectile.companion_cube_scream_cooldown.set(Arr::<f32>::new(255i32)));
+}
+
+/// `Projectile.CreateGroundExplosion` (Projectile.cs:54349).
+pub fn create_ground_explosion<'a>(
+    g: &'a Gen,
+    this: &Ref<projectile::Object>,
+    mut max_spread: f32,
+    mut fluff: i32,
+    mut dist_fluff: i32,
+    mut layer_start: i32,
+    mut layer_end: i32,
+    mut layer_jump: i32,
+) {
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, projectile::entity_get_top_left(g, this));
+    let mut point2: Point = utils::to_tile_coordinates_vector2(g, projectile::entity_get_bottom_right(g, this));
+    point.x = (point.x - fluff);
+    point.y = (point.y - fluff);
+    point2.x = (point2.x + fluff);
+    point2.y = (point2.y + fluff);
+    let mut num: i32 = ((point.x / 2i32) + (point2.x / 2i32));
+    let mut num2: i32 = ((this.width.get() / 2i32) + dist_fluff);
+    {
+        let mut i: i32 = layer_start;
+        while (i < layer_end) {
+            let mut num3: i32 = i;
+            {
+                let mut j: i32 = point.x;
+                while (j <= point2.x) {
+                    {
+                        let mut k: i32 = point.y;
+                        while (k <= point2.y) {
+                            'c3: {
+                                if !world_gen::in_world_i32_i32_i32(g, j, k, 10i32) {
+                                    return;
+                                }
+                                if (Vector2::distance_vector2_vector2(
+                                    projectile::entity_get_center(g, this),
+                                    Vector2::new_f32_f32(((j * 16i32) as f32), ((k * 16i32) as f32)),
+                                ) > (num2 as f32))
+                                {
+                                    break 'c3;
+                                }
+                                let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, j, k);
+                                if (((!tile::active(g, tile_safely) || !unsafe { g.main.tile_solid.r() }.at((tile_safely.type_.get() as i32) as usize).get())
+                                    || unsafe { g.main.tile_solid_top.r() }.at((tile_safely.type_.get() as i32) as usize).get())
+                                    || unsafe { g.main.tile_frame_important.r() }.at((tile_safely.type_.get() as i32) as usize).get())
+                                {
+                                    break 'c3;
+                                }
+                                let mut tile_safely2: TileRef<'a> = framing::get_tile_safely_i32_i32(g, j, (k - 1i32));
+                                if ((tile::active(g, tile_safely2) && unsafe { g.main.tile_solid.r() }.at((tile_safely2.type_.get() as i32) as usize).get())
+                                    && !unsafe { g.main.tile_solid_top.r() }.at((tile_safely2.type_.get() as i32) as usize).get())
+                                {
+                                    break 'c3;
+                                }
+                                let mut num4: i32 = world_gen::kill_tile_get_tile_dust_amount(g, true, tile_safely);
+                                {
+                                    let mut l: i32 = 0i32;
+                                    while (l < num4) {
+                                        let mut obj: Cut = {
+                                            let _ = world_gen::kill_tile_make_tile_dust(g, j, k, tile_safely);
+                                            Cut
+                                        };
+                                        let _ = utils::next_float_unified_random(g, g.rand().clone());
+                                        l += 1;
+                                    }
+                                }
+                                if (num3 >= 2i32) {
+                                    {
+                                        let mut m: i32 = 0i32;
+                                        while (m < (num4 - 1i32)) {
+                                            let mut obj2: Cut = {
+                                                let _ = world_gen::kill_tile_make_tile_dust(g, j, k, tile_safely);
+                                                Cut
+                                            };
+                                            let _ = utils::next_float_unified_random(g, g.rand().clone());
+                                            m += 1;
+                                        }
+                                    }
+                                }
+                                if ((num4 > 0i32) && (g.rand().next_i32(3i32) != 0i32)) {
+                                    let mut num5: f32 = ((math::abs_i32((num - j)) as f32) / (max_spread / 2.0f32));
+                                    let mut gore: Cut = {
+                                        let n6_: Vector2 = this.position.get();
+                                        let n7_: Vector2 = Vector2::zero();
+                                        let n8_: i32 = (61i32 + g.rand().next_i32(3i32));
+                                        let n9_: f32 = ((1.0f32 - ((num3 as f32) * 0.15f32)) + (num5 * 0.5f32));
+                                        crate::given::note(
+                                            g,
+                                            "Gore.NewGoreDirect",
+                                            &[n6_.x as f64, n6_.y as f64, n7_.x as f64, n7_.y as f64, n8_ as f64, n9_ as f64],
+                                        );
+                                        Cut
+                                    };
+                                    let _ = utils::next_float_unified_random(g, g.rand().clone());
+                                }
+                            }
+                            k += 1;
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i = (i + layer_jump);
+        }
+    }
+}
+
+/// `Projectile.CreateImpactExplosion` (Projectile.cs:70734).
+pub fn create_impact_explosion<'a>(
+    g: &'a Gen,
+    this: &Ref<projectile::Object>,
+    mut dust_amount_multiplier: i32,
+    mut explosion_origin: Vector2,
+    scan_area_start: &mut Point,
+    scan_area_end: &mut Point,
+    mut explosion_range: i32,
+    caused_shockwaves: &mut bool,
+) {
+    (*caused_shockwaves) = false;
+    let mut num: i32 = 4i32;
+    {
+        let mut i: i32 = (*scan_area_start).x;
+        while (i <= (*scan_area_end).x) {
+            {
+                let mut j: i32 = (*scan_area_start).y;
+                while (j <= (*scan_area_end).y) {
+                    'c2: {
+                        if (Vector2::distance_vector2_vector2(explosion_origin, Vector2::new_f32_f32(((i * 16i32) as f32), ((j * 16i32) as f32)))
+                            > (explosion_range as f32))
+                        {
+                            break 'c2;
+                        }
+                        let mut tile_safely: TileRef<'a> = framing::get_tile_safely_i32_i32(g, i, j);
+                        if (((!tile::active(g, tile_safely) || !unsafe { g.main.tile_solid.r() }.at((tile_safely.type_.get() as i32) as usize).get())
+                            || unsafe { g.main.tile_solid_top.r() }.at((tile_safely.type_.get() as i32) as usize).get())
+                            || unsafe { g.main.tile_frame_important.r() }.at((tile_safely.type_.get() as i32) as usize).get())
+                        {
+                            break 'c2;
+                        }
+                        let mut tile_safely2: TileRef<'a> = framing::get_tile_safely_i32_i32(g, i, (j - 1i32));
+                        if ((tile::active(g, tile_safely2) && unsafe { g.main.tile_solid.r() }.at((tile_safely2.type_.get() as i32) as usize).get())
+                            && !unsafe { g.main.tile_solid_top.r() }.at((tile_safely2.type_.get() as i32) as usize).get())
+                        {
+                            break 'c2;
+                        }
+                        let mut num2: i32 = (world_gen::kill_tile_get_tile_dust_amount(g, true, tile_safely) * dust_amount_multiplier);
+                        {
+                            let mut k: i32 = 0i32;
+                            while (k < num2) {
+                                let mut obj: Cut = {
+                                    let _ = world_gen::kill_tile_make_tile_dust(g, i, j, tile_safely);
+                                    Cut
+                                };
+                                let _ = utils::next_float_unified_random(g, g.rand().clone());
+                                k += 1;
+                            }
+                        }
+                        if (num >= 2i32) {
+                            {
+                                let mut l: i32 = 0i32;
+                                while (l < (num2 - 1i32)) {
+                                    let mut obj2: Cut = {
+                                        let _ = world_gen::kill_tile_make_tile_dust(g, i, j, tile_safely);
+                                        Cut
+                                    };
+                                    let _ = utils::next_float_unified_random(g, g.rand().clone());
+                                    l += 1;
+                                }
+                            }
+                        }
+                        if (num2 > 0i32) {
+                            (*caused_shockwaves) = true;
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Projectile.CreateImpactExplosion2_FlailTileCollision` (Projectile.cs:70875).
+pub fn create_impact_explosion2_flail_tile_collision<'a>(
+    g: &'a Gen,
+    this: &Ref<projectile::Object>,
+    mut explosion_origin: Vector2,
+    mut caused_shockwaves: bool,
+    mut velocity_before_collision: Vector2,
+) {
+    let mut spinningpoint: Vector2 = Vector2::new_f32_f32(7.0f32, 0.0f32);
+    let mut vector: Vector2 = Vector2::new_f32_f32(1.0f32, 0.7f32);
+    let mut color: Color = Color::op_multiply(Color::white(), 0.5f32);
+    let mut vector2: Vector2 = utils::safe_normalize_vector2_vector2(g, velocity_before_collision, Vector2::zero());
+    {
+        let mut num: f32 = 0.0f32;
+        while (num < 8.0f32) {
+            let mut vector3: Vector2 = Vector2::op_multiply_vector2_vector2(
+                utils::rotated_by_vector2_f64_vector2(g, spinningpoint, (((num * 6.2831855f32) / 8.0f32) as f64), Default::default()),
+                vector,
+            );
+            let mut dust: Cut = {
+                let n2_: Vector2 = this.position.get();
+                let n3_: i32 = this.width.get();
+                let n4_: i32 = this.height.get();
+                let n5_: i32 = 31i32;
+                let n6_: f32 = 0.0f32;
+                let n7_: f32 = 0.0f32;
+                let n8_: i32 = 0i32;
+                let n9_: f32 = 1.0f32;
+                crate::given::note(
+                    g,
+                    "Dust.NewDustDirect",
+                    &[n2_.x as f64, n2_.y as f64, n3_ as f64, n4_ as f64, n5_ as f64, n6_ as f64, n7_ as f64, n8_ as f64, n9_ as f64],
+                );
+                Cut
+            };
+            if !caused_shockwaves {}
+            let _ = (0.3f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.4f32));
+            num += 1.0;
+        }
+    }
+    if !caused_shockwaves {
+        {
+            let mut num2: f32 = 0.0f32;
+            while (num2 < 8.0f32) {
+                let mut vector4: Vector2 = Vector2::op_multiply_vector2_vector2(
+                    utils::rotated_by_vector2_f64_vector2(g, spinningpoint, (((num2 * 6.2831855f32) / 8.0f32) as f64), Default::default()),
+                    vector,
+                );
+                let mut dust2: Cut = {
+                    let n11_: Vector2 = this.position.get();
+                    let n12_: i32 = this.width.get();
+                    let n13_: i32 = this.height.get();
+                    let n14_: i32 = 31i32;
+                    let n15_: f32 = 0.0f32;
+                    let n16_: f32 = 0.0f32;
+                    let n17_: i32 = 0i32;
+                    let n18_: f32 = 1.0f32;
+                    crate::given::note(
+                        g,
+                        "Dust.NewDustDirect",
+                        &[n11_.x as f64, n11_.y as f64, n12_ as f64, n13_ as f64, n14_ as f64, n15_ as f64, n16_ as f64, n17_ as f64, n18_ as f64],
+                    );
+                    Cut
+                };
+                let _ = (0.3f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.4f32));
+                num2 += 1.0;
+            }
+        }
+    }
+}
+
+/// Not translated yet: `Terraria.Projectile.Damage`.
+pub fn damage<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    cut("later: Terraria.Projectile.Damage")
 }
 
 /// `Projectile.DefaultToDrillOrChainsaw` (Projectile.cs:10735).
@@ -451,10 +1040,28 @@ pub fn default_to_yoyo<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
     this.melee.set(true);
 }
 
+/// `Entity.DirectionTo` (Entity.cs:205).
+#[inline]
+pub fn entity_direction_to<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut destination: Vector2) -> Vector2 {
+    return Vector2::normalize_vector2(Vector2::op_subtraction(destination, projectile::entity_get_center(g, this)));
+}
+
 /// `Entity.Distance` (Entity.cs:195).
 #[inline]
 pub fn entity_distance<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut other: Vector2) -> f32 {
     return Vector2::distance_vector2_vector2(projectile::entity_get_center(g, this), other);
+}
+
+/// `Entity.get_Bottom` (Entity.cs:124).
+#[inline]
+pub fn entity_get_bottom<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.position.get().x + ((this.width.get() as f32) / 2.0f32)), (this.position.get().y + (this.height.get() as f32)));
+}
+
+/// `Entity.get_BottomRight` (Entity.cs:148).
+#[inline]
+pub fn entity_get_bottom_right<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.position.get().x + (this.width.get() as f32)), (this.position.get().y + (this.height.get() as f32)));
 }
 
 /// `Entity.get_Center` (Entity.cs:52).
@@ -464,6 +1071,49 @@ pub fn entity_get_center<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> Vect
         (this.position.get().x + ((this.width.get() as f32) / 2.0f32)),
         (this.position.get().y + ((this.height.get() as f32) / 2.0f32)),
     );
+}
+
+/// `Entity.get_Hitbox` (Entity.cs:173).
+#[inline]
+pub fn entity_get_hitbox<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> Rectangle {
+    return Rectangle::new(i32_f64((this.position.get().x as f64)), i32_f64((this.position.get().y as f64)), this.width.get(), this.height.get());
+}
+
+/// `Entity.get_Size` (Entity.cs:160).
+#[inline]
+pub fn entity_get_size<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.width.get() as f32), (this.height.get() as f32));
+}
+
+/// `Entity.get_Top` (Entity.cs:88).
+#[inline]
+pub fn entity_get_top<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> Vector2 {
+    return Vector2::new_f32_f32((this.position.get().x + ((this.width.get() as f32) / 2.0f32)), this.position.get().y);
+}
+
+/// `Entity.get_TopLeft` (Entity.cs:100).
+#[inline]
+pub fn entity_get_top_left<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> Vector2 {
+    return this.position.get();
+}
+
+/// `Entity.set_Bottom` (Entity.cs:128).
+#[inline]
+pub fn entity_set_bottom<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut value: Vector2) {
+    this.position.set(Vector2::new_f32_f32((value.x - ((this.width.get() as f32) / 2.0f32)), (value.y - (this.height.get() as f32))));
+}
+
+/// `Entity.set_Center` (Entity.cs:56).
+#[inline]
+pub fn entity_set_center<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut value: Vector2) {
+    this.position.set(Vector2::new_f32_f32((value.x - ((this.width.get() as f32) / 2.0f32)), (value.y - ((this.height.get() as f32) / 2.0f32))));
+}
+
+/// `Entity.set_Size` (Entity.cs:164).
+#[inline]
+pub fn entity_set_size<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut value: Vector2) {
+    this.width.set(i32_f64((value.x as f64)));
+    this.height.set(i32_f64((value.y as f64)));
 }
 
 /// `Projectile.FinalizeProjectile` (Projectile.cs:22240).
@@ -549,15 +1199,4097 @@ pub fn find_oldest_projectile<'a>(g: &'a Gen) -> i32 {
     return result;
 }
 
+/// `Projectile.GetCollisionParams` (Projectile.cs:19984).
+pub fn get_collision_params<'a>(g: &'a Gen, this: &Ref<projectile::Object>, resize_anchor: &mut Vector2, col_width: &mut i32, col_height: &mut i32) {
+    (*resize_anchor) = Vector2::new_f32_f32(0.5f32, 0.5f32);
+    (*col_width) = this.width.get();
+    (*col_height) = this.height.get();
+    if (this.ai_style.get() == 60i32) {
+        (*col_width) = 1i32;
+        (*col_height) = 1i32;
+    }
+    if (this.type_.get() == 1097i32) {
+        (*col_width) = 2i32;
+        (*col_height) = 2i32;
+    }
+    if (this.type_.get() == 1023i32) {
+        (*col_width) = 14i32;
+        (*col_height) = 14i32;
+    } else if (this.type_.get() == 969i32) {
+        (*col_width) = 18i32;
+        (*col_height) = 32i32;
+    } else if (((((((this.type_.get() == 771i32) || (this.type_.get() == 822i32)) || (this.type_.get() == 823i32)) || (this.type_.get() == 843i32))
+        || (this.type_.get() == 846i32))
+        || (this.type_.get() == 845i32))
+        || (this.type_.get() == 852i32))
+    {
+        (*col_width) = this.width.get();
+        (*col_height) = 34i32;
+        (*resize_anchor) = Vector2::new_f32_f32(0.75f32, 0.75f32);
+    } else if (((((this.type_.get() == 824i32) || (this.type_.get() == 839i32)) || (this.type_.get() == 840i32)) || (this.type_.get() == 850i32))
+        || (this.type_.get() == 853i32))
+    {
+        (*col_width) = this.width.get();
+        (*col_height) = 58i32;
+        (*resize_anchor) = Vector2::new_f32_f32(0.75f32, 0.75f32);
+    } else if (((this.type_.get() == 826i32) || (this.type_.get() == 830i32)) || (this.type_.get() == 838i32)) {
+        (*col_width) = this.width.get();
+        (*col_height) = 38i32;
+        (*resize_anchor) = Vector2::new_f32_f32(0.75f32, 0.75f32);
+    } else if ((((this.type_.get() == 828i32) || (this.type_.get() == 829i32)) || (this.type_.get() == 827i32)) || (this.type_.get() == 844i32)) {
+        (*col_width) = this.width.get();
+        (*col_height) = 22i32;
+        (*resize_anchor) = Vector2::new_f32_f32(0.75f32, 0.75f32);
+    } else if ((((((((this.ai_style.get() == 29i32) || (this.type_.get() == 28i32)) || (this.ai_style.get() == 49i32)) || (this.type_.get() == 906i32))
+        || (this.type_.get() == 903i32))
+        || (this.type_.get() == 904i32))
+        || (this.type_.get() == 910i32))
+        || (this.type_.get() == 1077i32))
+    {
+        (*col_width) = (this.width.get() - 8i32);
+        (*col_height) = (this.height.get() - 8i32);
+    } else if ((((((this.type_.get() == 250i32) || (this.type_.get() == 267i32)) || (this.type_.get() == 297i32)) || (this.type_.get() == 323i32))
+        || (this.type_.get() == 3i32))
+        || (this.type_.get() == 711i32))
+    {
+        (*col_width) = 6i32;
+        (*col_height) = 6i32;
+    } else if (this.type_.get() == 383i32) {
+        (*col_height) = 14i32;
+        (*col_width) = 14i32;
+    } else if (this.type_.get() == 308i32) {
+        (*col_width) = 26i32;
+        (*col_height) = this.height.get();
+    } else if (((((((((this.type_.get() == 663i32) || (this.type_.get() == 665i32)) || (this.type_.get() == 667i32)) || (this.type_.get() == 677i32))
+        || (this.type_.get() == 678i32))
+        || (this.type_.get() == 679i32))
+        || (this.type_.get() == 691i32))
+        || (this.type_.get() == 692i32))
+        || (this.type_.get() == 693i32))
+    {
+        (*col_width) = 16i32;
+        (*col_height) = this.height.get();
+    } else if (((this.type_.get() == 688i32) || (this.type_.get() == 689i32)) || (this.type_.get() == 690i32)) {
+        (*col_width) = 16i32;
+        (*col_height) = this.height.get();
+        (*resize_anchor) = Vector2::new_f32_f32(0.5f32, 1.0f32);
+    } else if ((this.type_.get() == 669i32) || (this.type_.get() == 706i32)) {
+        (*col_width) = 10i32;
+        (*col_height) = 10i32;
+    } else if ((this.type_.get() == 261i32) || (this.type_.get() == 277i32)) {
+        (*col_width) = 26i32;
+        (*col_height) = 26i32;
+    } else if ((((((((((((((((((((((((((((((((((((((this.type_.get() == 481i32) || (this.type_.get() == 491i32))
+        || (this.type_.get() == 106i32))
+        || (this.type_.get() == 262i32))
+        || (this.type_.get() == 271i32))
+        || (this.type_.get() == 270i32))
+        || (this.type_.get() == 272i32))
+        || (this.type_.get() == 273i32))
+        || (this.type_.get() == 274i32))
+        || (this.type_.get() == 280i32))
+        || (this.type_.get() == 288i32))
+        || (this.type_.get() == 301i32))
+        || (this.type_.get() == 320i32))
+        || (this.type_.get() == 333i32))
+        || (this.type_.get() == 335i32))
+        || (this.type_.get() == 343i32))
+        || (this.type_.get() == 344i32))
+        || (this.type_.get() == 497i32))
+        || (this.type_.get() == 496i32))
+        || (this.type_.get() == 6i32))
+        || (this.type_.get() == 19i32))
+        || (this.type_.get() == 113i32))
+        || (this.type_.get() == 52i32))
+        || (this.type_.get() == 520i32))
+        || (this.type_.get() == 523i32))
+        || (this.type_.get() == 585i32))
+        || (this.type_.get() == 598i32))
+        || (this.type_.get() == 599i32))
+        || (this.type_.get() == 636i32))
+        || (this.type_.get() == 837i32))
+        || (this.type_.get() == 861i32))
+        || (this.type_.get() == 867i32))
+        || (this.type_.get() == 971i32))
+        || (this.type_.get() == 975i32))
+        || (this.type_.get() == 1000i32))
+        || (this.type_.get() == 1052i32))
+        || unsafe { g.projectile_id_sets.is_a_phaseblade.r() }.at((this.type_.get()) as usize).get())
+        || (this.type_.get() == 1088i32))
+    {
+        (*col_width) = 10i32;
+        (*col_height) = 10i32;
+    } else if ((this.type_.get() == 514i32) || (this.type_.get() == 1024i32)) {
+        (*col_width) = 4i32;
+        (*col_height) = 4i32;
+    } else if (((((((((((this.type_.get() == 1116i32) || (this.type_.get() == 1038i32)) || (this.type_.get() == 248i32)) || (this.type_.get() == 247i32))
+        || (this.type_.get() == 507i32))
+        || (this.type_.get() == 508i32))
+        || (this.type_.get() == 662i32))
+        || (this.type_.get() == 680i32))
+        || (this.type_.get() == 685i32))
+        || (this.type_.get() == 757i32))
+        || (this.type_.get() == 928i32))
+    {
+        (*col_width) = (this.width.get() - 12i32);
+        (*col_height) = (this.height.get() - 12i32);
+    } else if ((this.ai_style.get() == 18i32) || (this.type_.get() == 254i32)) {
+        (*col_width) = (this.width.get() - 36i32);
+        (*col_height) = (this.height.get() - 36i32);
+    } else if (((((((this.type_.get() == 182i32) || (this.type_.get() == 190i32)) || (this.type_.get() == 33i32)) || (this.type_.get() == 229i32))
+        || (this.type_.get() == 237i32))
+        || (this.type_.get() == 243i32))
+        || (this.type_.get() == 866i32))
+    {
+        (*col_width) = (this.width.get() - 20i32);
+        (*col_height) = (this.height.get() - 20i32);
+    } else if (this.ai_style.get() == 27i32) {
+        (*col_width) = (this.width.get() - 12i32);
+        (*col_height) = (this.height.get() - 12i32);
+    } else if ((this.type_.get() == 533i32) && (unsafe { this.ai.r() }.at((0i32) as usize).get() >= 6.0f32)) {
+        (*col_width) = (this.width.get() + 6i32);
+        (*col_height) = (this.height.get() + 6i32);
+    } else if ((this.type_.get() == 755i32) && (unsafe { this.ai.r() }.at((0i32) as usize).get() >= 0.0f32)) {
+        (*col_width) = (this.width.get() + 6i32);
+        (*col_height) = (this.height.get() + 6i32);
+    } else if ((((this.type_.get() == 582i32) || (this.type_.get() == 634i32)) || (this.type_.get() == 635i32)) || (this.type_.get() == 902i32)) {
+        (*col_width) = 8i32;
+        (*col_height) = 8i32;
+    } else if (this.type_.get() == 617i32) {
+        (*col_width) = i32_f64(((20.0f32 * this.scale.get()) as f64));
+        (*col_height) = i32_f64(((20.0f32 * this.scale.get()) as f64));
+    } else if (this.type_.get() == 304i32) {
+        (*col_width) = 4i32;
+        (*col_height) = 4i32;
+    } else if (this.ai_style.get() == 9i32) {
+        (*col_width) = 4i32;
+        (*col_height) = 4i32;
+    } else if ((this.type_.get() == 931i32) || (this.type_.get() == 1039i32)) {
+        (*col_width) = 4i32;
+        (*col_height) = 4i32;
+    }
+}
+
 /// `Projectile.get_MaxUpdates` (Projectile.cs:559).
 #[inline]
 pub fn get_max_updates<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> i32 {
     return (this.extra_updates.get() + 1i32);
 }
 
+/// `Projectile.GetProjectileSource_FromThis` (Projectile.cs:22404).
+#[inline]
+pub fn get_projectile_source_from_this<'a>(g: &'a Gen, this: &Ref<projectile::Object>) -> Source {
+    return Source("EntitySource_Parent");
+}
+
+/// `Projectile.HandleMovement` (Projectile.cs:17580).
+pub fn handle_movement<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut wet_velocity: Vector2) {
+    let mut flag: bool = false;
+    let mut flag2: bool = false;
+    let mut flag3: Option<bool> = unsafe { g.projectile_id_sets.force_plate_detection.r() }.at((this.type_.get()) as usize).get();
+    let mut flag4: bool = (flag3.is_some() && !flag3.expect("InvalidOperationException"));
+    let mut flag5: bool = (flag3.is_some() && flag3.expect("InvalidOperationException"));
+    if this.tile_collide.get() {
+        let mut flag6: bool = true;
+        let mut ignore_doors: bool = unsafe { g.main.proj_pet.r() }.at((this.type_.get()) as usize).get();
+        if unsafe { g.main.proj_pet.r() }.at((this.type_.get()) as usize).get() {
+            flag6 = false;
+            if (((unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get().position.get().y
+                + (unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get().height.get() as f32))
+                - 12.0f32)
+                > (this.position.get().y + (this.height.get() as f32)))
+            {
+                flag6 = true;
+            }
+        }
+        if (this.type_.get() == 500i32) {
+            flag6 = false;
+            if (player::entity_get_bottom(g, &unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get()).y
+                > (projectile::entity_get_bottom(g, this).y + 4.0f32))
+            {
+                flag6 = true;
+            }
+        }
+        if ((this.type_.get() == 653i32) || (this.type_.get() == 1018i32)) {
+            flag6 = false;
+            if (player::entity_get_bottom(g, &unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get()).y
+                > (projectile::entity_get_bottom(g, this).y + 4.0f32))
+            {
+                flag6 = true;
+            }
+        }
+        if (this.type_.get() == 378i32) {
+            flag6 = false;
+        }
+        if (this.ai_style.get() == 62i32) {
+            flag6 = true;
+        }
+        if (this.ai_style.get() == 66i32) {
+            flag6 = true;
+        }
+        if (this.type_.get() == 317i32) {
+            flag6 = true;
+        }
+        if (this.type_.get() == 373i32) {
+            flag6 = true;
+        }
+        if (this.type_.get() == 281i32) {
+            flag6 = false;
+        }
+        if (this.type_.get() == 253i32) {
+            flag6 = false;
+        }
+        if (this.ai_style.get() == 53i32) {
+            flag6 = false;
+        }
+        if (this.ai_style.get() == 197i32) {
+            flag6 = true;
+        }
+        if ((((((this.type_.get() == 9i32) || (this.type_.get() == 1037i32)) || (this.type_.get() == 1049i32)) || (this.type_.get() == 12i32))
+            || (this.type_.get() == 15i32))
+            || (this.type_.get() == 13i32))
+        {
+            flag6 = false;
+        }
+        if ((this.ai_style.get() == 10i32)
+            && unsafe { g.projectile_id_sets.falling_block_does_not_fall_through_platforms.r() }.at((this.type_.get()) as usize).get())
+        {
+            flag6 = false;
+        }
+        if (this.type_.get() == 24i32) {
+            flag6 = false;
+        }
+        if ((this.ai_style.get() == 99i32) && (unsafe { this.ai.r() }.at((0i32) as usize).get() == (-2.0f32))) {
+            flag6 = false;
+        }
+        match this.type_.get() {
+            663i32 | 665i32 | 667i32 | 677i32 | 678i32 | 679i32 | 688i32 | 689i32 | 690i32 | 691i32 | 692i32 | 693i32 | 1105i32 => {
+                flag6 = false;
+            }
+            759i32 => {
+                flag6 = true;
+            }
+            1020i32 => {
+                let mut num: f32 = math_helper::wrap_angle(this.rotation.get());
+                flag6 = ((num >= 1.5707964f32) || (num < (-1.5707964f32)));
+            }
+            _ => {}
+        }
+        if this.decides_manual_fall_through.get() {
+            flag6 = this.should_fall_through.get();
+        }
+        let mut last_velocity: Vector2 = this.velocity.get();
+        let mut resize_anchor: Vector2 = Default::default();
+        let mut col_width: i32 = Default::default();
+        let mut col_height: i32 = Default::default();
+        projectile::get_collision_params(g, this, &mut resize_anchor, &mut col_width, &mut col_height);
+        let mut vector: Vector2 = Vector2::op_subtraction(
+            projectile::entity_get_center(g, this),
+            Vector2::op_multiply_vector2_vector2(Vector2::new_f32_f32((col_width as f32), (col_height as f32)), resize_anchor),
+        );
+        if (((((((this.type_.get() != 440i32) && (this.type_.get() != 449i32)) && (this.type_.get() != 606i32))
+            || (unsafe { this.ai.r() }.at((1i32) as usize).get() != 1.0f32))
+            && ((this.type_.get() != 466i32) || (unsafe { this.local_ai.r() }.at((1i32) as usize).get() != 1.0f32)))
+            && ((this.type_.get() != 580i32) || !(unsafe { this.local_ai.r() }.at((1i32) as usize).get() > 0.0f32)))
+            && ((this.type_.get() != 640i32) || !(unsafe { this.local_ai.r() }.at((1i32) as usize).get() > 0.0f32)))
+        {
+            if (this.ai_style.get() == 10i32) {
+                if ((this.type_.get() >= 736i32) && (this.type_.get() <= 738i32)) {
+                    this.velocity.set(collision::tile_collision(
+                        g,
+                        this.position.get(),
+                        this.velocity.get(),
+                        this.width.get(),
+                        this.height.get(),
+                        flag6,
+                        flag6,
+                        1i32,
+                        false,
+                        false,
+                        true,
+                    ));
+                } else if ((((this.type_.get() == 411i32) || (this.type_.get() == 412i32)) || (this.type_.get() == 413i32)) || (this.type_.get() == 414i32)) {
+                    this.velocity.set(collision::tile_collision(
+                        g,
+                        this.position.get(),
+                        this.velocity.get(),
+                        this.width.get(),
+                        this.height.get(),
+                        flag6,
+                        flag6,
+                        1i32,
+                        false,
+                        false,
+                        true,
+                    ));
+                    this.velocity.set(collision::any_collision_with_specific_tiles(
+                        g,
+                        this.position.get(),
+                        this.velocity.get(),
+                        this.width.get(),
+                        this.height.get(),
+                        g.tile_id_sets.falling.get(),
+                        true,
+                    ));
+                } else if (((((this.type_.get() == 42i32) || (this.type_.get() == 65i32)) || (this.type_.get() == 68i32)) || (this.type_.get() == 354i32))
+                    || ((this.type_.get() == 31i32) && (unsafe { this.ai.r() }.at((0i32) as usize).get() == 2.0f32)))
+                {
+                    this.velocity.set(collision::tile_collision(
+                        g,
+                        this.position.get(),
+                        this.velocity.get(),
+                        this.width.get(),
+                        this.height.get(),
+                        flag6,
+                        flag6,
+                        1i32,
+                        false,
+                        false,
+                        true,
+                    ));
+                } else {
+                    this.velocity.set(collision::tile_collision(
+                        g,
+                        this.position.get(),
+                        this.velocity.get(),
+                        this.width.get(),
+                        this.height.get(),
+                        flag6,
+                        flag6,
+                        1i32,
+                        false,
+                        false,
+                        true,
+                    ));
+                }
+            } else if this.wet.get() {
+                if this.shimmer_wet.get() {
+                    let mut vector2: Vector2 = this.velocity.get();
+                    this.velocity.set(collision::tile_collision(
+                        g,
+                        vector,
+                        this.velocity.get(),
+                        col_width,
+                        col_height,
+                        flag6,
+                        flag6,
+                        1i32,
+                        ignore_doors,
+                        false,
+                        true,
+                    ));
+                    wet_velocity = Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.375f32);
+                    if (this.velocity.get().x != vector2.x) {
+                        wet_velocity.x = this.velocity.get().x;
+                    }
+                    if (this.velocity.get().y != vector2.y) {
+                        wet_velocity.y = this.velocity.get().y;
+                    }
+                } else if this.honey_wet.get() {
+                    let mut vector3: Vector2 = this.velocity.get();
+                    this.velocity.set(collision::tile_collision(
+                        g,
+                        vector,
+                        this.velocity.get(),
+                        col_width,
+                        col_height,
+                        flag6,
+                        flag6,
+                        1i32,
+                        ignore_doors,
+                        false,
+                        true,
+                    ));
+                    wet_velocity = Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.25f32);
+                    if (this.velocity.get().x != vector3.x) {
+                        wet_velocity.x = this.velocity.get().x;
+                    }
+                    if (this.velocity.get().y != vector3.y) {
+                        wet_velocity.y = this.velocity.get().y;
+                    }
+                } else {
+                    let mut vector4: Vector2 = this.velocity.get();
+                    this.velocity.set(collision::tile_collision(
+                        g,
+                        vector,
+                        this.velocity.get(),
+                        col_width,
+                        col_height,
+                        flag6,
+                        flag6,
+                        1i32,
+                        ignore_doors,
+                        false,
+                        true,
+                    ));
+                    wet_velocity = Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.5f32);
+                    if (this.velocity.get().x != vector4.x) {
+                        wet_velocity.x = this.velocity.get().x;
+                    }
+                    if (this.velocity.get().y != vector4.y) {
+                        wet_velocity.y = this.velocity.get().y;
+                    }
+                }
+                if !this.correct_slope_collision.get() {
+                    let mut vector5: Vector4 = collision::slope_collision(g, vector, this.velocity.get(), col_width, col_height, 0.0f32, true, false);
+                    let mut vector6: Vector2 = Vector2::op_subtraction(this.position.get(), vector);
+                    if (this.ai_style.get() == 137i32) {
+                        if (vector.y != vector5.y) {
+                            flag = true;
+                        }
+                        if (this.velocity.get().y != vector5.w) {
+                            flag = true;
+                        }
+                        vector.y = vector5.y;
+                        {
+                            let v_ = &this.position;
+                            let w_ = (vector.y + vector6.y);
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = vector5.w;
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    } else {
+                        if (vector.x != vector5.x) {
+                            flag = true;
+                        }
+                        if (vector.y != vector5.y) {
+                            flag = true;
+                        }
+                        if (this.velocity.get().x != vector5.z) {
+                            flag = true;
+                        }
+                        if (this.velocity.get().y != vector5.w) {
+                            flag = true;
+                        }
+                        vector.x = vector5.x;
+                        vector.y = vector5.y;
+                        this.position.set(Vector2::op_addition(vector, vector6));
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = vector5.z;
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = vector5.w;
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                }
+            } else {
+                let mut num2: i32 = math::min_i32(col_width, col_height);
+                if (num2 < 3i32) {
+                    num2 = 3i32;
+                }
+                if (num2 > 16i32) {
+                    num2 = 16i32;
+                }
+                if (this.velocity.get().length() > (num2 as f32)) {
+                    let mut hoik: bool = true;
+                    let mut vector7: Vector2 =
+                        collision::tile_collision(g, vector, this.velocity.get(), col_width, col_height, flag6, flag6, 1i32, ignore_doors, false, true);
+                    let mut num3: f32 = this.velocity.get().length();
+                    let mut num4: f32 = (num2 as f32);
+                    let mut vector8: Vector2 = utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::zero());
+                    if (vector7.y == 0.0f32) {
+                        vector8.y = 0.0f32;
+                    }
+                    let mut zero: Vector2 = Vector2::zero();
+                    let _ = Vector2::zero();
+                    let _ = Vector2::zero();
+                    let mut vector9: Vector2 = vector;
+                    let mut num5: i32 = 0i32;
+                    'l3: while (num3 > 0.0f32) {
+                        num5 += 1;
+                        if (num5 > 300i32) {
+                            break 'l3;
+                        }
+                        vector9 = vector;
+                        let mut num6: f32 = num3;
+                        if (num6 > num4) {
+                            num6 = num4;
+                        }
+                        num3 = (num3 - num6);
+                        let mut vector10: Vector2 = Vector2::op_multiply_vector2_f32(vector8, num6);
+                        let mut vector11: Vector2 =
+                            collision::tile_collision(g, vector, vector10, col_width, col_height, flag6, flag6, 1i32, ignore_doors, false, hoik);
+                        vector = Vector2::op_addition(vector, vector11);
+                        this.velocity.set(vector11);
+                        if !this.correct_slope_collision.get() {
+                            let mut vector12: Vector4 = collision::slope_collision(g, vector, this.velocity.get(), col_width, col_height, 0.0f32, true, false);
+                            let mut vector13: Vector2 = Vector2::op_subtraction(this.position.get(), vector);
+                            if (this.ai_style.get() == 137i32) {
+                                if (vector.y != vector12.y) {
+                                    flag = true;
+                                }
+                                if (this.velocity.get().y != vector12.w) {
+                                    flag = true;
+                                }
+                                vector.y = vector12.y;
+                                {
+                                    let v_ = &this.position;
+                                    let w_ = (vector.y + vector13.y);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = vector12.w;
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            } else {
+                                if (vector.x != vector12.x) {
+                                    flag = true;
+                                }
+                                if (vector.y != vector12.y) {
+                                    flag = true;
+                                }
+                                if (this.velocity.get().x != vector12.z) {
+                                    flag = true;
+                                }
+                                if (this.velocity.get().y != vector12.w) {
+                                    flag = true;
+                                }
+                                vector.x = vector12.x;
+                                vector.y = vector12.y;
+                                this.position.set(Vector2::op_addition(vector, vector13));
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = vector12.z;
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = vector12.w;
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        }
+                        flag2 = true;
+                        if (((this.owner.get() == g.main.my_player.get()) && Vector2::op_inequality(vector, vector9)) && !flag4) {
+                            cut::<()>("not translated: Projectile.cs:17902 `this`: a conversion from Terraria.Projectile to Terraria.Entity (Conversion)");
+                        }
+                        vector11 = this.velocity.get();
+                        zero = Vector2::op_addition(zero, vector11);
+                    }
+                    this.velocity.set(zero);
+                    if (math::abs_f32((this.velocity.get().x - last_velocity.x)) < 0.0001f32) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = last_velocity.x;
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if (math::abs_f32((this.velocity.get().y - last_velocity.y)) < 0.0001f32) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = last_velocity.y;
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if !this.correct_slope_collision.get() {
+                        let mut vector14: Vector4 = collision::slope_collision(g, vector, this.velocity.get(), col_width, col_height, 0.0f32, true, false);
+                        let mut vector15: Vector2 = Vector2::op_subtraction(this.position.get(), vector);
+                        if (this.ai_style.get() == 137i32) {
+                            if (vector.y != vector14.y) {
+                                flag = true;
+                            }
+                            if (this.velocity.get().y != vector14.w) {
+                                flag = true;
+                            }
+                            vector.y = vector14.y;
+                            {
+                                let v_ = &this.position;
+                                let w_ = (vector.y + vector15.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = vector14.w;
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        } else {
+                            if (vector.x != vector14.x) {
+                                flag = true;
+                            }
+                            if (vector.y != vector14.y) {
+                                flag = true;
+                            }
+                            if (this.velocity.get().x != vector14.z) {
+                                flag = true;
+                            }
+                            if (this.velocity.get().y != vector14.w) {
+                                flag = true;
+                            }
+                            vector.x = vector14.x;
+                            vector.y = vector14.y;
+                            this.position.set(Vector2::op_addition(vector, vector15));
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = vector14.z;
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = vector14.w;
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                    }
+                } else {
+                    this.velocity.set(collision::tile_collision(
+                        g,
+                        vector,
+                        this.velocity.get(),
+                        col_width,
+                        col_height,
+                        flag6,
+                        flag6,
+                        1i32,
+                        ignore_doors,
+                        false,
+                        true,
+                    ));
+                    if !this.correct_slope_collision.get() {
+                        let mut vector16: Vector4 = collision::slope_collision(g, vector, this.velocity.get(), col_width, col_height, 0.0f32, true, false);
+                        let mut vector17: Vector2 = Vector2::op_subtraction(this.position.get(), vector);
+                        if (this.ai_style.get() == 137i32) {
+                            if (vector.y != vector16.y) {
+                                flag = true;
+                            }
+                            if (this.velocity.get().y != vector16.w) {
+                                flag = true;
+                            }
+                            vector.y = vector16.y;
+                            {
+                                let v_ = &this.position;
+                                let w_ = (vector.y + vector17.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = vector16.w;
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        } else {
+                            if (vector.x != vector16.x) {
+                                flag = true;
+                            }
+                            if (vector.y != vector16.y) {
+                                flag = true;
+                            }
+                            if (this.velocity.get().x != vector16.z) {
+                                flag = true;
+                            }
+                            if (this.velocity.get().y != vector16.w) {
+                                flag = true;
+                            }
+                            vector.x = vector16.x;
+                            vector.y = vector16.y;
+                            this.position.set(Vector2::op_addition(vector, vector17));
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = vector16.z;
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = vector16.w;
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if Vector2::op_inequality(last_velocity, this.velocity.get()) {
+            flag = true;
+        }
+        if ((this.ai_style.get() == 3i32)
+            && ((((this.position.get().x <= g.main.left_world.get()) || ((this.position.get().x + (this.width.get() as f32)) >= g.main.right_world.get()))
+                || (this.position.get().y <= g.main.top_world.get()))
+                || ((this.position.get().y + (this.height.get() as f32)) >= g.main.bottom_world.get())))
+        {
+            flag = true;
+        }
+        if flag {
+            if (unsafe { g.projectile_id_sets.breaks_from_toy_breaker.r() }.at((this.type_.get()) as usize).get()
+                && Vector2::op_inequality(
+                    collision::any_collision_with_specific_tiles(g, vector, last_velocity, col_width, col_height, g.tile_id_sets.breaks_toys.get(), false),
+                    last_velocity,
+                ))
+            {
+                projectile::kill(g, this);
+            }
+            if ((((this.owner.get() == g.main.my_player.get()) && projectile::can_cut_tiles(g, this)) && (this.friendly.get() || this.hostile.get()))
+                && (this.damage.get() > 0i32))
+            {
+                let mut num7: i32 = (i32_f64((((this.position.get().x + this.velocity.get().x) - 1.0f32) as f64)) / 16i32);
+                let mut num8: i32 =
+                    (i32_f64((((((this.position.get().x + (this.width.get() as f32)) + this.velocity.get().x) + 1.0f32) / 16.0f32) as f64)) + 1i32);
+                let mut num9: i32 = (i32_f64((((this.position.get().y + this.velocity.get().y) - 1.0f32) as f64)) / 16i32);
+                let mut num10: i32 =
+                    (i32_f64((((((this.position.get().y + (this.height.get() as f32)) + this.velocity.get().y) + 1.0f32) / 16.0f32) as f64)) + 1i32);
+                if (num7 < 0i32) {
+                    num7 = 0i32;
+                }
+                if (num8 > g.main.max_tiles_x.get()) {
+                    num8 = g.main.max_tiles_x.get();
+                }
+                if (num9 < 0i32) {
+                    num9 = 0i32;
+                }
+                if (num10 > g.main.max_tiles_y.get()) {
+                    num10 = g.main.max_tiles_y.get();
+                }
+                let mut tile_cut_ignorance: Arr<bool> =
+                    player::get_tile_cut_ignorance(g, &unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get(), false, this.trap.get());
+                {
+                    let mut i: i32 = num7;
+                    while (i < num8) {
+                        {
+                            let mut j: i32 = num9;
+                            while (j < num10) {
+                                if (((!g.grid.at(i, j).is_null() && !tile_cut_ignorance.at((g.grid.at(i, j).type_.get() as i32) as usize).get())
+                                    && ((g.grid.at(i, j).type_.get() as i32) == 484i32))
+                                    && world_gen::can_cut_tile(g, i, j, 2i32))
+                                {
+                                    world_gen::kill_tile(g, i, j, false, false, false);
+                                    {
+                                        crate::sync::send_data(
+                                            g,
+                                            17i32,
+                                            (-1i32),
+                                            (-1i32),
+                                            Default::default(),
+                                            0i32,
+                                            (i as f32),
+                                            (j as f32),
+                                            0.0f32,
+                                            0i32,
+                                            0i32,
+                                            0i32,
+                                        );
+                                    }
+                                }
+                                j += 1;
+                            }
+                        }
+                        i += 1;
+                    }
+                }
+            }
+            if (((((g.rand().next_i32(3i32) == 0i32) && (this.owner.get() == g.main.my_player.get())) && projectile::can_cut_tiles(g, this))
+                && (this.friendly.get() || this.hostile.get()))
+                && (this.damage.get() > 0i32))
+            {
+                let mut num11: i32 = (i32_f64((((this.position.get().x + this.velocity.get().x) - 1.0f32) as f64)) / 16i32);
+                let mut num12: i32 =
+                    (i32_f64((((((this.position.get().x + (this.width.get() as f32)) + this.velocity.get().x) + 1.0f32) / 16.0f32) as f64)) + 1i32);
+                let mut num13: i32 = (i32_f64((((this.position.get().y + this.velocity.get().y) - 1.0f32) as f64)) / 16i32);
+                let mut num14: i32 =
+                    (i32_f64((((((this.position.get().y + (this.height.get() as f32)) + this.velocity.get().y) + 1.0f32) / 16.0f32) as f64)) + 1i32);
+                if (num11 < 0i32) {
+                    num11 = 0i32;
+                }
+                if (num12 > g.main.max_tiles_x.get()) {
+                    num12 = g.main.max_tiles_x.get();
+                }
+                if (num13 < 0i32) {
+                    num13 = 0i32;
+                }
+                if (num14 > g.main.max_tiles_y.get()) {
+                    num14 = g.main.max_tiles_y.get();
+                }
+                let mut tile_cut_ignorance2: Arr<bool> =
+                    player::get_tile_cut_ignorance(g, &unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get(), false, this.trap.get());
+                {
+                    let mut k: i32 = num11;
+                    while (k < num12) {
+                        {
+                            let mut l: i32 = num13;
+                            while (l < num14) {
+                                if (((!g.grid.at(k, l).is_null() && !tile_cut_ignorance2.at((g.grid.at(k, l).type_.get() as i32) as usize).get())
+                                    && unsafe { g.tile_id_sets.cracked_bricks.r() }.at((g.grid.at(k, l).type_.get() as i32) as usize).get())
+                                    && world_gen::can_cut_tile(g, k, l, 2i32))
+                                {
+                                    world_gen::kill_tile(g, k, l, false, false, false);
+                                    {
+                                        crate::sync::send_data(
+                                            g,
+                                            17i32,
+                                            (-1i32),
+                                            (-1i32),
+                                            Default::default(),
+                                            0i32,
+                                            (k as f32),
+                                            (l as f32),
+                                            0.0f32,
+                                            0i32,
+                                            0i32,
+                                            0i32,
+                                        );
+                                    }
+                                }
+                                l += 1;
+                            }
+                        }
+                        k += 1;
+                    }
+                }
+            }
+            if ((((((((((((this.type_.get() == 663i32) || (this.type_.get() == 665i32)) || (this.type_.get() == 667i32))
+                || (this.type_.get() == 677i32))
+                || (this.type_.get() == 678i32))
+                || (this.type_.get() == 679i32))
+                || (this.type_.get() == 691i32))
+                || (this.type_.get() == 692i32))
+                || (this.type_.get() == 693i32))
+                || (this.type_.get() == 688i32))
+                || (this.type_.get() == 689i32))
+                || (this.type_.get() == 690i32))
+            {
+                this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                this.velocity.set(Vector2::zero());
+            } else if (this.type_.get() == 434i32) {
+                this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                this.num_updates.set(0i32);
+            } else if (((((((this.type_.get() == 121i32) || (this.type_.get() == 122i32)) || (this.type_.get() == 123i32)) || (this.type_.get() == 124i32))
+                || (this.type_.get() == 597i32))
+                || (this.type_.get() == 125i32))
+                || (this.type_.get() == 126i32))
+            {
+                let mut gem_staff_features: projectile_gem_staff_features::Struct =
+                    projectile_gem_staff_features::new(g, unsafe { this.ai.r() }.at((0i32) as usize).get());
+                let mut flag7: bool = false;
+                let mut flag8: bool = true;
+                if projectile_gem_staff_features::get_can_bounce(g, &mut gem_staff_features) {
+                    let mut num15: f32 = 0.8f32;
+                    if (this.velocity.get().x != last_velocity.x) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = ((-last_velocity.x) * num15);
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if (this.velocity.get().y != last_velocity.y) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = ((-last_velocity.y) * num15);
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    this.penetrate.set(this.penetrate.get() - 1);
+                    flag7 = (this.penetrate.get() > 0i32);
+                    if projectile_gem_staff_features::get_homing(g, &mut gem_staff_features) {
+                        let mut num16: i32 = (-1i32);
+                        if (this.owner.get() == g.main.my_player.get()) {
+                            cut::<()>(
+                                "not translated: Projectile.cs:18132 `FindTargetWithLineOfSight(2400f)`: the type System.Collections.Generic.ICollection<int>",
+                            );
+                            this.net_update.set(true);
+                        }
+                        if (num16 >= 0i32) {
+                            let mut v: Vector2 = Vector2::op_subtraction(
+                                npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((num16) as usize).get()),
+                                projectile::entity_get_center(g, this),
+                            );
+                            if (v.length() > 0.0f32) {
+                                this.velocity.set(Vector2::op_multiply_vector2_f32(
+                                    Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, v, Vector2::unit_y()), last_velocity.length()),
+                                    num15,
+                                ));
+                            }
+                        }
+                        unsafe { this.ai.r() }.at((2i32) as usize).set(((num16 + 1i32) as f32));
+                    }
+                    {
+                        let mut m: i32 = 0i32;
+                        while (m < unsafe { this.old_pos.r() }.len()) {
+                            {
+                                let v_ = &unsafe { this.old_pos.r() }.at((m) as usize);
+                                let w_ = 0.0f32;
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                            {
+                                let v_ = &unsafe { this.old_pos.r() }.at((m) as usize);
+                                let w_ = 0.0f32;
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                            unsafe { this.old_rot.r() }.at((m) as usize).set(0.0f32);
+                            unsafe { this.old_sprite_direction.r() }.at((m) as usize).set(0i32);
+                            m += 1;
+                        }
+                    }
+                } else if projectile_gem_staff_features::get_fast_then_slow(g, &mut gem_staff_features) {
+                    this.position.set(Vector2::op_addition(this.position.get(), Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.99f32)));
+                    this.velocity.set(Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, last_velocity, Vector2::zero()), 0.0001f32));
+                    flag7 = true;
+                    flag8 = false;
+                }
+                if (flag7 & flag8) {
+                    collision::hit_tiles(g, this.position.get(), last_velocity, this.width.get(), this.height.get());
+                    {
+                        let n9_: i32 = 0i32;
+                        let n10_: i32 = i32_f64((this.position.get().x as f64));
+                        let n11_: i32 = i32_f64((this.position.get().y as f64));
+                        let n12_: i32 = 1i32;
+                        let n13_: f32 = 1.0f32;
+                        let n14_: f32 = 0.0f32;
+                        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n9_ as f64, n10_ as f64, n11_ as f64, n12_ as f64, n13_ as f64, n14_ as f64]);
+                        Cut
+                    };
+                }
+                if !flag7 {
+                    projectile::kill(g, this);
+                }
+            } else if (this.type_.get() == 1020i32) {
+                if ((this.velocity.get().x != last_velocity.x) && (math::abs_f32(last_velocity.x) > 1.0f32)) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = ((-last_velocity.x) * 0.25f32);
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                }
+                if ((this.velocity.get().y != last_velocity.y) && (math::abs_f32(last_velocity.y) > 1.0f32)) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = ((-last_velocity.y) * 0.25f32);
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                }
+            } else if (this.type_.get() == 1116i32) {
+                if (this.velocity.get().x != last_velocity.x) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = ((-last_velocity.x) * 0.25f32);
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                }
+                if (this.velocity.get().y != last_velocity.y) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = ((-last_velocity.y) * 0.25f32);
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                }
+            } else if (this.type_.get() == 114i32) {
+                this.position.set(Vector2::op_addition(this.position.get(), Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.99f32)));
+                this.velocity.set(Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, last_velocity, Vector2::zero()), 0.0001f32));
+            } else if (this.type_.get() == 601i32) {
+                if (this.owner.get() == g.main.my_player.get()) {
+                    portal_helper::try_placing_portal(g, this.clone(), last_velocity, this.velocity.get());
+                }
+                this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                projectile::kill(g, this);
+            } else if (this.type_.get() == 985i32) {
+                this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                this.velocity.set(last_velocity);
+                this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.01f32));
+                unsafe { this.local_ai.r() }.at((1i32) as usize).set(1.0f32);
+            } else if (this.type_.get() == 451i32) {
+                unsafe { this.ai.r() }.at((0i32) as usize).set(1.0f32);
+                unsafe { this.ai.r() }.at((1i32) as usize).set(0.0f32);
+                this.net_update.set(true);
+                this.velocity.set(Vector2::op_division_vector2_f32(last_velocity, 2.0f32));
+            } else if (this.type_.get() == 645i32) {
+                unsafe { this.ai.r() }.at((0i32) as usize).set(0.0f32);
+                unsafe { this.ai.r() }.at((1i32) as usize).set((-1.0f32));
+                this.net_update.set(true);
+            } else if (this.type_.get() == 584i32) {
+                let mut flag9: bool = false;
+                if (this.velocity.get().x != last_velocity.x) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (last_velocity.x * (-0.75f32));
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                    flag9 = true;
+                }
+                if (((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 2.0f32)) || (this.velocity.get().y == 0.0f32)) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (last_velocity.y * (-0.75f32));
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                    flag9 = true;
+                }
+                if flag9 {
+                    let mut num17: f32 = (last_velocity.length() / this.velocity.get().length());
+                    if (num17 == 0.0f32) {
+                        num17 = 1.0f32;
+                    }
+                    this.velocity.set(Vector2::op_division_vector2_f32(this.velocity.get(), num17));
+                    this.penetrate.set(this.penetrate.get() - 1);
+                }
+            } else if (this.type_.get() == 532i32) {
+                let mut flag10: bool = false;
+                if (this.velocity.get().x != last_velocity.x) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (last_velocity.x * (-0.75f32));
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                    flag10 = true;
+                }
+                if (((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 2.0f32)) || (this.velocity.get().y == 0.0f32)) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (last_velocity.y * (-0.75f32));
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                    flag10 = true;
+                }
+                if flag10 {
+                    let mut num18: f32 = (last_velocity.length() / this.velocity.get().length());
+                    if (num18 == 0.0f32) {
+                        num18 = 1.0f32;
+                    }
+                    this.velocity.set(Vector2::op_division_vector2_f32(this.velocity.get(), num18));
+                    this.penetrate.set(this.penetrate.get() - 1);
+                    collision::hit_tiles(g, this.position.get(), last_velocity, this.width.get(), this.height.get());
+                }
+            } else if (this.type_.get() == 533i32) {
+                let mut num19: f32 = 1.0f32;
+                let mut flag11: bool = false;
+                if (this.velocity.get().x != last_velocity.x) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (last_velocity.x * (-num19));
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                    flag11 = true;
+                }
+                if ((this.velocity.get().y != last_velocity.y) || (this.velocity.get().y == 0.0f32)) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = ((last_velocity.y * (-num19)) * 0.5f32);
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                    flag11 = true;
+                }
+                if flag11 {
+                    let mut num20: f32 = (last_velocity.length() / this.velocity.get().length());
+                    if (num20 == 0.0f32) {
+                        num20 = 1.0f32;
+                    }
+                    this.velocity.set(Vector2::op_division_vector2_f32(this.velocity.get(), num20));
+                    if ((unsafe { this.ai.r() }.at((0i32) as usize).get() == 7.0f32) && ((this.velocity.get().y as f64) < (-0.1f64))) {
+                        {
+                            let v_ = &this.velocity;
+                            let n_ = (v_.get().y + 0.1f32);
+                            let mut t_ = v_.get();
+                            t_.y = n_;
+                            v_.set(t_);
+                        }
+                    }
+                    if ((unsafe { this.ai.r() }.at((0i32) as usize).get() >= 6.0f32) && (unsafe { this.ai.r() }.at((0i32) as usize).get() < 9.0f32)) {
+                        collision::hit_tiles(g, this.position.get(), last_velocity, this.width.get(), this.height.get());
+                    }
+                    {
+                        let v_ = &unsafe { this.local_ai.r() }.at((2i32) as usize);
+                        let n_ = (v_.get() + 30.0f32);
+                        v_.set(n_);
+                    }
+                }
+            } else if (this.type_.get() == 502i32) {
+                this.ai.get().at((0i32) as usize).set(math_helper::clamp(
+                    {
+                        let v_ = &unsafe { this.ai.r() }.at((0i32) as usize);
+                        let mut t_ = v_.get();
+                        let o_ = t_;
+                        t_ = o_ + 1.0;
+                        v_.set(t_);
+                        o_ + 1.0
+                    },
+                    1.0f32,
+                    5.0f32,
+                ));
+                {
+                    let n15_: i32 = 37i32;
+                    let n16_: i32 = i32_f64((this.position.get().x as f64));
+                    let n17_: i32 = i32_f64((this.position.get().y as f64));
+                    let n18_: i32 = (5i32 + i32_f64((unsafe { this.ai.r() }.at((0i32) as usize).get() as f64)));
+                    let n19_: f32 = 1.0f32;
+                    let n20_: f32 = 0.0f32;
+                    crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n15_ as f64, n16_ as f64, n17_ as f64, n18_ as f64, n19_ as f64, n20_ as f64]);
+                    Cut
+                };
+                if (unsafe { this.ai.r() }.at((0i32) as usize).get() >= 5.0f32) {
+                    this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                    projectile::kill(g, this);
+                } else {
+                    if (this.velocity.get().y != last_velocity.y) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (-last_velocity.y);
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if (this.velocity.get().x != last_velocity.x) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (-last_velocity.x);
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                }
+                let mut spinningpoint: Vector2 = utils::rotated_by_random(
+                    g,
+                    Vector2::new_f32_f32(0.0f32, ((-3.0f32) - unsafe { this.ai.r() }.at((0i32) as usize).get())),
+                    3.1415927410125732f64,
+                );
+                let mut num21: f32 = (10.0f32 + (unsafe { this.ai.r() }.at((0i32) as usize).get() * 4.0f32));
+                let mut vector18: Vector2 = Vector2::new_f32_f32(1.05f32, 1.0f32);
+                {
+                    let mut num22: f32 = 0.0f32;
+                    while (num22 < num21) {
+                        let mut num23: i32 = {
+                            let n22_: Vector2 = projectile::entity_get_center(g, this);
+                            let n23_: i32 = 0i32;
+                            let n24_: i32 = 0i32;
+                            let n25_: i32 = 66i32;
+                            let n26_: f32 = 0.0f32;
+                            let n27_: f32 = 0.0f32;
+                            let n28_: i32 = 0i32;
+                            let n29_: f32 = 1.0f32;
+                            crate::given::note(
+                                g,
+                                "Dust.NewDust",
+                                &[n22_.x as f64, n22_.y as f64, n23_ as f64, n24_ as f64, n25_ as f64, n26_ as f64, n27_ as f64, n28_ as f64, n29_ as f64],
+                            );
+                            6000i32
+                        };
+                        let _ = Vector2::op_multiply_vector2_f32(
+                            Vector2::op_multiply_vector2_vector2(
+                                utils::rotated_by_vector2_f64_vector2(g, spinningpoint, (((6.2831855f32 * num22) / num21) as f64), Default::default()),
+                                vector18,
+                            ),
+                            (0.8f32 + (utils::next_float_unified_random(g, g.rand().clone()) * 0.4f32)),
+                        );
+                        let _ = main::hsl_to_rgb_f32_f32_f32_u8(g, (num22 / num21), 1.0f32, 0.5f32, 255u8);
+                        num22 += 1.0;
+                    }
+                }
+                if (g.main.my_player.get() == this.owner.get()) {
+                    let mut num24: i32 = this.width.get();
+                    let mut num25: i32 = this.height.get();
+                    let mut num26: i32 = this.penetrate.get();
+                    this.position.set(projectile::entity_get_center(g, this));
+                    this.width.set({
+                        let x_ = (40i32 + (8i32 * i32_f64((unsafe { this.ai.r() }.at((0i32) as usize).get() as f64))));
+                        this.height.set(x_);
+                        x_
+                    });
+                    projectile::entity_set_center(g, this, this.position.get());
+                    this.penetrate.set((-1i32));
+                    projectile::damage(g, this);
+                    this.penetrate.set(num26);
+                    this.position.set(projectile::entity_get_center(g, this));
+                    this.width.set(num24);
+                    this.height.set(num25);
+                    projectile::entity_set_center(g, this, this.position.get());
+                }
+            } else if (this.type_.get() == 444i32) {
+                if (this.velocity.get().x != last_velocity.x) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (-last_velocity.x);
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                }
+                if (this.velocity.get().y != last_velocity.y) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (-last_velocity.y);
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                }
+                this.ai.get().at((0i32) as usize).set(utils::to_rotation_vector2_(g, this.velocity.get()));
+            } else if (this.type_.get() == 617i32) {
+                if (this.velocity.get().x != last_velocity.x) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = ((-last_velocity.x) * 0.35f32);
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                }
+                if (this.velocity.get().y != last_velocity.y) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = ((-last_velocity.y) * 0.35f32);
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                }
+            } else if (((this.type_.get() == 440i32) || (this.type_.get() == 449i32)) || (this.type_.get() == 606i32)) {
+                if (unsafe { this.ai.r() }.at((1i32) as usize).get() != 1.0f32) {
+                    unsafe { this.ai.r() }.at((1i32) as usize).set(1.0f32);
+                    this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                    this.velocity.set(last_velocity);
+                }
+            } else if (this.type_.get() == 1024i32) {
+                if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 0.0f32) {
+                    collision::hit_tiles(g, this.position.get(), last_velocity, this.width.get(), this.height.get());
+                    {
+                        let n30_: Vector2 = this.position.get();
+                        let n31_: f32 = 0.0f32;
+                        let n32_: f32 = 1.0f32;
+                        crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n30_.x as f64, n30_.y as f64, n31_ as f64, n32_ as f64]);
+                        Cut
+                    };
+                    this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                }
+                if (unsafe { this.ai.r() }.at((0i32) as usize).get() < 2.0f32) {
+                    unsafe { this.ai.r() }.at((0i32) as usize).set(1.0f32);
+                    unsafe { this.ai.r() }.at((1i32) as usize).set((-1.0f32));
+                    this.velocity.set(utils::safe_normalize_vector2_vector2(g, last_velocity, Vector2::zero()));
+                    this.net_update.set(true);
+                }
+            } else if ((this.type_.get() == 85i32) || (this.type_.get() == 1106i32)) {
+                this.velocity.set(Vector2::op_multiply_vector2_f32(last_velocity, 0.95f32));
+                this.position.set(Vector2::op_subtraction(this.position.get(), this.velocity.get()));
+            } else if (((this.type_.get() == 466i32) || (this.type_.get() == 580i32)) || (this.type_.get() == 640i32)) {
+                if (unsafe { this.local_ai.r() }.at((1i32) as usize).get() < 1.0f32) {
+                    {
+                        let v_ = &unsafe { this.local_ai.r() }.at((1i32) as usize);
+                        let n_ = (v_.get() + 2.0f32);
+                        v_.set(n_);
+                    }
+                    this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                    this.velocity.set(Vector2::zero());
+                }
+            } else if (this.type_.get() == 405i32) {
+                {
+                    let v_ = &unsafe { this.local_ai.r() }.at((0i32) as usize);
+                    let mut t_ = v_.get();
+                    t_ += 1.0;
+                    v_.set(t_);
+                }
+                if (unsafe { this.local_ai.r() }.at((0i32) as usize).get() < 2.0f32) {
+                    if (this.velocity.get().x != last_velocity.x) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (-last_velocity.x);
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if (this.velocity.get().y != last_velocity.y) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (-last_velocity.y);
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                } else {
+                    projectile::kill(g, this);
+                }
+            } else if (this.type_.get() == 851i32) {
+                if (this.velocity.get().x != last_velocity.x) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = ((-last_velocity.x) * 0.8f32);
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                }
+                if (this.velocity.get().y != last_velocity.y) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = ((-last_velocity.y) * 0.5f32);
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                }
+            } else if (this.type_.get() == 855i32) {
+                if (this.velocity.get().x != last_velocity.x) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (-last_velocity.x);
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                }
+                if (this.velocity.get().y != last_velocity.y) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (-last_velocity.y);
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                    if (last_velocity.y < 0.0f32) {
+                        {
+                            let v_ = &this.velocity;
+                            let n_ = (v_.get().y * 0.25f32);
+                            let mut t_ = v_.get();
+                            t_.y = n_;
+                            v_.set(t_);
+                        }
+                    }
+                }
+            } else if (this.ai_style.get() == 54i32) {
+                if (this.velocity.get().x != last_velocity.x) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (last_velocity.x * (-0.6f32));
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                }
+                if (this.velocity.get().y != last_velocity.y) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (last_velocity.y * (-0.6f32));
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                }
+            } else if (this.type_.get() == 861i32) {
+                let mut num27: f32 = (-1.0f32);
+                if (unsafe { this.ai.r() }.at((1i32) as usize).get() == 1.0f32) {
+                    num27 = (-0.6f32);
+                }
+                if (this.velocity.get().x != last_velocity.x) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (last_velocity.x * num27);
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                }
+                if ((this.velocity.get().y != last_velocity.y) && ((last_velocity.y as f64) > 0.7f64)) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (last_velocity.y * num27);
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                }
+                if (math::abs_f32(this.velocity.get().y) < 0.5f32) {
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = 0.0f32;
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                }
+                if (unsafe { this.ai.r() }.at((1i32) as usize).get() != 1.0f32) {
+                    this.net_update.set(true);
+                }
+                unsafe { this.ai.r() }.at((1i32) as usize).set(1.0f32);
+            } else if ((((((((((((!this.correct_slope_collision.get() && (this.type_.get() != 1036i32)) && (this.type_.get() != 500i32))
+                && (this.type_.get() != 820i32))
+                && (this.ai_style.get() != 160i32))
+                && (this.type_.get() != 650i32))
+                && (this.type_.get() != 882i32))
+                && (this.type_.get() != 888i32))
+                && (this.type_.get() != 894i32))
+                && (this.type_.get() != 895i32))
+                && (this.type_.get() != 898i32))
+                && (this.type_.get() != 901i32))
+                && (this.type_.get() != 957i32))
+            {
+                if (this.ai_style.get() == 99i32) {
+                    if (unsafe { this.ai.r() }.at((0i32) as usize).get() == (-2.0f32)) {
+                        if ((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 4.0f32)) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = ((-last_velocity.y) * 0.6f32);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().x != last_velocity.x) {
+                            collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                            {
+                                let n33_: i32 = 0i32;
+                                let n34_: i32 = i32_f64((this.position.get().x as f64));
+                                let n35_: i32 = i32_f64((this.position.get().y as f64));
+                                let n36_: i32 = 1i32;
+                                let n37_: f32 = 1.0f32;
+                                let n38_: f32 = 0.0f32;
+                                crate::given::note(
+                                    g,
+                                    "Audio.SoundEngine.PlaySound",
+                                    &[n33_ as f64, n34_ as f64, n35_ as f64, n36_ as f64, n37_ as f64, n38_ as f64],
+                                );
+                                Cut
+                            };
+                            projectile::kill(g, this);
+                        }
+                    } else if (((this.type_.get() >= 556i32) && (this.type_.get() <= 561i32)) || (this.type_.get() == 1079i32)) {
+                        let mut flag12: bool = false;
+                        if (this.velocity.get().x != last_velocity.x) {
+                            flag12 = true;
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (last_velocity.x * (-1.0f32));
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            flag12 = true;
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (last_velocity.y * (-1.0f32));
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if flag12 {
+                            let mut v2: Vector2 = Vector2::op_subtraction(
+                                player::entity_get_center(g, &unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get()),
+                                projectile::entity_get_center(g, this),
+                            );
+                            v2 = utils::safe_normalize_vector2_vector2(g, v2, Vector2::unit_y());
+                            v2 = Vector2::op_multiply_vector2_f32(v2, this.velocity.get().length());
+                            v2 = Vector2::op_multiply_vector2_f32(v2, 0.25f32);
+                            this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.75f32));
+                            this.velocity.set(Vector2::op_addition(this.velocity.get(), v2));
+                            if (this.velocity.get().length() > 6.0f32) {
+                                this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.5f32));
+                            }
+                        }
+                    }
+                } else if (this.type_.get() == 604i32) {
+                    if (this.velocity.get().x != last_velocity.x) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (-last_velocity.x);
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if (this.velocity.get().y != last_velocity.y) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (-last_velocity.y);
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (this.type_.get() == 379i32) {
+                    if (this.velocity.get().x != last_velocity.x) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.x * (-0.6f32));
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if ((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 2.0f32)) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.y * (-0.6f32));
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (this.type_.get() == 491i32) {
+                    if (unsafe { this.ai.r() }.at((0i32) as usize).get() <= 0.0f32) {
+                        unsafe { this.ai.r() }.at((0i32) as usize).set((-10.0f32));
+                    }
+                    if ((this.velocity.get().x != last_velocity.x) && (math::abs_f32(last_velocity.x) > 0.0f32)) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.x * (-1.0f32));
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if ((this.velocity.get().y != last_velocity.y) && (math::abs_f32(last_velocity.y) > 0.0f32)) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.y * (-1.0f32));
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (((this.type_.get() >= 515i32) && (this.type_.get() <= 517i32)) || (this.type_.get() == 637i32)) {
+                    if ((this.velocity.get().x != last_velocity.x) && (math::abs_f32(last_velocity.x) > 1.0f32)) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.x * (-0.9f32));
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if ((this.velocity.get().y != last_velocity.y) && (math::abs_f32(last_velocity.y) > 1.0f32)) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.y * (-0.9f32));
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (((this.type_.get() == 921i32) || (this.type_.get() == 926i32)) || (this.type_.get() == 937i32)) {
+                    if ((this.velocity.get().x != last_velocity.x) && (math::abs_f32(last_velocity.x) > 1.0f32)) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.x * (-0.4f32));
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if ((this.velocity.get().y != last_velocity.y) && (math::abs_f32(last_velocity.y) > 1.0f32)) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.y * (-0.95f32));
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    this.penetrate.set(this.penetrate.get() - 1);
+                } else if (this.type_.get() == 969i32) {
+                    if ((this.velocity.get().x != last_velocity.x) && (math::abs_f32(last_velocity.x) > 1.0f32)) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.x * (-0.75f32));
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if ((this.velocity.get().y != last_velocity.y) && (math::abs_f32(last_velocity.y) > 1.0f32)) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.y * (-0.75f32));
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (this.type_.get() == 681i32) {
+                    this.time_left.set(4i32);
+                } else if (this.type_.get() == 409i32) {
+                    if (this.velocity.get().x != last_velocity.x) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.x * (-1.0f32));
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if (this.velocity.get().y != last_velocity.y) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.y * (-1.0f32));
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (this.type_.get() == 254i32) {
+                    if (this.velocity.get().x != last_velocity.x) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.x * (-1.0f32));
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if (this.velocity.get().y != last_velocity.y) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.y * (-1.0f32));
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (this.type_.get() == 225i32) {
+                    {
+                        let v_ = &unsafe { this.ai.r() }.at((1i32) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1.0;
+                        v_.set(t_);
+                    }
+                    if (unsafe { this.ai.r() }.at((1i32) as usize).get() == 1.0f32) {
+                        this.damage.set(i32_f64((((this.damage.get() as f32) * 0.66f32) as f64)));
+                    }
+                    if (unsafe { this.ai.r() }.at((1i32) as usize).get() >= 4.0f32) {
+                        projectile::kill(g, this);
+                        return;
+                    }
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (-last_velocity.x);
+                        let mut t_ = v_.get();
+                        t_.x = w_;
+                        v_.set(t_);
+                    }
+                    {
+                        let v_ = &this.velocity;
+                        let w_ = (-last_velocity.y);
+                        let mut t_ = v_.get();
+                        t_.y = w_;
+                        v_.set(t_);
+                    }
+                    let mut num28: i32 =
+                        cut("not translated: Projectile.cs:18667 `FindTargetWithLineOfSight()`: the type System.Collections.Generic.ICollection<int>");
+                    if (num28 != (-1i32)) {
+                        let mut n_pc: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((num28) as usize).get();
+                        let mut t: f32 = projectile::entity_distance(g, this, npc::entity_get_center(g, &n_pc));
+                        let mut vector19: Vector2 = Vector2::op_multiply_vector2_f32(
+                            Vector2::op_unary_negation(Vector2::unit_y()),
+                            math_helper::lerp(
+                                ((n_pc.height.get() as f32) * 0.1f32),
+                                ((n_pc.height.get() as f32) * 0.5f32),
+                                utils::get_lerp_value_f32_f32_f32_bool(g, 0.0f32, 300.0f32, t, false),
+                            ),
+                        );
+                        this.velocity.set(Vector2::op_multiply_vector2_f32(
+                            utils::safe_normalize_vector2_vector2(
+                                g,
+                                projectile::entity_direction_to(g, this, Vector2::op_addition(npc::entity_get_center(g, &n_pc), vector19)),
+                                Vector2::op_unary_negation(Vector2::unit_y()),
+                            ),
+                            this.velocity.get().length(),
+                        ));
+                        this.net_update.set(true);
+                    }
+                } else if (this.type_.get() == 285i32) {
+                    {
+                        let v_ = &unsafe { this.ai.r() }.at((1i32) as usize);
+                        let mut t_ = v_.get();
+                        t_ += 1.0;
+                        v_.set(t_);
+                    }
+                    if (unsafe { this.ai.r() }.at((1i32) as usize).get() == 1.0f32) {
+                        this.damage.set(i32_f64((((this.damage.get() as f32) * 0.66f32) as f64)));
+                    }
+                    if (unsafe { this.ai.r() }.at((1i32) as usize).get() >= 2.0f32) {
+                        projectile::kill(g, this);
+                        return;
+                    }
+                    if (this.velocity.get().x != last_velocity.x) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.x * (-1.0f32));
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if (this.velocity.get().y != last_velocity.y) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.y * (-1.0f32));
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    let mut num29: i32 =
+                        cut("not translated: Projectile.cs:18697 `FindTargetWithLineOfSight()`: the type System.Collections.Generic.ICollection<int>");
+                    if (num29 != (-1i32)) {
+                        let mut n_pc2: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((num29) as usize).get();
+                        projectile::entity_distance(g, this, npc::entity_get_center(g, &n_pc2));
+                        this.velocity.set(Vector2::op_multiply_vector2_f32(
+                            utils::safe_normalize_vector2_vector2(
+                                g,
+                                projectile::entity_direction_to(g, this, npc::entity_get_center(g, &n_pc2)),
+                                Vector2::op_unary_negation(Vector2::unit_y()),
+                            ),
+                            this.velocity.get().length(),
+                        ));
+                        this.net_update.set(true);
+                    }
+                } else if ((this.type_.get() == 931i32) || (this.type_.get() == 1039i32)) {
+                    if (this.velocity.get().x != last_velocity.x) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.x * (-1.0f32));
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if (this.velocity.get().y != last_velocity.y) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.y * (-1.0f32));
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (this.type_.get() == 155i32) {
+                    if (unsafe { this.ai.r() }.at((1i32) as usize).get() > 10.0f32) {
+                        {
+                            let n39_: i32 = (-1i32);
+                            crate::given::note(g, "Chat.ChatHelper.BroadcastChatMessage", &[n39_ as f64]);
+                        };
+                    }
+                    unsafe { this.ai.r() }.at((1i32) as usize).set(0.0f32);
+                    if (this.velocity.get().x != last_velocity.x) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.x * (-0.6f32));
+                            let mut t_ = v_.get();
+                            t_.x = w_;
+                            v_.set(t_);
+                        }
+                    }
+                    if ((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 2.0f32)) {
+                        {
+                            let v_ = &this.velocity;
+                            let w_ = (last_velocity.y * (-0.6f32));
+                            let mut t_ = v_.get();
+                            t_.y = w_;
+                            v_.set(t_);
+                        }
+                    }
+                } else if (this.ai_style.get() == 33i32) {
+                    if (unsafe { this.local_ai.r() }.at((0i32) as usize).get() == 0.0f32) {
+                        if this.wet.get() {
+                            this.position.set(Vector2::op_addition(this.position.get(), Vector2::op_division_vector2_f32(last_velocity, 2.0f32)));
+                        } else {
+                            this.position.set(Vector2::op_addition(this.position.get(), last_velocity));
+                        }
+                        this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.0f32));
+                        unsafe { this.local_ai.r() }.at((0i32) as usize).set(1.0f32);
+                    }
+                } else if (((this.type_.get() != 308i32) && (this.type_.get() != 377i32)) && (this.type_.get() != 966i32)) {
+                    if (this.ai_style.get() == 197i32) {
+                        if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 0.0f32) {
+                            projectile::ai_197_handle_tile_collision(g, this);
+                        }
+                    } else if (this.type_.get() == 477i32) {
+                        if ((this.velocity.get().y != last_velocity.y) || (this.velocity.get().x != last_velocity.x)) {
+                            this.penetrate.set(this.penetrate.get() - 1);
+                            if (this.penetrate.get() <= 0i32) {
+                                projectile::kill(g, this);
+                            }
+                            if (this.velocity.get().x != last_velocity.x) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.x);
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (this.velocity.get().y != last_velocity.y) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.y);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            this.rotation.set((utils::to_rotation_vector2_(g, this.velocity.get()) + 1.5707964f32));
+                            this.damage.set(i32_f64((((this.damage.get() as f32) * 0.85f32) as f64)));
+                        }
+                        if ((this.penetrate.get() > 0i32) && (this.owner.get() == g.main.my_player.get())) {
+                            let mut array: Arr<i32> = Arr::<i32>::new(10i32);
+                            let mut num30: i32 = 0i32;
+                            let mut num31: i32 = 700i32;
+                            let mut num32: i32 = 20i32;
+                            {
+                                let mut n: i32 = 0i32;
+                                'l40: while (n < g.main.max_np_cs.get()) {
+                                    cut::<()>("not translated: Projectile.cs:18786 `this`: the construct (Conversion)");
+                                    let mut num33: f32 = Vector2::op_subtraction(
+                                        projectile::entity_get_center(g, this),
+                                        npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((n) as usize).get()),
+                                    )
+                                    .length();
+                                    if (((num33 > (num32 as f32)) && (num33 < (num31 as f32)))
+                                        && collision::can_hit_line(
+                                            g,
+                                            projectile::entity_get_center(g, this),
+                                            1i32,
+                                            1i32,
+                                            npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((n) as usize).get()),
+                                            1i32,
+                                            1i32,
+                                        ))
+                                    {
+                                        array.at((num30) as usize).set(n);
+                                        num30 += 1;
+                                        if (num30 >= 9i32) {
+                                            break 'l40;
+                                        }
+                                    }
+                                    n += 1;
+                                }
+                            }
+                            if (num30 > 0i32) {
+                                num30 = g.rand().next_i32(num30);
+                                let mut vector20: Vector2 = Vector2::op_subtraction(
+                                    npc::entity_get_center(g, &unsafe { g.main.npc.r() }.at((array.at((num30) as usize).get()) as usize).get()),
+                                    projectile::entity_get_center(g, this),
+                                );
+                                let mut num34: f32 = this.velocity.get().length();
+                                vector20.normalize();
+                                this.velocity.set(Vector2::op_multiply_vector2_f32(vector20, num34));
+                                this.rotation.set((utils::to_rotation_vector2_(g, this.velocity.get()) + 1.5707964f32));
+                                this.net_update.set(true);
+                            }
+                        }
+                    } else if (this.type_.get() == 94i32) {
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.x);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                    } else if (this.type_.get() == 496i32) {
+                        if (this.velocity.get().x != last_velocity.x) {
+                            if (math::abs_f32(this.velocity.get().x) < 1.0f32) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.x);
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            } else {
+                                projectile::kill(g, this);
+                            }
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            if (math::abs_f32(this.velocity.get().y) < 1.0f32) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.y);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            } else {
+                                projectile::kill(g, this);
+                            }
+                        }
+                    } else if (this.type_.get() == 311i32) {
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.x);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                            {
+                                let v_ = &unsafe { this.ai.r() }.at((1i32) as usize);
+                                let mut t_ = v_.get();
+                                t_ += 1.0;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                            {
+                                let v_ = &unsafe { this.ai.r() }.at((1i32) as usize);
+                                let mut t_ = v_.get();
+                                t_ += 1.0;
+                                v_.set(t_);
+                            }
+                        }
+                        if (unsafe { this.ai.r() }.at((1i32) as usize).get() > 4.0f32) {
+                            projectile::kill(g, this);
+                        }
+                    } else if (this.type_.get() == 1023i32) {
+                        let mut flag13: bool = false;
+                        if (this.velocity.get().x != last_velocity.x) {
+                            let mut flag14: bool = (math::abs_f32((this.velocity.get().x - last_velocity.x)) < 5.0f32);
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.x);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                            if flag14 {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (if (this.velocity.get().x < 0.0f32) { (-5.0f32) } else { 5.0f32 });
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            unsafe { this.local_ai.r() }.at((1i32) as usize).set(1.0f32);
+                            flag13 = true;
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            let mut num35: bool = ((last_velocity.y > 0.0f32) && (last_velocity.y < 5.0f32));
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                            if num35 {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-5.0f32);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            unsafe { this.local_ai.r() }.at((1i32) as usize).set(1.0f32);
+                            flag13 = true;
+                        }
+                        if flag13 {
+                            collision::hit_tiles(g, this.position.get(), last_velocity, this.width.get(), this.height.get());
+                            {
+                                let n41_: i32 = 0i32;
+                                let n42_: i32 = i32_f64((this.position.get().x as f64));
+                                let n43_: i32 = i32_f64((this.position.get().y as f64));
+                                let n44_: i32 = 1i32;
+                                let n45_: f32 = 1.0f32;
+                                let n46_: f32 = 0.0f32;
+                                crate::given::note(
+                                    g,
+                                    "Audio.SoundEngine.PlaySound",
+                                    &[n41_ as f64, n42_ as f64, n43_ as f64, n44_ as f64, n45_ as f64, n46_ as f64],
+                                );
+                                Cut
+                            };
+                        }
+                    } else if (this.type_.get() == 312i32) {
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.x);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                            {
+                                let v_ = &unsafe { this.ai.r() }.at((1i32) as usize);
+                                let mut t_ = v_.get();
+                                t_ += 1.0;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                            {
+                                let v_ = &unsafe { this.ai.r() }.at((1i32) as usize);
+                                let mut t_ = v_.get();
+                                t_ += 1.0;
+                                v_.set(t_);
+                            }
+                        }
+                    } else if ((this.type_.get() == 522i32) || (this.type_.get() == 620i32)) {
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.x);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                    } else if (this.type_.get() == 524i32) {
+                        {
+                            let v_ = &unsafe { this.ai.r() }.at((0i32) as usize);
+                            let n_ = (v_.get() + 100.0f32);
+                            v_.set(n_);
+                        }
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.x);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                    } else if (this.ai_style.get() == 93i32) {
+                        if Vector2::op_inequality(this.velocity.get(), last_velocity) {
+                            unsafe { this.ai.r() }.at((1i32) as usize).set(0.0f32);
+                            unsafe { this.ai.r() }.at((0i32) as usize).set(1.0f32);
+                            this.net_update.set(true);
+                            this.tile_collide.set(false);
+                            this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                            this.velocity.set(last_velocity);
+                            {
+                                let v_ = &this.velocity;
+                                let mut t_ = v_.get();
+                                t_.normalize();
+                                v_.set(t_);
+                            };
+                            this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 3.0f32));
+                        }
+                    } else if (this.type_.get() == 281i32) {
+                        let mut flag15: bool = (((math::abs_f32(this.velocity.get().x) + math::abs_f32(this.velocity.get().y)) < 2.0f32)
+                            || (unsafe { this.ai.r() }.at((0i32) as usize).get() == (-1.0f32)));
+                        if ((unsafe { this.ai.r() }.at((0i32) as usize).get() == (-2.0f32)) || (unsafe { this.ai.r() }.at((0i32) as usize).get() == (-3.0f32)))
+                        {
+                            flag15 = false;
+                        }
+                        if flag15 {
+                            if (g.main.my_player.get() == this.owner.get()) {
+                                let mut num36: i32 = (if (this.velocity.get().x > 0.0f32) { 1i32 } else { 2i32 });
+                                num36 = (num36 + 2i32);
+                                npc::release_npc(
+                                    g,
+                                    i32_f64((projectile::entity_get_center(g, this).x as f64)),
+                                    (i32_f64((projectile::entity_get_bottom(g, this).y as f64)) - 4i32),
+                                    614i32,
+                                    num36,
+                                    this.owner.get(),
+                                );
+                                unsafe { this.ai.r() }.at((0i32) as usize).set((-3.0f32));
+                                this.net_update.set(true);
+                            }
+                        } else {
+                            if (this.velocity.get().x != last_velocity.x) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = ((-last_velocity.x) * 0.5f32);
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (this.velocity.get().y != last_velocity.y) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = ((-last_velocity.y) * 0.5f32);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        }
+                    } else if ((this.type_.get() == 290i32) || (this.type_.get() == 294i32)) {
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.position;
+                                let n_ = (v_.get().x + this.velocity.get().x);
+                                let mut t_ = v_.get();
+                                t_.x = n_;
+                                v_.set(t_);
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.x);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            {
+                                let v_ = &this.position;
+                                let n_ = (v_.get().y + this.velocity.get().y);
+                                let mut t_ = v_.get();
+                                t_.y = n_;
+                                v_.set(t_);
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        let mut flag16: bool = (this.type_.get() == 290i32);
+                        let mut flag17: bool = (this.owner.get() == g.main.my_player.get());
+                        if flag16 {
+                            flag17 = true;
+                        }
+                        if flag17 {
+                            let mut num37: i32 = projectile::ai_048_get_start_position_setting_delay(g, this);
+                            if (unsafe { this.local_ai.r() }.at((0i32) as usize).get() >= (num37 as f32)) {
+                                let mut num38: f32 = unsafe { this.local_ai.r() }.at((1i32) as usize).get();
+                                let mut num39: f32 = unsafe { this.local_ai.r() }.at((2i32) as usize).get();
+                                let mut particle_orchestra_type: u8 = 58u8;
+                                if (this.type_.get() == 294i32) {
+                                    particle_orchestra_type = 59u8;
+                                }
+                                if ((num38 > 0.0f32) && (num39 > 0.0f32)) {
+                                    {
+                                        let n47_: u8 = particle_orchestra_type;
+                                        crate::given::note(g, "GameContent.Drawing.ParticleOrchestrator.BroadcastOrRequestParticleSpawn", &[n47_ as f64]);
+                                    };
+                                }
+                            }
+                            this.local_ai.get().at((1i32) as usize).set(projectile::entity_get_center(g, this).x);
+                            this.local_ai.get().at((2i32) as usize).set(projectile::entity_get_center(g, this).y);
+                        }
+                    } else if (((((this.type_.get() == 181i32) || (this.type_.get() == 189i32)) || (this.type_.get() == 357i32))
+                        || (this.type_.get() == 566i32))
+                        && (this.penetrate.get() > 0i32))
+                    {
+                        if (this.type_.get() == 357i32) {
+                            this.damage.set(i32_f64(((this.damage.get() as f64) * 0.9f64)));
+                        }
+                        this.penetrate.set(this.penetrate.get() - 1);
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.x);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                    } else if (this.type_.get() == 1080i32) {
+                        if Vector2::op_inequality(this.velocity.get(), last_velocity) {
+                            this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                            projectile::kill(g, this);
+                        }
+                    } else if ((this.type_.get() == 307i32) && (unsafe { this.ai.r() }.at((1i32) as usize).get() < 5.0f32)) {
+                        {
+                            let v_ = &unsafe { this.ai.r() }.at((1i32) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1.0;
+                            v_.set(t_);
+                        }
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.x);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                    } else if ((((((this.type_.get() == 1055i32) || (this.type_.get() == 99i32)) || (this.type_.get() == 1005i32))
+                        || (this.type_.get() == 1014i32))
+                        || (this.type_.get() == 1053i32))
+                        || (this.type_.get() == 1057i32))
+                    {
+                        if ((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 5.0f32)) {
+                            if (this.type_.get() == 1053i32) {
+                                {
+                                    let mut num40: i32 = 0i32;
+                                    while (num40 < 10i32) {
+                                        let mut num41: i32 = {
+                                            let n49_: Vector2 = Vector2::new_f32_f32(this.position.get().x, (this.position.get().y + 8.0f32));
+                                            let n50_: i32 = this.width.get();
+                                            let n51_: i32 = (this.height.get() - 8i32);
+                                            let n52_: i32 = 6i32;
+                                            let n53_: f32 = 0.0f32;
+                                            let n54_: f32 = 0.0f32;
+                                            let n55_: i32 = 100i32;
+                                            let n56_: f32 = 2.0f32;
+                                            crate::given::note(
+                                                g,
+                                                "Dust.NewDust",
+                                                &[
+                                                    n49_.x as f64,
+                                                    n49_.y as f64,
+                                                    n50_ as f64,
+                                                    n51_ as f64,
+                                                    n52_ as f64,
+                                                    n53_ as f64,
+                                                    n54_ as f64,
+                                                    n55_ as f64,
+                                                    n56_ as f64,
+                                                ],
+                                            );
+                                            6000i32
+                                        };
+                                        num41 = {
+                                            let n57_: Vector2 = Vector2::new_f32_f32(this.position.get().x, (this.position.get().y + 8.0f32));
+                                            let n58_: i32 = this.width.get();
+                                            let n59_: i32 = (this.height.get() - 8i32);
+                                            let n60_: i32 = 6i32;
+                                            let n61_: f32 = 0.0f32;
+                                            let n62_: f32 = 0.0f32;
+                                            let n63_: i32 = 100i32;
+                                            let n64_: f32 = 1.25f32;
+                                            crate::given::note(
+                                                g,
+                                                "Dust.NewDust",
+                                                &[
+                                                    n57_.x as f64,
+                                                    n57_.y as f64,
+                                                    n58_ as f64,
+                                                    n59_ as f64,
+                                                    n60_ as f64,
+                                                    n61_ as f64,
+                                                    n62_ as f64,
+                                                    n63_ as f64,
+                                                    n64_ as f64,
+                                                ],
+                                            );
+                                            6000i32
+                                        };
+                                        num40 += 1;
+                                    }
+                                }
+                            }
+                            collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                            {
+                                let n65_: i32 = 0i32;
+                                let n66_: i32 = i32_f64((this.position.get().x as f64));
+                                let n67_: i32 = i32_f64((this.position.get().y as f64));
+                                let n68_: i32 = 1i32;
+                                let n69_: f32 = 1.0f32;
+                                let n70_: f32 = 0.0f32;
+                                crate::given::note(
+                                    g,
+                                    "Audio.SoundEngine.PlaySound",
+                                    &[n65_ as f64, n66_ as f64, n67_ as f64, n68_ as f64, n69_ as f64, n70_ as f64],
+                                );
+                                Cut
+                            };
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = ((-last_velocity.y) * 0.2f32);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                            if (this.type_.get() == 1055i32) {
+                                unsafe { this.ai.r() }.at((1i32) as usize).set(1.0f32);
+                            } else if (this.type_.get() == 1057i32) {
+                                projectile::kill(g, this);
+                            }
+                        }
+                        if (this.velocity.get().x != last_velocity.x) {
+                            if (this.type_.get() == 1055i32) {
+                                if (unsafe { this.ai.r() }.at((1i32) as usize).get() != 1.0f32) {
+                                    unsafe { this.ai.r() }.at((1i32) as usize).set(1.0f32);
+                                    collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                                    {
+                                        let n71_: i32 = 0i32;
+                                        let n72_: i32 = i32_f64((this.position.get().x as f64));
+                                        let n73_: i32 = i32_f64((this.position.get().y as f64));
+                                        let n74_: i32 = 1i32;
+                                        let n75_: f32 = 1.0f32;
+                                        let n76_: f32 = 0.0f32;
+                                        crate::given::note(
+                                            g,
+                                            "Audio.SoundEngine.PlaySound",
+                                            &[n71_ as f64, n72_ as f64, n73_ as f64, n74_ as f64, n75_ as f64, n76_ as f64],
+                                        );
+                                        Cut
+                                    };
+                                }
+                            } else {
+                                projectile::kill(g, this);
+                            }
+                        }
+                    } else if (this.type_.get() == 1021i32) {
+                        if (this.velocity.get().y != last_velocity.y) {
+                            if (last_velocity.y > 4.0f32) {
+                                collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                                {
+                                    let n77_: i32 = 0i32;
+                                    let n78_: i32 = i32_f64((this.position.get().x as f64));
+                                    let n79_: i32 = i32_f64((this.position.get().y as f64));
+                                    let n80_: i32 = 1i32;
+                                    let n81_: f32 = 1.0f32;
+                                    let n82_: f32 = 0.0f32;
+                                    crate::given::note(
+                                        g,
+                                        "Audio.SoundEngine.PlaySound",
+                                        &[n77_ as f64, n78_ as f64, n79_ as f64, n80_ as f64, n81_ as f64, n82_ as f64],
+                                    );
+                                    Cut
+                                };
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = ((-last_velocity.y) * 0.9f32);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            } else if (last_velocity.y > 0.0f32) {
+                                unsafe { this.local_ai.r() }.at((1i32) as usize).set(999.0f32);
+                            }
+                        }
+                        if (this.velocity.get().x != last_velocity.x) {
+                            if (unsafe { this.local_ai.r() }.at((1i32) as usize).get() <= 3.0f32) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (last_velocity.x * (-0.75f32));
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                                {
+                                    let v_ = &unsafe { this.local_ai.r() }.at((1i32) as usize);
+                                    let mut t_ = v_.get();
+                                    t_ += 1.0;
+                                    v_.set(t_);
+                                }
+                            } else {
+                                projectile::kill(g, this);
+                            }
+                        }
+                    } else if (this.type_.get() == 1013i32) {
+                        let mut num42: f32 = math::abs_f32(last_velocity.x);
+                        let mut num43: f32 = math::abs_f32(last_velocity.y);
+                        let mut num44: f32 = 0.95f32;
+                        let mut num45: f32 = 0.95f32;
+                        if (num42 < 0.5f32) {
+                            num44 = 0.1f32;
+                        } else if (num42 < 0.75f32) {
+                            num44 = 0.25f32;
+                        } else if (num42 < 1.0f32) {
+                            num44 = 0.5f32;
+                        }
+                        if (num43 < 0.5f32) {
+                            num45 = 0.1f32;
+                        } else if (num43 < 0.75f32) {
+                            num45 = 0.25f32;
+                        } else if (num43 < 1.0f32) {
+                            num45 = 0.5f32;
+                        }
+                        let mut flag18: bool = (unsafe { this.local_ai.r() }.at((0i32) as usize).get() >= 500.0f32);
+                        let mut flag19: bool = false;
+                        if (this.velocity.get().y != last_velocity.y) {
+                            if (flag18 || (math::abs_f32(last_velocity.y) > 5.0f32)) {
+                                flag19 = true;
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = ((-last_velocity.y) * num45);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().x != last_velocity.x) {
+                            if (flag18 || (math::abs_f32(last_velocity.x) > 5.0f32)) {
+                                flag19 = true;
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = ((-last_velocity.x) * num44);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if flag19 {
+                            {
+                                let v_ = &unsafe { this.local_ai.r() }.at((1i32) as usize);
+                                let mut t_ = v_.get();
+                                t_ += 1.0;
+                                v_.set(t_);
+                            }
+                            collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                            {
+                                let n83_: i32 = 0i32;
+                                let n84_: i32 = i32_f64((this.position.get().x as f64));
+                                let n85_: i32 = i32_f64((this.position.get().y as f64));
+                                let n86_: i32 = 1i32;
+                                let n87_: f32 = 1.0f32;
+                                let n88_: f32 = 0.0f32;
+                                crate::given::note(
+                                    g,
+                                    "Audio.SoundEngine.PlaySound",
+                                    &[n83_ as f64, n84_ as f64, n85_ as f64, n86_ as f64, n87_ as f64, n88_ as f64],
+                                );
+                                Cut
+                            };
+                        }
+                        if ((this.velocity.get().length() < 0.1f32) && (unsafe { this.local_ai.r() }.at((0i32) as usize).get() > 50.0f32)) {
+                            projectile::kill(g, this);
+                        }
+                        if (unsafe { this.local_ai.r() }.at((1i32) as usize).get() > 20.0f32) {
+                            projectile::kill(g, this);
+                        }
+                    } else if (this.type_.get() == 1047i32) {
+                        projectile::rainbow_boulder_check_bounce(g, this, &mut last_velocity);
+                    } else if (this.type_.get() == 727i32) {
+                        let mut num46: i32 = 30i32;
+                        let mut num47: f32 = 2.0f32;
+                        let mut num48: f32 = 2.0f32;
+                        if ((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 5.0f32)) {
+                            collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                            {
+                                let n89_: i32 = 0i32;
+                                let n90_: i32 = i32_f64((this.position.get().x as f64));
+                                let n91_: i32 = i32_f64((this.position.get().y as f64));
+                                let n92_: i32 = 1i32;
+                                let n93_: f32 = 1.0f32;
+                                let n94_: f32 = 0.0f32;
+                                crate::given::note(
+                                    g,
+                                    "Audio.SoundEngine.PlaySound",
+                                    &[n89_ as f64, n90_ as f64, n91_ as f64, n92_ as f64, n93_ as f64, n94_ as f64],
+                                );
+                                Cut
+                            };
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = ((-last_velocity.y) * 0.65f32);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                            if (this.owner.get() == g.main.my_player.get()) {
+                                let mut num49: i32 = g.rand().next_i32_i32(3i32, 6i32);
+                                let mut num50: f32 = utils::next_float_unified_random(g, g.rand().clone());
+                                {
+                                    let mut num51: f32 = 0.0f32;
+                                    while (num51 < 1.0f32) {
+                                        let mut vector21: Vector2 =
+                                            Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, ((num50 + num51) * 6.2831855f32)), num48);
+                                        if (vector21.y > 0.0f32) {
+                                            vector21 = Vector2::op_multiply_vector2_f32(vector21, (-0.7f32));
+                                        }
+                                        projectile::new_projectile_i_entity_source_vector2_vector2_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                                            g,
+                                            projectile::get_projectile_source_from_this(g, this),
+                                            projectile::entity_get_center(g, this),
+                                            vector21,
+                                            763i32,
+                                            num46,
+                                            num47,
+                                            g.main.my_player.get(),
+                                            0.0f32,
+                                            0.0f32,
+                                            0.0f32,
+                                            Default::default(),
+                                        );
+                                        num51 = (num51 + (1.0f32 / (num49 as f32)));
+                                    }
+                                }
+                            }
+                        }
+                        if (this.velocity.get().x != last_velocity.x) {
+                            projectile::kill(g, this);
+                            if (this.owner.get() == g.main.my_player.get()) {
+                                let mut num52: i32 = g.rand().next_i32_i32(3i32, 6i32);
+                                let mut num53: f32 = utils::next_float_unified_random(g, g.rand().clone());
+                                {
+                                    let mut num54: f32 = 0.0f32;
+                                    while (num54 < 1.0f32) {
+                                        let mut vector22: Vector2 =
+                                            Vector2::op_multiply_vector2_f32(utils::to_rotation_vector2(g, ((num53 + num54) * 6.2831855f32)), num48);
+                                        if (vector22.y > 0.0f32) {
+                                            vector22 = Vector2::op_multiply_vector2_f32(vector22, (-0.7f32));
+                                        }
+                                        projectile::new_projectile_i_entity_source_vector2_vector2_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+                                            g,
+                                            projectile::get_projectile_source_from_this(g, this),
+                                            projectile::entity_get_center(g, this),
+                                            vector22,
+                                            763i32,
+                                            num46,
+                                            num47,
+                                            g.main.my_player.get(),
+                                            0.0f32,
+                                            0.0f32,
+                                            0.0f32,
+                                            Default::default(),
+                                        );
+                                        num54 = (num54 + (1.0f32 / (num52 as f32)));
+                                    }
+                                }
+                            }
+                        }
+                    } else if (this.type_.get() == 1054i32) {
+                        let mut num55: f32 = math::abs_f32(last_velocity.x);
+                        let mut num56: f32 = math::abs_f32(last_velocity.y);
+                        let mut num57: f32 = 0.8f32;
+                        let mut num58: f32 = 0.6f32;
+                        if (num55 < 0.5f32) {
+                            num57 = 0.1f32;
+                        } else if (num55 < 0.75f32) {
+                            num57 = 0.25f32;
+                        } else if (num55 < 1.0f32) {
+                            num57 = 0.5f32;
+                        }
+                        if (num56 < 0.5f32) {
+                            num58 = 0.1f32;
+                        } else if (num56 < 0.75f32) {
+                            num58 = 0.25f32;
+                        } else if (num56 < 1.0f32) {
+                            num58 = 0.5f32;
+                        }
+                        let mut flag20: bool = (unsafe { this.local_ai.r() }.at((0i32) as usize).get() >= 500.0f32);
+                        let mut flag21: bool = false;
+                        if (this.velocity.get().y != last_velocity.y) {
+                            if (flag20 || (math::abs_f32(last_velocity.y) > 5.0f32)) {
+                                flag21 = true;
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = ((-last_velocity.y) * num58);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().x != last_velocity.x) {
+                            if (flag20 || (math::abs_f32(last_velocity.x) > 2.0f32)) {
+                                flag21 = true;
+                                {
+                                    let v_ = &unsafe { this.local_ai.r() }.at((1i32) as usize);
+                                    let mut t_ = v_.get();
+                                    t_ += 1.0;
+                                    v_.set(t_);
+                                }
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = ((-last_velocity.x) * num57);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if flag21 {
+                            collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                            {
+                                let n97_: i32 = 0i32;
+                                let n98_: i32 = i32_f64((this.position.get().x as f64));
+                                let n99_: i32 = i32_f64((this.position.get().y as f64));
+                                let n100_: i32 = 1i32;
+                                let n101_: f32 = 1.0f32;
+                                let n102_: f32 = 0.0f32;
+                                crate::given::note(
+                                    g,
+                                    "Audio.SoundEngine.PlaySound",
+                                    &[n97_ as f64, n98_ as f64, n99_ as f64, n100_ as f64, n101_ as f64, n102_ as f64],
+                                );
+                                Cut
+                            };
+                        }
+                        if ((this.velocity.get().length() < 0.1f32) && (unsafe { this.local_ai.r() }.at((0i32) as usize).get() > 50.0f32)) {
+                            projectile::kill(g, this);
+                        }
+                        if (unsafe { this.local_ai.r() }.at((1i32) as usize).get() > 1.0f32) {
+                            projectile::kill(g, this);
+                        }
+                    } else if (this.type_.get() == 1048i32) {
+                        let mut num59: f32 = math::abs_f32(last_velocity.x);
+                        let mut num60: f32 = math::abs_f32(last_velocity.y);
+                        let mut num61: f32 = 0.75f32;
+                        let mut num62: f32 = 0.75f32;
+                        if (num59 < 0.5f32) {
+                            num61 = 0.1f32;
+                        } else if (num59 < 0.75f32) {
+                            num61 = 0.2f32;
+                        } else if (num59 < 1.0f32) {
+                            num61 = 0.45f32;
+                        }
+                        if (num60 < 0.5f32) {
+                            num62 = 0.1f32;
+                        } else if (num60 < 0.75f32) {
+                            num62 = 0.2f32;
+                        } else if (num60 < 1.0f32) {
+                            num62 = 0.45f32;
+                        }
+                        let mut flag22: bool = (unsafe { this.local_ai.r() }.at((0i32) as usize).get() >= 500.0f32);
+                        let mut flag23: bool = false;
+                        if (this.velocity.get().y != last_velocity.y) {
+                            if (flag22 || (math::abs_f32(last_velocity.y) > 4.0f32)) {
+                                flag23 = true;
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = ((-last_velocity.y) * num62);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().x != last_velocity.x) {
+                            if (flag22 || (math::abs_f32(last_velocity.x) > 4.0f32)) {
+                                flag23 = true;
+                            }
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = ((-last_velocity.x) * num61);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if flag23 {
+                            {
+                                let v_ = &unsafe { this.local_ai.r() }.at((1i32) as usize);
+                                let n_ = (v_.get() + 3.0f32);
+                                v_.set(n_);
+                            }
+                            collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                            {
+                                let n103_: i32 = i32_f64((this.position.get().x as f64));
+                                let n104_: i32 = i32_f64((this.position.get().y as f64));
+                                let n105_: f32 = 0.0f32;
+                                let n106_: f32 = 1.0f32;
+                                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n103_ as f64, n104_ as f64, n105_ as f64, n106_ as f64]);
+                                Cut
+                            };
+                            {
+                                let mut num63: i32 = 0i32;
+                                while (num63 < 10i32) {
+                                    let mut vector23: Vector2 = utils::next_vector2_from_rectangle(g, g.rand().clone(), projectile::entity_get_hitbox(g, this));
+                                    let _ = {
+                                        let _ = {
+                                            let n108_: Vector2 = Vector2::op_subtraction(vector23, Vector2::one());
+                                            let n109_: i32 = 2i32;
+                                            let n110_: i32 = 2i32;
+                                            let n111_: i32 = 322i32;
+                                            let n112_: f32 = ((-this.velocity.get().x) * 0.5f32);
+                                            let n113_: f32 = ((-this.velocity.get().y) * 0.5f32);
+                                            let n114_: i32 = 0i32;
+                                            let n115_: f32 = 1.0f32;
+                                            crate::given::note(
+                                                g,
+                                                "Dust.NewDust",
+                                                &[
+                                                    n108_.x as f64,
+                                                    n108_.y as f64,
+                                                    n109_ as f64,
+                                                    n110_ as f64,
+                                                    n111_ as f64,
+                                                    n112_ as f64,
+                                                    n113_ as f64,
+                                                    n114_ as f64,
+                                                    n115_ as f64,
+                                                ],
+                                            );
+                                            6000i32
+                                        };
+                                        Cut
+                                    };
+                                    num63 += 1;
+                                }
+                            }
+                            {
+                                let mut num64: i32 = 0i32;
+                                while (num64 < (2i32 + g.rand().next_i32(2i32))) {
+                                    let mut vector24: Vector2 = utils::next_vector2_from_rectangle(g, g.rand().clone(), projectile::entity_get_hitbox(g, this));
+                                    {
+                                        let n117_: bool = true;
+                                        let n118_: u8 = 31u8;
+                                        crate::given::note(
+                                            g,
+                                            "GameContent.Drawing.ParticleOrchestrator.RequestParticleSpawn",
+                                            &[n117_ as u8 as f64, n118_ as f64],
+                                        );
+                                    };
+                                    num64 += 1;
+                                }
+                            }
+                        }
+                        if ((this.velocity.get().length() < 0.1f32) && (unsafe { this.local_ai.r() }.at((0i32) as usize).get() > 50.0f32)) {
+                            projectile::kill(g, this);
+                        }
+                        if (unsafe { this.local_ai.r() }.at((1i32) as usize).get() > 20.0f32) {
+                            projectile::kill(g, this);
+                        }
+                    } else if (this.type_.get() == 655i32) {
+                        if ((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 5.0f32)) {
+                            collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                            {
+                                let n119_: i32 = 0i32;
+                                let n120_: i32 = i32_f64((this.position.get().x as f64));
+                                let n121_: i32 = i32_f64((this.position.get().y as f64));
+                                let n122_: i32 = 1i32;
+                                let n123_: f32 = 1.0f32;
+                                let n124_: f32 = 0.0f32;
+                                crate::given::note(
+                                    g,
+                                    "Audio.SoundEngine.PlaySound",
+                                    &[n119_ as f64, n120_ as f64, n121_ as f64, n122_ as f64, n123_ as f64, n124_ as f64],
+                                );
+                                Cut
+                            };
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = ((-last_velocity.y) * 0.2f32);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().x != last_velocity.x) {
+                            projectile::kill(g, this);
+                        }
+                    } else if (this.type_.get() == 36i32) {
+                        if (this.penetrate.get() > 1i32) {
+                            collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                            {
+                                let n125_: Vector2 = this.position.get();
+                                let n126_: f32 = 0.0f32;
+                                let n127_: f32 = 1.0f32;
+                                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n125_.x as f64, n125_.y as f64, n126_ as f64, n127_ as f64]);
+                                Cut
+                            };
+                            this.penetrate.set(this.penetrate.get() - 1);
+                            if (this.velocity.get().x != last_velocity.x) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.x);
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (this.velocity.get().y != last_velocity.y) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.y);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else {
+                            projectile::kill(g, this);
+                        }
+                    } else if (this.ai_style.get() == 21i32) {
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.x);
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (this.velocity.get().y != last_velocity.y) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (-last_velocity.y);
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                    } else if (this.ai_style.get() == 17i32) {
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (last_velocity.x * (-0.75f32));
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if ((this.velocity.get().y != last_velocity.y) && ((last_velocity.y as f64) > 1.5f64)) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (last_velocity.y * (-0.7f32));
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                    } else if (this.ai_style.get() == 15i32) {
+                        projectile::ai_015_handle_movement_collision(g, this, &mut wet_velocity, &mut last_velocity);
+                    } else if (this.ai_style.get() == 9i32) {
+                        let mut flag24: bool = (this.owner.get() == g.main.my_player.get());
+                        if (this.type_.get() == 79i32) {
+                            let mut flag25: bool = (unsafe { this.ai.r() }.at((0i32) as usize).get() >= 0.0f32);
+                            flag24 = (flag24 & !flag25);
+                            if flag25 {
+                                if (this.velocity.get().x != last_velocity.x) {
+                                    {
+                                        let v_ = &this.velocity;
+                                        let n_ = (v_.get().x * 0.1f32);
+                                        let mut t_ = v_.get();
+                                        t_.x = n_;
+                                        v_.set(t_);
+                                    }
+                                }
+                                if (this.velocity.get().y != last_velocity.y) {
+                                    {
+                                        let v_ = &this.velocity;
+                                        let n_ = (v_.get().y * 0.1f32);
+                                        let mut t_ = v_.get();
+                                        t_.y = n_;
+                                        v_.set(t_);
+                                    }
+                                }
+                            }
+                        }
+                        if flag24 {
+                            projectile::kill(g, this);
+                        }
+                    } else if (this.ai_style.get() == 39i32) {
+                        collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                        if ((this.type_.get() == 33i32) || (this.type_.get() == 106i32)) {
+                            if (this.velocity.get().x != last_velocity.x) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.x);
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (this.velocity.get().y != last_velocity.y) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.y);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else {
+                            unsafe { this.ai.r() }.at((0i32) as usize).set(1.0f32);
+                            if (this.ai_style.get() == 3i32) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.x);
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.y);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        }
+                        this.net_update.set(true);
+                        {
+                            let n128_: i32 = 0i32;
+                            let n129_: i32 = i32_f64((this.position.get().x as f64));
+                            let n130_: i32 = i32_f64((this.position.get().y as f64));
+                            let n131_: i32 = 1i32;
+                            let n132_: f32 = 1.0f32;
+                            let n133_: f32 = 0.0f32;
+                            crate::given::note(
+                                g,
+                                "Audio.SoundEngine.PlaySound",
+                                &[n128_ as f64, n129_ as f64, n130_ as f64, n131_ as f64, n132_ as f64, n133_ as f64],
+                            );
+                            Cut
+                        };
+                    } else if unsafe { g.projectile_id_sets.is_a_phaseblade.r() }.at((this.type_.get()) as usize).get() {
+                        unsafe { this.ai.r() }.at((0i32) as usize).set(2.0f32);
+                        if ((last_velocity.x == this.velocity.get().x) && (last_velocity.y > 0.0f32)) {
+                            if (this.type_.get() == 1074i32) {
+                                {
+                                    let mut num65: i32 = 0i32;
+                                    while (num65 < 15i32) {
+                                        let mut num66: i32 = 57i32;
+                                        if (g.rand().next_i32(2i32) == 0i32) {
+                                            num66 = 43i32;
+                                        }
+                                        let mut dust: Cut = cut::<Cut>("new Dust");
+                                        if (g.rand().next_i32(10i32) == 0i32) {
+                                            let _ = {
+                                                let n135_: Vector2 = projectile::entity_get_center(g, this);
+                                                let n136_: i32 = num66;
+                                                let n137_: i32 = 255i32;
+                                                let n138_: f32 = 1.0f32;
+                                                crate::given::note(
+                                                    g,
+                                                    "Dust.NewDustPerfect",
+                                                    &[n135_.x as f64, n135_.y as f64, n136_ as f64, n137_ as f64, n138_ as f64],
+                                                );
+                                                Cut
+                                            };
+                                            let _ = (g.rand().next_i32_i32((-4i32), 6i32) as f32);
+                                        } else {
+                                            let _ = {
+                                                let n139_: Vector2 = projectile::entity_get_center(g, this);
+                                                let n140_: i32 = num66;
+                                                let n141_: i32 = 255i32;
+                                                let n142_: f32 = 1.0f32;
+                                                crate::given::note(
+                                                    g,
+                                                    "Dust.NewDustPerfect",
+                                                    &[n139_.x as f64, n139_.y as f64, n140_ as f64, n141_ as f64, n142_ as f64],
+                                                );
+                                                Cut
+                                            };
+                                            if (g.rand().next_i32(4i32) == 0i32) {}
+                                            let _ = (g.rand().next_i32_i32((-4i32), 6i32) as f32);
+                                            if (cut::<f32>("Microsoft.Xna.Framework.Vector2.X") < projectile::entity_get_center(g, this).x) {
+                                            } else {
+                                            }
+                                        }
+                                        let _ = ((g.rand().next_i32(300i32) as f32) * 0.1f32);
+                                        num65 += 1;
+                                    }
+                                }
+                            } else {
+                                let mut num67: i32 = 0i32;
+                                let mut color: Color = Color::black();
+                                if ((this.type_.get() == 1059i32) || (this.type_.get() == 1065i32)) {
+                                    num67 = 88i32;
+                                } else if ((this.type_.get() == 1060i32) || (this.type_.get() == 1066i32)) {
+                                    num67 = 90i32;
+                                } else if ((this.type_.get() == 1061i32) || (this.type_.get() == 1067i32)) {
+                                    num67 = 89i32;
+                                } else if ((this.type_.get() == 1062i32) || (this.type_.get() == 1068i32)) {
+                                    num67 = 86i32;
+                                } else if ((this.type_.get() == 1064i32) || (this.type_.get() == 1070i32)) {
+                                    num67 = 87i32;
+                                } else if ((this.type_.get() == 1063i32) || (this.type_.get() == 1069i32)) {
+                                    num67 = 91i32;
+                                } else if ((this.type_.get() == 1071i32) || (this.type_.get() == 1072i32)) {
+                                    num67 = 138i32;
+                                } else if ((this.type_.get() == 1075i32) || (this.type_.get() == 1076i32)) {
+                                    num67 = 325i32;
+                                } else if ((this.type_.get() == 1101i32) || (this.type_.get() == 1102i32)) {
+                                    num67 = 267i32;
+                                    color = item::get_phase_color(g, this.type_.get(), false);
+                                }
+                                {
+                                    let mut num68: i32 = 0i32;
+                                    while (num68 < 5i32) {
+                                        let mut dust2: Cut = {
+                                            let n144_: Vector2 = projectile::entity_get_center(g, this);
+                                            let n145_: i32 = num67;
+                                            let n146_: i32 = 0i32;
+                                            let n147_: f32 = 1.0f32;
+                                            crate::given::note(
+                                                g,
+                                                "Dust.NewDustPerfect",
+                                                &[n144_.x as f64, n144_.y as f64, n145_ as f64, n146_ as f64, n147_ as f64],
+                                            );
+                                            Cut
+                                        };
+                                        if Color::op_inequality(color, Color::black()) {}
+                                        if (g.rand().next_i32(10i32) == 0i32) {
+                                            if (num67 == 267i32) {}
+                                        } else {
+                                        }
+                                        let _ = (g.rand().next_i32_i32((-2i32), 4i32) as f32);
+                                        if (num67 != 138i32) {}
+                                        if (this.height.get() < 42i32) {
+                                            let _ = ((g.rand().next_i32(240i32) as f32) * 0.1f32);
+                                        } else {
+                                            let _ = ((g.rand().next_i32(320i32) as f32) * 0.1f32);
+                                        }
+                                        num68 += 1;
+                                    }
+                                }
+                            }
+                        }
+                    } else if ((((this.ai_style.get() == 3i32) || (this.ai_style.get() == 13i32)) || (this.ai_style.get() == 69i32))
+                        || (this.ai_style.get() == 109i32))
+                    {
+                        if (this.type_.get() == 106i32) {
+                            let mut hit_point: Vector2 = Vector2::op_addition(
+                                projectile::entity_get_center(g, this),
+                                Vector2::op_multiply_vector2_f32(
+                                    Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, this.velocity.get(), Vector2::unit_x()), 8.0f32),
+                                    this.scale.get(),
+                                ),
+                            );
+                            let mut normal: Vector2 = Vector2::new_f32_f32(
+                                ((if (this.velocity.get().x != last_velocity.x) { (-math::sign_f32(last_velocity.x)) } else { 0i32 }) as f32),
+                                ((if (this.velocity.get().y != last_velocity.y) { (-math::sign_f32(last_velocity.y)) } else { 0i32 }) as f32),
+                            );
+                            projectile::light_disc_bounce(g, this, hit_point, normal);
+                        }
+                        if (this.type_.get() == 23i32) {
+                            this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.0f32));
+                        } else if (this.type_.get() == 383i32) {
+                            if (unsafe { this.ai.r() }.at((1i32) as usize).get() >= 10.0f32) {
+                                let mut num69: i32 = 300i32;
+                                unsafe { this.local_ai.r() }.at((0i32) as usize).set((num69 as f32));
+                                collision::hit_tiles_in_a_circle(
+                                    g,
+                                    Vector2::new_f32_f32((this.position.get().x - ((num69 / 2i32) as f32)), (this.position.get().y - ((num69 / 2i32) as f32))),
+                                    this.velocity.get(),
+                                    num69,
+                                    num69,
+                                );
+                                {
+                                    let n148_: Vector2 = this.position.get();
+                                    let n149_: f32 = 0.0f32;
+                                    let n150_: f32 = 1.0f32;
+                                    crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n148_.x as f64, n148_.y as f64, n149_ as f64, n150_ as f64]);
+                                    Cut
+                                };
+                            }
+                        } else if (this.type_.get() == 301i32) {
+                            let mut num70: i32 = 200i32;
+                            unsafe { this.local_ai.r() }.at((0i32) as usize).set((num70 as f32));
+                            if (this.owner.get() == g.main.my_player.get()) {
+                                {
+                                    let n151_: bool = false;
+                                    let n152_: u8 = 68u8;
+                                    crate::given::note(g, "GameContent.Drawing.ParticleOrchestrator.RequestParticleSpawn", &[n151_ as u8 as f64, n152_ as f64]);
+                                };
+                            }
+                        } else {
+                            collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                        }
+                        if (((this.type_.get() == 33i32) || (this.type_.get() == 106i32)) || (this.type_.get() == 866i32)) {
+                            if (this.velocity.get().x != last_velocity.x) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.x);
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (this.velocity.get().y != last_velocity.y) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.y);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else {
+                            unsafe { this.ai.r() }.at((0i32) as usize).set(1.0f32);
+                            if (((this.ai_style.get() == 3i32) || (this.ai_style.get() == 109i32)) && (this.type_.get() != 383i32)) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.x);
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.y);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        }
+                        this.net_update.set(true);
+                        {
+                            let n153_: i32 = 0i32;
+                            let n154_: i32 = i32_f64((this.position.get().x as f64));
+                            let n155_: i32 = i32_f64((this.position.get().y as f64));
+                            let n156_: i32 = 1i32;
+                            let n157_: f32 = 1.0f32;
+                            let n158_: f32 = 0.0f32;
+                            crate::given::note(
+                                g,
+                                "Audio.SoundEngine.PlaySound",
+                                &[n153_ as f64, n154_ as f64, n155_ as f64, n156_ as f64, n157_ as f64, n158_ as f64],
+                            );
+                            Cut
+                        };
+                    } else if ((this.ai_style.get() == 8i32) && (this.type_.get() != 96i32)) {
+                        {
+                            let n159_: Vector2 = this.position.get();
+                            let n160_: f32 = 0.0f32;
+                            let n161_: f32 = 1.0f32;
+                            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n159_.x as f64, n159_.y as f64, n160_ as f64, n161_ as f64]);
+                            Cut
+                        };
+                        {
+                            let v_ = &unsafe { this.ai.r() }.at((0i32) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1.0;
+                            v_.set(t_);
+                        }
+                        let mut num71: i32 = 5i32;
+                        if ((this.type_.get() == 27i32) && (unsafe { this.ai.r() }.at((1i32) as usize).get() == 1.0f32)) {
+                            num71 = 7i32;
+                        }
+                        match this.type_.get() {
+                            15i32 => {
+                                num71 = 6i32;
+                            }
+                            253i32 => {
+                                num71 = 8i32;
+                            }
+                            _ => {}
+                        }
+                        if (unsafe { this.ai.r() }.at((0i32) as usize).get() >= (num71 as f32)) {
+                            this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                            projectile::kill(g, this);
+                        } else {
+                            if ((this.type_.get() == 15i32) && (this.velocity.get().y > 4.0f32)) {
+                                if (this.velocity.get().y != last_velocity.y) {
+                                    {
+                                        let v_ = &this.velocity;
+                                        let w_ = ((-last_velocity.y) * 0.8f32);
+                                        let mut t_ = v_.get();
+                                        t_.y = w_;
+                                        v_.set(t_);
+                                    }
+                                }
+                            } else if (this.velocity.get().y != last_velocity.y) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.y);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (this.velocity.get().x != last_velocity.x) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (-last_velocity.x);
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        }
+                    } else if (this.ai_style.get() == 61i32) {
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (last_velocity.x * (-0.3f32));
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if ((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 1.0f32)) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (last_velocity.y * (-0.3f32));
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                    } else if (this.ai_style.get() == 14i32) {
+                        if (this.type_.get() == 928i32) {
+                            let mut num72: i32 = 0i32;
+                            {
+                                let mut num73: i32 = 1000i32;
+                                while (num73 >= 0i32) {
+                                    if ((((num73 != this.who_am_i.get()) && unsafe { g.main.projectile.r() }.at((num73) as usize).get().active.get())
+                                        && (unsafe { g.main.projectile.r() }.at((num73) as usize).get().owner.get() == this.owner.get()))
+                                        && (unsafe { g.main.projectile.r() }.at((num73) as usize).get().type_.get() == this.type_.get()))
+                                    {
+                                        num72 += 1;
+                                        if (((num72 >= 2i32)
+                                            && (this.time_left.get() > unsafe { g.main.projectile.r() }.at((num73) as usize).get().time_left.get()))
+                                            && (unsafe { g.main.projectile.r() }.at((num73) as usize).get().time_left.get() > 30i32))
+                                        {
+                                            unsafe { g.main.projectile.r() }.at((num73) as usize).get().time_left.set(2i32);
+                                        }
+                                    }
+                                    num73 -= 1;
+                                }
+                            }
+                        }
+                        if ((this.type_.get() == 261i32)
+                            && (((this.velocity.get().x != last_velocity.x) && ((last_velocity.x < (-3.0f32)) || (last_velocity.x > 3.0f32)))
+                                || ((this.velocity.get().y != last_velocity.y) && ((last_velocity.y < (-3.0f32)) || (last_velocity.y > 3.0f32)))))
+                        {
+                            {
+                                let mut num74: i32 = 0i32;
+                                while (num74 < 10i32) {
+                                    collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+                                    num74 += 1;
+                                }
+                            }
+                            {
+                                let n166_: i32 = 0i32;
+                                let n167_: i32 = i32_f64((projectile::entity_get_center(g, this).x as f64));
+                                let n168_: i32 = i32_f64((projectile::entity_get_center(g, this).y as f64));
+                                let n169_: i32 = 1i32;
+                                let n170_: f32 = 1.0f32;
+                                let n171_: f32 = 0.0f32;
+                                crate::given::note(
+                                    g,
+                                    "Audio.SoundEngine.PlaySound",
+                                    &[n166_ as f64, n167_ as f64, n168_ as f64, n169_ as f64, n170_ as f64, n171_ as f64],
+                                );
+                                Cut
+                            };
+                            projectile::make_boulder_of_earth_explosion(g, this);
+                        }
+                        if (((this.type_.get() >= 326i32) && (this.type_.get() <= 328i32)) && (this.velocity.get().x != last_velocity.x)) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (last_velocity.x * (-0.1f32));
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if (((this.type_.get() >= 400i32) && (this.type_.get() <= 402i32)) || ((this.type_.get() >= 1107i32) && (this.type_.get() <= 1109i32)))
+                        {
+                            if (this.velocity.get().x != last_velocity.x) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (last_velocity.x * (-0.1f32));
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else if ((this.type_.get() == 870i32) && (unsafe { this.ai.r() }.at((1i32) as usize).get() == 0.0f32)) {
+                            if ((this.velocity.get().x != last_velocity.x) || (this.velocity.get().y != last_velocity.y)) {
+                                this.velocity.set(Vector2::op_unary_negation(last_velocity));
+                                unsafe { this.ai.r() }.at((1i32) as usize).set(1.0f32);
+                            }
+                        } else if (this.type_.get() == 50i32) {
+                            if (this.velocity.get().x != last_velocity.x) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (last_velocity.x * (-0.2f32));
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if ((this.velocity.get().y != last_velocity.y) && ((last_velocity.y as f64) > 1.5f64)) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (last_velocity.y * (-0.2f32));
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else if (this.type_.get() >= 1089i32) {
+                            if (this.velocity.get().x != last_velocity.x) {
+                                let mut flag26: bool = (math::abs_f32((this.velocity.get().x - last_velocity.x)) < 1.0f32);
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = ((-last_velocity.x) * 0.99f32);
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                                if flag26 {
+                                    {
+                                        let v_ = &this.velocity;
+                                        let w_ = (if (this.velocity.get().x < 0.0f32) { (-1.0f32) } else { 1.0f32 });
+                                        let mut t_ = v_.get();
+                                        t_.x = w_;
+                                        v_.set(t_);
+                                    }
+                                }
+                            }
+                            if (this.velocity.get().y != last_velocity.y) {
+                                let mut num75: bool = ((last_velocity.y > 0.0f32) && (last_velocity.y < 1.0f32));
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = ((-last_velocity.y) * 0.99f32);
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                                if num75 {
+                                    {
+                                        let v_ = &this.velocity;
+                                        let w_ = (-1.0f32);
+                                        let mut t_ = v_.get();
+                                        t_.y = w_;
+                                        v_.set(t_);
+                                    }
+                                }
+                            }
+                        } else if (this.type_.get() == 185i32) {
+                            if (this.velocity.get().x != last_velocity.x) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (last_velocity.x * (-0.9f32));
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if ((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 1.0f32)) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (last_velocity.y * (-0.9f32));
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else if (this.type_.get() == 277i32) {
+                            if (this.velocity.get().x != last_velocity.x) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (last_velocity.x * (-0.9f32));
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if ((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 3.0f32)) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (last_velocity.y * (-0.9f32));
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else if (this.type_.get() != 480i32) {
+                            if (this.type_.get() == 450i32) {
+                                if (this.velocity.get().x != last_velocity.x) {
+                                    {
+                                        let v_ = &this.velocity;
+                                        let w_ = (last_velocity.x * (-0.1f32));
+                                        let mut t_ = v_.get();
+                                        t_.x = w_;
+                                        v_.set(t_);
+                                    }
+                                }
+                            } else {
+                                if (this.velocity.get().x != last_velocity.x) {
+                                    {
+                                        let v_ = &this.velocity;
+                                        let w_ = (last_velocity.x * (-0.5f32));
+                                        let mut t_ = v_.get();
+                                        t_.x = w_;
+                                        v_.set(t_);
+                                    }
+                                }
+                                if ((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 1.0f32)) {
+                                    {
+                                        let v_ = &this.velocity;
+                                        let w_ = (last_velocity.y * (-0.5f32));
+                                        let mut t_ = v_.get();
+                                        t_.y = w_;
+                                        v_.set(t_);
+                                    }
+                                }
+                            }
+                        }
+                    } else if (this.ai_style.get() == 16i32) {
+                        if (this.type_.get() == 1088i32) {
+                            let mut plant_point: Point = Point::zero();
+                            if projectile::ai_016_can_acorn_plant(g, this, &mut plant_point) {
+                                projectile::kill(g, this);
+                            }
+                        }
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (last_velocity.x * (-0.4f32));
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                            if (this.type_.get() == 29i32) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let n_ = (v_.get().x * 0.8f32);
+                                    let mut t_ = v_.get();
+                                    t_.x = n_;
+                                    v_.set(t_);
+                                }
+                            }
+                        }
+                        if (((this.velocity.get().y != last_velocity.y) && ((last_velocity.y as f64) > 0.7f64)) && (this.type_.get() != 102i32)) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (last_velocity.y * (-0.4f32));
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                            if (this.type_.get() == 29i32) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let n_ = (v_.get().y * 0.8f32);
+                                    let mut t_ = v_.get();
+                                    t_.y = n_;
+                                    v_.set(t_);
+                                }
+                            }
+                        }
+                        if (((((((((((((((((((((((this.type_.get() == 134i32) || (this.type_.get() == 137i32))
+                            || (this.type_.get() == 140i32))
+                            || (this.type_.get() == 143i32))
+                            || (this.type_.get() == 303i32))
+                            || ((this.type_.get() >= 338i32) && (this.type_.get() <= 341i32)))
+                            || (this.type_.get() == 776i32))
+                            || (this.type_.get() == 780i32))
+                            || (this.type_.get() == 793i32))
+                            || (this.type_.get() == 796i32))
+                            || (this.type_.get() == 799i32))
+                            || (this.type_.get() == 784i32))
+                            || (this.type_.get() == 787i32))
+                            || (this.type_.get() == 790i32))
+                            || (this.type_.get() == 803i32))
+                            || (this.type_.get() == 804i32))
+                            || (this.type_.get() == 808i32))
+                            || (this.type_.get() == 809i32))
+                            || (this.type_.get() == 810i32))
+                            || (this.type_.get() == 805i32))
+                            || (this.type_.get() == 806i32))
+                            || (this.type_.get() == 807i32))
+                            || (this.type_.get() == 930i32))
+                        {
+                            this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.0f32));
+                            this.alpha.set(255i32);
+                            this.time_left.set(3i32);
+                        }
+                    } else if (this.ai_style.get() == 68i32) {
+                        this.velocity.set(Vector2::op_multiply_vector2_f32(this.velocity.get(), 0.0f32));
+                        this.alpha.set(255i32);
+                        this.time_left.set(3i32);
+                        this.net_update.set(true);
+                    } else if (this.type_.get() == 870i32) {
+                        if (this.velocity.get().x != last_velocity.x) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (last_velocity.x * (-0.2f32));
+                                let mut t_ = v_.get();
+                                t_.x = w_;
+                                v_.set(t_);
+                            }
+                        }
+                        if ((this.velocity.get().y != last_velocity.y) && (last_velocity.y > 0.0f32)) {
+                            {
+                                let v_ = &this.velocity;
+                                let w_ = (last_velocity.y * (-0.2f32));
+                                let mut t_ = v_.get();
+                                t_.y = w_;
+                                v_.set(t_);
+                            }
+                        }
+                    } else if (this.ai_style.get() == 201i32) {
+                        unsafe { this.ai.r() }.at((1i32) as usize).set(1.0f32);
+                        this.velocity.set(last_velocity);
+                    } else if (this.type_.get() == 116i32) {
+                        {
+                            let v_ = &unsafe { this.ai.r() }.at((2i32) as usize);
+                            let mut t_ = v_.get();
+                            t_ += 1.0;
+                            v_.set(t_);
+                        }
+                        if (unsafe { this.ai.r() }.at((2i32) as usize).get() < 4.0f32) {
+                            {
+                                let n172_: Vector2 = this.position.get();
+                                let n173_: f32 = 0.0f32;
+                                let n174_: f32 = 1.0f32;
+                                crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n172_.x as f64, n172_.y as f64, n173_ as f64, n174_ as f64]);
+                                Cut
+                            };
+                            {
+                                let mut num76: i32 = 0i32;
+                                while (num76 < 30i32) {
+                                    let mut num77: i32 = {
+                                        let n176_: Vector2 = Vector2::new_f32_f32(this.position.get().x, this.position.get().y);
+                                        let n177_: i32 = this.width.get();
+                                        let n178_: i32 = this.height.get();
+                                        let n179_: i32 = 64i32;
+                                        let n180_: f32 = 0.0f32;
+                                        let n181_: f32 = 0.0f32;
+                                        let n182_: i32 = 100i32;
+                                        let n183_: f32 = 1.8f32;
+                                        crate::given::note(
+                                            g,
+                                            "Dust.NewDust",
+                                            &[
+                                                n176_.x as f64,
+                                                n176_.y as f64,
+                                                n177_ as f64,
+                                                n178_ as f64,
+                                                n179_ as f64,
+                                                n180_ as f64,
+                                                n181_ as f64,
+                                                n182_ as f64,
+                                                n183_ as f64,
+                                            ],
+                                        );
+                                        6000i32
+                                    };
+                                    let _ = (g.rand().next_i32_i32(1i32, 7i32) as f32);
+                                    num76 += 1;
+                                }
+                            }
+                            if (this.velocity.get().x != last_velocity.x) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (last_velocity.x * (-1.0f32));
+                                    let mut t_ = v_.get();
+                                    t_.x = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (this.velocity.get().y != last_velocity.y) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = (last_velocity.y * (-1.0f32));
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                        } else {
+                            projectile::kill(g, this);
+                        }
+                    } else if (this.type_.get() == 1081i32) {
+                        if ((last_velocity.y != this.velocity.get().y) && (last_velocity.y > 0.0f32)) {
+                            this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                            projectile::kill(g, this);
+                        } else if Vector2::op_inequality(this.velocity.get(), last_velocity) {
+                            if (this.velocity.get().y < 0.0f32) {
+                                {
+                                    let v_ = &this.velocity;
+                                    let w_ = 0.0f32;
+                                    let mut t_ = v_.get();
+                                    t_.y = w_;
+                                    v_.set(t_);
+                                }
+                            }
+                            if (unsafe { this.local_ai.r() }.at((0i32) as usize).get() == 0.0f32) {
+                                unsafe { this.local_ai.r() }.at((0i32) as usize).set(1.0f32);
+                                {
+                                    let n184_: i32 = 0i32;
+                                    let n185_: i32 = i32_f64((this.position.get().x as f64));
+                                    let n186_: i32 = i32_f64((this.position.get().y as f64));
+                                    let n187_: i32 = 1i32;
+                                    let n188_: f32 = 1.0f32;
+                                    let n189_: f32 = 0.0f32;
+                                    crate::given::note(
+                                        g,
+                                        "Audio.SoundEngine.PlaySound",
+                                        &[n184_ as f64, n185_ as f64, n186_ as f64, n187_ as f64, n188_ as f64, n189_ as f64],
+                                    );
+                                    Cut
+                                };
+                            }
+                        }
+                    } else {
+                        this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+                        projectile::kill(g, this);
+                    }
+                }
+            }
+        }
+    }
+    projectile::update_position(g, this, wet_velocity);
+    if ((((!flag2 && !flag4) && (this.owner.get() == g.main.my_player.get())) && (this.tile_collide.get() | flag5))
+        && Vector2::op_inequality(this.position.get(), this.old_position.get()))
+    {
+        let mut resize_anchor2: Vector2 = Default::default();
+        let mut col_width2: i32 = Default::default();
+        let mut col_height2: i32 = Default::default();
+        projectile::get_collision_params(g, this, &mut resize_anchor2, &mut col_width2, &mut col_height2);
+        let mut vector25: Vector2 = Vector2::op_subtraction(
+            Vector2::op_division_vector2_f32(projectile::entity_get_size(g, this), 2.0f32),
+            Vector2::op_multiply_vector2_vector2(Vector2::new_f32_f32((col_width2 as f32), (col_height2 as f32)), resize_anchor2),
+        );
+        cut::<()>("not translated: Projectile.cs:19980 `this`: a conversion from Terraria.Projectile to Terraria.Entity (Conversion)");
+    }
+}
+
+/// `Projectile.InheritSource` (Projectile.cs:22429).
+#[inline]
+pub fn inherit_source<'a>(g: &'a Gen, mut projectile: Ref<projectile::Object>) -> Source {
+    return {
+        let a1_ = projectile.clone();
+        if a1_.is_null() {
+            Default::default()
+        } else {
+            projectile::get_projectile_source_from_this(g, &a1_)
+        }
+    };
+}
+
 /// Not translated yet: `Terraria.Projectile.Kill`.
 pub fn kill<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
     cut("later: Terraria.Projectile.Kill")
+}
+
+/// `Projectile.KiteLogic` (Projectile.cs:49359).
+pub fn kite_logic<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut anchor_point: Vector2, mut info: kite_flying_info::Struct) {
+    let mut player: Ref<player::Object> = unsafe { g.main.player.r() }.at((this.owner.get()) as usize).get();
+    let mut flag: bool = (this.owner.get() == 255i32);
+    let mut num: f32 = 4.0f32;
+    let mut num2: f32 = 500.0f32;
+    let mut num3: f32 = (num2 / 2.0f32);
+    if ((this.owner.get() == g.main.my_player.get()) && (this.extra_updates.get() == 0i32)) {
+        let mut num4: f32 = unsafe { this.ai.r() }.at((0i32) as usize).get();
+        if (unsafe { this.ai.r() }.at((0i32) as usize).get() == 0.0f32) {
+            unsafe { this.ai.r() }.at((0i32) as usize).set(num3);
+        }
+        let mut num5: f32 = unsafe { this.ai.r() }.at((0i32) as usize).get();
+        if player.channel.get() {
+            num5 = (num5 - 5.0f32);
+        }
+        if (player.control_use_item.get() && (player.item_animation.get() == 0i32)) {
+            num5 = (num5 + 5.0f32);
+        }
+        this.ai.get().at((0i32) as usize).set(math_helper::clamp(num5, num, num2));
+        if (num4 != unsafe { this.ai.r() }.at((0i32) as usize).get()) {
+            this.net_update.set(true);
+        }
+    }
+    if (unsafe { this.local_ai.r() }.at((2i32) as usize).get() == 0.0f32) {
+        unsafe { this.local_ai.r() }.at((2i32) as usize).set(unsafe { this.ai.r() }.at((0i32) as usize).get());
+    } else if (unsafe { this.local_ai.r() }.at((2i32) as usize).get() != unsafe { this.ai.r() }.at((0i32) as usize).get()) {
+        unsafe { this.local_ai.r() }.at((2i32) as usize).set(unsafe { this.ai.r() }.at((0i32) as usize).get());
+        if (this.sound_delay.get() == 0i32) {
+            this.sound_delay.set(30i32);
+            g.projectile.kite_sound_pitch.set(((((unsafe { this.local_ai.r() }.at((2i32) as usize).get() - num) / (num2 - num)) * (-0.12f32)) + 0.06f32));
+            if !flag {
+                {
+                    let n1_: Vector2 = player.position.get();
+                    let n2_: f32 = 0.0f32;
+                    let n3_: f32 = 1.0f32;
+                    crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_.x as f64, n1_.y as f64, n2_ as f64, n3_ as f64]);
+                    Cut
+                };
+            }
+        }
+    }
+    if (this.sound_delay.get() > 0i32) {
+        this.sound_delay.set(this.sound_delay.get() - 1);
+    }
+    if (this.num_updates.get() == 1i32) {
+        this.extra_updates.set(0i32);
+    }
+    let mut cloud_alpha: f32 = info.cloud_alpha;
+    let mut num6: f32 = 0.0f32;
+    if world_gen::in_a_place_with_wind_vector2_i32_i32(g, this.position.get(), this.width.get(), this.height.get()) {
+        num6 = info.wind_in_world;
+    }
+    let _ = unsafe { this.local_ai.r() }.at((0i32) as usize).get();
+    let mut value: bool = (math::abs_f32(num6) >= 0.2f32);
+    this.local_ai.get().at((0i32) as usize).set(math::clamp(
+        (unsafe { this.local_ai.r() }.at((0i32) as usize).get() - (utils::to_direction_int(g, value) as f32)),
+        0.0f32,
+        300.0f32,
+    ));
+    let mut num7: f32 = (utils::get_lerp_value_f32_f32_f32_bool(g, 0.2f32, 0.5f32, math::abs_f32(num6), true) * 0.5f32);
+    let mut center: Vector2 = projectile::entity_get_center(g, this);
+    let mut vector: Vector2 = Vector2::op_multiply_vector2_f32(
+        Vector2::new_f32_f32(num6, ((math::sin(((info.global_time + info.bob_offset) as f64)) as f32) + (cloud_alpha * 5.0f32))),
+        25.0f32,
+    );
+    if (((cloud_alpha > 0.0f32) && (math::abs_f32(num6) >= (cloud_alpha / 2.0f32))) && (vector.y > 0.0f32)) {
+        vector.y = (vector.y * (1.0f32 - (math::abs_f32(num6) * 2.0f32)));
+    }
+    center = Vector2::op_addition(center, vector);
+    let mut v: Vector2 = Vector2::op_subtraction(center, projectile::entity_get_center(g, this));
+    v = Vector2::op_multiply_vector2_f32(utils::safe_normalize_vector2_vector2(g, v, Vector2::zero()), (3.0f32 + (cloud_alpha * 7.0f32)));
+    if (num7 == 0.0f32) {
+        v = Vector2::zero();
+    }
+    if (this.extra_updates.get() > 0i32) {
+        this.position.set(Vector2::op_subtraction(this.position.get(), this.velocity.get()));
+        return;
+    }
+    let mut num8: f32 = projectile::entity_distance(g, this, center);
+    let mut lerp_value: f32 = utils::get_lerp_value_f32_f32_f32_bool(g, 5.0f32, 10.0f32, num8, true);
+    let mut y: f32 = this.velocity.get().y;
+    if (num8 > 10.0f32) {
+        this.velocity.set(Vector2::lerp_vector2_vector2_f32(this.velocity.get(), v, (0.075f32 * lerp_value)));
+    }
+    {
+        let v_ = &this.velocity;
+        let w_ = y;
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.velocity;
+        let n_ = (v_.get().y - num7);
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.velocity;
+        let n_ = (v_.get().y + (0.02f32 + (num7 * 0.25f32)));
+        let mut t_ = v_.get();
+        t_.y = n_;
+        v_.set(t_);
+    }
+    {
+        let v_ = &this.velocity;
+        let w_ = math_helper::clamp(this.velocity.get().y, (-2.0f32), 2.0f32);
+        let mut t_ = v_.get();
+        t_.y = w_;
+        v_.set(t_);
+    }
+    if ((projectile::entity_get_center(g, this).y + this.velocity.get().y) < center.y) {
+        {
+            let v_ = &this.velocity;
+            let w_ = math_helper::lerp(this.velocity.get().y, ((this.velocity.get().y + num7) + 0.01f32), 0.75f32);
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+    }
+    if (math::abs_f32(this.velocity.get().x) > 0.02f32) {
+        {
+            let v_ = &this.velocity;
+            let n_ = (v_.get().x * 0.98f32);
+            let mut t_ = v_.get();
+            t_.x = n_;
+            v_.set(t_);
+        }
+    }
+    let mut num9: f32 = projectile::entity_distance(g, this, anchor_point);
+    let mut num10: f32 = unsafe { this.ai.r() }.at((0i32) as usize).get();
+    let mut flag2: bool = (num9 > num10);
+    let mut flag3: bool = (num9 > (num10 - 2.0f32));
+    if flag2 {
+        let mut vector2: Vector2 = projectile::entity_direction_to(g, this, anchor_point);
+        let mut num11: f32 = (num9 - num10);
+        let mut vector3: Vector2 = Vector2::op_multiply_vector2_f32(vector2, num11);
+        if info.can_reel_through_blocks {
+            cut::<()>("not translated: Projectile.cs:49471 `Center += vector3`: a compound assignment to a property (CompoundAssignment)");
+        } else {
+            let mut vector4: Vector2 = this.velocity.get();
+            projectile::handle_movement(g, this, {
+                let x_ = vector3;
+                this.velocity.set(x_);
+                x_
+            });
+            this.velocity.set(vector4);
+        }
+        let mut flag4: bool = ((Vector2::dot_vector2_vector2(vector2, Vector2::unit_y()) < 0.8f32) || (num7 > 0.0f32));
+        if ((num7 == 0.0f32) && (math::abs_f32(this.velocity.get().x) < 0.05f32)) {
+            flag4 = false;
+        }
+        {
+            let v_ = &this.velocity;
+            let n_ = (v_.get().y + (vector2.y * 0.05f32));
+            let mut t_ = v_.get();
+            t_.y = n_;
+            v_.set(t_);
+        }
+        if flag4 {
+            {
+                let v_ = &this.velocity;
+                let n_ = (v_.get().y - 0.15f32);
+                let mut t_ = v_.get();
+                t_.y = n_;
+                v_.set(t_);
+            }
+        }
+        {
+            let v_ = &this.velocity;
+            let n_ = (v_.get().x + (vector2.x * 0.2f32));
+            let mut t_ = v_.get();
+            t_.x = n_;
+            v_.set(t_);
+        }
+        if ((num10 == num) && (this.owner.get() == g.main.my_player.get())) {
+            player.afk_counter.set(0i32);
+            player.afk_counter_for_kiting.set(0i32);
+            projectile::kill(g, this);
+            return;
+        }
+    }
+    this.time_left.set(2i32);
+    let mut vector5: Vector2 = Vector2::op_subtraction(projectile::entity_get_center(g, this), anchor_point);
+    let mut dir: i32 = (if (vector5.x > 0.0f32) { 1i32 } else { (-1i32) });
+    if (math::abs_f32(vector5.x) > (math::abs_f32(vector5.y) / 2.0f32)) {
+        player::change_dir(g, &player, dir);
+    }
+    let mut vector6: Vector2 = utils::safe_normalize_vector2_vector2(g, projectile::entity_direction_to(g, this, anchor_point), Vector2::zero());
+    let mut flag5: bool = (((num7 == 0.0f32) && (this.velocity.get().y >= 0.02f32)) && !flag3);
+    if flag5 {
+        this.rotation.set((this.rotation.get() * 0.95f32));
+    } else {
+        let mut num12: f32 = (utils::to_rotation_vector2_(g, Vector2::op_unary_negation(vector6)) + 0.7853982f32);
+        if (this.sprite_direction.get() == (-1i32)) {
+            num12 = (num12 - (1.5707964f32 * (player.direction.get() as f32)));
+        }
+        this.rotation.set((num12 + (this.velocity.get().x * 0.05f32)));
+    }
+    this.local_ai.get().at((1i32) as usize).set(math::clamp(
+        (unsafe { this.local_ai.r() }.at((1i32) as usize).get() + ((utils::to_direction_int(g, flag5) as f32) * 0.005f32)),
+        0.0f32,
+        1.0f32,
+    ));
+    let mut num13: f32 = this.velocity.get().length();
+    's4: {
+        match this.type_.get() {
+            771i32 | 822i32 | 823i32 | 827i32 | 830i32 | 838i32 | 843i32 | 844i32 | 845i32 | 846i32 | 850i32 | 852i32 => {
+                this.frame.set(0i32);
+            }
+            828i32 | 829i32 => {
+                if (num13 < 6.0f32) {
+                    this.frame.set(1i32);
+                } else {
+                    this.frame.set(0i32);
+                }
+            }
+            826i32 => {
+                this.frame.set(i32_f64((unsafe { this.ai.r() }.at((1i32) as usize).get() as f64)));
+            }
+            824i32 | 839i32 | 840i32 | 853i32 => {
+                if (num7 < 0.15f32) {
+                    this.frame.set(0i32);
+                    break 's4;
+                }
+                this.frame_counter.set(this.frame_counter.get() + 1);
+                if ((this.frame_counter.get() as f32) > ((1.0f32 - num7) * 10.0f32)) {
+                    this.frame_counter.set(0i32);
+                    this.frame.set(g.rand().next_i32(4i32));
+                }
+            }
+            _ => {
+                if (num13 < 3.0f32) {
+                    this.frame.set(0i32);
+                } else if (num13 < 5.0f32) {
+                    this.frame.set(1i32);
+                } else if (num13 < 7.0f32) {
+                    this.frame.set(2i32);
+                } else {
+                    this.frame.set(3i32);
+                }
+            }
+        }
+    }
+    this.sprite_direction.set(player.direction.get());
+}
+
+/// `Projectile.LightDisc_Bounce` (Projectile.cs:20435).
+#[inline]
+pub fn light_disc_bounce<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut hit_point: Vector2, mut normal: Vector2) {
+    let mut spinningpoint: Vector2 = Vector2::reflect_vector2_vector2(this.velocity.get(), normal);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 4i32) {
+            let mut dust: Cut = {
+                let n2_: Vector2 = hit_point;
+                let n3_: i32 = 306i32;
+                let _ = Vector2::op_multiply_vector2_f32(
+                    Vector2::op_multiply_vector2_f32(
+                        utils::rotated_by_vector2_f64_vector2(
+                            g,
+                            spinningpoint,
+                            ((0.7853982f32 * utils::next_float_direction(g, g.rand().clone())) as f64),
+                            Default::default(),
+                        ),
+                        0.6f32,
+                    ),
+                    utils::next_float_unified_random(g, g.rand().clone()),
+                );
+                let n4_: i32 = 200i32;
+                let n5_: f32 = 1.6f32;
+                crate::given::note(g, "Dust.NewDustPerfect", &[n2_.x as f64, n2_.y as f64, n3_ as f64, n4_ as f64, n5_ as f64]);
+                Cut
+            };
+            let _ = Color::lerp(Color::new_i32_i32_i32(219i32, 253i32, 0i32), Color::cyan(), utils::next_float_unified_random(g, g.rand().clone()));
+            let mut dust2: Cut = {
+                crate::given::note(g, "Dust.CloneDust", &[]);
+                Cut
+            };
+            i += 1;
+        }
+    }
+}
+
+/// `Projectile.MakeBoulderOfEarthExplosion` (Projectile.cs:20509).
+pub fn make_boulder_of_earth_explosion<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    unsafe { this.local_ai.r() }.at((0i32) as usize).set(40.0f32);
+    let mut m_ax_spread: f32 = 20.0f32;
+    let mut fluff: i32 = 10i32;
+    let mut dist_fluff: i32 = 50i32;
+    let mut layer_start: i32 = 1i32;
+    let mut num: i32 = 6i32;
+    if ((this.velocity.get().length() < 8.0f32) || (math::abs_f32(this.velocity.get().y) < 4.0f32)) {
+        m_ax_spread = 15.0f32;
+        fluff = 7i32;
+        dist_fluff = 30i32;
+        num = 4i32;
+    }
+    if ((this.velocity.get().length() < 4.0f32) || (math::abs_f32(this.velocity.get().y) < 2.0f32)) {
+        m_ax_spread = 15.0f32;
+        fluff = 7i32;
+        dist_fluff = 30i32;
+        num = 2i32;
+        layer_start = 0i32;
+    }
+    let mut layer_end: i32 = num;
+    let mut num2: i32 = (num - 2i32);
+    if (num2 < 1i32) {
+        num2 = 1i32;
+    }
+    projectile::create_ground_explosion(g, this, m_ax_spread, fluff, dist_fluff, layer_start, layer_end, num2);
+    {
+        let mut i: i32 = 0i32;
+        while (i < 10i32) {
+            let mut dust: Cut = {
+                let n2_: Vector2 = Vector2::op_addition(
+                    projectile::entity_get_center(g, this),
+                    utils::next_vector2_circular(g, g.rand().clone(), ((this.width.get() / 2i32) as f32), ((this.height.get() / 2i32) as f32)),
+                );
+                let n3_: i32 = 228i32;
+                let _ = utils::next_vector2_circular(g, g.rand().clone(), 3.0f32, 3.0f32);
+                let n4_: i32 = 0i32;
+                let n5_: f32 = 1.0f32;
+                crate::given::note(g, "Dust.NewDustPerfect", &[n2_.x as f64, n2_.y as f64, n3_ as f64, n4_ as f64, n5_ as f64]);
+                Cut
+            };
+            if (i < 5i32) {}
+            i += 1;
+        }
+    }
 }
 
 /// `Projectile.NewProjectile` (Projectile.cs:10865).
@@ -834,6 +5566,40 @@ pub fn new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f3
     return projectile.who_am_i.get();
 }
 
+/// `Projectile.NewProjectile` (Projectile.cs:10806).
+#[inline]
+pub fn new_projectile_i_entity_source_vector2_vector2_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier<'a>(
+    g: &'a Gen,
+    mut spawn_source: Source,
+    mut position: Vector2,
+    mut velocity: Vector2,
+    mut type_: i32,
+    mut damage: i32,
+    mut knock_back: f32,
+    mut owner: i32,
+    mut ai0: f32,
+    mut ai1: f32,
+    mut ai2: f32,
+    mut modifer: Fun<dyn for<'x> Fn(&'x Gen, Ref<projectile::Object>)>,
+) -> i32 {
+    return projectile::new_projectile_i_entity_source_f32_f32_f32_f32_i32_i32_f32_i32_f32_f32_f32_new_projectile_modifier(
+        g,
+        spawn_source.clone(),
+        position.x,
+        position.y,
+        velocity.x,
+        velocity.y,
+        type_,
+        damage,
+        knock_back,
+        owner,
+        ai0,
+        ai1,
+        ai2,
+        modifer.clone(),
+    );
+}
+
 /// `Projectile.NewProjectileSetup` (Projectile.cs:10826).
 pub fn new_projectile_setup<'a>(g: &'a Gen, mut key: projectile_key::Struct) -> Ref<projectile::Object> {
     let mut num: i32 = 1000i32;
@@ -899,6 +5665,350 @@ pub fn new_projectile_setup<'a>(g: &'a Gen, mut key: projectile_key::Struct) -> 
     projectile.who_am_i.set(num);
     g.projectile.key_to_index.get().at((projectile_key::get_spawner(g, &mut key)) as i32, (projectile_key::get_index(g, &mut key)) as i32).set(num);
     return projectile.clone();
+}
+
+/// `Projectile.RainbowBoulder_CheckBounce` (Projectile.cs:20167).
+pub fn rainbow_boulder_check_bounce<'a>(g: &'a Gen, this: &Ref<projectile::Object>, last_velocity: &mut Vector2) {
+    let mut num: f32 = math::abs_f32((*last_velocity).x);
+    let mut num2: f32 = math::abs_f32((*last_velocity).y);
+    let mut num3: f32 = 0.95f32;
+    let mut num4: f32 = 0.95f32;
+    if (num < 0.5f32) {
+        num3 = 0.1f32;
+    } else if (num < 0.75f32) {
+        num3 = 0.25f32;
+    } else if (num < 1.0f32) {
+        num3 = 0.5f32;
+    }
+    if (num2 < 0.5f32) {
+        num4 = 0.1f32;
+    } else if (num2 < 0.75f32) {
+        num4 = 0.25f32;
+    } else if (num2 < 1.0f32) {
+        num4 = 0.5f32;
+    }
+    let mut flag: bool = false;
+    let mut flag2: bool = false;
+    if (this.velocity.get().y != (*last_velocity).y) {
+        if (math::abs_f32((*last_velocity).y) > 5.0f32) {
+            flag = true;
+        }
+        {
+            let v_ = &this.velocity;
+            let w_ = ((-(*last_velocity).y) * num4);
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        flag2 = true;
+    }
+    if (this.velocity.get().x != (*last_velocity).x) {
+        if (math::abs_f32((*last_velocity).x) > 5.0f32) {
+            flag = true;
+        }
+        {
+            let v_ = &this.velocity;
+            let w_ = ((-(*last_velocity).x) * num3);
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        flag2 = true;
+    }
+    if flag {
+        {
+            let v_ = &unsafe { this.local_ai.r() }.at((1i32) as usize);
+            let mut t_ = v_.get();
+            t_ += 1.0;
+            v_.set(t_);
+        }
+        collision::hit_tiles(g, this.position.get(), this.velocity.get(), this.width.get(), this.height.get());
+        {
+            let n1_: i32 = i32_f64((this.position.get().x as f64));
+            let n2_: i32 = i32_f64((this.position.get().y as f64));
+            let n3_: f32 = 0.0f32;
+            let n4_: f32 = 1.0f32;
+            crate::given::note(g, "Audio.SoundEngine.PlaySound", &[n1_ as f64, n2_ as f64, n3_ as f64, n4_ as f64]);
+            Cut
+        };
+    }
+    if flag2 {
+        projectile::rainbow_boulder_perform_smart_bounce(g, this);
+    }
+}
+
+/// `Projectile.RainbowBoulder_GetAreas` (Projectile.cs:20311).
+#[inline]
+pub fn rainbow_boulder_get_areas<'a>(
+    g: &'a Gen,
+    this: &Ref<projectile::Object>,
+    closest_player: &mut Ref<player::Object>,
+    play_area: &mut Rectangle,
+    close_to_me: &mut Rectangle,
+) {
+    let mut b: u8 = player::find_closest(g, this.position.get(), this.width.get(), this.height.get());
+    (*closest_player) = unsafe { g.main.player.r() }.at((b as i32) as usize).get();
+    (*play_area) = utils::centered_rectangle_vector2_vector2(
+        g,
+        player::entity_get_center(g, &(*closest_player)),
+        utils::to_vector2_point(g, g.main.max_world_view_size.get()),
+    );
+    (*close_to_me) = utils::centered_rectangle_vector2_vector2(g, projectile::entity_get_center(g, this), Vector2::new_f32_f32(300.0f32, 150.0f32));
+}
+
+/// `Projectile.RainbowBoulder_GetTreasureCoords` (Projectile.cs:20376).
+pub fn rainbow_boulder_get_treasure_coords<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut play_area: Rectangle, treasure_coords: &mut Point) -> bool {
+    (*treasure_coords) = Default::default();
+    let mut point: Point = utils::to_tile_coordinates_vector2(g, projectile::entity_get_center(g, this));
+    let mut rectangle: Rectangle = Rectangle::new(point.x, point.y, 1i32, 1i32);
+    rectangle = play_area;
+    let mut num: i32 = 40i32;
+    let mut value: Rectangle = Rectangle::new(0i32, 0i32, g.main.max_tiles_x.get(), g.main.max_tiles_y.get());
+    value.inflate((-num), (-num));
+    rectangle = Rectangle::intersect_rectangle_rectangle(rectangle, value);
+    let mut num2: i32 = (-1i32);
+    let mut num3: f32 = (-1.0f32);
+    {
+        let mut i: i32 = rectangle.left();
+        while (i <= rectangle.right()) {
+            {
+                let mut j: i32 = rectangle.top();
+                while (j <= rectangle.bottom()) {
+                    'c2: {
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        if (((tile.is_null() || !tile::active(g, tile))
+                            || !unsafe { g.tile_id_sets.friendly_fairy_can_lure_to.r() }.at((tile.type_.get() as i32) as usize).get())
+                            || !scene_metrics::is_valid_for_ore_finder(g, tile))
+                        {
+                            break 'c2;
+                        }
+                        let mut num4: i16 = unsafe { g.main.tile_ore_finder_priority.r() }.at((tile.type_.get() as i32) as usize).get();
+                        if unsafe { g.tile_id_sets.ore.r() }.at((tile.type_.get() as i32) as usize).get() {
+                            let mut num5: i32 = 3i32;
+                            let mut num6: i32 = 3i32;
+                            let mut num7: i32 = 40i32;
+                            let mut num8: i32 = 0i32;
+                            {
+                                let mut k: i32 = (i - num5);
+                                while (k <= (i + num5)) {
+                                    {
+                                        let mut l: i32 = (j - num6);
+                                        while (l <= (j + num6)) {
+                                            if (tile::active(g, g.grid.at(k, l)) && ((g.grid.at(k, l).type_.get() as i32) == (tile.type_.get() as i32))) {
+                                                num8 += 1;
+                                            }
+                                            l += 1;
+                                        }
+                                    }
+                                    k += 1;
+                                }
+                            }
+                            if (num8 < num7) {
+                                num4 = (-1i16);
+                            }
+                        }
+                        if (num2 <= (num4 as i32)) {
+                            let mut num9: f32 =
+                                projectile::entity_distance(g, this, Vector2::new_f32_f32((((i * 16i32) + 8i32) as f32), (((j * 16i32) + 8i32) as f32)));
+                            if ((num2 != (num4 as i32)) || !(num9 >= num3)) {
+                                num2 = (num4 as i32);
+                                num3 = num9;
+                                (*treasure_coords).x = i;
+                                (*treasure_coords).y = j;
+                            }
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    return (num2 != (-1i32));
+}
+
+/// `Projectile.RainbowBoulder_HighlightNearbyTreasure` (Projectile.cs:20282).
+pub fn rainbow_boulder_highlight_nearby_treasure<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    let mut rectangle: Rectangle = utils::centered_rectangle_vector2_vector2(
+        g,
+        utils::to_vector2_point(g, utils::to_tile_coordinates_vector2(g, projectile::entity_get_center(g, this))),
+        Vector2::new_f32_f32(5.0f32, 5.0f32),
+    );
+    {
+        let mut i: i32 = rectangle.left();
+        while (i <= rectangle.right()) {
+            {
+                let mut j: i32 = rectangle.top();
+                while (j <= rectangle.bottom()) {
+                    'c2: {
+                        if !world_gen::in_world_i32_i32_i32(g, i, j, 2i32) {
+                            break 'c2;
+                        }
+                        let mut tile: TileRef<'a> = g.grid.at(i, j);
+                        if (((!tile.is_null() && tile::active(g, tile))
+                            && unsafe { g.tile_id_sets.friendly_fairy_can_lure_to.r() }.at((tile.type_.get() as i32) as usize).get())
+                            && scene_metrics::is_valid_for_ore_finder(g, tile))
+                        {
+                            let mut position_in_world: Vector2 = Vector2::op_addition(
+                                Vector2::new_f32_f32((((i * 16i32) + 8i32) as f32), (((j * 16i32) + 8i32) as f32)),
+                                utils::next_vector2_circular(g, g.rand().clone(), 16.0f32, 16.0f32),
+                            );
+                            {
+                                let mut num: f32 = 0.0f32;
+                                while (num < 0.5f32) {
+                                    {
+                                        let n4_: bool = true;
+                                        let n5_: u8 = 47u8;
+                                        crate::given::note(g, "GameContent.Drawing.ParticleOrchestrator.RequestParticleSpawn", &[n4_ as u8 as f64, n5_ as f64]);
+                                    };
+                                    num += 1.0;
+                                }
+                            }
+                            j += 1;
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+}
+
+/// `Projectile.RainbowBoulder_JumpToEnemy` (Projectile.cs:20324).
+#[inline]
+pub fn rainbow_boulder_jump_to_enemy<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut npc_proj: Ref<npc::Object>) {
+    projectile::rainbow_boulder_jump_to_position(g, this, npc::entity_get_center(g, &npc_proj), npc_proj.velocity.get());
+}
+
+/// `Projectile.RainbowBoulder_JumpToPlayer` (Projectile.cs:20319).
+#[inline]
+pub fn rainbow_boulder_jump_to_player<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut player: Ref<player::Object>) {
+    projectile::rainbow_boulder_jump_to_position(g, this, player::entity_get_center(g, &player), player.position.get());
+}
+
+/// `Projectile.RainbowBoulder_JumpToPosition` (Projectile.cs:20340).
+pub fn rainbow_boulder_jump_to_position<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut target_position: Vector2, mut target_velocity: Vector2) {
+    let mut v: Vector2 = Vector2::op_subtraction(target_position, projectile::entity_get_center(g, this));
+    let mut num: i32 = 32i32;
+    let mut num2: f32 = utils::remap_f32_f32_f32_f32_f32_bool(g, v.length(), 0.0f32, 200.0f32, 4.0f32, (num as f32), true);
+    let mut num3: f32 = (v.length() / num2);
+    let mut y: f32 = 0.6f32;
+    this.velocity.set(Vector2::op_multiply_vector2_f32(
+        utils::safe_normalize_vector2_vector2(g, v, Vector2::op_multiply_vector2_f32(Vector2::unit_y(), (-1.0f32))),
+        num2,
+    ));
+    if (this.owner.get() == g.main.my_player.get()) {
+        {
+            let n1_: bool = false;
+            let n2_: u8 = 50u8;
+            crate::given::note(g, "GameContent.Drawing.ParticleOrchestrator.RequestParticleSpawn", &[n1_ as u8 as f64, n2_ as f64]);
+        };
+    }
+    let mut flag: bool = false;
+    {
+        let mut num4: f32 = 8.0f32;
+        while (num4 <= (num as f32)) {
+            let mut chase_results: utils_chase_results::Struct =
+                utils::get_chase_results(g, projectile::entity_get_center(g, this), num4, target_position, target_velocity);
+            if chase_results.interception_happens {
+                this.velocity.set(chase_results.chaser_velocity);
+                this.velocity.set(utils::factor_acceleration(g, this.velocity.get(), chase_results.interception_time, Vector2::new_f32_f32(0.0f32, y), 0i32));
+                num3 = (i32_f64(((chase_results.interception_time - 2.0f32) as f64)) as f32);
+                flag = true;
+            }
+            num4 = (num4 + 2.0f32);
+        }
+    }
+    if !flag {
+        this.velocity.set(utils::factor_acceleration(g, this.velocity.get(), math::min_f32(120.0f32, num3), Vector2::new_f32_f32(0.0f32, y), 0i32));
+    }
+    unsafe { this.ai.r() }.at((1i32) as usize).set(num3);
+    this.net_update.set(true);
+}
+
+/// `Projectile.RainbowBoulder_JumpToTreasure` (Projectile.cs:20335).
+#[inline]
+pub fn rainbow_boulder_jump_to_treasure<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut point: Point) {
+    projectile::rainbow_boulder_jump_to_position(g, this, utils::to_world_coordinates_point_f32_f32(g, point, 8.0f32, 8.0f32), Vector2::zero());
+}
+
+/// `Projectile.RainbowBoulder_PerformSmartBounce` (Projectile.cs:20229).
+pub fn rainbow_boulder_perform_smart_bounce<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    projectile::rainbow_boulder_prevent_spam(g, this);
+    if !this.active.get() {
+        return;
+    }
+    projectile::rainbow_boulder_highlight_nearby_treasure(g, this);
+    let mut closest_player: Ref<player::Object> = Default::default();
+    let mut play_area: Rectangle = Default::default();
+    let mut close_to_me: Rectangle = Default::default();
+    projectile::rainbow_boulder_get_areas(g, this, &mut closest_player, &mut play_area, &mut close_to_me);
+    let mut num: f32 = cut("not translated: Projectile.cs:20238 `float.PositiveInfinity`: a float constant (FieldReference)");
+    let mut num2: f32 = cut("not translated: Projectile.cs:20239 `float.PositiveInfinity`: a float constant (FieldReference)");
+    let mut n_pc: Ref<npc::Object> = Default::default();
+    let mut n_pc2: Ref<npc::Object> = Default::default();
+    {
+        let mut i: i32 = 0i32;
+        while (i < g.main.max_np_cs.get()) {
+            let mut n_pc3: Ref<npc::Object> = unsafe { g.main.npc.r() }.at((i) as usize).get();
+            cut::<()>("not translated: Projectile.cs:20245 `this`: the construct (Conversion)");
+            let mut num3: f32 = player::entity_distance(g, &closest_player, npc::entity_get_center(g, &n_pc3));
+            if !(num <= num3) {
+                num = num3;
+                n_pc = n_pc3.clone();
+                if (!npc::entity_get_hitbox(g, &n_pc3).intersects_rectangle(close_to_me) && (num2 > num3)) {
+                    num2 = num3;
+                    n_pc2 = n_pc3.clone();
+                }
+            }
+            i += 1;
+        }
+    }
+    if (!n_pc.is_null() || !n_pc2.is_null()) {
+        let mut n_pc4: Ref<npc::Object> = n_pc.clone();
+        projectile::rainbow_boulder_jump_to_enemy(g, this, n_pc4.clone());
+        return;
+    }
+    let mut play_area2: Rectangle = play_area;
+    play_area2.x = (play_area2.x / 16i32);
+    play_area2.y = (play_area2.y / 16i32);
+    play_area2.width = (play_area2.width / 16i32);
+    play_area2.height = (play_area2.height / 16i32);
+    let mut treasure_coords: Point = Default::default();
+    if projectile::rainbow_boulder_get_treasure_coords(g, this, play_area2, &mut treasure_coords) {
+        projectile::rainbow_boulder_jump_to_treasure(g, this, treasure_coords);
+    } else if (projectile::entity_distance(g, this, player::entity_get_center(g, &closest_player)) < 3000.0f32) {
+        projectile::rainbow_boulder_jump_to_player(g, this, closest_player.clone());
+    }
+}
+
+/// `Projectile.RainbowBoulder_PreventSpam` (Projectile.cs:20141).
+#[inline]
+pub fn rainbow_boulder_prevent_spam<'a>(g: &'a Gen, this: &Ref<projectile::Object>) {
+    let mut num: i32 = 7i32;
+    let mut num2: i32 = 0i32;
+    let mut value: Rectangle = utils::centered_rectangle_vector2_vector2(g, projectile::entity_get_center(g, this), Vector2::new_f32_f32(6000.0f32, 6000.0f32));
+    {
+        let mut i: i32 = 0i32;
+        'l1: while (i < 1000i32) {
+            if (num2 >= num) {
+                break 'l1;
+            }
+            if (i != this.who_am_i.get()) {
+                let mut projectile: Ref<projectile::Object> = unsafe { g.main.projectile.r() }.at((i) as usize).get();
+                if (((projectile.active.get() && (projectile.owner.get() == this.owner.get())) && (projectile.type_.get() == this.type_.get()))
+                    && projectile::entity_get_hitbox(g, &projectile).intersects_rectangle(value))
+                {
+                    num2 += 1;
+                }
+            }
+            i += 1;
+        }
+    }
+    if (num2 >= num) {
+        projectile::kill(g, this);
+    }
 }
 
 /// `Projectile.ResetLocalNPCHitImmunity` (Projectile.cs:44527).
@@ -9164,6 +14274,85 @@ pub fn track_minion_spawn_source<'a>(g: &'a Gen, this: &Ref<projectile::Object>,
         && (spawn_source.clone().is(&["EntitySource_ItemUse", "EntitySource_ItemUse_WithAmmo"]) && cut::<bool>("later: what an EntitySource_ItemUse says")))
     {
         this.minion_spawn_info.set(minion_spawn_from_inventory_item::new_item(g, cut::<Ref<item::Object>>("DataStructures.EntitySource_ItemUse.Item")));
+    }
+}
+
+/// `Projectile.UpdatePosition` (Projectile.cs:20551).
+pub fn update_position<'a>(g: &'a Gen, this: &Ref<projectile::Object>, mut wet_velocity: Vector2) {
+    if (((((((((((((((((this.ai_style.get() == 4i32) || (this.ai_style.get() == 38i32)) || (this.ai_style.get() == 84i32))
+        || (this.ai_style.get() == 148i32))
+        || ((this.ai_style.get() == 7i32) && (unsafe { this.ai.r() }.at((0i32) as usize).get() == 2.0f32)))
+        || ((((this.type_.get() == 440i32) || (this.type_.get() == 449i32)) || (this.type_.get() == 606i32))
+            && (unsafe { this.ai.r() }.at((1i32) as usize).get() == 1.0f32)))
+        || ((this.ai_style.get() == 93i32) && (unsafe { this.ai.r() }.at((0i32) as usize).get() < 0.0f32)))
+        || (this.type_.get() == 540i32))
+        || (this.type_.get() == 756i32))
+        || (this.type_.get() == 818i32))
+        || (this.type_.get() == 856i32))
+        || (this.type_.get() == 961i32))
+        || (this.type_.get() == 1041i32))
+        || (this.type_.get() == 1125i32))
+        || (this.type_.get() == 933i32))
+        || (this.type_.get() == 1100i32))
+        || unsafe { g.projectile_id_sets.is_a_golf_ball.r() }.at((this.type_.get()) as usize).get())
+    {
+        return;
+    }
+    if this.wet.get() {
+        this.position.set(Vector2::op_addition(this.position.get(), wet_velocity));
+    } else {
+        this.position.set(Vector2::op_addition(this.position.get(), this.velocity.get()));
+    }
+    if (this.correct_slope_collision.get() && this.tile_collide.get()) {
+        let mut fall: bool = false;
+        if (this.ai_style.get() == 62i32) {
+            fall = true;
+        }
+        match this.type_.get() {
+            317i32 | 387i32 | 388i32 | 533i32 | 759i32 | 1098i32 => {
+                fall = true;
+            }
+            _ => {}
+        }
+        let mut resize_anchor: Vector2 = Default::default();
+        let mut col_width: i32 = Default::default();
+        let mut col_height: i32 = Default::default();
+        projectile::get_collision_params(g, this, &mut resize_anchor, &mut col_width, &mut col_height);
+        let mut vector: Vector2 = Vector2::op_subtraction(
+            Vector2::op_division_vector2_f32(projectile::entity_get_size(g, this), 2.0f32),
+            Vector2::op_multiply_vector2_vector2(Vector2::new_f32_f32((col_width as f32), (col_height as f32)), resize_anchor),
+        );
+        this.position.set(Vector2::op_addition(this.position.get(), vector));
+        let mut vector2: Vector4 = collision::slope_collision(g, this.position.get(), this.velocity.get(), col_width, col_height, 0.0f32, fall, false);
+        {
+            let v_ = &this.position;
+            let w_ = vector2.x;
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &this.position;
+            let w_ = vector2.y;
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &this.velocity;
+            let w_ = vector2.z;
+            let mut t_ = v_.get();
+            t_.x = w_;
+            v_.set(t_);
+        }
+        {
+            let v_ = &this.velocity;
+            let w_ = vector2.w;
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+        this.position.set(Vector2::op_subtraction(this.position.get(), vector));
     }
 }
 

@@ -48,3 +48,41 @@ pub fn new<'a>(g: &'a Gen) -> Ref<leashed_entity::Object> {
     init(g, &o_);
     o_
 }
+
+/// `GameContent.LeashedEntities.FlyerLeashedCritter.PickNewTarget` (FlyerLeashedCritter.cs:52).
+#[inline]
+pub fn pick_new_target<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>) {
+    let mut num: bool = ((this.flyer_leashed_critter_has_ground_bias.get()
+        && ((this.anchor_position.get().y as i32) == (this.leashed_critter_target_position.get().y as i32)))
+        && (cut::<i32>("Utilities.LCG32Random.Next") != 0i32));
+    this.leashed_critter_target_position.set(point16::new_i32_i32(
+        g,
+        ((this.anchor_position.get().x as i32) + cut::<i32>("Utilities.LCG32Random.Next")),
+        ((this.anchor_position.get().y as i32) + cut::<i32>("Utilities.LCG32Random.Next")),
+    ));
+    if num {
+        {
+            let v_ = &this.leashed_critter_target_position;
+            let w_ = this.anchor_position.get().y;
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+    }
+}
+
+/// `GameContent.LeashedEntities.FlyerLeashedCritter.Spawn` (FlyerLeashedCritter.cs:42).
+#[inline]
+pub fn spawn<'a>(g: &'a Gen, this: &Ref<leashed_entity::Object>, mut newly_added: bool) {
+    leashed_critter::spawn(g, this, newly_added);
+    if !world_gen::solid_tile_allow_platform_top_frame(g, (this.anchor_position.get().x as i32), ((this.anchor_position.get().y as i32) + 1i32)) {
+        {
+            let v_ = &this.velocity;
+            let w_ = 0.0001f32;
+            let mut t_ = v_.get();
+            t_.y = w_;
+            v_.set(t_);
+        }
+    }
+    flyer_leashed_critter::pick_new_target(g, this);
+}

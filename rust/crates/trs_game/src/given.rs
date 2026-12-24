@@ -179,21 +179,6 @@ pub fn town_npc_data(g: &Game, type_: i32, slot: i32) {
     n.needs_unique_info_update.set(true);
 }
 
-/// `TileObjectData.GetStyleOverride` of a tile's own table entry, called: `GetStyle_Detritus`, `GetStyle_SmallPiles`, `GetStyle_Stalactite`.
-pub fn tile_style(g: &Game, tile: &TileRef, data: &Ref<tile_object_data::Object>) -> Option<Ref<tile_object_data::Object>> {
-    let y = tile.frame_y.get();
-    let sub = match tile.type_.get() {
-        233 if y >= 36 => 0,
-        185 if y >= 18 => 0,
-        165 if y >= 90 => 2,
-        165 if y >= 72 => 1,
-        165 if y >= 36 => 0,
-        165 | 185 | 233 => return Some(data.clone()),
-        _ => return None,
-    };
-    Some(tile_object_data::get_sub_tiles2(g, data).get(sub))
-}
-
 /// `SetFactory.CreateCustomSet`: a table with one value everywhere, then the values of single entries.
 pub fn custom_set<T: Clone + Default>(f: &Ref<crate::state::set_factory::Object>, usual: T, own: Vec<(usize, T)>) -> Arr<T> {
     let mut v = vec![usual; f.size.get() as usize];
@@ -220,4 +205,25 @@ pub fn letter(c: u16) -> Str {
 pub fn new_hash() -> i32 {
     use std::hash::{BuildHasher, Hasher};
     std::collections::hash_map::RandomState::new().build_hasher().finish() as i32
+}
+
+/// What `Array.Copy` takes: `T[]` and `T[,]`.
+pub trait Cells {
+    fn copy_first(&self, to: &Self, n: usize);
+}
+impl<T: Clone> Cells for Arr<T> {
+    fn copy_first(&self, to: &Self, n: usize) {
+        (0..n).for_each(|i| to.at(i).set(self.at(i).get()));
+    }
+}
+impl<T: Clone + Default> Cells for trs_worldgen::rt::Arr2<T> {
+    fn copy_first(&self, to: &Self, n: usize) {
+        let (w, tw) = (self.get_length(1) as usize, to.get_length(1) as usize);
+        (0..n).for_each(|i| to.at((i / tw) as i32, (i % tw) as i32).set(self.at((i / w) as i32, (i % w) as i32).get()));
+    }
+}
+
+/// `Array.Copy(from, to, n)`.
+pub fn copy_array<A: Cells>(from: &A, to: &A, n: i32) {
+    from.copy_first(to, n as usize);
 }

@@ -24,7 +24,30 @@ pub fn drop_item<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
     this.te_food_platter_item.set(item::new(g));
 }
 
+/// `GameContent.Tile_Entities.TEFoodPlatter.Hook_AfterPlacement` (TEFoodPlatter.cs:21).
+#[inline]
+pub fn hook_after_placement<'a>(g: &'a Gen, mut x: i32, mut y: i32, mut type_: i32, mut style: i32, mut direction: i32, mut alternate: i32) -> i32 {
+    return tile_entity::place(g, x, y, crate::given::entity_id::TE_FOOD_PLATTER);
+}
+
 /// Whether the object is a `GameContent.Tile_Entities.TEFoodPlatter`.
 pub fn is(o: &Ref<tile_entity::Object>) -> bool {
     !o.is_null() && matches!(o.kind.get(), tile_entity::KIND_TE_FOOD_PLATTER)
+}
+
+/// `GameContent.Tile_Entities.TEFoodPlatter..ctor` (TEFoodPlatter.cs:11).
+pub fn init<'a>(g: &'a Gen, this: &Ref<tile_entity::Object>) {
+    this.te_food_platter_item.set(item::new(g));
+}
+
+/// `GameContent.Tile_Entities.TEFoodPlatter..ctor` (TEFoodPlatter.cs:11).
+#[inline]
+pub fn new<'a>(g: &'a Gen) -> Ref<tile_entity::Object> {
+    let o_ = {
+        let o_ = Ref::new(tile_entity::Object::default());
+        o_.kind.set(tile_entity::KIND_TE_FOOD_PLATTER);
+        o_
+    };
+    init(g, &o_);
+    o_
 }
