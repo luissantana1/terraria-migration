@@ -8,3 +8,26 @@ pub struct Struct {
     pub stack: i32,
 }
 trs_worldgen::struct_val!(Struct { item_id_or_recipe_group = "itemIdOrRecipeGroup", stack = "stack" });
+
+/// `Recipe+RequiredItemEntry.get_IsRecipeGroup` (Recipe.cs:21).
+#[inline]
+pub fn get_is_recipe_group<'a>(g: &'a Gen, this: &mut recipe_required_item_entry::Struct) -> bool {
+    return (this.item_id_or_recipe_group >= g.recipe_group.fake_item_id_offset.get());
+}
+
+/// `Recipe+RequiredItemEntry.get_RecipeGroup` (Recipe.cs:23).
+#[inline]
+pub fn get_recipe_group<'a>(g: &'a Gen, this: &mut recipe_required_item_entry::Struct) -> Ref<recipe_group::Object> {
+    return g.recipe_group.recipe_groups.get().get(&(this.item_id_or_recipe_group - g.recipe_group.fake_item_id_offset.get()));
+}
+
+/// `Recipe+RequiredItemEntry..ctor` (Recipe.cs:30).
+#[inline]
+pub fn new_i32_i32<'a>(g: &'a Gen, mut item_id_or_recipe_group: i32, mut stack: i32) -> recipe_required_item_entry::Struct {
+    let mut this = Struct::default();
+
+    this.item_id_or_recipe_group = item_id_or_recipe_group;
+    this.stack = stack;
+
+    this
+}

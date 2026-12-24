@@ -491,6 +491,9 @@ impl Vector3 {
     pub fn new_f32_f32_f32(x: f32, y: f32, z: f32) -> Self {
         Vector3 { x, y, z }
     }
+    pub fn one() -> Self {
+        Vector3 { x: 1.0, y: 1.0, z: 1.0 }
+    }
     pub fn zero() -> Self {
         Self::default()
     }

@@ -227,3 +227,105 @@ impl<T: Clone + Default> Cells for trs_worldgen::rt::Arr2<T> {
 pub fn copy_array<A: Cells>(from: &A, to: &A, n: i32) {
     from.copy_first(to, n as usize);
 }
+
+/// Runs a part of a very long method. Not inlined: the compiler takes the parts one by one.
+#[inline(never)]
+pub fn apart(part: impl FnOnce()) {
+    part()
+}
+
+/// `Utils.MapArray`.
+pub fn map_array<T: Clone, R: Clone>(a: &Arr<T>, f: impl Fn(T) -> R) -> Arr<R> {
+    Arr::from_vec((0..a.len() as usize).map(|i| f(a.at(i).get())).collect())
+}
+
+/// `GameShaders.Armor.GetShaderIdFromItemId`: the shaders themselves are the client's.
+pub fn dye_id(item: i32) -> i32 {
+    dye_number(&DYES, item, 0) as i32
+}
+
+/// `GameShaders.Hair.GetShaderIdFromItemId`.
+pub fn hair_dye_id(item: i32) -> i16 {
+    dye_number(&HAIR_DYES, item, -1) as i16
+}
+
+/// `DyeInitializer.Load`, without the shaders.
+pub fn load_dyes(g: &Game) {
+    g.team_armor_shader_data.is_initialized.set(true);
+    // The dyes up to this one have colours to choose from.
+    let colorful = Arr::from_vec(vec![true; dye_id(3530) as usize + 1]);
+    let plain = g.item_id_sets.non_colorful_dye_items.get();
+    (0..plain.count()).for_each(|i| colorful.at(dye_id(plain.get(i)) as usize).set(false));
+    g.item_id_sets.colorful_dye_values.set(colorful);
+}
+
+/// `ItemVariants.VariantEntry.AnyConditionMet`: the conditions are lambdas on the world's seed flags.
+pub fn variant_wanted(g: &Game, entry: &Ref<crate::state::item_variants_variant_entry::Object>) -> bool {
+    let (m, v, list) = (&g.main, &g.item_variants, entry.conditions.get());
+    let known = [
+        (&v.remix_world, m.remix_world.get()),
+        (&v.get_good_world, m.get_good_world.get()),
+        (&v.mechdusa_world, m.remix_world.get() && m.get_good_world.get()),
+        (&v.skyblock_world, m.skyblock_world.get()),
+    ];
+    (0..list.count()).any(|i| known.iter().find(|k| k.0.get().same(&list.get(i))).unwrap_or_else(|| throw("a variant condition nobody knows")).1)
+}
+
+/// `ContentSamples.CreativeHelper.SetCreativeMenuOrder`: the items by group, in the order of their numbers within one.
+pub fn set_creative_menu_order(
+    g: &Game,
+    place: impl Fn(&Game, Ref<item::Object>) -> crate::state::content_samples_creative_helper_item_group_and_order_in_group::Struct,
+) {
+    let mut all: Vec<_> = (1..g.item_id.count.get() as i32)
+        .map(|i| {
+            let item = item::new(g);
+            item_set_defaults(g, &item, i, Default::default());
+            place(g, item)
+        })
+        .collect();
+    all.sort_by_key(|x| x.group);
+    all.into_iter().for_each(|x| g.content_samples.item_creative_sorting_id.get().set(x.item_type, x));
+}
+
+/// `CreativeItemSacrificesCatalog.Initialize`: how many of an item journey mode wants, from the game's own table of names and letters.
+pub fn research_counts(this: &Ref<crate::state::creative_item_sacrifices_catalog::Object>, table: &str, id: impl Fn(&str) -> Option<i32>) {
+    let counts = this.sacrifice_count_needed_by_item_id.get();
+    counts.clear();
+    for line in table.split(['\r', '\n']).filter(|l| !l.starts_with("//")) {
+        let cells: Vec<&str> = line.split('\t').collect();
+        let Some(item) = (cells.len() >= 3).then(|| id(cells[0])).flatten() else { continue };
+        let count = match cells[1].to_lowercase().as_str() {
+            "" | "a" => 50,
+            "b" => 25,
+            "c" => 5,
+            "d" => 1,
+            "e" => continue,
+            "f" => 2,
+            "g" => 3,
+            "h" => 10,
+            "i" => 15,
+            "j" => 30,
+            "k" => 99,
+            "l" => 100,
+            "m" => 200,
+            "n" => 20,
+            "o" => 400,
+            other => throw(&format!("There is no category for this item: {}, category: {other}", cells[0])),
+        };
+        counts.set(item, count);
+    }
+}
+
+/// `ArmorSetBonuses.BuildLookup`: the sets each item belongs to. An item that is found as a head and as a body keeps the later list, as in vanilla.
+pub fn build_set_lookup(g: &Game) {
+    let (none, all) = (Arr::from_vec(Vec::new()), g.armor_set_bonuses.all.get().to_vec());
+    let table = Arr::from_vec(vec![none.clone(); g.item_id.count.get() as usize]);
+    for part in 0..3 {
+        let item = |s: &Ref<crate::state::armor_set_bonus::Object>| [s.head.get(), s.body.get(), s.legs.get()][part];
+        let mut groups: std::collections::BTreeMap<i32, Vec<_>> = Default::default();
+        all.iter().for_each(|s| groups.entry(item(s)).or_default().push(s.clone()));
+        groups.into_iter().for_each(|(i, sets)| table.at(i as usize).set(Arr::from_vec(sets)));
+    }
+    table.at(0).set(none);
+    g.armor_set_bonuses.sets_containing.set(table);
+}

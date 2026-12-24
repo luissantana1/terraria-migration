@@ -9,3 +9,14 @@ pub struct Struct {
     pub order_in_group: i32,
 }
 trs_worldgen::struct_val!(Struct { item_type = "ItemType", group = "Group", order_in_group = "OrderInGroup" });
+
+/// `ID.ContentSamples+CreativeHelper+ItemGroupAndOrderInGroup..ctor` (ContentSamples.cs:97).
+#[inline]
+pub fn new<'a>(g: &'a Gen, mut item: Ref<item::Object>) -> content_samples_creative_helper_item_group_and_order_in_group::Struct {
+    let mut this = Struct::default();
+
+    this.item_type = item.type_.get();
+    this.group = content_samples_creative_helper::get_item_group(g, item.clone(), &mut this.order_in_group);
+
+    this
+}

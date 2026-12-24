@@ -26,7 +26,10 @@ fn main() {
     // Long chains of objects are walked by recursion.
     let code = std::thread::Builder::new().stack_size(1 << 30).spawn(check).unwrap().join().unwrap_or_else(|e| {
         use trs_worldgen::rt::{Exception, NotPorted};
-        println!("the check ended: {}", e.downcast_ref::<Exception>().map(|e| e.0.as_str()).or(e.downcast_ref::<NotPorted>().map(|e| e.0)).unwrap_or("a panic"));
+        println!(
+            "the check ended: {}",
+            e.downcast_ref::<Exception>().map(|e| e.0.as_str()).or(e.downcast_ref::<NotPorted>().map(|e| e.0)).unwrap_or("a panic")
+        );
         101
     });
     std::process::exit(code);
@@ -87,8 +90,15 @@ fn check() -> i32 {
             None => println!("  Main.rand is ANOTHER STREAM than vanilla's"),
         }
         bad |= steps.is_none();
-        // A hook that is not vanilla's must be found.
+        // One wrong value at a time must be found as exactly one more difference.
         let was = count();
+        let mut found = |what: &str, spoil: &dyn Fn(), mend: &dyn Fn()| {
+            spoil();
+            let ok = count() == was + 1;
+            mend();
+            println!("  {what} spoiled: {}", if ok { "found" } else { "NOT FOUND" });
+            bad |= !ok;
+        };
         let hooks = (0..g.tile_object_data.data.get().count())
             .map(|i| g.tile_object_data.data.get().get(i))
             .filter(|o| !o.is_null() && !o.placement_hooks.get().is_null())
@@ -98,11 +108,16 @@ fn check() -> i32 {
         let kept = hooks.check.get();
         let mut other = kept.clone();
         other.hook = trs_worldgen::rt::Fun::Null;
-        hooks.check.set(other);
-        let ok = count() == was + 1;
-        hooks.check.set(kept);
-        println!("  a tile's placement hook spoiled: {}", if ok { "found" } else { "NOT FOUND" });
-        bad |= !ok;
+        found("a tile's placement hook", &|| hooks.check.set(other.clone()), &|| hooks.check.set(kept.clone()));
+        let set = g.armor_set_bonuses.all.get().get(100);
+        let effect = set.effect.get();
+        found("what an armour set does", &|| set.effect.set(trs_worldgen::rt::Fun::Null), &|| set.effect.set(effect.clone()));
+        let how = g.mount.mounts.get().at(6).get().delegations.get();
+        let dust = how.minecart_dust.get();
+        found("a minecart's dust", &|| how.minecart_dust.set(trs_worldgen::rt::Fun::Null), &|| how.minecart_dust.set(dust.clone()));
+        let made = g.main.recipe.get().at(3000).get().create_item.get();
+        let stack = made.stack.get();
+        found("how many a recipe makes", &|| made.stack.set(stack + 1), &|| made.stack.set(stack));
     } else {
         // One wrong value at a time must be found as exactly one more difference.
         let count = || g.differences(&s).len();

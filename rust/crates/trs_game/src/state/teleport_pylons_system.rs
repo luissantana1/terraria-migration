@@ -134,15 +134,20 @@ pub fn update_pylons_list_and_broadcast_changes<'a>(g: &'a Gen, this: &Ref<telep
         this.pylons_old.set(s_);
     };
     this.pylons.get().clear();
-    let mut pylon_type: u8 = Default::default();
-    cut::<()>("not translated: TeleportPylonsSystem.cs:64 `foreach (TileEntity value in TileEntity.ByPosition.Values) { if (value is TETeleportationP...`: foreach over System.Collections.Generic.Dictionary<Terraria.DataStructures.Point16, Terraria.DataStructures.TileEntity>.ValueCollection (Loop)");
+    'l1: for e_ in g.tile_entity.by_position.get().to_list().to_vec() {
+        let mut value = e_.value;
+        {
+            let mut pylon_type: u8 = Default::default();
+            cut::<()>("not translated: TeleportPylonsSystem.cs:66 `TETeleportationPylon tETeleportationPylon`: a pattern (DeclarationPattern)");
+        }
+    }
     let mut enumerable: List<teleport_pylon_info::Struct> =
         cut("not translated: TeleportPylonsSystem.cs:76 `_pylonsOld.Except(_pylons)`: the query Except/v (Invocation)");
     cut::<()>("not translated: TeleportPylonsSystem.cs:77 `_pylons.Except(_pylonsOld)`: the query Except/v (Invocation)");
     {
-        let s2_ = enumerable.clone();
-        for i2_ in 0..s2_.count() {
-            let mut item3: teleport_pylon_info::Struct = s2_.get(i2_);
+        let s3_ = enumerable.clone();
+        for i3_ in 0..s3_.count() {
+            let mut item3: teleport_pylon_info::Struct = s3_.get(i3_);
             cut::<()>("Net.NetManager.BroadcastOrLoopback");
         }
     }

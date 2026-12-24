@@ -10,7 +10,6 @@ Terraria.Achievements.AchievementManager._serializerSettings	the type Newtonsoft
 Terraria.Chest._particlePool	outside: Terraria.Graphics.Renderers.ParticlePool<Terraria.Graphics.Renderers.RoomCheckParticle>
 Terraria.DataStructures.ActiveSections.SectionActivated	an event
 Terraria.DataStructures.ArmorSetBonus.Description	outside: Terraria.Localization.LocalizedText
-Terraria.DataStructures.ArmorSetBonus.Effect	a delegate
 Terraria.DataStructures.ArmorSetBonus.ItemSetBonusDecidedBy	outside: Terraria.Localization.LocalizedText[]
 Terraria.DataStructures.ArmorSetBonus.ItemSetBonusEquipped	outside: Terraria.Localization.LocalizedText
 Terraria.DataStructures.ArmorSetBonus.ItemSetBonusGeneral	outside: Terraria.Localization.LocalizedText
@@ -303,14 +302,6 @@ Terraria.Mount+MountData.frontTexture	outside: ReLogic.Content.Asset<Microsoft.X
 Terraria.Mount+MountData.frontTextureExtra	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
 Terraria.Mount+MountData.frontTextureExtraGlow	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
 Terraria.Mount+MountData.frontTextureGlow	outside: ReLogic.Content.Asset<Microsoft.Xna.Framework.Graphics.Texture2D>
-Terraria.Mount+MountDelegatesData.DashDust	a delegate
-Terraria.Mount+MountDelegatesData.HandPosition	a delegate
-Terraria.Mount+MountDelegatesData.MinecartBumperSound	a delegate
-Terraria.Mount+MountDelegatesData.MinecartDust	a delegate
-Terraria.Mount+MountDelegatesData.MinecartJumpingSound	a delegate
-Terraria.Mount+MountDelegatesData.MinecartLandingSound	a delegate
-Terraria.Mount+MountDelegatesData.MouthPosition	a delegate
-Terraria.Mount+MountDelegatesData.PlayerSize	a delegate
 Terraria.Mount._mountSpecificData	outside: object
 Terraria.NPC.DeathSound	outside: Terraria.Audio.LegacySoundStyle
 Terraria.NPC.HitSound	outside: Terraria.Audio.LegacySoundStyle

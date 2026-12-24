@@ -30,3 +30,26 @@ pub fn class_start<'a>(g: &'a Gen) {
         return;
     }
 }
+
+/// `DataStructures.WingStats..ctor` (WingStats.cs:3).
+#[inline]
+pub fn new<'a>(
+    g: &'a Gen,
+    mut fly_time: i32,
+    mut fly_speed_override: f32,
+    mut acceleration_multiplier: f32,
+    mut has_hold_down_hover_features: bool,
+    mut hover_fly_speed_override: f32,
+    mut hover_acceleration_multiplier: f32,
+) -> wing_stats::Struct {
+    let mut this = Struct::default();
+
+    this.fly_time = fly_time;
+    this.acc_run_speed_override = fly_speed_override;
+    this.acc_run_acceleration_mult = acceleration_multiplier;
+    this.has_down_hover_stats = has_hold_down_hover_features;
+    this.down_hover_speed_override = hover_fly_speed_override;
+    this.down_hover_acceleration_mult = hover_acceleration_multiplier;
+
+    this
+}

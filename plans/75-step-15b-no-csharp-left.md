@@ -198,3 +198,15 @@ translated and as a native module (defaults, kills, hits), each step decides whi
 - **The start check** now differs in one field only (`TownNPCProfiles.Instance`). `--initialize` still exits 1 until 15b-2d; it also says whether `Main.rand` is vanilla's stream and spoils one placement hook on every run, which must be found.
 - **Not covered:** the methods behind the hooks are translated, but only their names are compared, no scene plays them yet (15b-4). `Main.shop` is not in the state (15b-7). Favourites files: 15b-3. Launch parameters: 15b-9.
 - **Checks:** both translator outputs up to date; crate tests; ten generated worlds; `game_state_check` on `new` and `played`; `tools/game-calls.sh` with seeds 12345 and 777; server, host and client build.
+
+## 15b-2c status (2026-12-24): done
+
+Recipes, recipe groups, research counts, `ItemID.Sets`, item animations, armour sets, mounts, minecarts, wings, dyes, currency and the second pass over the sample items are vanilla's. **14 of 2,991 static fields still differ after `Main.Initialize`, from 89:** the 12 of 15b-2d and the 2 of 15b-7 (table in "15b-2b status").
+
+- **Very long methods:** the 3,603 recipes are one method of 14,600 lines, and the compiler did not finish it in 10 minutes. The translator now cuts a body of more than 1,500 statements into parts of 150 (`given::apart`, not inlined); the optimised build of `trs_game` takes 1.5 to 2 minutes.
+- **What armour sets and mounts do to a player** stands in the tables as the method's name (`Fun::Cut`) and is compared by it. Calling one ends the run with its name until 15b-5 (`later` in `play.txt`: `ArmorSetBonuses.Benefits`, `DelegateMethods.Minecart` and `.Mount`, `Mount.Meowcart*`).
+- **By hand in `given.rs`:** `load_dyes` (what `DyeInitializer` leaves in the state, without shaders), `research_counts` (reads the game's own table, written as `state/sacrifices.txt` by the translator), `build_set_lookup`, `set_creative_menu_order`, `variant_wanted`. Each result is compared with vanilla's, except `variant_wanted`: these states are of a normal world, so the seed variants of items are not covered here.
+- **Mistake found and fixed:** the hair dye numbers in `trs_worldgen/src/items.rs` were off by one (vanilla registers the twilight dye 3259 last, not first). The generator and the translated item defaults used that table; the client's table (`trs_present::dye_table`) was right.
+- **Left out of the state:** the names of recipe groups (`RecipeGroup.GetText`, the client's text); `ItemSorting.SetupWhiteLists` and `ItemRarity.Initialize` are only noted as effects (sorting belongs to 15b-5, colours to the client).
+- **The check** also spoils an armour set's effect, a minecart's dust and a recipe's count on every run; each is found.
+- **Checks:** both translator outputs up to date; crate tests; ten generated worlds; `game_state_check` on `new` and `played`; `tools/game-calls.sh` with seeds 12345 and 777; server, host and client build.

@@ -3018,7 +3018,28 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
-/// Not translated yet: `Terraria.ID.ItemID.Sets.PostSetupContent`.
+/// `ID.ItemID+Sets.PostSetupContent` (ItemID.cs:1424).
+#[inline]
 pub fn post_setup_content<'a>(g: &'a Gen) {
-    cut("later: Terraria.ID.ItemID.Sets.PostSetupContent")
+    {
+        let mut i: i32 = 0i32;
+        while (i < (g.item_id.count.get() as i32)) {
+            let mut item: Ref<item::Object> = g.content_samples.items_by_type.get().get(&i);
+            let mut tile_type: i32 = (-1i32);
+            let mut tile_style: i16 = 0i16;
+            if (item.create_tile.get() >= 0i32) {
+                tile_type = item.create_tile.get();
+            }
+            if (item.place_style.get() >= 0i32) {
+                tile_style = (item.place_style.get() as i16);
+            }
+            g.item_id_sets.derived_placement_details.get().at((i) as usize).set({
+                let mut o_ = placement_details::Struct::default();
+                o_.tile_type = tile_type;
+                o_.tile_style = tile_style;
+                o_
+            });
+            i += 1;
+        }
+    }
 }

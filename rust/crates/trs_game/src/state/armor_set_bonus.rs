@@ -5,6 +5,7 @@ use super::*;
 #[derive(Default)]
 pub struct Object {
     pub body: Var<i32>,
+    pub effect: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>>,
     pub head: Var<i32>,
     pub legs: Var<i32>,
     pub primary_part: Var<i32>,
@@ -12,6 +13,7 @@ pub struct Object {
 impl trs_worldgen::check::Fields for Object {
     fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
         f("Body", &self.body);
+        f("Effect", &self.effect);
         f("Head", &self.head);
         f("Legs", &self.legs);
         f("PrimaryPart", &self.primary_part);
@@ -23,4 +25,15 @@ pub fn class_start<'a>(g: &'a Gen) {
     if !g.first_use("Terraria.DataStructures.ArmorSetBonus") {
         return;
     }
+}
+
+/// `DataStructures.ArmorSetBonus.Create` (ArmorSetBonus.cs:229).
+#[inline]
+pub fn create<'a>(
+    g: &'a Gen,
+    mut effect: Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>,
+    mut text_key: Str,
+    mut primary_part: i32,
+) -> Ref<armor_set_bonus_builder::Object> {
+    return armor_set_bonus_builder::new(g, effect.clone(), text_key.clone(), primary_part);
 }

@@ -1217,6 +1217,21 @@ pub fn pick_an_item_slot_to_spawn_item_on<'a>(g: &'a Gen) -> i32 {
     return num;
 }
 
+/// `Item.Refresh` (Item.cs:49957).
+#[inline]
+pub fn refresh<'a>(g: &'a Gen, this: &Ref<item::Object>, mut only_if_variant_changed: bool) {
+    if (!item::get_is_air(g, this) && (!only_if_variant_changed || !item_variants::select_variant(g, this.type_.get()).same(&this.variant.get()))) {
+        let mut flag: bool = this.favorited.get();
+        let mut num: i32 = this.stack.get();
+        let mut num2: i32 = this.type_.get();
+        let mut prefix_we_want: i32 = (this.prefix.get() as i32);
+        crate::given::item_set_defaults(g, this, num2, Default::default());
+        crate::given::item_prefix_i32(g, this, prefix_we_want);
+        this.stack.set(num);
+        this.favorited.set(flag);
+    }
+}
+
 /// `Item.RequestNewItem` (Item.cs:49651).
 #[inline]
 pub fn request_new_item<'a>(

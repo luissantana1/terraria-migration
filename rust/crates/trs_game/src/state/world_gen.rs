@@ -12665,7 +12665,7 @@ pub fn check_orb<'a>(g: &'a Gen, mut i: i32, mut j: i32, mut type_: i32) {
                         }
                     }
                 } else {
-                    let mut localized_text: Cut = cut::<Cut>("Lang.misc[10]");
+                    let mut localized_text: Cut = Cut;
                     if (g.world_gen.shadow_orb_count.get() == 2i32) {}
                     {
                         let n12_: i32 = (-1i32);

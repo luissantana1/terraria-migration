@@ -98,6 +98,31 @@ pub fn get_variants<'a>(g: &'a Gen, mut item_id: i32) -> List<Ref<item_variants_
     };
 }
 
+/// `GameContent.Items.ItemVariants.SelectVariant` (ItemVariants.cs:89).
+#[inline]
+pub fn select_variant<'a>(g: &'a Gen, mut item_id: i32) -> Ref<item_variant::Object> {
+    if !{
+        let k_ = item_id;
+        k_ >= 0 && k_ < g.item_variants.variants.get().len()
+    } {
+        return Default::default();
+    }
+    let mut list: List<Ref<item_variants_variant_entry::Object>> = unsafe { g.item_variants.variants.r() }.at((item_id) as usize).get();
+    if list.is_null() {
+        return Default::default();
+    }
+    {
+        let s1_ = list.clone();
+        for i1_ in 0..s1_.count() {
+            let mut item: Ref<item_variants_variant_entry::Object> = s1_.get(i1_);
+            if crate::given::variant_wanted(g, &item) {
+                return item.variant.get();
+            }
+        }
+    }
+    return Default::default();
+}
+
 /// `GameContent.Items.ItemVariants..cctor` (ItemVariants.cs:110).
 pub fn static_new<'a>(g: &'a Gen) {
     g.item_variants.variants.set(Arr::<List<Ref<item_variants_variant_entry::Object>>>::new((g.item_id.count.get() as i32)));

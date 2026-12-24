@@ -145,3 +145,465 @@ pub fn class_start<'a>(g: &'a Gen) {
         })
     });
 }
+
+/// `ID.ContentSamples+CreativeHelper.GetItemGroup` (ContentSamples.cs:128).
+pub fn get_item_group<'a>(g: &'a Gen, mut item: Ref<item::Object>, order_in_group: &mut i32) -> i32 {
+    (*order_in_group) = 0i32;
+    let mut num: i32 = g.content_samples_creative_helper.manual_boss_spawn_items_order.get().index_of(&item.type_.get());
+    if (num != (-1i32)) {
+        (*order_in_group) = num;
+        return 90i32;
+    }
+    let mut num2: i32 = g.content_samples_creative_helper.manual_golf_items_order.get().index_of(&item.type_.get());
+    if (num2 != (-1i32)) {
+        (*order_in_group) = num2;
+        return 900i32;
+    }
+    let mut num3: i32 = unsafe { g.item_id_sets.sorting_priority_wiring.r() }.at((item.type_.get()) as usize).get();
+    if (num3 != (-1i32)) {
+        (*order_in_group) = (-num3);
+        return 200i32;
+    }
+    if (item.type_.get() == 3620i32) {
+        return 200i32;
+    }
+    if (((((((((((item.type_.get() == 327i32) || (item.type_.get() == 329i32)) || (item.type_.get() == 1141i32)) || (item.type_.get() == 1533i32))
+        || (item.type_.get() == 1537i32))
+        || (item.type_.get() == 1536i32))
+        || (item.type_.get() == 1534i32))
+        || (item.type_.get() == 1535i32))
+        || (item.type_.get() == 3092i32))
+        || (item.type_.get() == 3091i32))
+        || (item.type_.get() == 4714i32))
+    {
+        (*order_in_group) = (-item.rare.get());
+        return 2000i32;
+    }
+    if ((((item.type_.get() == 985i32) || (item.type_.get() == 3079i32)) || (item.type_.get() == 3005i32)) || (item.type_.get() == 3080i32)) {
+        return 140i32;
+    }
+    if (((((item.type_.get() == 781i32) || (item.type_.get() == 783i32)) || (item.type_.get() == 780i32)) || (item.type_.get() == 782i32))
+        || (item.type_.get() == 784i32))
+    {
+        return 95i32;
+    }
+    if unsafe { g.item_id_sets.glowsticks.r() }.at((item.type_.get()) as usize).get() {
+        if (item.type_.get() == 282i32) {
+            (*order_in_group) = (-1i32);
+        }
+        return 25i32;
+    }
+    if ((((((((((((((item.type_.get() == 166i32) || (item.type_.get() == 3115i32)) || (item.type_.get() == 235i32)) || (item.type_.get() == 167i32))
+        || (item.type_.get() == 3547i32))
+        || (item.type_.get() == 2896i32))
+        || (item.type_.get() == 3196i32))
+        || (item.type_.get() == 4908i32))
+        || (item.type_.get() == 4909i32))
+        || (item.type_.get() == 4827i32))
+        || (item.type_.get() == 4826i32))
+        || (item.type_.get() == 4825i32))
+        || (item.type_.get() == 4423i32))
+        || (item.type_.get() == 4824i32))
+    {
+        return 40i32;
+    }
+    if (item.create_tile.get() == 376i32) {
+        return 60i32;
+    }
+    if ((((((item.type_.get() == 1774i32) || (item.type_.get() == 1869i32)) || (item.type_.get() == 4345i32)) || (item.type_.get() == 3093i32))
+        || (item.type_.get() == 4410i32))
+        || (item.type_.get() == 6142i32))
+    {
+        return 80i32;
+    }
+    if unsafe { g.item_id_sets.boss_bag.r() }.at((item.type_.get()) as usize).get() {
+        return 70i32;
+    }
+    if (((((((((((((item.type_.get() == 1115i32) || (item.type_.get() == 1114i32)) || (item.type_.get() == 1110i32)) || (item.type_.get() == 1112i32))
+        || (item.type_.get() == 1108i32))
+        || (item.type_.get() == 1107i32))
+        || (item.type_.get() == 1116i32))
+        || (item.type_.get() == 1109i32))
+        || (item.type_.get() == 1111i32))
+        || (item.type_.get() == 1118i32))
+        || (item.type_.get() == 1117i32))
+        || (item.type_.get() == 1113i32))
+        || (item.type_.get() == 1119i32))
+    {
+        return 87i32;
+    }
+    if ((((item.type_.get() == 3385i32) || (item.type_.get() == 3386i32)) || (item.type_.get() == 3387i32)) || (item.type_.get() == 3388i32)) {
+        (*order_in_group) = (-1i32);
+        return 87i32;
+    }
+    if ((item.dye.get() as i32) != 0i32) {
+        return 910i32;
+    }
+    if ((item.hair_dye.get() as i32) != (-1i32)) {
+        return 920i32;
+    }
+    if item::get_is_a_coin(g, &item) {
+        if (item.type_.get() == 71i32) {
+            (*order_in_group) = 4i32;
+        } else if (item.type_.get() == 72i32) {
+            (*order_in_group) = 3i32;
+        } else if (item.type_.get() == 73i32) {
+            (*order_in_group) = 2i32;
+        } else if (item.type_.get() == 74i32) {
+            (*order_in_group) = 1i32;
+        }
+        return 10i32;
+    }
+    if (item.create_wall.get() > 0i32) {
+        return 150i32;
+    }
+    if (item.create_tile.get() == 82i32) {
+        return 84i32;
+    }
+    if (((((((item.type_.get() == 315i32) || (item.type_.get() == 313i32)) || (item.type_.get() == 316i32)) || (item.type_.get() == 318i32))
+        || (item.type_.get() == 314i32))
+        || (item.type_.get() == 2358i32))
+        || (item.type_.get() == 317i32))
+    {
+        return 83i32;
+    }
+    if ((((((((((item.create_tile.get() == 30i32) || (item.create_tile.get() == 321i32)) || (item.create_tile.get() == 322i32))
+        || (item.create_tile.get() == 157i32))
+        || (item.create_tile.get() == 158i32))
+        || (item.create_tile.get() == 208i32))
+        || (item.create_tile.get() == 159i32))
+        || (item.create_tile.get() == 253i32))
+        || (item.create_tile.get() == 311i32))
+        || (item.create_tile.get() == 635i32))
+    {
+        if (item.create_tile.get() == 30i32) {
+            (*order_in_group) = 0i32;
+        } else if (item.create_tile.get() == 311i32) {
+            (*order_in_group) = 100i32;
+        } else {
+            (*order_in_group) = 50i32;
+        }
+        return 30i32;
+    }
+    if (item.create_tile.get() >= 0i32) {
+        if (item.type_.get() == 213i32) {
+            return 130i32;
+        }
+        if (item.type_.get() == 5295i32) {
+            (*order_in_group) = 5i32;
+            return 130i32;
+        }
+        if (item.tile_wand.get() >= 0i32) {
+            (*order_in_group) = 10i32;
+            return 130i32;
+        }
+        if (((((item.create_tile.get() == 213i32) || (item.create_tile.get() == 353i32)) || (item.create_tile.get() == 365i32))
+            || (item.create_tile.get() == 366i32))
+            || (item.create_tile.get() == 214i32))
+        {
+            return 140i32;
+        }
+        if ((!unsafe { g.main.tile_solid.r() }.at((item.create_tile.get()) as usize).get()
+            || unsafe { g.main.tile_solid_top.r() }.at((item.create_tile.get()) as usize).get())
+            || (item.create_tile.get() == 10i32))
+        {
+            let mut num4: i32 = g.content_samples_creative_helper.manual_crafting_stations.get().index_of(&item.type_.get());
+            if (num4 != (-1i32)) {
+                (*order_in_group) = num4;
+                return 11i32;
+            }
+            if unsafe { g.tile_id_sets.torches.r() }.at((item.create_tile.get()) as usize).get() {
+                if ((item.create_tile.get() == 4i32) && (item.place_style.get() == 0i32)) {
+                    (*order_in_group) = 5i32;
+                } else {
+                    (*order_in_group) = 10i32;
+                }
+                return 20i32;
+            }
+            if (item.create_tile.get() == 178i32) {
+                (*order_in_group) = 5i32;
+            } else if (item.create_tile.get() == 239i32) {
+                (*order_in_group) = 7i32;
+            } else if ((((((((item.type_.get() == 27i32) || (item.type_.get() == 4857i32)) || (item.type_.get() == 4852i32))
+                || (item.type_.get() == 4856i32))
+                || (item.type_.get() == 4854i32))
+                || (item.type_.get() == 4855i32))
+                || (item.type_.get() == 4853i32))
+                || (item.type_.get() == 4851i32))
+            {
+                (*order_in_group) = 8i32;
+            } else if unsafe { g.tile_id_sets.platforms.r() }.at((item.create_tile.get()) as usize).get() {
+                if (item.place_style.get() == 0i32) {
+                    (*order_in_group) = 19i32;
+                } else {
+                    (*order_in_group) = 20i32;
+                }
+            } else if (item.create_tile.get() == 18i32) {
+                if (item.place_style.get() == 0i32) {
+                    (*order_in_group) = 29i32;
+                } else {
+                    (*order_in_group) = 30i32;
+                }
+            } else if ((item.create_tile.get() == 16i32) || (item.create_tile.get() == 134i32)) {
+                if (item.place_style.get() == 0i32) {
+                    (*order_in_group) = 39i32;
+                } else {
+                    (*order_in_group) = 40i32;
+                }
+            } else if ((item.create_tile.get() == 133i32) || (item.create_tile.get() == 17i32)) {
+                if (item.place_style.get() == 0i32) {
+                    (*order_in_group) = 49i32;
+                } else {
+                    (*order_in_group) = 50i32;
+                }
+            } else if (item.create_tile.get() == 10i32) {
+                if (item.place_style.get() == 0i32) {
+                    (*order_in_group) = 59i32;
+                } else {
+                    (*order_in_group) = 60i32;
+                }
+            } else if (item.create_tile.get() == 15i32) {
+                if (item.place_style.get() == 0i32) {
+                    (*order_in_group) = 69i32;
+                } else {
+                    (*order_in_group) = 70i32;
+                }
+            } else if (item.create_tile.get() == 497i32) {
+                (*order_in_group) = 72i32;
+            } else if (item.create_tile.get() == 79i32) {
+                if (item.place_style.get() == 0i32) {
+                    (*order_in_group) = 74i32;
+                } else {
+                    (*order_in_group) = 75i32;
+                }
+            } else if (item.create_tile.get() == 14i32) {
+                if (item.place_style.get() == 0i32) {
+                    (*order_in_group) = 79i32;
+                } else {
+                    (*order_in_group) = 80i32;
+                }
+            } else if (item.create_tile.get() == 469i32) {
+                (*order_in_group) = 90i32;
+            } else if (item.create_tile.get() == 21i32) {
+                if (item.place_style.get() == 0i32) {
+                    (*order_in_group) = 99i32;
+                } else {
+                    (*order_in_group) = 100i32;
+                }
+            } else if (item.create_tile.get() == 467i32) {
+                (*order_in_group) = 110i32;
+            } else if (item.create_tile.get() == 441i32) {
+                (*order_in_group) = 120i32;
+            } else if (item.create_tile.get() == 468i32) {
+                (*order_in_group) = 130i32;
+            } else {
+                (*order_in_group) = (item.create_tile.get() + 1000i32);
+            }
+            return 100i32;
+        }
+        if (unsafe { g.tile_id_sets_conversion.grass.r() }.at((item.create_tile.get()) as usize).get() || (item.type_.get() == 194i32)) {
+            (*order_in_group) = 5i32;
+        } else {
+            (*order_in_group) = 10000i32;
+        }
+        if (item.type_.get() == 2i32) {
+            (*order_in_group) = 10i32;
+        } else if (item.type_.get() == 3i32) {
+            (*order_in_group) = 20i32;
+        } else if (item.type_.get() == 133i32) {
+            (*order_in_group) = 30i32;
+        } else if (item.type_.get() == 424i32) {
+            (*order_in_group) = 40i32;
+        } else if (item.type_.get() == 1103i32) {
+            (*order_in_group) = 50i32;
+        } else if (item.type_.get() == 169i32) {
+            (*order_in_group) = 60i32;
+        } else if (item.type_.get() == 170i32) {
+            (*order_in_group) = 70i32;
+        } else if (item.type_.get() == 176i32) {
+            (*order_in_group) = 80i32;
+        } else if (item.type_.get() == 276i32) {
+            (*order_in_group) = 80i32;
+        }
+        return 120i32;
+    }
+    if (item.mount_type.get() != (-1i32)) {
+        if unsafe { g.mount_id_sets.cart.r() }.at((item.mount_type.get()) as usize).get() {
+            return 720i32;
+        }
+        return 710i32;
+    }
+    if (item.bait.get() > 0i32) {
+        (*order_in_group) = (-item.bait.get());
+        return 1020i32;
+    }
+    if ((item.make_npc.get() as i32) > 0i32) {
+        return 1030i32;
+    }
+    if (item.fishing_pole.get() > 1i32) {
+        (*order_in_group) = (-item.fishing_pole.get());
+        return 1000i32;
+    }
+    if item.quest_item.get() {
+        return 1010i32;
+    }
+    if (((((item.type_.get() >= 2297i32) && (item.type_.get() <= 2321i32)) || (item.type_.get() == 4402i32)) || (item.type_.get() == 4401i32))
+        || (item.type_.get() == 2290i32))
+    {
+        (*order_in_group) = (-item.rare.get());
+        return 1010i32;
+    }
+    let mut num5: i32 = unsafe { g.item_id_sets.sorting_priority_painting.r() }.at((item.type_.get()) as usize).get();
+    if ((num5 != (-1i32)) || item::get_paint_or_coating(g, &item)) {
+        (*order_in_group) = (-num5);
+        return 930i32;
+    }
+    let mut num6: i32 = g.content_samples_creative_helper.manual_event_items_order.get().index_of(&item.type_.get());
+    if (num6 != (-1i32)) {
+        (*order_in_group) = num6;
+        return 91i32;
+    }
+    if ((item.shoot.get() != 0i32) && unsafe { g.main.proj_hook.r() }.at((item.shoot.get()) as usize).get()) {
+        return 700i32;
+    }
+    if (((((((item.type_.get() == 2756i32) || (item.type_.get() == 2351i32)) || (item.type_.get() == 4870i32)) || (item.type_.get() == 2350i32))
+        || (item.type_.get() == 2997i32))
+        || (item.type_.get() == 2352i32))
+        || (item.type_.get() == 2353i32))
+    {
+        return 52i32;
+    }
+    if (item.buff_type.get() != 0i32) {
+        if unsafe { g.buff_id_sets.is_well_fed.r() }.at((item.buff_type.get()) as usize).get() {
+            (*order_in_group) = (((-item.buff_type.get()) * 10000000i32) - item.buff_time.get());
+            return 54i32;
+        }
+        if unsafe { g.buff_id_sets.is_a_flask_buff.r() }.at((item.buff_type.get()) as usize).get() {
+            return 53i32;
+        }
+        if unsafe { g.main.vanity_pet.r() }.at((item.buff_type.get()) as usize).get() {
+            return 800i32;
+        }
+        if unsafe { g.main.light_pet.r() }.at((item.buff_type.get()) as usize).get() {
+            return 800i32;
+        }
+        if (item.damage.get() == (-1i32)) {
+            return 52i32;
+        }
+    }
+    if (item.head_slot.get() >= 0i32) {
+        (*order_in_group) = (-item.defense.get());
+        (*order_in_group) = ((*order_in_group) - (item.rare.get() * 1000i32));
+        if item.vanity.get() {
+            (*order_in_group) = ((*order_in_group) + 100000i32);
+        }
+        return 600i32;
+    }
+    if (item.body_slot.get() >= 0i32) {
+        (*order_in_group) = (-item.defense.get());
+        (*order_in_group) = ((*order_in_group) - (item.rare.get() * 1000i32));
+        if item.vanity.get() {
+            (*order_in_group) = ((*order_in_group) + 100000i32);
+        }
+        return 610i32;
+    }
+    if (item.leg_slot.get() >= 0i32) {
+        (*order_in_group) = (-item.defense.get());
+        (*order_in_group) = ((*order_in_group) - (item.rare.get() * 1000i32));
+        if item.vanity.get() {
+            (*order_in_group) = ((*order_in_group) + 100000i32);
+        }
+        return 620i32;
+    }
+    if item.accessory.get() {
+        (*order_in_group) = (utils::to_int(g, item.vanity.get()) - utils::to_int(g, item.expert.get()));
+        if ((item.type_.get() >= 3293i32) && (item.type_.get() <= 3308i32)) {
+            (*order_in_group) = ((*order_in_group) - 200000i32);
+        } else if ((item.type_.get() >= 3309i32) && (item.type_.get() <= 3314i32)) {
+            (*order_in_group) = ((*order_in_group) - 100000i32);
+        }
+        (*order_in_group) = ((*order_in_group) - (item.rare.get() * 10000i32));
+        if item.vanity.get() {
+            (*order_in_group) = ((*order_in_group) + 100000i32);
+        }
+        return 630i32;
+    }
+    if (item.pick.get() > 0i32) {
+        (*order_in_group) = (-item.pick.get());
+        return 500i32;
+    }
+    if (item.axe.get() > 0i32) {
+        (*order_in_group) = (-item.axe.get());
+        return 510i32;
+    }
+    if (item.hammer.get() > 0i32) {
+        (*order_in_group) = (-item.hammer.get());
+        return 520i32;
+    }
+    if (item.heal_life.get() > 0i32) {
+        if (item.type_.get() == 3544i32) {
+            (*order_in_group) = 0i32;
+        } else if (item.type_.get() == 5496i32) {
+            (*order_in_group) = 1i32;
+        } else if (item.type_.get() == 499i32) {
+            (*order_in_group) = 2i32;
+        } else if (item.type_.get() == 188i32) {
+            (*order_in_group) = 3i32;
+        } else if (item.type_.get() == 28i32) {
+            (*order_in_group) = 4i32;
+        } else {
+            (*order_in_group) = ((-item.heal_life.get()) + 1000i32);
+        }
+        return 50i32;
+    }
+    if (item.heal_mana.get() > 0i32) {
+        (*order_in_group) = (-item.heal_mana.get());
+        return 51i32;
+    }
+    if ((((item.ammo.get() != g.ammo_id.none.get()) && !item.not_ammo.get()) && (item.type_.get() != 23i32)) && (item.type_.get() != 75i32)) {
+        (*order_in_group) = ((-item.ammo.get()) * 10000i32);
+        (*order_in_group) = ((*order_in_group) + (-item.damage.get()));
+        return 96i32;
+    }
+    if item.consumable.get() {
+        if (item.damage.get() > 0i32) {
+            if (((item.type_.get() == 422i32) || (item.type_.get() == 423i32)) || (item.type_.get() == 3477i32)) {
+                (*order_in_group) = (-100000i32);
+            } else {
+                (*order_in_group) = (-item.damage.get());
+            }
+            return 97i32;
+        }
+        if (((item.type_.get() == 4910i32) || (item.type_.get() == 4829i32)) || (item.type_.get() == 4830i32)) {
+            (*order_in_group) = 10i32;
+        } else if (((item.type_.get() == 66i32) || (item.type_.get() == 2886i32)) || (item.type_.get() == 67i32)) {
+            (*order_in_group) = (-10i32);
+        } else if ((item.type_.get() >= 1874i32) && (item.type_.get() <= 1905i32)) {
+            (*order_in_group) = 5i32;
+        }
+        return 94i32;
+    }
+    if (item.damage.get() > 0i32) {
+        (*order_in_group) = (-item.damage.get());
+        if item.melee.get() {
+            return 530i32;
+        }
+        if item.ranged.get() {
+            return 540i32;
+        }
+        if item.magic.get() {
+            return 550i32;
+        }
+        if item.summon.get() {
+            return 560i32;
+        }
+    }
+    (*order_in_group) = (-item.rare.get());
+    if (item.use_style.get() != 0i32) {
+        return 5000i32;
+    }
+    if item.material.get() {
+        return 10000i32;
+    }
+    return 11000i32;
+}

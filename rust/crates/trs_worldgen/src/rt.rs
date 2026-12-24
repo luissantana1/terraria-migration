@@ -499,6 +499,13 @@ impl<T: Clone> List<T> {
         }
         self.with(|w| *w = v);
     }
+    /// Equal keys keep their order.
+    pub fn order_by_int(&self, mut f: impl FnMut(T) -> i32) -> Self {
+        self.made(|mut v| {
+            v.sort_by_cached_key(|x| f(x.clone()));
+            v
+        })
+    }
     /// Equal keys keep their order; NaN comes first, as `double.CompareTo` has it.
     pub fn order_by_f64(&self, mut f: impl FnMut(T) -> f64) -> Self {
         self.made(|v| {

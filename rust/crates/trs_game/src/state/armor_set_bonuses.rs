@@ -14,9 +14,37 @@ impl Statics {
     }
 }
 
-/// Not translated yet: `Terraria.DataStructures.ArmorSetBonuses.BuildLookup`.
-pub fn build_lookup<'a>(g: &'a Gen) {
-    cut("later: Terraria.DataStructures.ArmorSetBonuses.BuildLookup")
+/// `DataStructures.ArmorSetBonuses.Add` (ArmorSetBonuses.cs:538).
+#[inline]
+pub fn add_armor_set_effect_string_i32_i32_i32<'a>(
+    g: &'a Gen,
+    mut effect: Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>,
+    mut text_key: Str,
+    mut head: i32,
+    mut body: i32,
+    mut legs: i32,
+) {
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(g, &armor_set_bonuses::create(g, effect.clone(), text_key.clone(), 0i32), head, body, legs),
+    );
+}
+
+/// `DataStructures.ArmorSetBonuses.Add` (ArmorSetBonuses.cs:543).
+#[inline]
+pub fn add_armor_set_effect_string_part_type_i32_i32_i32<'a>(
+    g: &'a Gen,
+    mut effect: Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>,
+    mut text_key: Str,
+    mut primary_part: i32,
+    mut head: i32,
+    mut body: i32,
+    mut legs: i32,
+) {
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(g, &armor_set_bonuses::create(g, effect.clone(), text_key.clone(), primary_part), head, body, legs),
+    );
 }
 
 /// What `Terraria.DataStructures.ArmorSetBonuses` does when it is first used.
@@ -27,7 +55,669 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.DataStructures.ArmorSetBonuses.All", || g.armor_set_bonuses.all.set(List::<Ref<armor_set_bonus::Object>>::new()));
 }
 
-/// Not translated yet: `Terraria.DataStructures.ArmorSetBonuses.Initialize`.
+/// `DataStructures.ArmorSetBonuses.Create` (ArmorSetBonuses.cs:533).
+#[inline]
+pub fn create<'a>(
+    g: &'a Gen,
+    mut effect: Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>)>,
+    mut text_key: Str,
+    mut primary_part: i32,
+) -> Ref<armor_set_bonus_builder::Object> {
+    return armor_set_bonus::create(g, effect.clone(), text_key.clone(), primary_part);
+}
+
+/// `DataStructures.ArmorSetBonuses.Initialize` (ArmorSetBonuses.cs:392).
 pub fn initialize<'a>(g: &'a Gen) {
-    cut("later: Terraria.DataStructures.ArmorSetBonuses.Initialize")
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(
+            g,
+            &armor_set_bonus_builder::set_i32_i32_i32(
+                g,
+                &armor_set_bonus_builder::set_i32_i32_i32(
+                    g,
+                    &armor_set_bonuses::create(g, Fun::Cut("Benefits.Shroomite"), Str::new("ArmorSetBonus.Shroomite"), 0i32),
+                    1548i32,
+                    1549i32,
+                    1550i32,
+                ),
+                1546i32,
+                1549i32,
+                1550i32,
+            ),
+            1547i32,
+            1549i32,
+            1550i32,
+        ),
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(
+            g,
+            &armor_set_bonus_builder::set_i32_i32_i32(
+                g,
+                &armor_set_bonus_builder::set_i32_i32_i32(
+                    g,
+                    &armor_set_bonus_builder::set_i32_i32_i32(
+                        g,
+                        &armor_set_bonus_builder::set_i32_i32_i32(
+                            g,
+                            &armor_set_bonus_builder::set_i32_i32_i32(
+                                g,
+                                &armor_set_bonus_builder::set_i32_i32_i32(
+                                    g,
+                                    &armor_set_bonuses::create(g, Fun::Cut("Benefits.Wood"), Str::new("ArmorSetBonus.Wood"), 0i32),
+                                    727i32,
+                                    728i32,
+                                    729i32,
+                                ),
+                                733i32,
+                                734i32,
+                                735i32,
+                            ),
+                            730i32,
+                            731i32,
+                            732i32,
+                        ),
+                        736i32,
+                        737i32,
+                        738i32,
+                    ),
+                    924i32,
+                    925i32,
+                    926i32,
+                ),
+                2509i32,
+                2510i32,
+                2511i32,
+            ),
+            2512i32,
+            2513i32,
+            2514i32,
+        ),
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.AshWood"), Str::new("ArmorSetBonus.AshWood"), 5279i32, 5280i32, 5281i32);
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(
+            g,
+            &armor_set_bonus_builder::set_i32_i32_i32(
+                g,
+                &armor_set_bonus_builder::set_i32_i32_i32(
+                    g,
+                    &armor_set_bonus_builder::set_i32_i32_i32(
+                        g,
+                        &armor_set_bonuses::create(g, Fun::Cut("Benefits.MetalTier1"), Str::new("ArmorSetBonus.MetalTier1"), 0i32),
+                        89i32,
+                        80i32,
+                        76i32,
+                    ),
+                    687i32,
+                    688i32,
+                    689i32,
+                ),
+                90i32,
+                81i32,
+                77i32,
+            ),
+            954i32,
+            81i32,
+            77i32,
+        ),
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(
+            g,
+            &armor_set_bonus_builder::set_i32_i32_i32(
+                g,
+                &armor_set_bonus_builder::set_i32_i32_i32(
+                    g,
+                    &armor_set_bonus_builder::set_i32_i32_i32(
+                        g,
+                        &armor_set_bonus_builder::set_i32_i32_i32(
+                            g,
+                            &armor_set_bonuses::create(g, Fun::Cut("Benefits.MetalTier2"), Str::new("ArmorSetBonus.MetalTier2"), 0i32),
+                            91i32,
+                            82i32,
+                            78i32,
+                        ),
+                        92i32,
+                        83i32,
+                        79i32,
+                    ),
+                    955i32,
+                    83i32,
+                    79i32,
+                ),
+                690i32,
+                691i32,
+                692i32,
+            ),
+            693i32,
+            694i32,
+            695i32,
+        ),
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Platinum"), Str::new("ArmorSetBonus.Platinum"), 696i32, 697i32, 698i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Pumpkin"), Str::new("ArmorSetBonus.Pumpkin"), 1731i32, 1732i32, 1733i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.Gladiator"),
+        Str::new("ArmorSetBonus.Gladiator"),
+        3187i32,
+        3188i32,
+        3189i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Ninja"), Str::new("ArmorSetBonus.Ninja"), 256i32, 257i32, 258i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Fossil"), Str::new("ArmorSetBonus.Fossil"), 3374i32, 3375i32, 3376i32);
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(
+            g,
+            &armor_set_bonus_builder::set_i32_i32_i32(
+                g,
+                &armor_set_bonuses::create(g, Fun::Cut("Benefits.Necro"), Str::new("ArmorSetBonus.Bone"), 0i32),
+                151i32,
+                152i32,
+                153i32,
+            ),
+            959i32,
+            152i32,
+            153i32,
+        ),
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.BeetleDamage"),
+        Str::new("ArmorSetBonus.BeetleDamage"),
+        2i32,
+        2199i32,
+        2200i32,
+        2202i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.BeetleDefense"),
+        Str::new("ArmorSetBonus.BeetleDefense"),
+        2i32,
+        2199i32,
+        2201i32,
+        2202i32,
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(
+            g,
+            &armor_set_bonus_builder::set_i32_i32_i32(
+                g,
+                &armor_set_bonus_builder::set_i32_i32_i32(
+                    g,
+                    &armor_set_bonus_builder::set_i32_i32_i32(
+                        g,
+                        &armor_set_bonus_builder::set_i32_i32_i32(
+                            g,
+                            &armor_set_bonus_builder::set_i32_i32_i32(
+                                g,
+                                &armor_set_bonus_builder::set_i32_i32_i32(
+                                    g,
+                                    &armor_set_bonus_builder::set_i32_i32_i32(
+                                        g,
+                                        &armor_set_bonuses::create(g, Fun::Cut("Benefits.Wizard"), Str::new("ArmorSetBonus.Wizard"), 1i32),
+                                        238i32,
+                                        1282i32,
+                                        0i32,
+                                    ),
+                                    238i32,
+                                    1283i32,
+                                    0i32,
+                                ),
+                                238i32,
+                                1284i32,
+                                0i32,
+                            ),
+                            238i32,
+                            1285i32,
+                            0i32,
+                        ),
+                        238i32,
+                        1286i32,
+                        0i32,
+                    ),
+                    238i32,
+                    1287i32,
+                    0i32,
+                ),
+                238i32,
+                2279i32,
+                0i32,
+            ),
+            238i32,
+            4256i32,
+            0i32,
+        ),
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(
+            g,
+            &armor_set_bonus_builder::set_i32_i32_i32(
+                g,
+                &armor_set_bonus_builder::set_i32_i32_i32(
+                    g,
+                    &armor_set_bonus_builder::set_i32_i32_i32(
+                        g,
+                        &armor_set_bonus_builder::set_i32_i32_i32(
+                            g,
+                            &armor_set_bonus_builder::set_i32_i32_i32(
+                                g,
+                                &armor_set_bonus_builder::set_i32_i32_i32(
+                                    g,
+                                    &armor_set_bonus_builder::set_i32_i32_i32(
+                                        g,
+                                        &armor_set_bonuses::create(g, Fun::Cut("Benefits.MagicHat"), Str::new("ArmorSetBonus.MagicHat"), 1i32),
+                                        2275i32,
+                                        1282i32,
+                                        0i32,
+                                    ),
+                                    2275i32,
+                                    1283i32,
+                                    0i32,
+                                ),
+                                2275i32,
+                                1284i32,
+                                0i32,
+                            ),
+                            2275i32,
+                            1285i32,
+                            0i32,
+                        ),
+                        2275i32,
+                        1286i32,
+                        0i32,
+                    ),
+                    2275i32,
+                    1287i32,
+                    0i32,
+                ),
+                2275i32,
+                2279i32,
+                0i32,
+            ),
+            2275i32,
+            4256i32,
+            0i32,
+        ),
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32s_i32s_i32s(
+            g,
+            &armor_set_bonuses::create(g, Fun::Cut("Benefits.ShadowScale"), Str::new("ArmorSetBonus.ShadowScale"), 0i32),
+            Arr::<i32>::from_vec(vec![102i32, 956i32]),
+            Arr::<i32>::from_vec(vec![101i32, 957i32]),
+            Arr::<i32>::from_vec(vec![100i32, 958i32]),
+        ),
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Crimson"), Str::new("ArmorSetBonus.Crimson"), 792i32, 793i32, 794i32);
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.SpectreHealing"),
+        Str::new("ArmorSetBonus.SpectreHealing"),
+        1i32,
+        1503i32,
+        1504i32,
+        1505i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.SpectreDamage"),
+        Str::new("ArmorSetBonus.SpectreDamage"),
+        1i32,
+        2189i32,
+        1504i32,
+        1505i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Meteor"), Str::new("ArmorSetBonus.Meteor"), 123i32, 124i32, 125i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Frost"), Str::new("ArmorSetBonus.Frost"), 684i32, 685i32, 686i32);
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32s_i32s_i32s(
+            g,
+            &armor_set_bonuses::create(g, Fun::Cut("Benefits.Jungle"), Str::new("ArmorSetBonus.Jungle"), 0i32),
+            Arr::<i32>::from_vec(vec![228i32, 960i32]),
+            Arr::<i32>::from_vec(vec![229i32, 961i32]),
+            Arr::<i32>::from_vec(vec![230i32, 962i32]),
+        ),
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Molten"), Str::new("ArmorSetBonus.Molten"), 231i32, 232i32, 233i32);
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32s_i32s_i32s(
+            g,
+            &armor_set_bonuses::create(g, Fun::Cut("Benefits.Snow"), Str::new("ArmorSetBonus.Snow"), 0i32),
+            Arr::<i32>::from_vec(vec![803i32, 978i32]),
+            Arr::<i32>::from_vec(vec![804i32, 979i32]),
+            Arr::<i32>::from_vec(vec![805i32, 980i32]),
+        ),
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32s_i32s_i32s(
+            g,
+            &armor_set_bonuses::create(g, Fun::Cut("Benefits.Mining"), Str::new("ArmorSetBonus.Mining"), 0i32),
+            Arr::<i32>::from_vec(vec![88i32, 5588i32, 4008i32]),
+            Arr::<i32>::from_vec(vec![410i32, 5589i32]),
+            Arr::<i32>::from_vec(vec![411i32, 5590i32]),
+        ),
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.ChlorophyteMelee"),
+        Str::new("ArmorSetBonus.ChlorophyteMelee"),
+        1i32,
+        1001i32,
+        1004i32,
+        1005i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.ChlorophyteSummon"),
+        Str::new("ArmorSetBonus.ChlorophyteSummon"),
+        1i32,
+        5524i32,
+        1004i32,
+        1005i32,
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(
+            g,
+            &armor_set_bonus_builder::set_i32_i32_i32(
+                g,
+                &armor_set_bonuses::create(g, Fun::Cut("Benefits.Chlorophyte"), Str::new("ArmorSetBonus.Chlorophyte"), 1i32),
+                1003i32,
+                1004i32,
+                1005i32,
+            ),
+            1002i32,
+            1004i32,
+            1005i32,
+        ),
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32s_i32s_i32s(
+            g,
+            &armor_set_bonuses::create(g, Fun::Cut("Benefits.Angler"), Str::new("ArmorSetBonus.Angler"), 0i32),
+            Arr::<i32>::from_vec(vec![2367i32, 5591i32]),
+            Arr::<i32>::from_vec(vec![2368i32, 5592i32]),
+            Arr::<i32>::from_vec(vec![2369i32, 5593i32]),
+        ),
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Cactus"), Str::new("ArmorSetBonus.Cactus"), 894i32, 895i32, 896i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Turtle"), Str::new("ArmorSetBonus.Turtle"), 1316i32, 1317i32, 1318i32);
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.CobaltCaster"),
+        Str::new("ArmorSetBonus.CobaltCaster"),
+        1i32,
+        371i32,
+        374i32,
+        375i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.CobaltMelee"),
+        Str::new("ArmorSetBonus.CobaltMelee"),
+        1i32,
+        372i32,
+        374i32,
+        375i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.CobaltRanged"),
+        Str::new("ArmorSetBonus.CobaltRanged"),
+        1i32,
+        373i32,
+        374i32,
+        375i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.MythrilCaster"),
+        Str::new("ArmorSetBonus.MythrilCaster"),
+        1i32,
+        376i32,
+        379i32,
+        380i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.MythrilMelee"),
+        Str::new("ArmorSetBonus.MythrilMelee"),
+        1i32,
+        377i32,
+        379i32,
+        380i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.MythrilRanged"),
+        Str::new("ArmorSetBonus.MythrilRanged"),
+        1i32,
+        378i32,
+        379i32,
+        380i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.AdamantiteCaster"),
+        Str::new("ArmorSetBonus.AdamantiteCaster"),
+        1i32,
+        400i32,
+        403i32,
+        404i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.AdamantiteMelee"),
+        Str::new("ArmorSetBonus.AdamantiteMelee"),
+        1i32,
+        401i32,
+        403i32,
+        404i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_part_type_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.AdamantiteRanged"),
+        Str::new("ArmorSetBonus.AdamantiteRanged"),
+        1i32,
+        402i32,
+        403i32,
+        404i32,
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(
+            g,
+            &armor_set_bonus_builder::set_i32_i32_i32(
+                g,
+                &armor_set_bonus_builder::set_i32_i32_i32(
+                    g,
+                    &armor_set_bonuses::create(g, Fun::Cut("Benefits.Palladium"), Str::new("ArmorSetBonus.Palladium"), 0i32),
+                    1205i32,
+                    1208i32,
+                    1209i32,
+                ),
+                1206i32,
+                1208i32,
+                1209i32,
+            ),
+            1207i32,
+            1208i32,
+            1209i32,
+        ),
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(
+            g,
+            &armor_set_bonus_builder::set_i32_i32_i32(
+                g,
+                &armor_set_bonus_builder::set_i32_i32_i32(
+                    g,
+                    &armor_set_bonuses::create(g, Fun::Cut("Benefits.Orichalcum"), Str::new("ArmorSetBonus.Orichalcum"), 0i32),
+                    1210i32,
+                    1213i32,
+                    1214i32,
+                ),
+                1211i32,
+                1213i32,
+                1214i32,
+            ),
+            1212i32,
+            1213i32,
+            1214i32,
+        ),
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32_i32_i32(
+            g,
+            &armor_set_bonus_builder::set_i32_i32_i32(
+                g,
+                &armor_set_bonus_builder::set_i32_i32_i32(
+                    g,
+                    &armor_set_bonuses::create(g, Fun::Cut("Benefits.Titanium"), Str::new("ArmorSetBonus.Titanium"), 0i32),
+                    1215i32,
+                    1218i32,
+                    1219i32,
+                ),
+                1216i32,
+                1218i32,
+                1219i32,
+            ),
+            1217i32,
+            1218i32,
+            1219i32,
+        ),
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32s_i32s_i32s(
+            g,
+            &armor_set_bonuses::create(g, Fun::Cut("Benefits.HallowedSummoner"), Str::new("ArmorSetBonus.HallowedSummoner"), 1i32),
+            Arr::<i32>::from_vec(vec![4873i32, 4899i32]),
+            Arr::<i32>::from_vec(vec![551i32, 4900i32]),
+            Arr::<i32>::from_vec(vec![552i32, 4901i32]),
+        ),
+    );
+    armor_set_bonus_builder::add(
+        g,
+        &armor_set_bonus_builder::set_i32s_i32s_i32s(
+            g,
+            &armor_set_bonuses::create(g, Fun::Cut("Benefits.Hallowed"), Str::new("ArmorSetBonus.Hallowed"), 1i32),
+            Arr::<i32>::from_vec(vec![558i32, 553i32, 559i32, 4898i32, 4897i32, 4896i32]),
+            Arr::<i32>::from_vec(vec![551i32, 4900i32]),
+            Arr::<i32>::from_vec(vec![552i32, 4901i32]),
+        ),
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.CrystalAssassin"),
+        Str::new("ArmorSetBonus.CrystalNinja"),
+        4982i32,
+        4983i32,
+        4984i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Tiki"), Str::new("ArmorSetBonus.Tiki"), 1159i32, 1160i32, 1161i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Spooky"), Str::new("ArmorSetBonus.Spooky"), 1832i32, 1833i32, 1834i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Bee"), Str::new("ArmorSetBonus.Bee"), 2361i32, 2362i32, 2363i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Spider"), Str::new("ArmorSetBonus.Spider"), 2370i32, 2371i32, 2372i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Solar"), Str::new("ArmorSetBonus.Solar"), 2763i32, 2764i32, 2765i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Vortex"), Str::new("ArmorSetBonus.Vortex"), 2757i32, 2758i32, 2759i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Nebula"), Str::new("ArmorSetBonus.Nebula"), 2760i32, 2761i32, 2762i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(g, Fun::Cut("Benefits.Stardust"), Str::new("ArmorSetBonus.Stardust"), 3381i32, 3382i32, 3383i32);
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.Forbidden"),
+        Str::new("ArmorSetBonus.Forbidden"),
+        3776i32,
+        3777i32,
+        3778i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.SquireTier2"),
+        Str::new("ArmorSetBonus.SquireTier2"),
+        3800i32,
+        3801i32,
+        3802i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.ApprenticeTier2"),
+        Str::new("ArmorSetBonus.ApprenticeTier2"),
+        3797i32,
+        3798i32,
+        3799i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.HuntressTier2"),
+        Str::new("ArmorSetBonus.HuntressTier2"),
+        3803i32,
+        3804i32,
+        3805i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.MonkTier2"),
+        Str::new("ArmorSetBonus.MonkTier2"),
+        3806i32,
+        3807i32,
+        3808i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.SquireTier3"),
+        Str::new("ArmorSetBonus.SquireTier3"),
+        3871i32,
+        3872i32,
+        3873i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.ApprenticeTier3"),
+        Str::new("ArmorSetBonus.ApprenticeTier3"),
+        3874i32,
+        3875i32,
+        3876i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.HuntressTier3"),
+        Str::new("ArmorSetBonus.HuntressTier3"),
+        3877i32,
+        3878i32,
+        3879i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.MonkTier3"),
+        Str::new("ArmorSetBonus.MonkTier3"),
+        3880i32,
+        3881i32,
+        3882i32,
+    );
+    armor_set_bonuses::add_armor_set_effect_string_i32_i32_i32(
+        g,
+        Fun::Cut("Benefits.ObsidianOutlaw"),
+        Str::new("ArmorSetBonus.ObsidianOutlaw"),
+        3266i32,
+        3267i32,
+        3268i32,
+    );
 }

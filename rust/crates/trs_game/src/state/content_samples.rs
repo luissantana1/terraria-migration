@@ -77,6 +77,12 @@ pub fn class_start<'a>(g: &'a Gen) {
     });
 }
 
+/// `ID.ContentSamples.CreateCreativeItemSortingIds` (ContentSamples.cs:1295).
+#[inline]
+pub fn create_creative_item_sorting_ids<'a>(g: &'a Gen) {
+    crate::given::set_creative_menu_order(g, content_samples_creative_helper_item_group_and_order_in_group::new);
+}
+
 /// `ID.ContentSamples.FillNpcRarities` (ContentSamples.cs:1080).
 pub fn fill_npc_rarities<'a>(g: &'a Gen) {
     let mut spawnparams: npc_spawn_params::Struct = {
@@ -247,9 +253,16 @@ pub fn fill_research_item_overrides<'a>(g: &'a Gen) {
     content_samples::add_item_research_override(g, 6190i32, Arr::<i32>::from_vec(vec![6195i32]));
 }
 
-/// Not translated yet: `Terraria.ID.ContentSamples.FixItemsAfterRecipesAreAdded`.
+/// `ID.ContentSamples.FixItemsAfterRecipesAreAdded` (ContentSamples.cs:917).
+#[inline]
 pub fn fix_items_after_recipes_are_added<'a>(g: &'a Gen) {
-    cut("later: Terraria.ID.ContentSamples.FixItemsAfterRecipesAreAdded")
+    {
+        let s1_ = g.content_samples.items_by_type.get().to_list();
+        for i1_ in 0..s1_.count() {
+            let mut item: KeyValue<i32, Ref<item::Object>> = s1_.get(i1_);
+            item::refresh(g, &item.value.clone(), false);
+        }
+    }
 }
 
 /// `ID.ContentSamples.GetNPCBestiaryRarityStarsCount` (ContentSamples.cs:1231).
@@ -503,7 +516,9 @@ pub fn rebuild_bestiary_sorting_i_ds_by_bestiary_database_contents<'a>(g: &'a Ge
     cut("later: Terraria.ID.ContentSamples.RebuildBestiarySortingIDsByBestiaryDatabaseContents")
 }
 
-/// Not translated yet: `Terraria.ID.ContentSamples.RebuildItemCreativeSortingIDsAfterRecipesAreSetUp`.
+/// `ID.ContentSamples.RebuildItemCreativeSortingIDsAfterRecipesAreSetUp` (ContentSamples.cs:943).
+#[inline]
 pub fn rebuild_item_creative_sorting_i_ds_after_recipes_are_set_up<'a>(g: &'a Gen) {
-    cut("later: Terraria.ID.ContentSamples.RebuildItemCreativeSortingIDsAfterRecipesAreSetUp")
+    g.content_samples.item_creative_sorting_id.get().clear();
+    content_samples::create_creative_item_sorting_ids(g);
 }

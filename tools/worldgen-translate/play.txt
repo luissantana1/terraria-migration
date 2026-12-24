@@ -38,23 +38,8 @@ skip Terraria.Initializers.ChatInitializer.Load
 # 15b-3 (files), 15b-9 (what the program is started with).
 later Terraria.IO.FavoritesFile.Load
 later Terraria.Main.FindAnnouncementBoxStatus
-# 15b-2c: items and what players use.
-later Terraria.GameContent.UI.CustomCurrencyManager.Initialize
-later Terraria.Initializers.WingStatsInitializer
-later Terraria.Main.InitializeItemAnimations
-later Terraria.GameContent.Creative.CreativeItemSacrificesCatalog.Initialize
-later Terraria.Mount.Initialize
-later Terraria.Minecart.Initialize
-later Terraria.Recipe.Setup*
-later Terraria.DataStructures.ArmorSetBonuses.Initialize
-later Terraria.DataStructures.ArmorSetBonuses.BuildLookup
-later Terraria.ID.ItemID.Sets.PostSetupContent
-later Terraria.Initializers.DyeInitializer
-later Terraria.ID.ContentSamples.DyeShaderIDs.Initialize
-later Terraria.ID.ContentSamples.Rebuild*
-later Terraria.ID.ContentSamples.FixItemsAfterRecipesAreAdded
-later Terraria.UI.ItemSorting
 # 15b-2d: tables behind interfaces.
+later Terraria.ID.ContentSamples.RebuildBestiarySortingIDsByBestiaryDatabaseContents
 later Terraria.GameContent.NPCInteractions.Initialize
 later Terraria.GameContent.Bestiary
 later Terraria.GameContent.Bestiary.BestiaryEntry.new
@@ -64,6 +49,11 @@ later Terraria.GameContent.FishDropRules
 later Terraria.GameContent.ShopHelper
 later Terraria.GameContent.ShopHelper.new
 later Terraria.GameContent.ConditionalDialogue
+# 15b-5: what armour sets and mounts do to a player; the tables hold the methods' names.
+later Terraria.DataStructures.ArmorSetBonuses.Benefits
+later Terraria.DelegateMethods.Minecart
+later Terraria.DelegateMethods.Mount
+later Terraria.Mount.Meowcart*
 # 15b-7: what the shops hold depends on the running world.
 later Terraria.Chest.SetupTravelShop
 later Terraria.Chest.SetupShop

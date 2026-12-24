@@ -3,9 +3,27 @@ use super::*;
 
 /// `Terraria.Mount+MountDelegatesData`: the fields the translated code uses.
 #[derive(Default)]
-pub struct Object {}
+pub struct Object {
+    pub dash_dust: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, i32, Cut) -> Cut>>,
+    pub hand_position: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool>>,
+    pub minecart_bumper_sound: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>>,
+    pub minecart_dust: Var<Fun<dyn for<'x> Fn(&'x Gen, Vector2)>>,
+    pub minecart_jumping_sound: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>>,
+    pub minecart_landing_sound: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, Vector2, i32, i32)>>,
+    pub mouth_position: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool>>,
+    pub player_size: Var<Fun<dyn for<'x> Fn(&'x Gen, Ref<player::Object>, &mut Option<Vector2>) -> bool>>,
+}
 impl trs_worldgen::check::Fields for Object {
-    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {}
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn trs_worldgen::check::Field)) {
+        f("DashDust", &self.dash_dust);
+        f("HandPosition", &self.hand_position);
+        f("MinecartBumperSound", &self.minecart_bumper_sound);
+        f("MinecartDust", &self.minecart_dust);
+        f("MinecartJumpingSound", &self.minecart_jumping_sound);
+        f("MinecartLandingSound", &self.minecart_landing_sound);
+        f("MouthPosition", &self.mouth_position);
+        f("PlayerSize", &self.player_size);
+    }
 }
 
 /// `Mount+MountDelegatesData..ctor` (Mount.cs:120).
@@ -13,6 +31,11 @@ impl trs_worldgen::check::Fields for Object {
 pub fn new<'a>(g: &'a Gen) -> Ref<mount_mount_delegates_data::Object> {
     let this_ = Ref::new(mount_mount_delegates_data::Object::default());
     let this = &this_;
+
+    this.minecart_dust.set(Fun::Cut("Minecart.Sparks"));
+    this.minecart_jumping_sound.set(Fun::Cut("Minecart.JumpingSound"));
+    this.minecart_landing_sound.set(Fun::Cut("Minecart.LandingSound"));
+    this.minecart_bumper_sound.set(Fun::Cut("Minecart.BumperSound"));
 
     this_.clone()
 }

@@ -55,6 +55,18 @@ pub fn class_start<'a>(g: &'a Gen) {
     g.starting("Terraria.RecipeGroup.recipeGroups", || g.recipe_group.recipe_groups.set(Map::<i32, Ref<recipe_group::Object>>::new()));
 }
 
+/// `RecipeGroup.GetGroupFakeItemId` (RecipeGroup.cs:91).
+#[inline]
+pub fn get_group_fake_item_id<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>) -> i32 {
+    return (this.registered_id.get() + g.recipe_group.fake_item_id_offset.get());
+}
+
+/// `RecipeGroup.GetPlaceholderItemType` (RecipeGroup.cs:101).
+#[inline]
+pub fn get_placeholder_item_type<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>) -> i32 {
+    return unsafe { this.items.r() }.get(0i32);
+}
+
 /// `RecipeGroup..ctor` (RecipeGroup.cs:40).
 pub fn init_func_string_i32s<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>, mut get_name: Fun<dyn for<'x> Fn(&'x Gen) -> Str>, mut valid_items: Arr<i32>) {
     this.registered_id.set((-1i32));
@@ -80,35 +92,41 @@ pub fn new_func_string_i32s<'a>(g: &'a Gen, mut get_name: Fun<dyn for<'x> Fn(&'x
     o_
 }
 
-/// `RecipeGroup..ctor` (RecipeGroup.cs:35).
-pub fn init_string_i32s<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>, mut group_descriptor_key: Str, mut valid_items: Arr<i32>) {
-    recipe_group::init_func_string_i32s(g, this, recipe_group::with_default_combine_format(g, group_descriptor_key.clone()), valid_items.clone());
+/// `RecipeGroup.Register` (RecipeGroup.cs:67).
+#[inline]
+pub fn register<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>) -> Ref<recipe_group::Object> {
+    if (this.registered_id.get() >= 0i32) {
+        throw("Exception");
+    }
+    let mut key: i32 = {
+        let x_ = {
+            let v_ = &g.recipe_group.next_recipe_group_index;
+            let mut t_ = v_.get();
+            let o_ = t_;
+            t_ = o_ + 1;
+            v_.set(t_);
+            o_
+        };
+        this.registered_id.set(x_);
+        x_
+    };
+    g.recipe_group.recipe_groups.get().add(key, this.clone());
+    return this.clone();
 }
 
-/// `RecipeGroup..ctor` (RecipeGroup.cs:35).
+/// `RecipeGroup.SortDecraftingEntries` (RecipeGroup.cs:57).
 #[inline]
-pub fn new_string_i32s<'a>(g: &'a Gen, mut group_descriptor_key: Str, mut valid_items: Arr<i32>) -> Ref<recipe_group::Object> {
-    let o_ = {
-        let o_ = Ref::new(recipe_group::Object::default());
-        o_.valid_items.set(Set::<i32>::new());
-        o_.items.set(List::<i32>::new());
-        o_
-    };
-    init_string_i32s(g, &o_, group_descriptor_key, valid_items);
-    o_
-}
-
-/// `RecipeGroup.WithDefaultCombineFormat` (RecipeGroup.cs:29).
-#[inline]
-pub fn with_default_combine_format<'a>(g: &'a Gen, mut key: Str) -> Fun<dyn for<'x> Fn(&'x Gen) -> Str> {
-    let mut text: Cut = {
-        crate::given::note(g, "Localization.Language.GetText", &[]);
-        Cut
-    };
-    return {
-        let text = text.clone();
-        Fun::Known(Rc::new(move |g: &Gen| -> Str {
-            return cut::<Str>("Localization.LocalizedText.Format");
-        }))
-    };
+pub fn sort_decrafting_entries<'a>(g: &'a Gen, this: &Ref<recipe_group::Object>) {
+    this.decraft_item_id.set(
+        {
+            let q1_ = this.items.get();
+            let f1_: Fun<dyn for<'x> Fn(&'x Gen, i32) -> i32> = {
+                Fun::Known(Rc::new(move |g: &Gen, mut e: i32| -> i32 {
+                    return g.content_samples.items_by_type.get().get(&e).value.get();
+                }))
+            };
+            q1_.order_by_int(|x_| f1_.f()(g, x_))
+        }
+        .first(),
+    );
 }

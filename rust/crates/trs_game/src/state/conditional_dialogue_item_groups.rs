@@ -28,39 +28,35 @@ pub fn class_start<'a>(g: &'a Gen) {
     lang::class_start(g);
     recipe_group::class_start(g);
     g.starting("Terraria.GameContent.ConditionalDialogue+ItemGroups.Ore", || {
-        g.conditional_dialogue_item_groups.ore.set(recipe_group::new_string_i32s(
+        g.conditional_dialogue_item_groups.ore.set(recipe_group::new_func_string_i32s(
             g,
-            Str::new("RecipeGroups.Ore"),
+            Default::default(),
             Arr::<i32>::from_vec(vec![699i32, 12i32, 11i32, 700i32, 14i32, 701i32, 13i32, 702i32]),
         ))
     });
     lang::class_start(g);
     recipe_group::class_start(g);
     g.starting("Terraria.GameContent.ConditionalDialogue+ItemGroups.Bars", || {
-        g.conditional_dialogue_item_groups.bars.set(recipe_group::new_string_i32s(
+        g.conditional_dialogue_item_groups.bars.set(recipe_group::new_func_string_i32s(
             g,
-            Str::new("RecipeGroups.Bar"),
+            Default::default(),
             Arr::<i32>::from_vec(vec![703i32, 20i32, 22i32, 704i32, 21i32, 705i32, 19i32, 706i32]),
         ))
     });
     lang::class_start(g);
     recipe_group::class_start(g);
     g.starting("Terraria.GameContent.ConditionalDialogue+ItemGroups.Anvils", || {
-        g.conditional_dialogue_item_groups.anvils.set(recipe_group::new_string_i32s(
-            g,
-            Str::new("ItemName.IronAnvil"),
-            Arr::<i32>::from_vec(vec![35i32, 716i32]),
-        ))
+        g.conditional_dialogue_item_groups.anvils.set(recipe_group::new_func_string_i32s(g, Default::default(), Arr::<i32>::from_vec(vec![35i32, 716i32])))
     });
     lang::class_start(g);
     recipe_group::class_start(g);
     g.starting("Terraria.GameContent.ConditionalDialogue+ItemGroups.Whips", || {
-        g.conditional_dialogue_item_groups.whips.set(recipe_group::new_string_i32s(g, Str::new("RecipeGroups.Whip"), Arr::<i32>::from_vec(vec![])))
+        g.conditional_dialogue_item_groups.whips.set(recipe_group::new_func_string_i32s(g, Default::default(), Arr::<i32>::from_vec(vec![])))
     });
     lang::class_start(g);
     recipe_group::class_start(g);
     g.starting("Terraria.GameContent.ConditionalDialogue+ItemGroups.Mounts", || {
-        g.conditional_dialogue_item_groups.mounts.set(recipe_group::new_string_i32s(g, Str::new("RecipeGroups.Mount"), Arr::<i32>::from_vec(vec![])))
+        g.conditional_dialogue_item_groups.mounts.set(recipe_group::new_func_string_i32s(g, Default::default(), Arr::<i32>::from_vec(vec![])))
     });
 }
 

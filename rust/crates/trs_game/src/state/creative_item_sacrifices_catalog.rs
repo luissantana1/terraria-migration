@@ -36,8 +36,3 @@ pub fn class_start<'a>(g: &'a Gen) {
         })
     });
 }
-
-/// Not translated yet: `Terraria.GameContent.Creative.CreativeItemSacrificesCatalog.Initialize`.
-pub fn initialize<'a>(g: &'a Gen, this: &Ref<creative_item_sacrifices_catalog::Object>) {
-    cut("later: Terraria.GameContent.Creative.CreativeItemSacrificesCatalog.Initialize")
-}

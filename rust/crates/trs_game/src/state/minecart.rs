@@ -338,7 +338,535 @@ pub fn get_track_item<'a>(g: &'a Gen, mut track_cache: TileRef<'a>) -> i32 {
     });
 }
 
-/// Not translated yet: `Terraria.Minecart.Initialize`.
+/// `Minecart.Initialize` (Minecart.cs:103).
 pub fn initialize<'a>(g: &'a Gen) {
-    cut("later: Terraria.Minecart.Initialize")
+    g.minecart.right_side_connection.set(Arr::<i32>::new(36i32));
+    g.minecart.left_side_connection.set(Arr::<i32>::new(36i32));
+    g.minecart.track_type.set(Arr::<i32>::new(36i32));
+    g.minecart.boost_left.set(Arr::<bool>::new(36i32));
+    g.minecart.texture_position.set(Arr::<Vector2>::new(40i32));
+    g.minecart.tile_height.set(Arr::<Arr<i32>>::new(36i32));
+    {
+        let mut i: i32 = 0i32;
+        while (i < 36i32) {
+            let mut array: Arr<i32> = Arr::<i32>::new(8i32);
+            {
+                let mut j: i32 = 0i32;
+                while (j < array.len()) {
+                    array.at((j) as usize).set(5i32);
+                    j += 1;
+                }
+            }
+            unsafe { g.minecart.tile_height.r() }.at((i) as usize).set(array.clone());
+            i += 1;
+        }
+    }
+    let mut num: i32 = 0i32;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set((-4i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set((-4i32));
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(0.0f32, 0.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(1i32);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(1.0f32, 0.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(1i32);
+    {
+        let mut k: i32 = 0i32;
+        while (k < 4i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((k) as usize).set((-1i32));
+            k += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(2.0f32, 1.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    {
+        let mut l: i32 = 4i32;
+        while (l < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((l) as usize).set((-1i32));
+            l += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(3.0f32, 1.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set(1i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((1i32) as usize).set(2i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((2i32) as usize).set(3i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((3i32) as usize).set(3i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((4i32) as usize).set(4i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((5i32) as usize).set(4i32);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(0.0f32, 2.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(2i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((2i32) as usize).set(4i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((3i32) as usize).set(4i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((4i32) as usize).set(3i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((5i32) as usize).set(3i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((6i32) as usize).set(2i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set(1i32);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(1.0f32, 2.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(0i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((4i32) as usize).set(6i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((5i32) as usize).set(6i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((6i32) as usize).set(7i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set(8i32);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(0.0f32, 1.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(0i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set(8i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((1i32) as usize).set(7i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((2i32) as usize).set(6i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((3i32) as usize).set(6i32);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(1.0f32, 1.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(0i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(2i32);
+    {
+        let mut m: i32 = 0i32;
+        while (m < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((m) as usize).set((8i32 - m));
+            m += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(0.0f32, 3.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(0i32);
+    {
+        let mut n: i32 = 0i32;
+        while (n < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((n) as usize).set((n + 1i32));
+            n += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(1.0f32, 3.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set(1i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((1i32) as usize).set(2i32);
+    {
+        let mut num2: i32 = 2i32;
+        while (num2 < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num2) as usize).set((-1i32));
+            num2 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(4.0f32, 1.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(2i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((6i32) as usize).set(2i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set(1i32);
+    {
+        let mut num3: i32 = 0i32;
+        while (num3 < 6i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num3) as usize).set((-1i32));
+            num3 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(5.0f32, 1.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(0i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set(8i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((1i32) as usize).set(7i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((2i32) as usize).set(6i32);
+    {
+        let mut num4: i32 = 3i32;
+        while (num4 < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num4) as usize).set((-1i32));
+            num4 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(6.0f32, 1.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(0i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((5i32) as usize).set(6i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((6i32) as usize).set(7i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set(8i32);
+    {
+        let mut num5: i32 = 0i32;
+        while (num5 < 5i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num5) as usize).set((-1i32));
+            num5 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(7.0f32, 1.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set((-4i32));
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(2.0f32, 0.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set((-4i32));
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(3.0f32, 0.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    {
+        let mut num6: i32 = 0i32;
+        while (num6 < 6i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num6) as usize).set((num6 + 1i32));
+            num6 += 1;
+        }
+    }
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((6i32) as usize).set((-3i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set((-3i32));
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(4.0f32, 0.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(2i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set((-3i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((1i32) as usize).set((-3i32));
+    {
+        let mut num7: i32 = 2i32;
+        while (num7 < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num7) as usize).set((8i32 - num7));
+            num7 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(5.0f32, 0.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(0i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    {
+        let mut num8: i32 = 0i32;
+        while (num8 < 6i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num8) as usize).set((8i32 - num8));
+            num8 += 1;
+        }
+    }
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((6i32) as usize).set((-3i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set((-3i32));
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(6.0f32, 0.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(0i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set((-3i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((1i32) as usize).set((-3i32));
+    {
+        let mut num9: i32 = 2i32;
+        while (num9 < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num9) as usize).set((num9 + 1i32));
+            num9 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(7.0f32, 0.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set((-4i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set((-4i32));
+    unsafe { g.minecart.track_type.r() }.at((num) as usize).set(1i32);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(0.0f32, 4.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.track_type.r() }.at((num) as usize).set(1i32);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(1.0f32, 4.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set((-4i32));
+    unsafe { g.minecart.track_type.r() }.at((num) as usize).set(1i32);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(0.0f32, 5.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set((-4i32));
+    unsafe { g.minecart.track_type.r() }.at((num) as usize).set(1i32);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(1.0f32, 5.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(1i32);
+    {
+        let mut num10: i32 = 0i32;
+        while (num10 < 6i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num10) as usize).set((-2i32));
+            num10 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(2.0f32, 2.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    {
+        let mut num11: i32 = 2i32;
+        while (num11 < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num11) as usize).set((-2i32));
+            num11 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(3.0f32, 2.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set(1i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((1i32) as usize).set(2i32);
+    {
+        let mut num12: i32 = 2i32;
+        while (num12 < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num12) as usize).set((-2i32));
+            num12 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(4.0f32, 2.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(2i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((6i32) as usize).set(2i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set(1i32);
+    {
+        let mut num13: i32 = 0i32;
+        while (num13 < 6i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num13) as usize).set((-2i32));
+            num13 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(5.0f32, 2.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(0i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((0i32) as usize).set(8i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((1i32) as usize).set(7i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((2i32) as usize).set(6i32);
+    {
+        let mut num14: i32 = 3i32;
+        while (num14 < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num14) as usize).set((-2i32));
+            num14 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(6.0f32, 2.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set((-1i32));
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(0i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((5i32) as usize).set(6i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((6i32) as usize).set(7i32);
+    unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((7i32) as usize).set(8i32);
+    {
+        let mut num15: i32 = 0i32;
+        while (num15 < 5i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num15) as usize).set((-2i32));
+            num15 += 1;
+        }
+    }
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(7.0f32, 2.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.track_type.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.boost_left.r() }.at((num) as usize).set(false);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(2.0f32, 3.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(1i32);
+    unsafe { g.minecart.track_type.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.boost_left.r() }.at((num) as usize).set(true);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(3.0f32, 3.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(0i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(2i32);
+    {
+        let mut num16: i32 = 0i32;
+        while (num16 < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num16) as usize).set((8i32 - num16));
+            num16 += 1;
+        }
+    }
+    unsafe { g.minecart.track_type.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.boost_left.r() }.at((num) as usize).set(false);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(4.0f32, 3.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(0i32);
+    {
+        let mut num17: i32 = 0i32;
+        while (num17 < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num17) as usize).set((num17 + 1i32));
+            num17 += 1;
+        }
+    }
+    unsafe { g.minecart.track_type.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.boost_left.r() }.at((num) as usize).set(true);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(5.0f32, 3.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(0i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(2i32);
+    {
+        let mut num18: i32 = 0i32;
+        while (num18 < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num18) as usize).set((8i32 - num18));
+            num18 += 1;
+        }
+    }
+    unsafe { g.minecart.track_type.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.boost_left.r() }.at((num) as usize).set(true);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(6.0f32, 3.0f32));
+    num += 1;
+    unsafe { g.minecart.left_side_connection.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.right_side_connection.r() }.at((num) as usize).set(0i32);
+    {
+        let mut num19: i32 = 0i32;
+        while (num19 < 8i32) {
+            unsafe { unsafe { g.minecart.tile_height.r() }.at((num) as usize).r() }.at((num19) as usize).set((num19 + 1i32));
+            num19 += 1;
+        }
+    }
+    unsafe { g.minecart.track_type.r() }.at((num) as usize).set(2i32);
+    unsafe { g.minecart.boost_left.r() }.at((num) as usize).set(false);
+    g.minecart.texture_position.get().at((num) as usize).set(Vector2::new_f32_f32(7.0f32, 3.0f32));
+    num += 1;
+    g.minecart.texture_position.get().at((36i32) as usize).set(Vector2::new_f32_f32(0.0f32, 6.0f32));
+    g.minecart.texture_position.get().at((37i32) as usize).set(Vector2::new_f32_f32(1.0f32, 6.0f32));
+    g.minecart.texture_position.get().at((39i32) as usize).set(Vector2::new_f32_f32(0.0f32, 7.0f32));
+    g.minecart.texture_position.get().at((38i32) as usize).set(Vector2::new_f32_f32(1.0f32, 7.0f32));
+    {
+        let mut num20: i32 = 0i32;
+        while (num20 < unsafe { g.minecart.texture_position.r() }.len()) {
+            {
+                let v_ = &unsafe { g.minecart.texture_position.r() }.at((num20) as usize);
+                let n_ = Vector2::op_multiply_vector2_f32(v_.get(), 18.0f32);
+                v_.set(n_);
+            }
+            num20 += 1;
+        }
+    }
+    {
+        let mut num21: i32 = 0i32;
+        while (num21 < unsafe { g.minecart.tile_height.r() }.len()) {
+            let mut array2: Arr<i32> = unsafe { g.minecart.tile_height.r() }.at((num21) as usize).get();
+            {
+                let mut num22: i32 = 0i32;
+                while (num22 < array2.len()) {
+                    if (array2.at((num22) as usize).get() >= 0i32) {
+                        array2.at((num22) as usize).set(((8i32 - array2.at((num22) as usize).get()) * 2i32));
+                    }
+                    num22 += 1;
+                }
+            }
+            num21 += 1;
+        }
+    }
+    let mut array3: Arr<i32> = Arr::<i32>::new(36i32);
+    g.minecart.track_switch_options.set(Arr::<Arr<i32>>::new(64i32));
+    {
+        let mut num23: i32 = 0i32;
+        while (num23 < 64i32) {
+            'c28: {
+                let mut num24: i32 = 0i32;
+                {
+                    let mut num25: i32 = 1i32;
+                    while (num25 < 256i32) {
+                        if ((num23 & num25) == num25) {
+                            num24 += 1;
+                        }
+                        num25 = num25.wrapping_shl(1i32 as u32);
+                    }
+                }
+                let mut num26: i32 = 0i32;
+                {
+                    let mut num27: i32 = 0i32;
+                    while (num27 < 36i32) {
+                        'c30: {
+                            array3.at((num27) as usize).set((-1i32));
+                            let mut num28: i32 = 0i32;
+                            match unsafe { g.minecart.left_side_connection.r() }.at((num27) as usize).get() {
+                                0i32 => {
+                                    num28 = (num28 | 1i32);
+                                }
+                                1i32 => {
+                                    num28 = (num28 | 2i32);
+                                }
+                                2i32 => {
+                                    num28 = (num28 | 4i32);
+                                }
+                                _ => {}
+                            }
+                            match unsafe { g.minecart.right_side_connection.r() }.at((num27) as usize).get() {
+                                0i32 => {
+                                    num28 = (num28 | 8i32);
+                                }
+                                1i32 => {
+                                    num28 = (num28 | 16i32);
+                                }
+                                2i32 => {
+                                    num28 = (num28 | 32i32);
+                                }
+                                _ => {}
+                            }
+                            if (num24 < 2i32) {
+                                if (num23 != num28) {
+                                    break 'c30;
+                                }
+                            } else if ((num28 == 0i32) || ((num23 & num28) != num28)) {
+                                break 'c30;
+                            }
+                            array3.at((num27) as usize).set(num27);
+                            num26 += 1;
+                        }
+                        num27 += 1;
+                    }
+                }
+                if (num26 == 0i32) {
+                    break 'c28;
+                }
+                let mut array4: Arr<i32> = Arr::<i32>::new(num26);
+                let mut num29: i32 = 0i32;
+                {
+                    let mut num30: i32 = 0i32;
+                    while (num30 < 36i32) {
+                        if (array3.at((num30) as usize).get() != (-1i32)) {
+                            array4.at((num29) as usize).set(array3.at((num30) as usize).get());
+                            num29 += 1;
+                        }
+                        num30 += 1;
+                    }
+                }
+                unsafe { g.minecart.track_switch_options.r() }.at((num23) as usize).set(array4.clone());
+            }
+            num23 += 1;
+        }
+    }
+    g.minecart.first_pressure_frame.set((-1i16));
+    g.minecart.first_left_boost_frame.set((-1i16));
+    g.minecart.first_right_boost_frame.set((-1i16));
+    {
+        let mut num31: i32 = 0i32;
+        while (num31 < unsafe { g.minecart.track_type.r() }.len()) {
+            match unsafe { g.minecart.track_type.r() }.at((num31) as usize).get() {
+                1i32 => {
+                    if ((g.minecart.first_pressure_frame.get() as i32) == (-1i32)) {
+                        g.minecart.first_pressure_frame.set((num31 as i16));
+                    }
+                }
+                2i32 => {
+                    if unsafe { g.minecart.boost_left.r() }.at((num31) as usize).get() {
+                        if ((g.minecart.first_left_boost_frame.get() as i32) == (-1i32)) {
+                            g.minecart.first_left_boost_frame.set((num31 as i16));
+                        }
+                    } else if ((g.minecart.first_right_boost_frame.get() as i32) == (-1i32)) {
+                        g.minecart.first_right_boost_frame.set((num31 as i16));
+                    }
+                }
+                _ => {}
+            }
+            num31 += 1;
+        }
+    }
 }

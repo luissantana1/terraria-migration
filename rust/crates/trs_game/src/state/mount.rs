@@ -155,9 +155,2185 @@ pub fn get_player_offset_hitbox<'a>(g: &'a Gen, this: &Ref<mount::Object>) -> i3
     return ((-mount::get_player_offset(g, this)) + this.data.get().height_boost.get());
 }
 
-/// Not translated yet: `Terraria.Mount.Initialize`.
+/// `Mount.Initialize` (Mount.cs:701).
 pub fn initialize<'a>(g: &'a Gen) {
-    cut("later: Terraria.Mount.Initialize")
+    g.mount.mounts.set(Arr::<Ref<mount_mount_data::Object>>::new(g.mount_id.count.get()));
+    let mut mount_data: Ref<mount_mount_data::Object> = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((0i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(57i32);
+    mount_data.spawn_dust_no_gravity.set(false);
+    mount_data.buff.set(90i32);
+    mount_data.height_boost.set(20i32);
+    mount_data.flight_time_max.set(160i32);
+    mount_data.run_speed.set(5.5f32);
+    mount_data.dash_speed.set(12.0f32);
+    mount_data.acceleration.set(0.09f32);
+    mount_data.jump_height.set(17i32);
+    mount_data.jump_speed.set(5.31f32);
+    mount_data.total_frames.set(12i32);
+    let mut array: Arr<i32> = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            array.at((i) as usize).set(30i32);
+            i += 1;
+        }
+    }
+    {
+        let v_ = &array.at((1i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((11i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(13i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set((-7i32));
+    mount_data.player_head_offset.set(22i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(6i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(6i32);
+    mount_data.flying_frame_count.set(6i32);
+    mount_data.flying_frame_delay.set(6i32);
+    mount_data.flying_frame_start.set(6i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(1i32);
+    mount_data.idle_frame_count.set(4i32);
+    mount_data.idle_frame_delay.set(30i32);
+    mount_data.idle_frame_start.set(2i32);
+    mount_data.idle_frame_loop.set(true);
+    mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((2i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(58i32);
+    mount_data.buff.set(129i32);
+    mount_data.height_boost.set(20i32);
+    mount_data.flight_time_max.set(160i32);
+    mount_data.run_speed.set(5.0f32);
+    mount_data.dash_speed.set(9.0f32);
+    mount_data.acceleration.set(0.08f32);
+    mount_data.jump_height.set(10i32);
+    mount_data.jump_speed.set(6.01f32);
+    mount_data.total_frames.set(16i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut j: i32 = 0i32;
+        while (j < array.len()) {
+            array.at((j) as usize).set(22i32);
+            j += 1;
+        }
+    }
+    {
+        let v_ = &array.at((12i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((13i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((14i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(8i32);
+    mount_data.player_head_offset.set(22i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(7i32);
+    mount_data.running_frame_count.set(5i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(11i32);
+    mount_data.flying_frame_count.set(6i32);
+    mount_data.flying_frame_delay.set(6i32);
+    mount_data.flying_frame_start.set(1i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(0i32);
+    mount_data.idle_frame_count.set(3i32);
+    mount_data.idle_frame_delay.set(20i32);
+    mount_data.idle_frame_start.set(8i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((1i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(15i32);
+    mount_data.buff.set(128i32);
+    mount_data.height_boost.set(20i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.8f32);
+    mount_data.run_speed.set(4.0f32);
+    mount_data.dash_speed.set(7.8f32);
+    mount_data.acceleration.set(0.13f32);
+    mount_data.jump_height.set(15i32);
+    mount_data.jump_speed.set(5.01f32);
+    mount_data.total_frames.set(7i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut k: i32 = 0i32;
+        while (k < array.len()) {
+            array.at((k) as usize).set(14i32);
+            k += 1;
+        }
+    }
+    {
+        let v_ = &array.at((2i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((3i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((4i32) as usize);
+        let n_ = (v_.get() + 8i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((5i32) as usize);
+        let n_ = (v_.get() + 8i32);
+        v_.set(n_);
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(4i32);
+    mount_data.player_head_offset.set(22i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(7i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(6i32);
+    mount_data.flying_frame_delay.set(6i32);
+    mount_data.flying_frame_start.set(1i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(5i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((3i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(56i32);
+    mount_data.buff.set(130i32);
+    mount_data.height_boost.set(20i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.5f32);
+    mount_data.extra_fall.set(10i32);
+    mount_data.run_speed.set(4.0f32);
+    mount_data.dash_speed.set(4.0f32);
+    mount_data.acceleration.set(0.18f32);
+    mount_data.jump_height.set(12i32);
+    mount_data.jump_speed.set(8.25f32);
+    mount_data.constant_jump.set(true);
+    mount_data.total_frames.set(4i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut l: i32 = 0i32;
+        while (l < array.len()) {
+            array.at((l) as usize).set(20i32);
+            l += 1;
+        }
+    }
+    {
+        let v_ = &array.at((1i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((3i32) as usize);
+        let n_ = (v_.get() - 2i32);
+        v_.set(n_);
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(11i32);
+    mount_data.player_head_offset.set(22i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(4i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(0i32);
+    mount_data.flying_frame_delay.set(0i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(1i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((6i32) as usize).set(mount_data.clone());
+    mount_data.minecart.set(true);
+    mount_data.delegations.set(mount_mount_delegates_data::new(g));
+    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.Sparks"));
+    mount_data.spawn_dust.set(213i32);
+    mount_data.buff.set(118i32);
+    mount_data.height_boost.set(10i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(1.0f32);
+    mount_data.run_speed.set(13.0f32);
+    mount_data.dash_speed.set(13.0f32);
+    mount_data.acceleration.set(0.04f32);
+    mount_data.jump_height.set(15i32);
+    mount_data.jump_speed.set(5.15f32);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.total_frames.set(3i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut m: i32 = 0i32;
+        while (m < array.len()) {
+            array.at((m) as usize).set(8i32);
+            m += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(13i32);
+    mount_data.player_head_offset.set(14i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(3i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(0i32);
+    mount_data.flying_frame_delay.set(0i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(0i32);
+    mount_data.in_air_frame_delay.set(0i32);
+    mount_data.in_air_frame_start.set(0i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((15i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 208i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((18i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 220i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((19i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 222i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((20i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 224i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((21i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 226i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((22i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 228i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((24i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 231i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((25i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 233i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((26i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 235i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((27i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 237i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((28i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 239i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((29i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 241i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((30i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 243i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((31i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 245i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((32i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 247i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((33i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 249i32, Cut, 0i32, 0i32);
+    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.SparksMeow"));
+    mount_data.delegations.get().minecart_landing_sound.set(Fun::Cut("Mount.MeowcartLandingSound"));
+    mount_data.delegations.get().minecart_bumper_sound.set(Fun::Cut("Mount.MeowcartBumperSound"));
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((34i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 251i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((35i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 253i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((36i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 255i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((38i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 269i32, Cut, 0i32, 0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((39i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 272i32, Cut, 0i32, 0i32);
+    mount_data.y_offset.set((mount_data.y_offset.get() - 2i32));
+    mount_data.run_speed.set(6.0f32);
+    mount_data.dash_speed.set(6.0f32);
+    mount_data.acceleration.set(0.02f32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((16i32) as usize).set(mount_data.clone());
+    mount_data.minecart.set(true);
+    mount_data.delegations.set(mount_mount_delegates_data::new(g));
+    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.Sparks"));
+    mount_data.spawn_dust.set(213i32);
+    mount_data.buff.set(210i32);
+    mount_data.height_boost.set(10i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(1.0f32);
+    mount_data.run_speed.set(13.0f32);
+    mount_data.dash_speed.set(13.0f32);
+    mount_data.acceleration.set(0.04f32);
+    mount_data.jump_height.set(15i32);
+    mount_data.jump_speed.set(5.15f32);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.total_frames.set(3i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut n: i32 = 0i32;
+        while (n < array.len()) {
+            array.at((n) as usize).set(8i32);
+            n += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(13i32);
+    mount_data.player_head_offset.set(14i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(3i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(0i32);
+    mount_data.flying_frame_delay.set(0i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(0i32);
+    mount_data.in_air_frame_delay.set(0i32);
+    mount_data.in_air_frame_start.set(0i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((51i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 338i32, Cut, (-10i32), (-8i32));
+    mount_data.spawn_dust.set(211i32);
+    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.SparksFart"));
+    mount_data.delegations.get().minecart_bumper_sound.set(Fun::Cut("Minecart.BumperSoundFart"));
+    mount_data.delegations.get().minecart_landing_sound.set(Fun::Cut("Minecart.LandingSoundFart"));
+    mount_data.delegations.get().minecart_jumping_sound.set(Fun::Cut("Minecart.JumpingSoundFart"));
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((53i32) as usize).set(mount_data.clone());
+    mount::set_as_minecart(g, mount_data.clone(), 346i32, Cut, (-10i32), (-8i32));
+    mount_data.spawn_dust.set(211i32);
+    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.SparksTerraFart"));
+    mount_data.delegations.get().minecart_bumper_sound.set(Fun::Cut("Minecart.BumperSoundFart"));
+    mount_data.delegations.get().minecart_landing_sound.set(Fun::Cut("Minecart.LandingSoundFart"));
+    mount_data.delegations.get().minecart_jumping_sound.set(Fun::Cut("Minecart.JumpingSoundFart"));
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((4i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(56i32);
+    mount_data.buff.set(131i32);
+    mount_data.height_boost.set(26i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(1.0f32);
+    mount_data.run_speed.set(2.0f32);
+    mount_data.dash_speed.set(5.0f32);
+    mount_data.swim_speed.set(10.0f32);
+    mount_data.acceleration.set(0.08f32);
+    mount_data.jump_height.set(12i32);
+    mount_data.jump_speed.set(3.7f32);
+    mount_data.total_frames.set(12i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num: i32 = 0i32;
+        while (num < array.len()) {
+            array.at((num) as usize).set(26i32);
+            num += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(13i32);
+    mount_data.player_head_offset.set(28i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(6i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(0i32);
+    mount_data.flying_frame_delay.set(0i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(3i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(6i32);
+    mount_data.swim_frame_delay.set(12i32);
+    mount_data.swim_frame_start.set(6i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((5i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(152i32);
+    mount_data.buff.set(132i32);
+    mount_data.height_boost.set(16i32);
+    mount_data.flight_time_max.set(320i32);
+    mount_data.fatigue_max.set(320i32);
+    mount_data.fall_damage.set(0.0f32);
+    mount_data.uses_hover.set(true);
+    mount_data.run_speed.set(2.0f32);
+    mount_data.dash_speed.set(2.0f32);
+    mount_data.acceleration.set(0.16f32);
+    mount_data.jump_height.set(10i32);
+    mount_data.jump_speed.set(4.0f32);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.total_frames.set(12i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num2: i32 = 0i32;
+        while (num2 < array.len()) {
+            array.at((num2) as usize).set(16i32);
+            num2 += 1;
+        }
+    }
+    array.at((8i32) as usize).set(18i32);
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(4i32);
+    mount_data.player_head_offset.set(18i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(5i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(3i32);
+    mount_data.flying_frame_delay.set(12i32);
+    mount_data.flying_frame_start.set(5i32);
+    mount_data.in_air_frame_count.set(3i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(5i32);
+    mount_data.idle_frame_count.set(4i32);
+    mount_data.idle_frame_delay.set(12i32);
+    mount_data.idle_frame_start.set(8i32);
+    mount_data.idle_frame_loop.set(true);
+    mount_data.swim_frame_count.set(0i32);
+    mount_data.swim_frame_delay.set(12i32);
+    mount_data.swim_frame_start.set(0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((7i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(226i32);
+    mount_data.spawn_dust_no_gravity.set(true);
+    mount_data.buff.set(141i32);
+    mount_data.height_boost.set(16i32);
+    mount_data.flight_time_max.set(320i32);
+    mount_data.fatigue_max.set(320i32);
+    mount_data.fall_damage.set(0.0f32);
+    mount_data.uses_hover.set(true);
+    mount_data.run_speed.set(8.0f32);
+    mount_data.dash_speed.set(8.0f32);
+    mount_data.acceleration.set(0.16f32);
+    mount_data.jump_height.set(10i32);
+    mount_data.jump_speed.set(4.0f32);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.total_frames.set(8i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num3: i32 = 0i32;
+        while (num3 < array.len()) {
+            array.at((num3) as usize).set(16i32);
+            num3 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(4i32);
+    mount_data.player_head_offset.set(18i32);
+    mount_data.standing_frame_count.set(8i32);
+    mount_data.standing_frame_delay.set(4i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(8i32);
+    mount_data.running_frame_delay.set(4i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(8i32);
+    mount_data.flying_frame_delay.set(4i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(8i32);
+    mount_data.in_air_frame_delay.set(4i32);
+    mount_data.in_air_frame_start.set(0i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(12i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(true);
+    mount_data.swim_frame_count.set(0i32);
+    mount_data.swim_frame_delay.set(12i32);
+    mount_data.swim_frame_start.set(0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((8i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(226i32);
+    mount_data.buff.set(142i32);
+    mount_data.height_boost.set(16i32);
+    mount_data.flight_time_max.set(320i32);
+    mount_data.fatigue_max.set(320i32);
+    mount_data.fall_damage.set(1.0f32);
+    mount_data.uses_hover.set(true);
+    mount_data.swim_speed.set(4.0f32);
+    mount_data.run_speed.set(6.0f32);
+    mount_data.dash_speed.set(4.0f32);
+    mount_data.acceleration.set(0.16f32);
+    mount_data.jump_height.set(10i32);
+    mount_data.jump_speed.set(4.0f32);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.emits_light.set(true);
+    mount_data.light_color.set(Vector3::new_f32_f32_f32(0.3f32, 0.3f32, 0.4f32));
+    mount_data.total_frames.set(1i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num4: i32 = 0i32;
+        while (num4 < array.len()) {
+            array.at((num4) as usize).set(4i32);
+            num4 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(4i32);
+    mount_data.player_head_offset.set(18i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(1i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(1i32);
+    mount_data.flying_frame_delay.set(12i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(0i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(12i32);
+    mount_data.idle_frame_start.set(8i32);
+    mount_data.swim_frame_count.set(0i32);
+    mount_data.swim_frame_delay.set(12i32);
+    mount_data.swim_frame_start.set(0i32);
+    g.mount.drill_texture_size.set(Vector2::new_f32_f32(80.0f32, 80.0f32));
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((9i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(15i32);
+    mount_data.buff.set(143i32);
+    mount_data.height_boost.set(16i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fatigue_max.set(0i32);
+    mount_data.fall_damage.set(0.0f32);
+    mount_data.ability_charge_max.set(40i32);
+    mount_data.ability_cooldown.set(20i32);
+    mount_data.ability_duration.set(0i32);
+    mount_data.run_speed.set(8.0f32);
+    mount_data.dash_speed.set(8.0f32);
+    mount_data.acceleration.set(0.4f32);
+    mount_data.jump_height.set(22i32);
+    mount_data.jump_speed.set(10.01f32);
+    mount_data.block_extra_jumps.set(false);
+    mount_data.total_frames.set(12i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num5: i32 = 0i32;
+        while (num5 < array.len()) {
+            array.at((num5) as usize).set(16i32);
+            num5 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(6i32);
+    mount_data.player_head_offset.set(18i32);
+    mount_data.standing_frame_count.set(6i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(6i32);
+    mount_data.running_frame_count.set(6i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(0i32);
+    mount_data.flying_frame_delay.set(12i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(1i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(12i32);
+    mount_data.idle_frame_start.set(6i32);
+    mount_data.idle_frame_loop.set(true);
+    mount_data.swim_frame_count.set(0i32);
+    mount_data.swim_frame_delay.set(12i32);
+    mount_data.swim_frame_start.set(0i32);
+    g.mount.scutlix_eye_positions.set(Arr::<Vector2>::new(10i32));
+    g.mount.scutlix_eye_positions.get().at((0i32) as usize).set(Vector2::new_f32_f32(60.0f32, 2.0f32));
+    g.mount.scutlix_eye_positions.get().at((1i32) as usize).set(Vector2::new_f32_f32(70.0f32, 6.0f32));
+    g.mount.scutlix_eye_positions.get().at((2i32) as usize).set(Vector2::new_f32_f32(68.0f32, 6.0f32));
+    g.mount.scutlix_eye_positions.get().at((3i32) as usize).set(Vector2::new_f32_f32(76.0f32, 12.0f32));
+    g.mount.scutlix_eye_positions.get().at((4i32) as usize).set(Vector2::new_f32_f32(80.0f32, 10.0f32));
+    g.mount.scutlix_eye_positions.get().at((5i32) as usize).set(Vector2::new_f32_f32(84.0f32, 18.0f32));
+    g.mount.scutlix_eye_positions.get().at((6i32) as usize).set(Vector2::new_f32_f32(74.0f32, 20.0f32));
+    g.mount.scutlix_eye_positions.get().at((7i32) as usize).set(Vector2::new_f32_f32(76.0f32, 24.0f32));
+    g.mount.scutlix_eye_positions.get().at((8i32) as usize).set(Vector2::new_f32_f32(70.0f32, 34.0f32));
+    g.mount.scutlix_eye_positions.get().at((9i32) as usize).set(Vector2::new_f32_f32(76.0f32, 34.0f32));
+    g.mount.scutlix_texture_size.set(Vector2::new_f32_f32(45.0f32, 54.0f32));
+    {
+        let mut num6: i32 = 0i32;
+        while (num6 < unsafe { g.mount.scutlix_eye_positions.r() }.len()) {
+            {
+                let v_ = &unsafe { g.mount.scutlix_eye_positions.r() }.at((num6) as usize);
+                let n_ = Vector2::op_subtraction(v_.get(), g.mount.scutlix_texture_size.get());
+                v_.set(n_);
+            }
+            num6 += 1;
+        }
+    }
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((10i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(15i32);
+    mount_data.buff.set(162i32);
+    mount_data.height_boost.set(34i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.2f32);
+    mount_data.run_speed.set(4.0f32);
+    mount_data.dash_speed.set(12.0f32);
+    mount_data.acceleration.set(0.3f32);
+    mount_data.jump_height.set(10i32);
+    mount_data.jump_speed.set(8.01f32);
+    mount_data.total_frames.set(16i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num7: i32 = 0i32;
+        while (num7 < array.len()) {
+            array.at((num7) as usize).set(28i32);
+            num7 += 1;
+        }
+    }
+    {
+        let v_ = &array.at((3i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((4i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((7i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((8i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((12i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((13i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((15i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(5i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(1i32);
+    mount_data.player_head_offset.set(34i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(7i32);
+    mount_data.running_frame_delay.set(15i32);
+    mount_data.running_frame_start.set(1i32);
+    mount_data.dashing_frame_count.set(6i32);
+    mount_data.dashing_frame_delay.set(40i32);
+    mount_data.dashing_frame_start.set(9i32);
+    mount_data.flying_frame_count.set(6i32);
+    mount_data.flying_frame_delay.set(6i32);
+    mount_data.flying_frame_start.set(1i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(15i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((11i32) as usize).set(mount_data.clone());
+    mount_data.minecart.set(true);
+    mount_data.delegations.set(mount_mount_delegates_data::new(g));
+    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.SparksMech"));
+    mount_data.spawn_dust.set(213i32);
+    mount_data.buff.set(166i32);
+    mount_data.height_boost.set(12i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(1.0f32);
+    mount_data.run_speed.set(13.0f32);
+    mount_data.dash_speed.set(13.0f32);
+    mount_data.acceleration.set(0.04f32);
+    mount_data.jump_height.set(15i32);
+    mount_data.jump_speed.set(5.15f32);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.total_frames.set(3i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num8: i32 = 0i32;
+        while (num8 < array.len()) {
+            array.at((num8) as usize).set(9i32);
+            num8 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set((-1i32));
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(11i32);
+    mount_data.player_head_offset.set(14i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(3i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(0i32);
+    mount_data.flying_frame_delay.set(0i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(0i32);
+    mount_data.in_air_frame_delay.set(0i32);
+    mount_data.in_air_frame_start.set(0i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((12i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(15i32);
+    mount_data.buff.set(168i32);
+    mount_data.height_boost.set(14i32);
+    mount_data.flight_time_max.set(320i32);
+    mount_data.fatigue_max.set(320i32);
+    mount_data.fall_damage.set(0.0f32);
+    mount_data.uses_hover.set(true);
+    mount_data.run_speed.set(2.0f32);
+    mount_data.dash_speed.set(1.0f32);
+    mount_data.acceleration.set(0.2f32);
+    mount_data.jump_height.set(4i32);
+    mount_data.jump_speed.set(3.0f32);
+    mount_data.swim_speed.set(16.0f32);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.total_frames.set(23i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num9: i32 = 0i32;
+        while (num9 < array.len()) {
+            array.at((num9) as usize).set(12i32);
+            num9 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(2i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(16i32);
+    mount_data.player_head_offset.set(16i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(8i32);
+    mount_data.running_frame_count.set(7i32);
+    mount_data.running_frame_delay.set(14i32);
+    mount_data.running_frame_start.set(8i32);
+    mount_data.flying_frame_count.set(8i32);
+    mount_data.flying_frame_delay.set(16i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(8i32);
+    mount_data.in_air_frame_delay.set(6i32);
+    mount_data.in_air_frame_start.set(0i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(8i32);
+    mount_data.swim_frame_delay.set(4i32);
+    mount_data.swim_frame_start.set(15i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((13i32) as usize).set(mount_data.clone());
+    mount_data.minecart.set(true);
+    mount_data.delegations.set(mount_mount_delegates_data::new(g));
+    mount_data.delegations.get().minecart_dust.set(Fun::Cut("Minecart.Sparks"));
+    mount_data.spawn_dust.set(213i32);
+    mount_data.buff.set(184i32);
+    mount_data.height_boost.set(10i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(1.0f32);
+    mount_data.run_speed.set(10.0f32);
+    mount_data.dash_speed.set(10.0f32);
+    mount_data.acceleration.set(0.03f32);
+    mount_data.jump_height.set(12i32);
+    mount_data.jump_speed.set(5.15f32);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.total_frames.set(3i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num10: i32 = 0i32;
+        while (num10 < array.len()) {
+            array.at((num10) as usize).set(8i32);
+            num10 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(13i32);
+    mount_data.player_head_offset.set(14i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(3i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(0i32);
+    mount_data.flying_frame_delay.set(0i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(0i32);
+    mount_data.in_air_frame_delay.set(0i32);
+    mount_data.in_air_frame_start.set(0i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((14i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(15i32);
+    mount_data.buff.set(193i32);
+    mount_data.height_boost.set(6i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.2f32);
+    mount_data.run_speed.set(8.0f32);
+    mount_data.acceleration.set(0.25f32);
+    mount_data.jump_height.set(20i32);
+    mount_data.jump_speed.set(8.01f32);
+    mount_data.total_frames.set(8i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num11: i32 = 0i32;
+        while (num11 < array.len()) {
+            array.at((num11) as usize).set(8i32);
+            num11 += 1;
+        }
+    }
+    {
+        let v_ = &array.at((1i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((3i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((6i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(4i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(8i32);
+    mount_data.player_head_offset.set(10i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(6i32);
+    mount_data.running_frame_delay.set(30i32);
+    mount_data.running_frame_start.set(2i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(1i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((17i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(15i32);
+    mount_data.buff.set(212i32);
+    mount_data.height_boost.set(16i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.2f32);
+    mount_data.run_speed.set(8.0f32);
+    mount_data.acceleration.set(0.25f32);
+    mount_data.jump_height.set(20i32);
+    mount_data.jump_speed.set(8.01f32);
+    mount_data.total_frames.set(4i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num12: i32 = 0i32;
+        while (num12 < array.len()) {
+            array.at((num12) as usize).set(8i32);
+            num12 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(2i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set((17i32 - mount_data.height_boost.get()));
+    mount_data.player_head_offset.set(18i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(4i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(1i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((23i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(43i32);
+    mount_data.spawn_dust_no_gravity.set(true);
+    mount_data.buff.set(230i32);
+    mount_data.height_boost.set(0i32);
+    mount_data.flight_time_max.set(320i32);
+    mount_data.fatigue_max.set(320i32);
+    mount_data.fall_damage.set(0.0f32);
+    mount_data.uses_hover.set(true);
+    mount_data.run_speed.set(9.0f32);
+    mount_data.dash_speed.set(9.0f32);
+    mount_data.acceleration.set(0.16f32);
+    mount_data.jump_height.set(10i32);
+    mount_data.jump_speed.set(4.0f32);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.total_frames.set(6i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num13: i32 = 0i32;
+        while (num13 < array.len()) {
+            array.at((num13) as usize).set(6i32);
+            num13 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set((-2i32));
+    mount_data.body_frame.set(0i32);
+    mount_data.y_offset.set(8i32);
+    mount_data.player_head_offset.set(0i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(0i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(1i32);
+    mount_data.running_frame_delay.set(0i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(1i32);
+    mount_data.flying_frame_delay.set(0i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(6i32);
+    mount_data.in_air_frame_delay.set(8i32);
+    mount_data.in_air_frame_start.set(0i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(true);
+    mount_data.swim_frame_count.set(0i32);
+    mount_data.swim_frame_delay.set(0i32);
+    mount_data.swim_frame_start.set(0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((37i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(282i32);
+    mount_data.buff.set(265i32);
+    mount_data.height_boost.set(12i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.2f32);
+    mount_data.run_speed.set(6.0f32);
+    mount_data.acceleration.set(0.15f32);
+    mount_data.jump_height.set(14i32);
+    mount_data.jump_speed.set(6.01f32);
+    mount_data.total_frames.set(10i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num14: i32 = 0i32;
+        while (num14 < array.len()) {
+            array.at((num14) as usize).set(20i32);
+            num14 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(5i32);
+    mount_data.body_frame.set(4i32);
+    mount_data.y_offset.set(1i32);
+    mount_data.player_head_offset.set(20i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(7i32);
+    mount_data.running_frame_delay.set(20i32);
+    mount_data.running_frame_start.set(2i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(1i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(mount_data.running_frame_count.get());
+    mount_data.swim_frame_delay.set(10i32);
+    mount_data.swim_frame_start.set(mount_data.running_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((40i32) as usize).set(mount_data.clone());
+    mount::set_as_horse(g, mount_data.clone(), 275i32, Cut);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((41i32) as usize).set(mount_data.clone());
+    mount::set_as_horse(g, mount_data.clone(), 276i32, Cut);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((42i32) as usize).set(mount_data.clone());
+    mount::set_as_horse(g, mount_data.clone(), 277i32, Cut);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((43i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(15i32);
+    mount_data.buff.set(278i32);
+    mount_data.height_boost.set(12i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.25f32);
+    mount_data.extra_fall.set(20i32);
+    mount_data.run_speed.set(5.0f32);
+    mount_data.acceleration.set(0.1f32);
+    mount_data.jump_height.set(8i32);
+    mount_data.jump_speed.set(8.0f32);
+    mount_data.constant_jump.set(true);
+    mount_data.total_frames.set(4i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num15: i32 = 0i32;
+        while (num15 < array.len()) {
+            array.at((num15) as usize).set(14i32);
+            num15 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(5i32);
+    mount_data.body_frame.set(4i32);
+    mount_data.y_offset.set(10i32);
+    mount_data.player_head_offset.set(10i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(5i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(4i32);
+    mount_data.running_frame_delay.set(5i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(5i32);
+    mount_data.in_air_frame_start.set(0i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(1i32);
+    mount_data.swim_frame_delay.set(5i32);
+    mount_data.swim_frame_start.set(0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((44i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(228i32);
+    mount_data.buff.set(279i32);
+    mount_data.height_boost.set(24i32);
+    mount_data.flight_time_max.set(320i32);
+    mount_data.fatigue_max.set(320i32);
+    mount_data.fall_damage.set(0.0f32);
+    mount_data.uses_hover.set(true);
+    mount_data.run_speed.set(3.0f32);
+    mount_data.dash_speed.set(6.0f32);
+    mount_data.acceleration.set(0.12f32);
+    mount_data.jump_height.set(3i32);
+    mount_data.jump_speed.set(1.0f32);
+    mount_data.swim_speed.set(mount_data.run_speed.get());
+    mount_data.block_extra_jumps.set(true);
+    mount_data.total_frames.set(10i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num16: i32 = 0i32;
+        while (num16 < array.len()) {
+            array.at((num16) as usize).set(9i32);
+            num16 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(0i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(8i32);
+    mount_data.player_head_offset.set(16i32);
+    mount_data.running_frame_count.set(10i32);
+    mount_data.running_frame_delay.set(8i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((45i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(6i32);
+    mount_data.buff.set(280i32);
+    mount_data.height_boost.set(25i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.1f32);
+    mount_data.run_speed.set(12.0f32);
+    mount_data.dash_speed.set(16.0f32);
+    mount_data.acceleration.set(0.5f32);
+    mount_data.jump_height.set(14i32);
+    mount_data.jump_speed.set(7.0f32);
+    mount_data.emits_light.set(true);
+    mount_data.light_color.set(Vector3::new_f32_f32_f32(0.6f32, 0.4f32, 0.35f32));
+    mount_data.total_frames.set(8i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num17: i32 = 0i32;
+        while (num17 < array.len()) {
+            array.at((num17) as usize).set(30i32);
+            num17 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(0i32);
+    mount_data.body_frame.set(0i32);
+    mount_data.x_offset.set(2i32);
+    mount_data.y_offset.set(1i32);
+    mount_data.player_head_offset.set(20i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(20i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(6i32);
+    mount_data.running_frame_delay.set(20i32);
+    mount_data.running_frame_start.set(2i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(20i32);
+    mount_data.in_air_frame_start.set(1i32);
+    mount_data.swim_frame_count.set(mount_data.running_frame_count.get());
+    mount_data.swim_frame_delay.set(20i32);
+    mount_data.swim_frame_start.set(mount_data.running_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((46i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(15i32);
+    mount_data.buff.set(281i32);
+    mount_data.height_boost.set(0i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fatigue_max.set(0i32);
+    mount_data.fall_damage.set(0.0f32);
+    mount_data.ability_charge_max.set(40i32);
+    mount_data.ability_cooldown.set(40i32);
+    mount_data.ability_duration.set(0i32);
+    mount_data.run_speed.set(8.0f32);
+    mount_data.dash_speed.set(8.0f32);
+    mount_data.acceleration.set(0.4f32);
+    mount_data.jump_height.set(8i32);
+    mount_data.jump_speed.set(9.01f32);
+    mount_data.block_extra_jumps.set(false);
+    mount_data.total_frames.set(27i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num18: i32 = 0i32;
+        while (num18 < array.len()) {
+            array.at((num18) as usize).set(4i32);
+            if ((((num18 == 1i32) || (num18 == 2i32)) || (num18 == 7i32)) || (num18 == 8i32)) {
+                {
+                    let v_ = &array.at((num18) as usize);
+                    let n_ = (v_.get() + 2i32);
+                    v_.set(n_);
+                }
+            }
+            num18 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(1i32);
+    mount_data.player_head_offset.set(2i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(11i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(11i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(1i32);
+    mount_data.swim_frame_count.set(mount_data.running_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.running_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.running_frame_start.get());
+    g.mount.santank_texture_size.set(Vector2::new_f32_f32(23.0f32, 2.0f32));
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((47i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(5i32);
+    mount_data.buff.set(282i32);
+    mount_data.height_boost.set(34i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.2f32);
+    mount_data.run_speed.set(4.0f32);
+    mount_data.dash_speed.set(12.0f32);
+    mount_data.acceleration.set(0.3f32);
+    mount_data.jump_height.set(10i32);
+    mount_data.jump_speed.set(8.01f32);
+    mount_data.total_frames.set(16i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num19: i32 = 0i32;
+        while (num19 < array.len()) {
+            array.at((num19) as usize).set(30i32);
+            num19 += 1;
+        }
+    }
+    {
+        let v_ = &array.at((3i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((4i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((7i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((8i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((12i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((13i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((15i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(5i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set((-1i32));
+    mount_data.player_head_offset.set(34i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(7i32);
+    mount_data.running_frame_delay.set(15i32);
+    mount_data.running_frame_start.set(1i32);
+    mount_data.dashing_frame_count.set(6i32);
+    mount_data.dashing_frame_delay.set(40i32);
+    mount_data.dashing_frame_start.set(9i32);
+    mount_data.flying_frame_count.set(6i32);
+    mount_data.flying_frame_delay.set(6i32);
+    mount_data.flying_frame_start.set(1i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(15i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((48i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(62i32);
+    mount_data.buff.set(283i32);
+    mount_data.height_boost.set(14i32);
+    mount_data.flight_time_max.set(320i32);
+    mount_data.fall_damage.set(0.0f32);
+    mount_data.uses_hover.set(true);
+    mount_data.run_speed.set(8.0f32);
+    mount_data.dash_speed.set(8.0f32);
+    mount_data.acceleration.set(0.2f32);
+    mount_data.jump_height.set(5i32);
+    mount_data.jump_speed.set(6.0f32);
+    mount_data.swim_speed.set(mount_data.run_speed.get());
+    mount_data.total_frames.set(6i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num20: i32 = 0i32;
+        while (num20 < array.len()) {
+            array.at((num20) as usize).set(9i32);
+            num20 += 1;
+        }
+    }
+    {
+        let v_ = &array.at((0i32) as usize);
+        let n_ = (v_.get() + 6i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((1i32) as usize);
+        let n_ = (v_.get() + 6i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((2i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((3i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((4i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((5i32) as usize);
+        let n_ = (v_.get() + 6i32);
+        v_.set(n_);
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(0i32);
+    mount_data.y_offset.set(16i32);
+    mount_data.player_head_offset.set(16i32);
+    mount_data.running_frame_count.set(6i32);
+    mount_data.running_frame_delay.set(8i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((49i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(35i32);
+    mount_data.buff.set(305i32);
+    mount_data.height_boost.set(8i32);
+    mount_data.run_speed.set(2.0f32);
+    mount_data.dash_speed.set(1.0f32);
+    mount_data.acceleration.set(0.4f32);
+    mount_data.jump_height.set(4i32);
+    mount_data.jump_speed.set(3.0f32);
+    mount_data.swim_speed.set(14.0f32);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fatigue_max.set(320i32);
+    mount_data.uses_hover.set(true);
+    mount_data.emits_light.set(true);
+    mount_data.light_color.set(Vector3::new_f32_f32_f32(0.3f32, 0.15f32, 0.1f32));
+    mount_data.total_frames.set(8i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num21: i32 = 0i32;
+        while (num21 < array.len()) {
+            array.at((num21) as usize).set(10i32);
+            num21 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(2i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set(1i32);
+    mount_data.player_head_offset.set(16i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(4i32);
+    mount_data.running_frame_count.set(4i32);
+    mount_data.running_frame_delay.set(14i32);
+    mount_data.running_frame_start.set(4i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(6i32);
+    mount_data.in_air_frame_start.set(4i32);
+    mount_data.swim_frame_count.set(4i32);
+    mount_data.swim_frame_delay.set(16i32);
+    mount_data.swim_frame_start.set(0i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((50i32) as usize).set(mount_data.clone());
+    mount_data.spawn_dust.set(243i32);
+    mount_data.buff.set(318i32);
+    mount_data.height_boost.set(20i32);
+    mount_data.flight_time_max.set(80i32);
+    mount_data.fall_damage.set(0.5f32);
+    mount_data.run_speed.set(5.5f32);
+    mount_data.dash_speed.set(5.5f32);
+    mount_data.acceleration.set(0.2f32);
+    mount_data.jump_height.set(10i32);
+    mount_data.jump_speed.set(7.25f32);
+    mount_data.constant_jump.set(true);
+    mount_data.total_frames.set(8i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num22: i32 = 0i32;
+        while (num22 < array.len()) {
+            array.at((num22) as usize).set(20i32);
+            num22 += 1;
+        }
+    }
+    {
+        let v_ = &array.at((1i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((4i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((5i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(1i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set((-1i32));
+    mount_data.player_head_offset.set(22i32);
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(5i32);
+    mount_data.running_frame_delay.set(16i32);
+    mount_data.running_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(0i32);
+    mount_data.flying_frame_delay.set(0i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.in_air_frame_count.set(1i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(5i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((52i32) as usize).set(mount_data.clone());
+    mount_data.delegations.set(mount_mount_delegates_data::new(g));
+    mount_data.delegations.get().mouth_position.set(Fun::Cut("Mount.WolfMouthPosition"));
+    mount_data.delegations.get().hand_position.set(Fun::Cut("Mount.NoPosition"));
+    mount_data.spawn_dust.set(31i32);
+    mount_data.buff.set(342i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.1f32);
+    mount_data.run_speed.set(9.5f32);
+    mount_data.acceleration.set(0.18f32);
+    mount_data.jump_height.set(18i32);
+    mount_data.jump_speed.set(9.01f32);
+    mount_data.total_frames.set(15i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num23: i32 = 0i32;
+        while (num23 < array.len()) {
+            array.at((num23) as usize).set(0i32);
+            num23 += 1;
+        }
+    }
+    {
+        let v_ = &array.at((1i32) as usize);
+        let n_ = (v_.get() + (-14i32));
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((2i32) as usize);
+        let n_ = (v_.get() + (-10i32));
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((3i32) as usize);
+        let n_ = (v_.get() + (-8i32));
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((4i32) as usize);
+        let n_ = (v_.get() + 18i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((5i32) as usize);
+        let n_ = (v_.get() + (-2i32));
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((7i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((8i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((9i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((10i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((12i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((13i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((14i32) as usize);
+        let n_ = (v_.get() + (-4i32));
+        v_.set(n_);
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(4i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set((-1i32));
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(6i32);
+    mount_data.running_frame_delay.set(20i32);
+    mount_data.running_frame_start.set(5i32);
+    mount_data.in_air_frame_count.set(3i32);
+    mount_data.in_air_frame_delay.set(12i32);
+    mount_data.in_air_frame_start.set(12i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((54i32) as usize).set(mount_data.clone());
+    mount_data.delegations.set(mount_mount_delegates_data::new(g));
+    mount_data.delegations.get().mouth_position.set(Fun::Cut("Mount.VelociraptorMouthPosition"));
+    mount_data.delegations.get().hand_position.set(Fun::Cut("Mount.NoPosition"));
+    mount_data.spawn_dust.set(31i32);
+    mount_data.buff.set(370i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.1f32);
+    mount_data.run_speed.set(4.5f32);
+    mount_data.dash_speed.set(7.5f32);
+    mount_data.acceleration.set(0.15f32);
+    mount_data.jump_height.set(15i32);
+    mount_data.jump_speed.set(6.01f32);
+    mount_data.total_frames.set(21i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num24: i32 = 0i32;
+        while (num24 < array.len()) {
+            array.at((num24) as usize).set(0i32);
+            num24 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(4i32);
+    mount_data.body_frame.set(0i32);
+    mount_data.y_offset.set((-4i32));
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(7i32);
+    mount_data.running_frame_delay.set(20i32);
+    mount_data.running_frame_start.set(8i32);
+    mount_data.in_air_frame_count.set(2i32);
+    mount_data.in_air_frame_delay.set(6i32);
+    mount_data.in_air_frame_start.set(5i32);
+    mount_data.flying_frame_count.set(5i32);
+    mount_data.flying_frame_delay.set(6i32);
+    mount_data.flying_frame_start.set(16i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((55i32) as usize).set(mount_data.clone());
+    mount_data.delegations.set(mount_mount_delegates_data::new(g));
+    mount_data.delegations.get().mouth_position.set(Fun::Cut("Mount.NoPosition"));
+    mount_data.delegations.get().hand_position.set(Fun::Cut("Mount.NoPosition"));
+    mount_data.delegations.get().player_size.set(Fun::Cut("Mount.RatPlayerSize"));
+    mount_data.spawn_dust.set(31i32);
+    mount_data.buff.set(374i32);
+    mount_data.flight_time_max.set(0i32);
+    mount_data.fall_damage.set(0.1f32);
+    mount_data.dismounts_on_item_use.set(true);
+    mount_data.run_speed.set(4.5f32);
+    mount_data.dash_speed.set(7.5f32);
+    mount_data.acceleration.set(0.15f32);
+    mount_data.jump_height.set(15i32);
+    mount_data.jump_speed.set(6.01f32);
+    mount_data.total_frames.set(16i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num25: i32 = 0i32;
+        while (num25 < array.len()) {
+            array.at((num25) as usize).set(0i32);
+            num25 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set(0i32);
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set((-2i32));
+    mount_data.player_head_offset.set((-30i32));
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(12i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.running_frame_count.set(7i32);
+    mount_data.running_frame_delay.set(12i32);
+    mount_data.running_frame_start.set(4i32);
+    mount_data.dashing_frame_count.set(5i32);
+    mount_data.dashing_frame_delay.set(16i32);
+    mount_data.dashing_frame_start.set(11i32);
+    mount_data.in_air_frame_count.set(3i32);
+    mount_data.in_air_frame_delay.set(6i32);
+    mount_data.in_air_frame_start.set(12i32);
+    mount_data.idle_frame_count.set(4i32);
+    mount_data.idle_frame_delay.set(16i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.swim_frame_count.set(mount_data.in_air_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.in_air_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.in_air_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((56i32) as usize).set(mount_data.clone());
+    mount_data.delegations.set(mount_mount_delegates_data::new(g));
+    mount_data.delegations.get().mouth_position.set(Fun::Cut("Mount.NoPosition"));
+    mount_data.delegations.get().hand_position.set(Fun::Cut("Mount.NoPosition"));
+    mount_data.delegations.get().player_size.set(Fun::Cut("Mount.BatPlayerSize"));
+    mount_data.delegations.get().dash_dust.set(Fun::Cut("Mount.BatDashDust"));
+    mount_data.spawn_dust.set(31i32);
+    mount_data.buff.set(377i32);
+    mount_data.flight_time_max.set(320i32);
+    mount_data.fatigue_max.set(320i32);
+    mount_data.fall_damage.set(0.0f32);
+    mount_data.uses_hover.set(true);
+    mount_data.dismounts_on_item_use.set(true);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.dash_speed.set(4.5f32);
+    mount_data.run_speed.set(mount_data.dash_speed.get());
+    mount_data.acceleration.set(0.2f32);
+    mount_data.jump_height.set(8i32);
+    mount_data.jump_speed.set(5.0f32);
+    mount_data.total_frames.set(16i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num26: i32 = 0i32;
+        while (num26 < array.len()) {
+            array.at((num26) as usize).set(0i32);
+            num26 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set((-4i32));
+    mount_data.body_frame.set(3i32);
+    mount_data.y_offset.set((-1i32));
+    mount_data.player_head_offset.set((-24i32));
+    mount_data.standing_frame_count.set(1i32);
+    mount_data.standing_frame_delay.set(6i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.dashing_frame_count.set(6i32);
+    mount_data.dashing_frame_delay.set(40i32);
+    mount_data.dashing_frame_start.set(9i32);
+    mount_data.flying_frame_count.set(8i32);
+    mount_data.flying_frame_delay.set(5i32);
+    mount_data.flying_frame_start.set(1i32);
+    mount_data.idle_frame_count.set(0i32);
+    mount_data.idle_frame_delay.set(0i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(false);
+    mount_data.running_frame_count.set(mount_data.flying_frame_count.get());
+    mount_data.running_frame_delay.set(mount_data.flying_frame_delay.get());
+    mount_data.running_frame_start.set(mount_data.flying_frame_start.get());
+    mount_data.in_air_frame_count.set(mount_data.flying_frame_count.get());
+    mount_data.in_air_frame_delay.set(mount_data.flying_frame_delay.get());
+    mount_data.in_air_frame_start.set(mount_data.flying_frame_start.get());
+    mount_data.swim_frame_count.set(mount_data.flying_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.flying_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.flying_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((61i32) as usize).set(mount_data.clone());
+    mount_data.delegations.set(mount_mount_delegates_data::new(g));
+    mount_data.delegations.get().mouth_position.set(Fun::Cut("Mount.NoPosition"));
+    mount_data.delegations.get().hand_position.set(Fun::Cut("Mount.NoPosition"));
+    mount_data.delegations.get().player_size.set(Fun::Cut("Mount.PixiePlayerSize"));
+    mount_data.delegations.get().dash_dust.set(Fun::Cut("Mount.PixieDashDust"));
+    mount_data.spawn_dust.set(43i32);
+    mount_data.spawn_dust_no_gravity.set(true);
+    mount_data.buff.set(384i32);
+    mount_data.flight_time_max.set(320i32);
+    mount_data.fatigue_max.set(320i32);
+    mount_data.fall_damage.set(0.0f32);
+    mount_data.uses_hover.set(true);
+    mount_data.dismounts_on_item_use.set(true);
+    mount_data.block_extra_jumps.set(true);
+    mount_data.dash_speed.set(4.5f32);
+    mount_data.run_speed.set(mount_data.dash_speed.get());
+    mount_data.acceleration.set(0.2f32);
+    mount_data.jump_height.set(8i32);
+    mount_data.jump_speed.set(5.0f32);
+    mount_data.total_frames.set(4i32);
+    array = Arr::<i32>::new(mount_data.total_frames.get());
+    {
+        let mut num27: i32 = 0i32;
+        while (num27 < array.len()) {
+            array.at((num27) as usize).set(0i32);
+            num27 += 1;
+        }
+    }
+    mount_data.player_y_offsets.set(array.clone());
+    mount_data.x_offset.set((-2i32));
+    mount_data.y_offset.set((-1i32));
+    mount_data.body_frame.set(0i32);
+    mount_data.player_head_offset.set((-24i32));
+    mount_data.standing_frame_count.set(4i32);
+    mount_data.standing_frame_delay.set(8i32);
+    mount_data.standing_frame_start.set(0i32);
+    mount_data.dashing_frame_count.set(4i32);
+    mount_data.dashing_frame_delay.set(2i32);
+    mount_data.dashing_frame_start.set(0i32);
+    mount_data.flying_frame_count.set(4i32);
+    mount_data.flying_frame_delay.set(6i32);
+    mount_data.flying_frame_start.set(0i32);
+    mount_data.idle_frame_count.set(4i32);
+    mount_data.idle_frame_delay.set(8i32);
+    mount_data.idle_frame_start.set(0i32);
+    mount_data.idle_frame_loop.set(true);
+    mount_data.running_frame_count.set(mount_data.flying_frame_count.get());
+    mount_data.running_frame_delay.set(mount_data.flying_frame_delay.get());
+    mount_data.running_frame_start.set(mount_data.flying_frame_start.get());
+    mount_data.in_air_frame_count.set(mount_data.flying_frame_count.get());
+    mount_data.in_air_frame_delay.set(mount_data.flying_frame_delay.get());
+    mount_data.in_air_frame_start.set(mount_data.flying_frame_start.get());
+    mount_data.swim_frame_count.set(mount_data.flying_frame_count.get());
+    mount_data.swim_frame_delay.set(mount_data.flying_frame_delay.get());
+    mount_data.swim_frame_start.set(mount_data.flying_frame_start.get());
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((57i32) as usize).set(mount_data.clone());
+    mount::set_as_roller_skate(g, mount_data.clone(), 378i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((58i32) as usize).set(mount_data.clone());
+    mount::set_as_roller_skate(g, mount_data.clone(), 379i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((59i32) as usize).set(mount_data.clone());
+    mount::set_as_roller_skate(g, mount_data.clone(), 380i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((60i32) as usize).set(mount_data.clone());
+    mount::set_as_roller_skate(g, mount_data.clone(), 381i32);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((62i32) as usize).set(mount_data.clone());
+    mount::set_as_chillet(g, mount_data.clone(), 387i32, Cut, false);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((63i32) as usize).set(mount_data.clone());
+    mount::set_as_chillet(g, mount_data.clone(), 388i32, Cut, false);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((64i32) as usize).set(mount_data.clone());
+    mount::set_as_chillet(g, mount_data.clone(), 391i32, Cut, true);
+    mount_data = {
+        let o_ = Ref::new(mount_mount_data::Object::default());
+        o_.light_color.set(Vector3::one());
+        o_.delegations.set(mount_mount_delegates_data::new(g));
+        o_
+    };
+    unsafe { g.mount.mounts.r() }.at((65i32) as usize).set(mount_data.clone());
+    mount::set_as_chillet(g, mount_data.clone(), 392i32, Cut, true);
 }
 
 /// `Mount..ctor` (Mount.cs:674).
@@ -196,4 +2372,270 @@ pub fn reset<'a>(g: &'a Gen, this: &Ref<mount::Object>) {
     this.ability_charge.set(0i32);
     this.aiming.set(false);
     this.should_super_cart.set(false);
+}
+
+/// `Mount.SetAsChillet` (Mount.cs:2675).
+pub fn set_as_chillet<'a>(g: &'a Gen, mut new_mount: Ref<mount_mount_data::Object>, mut buff: i32, mut texture: Cut, mut hardmode: bool) {
+    new_mount.spawn_dust.set(15i32);
+    new_mount.buff.set(buff);
+    new_mount.height_boost.set(4i32);
+    new_mount.flight_time_max.set(0i32);
+    new_mount.fall_damage.set(0.5f32);
+    if hardmode {
+        new_mount.run_speed.set(3.0f32);
+        new_mount.dash_speed.set(9.0f32);
+        new_mount.acceleration.set(0.32f32);
+        new_mount.jump_height.set(11i32);
+        new_mount.jump_speed.set(8.1f32);
+    } else {
+        new_mount.run_speed.set(3.0f32);
+        new_mount.dash_speed.set(6.5f32);
+        new_mount.acceleration.set(0.32f32);
+        new_mount.jump_height.set(6i32);
+        new_mount.jump_speed.set(8.01f32);
+    }
+    new_mount.walking_grace_time_max.set(10i32);
+    new_mount.total_frames.set(13i32);
+    let mut array: Arr<i32> = Arr::<i32>::new(new_mount.total_frames.get());
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            array.at((i) as usize).set(10i32);
+            i += 1;
+        }
+    }
+    {
+        let v_ = &array.at((4i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((5i32) as usize);
+        let n_ = (v_.get() + 6i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((6i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((8i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((9i32) as usize);
+        let n_ = (v_.get() + 6i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((10i32) as usize);
+        let n_ = (v_.get() + 6i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((11i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    new_mount.player_y_offsets.set(array.clone());
+    new_mount.x_offset.set(7i32);
+    new_mount.body_frame.set(3i32);
+    new_mount.y_offset.set((-10i32));
+    new_mount.player_head_offset.set(10i32);
+    new_mount.standing_frame_count.set(4i32);
+    new_mount.standing_frame_delay.set(12i32);
+    new_mount.standing_frame_start.set(0i32);
+    new_mount.running_frame_count.set(6i32);
+    new_mount.running_frame_delay.set(30i32);
+    new_mount.running_frame_start.set(6i32);
+    new_mount.dashing_frame_count.set(7i32);
+    new_mount.dashing_frame_delay.set(130i32);
+    new_mount.dashing_frame_start.set(5i32);
+    new_mount.flying_frame_count.set(6i32);
+    new_mount.flying_frame_delay.set(6i32);
+    new_mount.flying_frame_start.set(1i32);
+    new_mount.in_air_frame_count.set(1i32);
+    new_mount.in_air_frame_delay.set(12i32);
+    new_mount.in_air_frame_start.set(4i32);
+    new_mount.idle_frame_count.set(4i32);
+    new_mount.idle_frame_delay.set(4i32);
+    new_mount.idle_frame_start.set(0i32);
+    new_mount.idle_frame_loop.set(true);
+    new_mount.swim_frame_count.set(new_mount.in_air_frame_count.get());
+    new_mount.swim_frame_delay.set(new_mount.in_air_frame_delay.get());
+    new_mount.swim_frame_start.set(new_mount.in_air_frame_start.get());
+}
+
+/// `Mount.SetAsHorse` (Mount.cs:2612).
+pub fn set_as_horse<'a>(g: &'a Gen, mut new_mount: Ref<mount_mount_data::Object>, mut buff: i32, mut texture: Cut) {
+    new_mount.spawn_dust.set(3i32);
+    new_mount.buff.set(buff);
+    new_mount.height_boost.set(34i32);
+    new_mount.flight_time_max.set(0i32);
+    new_mount.fall_damage.set(0.5f32);
+    new_mount.run_speed.set(3.0f32);
+    new_mount.dash_speed.set(9.0f32);
+    new_mount.acceleration.set(0.25f32);
+    new_mount.jump_height.set(6i32);
+    new_mount.jump_speed.set(7.01f32);
+    new_mount.total_frames.set(16i32);
+    let mut array: Arr<i32> = Arr::<i32>::new(new_mount.total_frames.get());
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            array.at((i) as usize).set(28i32);
+            i += 1;
+        }
+    }
+    {
+        let v_ = &array.at((3i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((4i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((7i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((8i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((12i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((13i32) as usize);
+        let n_ = (v_.get() + 2i32);
+        v_.set(n_);
+    }
+    {
+        let v_ = &array.at((15i32) as usize);
+        let n_ = (v_.get() + 4i32);
+        v_.set(n_);
+    }
+    new_mount.player_y_offsets.set(array.clone());
+    new_mount.x_offset.set(5i32);
+    new_mount.body_frame.set(3i32);
+    new_mount.y_offset.set(1i32);
+    new_mount.player_head_offset.set(34i32);
+    new_mount.standing_frame_count.set(1i32);
+    new_mount.standing_frame_delay.set(12i32);
+    new_mount.standing_frame_start.set(0i32);
+    new_mount.running_frame_count.set(7i32);
+    new_mount.running_frame_delay.set(15i32);
+    new_mount.running_frame_start.set(1i32);
+    new_mount.dashing_frame_count.set(6i32);
+    new_mount.dashing_frame_delay.set(40i32);
+    new_mount.dashing_frame_start.set(9i32);
+    new_mount.flying_frame_count.set(6i32);
+    new_mount.flying_frame_delay.set(6i32);
+    new_mount.flying_frame_start.set(1i32);
+    new_mount.in_air_frame_count.set(1i32);
+    new_mount.in_air_frame_delay.set(12i32);
+    new_mount.in_air_frame_start.set(15i32);
+    new_mount.idle_frame_count.set(0i32);
+    new_mount.idle_frame_delay.set(0i32);
+    new_mount.idle_frame_start.set(0i32);
+    new_mount.idle_frame_loop.set(false);
+    new_mount.swim_frame_count.set(new_mount.in_air_frame_count.get());
+    new_mount.swim_frame_delay.set(new_mount.in_air_frame_delay.get());
+    new_mount.swim_frame_start.set(new_mount.in_air_frame_start.get());
+}
+
+/// `Mount.SetAsMinecart` (Mount.cs:2752).
+pub fn set_as_minecart<'a>(
+    g: &'a Gen,
+    mut new_mount: Ref<mount_mount_data::Object>,
+    mut buff: i32,
+    mut texture: Cut,
+    mut vertical_offset: i32,
+    mut player_vertical_offset: i32,
+) {
+    new_mount.minecart.set(true);
+    new_mount.delegations.set(mount_mount_delegates_data::new(g));
+    new_mount.delegations.get().minecart_dust.set(Fun::Cut("Minecart.Sparks"));
+    new_mount.spawn_dust.set(213i32);
+    new_mount.buff.set(buff);
+    new_mount.height_boost.set(10i32);
+    new_mount.flight_time_max.set(0i32);
+    new_mount.fall_damage.set(1.0f32);
+    new_mount.run_speed.set(13.0f32);
+    new_mount.dash_speed.set(13.0f32);
+    new_mount.acceleration.set(0.04f32);
+    new_mount.jump_height.set(15i32);
+    new_mount.jump_speed.set(5.15f32);
+    new_mount.block_extra_jumps.set(true);
+    new_mount.total_frames.set(3i32);
+    let mut array: Arr<i32> = Arr::<i32>::new(new_mount.total_frames.get());
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            array.at((i) as usize).set(((8i32 - vertical_offset) + player_vertical_offset));
+            i += 1;
+        }
+    }
+    new_mount.player_y_offsets.set(array.clone());
+    new_mount.x_offset.set(1i32);
+    new_mount.body_frame.set(3i32);
+    new_mount.y_offset.set((13i32 + vertical_offset));
+    new_mount.player_head_offset.set(14i32);
+    new_mount.standing_frame_count.set(1i32);
+    new_mount.standing_frame_delay.set(12i32);
+    new_mount.standing_frame_start.set(0i32);
+    new_mount.running_frame_count.set(3i32);
+    new_mount.running_frame_delay.set(12i32);
+    new_mount.running_frame_start.set(0i32);
+    new_mount.flying_frame_count.set(0i32);
+    new_mount.flying_frame_delay.set(0i32);
+    new_mount.flying_frame_start.set(0i32);
+    new_mount.in_air_frame_count.set(0i32);
+    new_mount.in_air_frame_delay.set(0i32);
+    new_mount.in_air_frame_start.set(0i32);
+    new_mount.idle_frame_count.set(0i32);
+    new_mount.idle_frame_delay.set(0i32);
+    new_mount.idle_frame_start.set(0i32);
+    new_mount.idle_frame_loop.set(false);
+}
+
+/// `Mount.SetAsRollerSkate` (Mount.cs:2574).
+pub fn set_as_roller_skate<'a>(g: &'a Gen, mut new_mount: Ref<mount_mount_data::Object>, mut buff: i32) {
+    new_mount.spawn_dust.set(31i32);
+    new_mount.buff.set(buff);
+    new_mount.can_ride_minecart_tracks.set(true);
+    new_mount.can_use_wings.set(true);
+    new_mount.movement_stats_are_additive.set(true);
+    new_mount.dash_speed.set(1.0f32);
+    new_mount.run_speed.set(new_mount.dash_speed.get());
+    new_mount.acceleration.set(0.1f32);
+    new_mount.jump_height.set(2i32);
+    new_mount.jump_speed.set(1.0f32);
+    new_mount.fall_damage.set(1.0f32);
+    new_mount.block_extra_jumps.set(false);
+    new_mount.total_frames.set(1i32);
+    let mut array: Arr<i32> = Arr::<i32>::new(new_mount.total_frames.get());
+    {
+        let mut i: i32 = 0i32;
+        while (i < array.len()) {
+            array.at((i) as usize).set(2i32);
+            i += 1;
+        }
+    }
+    new_mount.player_y_offsets.set(array.clone());
+    new_mount.x_offset.set(0i32);
+    new_mount.body_frame.set(3i32);
+    new_mount.y_offset.set(0i32);
+    new_mount.standing_frame_count.set(1i32);
+    new_mount.standing_frame_delay.set(6i32);
+    new_mount.standing_frame_start.set(0i32);
 }
