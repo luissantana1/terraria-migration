@@ -260,7 +260,8 @@ internal static unsafe partial class NpcBridge
 	[System.Runtime.CompilerServices.SkipLocalsInit]
 	private static int RunUpdatePump(NPC npc, int entry, ref NativeNpcCommand args, out NativeNpcCommand done, out ushort lastKind, out int executed, NativeNpcRecord* packed = null)
 	{
-		EnsureContext();
+		if (entry != NpcEntry.CheckActive) EnsureContext();
+		else if (_contextTick != Main.GameUpdateCount) PackPlayers(); // it reads no other NPC (step 11f)
 		executed = 0;
 		lastKind = 0;
 		done = default;
@@ -285,7 +286,7 @@ internal static unsafe partial class NpcBridge
 			while (status == 0)
 			{
 				lastKind = command.Kind;
-				WriteRng(ref state.Rng);
+				WriteRngMoved(ref state.Rng, ref rng);
 				if (npc != null) ApplyChanged(npc, ref state.Record, ref record);
 				if (command.Kind == NpcCommandKind.Done) { done = command; return 0; }
 				if (++steps > MaxSteps) return StatusTooManySteps;
@@ -293,7 +294,7 @@ internal static unsafe partial class NpcBridge
 				if (!Execute(npc, ref command, ref host)) return StatusUnsupported;
 				executed++;
 				if (npc != null) { Pack(npc, ref host.Record); Copy(recordMemory, &hostAt->Record, sizeof(NativeNpcRecord)); host.RecordChanged = 1; }
-				host.Rng = ReadRng();
+				host.Rng = rng = ReadRng();
 				status = trs_npc_update_resume(&state, hostAt, players, PlayerSlots, peers, NpcSlots, out state, out command); // in place: Rust reads the whole state before it writes
 			}
 			return status;
@@ -397,7 +398,7 @@ internal static unsafe partial class NpcBridge
 	// ---------------------------------------------------------------------------------------------------------------
 	// Inputs (NpcAiInput's ABI 30 tail) and NPC.gravity (private static).
 
-	private static FieldInfo _gravityField;
+	private static Action<float> _gravityWrite;
 	private static Func<int> _activeRangeXField, _activeRangeYField;
 
 	private static Func<float> _gravityRead;
@@ -422,8 +423,18 @@ internal static unsafe partial class NpcBridge
 
 	internal static void SetGravity(float value)
 	{
-		if (_gravityField == null) _gravityField = typeof(NPC).GetField("gravity", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-		_gravityField?.SetValue(null, value);
+		if (_gravityWrite == null)
+		{
+			FieldInfo field = typeof(NPC).GetField("gravity", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+			if (field == null) { _gravityWrite = _ => { }; return; }
+			var write = new System.Reflection.Emit.DynamicMethod("write_gravity", typeof(void), new[] { typeof(float) }, typeof(NPC), true);
+			var il = write.GetILGenerator();
+			il.Emit(System.Reflection.Emit.OpCodes.Ldarg_0);
+			il.Emit(System.Reflection.Emit.OpCodes.Stsfld, field);
+			il.Emit(System.Reflection.Emit.OpCodes.Ret);
+			_gravityWrite = (Action<float>)write.CreateDelegate(typeof(Action<float>));
+		}
+		_gravityWrite(value);
 	}
 
 	private static int StaticInt(ref Func<int> read, string name, int fallback)

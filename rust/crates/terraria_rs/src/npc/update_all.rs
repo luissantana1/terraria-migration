@@ -13,13 +13,13 @@
 //! * **Fallback.** A native error in a slot yields [`NPC_CMD_WALK_FALLBACK`]; the host restores the NPC and
 //!   `Main.rand` to the snapshot and runs the managed body. A host-side failure (a command it cannot run, an exception)
 //!   is handled by the host the same way, and it answers with `walk_abandon` = 1. Either way the walk moves on.
-//! * **Not folded.** The entries entry 16 CALLs (AI, collision, buffs, ...) still go through the host and their
-//!   managed wrappers, which start their own nested pumps (plan 54, remaining item 2).
+//! * **Folded** (step 11f, update/nested.rs). A CALL whose entry needs nothing from the host is answered here; the others
+//!   (AI, FindFrame, CheckActive, and any entry that wants a service, a sound, a strike) go through the host as before.
 //!
 //! `state` lives in host memory and is updated in place; on an error status neither the state nor the command is
 //! written. `host == null` begins a walk; every later call answers the previous command.
 
-use super::update::{NPC_ENTRY_UPDATE_NPC, NPC_UPDATE_STATE_VERSION};
+use super::update::{nested, NPC_ENTRY_UPDATE_NPC, NPC_UPDATE_STATE_VERSION};
 use super::*;
 
 pub const NPC_WALK_STATE_VERSION: u32 = 3;
@@ -76,6 +76,21 @@ fn seek(w: &mut NpcUpdateAllState, active: &[u8]) -> NpcCommand {
     NpcCommand::new(NPC_CMD_DONE)
 }
 
+/// Step 11f: advance the slot's pump, answering here every CALL that needs nothing from the host (update/nested.rs), until a
+/// command only the host can run, DONE or an error. `fresh` is the input the host would build now; `peers_stale` says that the
+/// host's NPC table is out of date (it is repacked when an entry on the host side needs it).
+fn run_inner(w: &mut NpcUpdateAllState, host: Option<&NpcHostResult>, fresh: &NpcAiInput, ps: &[NpcPlayer], ns: &[NpcPeer], peers_stale: bool) -> Result<NpcCommand, i32> {
+    let input = w.inner.input;
+    let ctx = NpcContext { input: &input, players: ps, npcs: ns };
+    let nested_ctx = NpcContext { input: fresh, players: ps, npcs: if peers_stale { &[] } else { ns } };
+    let mut command = super::update::advance_entry(&mut w.inner, host, &ctx)?;
+    while command.kind == NPC_CMD_CALL && nested::enabled() {
+        let Some(value) = nested::answer(&command, &mut w.inner.record, &mut w.inner.rng, fresh, &nested_ctx) else { break };
+        command = super::update::advance_entry(&mut w.inner, Some(&nested::host_result(value)), &ctx)?;
+    }
+    Ok(command)
+}
+
 /// The slot's pump produced `result`: pass a host command on, turn DONE into a commit and an error into a fallback.
 fn after_inner(w: &mut NpcUpdateAllState, result: Result<NpcCommand, i32>) -> NpcCommand {
     match result {
@@ -119,8 +134,7 @@ fn step(w: &mut NpcUpdateAllState, host: Option<&NpcHostResult>, active: &[u8], 
                 args,
                 ..NpcAiState::default()
             };
-            let ctx = NpcContext { input: &input, players: ps, npcs: ns };
-            let result = super::update::advance_entry(&mut w.inner, None, &ctx);
+            let result = run_inner(w, None, &input, ps, ns, h.reserved != 0);
             Ok(after_inner(w, result))
         }
         WALK_RUN => {
@@ -135,9 +149,8 @@ fn step(w: &mut NpcUpdateAllState, host: Option<&NpcHostResult>, active: &[u8], 
             if h.record_changed != 0 {
                 w.inner.record = h.record;
             }
-            let input = w.inner.input;
-            let ctx = NpcContext { input: &input, players: ps, npcs: ns };
-            let result = super::update::advance_entry(&mut w.inner, Some(h), &ctx);
+            let own = w.inner.input;
+            let result = run_inner(w, Some(h), input.unwrap_or(&own), ps, ns, h.reserved != 0);
             Ok(after_inner(w, result))
         }
         WALK_COMMIT | WALK_FALLBACK => Ok(seek(w, active)),
@@ -146,7 +159,8 @@ fn step(w: &mut NpcUpdateAllState, host: Option<&NpcHostResult>, active: &[u8], 
 }
 
 /// One step of the walk. `active` = the 200 active flags (refreshed by the host after every commit / fallback);
-/// `input` = the snapshot slot's input (read only when answering a snapshot). Returns 0 or an `NPC_ERR_*` code; the
+/// `input` = the slot's input as the host would build it now (the slot's pump keeps the snapshot's; the entries answered here,
+/// update/nested.rs, use this one). Returns 0 or an `NPC_ERR_*` code; the
 /// command is DONE (kind 0) with `state.complete` = 1 when every slot is done.
 #[no_mangle]
 pub extern "C" fn trs_npc_update_all(

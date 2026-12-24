@@ -485,6 +485,29 @@ internal static unsafe partial class NpcBridge
 		long tick = Main.GameUpdateCount;
 		if (tick == _contextTick) return;
 		_contextTick = tick;
+		PackPlayers();
+		bool newTick = tick != _peerTick;
+		_peerTick = tick;
+		for (int i = 0; i < NpcSlots; i++)
+		{
+			NPC npc = Main.npc[i];
+			ref NativeNpcPeer n = ref _peers[i];
+			// Step 11f: a slot that was empty at the last pack of this tick and holds the same dead NPC keeps its row (a spawn that
+			// also died in between moved the NPC or changed its type or life).
+			if (!newTick && npc != null && !npc.active && n.Active == 0 && ReferenceEquals(_peerNpc[i], npc)
+				&& n.Type == npc.type && n.Life == npc.life && n.PositionX == npc.position.X && n.PositionY == npc.position.Y) continue;
+			PackPeer(npc, i, ref n);
+			_peerNpc[i] = npc;
+		}
+	}
+
+	private static long _peerTick = -1;
+	private static readonly NPC[] _peerNpc = new NPC[NpcSlots];
+
+	/// The player rows of the context, as they are now.
+	private static void PackPlayers()
+	{
+		long tick = Main.GameUpdateCount;
 		// An empty player slot does not change within a tick (step 11d): it is packed once a tick, not after every invalidation.
 		bool newTick = tick != _emptyTick;
 		_emptyTick = tick;
@@ -497,7 +520,6 @@ internal static unsafe partial class NpcBridge
 			_emptySlot[i] = B(empty);
 			_emptyPlayer[i] = player;
 		}
-		for (int i = 0; i < NpcSlots; i++) PackPeer(Main.npc[i], i, ref _peers[i]);
 	}
 
 	internal static void PackPlayer(int i, ref NativeNpcPlayer p)
@@ -566,6 +588,13 @@ internal static unsafe partial class NpcBridge
 		return rng;
 	}
 
+	/// Step 11f: WriteRng, unless Main.rand still holds `now`: `held` is what the last ReadRng gave, and only native code ran since.
+	private static void WriteRngMoved(ref NativeNpcRng now, ref NativeNpcRng held)
+	{
+		fixed (NativeNpcRng* a = &now, b = &held) if (Same(a, b, sizeof(NativeNpcRng))) return;
+		WriteRng(ref now);
+	}
+
 	internal static void WriteRng(ref NativeNpcRng rng)
 	{
 		bool ok;
@@ -585,7 +614,7 @@ internal static unsafe partial class NpcBridge
 		Pack(npc, ref before);
 		NativeNpcRng rngBefore = ReadRng();
 		int status; ushort kind = 0; int executed = 0; Exception error = null;
-		try { status = RunPump(npc, style, out kind, out executed); }
+		try { status = RunPump(npc, style, out kind, out executed, (NativeNpcRecord*)beforeMemory); }
 		catch (Exception e) { status = -100; error = e; }
 		if (status == 0) { PackPeer(npc, npc.whoAmI, ref PeerRow(npc.whoAmI)); return true; }
 		_failures++;
@@ -609,7 +638,7 @@ internal static unsafe partial class NpcBridge
 	/// The pump loop: start, then for every command write Main.rand and the record back, run the command, repack, and
 	/// resume. Returns 0 when the AI finished.
 	[System.Runtime.CompilerServices.SkipLocalsInit]
-	private static int RunPump(NPC npc, int style, out ushort lastKind, out int executed)
+	private static int RunPump(NPC npc, int style, out ushort lastKind, out int executed, NativeNpcRecord* packed = null)
 	{
 		EnsureContext();
 		executed = 0;
@@ -620,7 +649,8 @@ internal static unsafe partial class NpcBridge
 		byte* hostMemory = stackalloc byte[sizeof(NativeNpcHostResult)];
 		NativeNpcHostResult* hostAt = (NativeNpcHostResult*)hostMemory;
 		ref NativeNpcHostResult host = ref *hostAt;
-		Pack(npc, ref record);
+		if (packed != null) Copy(recordMemory, packed, sizeof(NativeNpcRecord)); // just packed by the caller
+		else Pack(npc, ref record);
 		NativeNpcAiInput input = BuildInput(npc);
 		NativeNpcRng rng = ReadRng();
 		fixed (NativeNpcPlayer* players = _players)
@@ -631,7 +661,7 @@ internal static unsafe partial class NpcBridge
 			while (status == 0)
 			{
 				lastKind = command.Kind;
-				WriteRng(ref state.Rng);
+				WriteRngMoved(ref state.Rng, ref rng);
 				ApplyChanged(npc, ref state.Record, ref record);
 				if (command.Kind == NpcCommandKind.Done) return 0;
 				if (++steps > MaxSteps) return StatusTooManySteps;
@@ -641,7 +671,7 @@ internal static unsafe partial class NpcBridge
 				Pack(npc, ref host.Record);
 				Copy(recordMemory, &hostAt->Record, sizeof(NativeNpcRecord));
 				host.RecordChanged = 1;
-				host.Rng = ReadRng();
+				host.Rng = rng = ReadRng();
 				status = trs_npc_ai_resume(&state, hostAt, players, PlayerSlots, peers, NpcSlots, out state, out command); // in place: Rust reads the whole state before it writes
 			}
 			return status;

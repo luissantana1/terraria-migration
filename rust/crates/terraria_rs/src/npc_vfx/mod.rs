@@ -651,6 +651,11 @@ fn idle_sound(ty: i32) -> Option<(i32, i32, i32)> {
     })
 }
 
+/// Whether `NPC.IdleSounds()` can draw for the type.
+pub fn has_idle_sound(ty: i32) -> bool {
+    idle_sound(ty).is_some()
+}
+
 pub fn idle_sounds(e: &mut impl HitEnv, x: &VfxCtx) {
     if x.shimmer_transparency > 0.0 {
         return;

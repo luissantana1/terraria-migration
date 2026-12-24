@@ -150,6 +150,11 @@ internal static class ProgressFeed
 	// Plan 72, 10a.9 decision 2: one row per NPC type, from the tracker (`BestiaryUnlocksTracker`) and a sample NPC of the type.
 	private static byte[] BuildBestiary(out bool changed)
 	{
+		// Step 11f: the rows are made again only when the tracker changed (its sets only grow, a kill changes a count), and every
+		// 64th time in any case. Three text lookups for each of 700 types took 0.7 ms a tick.
+		long state = BestiaryState();
+		if (state != 0 && _lastBestiary != null && state == _bestiaryState && (++_bestiarySkips & 63) != 0) { changed = false; return Array.Empty<byte>(); }
+		_bestiaryState = state;
 		int n = NPCID.Count;
 		byte[] rows = new byte[n * BestiaryRowBytes];
 		var tracker = Main.BestiaryTracker;
@@ -173,6 +178,30 @@ internal static class ProgressFeed
 			_lastBestiary = rows;
 		}
 		return changed ? rows : Array.Empty<byte>();
+	}
+
+	private static long _bestiaryState;
+	private static int _bestiarySkips;
+	private static System.Reflection.FieldInfo _killsField, _nearField, _chatField;
+
+	private static System.Reflection.FieldInfo Field(object owner, string name) => owner.GetType().GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+	/// A number that changes when the bestiary tracker does; 0 when it cannot be read (the rows are then always made).
+	private static long BestiaryState()
+	{
+		var tracker = Main.BestiaryTracker;
+		if (tracker == null) return 0;
+		_killsField ??= Field(tracker.Kills, "_killCountsByNpcId");
+		_nearField ??= Field(tracker.Sights, "_wasNearPlayer");
+		_chatField ??= Field(tracker.Chats, "_chattedWithPlayer");
+		if (!(_killsField?.GetValue(tracker.Kills) is Dictionary<string, int> kills) || !(_nearField?.GetValue(tracker.Sights) is HashSet<string> near)
+			|| !(_chatField?.GetValue(tracker.Chats) is HashSet<string> chat)) return 0;
+		long h = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(tracker);
+		h = h * 1000003 + near.Count;
+		h = h * 1000003 + chat.Count;
+		foreach (KeyValuePair<string, int> k in kills) h = h * 1000003 + k.Value;
+		h = h * 1000003 + kills.Count;
+		return h == 0 ? 1 : h;
 	}
 
 	private static bool SameBytes(byte[] x, byte[] y)

@@ -174,7 +174,7 @@ needed about 50 ms a tick there, `NATIVE_SIM=0` 2-3 ms. As in 11-0 it was record
 
 Side by side the heavy part takes 24-35 ms against 54-67 ms; alone 19-21 ms. **It still misses the 16.7 ms of a tick**, so a fight of this size runs at about 70% speed. No
 large single cost is left in the samples: the NPC records, the peer rows after each AI, player and item rows. It goes away as managed code around the pumps
-becomes native. **Decision (user, 2026-12-23): left for step 15b** ("no C# left", which removes the bridges; 15 itself is world generation); measure `loaded.script` again there.
+becomes native. The user first left it for step 15b, then asked for it the same day: done as 11f, below.
 
 **Rule that follows.** Nothing may change an inactive player's fields within a tick after the first pack (single player: nothing does). Multiplayer (its own
 protocol) must check this again.
@@ -187,3 +187,37 @@ loaded): clouds and the specks. No native call fell back to managed code.
 
 **Not checked in step 11:** a real display with vsync, play by hand, and the full 10b gate (pending). 11e (smooth drawing between ticks above 60 Hz) is optional and needs the
 user's decision.
+
+## 11f status: the big fight at full speed (user: "do the speed up now", 2026-12-23)
+
+`loaded.script` (two bosses, 70 NPCs), native sim, the heavy part:
+
+| | 11d | 11f |
+|---|---|---|
+| alone, lock-step | 19-28 ms a tick | **11-12.5 ms**; 16.4 ms mean over the 100 ticks in which the crowd spawns |
+| old and new side by side | 19-35 ms | 14-17 ms, 21 ms while the crowd spawns |
+| on the 60 Hz clock, capped at 60 | 41.5 ticks/s | **58 ticks/s**, 59.1 fps |
+
+A quiet arena went from about 8 to 7.3 ms. The limit is 16.7 ms.
+
+**What changed** (no rule, no snapshot value, no layout size):
+- **The walk answers its own CALLs** (`npc/update/nested.rs`). The `UpdateNPC` body asked the host for about 25 CALLs per NPC, and the host
+  packed the record and `Main.rand` both ways for each, though most came straight back to Rust. An entry (buffs, collision, water, lava,
+  drowning, regeneration, trails) now runs on a copy of the record and stream. If it finishes without asking for anything, the copy is the
+  result. If it asks for something only the host has (a sound, dust, a strike, a service), the copy is thrown away and the CALL goes to the host as before.
+  So an entry may be tried there only if it touches nothing but its record and stream. The effect methods (lights, sounds, buff effects) and `SwitchTiles`
+  are skipped when their first tests would return. AI, FindFrame and CheckActive always go to the host.
+- **Host side** (`NpcUpdateAll.cs` `WalkQuick`): the few commands that do not touch the NPC (gravity, tile loaded, wet) are answered without copying it.
+  After the AI only the players are repacked; the NPC table is repacked when something reads it. `NpcHostResult.reserved` says that it is old, and
+  an entry that would look up another NPC then goes to the host. Rows of slots that stay empty are kept within a tick.
+- **Plain waste**: a debug text built for every command; the owner's Dryad buff read through a 10 KB player record for every projectile;
+  three text lookups for each of 700 bestiary types every tick (now only when the tracker changed); byte-by-byte record compares.
+
+`TRS_NPC_NESTED=0` sends every CALL to the host again. **Use it when an older `TerrariaServer.exe` runs with this library** (`TRS_SERVER_EXE`): an older host does not
+say that its table is old.
+
+**Checks.** 5,918 Rust tests. `loaded`, old and new: the same random numbers at five points, the same tick log. Eight scenes (town, effects, chests, items, clothes,
+tileuse, death, npctalk): the same tick log, lines and counters; the pictures differ only in the clouds. The clouds are the client's own and differ between runs of the
+same build too when the host's speed differs (the old build against itself does it); the cause was not looked for. No native call fell back to managed code.
+
+**Left.** The single tick that spawns the whole crowd still takes 0.5-1 s, as before. What costs now: NPC AI commands, tile hashing for the link, the item and player pumps. All of it goes with 15b.

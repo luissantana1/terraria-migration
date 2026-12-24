@@ -551,6 +551,7 @@ internal static unsafe class ItemBridge
 		ulong* dirty = (ulong*)(state + StateDirtyOffset);
 		for (int r = 0; r < TableRows; r++)
 		{
+			if (dirty[r >> 6] == 0) { r |= 63; continue; } // step 11f: no dirty row in this word
 			if ((dirty[r >> 6] & (1UL << (r & 63))) == 0) continue;
 			NativeItemWorld before = default;
 			PackRow(Main.item[r], ref before);

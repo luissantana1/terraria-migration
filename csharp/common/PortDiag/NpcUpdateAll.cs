@@ -100,6 +100,39 @@ internal static unsafe partial class NpcBridge
 		WalkManaged(slot);
 	}
 
+	/// Step 11f: a command that neither reads nor changes the NPC object or Main.rand, answered from the native record: nothing
+	/// is applied or repacked. (Most CALLs do not get here at all: npc/update/nested.rs answers them natively.)
+	private static bool WalkQuick(NPC npc, ref NativeNpcCommand c, ref NativeNpcRecord r, ref NativeNpcAiInput input, ref NativeNpcHostResult host)
+	{
+		if (c.Kind == NpcCommandKind.Service)
+		{
+			switch (c.Ints[0])
+			{
+				case ServiceSetGravity: SetGravity(c.Floats[0]); input.Gravity = c.Floats[0]; return true;
+				case Unit1ServiceFakeNetOffset:
+				{
+					bool handled = false;
+					ServiceUnit1(npc, ref c, ref host, ref handled);
+					return handled;
+				}
+				case Unit1ServiceWetCollision:
+					SetBool(ref host, Collision.WetCollision(new Microsoft.Xna.Framework.Vector2(r.PositionX, r.PositionY), r.Width, r.Height));
+					return true;
+			}
+			return false;
+		}
+		if (c.Kind != NpcCommandKind.Call) return false;
+		switch (c.Ints[0])
+		{
+			case NpcCall.IsTileLoaded: SetBool(ref host, WorldGen.IsTileLoaded(c.Ints[1], c.Ints[2])); return true;
+			// NPC.CheckDialogue looks for a dialogue every tenth tick and otherwise only checks the one it has.
+			case NpcCall.CheckDialogue: return (Main.GameUpdateCount + r.WhoAmI) % 10 != 0L && npc.nextDialogue == null;
+			default: return false;
+		}
+	}
+
+	private const int HostHeaderBytes = 16; // NativeNpcHostResult before Record
+
 	private static void RunWalk(ref bool anyActiveBossNPC)
 	{
 		if (_walkActive == null) _walkActive = new byte[NpcSlots];
@@ -111,7 +144,7 @@ internal static unsafe partial class NpcBridge
 		bool inSlot = false;
 		NPC cur = null;
 		NativeNpcRecord before = default, last = default; // last: the record as Rust got it
-		NativeNpcRng rngBefore = default;
+		NativeNpcRng rngBefore = default, rngHeld = default; // rngHeld: Main.rand as last read
 		NativeNpcAiInput input = default;
 		byte* hostMemory = stackalloc byte[sizeof(NativeNpcHostResult)];
 		NativeNpcHostResult* hostAt = (NativeNpcHostResult*)hostMemory;
@@ -126,7 +159,8 @@ internal static unsafe partial class NpcBridge
 			{
 				int slot = st->Slot;
 				if (slot < 0 || slot >= NpcSlots || command.Kind >= NpcCommandKind.WalkSnapshot && command.Ints[0] != slot) { status = -110; break; }
-				trs_mem_zero(hostMemory, (UIntPtr)sizeof(NativeNpcHostResult));
+				trs_mem_zero(hostMemory, (UIntPtr)HostHeaderBytes); // the record and the stream are written below, or not read
+				host.Record.Ext = 0;
 				switch (command.Kind)
 				{
 					case NpcCommandKind.WalkSnapshot:
@@ -134,7 +168,7 @@ internal static unsafe partial class NpcBridge
 						cur = Main.npc[slot];
 						EnsureContext();
 						Pack(cur, ref before);
-						rngBefore = ReadRng();
+						rngBefore = rngHeld = ReadRng();
 						input = BuildInput(cur);
 						Copy(&hostAt->Record, &before, sizeof(NativeNpcRecord)); Copy(&last, &before, sizeof(NativeNpcRecord));
 						host.RecordChanged = 1; host.Rng = rngBefore;
@@ -144,7 +178,7 @@ internal static unsafe partial class NpcBridge
 						break;
 					case NpcCommandKind.WalkCommit:
 					{
-						WriteRng(ref st->Inner.Rng);
+						WriteRngMoved(ref st->Inner.Rng, ref rngHeld);
 						ApplyChanged(cur, ref st->Inner.Record, ref last);
 						_updNative[NpcEntry.UpdateNpc]++;
 						WalkBossCheck(slot, ref anyActiveBossNPC);
@@ -163,11 +197,18 @@ internal static unsafe partial class NpcBridge
 						break;
 					default:
 					{
+						if (WalkQuick(cur, ref command, ref st->Inner.Record, ref input, ref host))
+						{
+							host.Rng = st->Inner.Rng;
+							host.Reserved1 = B(_contextTick != Main.GameUpdateCount);
+							slotSteps++;
+							break;
+						}
 						// One command of the slot's pump: the per-NPC loop's contract (RunUpdatePump).
-						WriteRng(ref st->Inner.Rng);
+						WriteRngMoved(ref st->Inner.Rng, ref rngHeld);
 						ApplyChanged(cur, ref st->Inner.Record, ref last);
 						bool ok;
-						string why = "command=" + command.Kind;
+						string why = null; // made only on a failure: this runs for every command
 						if (++slotSteps > MaxSteps) { ok = false; why = "too many steps"; }
 						else
 						{
@@ -176,6 +217,7 @@ internal static unsafe partial class NpcBridge
 						}
 						if (!ok)
 						{
+							why ??= "command=" + command.Kind;
 							_walkAbandons++;
 							inSlot = false;
 							WalkRestoreAndRunManaged(cur, slot, ref before, ref rngBefore, why);
@@ -189,7 +231,14 @@ internal static unsafe partial class NpcBridge
 						Pack(cur, ref host.Record);
 						Copy(&last, &hostAt->Record, sizeof(NativeNpcRecord));
 						host.RecordChanged = 1;
-						host.Rng = ReadRng();
+						host.Rng = rngHeld = ReadRng();
+						// The input and the players as an entry's own pump would build them now, for the entries answered natively. The NPC
+						// table is repacked only when an entry needs it (RunUpdatePump, or the next slot's snapshot): Reserved1 says it is old.
+						int call = command.Kind == NpcCommandKind.Call ? command.Ints[0] : -1;
+						if (call != NpcCall.FindFrame && call != NpcCall.CheckActive) input = BuildInput(cur);
+						bool stale = _contextTick != Main.GameUpdateCount;
+						if (stale && call != NpcCall.CheckActive) PackPlayers();
+						host.Reserved1 = B(stale);
 						break;
 					}
 				}

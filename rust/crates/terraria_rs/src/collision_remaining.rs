@@ -2091,6 +2091,15 @@ fn switch_commands(
     Ok((false, out))
 }
 
+/// Whether `Collision.SwitchTiles` returns false and does nothing for this box (no pressure plate or detector in reach acts).
+/// False also when the grid cannot answer: the host then runs the method.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn switches_nothing(px: f32, py: f32, w: i32, h: i32, ox: f32, oy: f32, obj: i32, net_mode: i32, my_player: i32, max_x: i32, max_y: i32) -> bool {
+    let lock = grid().lock().unwrap_or_else(|e| e.into_inner());
+    let Some(g) = lock.as_ref() else { return false };
+    matches!(switch_commands(g, px, py, w, h, ox, oy, obj, net_mode, my_player, max_x, max_y), Ok((false, v)) if v.is_empty())
+}
+
 #[no_mangle]
 pub extern "C" fn trs_switch_tiles(
     px: f32,

@@ -208,6 +208,7 @@ pub fn call(id: i32) -> NpcCommand {
     c
 }
 
+pub(crate) mod nested;
 mod u1_body;
 mod u2_buffs;
 mod u3_collision;

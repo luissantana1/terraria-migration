@@ -550,6 +550,8 @@ pub struct NpcHostResult {
     /// ABI 31 (was reserved), `trs_npc_update_all` only: the host gave up on the slot's native run after a host-side
     /// failure (it already restored the NPC and ran the managed UpdateNPC); the walk moves on to the next slot.
     pub walk_abandon: u8,
+    /// Step 11f, `trs_npc_update_all` only: not 0 = the NPC table is out of date (the players are not), so an entry that
+    /// looks up another NPC goes to the host, which repacks the table first.
     pub reserved: u8,
     pub record: NpcRecord,
     pub rng: NpcRng,
