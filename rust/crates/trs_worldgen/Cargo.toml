@@ -1,0 +1,11 @@
+[package]
+name = "trs_worldgen"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# World generation in Rust (plans/74-step-15-world-generation.md): the runner, the support code of the translated passes, the passes
+# themselves (src/generated/, written by tools/worldgen-translate) and the check against vanilla's state. No Vulkan, no SDL, no FFI.
+[dependencies]
+# Vanilla's `UnifiedRandom` only.
+terraria_rs = { path = "../terraria_rs" }

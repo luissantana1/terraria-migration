@@ -10,6 +10,8 @@ members = [
     # The localisation system (plan 70, 8b5): vanilla Terraria.Localization and the Lang name caches.
     "crates/trs_lang",
     "crates/trs_world",
+    # World generation (plan 74, step 15): the native generator, its translated passes and the check against vanilla.
+    "crates/trs_worldgen",
     # The presentation side as a plain library (draw lists, interpolation, dispatch): plans/69, step 7a.
     "crates/trs_present",
     # The UI core: element tree and layout, events, layers (plan 70, step 8b2).
@@ -29,6 +31,10 @@ resolver = "2"
 [workspace.package]
 edition = "2021"
 publish = false
+
+# Translated C#: integer arithmetic wraps, as in C#, in every build.
+[profile.dev.package.trs_worldgen]
+overflow-checks = false
 
 [profile.release]
 # The guide's float rules: the same operation order as the C# code. Keep the optimiser from

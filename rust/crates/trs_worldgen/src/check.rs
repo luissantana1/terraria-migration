@@ -1,0 +1,327 @@
+//! The check of a native pass: put vanilla's state before the pass into a [`Gen`], run the pass, and compare everything with vanilla's state after it.
+//!
+//! Static fields and object fields are found by their C# names (the generated `visit` functions). What the native side does not have must not have
+//! changed in vanilla either: such a change is reported too, so a forgotten side effect cannot hide.
+
+use crate::dump::{Changes, Object, State, Value};
+use crate::rt::{Arr, List, Ref, Str, Var};
+use crate::tile::{TileData, TileRef};
+use std::any::Any;
+use std::collections::{HashMap, HashSet};
+
+/// A type a C# variable can have.
+pub trait Val: Clone + Default + 'static {
+    fn load(v: &Value, l: &mut Loader) -> Self;
+    fn check(&self, v: &Value, c: &mut Checker, path: &str);
+}
+
+/// A C# class with its fields.
+pub trait Fields: Default + 'static {
+    fn visit(&self, f: &mut dyn FnMut(&str, &dyn Field));
+}
+
+/// A variable, whatever its type.
+pub trait Field {
+    fn load(&self, v: &Value, l: &mut Loader);
+    fn check(&self, v: &Value, c: &mut Checker, path: &str);
+}
+impl<T: Val> Field for Var<T> {
+    fn load(&self, v: &Value, l: &mut Loader) {
+        self.set(T::load(v, l));
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        self.get().check(v, c, path)
+    }
+}
+
+/// Builds native objects out of a state; the same vanilla object becomes the same native object.
+pub struct Loader<'a> {
+    pub state: &'a State,
+    made: HashMap<i32, Box<dyn Any>>,
+}
+impl<'a> Loader<'a> {
+    pub fn new(state: &'a State) -> Self {
+        Loader { state, made: HashMap::new() }
+    }
+    fn known<T: Clone + 'static>(&self, id: i32) -> Option<T> {
+        self.made.get(&id).map(|b| b.downcast_ref::<T>().expect("one vanilla object, two native types").clone())
+    }
+}
+
+/// Compares the native state with vanilla's and collects the differences.
+pub struct Checker<'a> {
+    pub state: &'a State,
+    /// Vanilla object to native address, and back: one object on one side must be one object on the other.
+    pairs: HashMap<i32, usize>,
+    back: HashMap<usize, i32>,
+    fields: HashSet<(i32, String)>,
+    whole: HashSet<i32>,
+    pub differences: Vec<String>,
+}
+impl<'a> Checker<'a> {
+    pub fn new(state: &'a State) -> Self {
+        Checker { state, pairs: HashMap::new(), back: HashMap::new(), fields: HashSet::new(), whole: HashSet::new(), differences: Vec::new() }
+    }
+    pub fn differ(&mut self, path: &str, native: impl std::fmt::Display, vanilla: impl std::fmt::Display) {
+        self.differences.push(format!("{path}: native {native}, vanilla {vanilla}"));
+    }
+    /// The vanilla object behind `v`, if its contents still have to be compared.
+    fn enter(&mut self, v: &Value, address: usize, path: &str) -> Option<(i32, Object)> {
+        match (v, address) {
+            (Value::Null, 0) => None,
+            (Value::Object(id), a) if a != 0 => {
+                let known = (self.pairs.get(id).copied(), self.back.get(&a).copied());
+                if known == (None, None) {
+                    self.pairs.insert(*id, a);
+                    self.back.insert(a, *id);
+                    return Some((*id, self.state.object(*id)));
+                }
+                if known != (Some(a), Some(*id)) {
+                    self.differ(path, "shares its object differently", format!("object {id}"));
+                }
+                None
+            }
+            _ => {
+                self.differ(path, if address == 0 { "null" } else { "an object" }, format!("{v:?}"));
+                None
+            }
+        }
+    }
+
+    /// Reports what vanilla changed in this pass and the native state does not know.
+    pub fn unknown_changes(&mut self, changes: &Changes, known: &HashSet<String>) {
+        for s in changes.statics.iter().filter(|s| !known.contains(*s)) {
+            let v = self.state.static_field(s);
+            self.differences.push(format!("{s}: vanilla changed it, the native state does not have it ({:.80})", format!("{v:?}")));
+        }
+        // The runner's own record of the finished passes is not a pass's doing.
+        let mut runner = HashSet::new();
+        if let Some(Value::Object(m)) = self.state.static_field("Terraria.WorldGen.Manifest") {
+            runner.insert(m);
+            if let Object::Class(_, fields) = self.state.object(m) {
+                runner.extend(fields.iter().filter_map(|f| if let Value::Object(id) = f.1 { Some(id) } else { None }));
+            }
+        }
+        for (id, old) in &changes.objects {
+            // A new object that nothing known points to is reported where it hangs: at the static field or object that changed.
+            let Some(old) = old else { continue };
+            if self.whole.contains(id) || runner.contains(id) {
+                continue;
+            }
+            match (State::decode(old), self.state.object(*id)) {
+                (Object::Class(name, a), Object::Class(_, b)) => {
+                    for ((f, a), (_, b)) in a.iter().zip(&b) {
+                        if a != b && !self.fields.contains(&(*id, f.clone())) && name != "Terraria.Utilities.UnifiedRandom" {
+                            self.differences.push(format!("{name}.{f} (object {id}): vanilla changed it from {a:?} to {b:?}, the native state does not have it"));
+                        }
+                    }
+                }
+                (_, now) => self.differences.push(format!("object {id}: vanilla changed it, the native state does not have it ({:.120})", format!("{now:?}"))),
+            }
+        }
+    }
+}
+
+macro_rules! plain {
+    ($($t:ty, $tag:pat, $from:expr, $show:expr;)*) => { $(
+        impl Val for $t {
+            fn load(v: &Value, _: &mut Loader) -> Self {
+                let Value::Plain($tag, b) = v else { panic!("{v:?} is not {}", stringify!($t)) };
+                #[allow(clippy::redundant_closure_call)]
+                ($from)(*b)
+            }
+            fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+                let Value::Plain($tag, b) = v else { return c.differ(path, format!("{self:?}"), format!("{v:?}")) };
+                #[allow(clippy::redundant_closure_call)]
+                let o: $t = ($from)(*b);
+                // Bits, so that -0.0 and NaN count.
+                #[allow(clippy::redundant_closure_call)]
+                if ($show)(*self) != ($show)(o) {
+                    c.differ(path, format!("{self:?}"), format!("{o:?}"));
+                }
+            }
+        }
+    )* };
+}
+plain! {
+    bool, 1, |b| b != 0, |v| v;
+    u8, 2, |b| b as u8, |v| v;
+    i8, 3, |b| b as i8, |v| v;
+    i16, 4, |b| b as i16, |v| v;
+    u16, 5 | 12, |b| b as u16, |v| v;
+    i32, 6, |b| b as i32, |v| v;
+    u32, 7, |b| b as u32, |v| v;
+    i64, 8, |b| b as i64, |v| v;
+    u64, 9, |b| b, |v| v;
+    f32, 10, |b| f32::from_bits(b as u32), |v: f32| v.to_bits();
+    f64, 11, f64::from_bits, |v: f64| v.to_bits();
+}
+
+impl Val for Str {
+    fn load(v: &Value, _: &mut Loader) -> Self {
+        match v {
+            Value::Null => Str(None),
+            Value::Str(s) => Str::new(s),
+            _ => panic!("{v:?} is not a string"),
+        }
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let o = match v {
+            Value::Str(s) => Some(s.as_str()),
+            _ => None,
+        };
+        if self.0.as_deref() != o {
+            c.differ(path, format!("{:?}", self.0), format!("{o:?}"));
+        }
+    }
+}
+
+/// `Nullable<T>`: the dump's runtime sees the value itself or null.
+impl<T: Val> Val for Option<T> {
+    fn load(v: &Value, l: &mut Loader) -> Self {
+        (*v != Value::Null).then(|| T::load(v, l))
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        match (self, v) {
+            (None, Value::Null) => (),
+            (Some(x), v) if *v != Value::Null => x.check(v, c, path),
+            _ => c.differ(path, if self.is_some() { "a value" } else { "null" }, format!("{v:?}")),
+        }
+    }
+}
+
+fn check_items<T: Val>(mine: &[T], vanilla: &[Value], c: &mut Checker, path: &str) {
+    if mine.len() != vanilla.len() {
+        return c.differ(path, format!("{} elements", mine.len()), vanilla.len());
+    }
+    for (i, (m, v)) in mine.iter().zip(vanilla).enumerate() {
+        m.check(v, c, &format!("{path}[{i}]"));
+    }
+}
+
+impl<T: Val> Val for Arr<T> {
+    fn load(v: &Value, l: &mut Loader) -> Self {
+        let id = match v {
+            Value::Null => return Arr::default(),
+            Value::Object(id) => *id,
+            _ => panic!("{v:?} is not an array"),
+        };
+        if let Some(a) = l.known(id) {
+            return a;
+        }
+        let Object::Array(dims, items) = l.state.object(id) else { panic!("object {id} is not an array") };
+        assert_eq!(dims.len(), 1, "object {id} has {} dimensions", dims.len());
+        let a = Arr::from_vec(items.iter().map(|_| T::default()).collect());
+        l.made.insert(id, Box::new(a.clone()));
+        for (i, v) in items.iter().enumerate() {
+            a.at(i).set(T::load(v, l));
+        }
+        a
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let Some((id, o)) = c.enter(v, self.address(), path) else { return };
+        c.whole.insert(id);
+        let Object::Array(_, items) = o else { return c.differ(path, "an array", format!("{o:?}")) };
+        let mine: Vec<T> = (0..self.len() as usize).map(|i| self.at(i).get()).collect();
+        check_items(&mine, &items, c, path);
+    }
+}
+
+impl<T: Val> Val for List<T> {
+    fn load(v: &Value, l: &mut Loader) -> Self {
+        let id = match v {
+            Value::Null => return List::default(),
+            Value::Object(id) => *id,
+            _ => panic!("{v:?} is not a list"),
+        };
+        if let Some(a) = l.known(id) {
+            return a;
+        }
+        let Object::List(items) = l.state.object(id) else { panic!("object {id} is not a list") };
+        let a: List<T> = List::new();
+        l.made.insert(id, Box::new(a.clone()));
+        for v in &items {
+            a.add(T::load(v, l));
+        }
+        a
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let Some((id, o)) = c.enter(v, self.address(), path) else { return };
+        c.whole.insert(id);
+        let Object::List(items) = o else { return c.differ(path, "a list", format!("{o:?}")) };
+        check_items(&self.to_vec(), &items, c, path);
+    }
+}
+
+fn field<'v>(fields: &'v [(String, Value)], name: &str, what: &str) -> &'v Value {
+    &fields.iter().find(|f| f.0 == name).unwrap_or_else(|| panic!("{what} has no field {name} in the dump")).1
+}
+
+impl<T: Fields> Val for Ref<T> {
+    fn load(v: &Value, l: &mut Loader) -> Self {
+        let id = match v {
+            Value::Null => return Ref::default(),
+            Value::Object(id) => *id,
+            _ => panic!("{v:?} is not an object"),
+        };
+        if let Some(a) = l.known(id) {
+            return a;
+        }
+        let Object::Class(name, fields) = l.state.object(id) else { panic!("object {id} is not a class object") };
+        let a = Ref::new(T::default());
+        l.made.insert(id, Box::new(a.clone()));
+        a.visit(&mut |f, var| var.load(field(&fields, f, &name), l));
+        a
+    }
+    fn check(&self, v: &Value, c: &mut Checker, path: &str) {
+        let Some((id, o)) = c.enter(v, self.address(), path) else { return };
+        let Object::Class(name, fields) = o else { return c.differ(path, "an object", format!("{o:?}")) };
+        self.visit(&mut |f, var| {
+            c.fields.insert((id, f.to_string()));
+            var.check(field(&fields, f, &name), c, &format!("{path}.{f}"));
+        });
+    }
+}
+
+/// `Val` for a struct of plain values: its fields with their C# names.
+#[macro_export]
+macro_rules! struct_val {
+    ($t:ty { $($f:ident = $name:literal),* $(,)? }) => {
+        impl $crate::check::Val for $t {
+            fn load(v: &$crate::dump::Value, l: &mut $crate::check::Loader) -> Self {
+                let $crate::dump::Value::Struct(fs) = v else { panic!("{v:?} is not {}", stringify!($t)) };
+                Self { $($f: $crate::check::Val::load($crate::check::struct_field(fs, $name), l)),* }
+            }
+            fn check(&self, v: &$crate::dump::Value, c: &mut $crate::check::Checker, path: &str) {
+                let $crate::dump::Value::Struct(fs) = v else { return c.differ(path, stringify!($t), format!("{v:?}")) };
+                $( self.$f.check($crate::check::struct_field(fs, $name), c, &format!("{path}.{}", $name)); )*
+            }
+        }
+    };
+}
+pub fn struct_field<'v>(fields: &'v [(String, Value)], name: &str) -> &'v Value {
+    field(fields, name, "a struct")
+}
+
+/// Compares the tiles: the number of different ones, where they lie, and the first few.
+pub fn check_tiles(grid: &crate::tile::Grid, s: &State, out: &mut Vec<String>) {
+    let (mut n, mut first) = (0usize, Vec::new());
+    let (mut x0, mut x1, mut y0, mut y1) = (i32::MAX, 0, i32::MAX, 0);
+    for x in 0..s.width {
+        let vanilla = &s.tiles[(x * s.height) as usize..][..s.height as usize];
+        for (y, (t, v)) in grid.column(x).iter().zip(vanilla).enumerate() {
+            let (t, y): (TileData, i32) = (TileRef::new(t).data(), y as i32);
+            if t != *v {
+                n += 1;
+                (x0, x1, y0, y1) = (x0.min(x), x1.max(x), y0.min(y), y1.max(y));
+                if first.len() < 5 {
+                    first.push(format!("tile {x}, {y}: native {t:?}, vanilla {v:?}"));
+                }
+            }
+        }
+    }
+    if n > 0 {
+        out.push(format!("{n} tiles differ, x {x0}..{x1}, y {y0}..{y1}"));
+        out.extend(first);
+    }
+}

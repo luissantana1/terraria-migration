@@ -1,0 +1,6 @@
+# The passes to translate, by name (WorldGen.AddPasses). One a line.
+Tunnels
+Clay
+Small Holes
+Dirt Layer Caves
+Webs
