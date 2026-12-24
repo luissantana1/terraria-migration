@@ -2,7 +2,7 @@
 
 Read this first, then `CLAUDE.md`, `VALIDATION_RULES.md`, `PLATFORM_ARCHITECTURE.md` §11 and plan 72
 (`plans/72-step-10-native-client-and-gameplay.md`, from "10b plan refresh" to the end). Step 10b is under way: 10b-0, 3, 4, 6, 7, 8 and 9 are
-closed, and so are 10b-10, 10b-11, 10b-12, 10b-13 and 10b-5: **every sub-step of 10b is done. The 10b gate is pending until the user has a quiet machine; step 11 is split below: step 11 is done, 11-0 and 11a to 11f (plan 73); the next step waits for the user's go**
+closed, and so are 10b-10, 10b-11, 10b-12, 10b-13 and 10b-5: **every sub-step of 10b is done. The 10b gate is pending until the user has a quiet machine; step 11 is split below: step 11 is done, 11-0 and 11a to 11f (plan 73); order decided by the user 2026-12-23: all Rust porting first, threads later = 15, 13, 15b, 12, 14. Step 15 (world generation) is planned in plan 74, sub-steps 15-0 to 15-9, nothing built; 15-0 waits for the user's go**
 (below, "What the 10b gate must cover"; plan 72 "10b-12c, 10b-13, 10b-5 and the drop table status"). Stop after it and report.
 
 
